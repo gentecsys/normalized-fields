@@ -703,7 +703,7 @@ class ReaderTest extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 't36b_headline', $all );
 		$this->assertArrayHasKey( 't36b_tags', $all );
 		$this->assertArrayNotHasKey( 't36b_summary', $all );
-		$this->assertSame( 'Fallback', $reader->getField( 't36b_label', self::factory()->post->create() ), 'Never saved: default value' );
+		$this->assertSame( 'Fallback', $reader->getField( 'field_t36b_dflt', self::factory()->post->create() ), 'Never saved: default value' );
 
 		// A later value wins; the key is read from the new value.
 		$this->store->set( ObjectType::Post, $id, 'field_t36b_text', 'Back' );
