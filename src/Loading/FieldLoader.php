@@ -178,5 +178,6 @@ final class FieldLoader {
 	 */
 	public function flush(): void {
 		$this->forget();
+		$this->store->forgetSavedEmpty();
 	}
 }

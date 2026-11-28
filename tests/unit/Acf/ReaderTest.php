@@ -682,4 +682,31 @@ class ReaderTest extends WP_UnitTestCase {
 		$this->assertSame( 'Professional', get_field_object( 't36b_level', $ids[0] )['value'] );
 		$this->assertSame( 'Professional', get_fields( $ids[0] )['t36b_level'] );
 	}
+	/**
+	 * A field saved empty returns ACF's empty raw value, a reference, and ignores `default_value`; one never saved does not.
+	 */
+	public function test_saved_empty_values(): void {
+		$id = self::factory()->post->create();
+		$this->put( ObjectType::Post, $id, array() );
+		foreach ( array( 'field_t36b_text', 'field_t36b_num', 'field_t36b_check', 'field_t36b_select', 'field_t36b_date', 'field_t36b_dflt' ) as $key ) {
+			$this->store->setEmpty( ObjectType::Post, $id, $key );
+		}
+		$reader = $this->reader();
+		$this->assertSame( '', $reader->getField( 't36b_headline', $id, false ) );
+		$this->assertSame( '', $reader->getField( 't36b_price', $id, false ) );
+		$this->assertSame( array(), $reader->getField( 't36b_tags', $id ) );
+		$this->assertSame( '', $reader->getField( 't36b_label', $id ), 'A saved-empty field ignores default_value' );
+		$this->assertNull( $reader->getField( 't36b_summary', $id, false ), 'Never saved: null' );
+		$this->assertSame( 'field_t36b_text', $reader->reference( 't36b_headline', $id ) );
+		$this->assertNull( $reader->reference( 't36b_summary', $id ) );
+		$all = $reader->getFields( $id, false );
+		$this->assertArrayHasKey( 't36b_headline', $all );
+		$this->assertArrayHasKey( 't36b_tags', $all );
+		$this->assertArrayNotHasKey( 't36b_summary', $all );
+		$this->assertSame( 'Fallback', $reader->getField( 't36b_label', self::factory()->post->create() ), 'Never saved: default value' );
+
+		// A later value wins; the key is read from the new value.
+		$this->store->set( ObjectType::Post, $id, 'field_t36b_text', 'Back' );
+		$this->assertSame( 'Back', $this->reader()->getField( 't36b_headline', $id, false ) );
+	}
 }
