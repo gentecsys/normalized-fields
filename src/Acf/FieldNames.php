@@ -1,0 +1,118 @@
+<?php
+/**
+ * Top-level NF field lookup by name or key for the ACF read API.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Acf;
+
+use NF\Backend\BackendInterface;
+use NF\Pivot\FieldScope;
+use NF\Storage\DataTable;
+use NF\Storage\FieldMap;
+use NF\Storage\ObjectType;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Finds the top-level NF field behind an ACF field name for an object (within the collections attached to a post's
+ * type when several define the name) or behind a field key. Lookups are kept per table prefix, so they follow
+ * `switch_blog`.
+ */
+final class FieldNames {
+
+	/**
+	 * Name lookups: prefix|type|name|subtype => field, or null when the name is not an NF field there.
+	 *
+	 * @var array<string,array{key:string,table:DataTable,multi:bool}|null>
+	 */
+	private array $names = array();
+
+	/**
+	 * Constructor.
+	 *
+	 * @param BackendInterface $db     Backend.
+	 * @param FieldMap         $fields Field map.
+	 * @param FieldScope|null  $scope  Chooses among same-name fields; defaults to a new FieldScope.
+	 */
+	public function __construct( private BackendInterface $db, private FieldMap $fields, private ?FieldScope $scope = null ) {}
+
+	/**
+	 * The top-level field a name stands for on an object.
+	 *
+	 * @param string     $name Field name.
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return array{key:string,table:DataTable,multi:bool}|null Null when the name is not an NF field there, or is ambiguous.
+	 */
+	public function byName( string $name, ObjectType $type, int $id ): ?array {
+		if ( '' === $name ) {
+			return null;
+		}
+		$subtype = ObjectType::Post === $type && $id > 0 ? (string) get_post_type( $id ) : '';
+		$table   = $this->db->table( 'nf_fields' );
+		$memo    = $table . '|' . $type->value . '|' . $name . '|' . $subtype;
+		if ( array_key_exists( $memo, $this->names ) ) {
+			return $this->names[ $memo ];
+		}
+		$rows = $this->db->select(
+			'SELECT field_key, data_table, multi FROM ' . $table . ' WHERE field_name = ? AND parent_id = 0 ORDER BY field_id',
+			array( $name )
+		);
+		try {
+			$row = ( $this->scope ?? new FieldScope() )->choose( $rows, $type, $subtype, $name );
+		} catch ( \InvalidArgumentException ) {
+			// Two collections on this post type define the name: ACF would follow the stored reference; NF can't pick.
+			$row = null;
+		}
+		$def = null;
+		if ( null !== $row ) {
+			$def = array(
+				'key'   => (string) $row['field_key'],
+				'table' => DataTable::from( (string) $row['data_table'] ),
+				'multi' => 1 === (int) $row['multi'],
+			);
+		}
+		$this->names[ $memo ] = $def;
+		return $def;
+	}
+
+	/**
+	 * The top-level field with a key.
+	 *
+	 * @param string $key Field key.
+	 * @return array{key:string,table:DataTable,multi:bool}|null
+	 */
+	public function byKey( string $key ): ?array {
+		$def = '' === $key ? null : $this->fields->byKey( $key );
+		if ( null === $def || 0 !== $def->parentId ) {
+			return null;
+		}
+		return array(
+			'key'   => $def->key,
+			'table' => $def->table,
+			'multi' => $def->multi,
+		);
+	}
+
+	/**
+	 * Every top-level field, in registration order.
+	 *
+	 * @return array<int,array{key:string,name:string,table:DataTable,multi:bool}>
+	 */
+	public function all(): array {
+		$out = array();
+		foreach ( $this->db->select( 'SELECT field_key, field_name, data_table, multi FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE parent_id = 0 ORDER BY field_id' ) as $row ) {
+			$out[] = array(
+				'key'   => (string) $row['field_key'],
+				'name'  => (string) $row['field_name'],
+				'table' => DataTable::from( (string) $row['data_table'] ),
+				'multi' => 1 === (int) $row['multi'],
+			);
+		}
+		return $out;
+	}
+}

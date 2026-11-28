@@ -331,6 +331,29 @@ final class TypeMap {
 	}
 
 	/**
+	 * Raw ACF value of a stored value, as the meta API holds it: dates in ACF's meta format, scalars as strings
+	 * (booleans as '1'/'0', null as ''), lists element by element.
+	 *
+	 * @param mixed     $value    Stored value.
+	 * @param string    $acf_type ACF field type, empty when unknown.
+	 * @param DataTable $table    Data table of the field.
+	 * @return mixed
+	 */
+	public static function toRaw( mixed $value, string $acf_type, DataTable $table ): mixed {
+		if ( is_array( $value ) ) {
+			return array_map( static fn( $v ) => self::toRaw( $v, $acf_type, $table ), $value );
+		}
+		$value = self::toMeta( $value, $acf_type, $table );
+		if ( null === $value ) {
+			return '';
+		}
+		if ( is_bool( $value ) ) {
+			return $value ? '1' : '0';
+		}
+		return is_scalar( $value ) ? (string) $value : $value;
+	}
+
+	/**
 	 * Normalise raw Series rows (keyed by sub-field key or name) for the store: rows keyed by sub-field name.
 	 * The bridge writes with this, and the port verifier compares with it.
 	 *
