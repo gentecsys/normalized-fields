@@ -1,0 +1,612 @@
+<?php
+/**
+ * ACF read API in standalone mode (WP 3.6b).
+ *
+ * @package NF
+ */
+
+use NF\Acf\FieldNames;
+use NF\Acf\LocalRegistry;
+use NF\Acf\PostId;
+use NF\Acf\Reader;
+use NF\Loading\FieldLoader;
+use NF\Loading\ResultSetRegistry;
+use NF\Storage\DataTable;
+use NF\Storage\FieldMap;
+use NF\Storage\ObjectType;
+use NF\Storage\Store;
+
+/**
+ * `$post_id` conventions, raw and formatted values of scalar types, get_field_object(s), get_fields, the_field.
+ */
+class ReaderTest extends WP_UnitTestCase {
+
+	/**
+	 * Store.
+	 *
+	 * @var Store
+	 */
+	private Store $store;
+
+	/**
+	 * Field map.
+	 *
+	 * @var FieldMap
+	 */
+	private FieldMap $fields;
+
+	/**
+	 * Local field definitions.
+	 *
+	 * @var LocalRegistry
+	 */
+	private LocalRegistry $local;
+
+	/**
+	 * Reader under test.
+	 *
+	 * @var Reader
+	 */
+	private Reader $reader;
+
+	/**
+	 * Objects to clean up: object type value => ids.
+	 *
+	 * @var array<int,int[]>
+	 */
+	private array $objects = array();
+
+	/**
+	 * NF fields (key, name, table, multi) and their ACF definitions.
+	 *
+	 * @return array<int,array{0:string,1:string,2:DataTable,3:bool,4:array<string,mixed>}>
+	 */
+	private static function definitions(): array {
+		return array(
+			array( 'field_t36b_text', 't36b_headline', DataTable::Str, false, array( 'type' => 'text' ) ),
+			array(
+				'field_t36b_area',
+				't36b_summary',
+				DataTable::Text,
+				false,
+				array(
+					'type'      => 'textarea',
+					'new_lines' => 'br',
+				),
+			),
+			array( 'field_t36b_num', 't36b_price', DataTable::Dec, false, array( 'type' => 'number' ) ),
+			array( 'field_t36b_flag', 't36b_featured', DataTable::Int, false, array( 'type' => 'true_false' ) ),
+			array(
+				'field_t36b_select',
+				't36b_level',
+				DataTable::Str,
+				false,
+				array(
+					'type'          => 'select',
+					'choices'       => array(
+						'pro' => 'Professional',
+						'new' => 'Beginner',
+					),
+					'return_format' => 'label',
+				),
+			),
+			array(
+				'field_t36b_check',
+				't36b_tags',
+				DataTable::Str,
+				true,
+				array(
+					'type'          => 'checkbox',
+					'choices'       => array(
+						'a' => 'Alpha',
+						'b' => 'Beta',
+					),
+					'return_format' => 'array',
+				),
+			),
+			array(
+				'field_t36b_date',
+				't36b_starts',
+				DataTable::Date,
+				false,
+				array(
+					'type'          => 'date_picker',
+					'return_format' => 'F j, Y',
+				),
+			),
+			array(
+				'field_t36b_dt',
+				't36b_opens',
+				DataTable::Date,
+				false,
+				array(
+					'type'          => 'date_time_picker',
+					'return_format' => 'Y-m-d H:i',
+				),
+			),
+			array(
+				'field_t36b_time',
+				't36b_doors',
+				DataTable::Int,
+				false,
+				array(
+					'type'          => 'time_picker',
+					'return_format' => 'H:i',
+				),
+			),
+			array(
+				'field_t36b_color',
+				't36b_tint',
+				DataTable::Str,
+				false,
+				array(
+					'type'          => 'color_picker',
+					'return_format' => 'array',
+				),
+			),
+			array( 'field_t36b_url', 't36b_site', DataTable::Str, false, array( 'type' => 'url' ) ),
+			array( 'field_t36b_wys', 't36b_body', DataTable::Text, false, array( 'type' => 'wysiwyg' ) ),
+			array(
+				'field_t36b_dflt',
+				't36b_label',
+				DataTable::Str,
+				false,
+				array(
+					'type'          => 'text',
+					'default_value' => 'Fallback',
+				),
+			),
+		);
+	}
+
+	/**
+	 * Install tables, register the fields in NF and as local ACF fields.
+	 */
+	public function set_up() {
+		parent::set_up();
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		NF\Install\Schema::install();
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		$db           = nf_db();
+		$this->fields = new FieldMap( $db );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t36b%' ) );
+		$this->fields->flush();
+		$acf = array();
+		foreach ( self::definitions() as [ $key, $name, $table, $multi, $def ] ) {
+			$this->fields->register( $key, $name, $table, $multi );
+			$acf[] = array(
+				'key'  => $key,
+				'name' => $name,
+			) + $def;
+		}
+		$this->store = new Store( $db, $this->fields );
+		$this->local = new LocalRegistry();
+		$this->local->addGroup(
+			array(
+				'key'    => 'group_t36b',
+				'title'  => 'T36b',
+				'fields' => $acf,
+			)
+		);
+		$this->reader = $this->reader();
+	}
+
+	/**
+	 * Remove this test's values and filters.
+	 */
+	public function tear_down() {
+		foreach ( $this->objects as $type => $ids ) {
+			foreach ( $ids as $id ) {
+				$this->store->deleteObject( ObjectType::from( $type ), $id );
+			}
+		}
+		remove_all_filters( 'acf/settings/current_language' );
+		remove_all_filters( 'acf/format_value/name=t36b_headline' );
+		remove_all_actions( 'acf/removed_unsafe_html' );
+		parent::tear_down();
+	}
+
+	/**
+	 * A fresh reader over this test's fields.
+	 *
+	 * @return Reader
+	 */
+	private function reader(): Reader {
+		return new Reader(
+			$this->store,
+			new FieldLoader( $this->store, new ResultSetRegistry() ),
+			new FieldNames( nf_db(), $this->fields ),
+			fn( string $key ) => $this->local->field( $key )
+		);
+	}
+
+	/**
+	 * Store values on an object.
+	 *
+	 * @param ObjectType          $type   Object type.
+	 * @param int                 $id     Object ID.
+	 * @param array<string,mixed> $values Field key => stored value.
+	 * @return void
+	 */
+	private function put( ObjectType $type, int $id, array $values ): void {
+		foreach ( $values as $key => $value ) {
+			$this->store->set( $type, $id, $key, $value );
+		}
+		$this->objects[ $type->value ][] = $id;
+	}
+
+	/**
+	 * A post holding one value of every scalar field.
+	 *
+	 * @return int
+	 */
+	private function event(): int {
+		$id = self::factory()->post->create();
+		$this->put(
+			ObjectType::Post,
+			$id,
+			array(
+				'field_t36b_text'   => 'Hello <b>world</b><script>x</script>',
+				'field_t36b_area'   => "Line one\nLine two",
+				'field_t36b_num'    => 12.5,
+				'field_t36b_flag'   => 1,
+				'field_t36b_select' => 'pro',
+				'field_t36b_check'  => array( 'a', 'b' ),
+				'field_t36b_date'   => '2026-11-28',
+				'field_t36b_dt'     => '2026-11-28 18:30:00',
+				'field_t36b_time'   => 48600,
+				'field_t36b_color'  => '#ff8000',
+				'field_t36b_url'    => 'https://example.com/a b',
+				'field_t36b_wys'    => "First\n\nSecond",
+			)
+		);
+		return $id;
+	}
+
+	/**
+	 * `$post_id` validation: current post, objects, 'option', language suffix and the filters.
+	 *
+	 * @return void
+	 */
+	public function test_valid_post_id(): void {
+		$post = self::factory()->post->create_and_get();
+		$this->go_to( get_permalink( $post ) );
+		$this->assertSame( $post->ID, PostId::valid( false ) );
+		$this->assertSame( $post->ID, PostId::valid( $post ) );
+		$user = self::factory()->user->create_and_get();
+		$this->assertSame( 'user_' . $user->ID, PostId::valid( $user ) );
+		$term = self::factory()->term->create_and_get();
+		$this->assertSame( 'term_' . $term->term_id, PostId::valid( $term ) );
+		$comment = self::factory()->comment->create_and_get( array( 'comment_post_ID' => $post->ID ) );
+		$this->assertSame( 'comment_' . $comment->comment_ID, PostId::valid( $comment ) );
+		$this->assertSame( 'options', PostId::valid( 'option' ) );
+		add_filter( 'acf/settings/current_language', static fn() => 'fr' );
+		$this->assertSame( 'options_fr', PostId::valid( 'options' ) );
+		$this->assertSame( 'user_3', acf_get_valid_post_id( 'user_3' ) );
+	}
+
+	/**
+	 * `acf_get_post_id_info()` and the decoder agree with ACF on every convention.
+	 *
+	 * @return void
+	 */
+	public function test_post_id_info_and_decode(): void {
+		$this->assertSame(
+			array(
+				'type' => 'post',
+				'id'   => 12,
+			),
+			PostId::info( 12 )
+		);
+		$this->assertSame(
+			array(
+				'type' => 'user',
+				'id'   => 3,
+			),
+			acf_get_post_id_info( 'user_3' )
+		);
+		$this->assertSame(
+			array(
+				'type' => 'term',
+				'id'   => 5,
+			),
+			PostId::info( 'category_5' )
+		);
+		$this->assertSame(
+			array(
+				'type' => 'option',
+				'id'   => 'options',
+			),
+			PostId::info( 'options' )
+		);
+		$this->assertSame(
+			array(
+				'type' => 'option',
+				'id'   => 'options_fr',
+			),
+			PostId::info( 'options_fr' )
+		);
+		$this->assertSame(
+			array(
+				'type' => 'post',
+				'id'   => 0,
+			),
+			PostId::info( false )
+		);
+		$cases = array(
+			array( 12, 'post', 12 ),
+			array( '12', 'post', 12 ),
+			array( 'post_7', 'post', 7 ),
+			array( 'attachment_4', 'post', 4 ),
+			array( 'menu_item_9', 'post', 9 ),
+			array( 'term_5', 'term', 5 ),
+			array( 'category_5', 'term', 5 ),
+			array( 'menu_2', 'term', 2 ),
+			array( 'user_3', 'user', 3 ),
+			array( 'comment_8', 'comment', 8 ),
+			array( 'options', 'option', 'options' ),
+			array( 'options_fr', 'option', 'options_fr' ),
+			array( 'option_x', 'option', 'option_x' ),
+			array( 'widget_text-2', 'option', 'widget_text-2' ),
+			array( 'block_abc', 'block', 'block_abc' ),
+			array( 'blog_2', 'blog', 2 ),
+			array( 'woo_order_6', 'woo_order', 6 ),
+			array( 'user_x', 'option', 'user_x' ),
+		);
+		foreach ( $cases as [ $post_id, $type, $id ] ) {
+			$this->assertSame(
+				array(
+					'type' => $type,
+					'id'   => $id,
+				),
+				PostId::decode( $post_id ),
+				(string) $post_id
+			);
+		}
+	}
+
+	/**
+	 * Formatted values of every scalar type, read by name.
+	 *
+	 * @return void
+	 */
+	public function test_formatted_values(): void {
+		$id = $this->event();
+		$r  = $this->reader;
+		$this->assertSame( 'Hello <b>world</b><script>x</script>', $r->getField( 't36b_headline', $id ) );
+		$this->assertSame( "Line one<br />\nLine two", $r->getField( 't36b_summary', $id ) );
+		$this->assertSame( '12.5', $r->getField( 't36b_price', $id ) );
+		$this->assertTrue( $r->getField( 't36b_featured', $id ) );
+		$this->assertSame( 'Professional', $r->getField( 't36b_level', $id ) );
+		$this->assertSame(
+			array(
+				array(
+					'value' => 'a',
+					'label' => 'Alpha',
+				),
+				array(
+					'value' => 'b',
+					'label' => 'Beta',
+				),
+			),
+			$r->getField( 't36b_tags', $id )
+		);
+		$this->assertSame( 'November 28, 2026', $r->getField( 't36b_starts', $id ) );
+		$this->assertSame( '2026-11-28 18:30', $r->getField( 't36b_opens', $id ) );
+		$this->assertSame( '13:30', $r->getField( 't36b_doors', $id ) );
+		$this->assertSame(
+			array(
+				'red'   => 255,
+				'green' => 128,
+				'blue'  => 0,
+				'alpha' => 1.0,
+			),
+			$r->getField( 't36b_tint', $id )
+		);
+		$this->assertSame( "<p>First</p>\n<p>Second</p>\n", $r->getField( 't36b_body', $id ) );
+	}
+
+	/**
+	 * Raw values (format off) are ACF's meta format: strings, Ymd dates, H:i:s times, lists of strings.
+	 *
+	 * @return void
+	 */
+	public function test_raw_values(): void {
+		$id = $this->event();
+		$r  = $this->reader;
+		$this->assertSame( '12.5', $r->getField( 't36b_price', $id, false ) );
+		$this->assertSame( '1', $r->getField( 't36b_featured', $id, false ) );
+		$this->assertSame( 'pro', $r->getField( 't36b_level', $id, false ) );
+		$this->assertSame( array( 'a', 'b' ), $r->getField( 't36b_tags', $id, false ) );
+		$this->assertSame( '20261128', $r->getField( 't36b_starts', $id, false ) );
+		$this->assertSame( '2026-11-28 18:30:00', $r->getField( 't36b_opens', $id, false ) );
+		$this->assertSame( '13:30:00', $r->getField( 't36b_doors', $id, false ) );
+		$this->assertSame( '#ff8000', $r->getField( 't36b_tint', $id, false ) );
+	}
+
+	/**
+	 * Selectors: a key loads the field even without a value (default applied); a name without a stored value, or an
+	 * unknown name, gives null as in ACF (no reference, no default); a false flag formats to false.
+	 *
+	 * @return void
+	 */
+	public function test_selectors_defaults_and_missing_values(): void {
+		$id = self::factory()->post->create();
+		$this->put( ObjectType::Post, $id, array( 'field_t36b_flag' => 0 ) );
+		$r = $this->reader;
+		$this->assertSame( 'Fallback', $r->getField( 'field_t36b_dflt', $id ) );
+		$this->assertNull( $r->getField( 't36b_label', $id ) );
+		$this->assertNull( $r->getField( 't36b_nothing_here', $id ) );
+		$this->assertFalse( $r->getField( 't36b_featured', $id ) );
+		$this->assertSame( array(), $r->getField( 'field_t36b_check', $id ) );
+	}
+
+	/**
+	 * Terms, users, comments and the options page read from NF.
+	 *
+	 * @return void
+	 */
+	public function test_other_objects(): void {
+		$term    = self::factory()->category->create();
+		$user    = self::factory()->user->create();
+		$comment = self::factory()->comment->create( array( 'comment_post_ID' => self::factory()->post->create() ) );
+		$this->put( ObjectType::Term, $term, array( 'field_t36b_text' => 'Term value' ) );
+		$this->put( ObjectType::User, $user, array( 'field_t36b_text' => 'User value' ) );
+		$this->put( ObjectType::Comment, $comment, array( 'field_t36b_text' => 'Comment value' ) );
+		$this->put( ObjectType::Option, 0, array( 'field_t36b_flag' => 1 ) );
+		$r = $this->reader;
+		$this->assertSame( 'Term value', $r->getField( 't36b_headline', 'term_' . $term ) );
+		$this->assertSame( 'Term value', $r->getField( 't36b_headline', 'category_' . $term ) );
+		$this->assertSame( 'Term value', $r->getField( 't36b_headline', get_term( $term ) ) );
+		$this->assertSame( 'User value', $r->getField( 't36b_headline', 'user_' . $user ) );
+		$this->assertSame( 'Comment value', $r->getField( 't36b_headline', 'comment_' . $comment ) );
+		$this->assertTrue( $r->getField( 't36b_featured', 'option' ) );
+		$this->assertTrue( $r->getField( 't36b_featured', 'options' ) );
+		// A language-specific options page isn't stored by NF: nothing is read for it.
+		$this->assertNull( $r->getField( 't36b_featured', 'options_fr' ) );
+	}
+
+	/**
+	 * Values NF doesn't hold are read from core meta and options, with ACF's reference rules.
+	 *
+	 * @return void
+	 */
+	public function test_core_fallback(): void {
+		$id = self::factory()->post->create();
+		update_post_meta( $id, 'legacy', 'Old' );
+		update_post_meta( $id, '_legacy', 'field_t36b_legacy' );
+		$this->local->addField(
+			array(
+				'key'    => 'field_t36b_legacy',
+				'name'   => 'legacy',
+				'type'   => 'text',
+				'parent' => 'group_t36b',
+			)
+		);
+		update_option( 'options_fr_legacy', 'Bonjour' );
+		update_option( '_options_fr_legacy', 'field_t36b_legacy' );
+		$r = $this->reader;
+		$this->assertSame( 'Old', $r->getField( 'legacy', $id ) );
+		$this->assertSame( 'field_t36b_legacy', $r->getFieldObject( 'legacy', $id )['key'] );
+		$this->assertSame( 'Bonjour', $r->getField( 'legacy', 'options_fr' ) );
+		// No reference row for an unknown option field: ACF refuses to load it.
+		update_option( 'options_fr_stray', 'x' );
+		$this->assertNull( $r->getField( 'stray', 'options_fr' ) );
+	}
+
+	/**
+	 * HTML escaping: text is filtered with kses after formatting, URL escapes itself, and escaping without
+	 * formatting is refused.
+	 *
+	 * @return void
+	 */
+	public function test_escape_html(): void {
+		$id = $this->event();
+		$r  = $this->reader;
+		$this->assertSame( 'Hello <b>world</b>x', $r->getField( 't36b_headline', $id, true, true ) );
+		$this->assertSame( 'https://example.com/a%20b', $r->getField( 't36b_site', $id, true, true ) );
+		$this->setExpectedIncorrectUsage( 'get_field' );
+		$this->assertFalse( $r->getField( 't36b_headline', $id, false, true ) );
+	}
+
+	/**
+	 * Field objects, every field of an object, and the format_value variations.
+	 *
+	 * @return void
+	 */
+	public function test_field_objects_and_get_fields(): void {
+		$id     = $this->event();
+		$r      = $this->reader;
+		$object = $r->getFieldObject( 't36b_level', $id );
+		$this->assertSame( 'field_t36b_select', $object['key'] );
+		$this->assertSame( 'Professional', $object['value'] );
+		$this->assertFalse( $r->getFieldObject( 't36b_unknown', $id ) );
+		$this->assertArrayNotHasKey( 'value', $r->getFieldObject( 't36b_level', $id, true, false ) );
+
+		$all = $r->getFields( $id );
+		$this->assertSame( 'Professional', $all['t36b_level'] );
+		$this->assertTrue( $all['t36b_featured'] );
+		$this->assertArrayNotHasKey( 't36b_label', $all, 'fields without a value are not listed' );
+		$this->assertSame( 'pro', $r->getFields( $id, false )['t36b_level'] );
+		$this->assertFalse( $r->getFields( self::factory()->post->create() ) );
+
+		add_filter( 'acf/format_value/name=t36b_headline', static fn( $value ) => strtoupper( (string) $value ) );
+		$this->assertSame( 'HELLO <B>WORLD</B><SCRIPT>X</SCRIPT>', $r->getField( 't36b_headline', $id ) );
+	}
+
+	/**
+	 * While the NF schema is behind, nothing is read from NF tables: values fall back to core meta.
+	 *
+	 * @return void
+	 */
+	public function test_schema_behind_reads_core_only(): void {
+		$id = $this->event();
+		update_post_meta( $id, 't36b_headline', 'From core' );
+		update_post_meta( $id, '_t36b_headline', 'field_t36b_text' );
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		$this->assertSame( 'From core', $this->reader()->getField( 't36b_headline', $id ) );
+		$this->assertNull( $this->reader()->getField( 't36b_level', $id ) );
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		$this->assertSame( 'Hello <b>world</b><script>x</script>', $this->reader()->getField( 't36b_headline', $id ) );
+	}
+
+	/**
+	 * Echoing with the_field() joins lists, escapes and reports removed HTML.
+	 *
+	 * @return void
+	 */
+	public function test_the_field(): void {
+		$id      = $this->event();
+		$removed = 0;
+		add_action(
+			'acf/removed_unsafe_html',
+			static function () use ( &$removed ) {
+				++$removed;
+			}
+		);
+		ob_start();
+		$this->reader->theField( 't36b_headline', $id );
+		$this->assertSame( 'Hello <b>world</b>x', ob_get_clean() );
+		$this->assertSame( 1, $removed );
+		ob_start();
+		$this->reader->theField( 't36b_tags', $id, false );
+		$this->assertSame( 'a, b', ob_get_clean() );
+	}
+
+	/**
+	 * The global functions are NF's when ACF is absent, and reads over a result set are batched.
+	 *
+	 * @return void
+	 */
+	public function test_global_functions_batch_a_result_set(): void {
+		global $wpdb;
+		$this->assertFalse( defined( 'ACF_VERSION' ) );
+		foreach ( self::definitions() as [ $key, $name, , , $def ] ) {
+			acf_add_local_field(
+				array(
+					'key'    => $key,
+					'name'   => $name,
+					'parent' => 'group_t36b_global',
+				) + $def
+			);
+		}
+		NF\Plugin::fields()->flush();
+		$ids = self::factory()->post->create_many( 5 );
+		foreach ( $ids as $i => $id ) {
+			$this->put( ObjectType::Post, $id, array( 'field_t36b_select' => 0 === $i % 2 ? 'pro' : 'new' ) );
+		}
+		NF\Plugin::registry()->register( $ids );
+		get_field( 't36b_level', $ids[0] ); // Field lookups and the batch for the whole set.
+		$before = $wpdb->num_queries;
+		$labels = array();
+		foreach ( $ids as $id ) {
+			$labels[] = get_field( 't36b_level', $id );
+		}
+		$this->assertSame( 0, $wpdb->num_queries - $before, 'the other posts of the set were loaded with the first' );
+		$this->assertSame( array( 'Professional', 'Beginner', 'Professional', 'Beginner', 'Professional' ), $labels );
+		$this->assertSame( 'new', get_field( 'field_t36b_select', $ids[1], false ) );
+		$this->assertSame( 'Professional', get_field_object( 't36b_level', $ids[0] )['value'] );
+		$this->assertSame( 'Professional', get_fields( $ids[0] )['t36b_level'] );
+	}
+}

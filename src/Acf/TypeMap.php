@@ -327,6 +327,10 @@ final class TypeMap {
 		if ( 'time_picker' === $acf_type && DataTable::Int === $table && is_numeric( $value ) ) {
 			return gmdate( 'H:i:s', (int) $value % 86400 );
 		}
+		if ( DataTable::Dec === $table && is_string( $value ) && 1 === preg_match( '/^-?\d+\.\d+$/', $value ) ) {
+			// The column's fixed scale pads decimals ('12.5000000000'); ACF holds the number as entered ('12.5').
+			return rtrim( rtrim( $value, '0' ), '.' );
+		}
 		return $value;
 	}
 
