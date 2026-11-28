@@ -68,14 +68,14 @@ final class FieldLoader {
 		if ( ! array_key_exists( $post_id, $this->values[ $key ] ?? array() ) ) {
 			do_action( 'nf/loading/before_read' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$batch = $this->registry->batchFor( $post_id, $key );
-			if ( 1 === count( $batch ) && ! $this->registry->inSet( $post_id ) ) {
-				$this->detector?->note( $key, $post_id );
-			}
 			try {
 				$loaded = $this->store->getMany( ObjectType::Post, $batch, $key );
 			} catch ( \InvalidArgumentException ) {
 				// Unknown or non-value key: no value, as get_field() returns for it.
 				return null;
+			}
+			if ( 1 === count( $batch ) && ! $this->registry->inSet( $post_id ) ) {
+				$this->detector?->note( $key, $post_id );
 			}
 			foreach ( $loaded as $id => $value ) {
 				$this->values[ $key ][ $id ] = $value;
@@ -100,13 +100,13 @@ final class FieldLoader {
 			do_action( 'nf/loading/before_read' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$mark  = 'rows:' . $key;
 			$batch = $this->registry->batchFor( $post_id, $mark );
-			if ( 1 === count( $batch ) && ! $this->registry->inSet( $post_id ) ) {
-				$this->detector?->note( $mark, $post_id );
-			}
 			try {
 				$loaded = $this->store->getRowsMany( ObjectType::Post, $batch, $key );
 			} catch ( \InvalidArgumentException ) {
 				return array();
+			}
+			if ( 1 === count( $batch ) && ! $this->registry->inSet( $post_id ) ) {
+				$this->detector?->note( $key, $post_id, 'rows' );
 			}
 			foreach ( $loaded as $id => $rows ) {
 				$this->rows[ $key ][ $id ] = $rows;
@@ -128,7 +128,8 @@ final class FieldLoader {
 	}
 
 	/**
-	 * Drop one post's cached values (after a write), or all of them.
+	 * Drop one post's cached values (after a write), or all of them. The N+1 detector keeps its counts: they
+	 * belong to the request, not to the cached values.
 	 *
 	 * @param int|null $post_id Post ID, or null for everything.
 	 * @return void
@@ -136,7 +137,6 @@ final class FieldLoader {
 	public function forget( ?int $post_id = null ): void {
 		$this->primer?->flush();
 		if ( null === $post_id ) {
-			$this->detector?->reset();
 			$this->values = array();
 			$this->rows   = array();
 			return;

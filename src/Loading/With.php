@@ -37,13 +37,6 @@ final class With {
 	private array $pending = array();
 
 	/**
-	 * Signatures of the ID lists already registered as sets.
-	 *
-	 * @var array<string,true>
-	 */
-	private array $registered = array();
-
-	/**
 	 * Constructor.
 	 *
 	 * @param FieldLoader       $loader   Loader.
@@ -60,7 +53,6 @@ final class With {
 	public function register(): void {
 		add_filter( 'the_posts', array( $this, 'onPosts' ), 10, 2 );
 		add_filter( 'posts_pre_query', array( $this, 'onPreQuery' ), PHP_INT_MAX, 2 );
-		add_action( 'nf/loading/flush', array( $this, 'forgetSets' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_action( 'nf/loading/before_read', array( $this, 'runPending' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
@@ -76,15 +68,6 @@ final class With {
 			$this->pending[] = $query;
 		}
 		return $posts;
-	}
-
-	/**
-	 * Flush callback: the registry forgot its sets, so they may be registered again.
-	 *
-	 * @return void
-	 */
-	public function forgetSets(): void {
-		$this->registered = array();
 	}
 
 	/**
@@ -182,11 +165,8 @@ final class With {
 		}
 		$key  = (string) $field['key'];
 		$type = (string) $field['type'];
-		$sig  = md5( implode( ',', $ids ) );
-		if ( ! isset( $this->registered[ $sig ] ) ) {
-			$this->registered[ $sig ] = true;
-			$this->registry->register( $ids );
-		}
+		// The registry keeps one copy of an ID list, so registering on every step is cheap and survives eviction.
+		$this->registry->register( $ids );
 		if ( 'repeater' === $type ) {
 			$next = array();
 			foreach ( $ids as $id ) {

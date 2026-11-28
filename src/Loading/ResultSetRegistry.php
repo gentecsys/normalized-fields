@@ -40,6 +40,13 @@ final class ResultSetRegistry {
 	private array $sets = array();
 
 	/**
+	 * Set signature (md5 of the ID list) to set key, so an identical list is kept once.
+	 *
+	 * @var array<string,int>
+	 */
+	private array $signatures = array();
+
+	/**
 	 * Post ID to the keys of the sets holding it.
 	 *
 	 * @var array<int,int[]>
@@ -69,7 +76,8 @@ final class ResultSetRegistry {
 	private array $pending = array();
 
 	/**
-	 * Register a set of post IDs. Empty and single-ID sets are ignored (nothing to batch).
+	 * Register a set of post IDs. Empty and single-ID sets are ignored (nothing to batch). Registering a list that is
+	 * already held makes it the newest set instead of adding a copy.
 	 *
 	 * @param int[] $ids Post IDs in result order.
 	 * @return void
@@ -79,22 +87,37 @@ final class ResultSetRegistry {
 		if ( count( $ids ) < 2 ) {
 			return;
 		}
-		$key                = $this->next++;
-		$this->sets[ $key ] = $ids;
+		$sig = md5( implode( ',', $ids ) );
+		if ( isset( $this->signatures[ $sig ] ) ) {
+			$this->drop( $this->signatures[ $sig ] );
+		}
+		$key                      = $this->next++;
+		$this->sets[ $key ]       = $ids;
+		$this->signatures[ $sig ] = $key;
 		foreach ( $ids as $id ) {
 			$this->index[ $id ][] = $key;
 		}
 		$kept = count( $this->sets );
 		while ( $kept-- > self::MAX_SETS ) {
-			$old = (int) array_key_first( $this->sets );
-			foreach ( $this->sets[ $old ] as $id ) {
-				$this->index[ $id ] = array_values( array_diff( $this->index[ $id ] ?? array(), array( $old ) ) );
-				if ( array() === $this->index[ $id ] ) {
-					unset( $this->index[ $id ] );
-				}
-			}
-			unset( $this->sets[ $old ] );
+			$this->drop( (int) array_key_first( $this->sets ) );
 		}
+	}
+
+	/**
+	 * Remove one set.
+	 *
+	 * @param int $key Set key.
+	 * @return void
+	 */
+	private function drop( int $key ): void {
+		$ids = $this->sets[ $key ] ?? array();
+		foreach ( $ids as $id ) {
+			$this->index[ $id ] = array_values( array_diff( $this->index[ $id ] ?? array(), array( $key ) ) );
+			if ( array() === $this->index[ $id ] ) {
+				unset( $this->index[ $id ] );
+			}
+		}
+		unset( $this->sets[ $key ], $this->signatures[ md5( implode( ',', $ids ) ) ] );
 	}
 
 	/**
@@ -202,9 +225,10 @@ final class ResultSetRegistry {
 	 * @return void
 	 */
 	public function flush(): void {
-		$this->sets    = array();
-		$this->index   = array();
-		$this->loaded  = array();
-		$this->pending = array();
+		$this->sets       = array();
+		$this->signatures = array();
+		$this->index      = array();
+		$this->loaded     = array();
+		$this->pending    = array();
 	}
 }
