@@ -32,8 +32,7 @@
 			"NF\\": "src/"
 		},
 		"files": [
-			"src/functions/nf.php",
-			"src/functions/acf.php"
+			"src/functions/nf.php"
 		]
 	}
 }

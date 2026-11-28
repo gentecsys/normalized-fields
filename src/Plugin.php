@@ -278,6 +278,10 @@ final class Plugin {
 	 * @return void
 	 */
 	public function register(): void {
+		// Loaded here, after every plugin file, so real ACF (which declares its functions unguarded) is never redeclared.
+		if ( ! class_exists( 'ACF', false ) && ! defined( 'ACF_VERSION' ) && ! function_exists( 'acf_get_field' ) ) {
+			require_once __DIR__ . '/functions/acf.php';
+		}
 		foreach ( $this->services() as $service ) {
 			$service->register();
 		}
