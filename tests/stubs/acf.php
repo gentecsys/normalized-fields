@@ -14,14 +14,6 @@
 function acf_get_field_groups( $filter = array() ) {}
 
 /**
- * Fields of a field group.
- *
- * @param array<string,mixed>|string|int $parent Field group.
- * @return array<int,array<string,mixed>>
- */
-function acf_get_fields( $parent ) {}
-
-/**
  * Raw metadata.
  *
  * @param mixed  $post_id ACF post ID.
