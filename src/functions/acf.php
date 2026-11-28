@@ -62,11 +62,11 @@ if ( ! function_exists( 'acf_get_fields' ) ) {
 	/**
 	 * Direct child fields of a group or container field (array or key).
 	 *
-	 * @param mixed $parent Group/field array or key.
+	 * @param mixed $owner Group/field array or key.
 	 * @return array<int,array<string,mixed>>|false
 	 */
-	function acf_get_fields( $parent = false ) {
-		$key = is_array( $parent ) ? (string) ( $parent['key'] ?? '' ) : ( is_string( $parent ) ? $parent : '' );
+	function acf_get_fields( $owner = false ) {
+		$key = is_array( $owner ) ? (string) ( $owner['key'] ?? '' ) : ( is_string( $owner ) ? $owner : '' );
 		return '' === $key ? false : \NF\Plugin::localRegistry()->fields( $key );
 	}
 }

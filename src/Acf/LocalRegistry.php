@@ -117,7 +117,7 @@ final class LocalRegistry {
 		$subs = isset( $field['sub_fields'] ) && is_array( $field['sub_fields'] ) ? $field['sub_fields'] : array();
 		unset( $field['sub_fields'] );
 		$this->removeChildren( $key );
-		$field           = array_merge(
+		$field = array_merge(
 			array(
 				'ID'                => 0,
 				'label'             => '',
@@ -136,9 +136,9 @@ final class LocalRegistry {
 			),
 			$field
 		);
-		$field['_name']  = $field['name'];
-		$field['local']  = 'php';
-		$field['_valid'] = 1;
+		$field['_name']       = $field['name'];
+		$field['local']       = 'php';
+		$field['_valid']      = 1;
 		$this->fields[ $key ] = $field;
 		foreach ( array_values( $subs ) as $i => $sub ) {
 			if ( is_array( $sub ) ) {
@@ -153,11 +153,11 @@ final class LocalRegistry {
 	/**
 	 * Drop the fields below a parent key before it is re-added.
 	 *
-	 * @param string $parent Parent group or field key.
+	 * @param string $owner Parent group or field key.
 	 * @return void
 	 */
-	private function removeChildren( string $parent ): void {
-		foreach ( $this->childKeys( $parent ) as $key ) {
+	private function removeChildren( string $owner ): void {
+		foreach ( $this->childKeys( $owner ) as $key ) {
 			$this->removeChildren( $key );
 			unset( $this->fields[ $key ] );
 		}
@@ -166,13 +166,13 @@ final class LocalRegistry {
 	/**
 	 * Keys of the direct children of a group or field, in menu order.
 	 *
-	 * @param string $parent Parent key.
+	 * @param string $owner Parent key.
 	 * @return string[]
 	 */
-	private function childKeys( string $parent ): array {
+	private function childKeys( string $owner ): array {
 		$out = array();
 		foreach ( $this->fields as $key => $field ) {
-			if ( (string) $field['parent'] === $parent ) {
+			if ( (string) $field['parent'] === $owner ) {
 				$out[ $key ] = (int) $field['menu_order'];
 			}
 		}
@@ -229,7 +229,7 @@ final class LocalRegistry {
 			foreach ( $rules as $rule ) {
 				$param = (string) ( $rule['param'] ?? '' );
 				$have  = array_key_exists( $param, $screen ) ? (string) $screen[ $param ] : null;
-				$equal = null !== $have && $have === (string) ( $rule['value'] ?? '' );
+				$equal = null !== $have && (string) ( $rule['value'] ?? '' ) === $have;
 				$ok    = '!=' === ( $rule['operator'] ?? '==' ) ? ! $equal : $equal;
 				if ( ! $ok ) {
 					$all = false;
@@ -246,12 +246,12 @@ final class LocalRegistry {
 	/**
 	 * Direct child fields of a group or container field, with `sub_fields` filled in.
 	 *
-	 * @param string $parent Group or field key.
+	 * @param string $owner Group or field key.
 	 * @return array<int,array<string,mixed>>
 	 */
-	public function fields( string $parent ): array {
+	public function fields( string $owner ): array {
 		$out = array();
-		foreach ( $this->childKeys( $parent ) as $key ) {
+		foreach ( $this->childKeys( $owner ) as $key ) {
 			$field = $this->field( $key );
 			if ( false !== $field ) {
 				$out[] = $field;

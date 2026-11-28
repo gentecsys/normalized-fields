@@ -5,6 +5,8 @@
  * @package NF
  */
 
+// phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
+
 use NF\Acf\LocalRegistry;
 
 /**
