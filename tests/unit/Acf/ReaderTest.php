@@ -504,7 +504,10 @@ class ReaderTest extends WP_UnitTestCase {
 	public function test_escape_html(): void {
 		$id = $this->event();
 		$r  = $this->reader;
-		$this->assertSame( 'Hello <b>world</b>x', $r->getField( 't36b_headline', $id, true, true ) );
+		// Filtered with post-content kses (WordPress versions differ on keeping a removed script's text).
+		$safe = wp_kses( 'Hello <b>world</b><script>x</script>', 'post' );
+		$this->assertStringNotContainsString( '<script', $safe );
+		$this->assertSame( $safe, $r->getField( 't36b_headline', $id, true, true ) );
 		$this->assertSame( 'https://example.com/a%20b', $r->getField( 't36b_site', $id, true, true ) );
 		$this->setExpectedIncorrectUsage( 'get_field' );
 		$this->assertFalse( $r->getField( 't36b_headline', $id, false, true ) );
@@ -567,7 +570,7 @@ class ReaderTest extends WP_UnitTestCase {
 		);
 		ob_start();
 		$this->reader->theField( 't36b_headline', $id );
-		$this->assertSame( 'Hello <b>world</b>x', ob_get_clean() );
+		$this->assertSame( wp_kses( 'Hello <b>world</b><script>x</script>', 'post' ), ob_get_clean() );
 		$this->assertSame( 1, $removed );
 		ob_start();
 		$this->reader->theField( 't36b_tags', $id, false );
