@@ -117,7 +117,7 @@ final class LocalRegistry {
 		$subs = isset( $field['sub_fields'] ) && is_array( $field['sub_fields'] ) ? $field['sub_fields'] : array();
 		unset( $field['sub_fields'] );
 		$this->removeChildren( $key );
-		$field = array_merge(
+		$field                = array_merge(
 			array(
 				'ID'                => 0,
 				'label'             => '',
