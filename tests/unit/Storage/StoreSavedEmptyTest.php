@@ -78,7 +78,6 @@ class StoreSavedEmptyTest extends WP_UnitTestCase {
 
 		// Deleting the object removes its markers.
 		$this->store->deleteObject( ObjectType::Post, $id );
-		$this->store->forgetSavedEmpty();
 		$this->assertFalse( $this->store->isSavedEmpty( ObjectType::Post, $id, 'field_t36b2_tags' ) );
 	}
 }

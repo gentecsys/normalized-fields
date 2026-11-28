@@ -682,6 +682,7 @@ class ReaderTest extends WP_UnitTestCase {
 		$this->assertSame( 'Professional', get_field_object( 't36b_level', $ids[0] )['value'] );
 		$this->assertSame( 'Professional', get_fields( $ids[0] )['t36b_level'] );
 	}
+
 	/**
 	 * A field saved empty returns ACF's empty raw value, a reference, and ignores `default_value`; one never saved does not.
 	 */

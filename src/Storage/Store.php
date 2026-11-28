@@ -619,6 +619,7 @@ final class Store {
 	 * @return void
 	 */
 	public function deleteObject( ObjectType $type, int $id ): void {
+		$this->savedEmpty = array();
 		$this->db->transaction(
 			function () use ( $type, $id ): void {
 				foreach ( DataTable::cases() as $t ) {
