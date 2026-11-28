@@ -32,6 +32,13 @@ final class FieldNames {
 	private array $names = array();
 
 	/**
+	 * Every top-level field, per table prefix.
+	 *
+	 * @var array<string,array<int,array{key:string,name:string,table:DataTable,multi:bool}>>
+	 */
+	private array $all = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @param BackendInterface $db     Backend.
@@ -104,8 +111,12 @@ final class FieldNames {
 	 * @return array<int,array{key:string,name:string,table:DataTable,multi:bool}>
 	 */
 	public function all(): array {
+		$table = $this->db->table( 'nf_fields' );
+		if ( isset( $this->all[ $table ] ) ) {
+			return $this->all[ $table ];
+		}
 		$out = array();
-		foreach ( $this->db->select( 'SELECT field_key, field_name, data_table, multi FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE parent_id = 0 ORDER BY field_id' ) as $row ) {
+		foreach ( $this->db->select( 'SELECT field_key, field_name, data_table, multi FROM ' . $table . ' WHERE parent_id = 0 ORDER BY field_id' ) as $row ) {
 			$out[] = array(
 				'key'   => (string) $row['field_key'],
 				'name'  => (string) $row['field_name'],
@@ -113,6 +124,7 @@ final class FieldNames {
 				'multi' => 1 === (int) $row['multi'],
 			);
 		}
+		$this->all[ $table ] = $out;
 		return $out;
 	}
 }

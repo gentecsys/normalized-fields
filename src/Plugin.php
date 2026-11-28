@@ -267,6 +267,7 @@ final class Plugin {
 		if ( ! class_exists( 'ACF', false ) && ! defined( 'ACF_VERSION' ) ) {
 			$services[] = self::localRegistry();
 			$services[] = new Acf\Formatters();
+			$services[] = self::reader();
 		}
 		/**
 		 * Whether NF answers the core meta API for its fields (Layer 1). Off until standalone mode lands (WP 3.6).

@@ -39,6 +39,40 @@ final class Reader {
 	public function __construct( private Store $store, private FieldLoader $loader, private FieldNames $names, private ?\Closure $lookup = null ) {}
 
 	/**
+	 * ACF's request value store: "$post_id:$name" => loaded value, plus ":formatted" and ":escaped" entries.
+	 *
+	 * @var array<string,mixed>
+	 */
+	private array $values = array();
+
+	/**
+	 * NF values read for terms, users, comments and options this request: "type|id|key" => stored value.
+	 *
+	 * @var array<string,mixed>
+	 */
+	private array $stored = array();
+
+	/**
+	 * Add hooks: held values go when NF is written or the loading caches are flushed (chunks, switch_blog).
+	 *
+	 * @return void
+	 */
+	public function register(): void {
+		add_action( 'nf/store/changed', array( $this, 'flush' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nf/loading/flush', array( $this, 'flush' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	}
+
+	/**
+	 * Forget held values.
+	 *
+	 * @return void
+	 */
+	public function flush(): void {
+		$this->values = array();
+		$this->stored = array();
+	}
+
+	/**
 	 * `get_field()`.
 	 *
 	 * @param mixed $selector     Field name or key.
@@ -248,20 +282,29 @@ final class Reader {
 				$allow = false;
 			}
 		}
+		$name = (string) ( $field['name'] ?? '' );
 		if ( $option ) {
 			// Other option ids only load fields whose stored reference is the field's own key.
-			$ref = $this->reference( (string) ( $field['name'] ?? '' ), $post_id );
+			$ref = $this->hidden( $post_id, $name );
 			if ( ! $ref || ( ( $field['key'] ?? null ) !== $ref && ( ! isset( $field['__key'] ) || $field['__key'] !== $ref ) ) ) {
 				$allow = false;
 			}
 		}
+		$cache = self::cacheKey( $post_id, $name );
 		if ( $allow ) {
+			if ( isset( $this->values[ $cache ] ) ) {
+				return $this->values[ $cache ];
+			}
 			$value = $this->metadata( $post_id, $field );
 		}
 		if ( null === $value && isset( $field['default_value'] ) ) {
 			$value = $field['default_value'];
 		}
-		return apply_filters( 'acf/load_value', $value, $post_id, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$value = apply_filters( 'acf/load_value', $value, $post_id, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( $allow ) {
+			$this->values[ $cache ] = $value;
+		}
+		return $value;
 	}
 
 	/**
@@ -278,7 +321,13 @@ final class Reader {
 		if ( null !== $check ) {
 			return $check;
 		}
-		return apply_filters( 'acf/format_value', $value, $post_id, $field, $escape_html ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$cache = self::cacheKey( $post_id, (string) ( $field['name'] ?? '' ) ) . ( $escape_html ? ':escaped' : ':formatted' );
+		if ( isset( $this->values[ $cache ] ) ) {
+			return $this->values[ $cache ];
+		}
+		$value                  = apply_filters( 'acf/format_value', $value, $post_id, $field, $escape_html ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$this->values[ $cache ] = $value;
+		return $value;
 	}
 
 	/**
@@ -301,13 +350,46 @@ final class Reader {
 		if ( empty( $decoded['id'] ) || empty( $decoded['type'] ) || ! in_array( $decoded['type'], PostId::META_TYPES, true ) ) {
 			return null;
 		}
+		$ref = $this->storedReference( $decoded, $name );
+		return apply_filters( 'acf/load_reference', $ref, $name, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	}
+
+	/**
+	 * `acf_get_metadata_by_field( $post_id, $field, true )`: the stored reference, through `acf/pre_load_metadata` only.
+	 *
+	 * @param mixed  $post_id ACF post ID.
+	 * @param string $name    Field name.
+	 * @return mixed
+	 */
+	private function hidden( mixed $post_id, string $name ): mixed {
+		if ( '' === $name ) {
+			return null;
+		}
+		$pre = apply_filters( 'acf/pre_load_metadata', null, $post_id, $name, true ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( null !== $pre ) {
+			return '__return_null' === $pre ? null : $pre;
+		}
+		$decoded = PostId::decode( $post_id );
+		if ( ! $decoded['id'] ) {
+			return null;
+		}
+		return in_array( $decoded['type'], PostId::META_TYPES, true ) ? $this->storedReference( $decoded, $name ) : false;
+	}
+
+	/**
+	 * The reference stored for a name: the NF field's key when NF holds a value, otherwise core's `_name` row.
+	 *
+	 * @param array{type:string,id:int|string} $decoded Decoded post ID.
+	 * @param string                           $name    Field name.
+	 * @return mixed
+	 */
+	private function storedReference( array $decoded, string $name ): mixed {
 		$owned = $this->owned( $decoded, '', $name );
 		if ( null !== $owned ) {
-			$ref = null === $this->read( $owned, '' ) ? null : $owned['key'];
-		} else {
-			$ref = $this->core( $decoded, $name, true );
+			// The field's type goes to the loader, so the first (batched) load primes its targets.
+			return null === $this->read( $owned, $this->typeOf( $owned['key'] ) ) ? null : $owned['key'];
 		}
-		return apply_filters( 'acf/load_reference', $ref, $name, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return $this->core( $decoded, $name, true );
 	}
 
 	/**
@@ -372,7 +454,7 @@ final class Reader {
 					'type' => $object[0],
 					'id'   => $object[1],
 				);
-				$value = $this->read( $owned, '' );
+				$value = $this->read( $owned, $this->typeOf( $def['key'] ) );
 				if ( null === $value ) {
 					continue;
 				}
@@ -418,11 +500,15 @@ final class Reader {
 		if ( ObjectType::Post === $owned['type'] ) {
 			$stored = $this->loader->get( $owned['id'], $owned['key'], '' !== $acf_type ? $acf_type : null );
 		} else {
-			try {
-				$stored = $this->store->get( $owned['type'], $owned['id'], $owned['key'] );
-			} catch ( \InvalidArgumentException ) {
-				$stored = null;
+			$memo = $owned['type']->value . '|' . $owned['id'] . '|' . $owned['key'];
+			if ( ! array_key_exists( $memo, $this->stored ) ) {
+				try {
+					$this->stored[ $memo ] = $this->store->get( $owned['type'], $owned['id'], $owned['key'] );
+				} catch ( \InvalidArgumentException ) {
+					$this->stored[ $memo ] = null;
+				}
 			}
+			$stored = $this->stored[ $memo ];
 		}
 		if ( null === $stored || array() === $stored ) {
 			return null;
@@ -460,6 +546,28 @@ final class Reader {
 			return $this->format( $value, $post_id, $field, true );
 		}
 		return Formatters::escDeep( $this->format( $value, $post_id, $field ) );
+	}
+
+	/**
+	 * ACF type of a field key, '' when it has no definition.
+	 *
+	 * @param string $key Field key.
+	 * @return string
+	 */
+	private function typeOf( string $key ): string {
+		$field = $this->lookup( $key );
+		return false === $field ? '' : (string) ( $field['type'] ?? '' );
+	}
+
+	/**
+	 * Key in the value store, as ACF builds it.
+	 *
+	 * @param mixed  $post_id ACF post ID.
+	 * @param string $name    Field name.
+	 * @return string
+	 */
+	private static function cacheKey( mixed $post_id, string $name ): string {
+		return ( is_scalar( $post_id ) ? (string) $post_id : '' ) . ':' . $name;
 	}
 
 	/**

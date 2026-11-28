@@ -10,6 +10,7 @@ use NF\Acf\LocalRegistry;
 use NF\Acf\PostId;
 use NF\Acf\Reader;
 use NF\Loading\FieldLoader;
+use NF\Loading\Primer;
 use NF\Loading\ResultSetRegistry;
 use NF\Storage\DataTable;
 use NF\Storage\FieldMap;
@@ -156,6 +157,7 @@ class ReaderTest extends WP_UnitTestCase {
 					'default_value' => 'Fallback',
 				),
 			),
+			array( 'field_t36b_img', 't36b_photo', DataTable::Int, false, array( 'type' => 'image' ) ),
 		);
 	}
 
@@ -203,6 +205,8 @@ class ReaderTest extends WP_UnitTestCase {
 		}
 		remove_all_filters( 'acf/settings/current_language' );
 		remove_all_filters( 'acf/format_value/name=t36b_headline' );
+		remove_all_filters( 'acf/pre_load_post_id' );
+		remove_all_filters( 'acf/validate_post_id' );
 		remove_all_actions( 'acf/removed_unsafe_html' );
 		parent::tear_down();
 	}
@@ -215,7 +219,7 @@ class ReaderTest extends WP_UnitTestCase {
 	private function reader(): Reader {
 		return new Reader(
 			$this->store,
-			new FieldLoader( $this->store, new ResultSetRegistry() ),
+			new FieldLoader( $this->store, new ResultSetRegistry(), new Primer() ),
 			new FieldNames( nf_db(), $this->fields ),
 			fn( string $key ) => $this->local->field( $key )
 		);
@@ -284,6 +288,13 @@ class ReaderTest extends WP_UnitTestCase {
 		add_filter( 'acf/settings/current_language', static fn() => 'fr' );
 		$this->assertSame( 'options_fr', PostId::valid( 'options' ) );
 		$this->assertSame( 'user_3', acf_get_valid_post_id( 'user_3' ) );
+
+		$this->go_to( get_term_link( $term ) );
+		$this->assertSame( 'term_' . $term->term_id, PostId::valid( false ), 'a term archive reads for its term' );
+		add_filter( 'acf/validate_post_id', static fn( $id, $original ) => 'user_x' === $original ? 'user_9' : $id, 10, 2 );
+		$this->assertSame( 'user_9', PostId::valid( 'user_x' ) );
+		add_filter( 'acf/pre_load_post_id', static fn( $pre, $id ) => 77 === $id ? 'options' : $pre, 10, 2 );
+		$this->assertSame( 'options', PostId::valid( 77 ) );
 	}
 
 	/**
@@ -436,7 +447,8 @@ class ReaderTest extends WP_UnitTestCase {
 		$this->put( ObjectType::Post, $id, array( 'field_t36b_flag' => 0 ) );
 		$r = $this->reader;
 		$this->assertSame( 'Fallback', $r->getField( 'field_t36b_dflt', $id ) );
-		$this->assertNull( $r->getField( 't36b_label', $id ) );
+		// In a fresh request (ACF's value store would answer the same request from the key read above).
+		$this->assertNull( $this->reader()->getField( 't36b_label', $id ) );
 		$this->assertNull( $r->getField( 't36b_nothing_here', $id ) );
 		$this->assertFalse( $r->getField( 't36b_featured', $id ) );
 		$this->assertSame( array(), $r->getField( 'field_t36b_check', $id ) );
@@ -535,7 +547,8 @@ class ReaderTest extends WP_UnitTestCase {
 		$this->assertFalse( $r->getFields( self::factory()->post->create() ) );
 
 		add_filter( 'acf/format_value/name=t36b_headline', static fn( $value ) => strtoupper( (string) $value ) );
-		$this->assertSame( 'HELLO <B>WORLD</B><SCRIPT>X</SCRIPT>', $r->getField( 't36b_headline', $id ) );
+		$this->assertSame( 'Hello <b>world</b><script>x</script>', $r->getField( 't36b_headline', $id ), 'formatted values are kept for the request, as in ACF' );
+		$this->assertSame( 'HELLO <B>WORLD</B><SCRIPT>X</SCRIPT>', $this->reader()->getField( 't36b_headline', $id ) );
 	}
 
 	/**
@@ -552,6 +565,63 @@ class ReaderTest extends WP_UnitTestCase {
 		$this->assertNull( $this->reader()->getField( 't36b_level', $id ) );
 		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
 		$this->assertSame( 'Hello <b>world</b><script>x</script>', $this->reader()->getField( 't36b_headline', $id ) );
+	}
+
+	/**
+	 * A name selector passes the field type to the loader, so the first load primes its targets.
+	 *
+	 * @return void
+	 */
+	public function test_name_selector_primes_targets(): void {
+		$target = self::factory()->post->create();
+		$id     = self::factory()->post->create();
+		$this->put( ObjectType::Post, $id, array( 'field_t36b_img' => $target ) );
+		clean_post_cache( $target );
+		$this->assertFalse( wp_cache_get( $target, 'posts' ) );
+		$this->assertSame( (string) $target, $this->reader->getField( 't36b_photo', $id ) );
+		$this->assertNotFalse( wp_cache_get( $target, 'posts' ), 'the image target was primed' );
+	}
+
+	/**
+	 * Option reads are held for the request; an NF write drops them.
+	 *
+	 * @return void
+	 */
+	public function test_non_post_reads_are_held_for_the_request(): void {
+		global $wpdb;
+		$this->put( ObjectType::Option, 0, array( 'field_t36b_text' => 'Site name' ) );
+		$this->reader->register();
+		$this->assertSame( 'Site name', $this->reader->getField( 't36b_headline', 'option' ) );
+		$before = $wpdb->num_queries;
+		for ( $i = 0; $i < 10; $i++ ) {
+			$this->assertSame( 'Site name', $this->reader->getField( 't36b_headline', 'option' ) );
+		}
+		$this->assertSame( 0, $wpdb->num_queries - $before );
+		$this->store->set( ObjectType::Option, 0, 'field_t36b_text', 'New name' );
+		$this->assertSame( 'New name', $this->reader->getField( 't36b_headline', 'option' ) );
+		remove_action( 'nf/store/changed', array( $this->reader, 'flush' ) );
+		remove_action( 'nf/loading/flush', array( $this->reader, 'flush' ) );
+	}
+
+	/**
+	 * Formatting runs once per value and request, as ACF's value store does.
+	 *
+	 * @return void
+	 */
+	public function test_formatting_runs_once_per_request(): void {
+		$id    = $this->event();
+		$calls = 0;
+		add_filter(
+			'acf/format_value/name=t36b_headline',
+			static function ( $value ) use ( &$calls ) {
+				++$calls;
+				return $value;
+			}
+		);
+		$this->reader->getField( 't36b_headline', $id );
+		$this->reader->getField( 't36b_headline', $id );
+		$this->reader->getFieldObject( 't36b_headline', $id );
+		$this->assertSame( 1, $calls );
 	}
 
 	/**
