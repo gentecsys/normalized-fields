@@ -226,12 +226,31 @@ final class Plugin {
 	}
 
 	/**
+	 * Local ACF registry.
+	 *
+	 * @var Acf\LocalRegistry|null
+	 */
+	private static ?Acf\LocalRegistry $local_registry = null;
+
+	/**
+	 * The shared local field group registry.
+	 *
+	 * @return Acf\LocalRegistry
+	 */
+	public static function localRegistry(): Acf\LocalRegistry {
+		return self::$local_registry ??= new Acf\LocalRegistry();
+	}
+
+	/**
 	 * Services to register. Each exposes a register() method that adds its hooks.
 	 *
 	 * @return object[]
 	 */
 	private function services(): array {
 		$services = array( new Install\Upgrader(), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), self::loader(), self::with() );
+		if ( ! class_exists( 'ACF', false ) && ! defined( 'ACF_VERSION' ) ) {
+			$services[] = self::localRegistry();
+		}
 		/**
 		 * Whether NF answers the core meta API for its fields (Layer 1). Off until standalone mode lands (WP 3.6).
 		 *
