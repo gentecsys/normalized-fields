@@ -6,14 +6,6 @@
  */
 
 /**
- * Field groups.
- *
- * @param array<string,mixed> $filter Filter.
- * @return array<int,array<string,mixed>>
- */
-function acf_get_field_groups( $filter = array() ) {}
-
-/**
  * Raw metadata.
  *
  * @param mixed  $post_id ACF post ID.
