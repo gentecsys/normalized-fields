@@ -49,6 +49,8 @@ class DetectorTest extends WP_UnitTestCase {
 		$fields->register( 'field_t35e_title', 'title', DataTable::Str );
 		$fields->register( 'field_t35e_venue', 'venue', DataTable::Int );
 		$fields->register( 'field_t35e_city', 'city', DataTable::Str );
+		$series = $fields->register( 'field_t35e_rows', 'rows', DataTable::Rows );
+		$fields->register( 'field_t35e_rows_name', 'name', DataTable::Str, false, $series->id );
 		$this->store = new Store( $db, $fields );
 		add_filter( 'nf/debug/enabled', '__return_true' );
 		add_filter(
@@ -192,7 +194,7 @@ class DetectorTest extends WP_UnitTestCase {
 			}
 		};
 
-		// Without with(): the venues are read lazily, but through the batched loader.
+		// Without with(): title and venue batch over the cards, but each venue's city loads alone (8 lone loads).
 		$registry = new ResultSetRegistry();
 		$registry->register( $cards );
 		$loader = new FieldLoader( $this->store, $registry, new Primer(), new Detector() );
@@ -213,5 +215,141 @@ class DetectorTest extends WP_UnitTestCase {
 		$this->assertLessThanOrEqual( 15, $eager );
 		$this->assertSame( 1, $fired_lazy, 'unprimed venue city reads are lone loads' );
 		$this->assertSame( $fired_lazy, $fired );
+	}
+
+	/**
+	 * Collect `nf/debug/n_plus_one` calls.
+	 *
+	 * @return array<int,array<int,mixed>> Reference-backed list of action arguments.
+	 */
+	private function &record(): array {
+		$fired = array();
+		add_action(
+			'nf/debug/n_plus_one',
+			static function ( ...$args ) use ( &$fired ) {
+				$fired[] = $args;
+			},
+			10,
+			4
+		);
+		return $fired;
+	}
+
+	/**
+	 * A flush between lone loads (chunk(), switch_blog) neither hides the N+1 nor reports it twice.
+	 *
+	 * @return void
+	 */
+	public function test_flush_keeps_counts_and_reports_once(): void {
+		$this->ids = self::factory()->post->create_many( 14 );
+		$fired     = &$this->record();
+		$loader    = new FieldLoader( $this->store, new ResultSetRegistry(), null, new Detector() );
+		foreach ( array_slice( $this->ids, 0, 6 ) as $id ) {
+			$loader->get( $id, 'field_t35e_title' );
+			$loader->flush();
+		}
+		$this->assertCount( 1, $fired, 'a flush after every read does not reset the count' );
+		foreach ( array_slice( $this->ids, 6 ) as $id ) {
+			$loader->get( $id, 'field_t35e_title' );
+			$loader->flush();
+		}
+		$this->assertCount( 1, $fired, 'the field is reported once per request' );
+	}
+
+	/**
+	 * Reads of a key NF does not store run no query and are not counted.
+	 *
+	 * @return void
+	 */
+	public function test_unknown_keys_are_not_counted(): void {
+		$this->ids = self::factory()->post->create_many( 8 );
+		$fired     = &$this->record();
+		$loader    = new FieldLoader( $this->store, new ResultSetRegistry(), null, new Detector() );
+		foreach ( $this->ids as $id ) {
+			$this->assertNull( $loader->get( $id, 'field_t35e_missing' ) );
+			$this->assertSame( array(), $loader->rows( $id, 'field_t35e_missing' ) );
+		}
+		$this->assertSame( array(), $fired );
+	}
+
+	/**
+	 * Series rows report the plain field key, with 'rows' as the kind.
+	 *
+	 * @return void
+	 */
+	public function test_rows_report_plain_key_and_kind(): void {
+		$this->ids = self::factory()->post->create_many( 6 );
+		$fired     = &$this->record();
+		$loader    = new FieldLoader( $this->store, new ResultSetRegistry(), null, new Detector() );
+		foreach ( $this->ids as $id ) {
+			$loader->rows( $id, 'field_t35e_rows' );
+		}
+		$this->assertCount( 1, $fired );
+		$this->assertSame( 'field_t35e_rows', $fired[0][0] );
+		$this->assertSame( 'rows', $fired[0][3] );
+	}
+
+	/**
+	 * With() still batches a list it walked before, after the registry dropped that set to make room.
+	 *
+	 * @return void
+	 */
+	public function test_with_reregisters_a_list_the_registry_dropped(): void {
+		$this->ids = self::factory()->post->create_many( 6 );
+		$fired     = &$this->record();
+		$registry  = new ResultSetRegistry();
+		$loader    = new FieldLoader( $this->store, $registry, new Primer(), new Detector() );
+		$with      = new With( $loader, new Primer(), $registry );
+		$with->run( $this->ids, array( 'city' ) );
+		for ( $i = 0; $i < ResultSetRegistry::MAX_SETS; $i++ ) {
+			$registry->register( array( 800000 + $i * 2, 800001 + $i * 2 ) );
+		}
+		$this->assertFalse( $registry->inSet( $this->ids[0] ), 'the first set was dropped' );
+		$with->run( $this->ids, array( 'venue' ) );
+		$this->assertTrue( $registry->inSet( $this->ids[0] ) );
+		$this->assertSame( array(), $fired );
+	}
+
+	/**
+	 * The caller skips NF, core and vendor frames, also with Windows paths.
+	 *
+	 * @return void
+	 */
+	public function test_caller_skips_internal_frames_on_windows_paths(): void {
+		$root   = 'C:\\xampp\\htdocs\\wp-content\\plugins\\normalized-fields';
+		$frames = array(
+			array(
+				'file' => $root . '\\src\\Loading\\Detector.php',
+				'line' => 76,
+			),
+			array(
+				'file' => $root . '\\src\\Loading\\FieldLoader.php',
+				'line' => 81,
+			),
+			array(
+				'file' => 'C:\\xampp\\htdocs\\wp-includes\\class-wp-hook.php',
+				'line' => 324,
+			),
+			array(
+				'file' => 'C:\\xampp\\htdocs\\wp-content\\themes\\t\\vendor\\lib\\Helper.php',
+				'line' => 9,
+			),
+			array(
+				'file' => 'C:\\xampp\\htdocs\\wp-content\\themes\\t\\card.php',
+				'line' => 12,
+			),
+			array(
+				'file' => 'C:\\xampp\\htdocs\\wp-admin\\admin.php',
+				'line' => 3,
+			),
+			array(
+				'file' => 'C:\\xampp\\htdocs\\wp-content\\themes\\t\\index.php',
+				'line' => 40,
+			),
+		);
+		$caller = Detector::pick( $frames, $root );
+		$this->assertSame( 'C:\\xampp\\htdocs\\wp-content\\themes\\t\\card.php', $caller['file'] );
+		$this->assertSame( 12, $caller['line'] );
+		$this->assertSame( array( 12, 40 ), array_column( $caller['trail'], 'line' ) );
 	}
 }

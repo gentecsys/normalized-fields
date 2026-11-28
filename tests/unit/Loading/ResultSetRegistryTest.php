@@ -93,6 +93,24 @@ class ResultSetRegistryTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Registering a held list again makes it the newest set instead of adding a copy, so it survives later sets.
+	 *
+	 * @return void
+	 */
+	public function test_registering_a_held_list_again_moves_it_to_newest(): void {
+		$r = new ResultSetRegistry();
+		$r->register( array( 1, 2 ) );
+		for ( $i = 1; $i < ResultSetRegistry::MAX_SETS; $i++ ) {
+			$r->register( array( $i * 10 + 1, $i * 10 + 2 ) );
+		}
+		$r->register( array( 1, 2 ) );
+		$r->register( array( 9001, 9002 ) );
+		$this->assertTrue( $r->inSet( 1 ), 'the re-registered list is not the oldest any more' );
+		$this->assertFalse( $r->inSet( 11 ), 'the oldest other set was dropped' );
+		$this->assertSame( array( 1, 2 ), $r->batchFor( 1, 'f' ) );
+	}
+
+	/**
 	 * Flush forgets everything.
 	 *
 	 * @return void
