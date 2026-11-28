@@ -46,6 +46,13 @@ final class Store {
 	private ?array $offType = null;
 
 	/**
+	 * Saved-empty memo from reads: "type|object|field" => whether a saved-empty marker exists.
+	 *
+	 * @var array<string,bool>
+	 */
+	private array $savedEmpty = array();
+
+	/**
 	 * Read a field. Scalar fields return the value or null; multi-valued fields return a list in order.
 	 *
 	 * @param ObjectType $type Object type.
@@ -138,8 +145,16 @@ final class Store {
 					'SELECT object_id, value FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND field_id = ? AND row_id = 0 AND position = 0 AND object_id IN (' . $marks . ')',
 					array_merge( array( $type->value, $def->id ), $missing )
 				);
+				foreach ( $missing as $oid ) {
+					$this->savedEmpty[ self::memoKey( $type, (int) $oid, $def ) ] = false;
+				}
 				foreach ( $json as $r ) {
-					$by[ (int) $r['object_id'] ] = array( DataTable::Json->fromDb( $r['value'] ) );
+					$value = DataTable::Json->fromDb( $r['value'] );
+					if ( null === $value ) {
+						$this->savedEmpty[ self::memoKey( $type, (int) $r['object_id'], $def ) ] = true;
+						continue;
+					}
+					$by[ (int) $r['object_id'] ] = array( $value );
 				}
 			}
 		}
@@ -207,6 +222,79 @@ final class Store {
 			}
 		);
 		$this->changed( $type, $id );
+	}
+
+	/**
+	 * Record that a field was saved empty (ACF keeps `''` or `array()` and its reference): no typed value, but the
+	 * field counts as saved. The marker is a JSON `null` row in nf_json, so it needs no table of its own; reads
+	 * through get() and getMany() still return null or an empty list. Series and group fields have no marker.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @param string     $key  Field key.
+	 * @return void
+	 */
+	public function setEmpty( ObjectType $type, int $id, string $key ): void {
+		$def = $this->valueField( $key );
+		if ( ! $def->table->hasValues() || DataTable::Json === $def->table ) {
+			$this->set( $type, $id, $key, null );
+			return;
+		}
+		$this->db->transaction(
+			function () use ( $def, $type, $id ): void {
+				$this->markOffType( $def );
+				$this->deleteValues( $def, $type, $id, 0 );
+				$this->db->execute(
+					'INSERT INTO ' . $this->db->table( 'nf_json' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)',
+					array( $type->value, $id, $def->id, DataTable::Json->toDb( null ) )
+				);
+				unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
+			}
+		);
+		$this->changed( $type, $id );
+	}
+
+	/**
+	 * Whether a field was saved empty on an object (a marker from setEmpty() and no value). Reads already done
+	 * through get() or getMany() answer from memory; otherwise one query, and only for fields that ever held a marker.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @param string     $key  Field key.
+	 * @return bool
+	 */
+	public function isSavedEmpty( ObjectType $type, int $id, string $key ): bool {
+		$def = $this->fields->byKey( $key );
+		if ( null === $def || ! $def->table->hasValues() || DataTable::Json === $def->table || ! $this->hasOffType( $def ) ) {
+			return false;
+		}
+		$memo = self::memoKey( $type, $id, $def );
+		if ( ! isset( $this->savedEmpty[ $memo ] ) ) {
+			$this->get( $type, $id, $key );
+		}
+		return $this->savedEmpty[ $memo ] ?? false;
+	}
+
+	/**
+	 * Forget the saved-empty memo (switch_blog, or a flush).
+	 *
+	 * @return void
+	 */
+	public function forgetSavedEmpty(): void {
+		$this->savedEmpty = array();
+		$this->offType    = null;
+	}
+
+	/**
+	 * Memo key of an (object, field).
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @param FieldDef   $def  Field.
+	 * @return string
+	 */
+	private static function memoKey( ObjectType $type, int $id, FieldDef $def ): string {
+		return $type->value . '|' . $id . '|' . $def->id;
 	}
 
 	/**
@@ -531,6 +619,7 @@ final class Store {
 	 * @return void
 	 */
 	public function deleteObject( ObjectType $type, int $id ): void {
+		$this->savedEmpty = array();
 		$this->db->transaction(
 			function () use ( $type, $id ): void {
 				foreach ( DataTable::cases() as $t ) {
@@ -649,7 +738,16 @@ final class Store {
 				'SELECT value FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = ? AND position = 0',
 				array( $type->value, $id, $def->id, $row_id )
 			);
-			return array() === $json ? array() : array( DataTable::Json->fromDb( $json[0]['value'] ) );
+			if ( array() === $json ) {
+				$this->savedEmpty[ self::memoKey( $type, $id, $def ) ] = false;
+				return array();
+			}
+			$value = DataTable::Json->fromDb( $json[0]['value'] );
+			if ( null === $value ) {
+				$this->savedEmpty[ self::memoKey( $type, $id, $def ) ] = true;
+				return array();
+			}
+			return array( $value );
 		}
 		return array_map( fn( array $r ): mixed => $def->table->fromDb( $r['value'] ), $rows );
 	}
@@ -752,6 +850,7 @@ final class Store {
 	 */
 	private function writeValues( FieldDef $def, ObjectType $type, int $id, int $row_id, mixed $value ): void {
 		$this->deleteValues( $def, $type, $id, $row_id );
+		unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
 		if ( self::isOffType( $def, $value ) ) {
 			$this->markOffType( $def );
 			$this->db->execute(
@@ -788,6 +887,7 @@ final class Store {
 	 * @return void
 	 */
 	private function deleteValues( FieldDef $def, ObjectType $type, int $id, int $row_id ): void {
+		unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
 		$this->db->execute(
 			'DELETE FROM ' . $this->db->table( $def->table->table() ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = ?',
 			array( $type->value, $id, $def->id, $row_id )

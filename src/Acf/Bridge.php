@@ -272,7 +272,12 @@ final class Bridge {
 		try {
 			$def    = $this->ensure( $field );
 			$normal = DataTable::None === $def->table ? TypeMap::normalizeComposite( $field, $value ) : TypeMap::normalize( $value, $def->table, $def->multi );
-			$this->store->set( $target[0], $target[1], $def->key, $normal );
+			if ( null === $normal && ( '' === $value || array() === $value ) && DataTable::None !== $def->table ) {
+				// ACF saved the field empty: keep a marker so a standalone read returns ACF's empty value, not null.
+				$this->store->setEmpty( $target[0], $target[1], $def->key );
+			} else {
+				$this->store->set( $target[0], $target[1], $def->key, $normal );
+			}
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}

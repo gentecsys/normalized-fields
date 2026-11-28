@@ -511,6 +511,10 @@ final class Reader {
 			$stored = $this->stored[ $memo ];
 		}
 		if ( null === $stored || array() === $stored ) {
+			// A field saved empty keeps its reference and ACF's empty raw value: '' (array() for a multi-valued field).
+			if ( $this->store->isSavedEmpty( $owned['type'], $owned['id'], $owned['key'] ) ) {
+				return $owned['multi'] ? array() : '';
+			}
 			return null;
 		}
 		return TypeMap::toRaw( $stored, $acf_type, $owned['table'] );

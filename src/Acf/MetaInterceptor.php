@@ -228,7 +228,7 @@ final class MetaInterceptor {
 		}
 		if ( $ref ) {
 			$stored = $this->store->get( $type, $id, $def['key'] );
-			$value  = ( null === $stored || array() === $stored ) ? '' : $def['key'];
+			$value  = ( ( null === $stored || array() === $stored ) && ! $this->store->isSavedEmpty( $type, $id, $def['key'] ) ) ? '' : $def['key'];
 		} else {
 			$value = $this->toMeta( $this->store->get( $type, $id, $def['key'] ), $def );
 			if ( $def['multi'] ) {
@@ -347,7 +347,12 @@ final class MetaInterceptor {
 			$value = '' === $value || null === $value ? array() : array( $value );
 		}
 		try {
-			$this->store->set( $type, $id, $def['key'], TypeMap::normalize( $value, $def['table'], $def['multi'] ) );
+			$normal = TypeMap::normalize( $value, $def['table'], $def['multi'] );
+			if ( ( null === $normal || array() === $normal ) && ( '' === $value || array() === $value ) && DataTable::Rows !== $def['table'] ) {
+				$this->store->setEmpty( $type, $id, $def['key'] ); // Saved empty, as core keeps '' for the meta row.
+			} else {
+				$this->store->set( $type, $id, $def['key'], $normal );
+			}
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/meta/error', $e, $key, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
