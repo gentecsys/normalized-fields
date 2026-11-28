@@ -327,7 +327,34 @@ final class TypeMap {
 		if ( 'time_picker' === $acf_type && DataTable::Int === $table && is_numeric( $value ) ) {
 			return gmdate( 'H:i:s', (int) $value % 86400 );
 		}
+		if ( DataTable::Dec === $table && is_string( $value ) && 1 === preg_match( '/^-?\d+\.\d+$/', $value ) ) {
+			// The column's fixed scale pads decimals ('12.5000000000'); ACF holds the number as entered ('12.5').
+			return rtrim( rtrim( $value, '0' ), '.' );
+		}
 		return $value;
+	}
+
+	/**
+	 * Raw ACF value of a stored value, as the meta API holds it: dates in ACF's meta format, scalars as strings
+	 * (booleans as '1'/'0', null as ''), lists element by element.
+	 *
+	 * @param mixed     $value    Stored value.
+	 * @param string    $acf_type ACF field type, empty when unknown.
+	 * @param DataTable $table    Data table of the field.
+	 * @return mixed
+	 */
+	public static function toRaw( mixed $value, string $acf_type, DataTable $table ): mixed {
+		if ( is_array( $value ) ) {
+			return array_map( static fn( $v ) => self::toRaw( $v, $acf_type, $table ), $value );
+		}
+		$value = self::toMeta( $value, $acf_type, $table );
+		if ( null === $value ) {
+			return '';
+		}
+		if ( is_bool( $value ) ) {
+			return $value ? '1' : '0';
+		}
+		return is_scalar( $value ) ? (string) $value : $value;
 	}
 
 	/**

@@ -242,6 +242,22 @@ final class Plugin {
 	}
 
 	/**
+	 * ACF read API.
+	 *
+	 * @var Acf\Reader|null
+	 */
+	private static ?Acf\Reader $reader = null;
+
+	/**
+	 * The ACF template read API (`get_field()` and its family) used when ACF is not loaded.
+	 *
+	 * @return Acf\Reader
+	 */
+	public static function reader(): Acf\Reader {
+		return self::$reader ??= new Acf\Reader( self::store(), self::loader(), new Acf\FieldNames( self::db(), self::fields() ) );
+	}
+
+	/**
 	 * Services to register. Each exposes a register() method that adds its hooks.
 	 *
 	 * @return object[]
@@ -250,6 +266,8 @@ final class Plugin {
 		$services = array( new Install\Upgrader(), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), self::loader(), self::with() );
 		if ( ! class_exists( 'ACF', false ) && ! defined( 'ACF_VERSION' ) ) {
 			$services[] = self::localRegistry();
+			$services[] = new Acf\Formatters();
+			$services[] = self::reader();
 		}
 		/**
 		 * Whether NF answers the core meta API for its fields (Layer 1). Off until standalone mode lands (WP 3.6).
