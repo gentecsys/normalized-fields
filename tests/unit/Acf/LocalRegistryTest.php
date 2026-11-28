@@ -1,0 +1,114 @@
+<?php
+/**
+ * LocalRegistry tests (WP 3.6a).
+ *
+ * @package NF
+ */
+
+// phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
+
+use NF\Acf\LocalRegistry;
+
+/**
+ * Registry behaviour.
+ */
+class LocalRegistryTest extends WP_UnitTestCase {
+
+	/**
+	 * A registry with one group holding a text field and a Series with a sub-field.
+	 *
+	 * @return LocalRegistry
+	 */
+	private function sample(): LocalRegistry {
+		$r = new LocalRegistry();
+		$r->addGroup(
+			array(
+				'key'      => 'group_a',
+				'title'    => 'A',
+				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'event' ) ) ),
+				'fields'   => array(
+					array( 'key' => 'field_title', 'name' => 'subtitle', 'type' => 'text' ),
+					array(
+						'key'        => 'field_rep',
+						'name'       => 'slots',
+						'type'       => 'repeater',
+						'sub_fields' => array( array( 'key' => 'field_time', 'name' => 'time', 'type' => 'text' ) ),
+					),
+				),
+			)
+		);
+		return $r;
+	}
+
+	/**
+	 * Groups register with ACF defaults and no inline fields.
+	 */
+	public function test_group_defaults() {
+		$g = $this->sample()->group( 'group_a' );
+		$this->assertSame( 'php', $g['local'] );
+		$this->assertTrue( $g['active'] );
+		$this->assertArrayNotHasKey( 'fields', $g );
+		$this->assertFalse( $this->sample()->group( 'nope' ) );
+		$this->assertFalse( ( new LocalRegistry() )->addGroup( array( 'title' => 'x' ) ) );
+	}
+
+	/**
+	 * Fields link to their parent, keep order and fill sub_fields.
+	 */
+	public function test_fields_and_sub_fields() {
+		$r      = $this->sample();
+		$fields = $r->fields( 'group_a' );
+		$this->assertSame( array( 'field_title', 'field_rep' ), array_column( $fields, 'key' ) );
+		$this->assertSame( 'group_a', $fields[0]['parent'] );
+		$this->assertSame( 'field_time', $fields[1]['sub_fields'][0]['key'] );
+		$this->assertSame( 'field_rep', $r->field( 'field_time' )['parent'] );
+		$this->assertSame( 'field_title', $r->field( 'subtitle' )['key'] );
+		$this->assertFalse( $r->field( 'missing' ) );
+	}
+
+	/**
+	 * Re-adding a group replaces its fields.
+	 */
+	public function test_readd_replaces_children() {
+		$r = $this->sample();
+		$r->addGroup( array( 'key' => 'group_a', 'title' => 'A', 'fields' => array( array( 'key' => 'field_new', 'name' => 'n', 'type' => 'text' ) ) ) );
+		$this->assertSame( array( 'field_new' ), array_column( $r->fields( 'group_a' ), 'key' ) );
+		$this->assertFalse( $r->field( 'field_time' ) );
+	}
+
+	/**
+	 * A field added on its own attaches to a group by `parent`.
+	 */
+	public function test_add_field_standalone() {
+		$r = $this->sample();
+		$r->addField( array( 'key' => 'field_x', 'name' => 'x', 'type' => 'number', 'parent' => 'group_a', 'menu_order' => 5 ) );
+		$this->assertSame( 'field_x', array_column( $r->fields( 'group_a' ), 'key' )[2] );
+	}
+
+	/**
+	 * Location filter: == and != on screen params, no filter returns all.
+	 */
+	public function test_location_filter() {
+		$r = $this->sample();
+		$this->assertCount( 1, $r->groups() );
+		$this->assertCount( 1, $r->groups( array( 'post_type' => 'event' ) ) );
+		$this->assertCount( 0, $r->groups( array( 'post_type' => 'page' ) ) );
+		$r->addGroup( array( 'key' => 'group_b', 'title' => 'B', 'location' => array( array( array( 'param' => 'post_type', 'operator' => '!=', 'value' => 'event' ) ) ) ) );
+		$this->assertSame( array( 'group_b' ), array_column( $r->groups( array( 'post_type' => 'page' ) ), 'key' ) );
+	}
+
+	/**
+	 * The global functions delegate to the shared registry.
+	 */
+	public function test_global_functions() {
+		if ( class_exists( 'ACF', false ) ) {
+			$this->markTestSkipped( 'ACF owns these functions.' );
+		}
+		acf_add_local_field_group( array( 'key' => 'group_fn', 'title' => 'Fn', 'fields' => array( array( 'key' => 'field_fn', 'name' => 'fn', 'type' => 'text' ) ) ) );
+		$this->assertSame( 'group_fn', acf_get_field_group( 'group_fn' )['key'] );
+		$this->assertSame( 'field_fn', acf_get_fields( 'group_fn' )[0]['key'] );
+		$this->assertSame( 'field_fn', acf_get_field( 'fn' )['key'] );
+		$this->assertFalse( acf_get_fields( '' ) );
+		$this->assertContains( 'group_fn', array_column( acf_get_field_groups(), 'key' ) );
+	}
+}
