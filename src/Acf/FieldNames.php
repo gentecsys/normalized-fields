@@ -106,6 +106,57 @@ final class FieldNames {
 	}
 
 	/**
+	 * The child of a group an ACF meta name stands for: `<group>_<child>`, nested as `<group>_<inner>_<child>`.
+	 *
+	 * @param string     $name Meta name.
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return array{key:string,table:DataTable,multi:bool}|null Null when the name is not a group child there.
+	 */
+	public function groupChild( string $name, ObjectType $type, int $id ): ?array {
+		$offset = 0;
+		while ( false !== ( $pos = strpos( $name, '_', $offset ) ) ) { // phpcs:ignore Generic.CodeAnalysis.AssignmentInCondition.FoundInWhileCondition
+			$offset = $pos + 1;
+			if ( 0 === $pos ) {
+				continue;
+			}
+			$top = $this->byName( substr( $name, 0, $pos ), $type, $id );
+			$def = null !== $top && DataTable::None === $top['table'] ? $this->fields->byKey( $top['key'] ) : null;
+			$hit = null !== $def ? $this->descend( $def, substr( $name, $pos + 1 ) ) : null;
+			if ( null !== $hit ) {
+				return array(
+					'key'   => $hit->key,
+					'table' => $hit->table,
+					'multi' => $hit->multi,
+				);
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Find a (nested) child of a group by the remainder of a meta name.
+	 *
+	 * @param \NF\Storage\FieldDef $parent Group definition.
+	 * @param string                $rest   Child name, or `<inner group>_<child>`.
+	 * @return \NF\Storage\FieldDef|null
+	 */
+	private function descend( \NF\Storage\FieldDef $parent, string $rest ): ?\NF\Storage\FieldDef {
+		foreach ( $this->fields->children( $parent->id ) as $child ) {
+			if ( $child->name === $rest && DataTable::None !== $child->table ) {
+				return $child;
+			}
+			if ( DataTable::None === $child->table && str_starts_with( $rest, $child->name . '_' ) ) {
+				$hit = $this->descend( $child, substr( $rest, strlen( $child->name ) + 1 ) );
+				if ( null !== $hit ) {
+					return $hit;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * The sub-fields of a Series field, by name.
 	 *
 	 * @param string $key Series field key.

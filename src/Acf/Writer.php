@@ -302,6 +302,11 @@ final class Writer {
 			if ( $nf['multi'] && ! is_array( $value ) ) {
 				$value = '' === $value ? array() : array( $value );
 			}
+			if ( DataTable::None === $nf['table'] ) {
+				// Group, link or Google Map: the store writes each child.
+				$this->store->set( $nf['type'], $nf['id'], $nf['key'], TypeMap::normalizeComposite( $field, $value ) );
+				return true;
+			}
 			$normal = TypeMap::normalize( is_bool( $value ) ? (int) $value : $value, $nf['table'], $nf['multi'] );
 			if ( ( null === $normal || array() === $normal ) && ( '' === $value || array() === $value ) ) {
 				$this->store->setEmpty( $nf['type'], $nf['id'], $nf['key'] ); // Saved empty, as ACF keeps '' and its reference.

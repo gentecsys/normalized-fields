@@ -316,6 +316,7 @@ final class Plugin {
 			$services[] = self::localRegistry();
 			$services[] = new Acf\Formatters();
 			$services[] = new Acf\ComplexFormatters();
+			$services[] = new Acf\TaxonomyTerms();
 			$services[] = new Acf\FieldDescriber( self::localRegistry(), new Loading\Primer(), self::registry() );
 			$services[] = self::reader();
 		}

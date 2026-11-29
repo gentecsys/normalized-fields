@@ -1,0 +1,215 @@
+<?php
+/**
+ * Group fields and taxonomy term sync in the standalone ACF API (WP 3.6e2).
+ *
+ * @package NF
+ */
+
+use NF\Acf\FieldNames;
+use NF\Acf\LocalRegistry;
+use NF\Acf\Reader;
+use NF\Acf\TaxonomyTerms;
+use NF\Acf\Writer;
+use NF\Loading\FieldLoader;
+use NF\Loading\Primer;
+use NF\Loading\ResultSetRegistry;
+use NF\Storage\DataTable;
+use NF\Storage\FieldMap;
+use NF\Storage\ObjectType;
+use NF\Storage\Store;
+
+/**
+ * Reads and writes of a group and its sub-fields, and `load_terms` / `save_terms`.
+ */
+class GroupFieldsTest extends WP_UnitTestCase {
+
+	/**
+	 * Store.
+	 *
+	 * @var Store
+	 */
+	private Store $store;
+
+	/**
+	 * Reader.
+	 *
+	 * @var Reader
+	 */
+	private Reader $reader;
+
+	/**
+	 * Writer.
+	 *
+	 * @var Writer
+	 */
+	private Writer $writer;
+
+	/**
+	 * Install tables and register a group with a nested group, plus a taxonomy field.
+	 */
+	public function set_up() {
+		parent::set_up();
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		NF\Install\Schema::install();
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		$db     = nf_db();
+		$fields = new FieldMap( $db );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t36e2%' ) );
+		$fields->flush();
+		$hero  = $fields->register( 'field_t36e2_hero', 't36e2_hero', DataTable::None );
+		$inner = $fields->register( 'field_t36e2_cta', 'cta', DataTable::None, false, $hero->id );
+		$fields->register( 'field_t36e2_title', 'title', DataTable::Str, false, $hero->id );
+		$fields->register( 'field_t36e2_count', 'count', DataTable::Int, false, $hero->id );
+		$fields->register( 'field_t36e2_label', 'label', DataTable::Str, false, $inner->id );
+		$fields->register( 'field_t36e2_cats', 't36e2_cats', DataTable::Int, true );
+		$this->store = new Store( $db, $fields );
+		$local       = new LocalRegistry();
+		$local->addGroup(
+			array(
+				'key'    => 'group_t36e2',
+				'title'  => 'T36e2',
+				'fields' => array(
+					array(
+						'key'        => 'field_t36e2_hero',
+						'name'       => 't36e2_hero',
+						'type'       => 'group',
+						'sub_fields' => array(
+							array(
+								'key'  => 'field_t36e2_title',
+								'name' => 'title',
+								'type' => 'text',
+							),
+							array(
+								'key'  => 'field_t36e2_count',
+								'name' => 'count',
+								'type' => 'number',
+							),
+							array(
+								'key'        => 'field_t36e2_cta',
+								'name'       => 'cta',
+								'type'       => 'group',
+								'sub_fields' => array(
+									array(
+										'key'  => 'field_t36e2_label',
+										'name' => 'label',
+										'type' => 'text',
+									),
+								),
+							),
+						),
+					),
+					array(
+						'key'        => 'field_t36e2_cats',
+						'name'       => 't36e2_cats',
+						'type'       => 'taxonomy',
+						'taxonomy'   => 'category',
+						'field_type' => 'checkbox',
+						'load_terms' => 1,
+						'save_terms' => 1,
+					),
+				),
+			)
+		);
+		$names        = new FieldNames( $db, $fields );
+		$this->reader = new Reader(
+			$this->store,
+			new FieldLoader( $this->store, new ResultSetRegistry(), new Primer() ),
+			$names,
+			fn( string $key ) => $local->field( $key )
+		);
+		$this->writer = new Writer( $this->store, $this->reader, $names );
+		( new TaxonomyTerms() )->register();
+	}
+
+	/**
+	 * Remove this test's filters.
+	 */
+	public function tear_down() {
+		remove_all_filters( 'acf/load_value/type=taxonomy' );
+		remove_all_filters( 'acf/update_value/type=taxonomy' );
+		parent::tear_down();
+	}
+
+	/**
+	 * A group saved through update_field() reads back as ACF's array, and its children by `group_sub` name.
+	 *
+	 * @return void
+	 */
+	public function test_group_round_trip(): void {
+		$id = self::factory()->post->create();
+		$this->assertTrue(
+			$this->writer->updateField(
+				't36e2_hero',
+				array(
+					'title' => 'Welcome',
+					'count' => '3',
+					'cta'   => array( 'label' => 'Go' ),
+				),
+				$id
+			)
+		);
+		$this->reader->flush();
+		$this->assertSame(
+			array(
+				'title' => 'Welcome',
+				'count' => 3,
+				'cta'   => array( 'label' => 'Go' ),
+			),
+			$this->reader->getField( 't36e2_hero', $id )
+		);
+		$this->assertSame( 'Welcome', $this->reader->getField( 't36e2_hero_title', $id ) );
+		$this->assertSame( 'Go', $this->reader->getField( 't36e2_hero_cta_label', $id ) );
+		$this->assertArrayHasKey( 't36e2_hero', (array) $this->reader->getFields( $id ) );
+		$object = $this->reader->getFieldObject( 't36e2_hero', $id );
+		$this->assertSame( 'Welcome', $object['value']['title'] );
+	}
+
+	/**
+	 * Writing one child by `group_sub` name keeps the others; deleting the group clears them all.
+	 *
+	 * @return void
+	 */
+	public function test_child_write_and_delete(): void {
+		$id = self::factory()->post->create();
+		$this->writer->updateField( 't36e2_hero', array( 'title' => 'A' ), $id );
+		$this->assertTrue( $this->writer->updateField( 't36e2_hero_count', 7, $id ) );
+		$this->reader->flush();
+		$value = $this->reader->getField( 't36e2_hero', $id );
+		$this->assertSame( 'A', $value['title'] );
+		$this->assertSame( 7, $value['count'] );
+		$this->writer->deleteField( 't36e2_hero', $id );
+		$this->reader->flush();
+		$this->assertEmpty( $this->reader->getField( 't36e2_hero', $id ) );
+		$this->assertSame( array(), $this->store->get( ObjectType::Post, $id, 'field_t36e2_hero' )['cta'] ?? array() );
+	}
+
+	/**
+	 * A group with nothing stored is empty and has no meta entry.
+	 *
+	 * @return void
+	 */
+	public function test_empty_group(): void {
+		$id = self::factory()->post->create();
+		$this->assertEmpty( $this->reader->getField( 't36e2_hero', $id ) );
+		$this->assertArrayNotHasKey( 't36e2_hero', $this->reader->meta( $id ) );
+	}
+
+	/**
+	 * `save_terms` sets the post's terms; `load_terms` reads them back, whatever the stored value says.
+	 *
+	 * @return void
+	 */
+	public function test_taxonomy_terms(): void {
+		$id   = self::factory()->post->create();
+		$a    = self::factory()->category->create();
+		$b    = self::factory()->category->create();
+		$this->writer->updateField( 't36e2_cats', array( $a, $b ), $id );
+		$this->assertEqualSets( array( $a, $b ), wp_get_object_terms( $id, 'category', array( 'fields' => 'ids' ) ) );
+		wp_set_object_terms( $id, array( $b ), 'category' );
+		$this->reader->flush();
+		$this->assertEquals( array( $b ), $this->reader->getField( 't36e2_cats', $id, false ) );
+		$this->writer->updateField( 't36e2_cats', '', $id );
+		$this->assertSame( array(), wp_get_object_terms( $id, 'category', array( 'fields' => 'ids' ) ) );
+	}
+}
