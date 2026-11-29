@@ -315,6 +315,8 @@ final class Plugin {
 		if ( ! class_exists( 'ACF', false ) && ! defined( 'ACF_VERSION' ) ) {
 			$services[] = self::localRegistry();
 			$services[] = new Acf\Formatters();
+			$services[] = new Acf\ComplexFormatters();
+			$services[] = new Acf\FieldDescriber( self::localRegistry(), new Loading\Primer(), self::registry() );
 			$services[] = self::reader();
 		}
 		/**
