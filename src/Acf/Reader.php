@@ -328,6 +328,9 @@ final class Reader {
 		if ( 'repeater' === ( $field['type'] ?? '' ) && is_array( $value ) ) {
 			$value = $this->formatRows( $value, $post_id, $field, $escape_html );
 		}
+		if ( ( 'group' === ( $field['type'] ?? '' ) || TypeMap::isGroupClone( $field ) ) && is_array( $value ) ) {
+			$value = $this->formatGroup( $value, $post_id, $field, $escape_html );
+		}
 		$value                  = apply_filters( 'acf/format_value', $value, $post_id, $field, $escape_html ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->values[ $cache ] = $value;
 		return $value;
@@ -577,16 +580,20 @@ final class Reader {
 		$object = PostId::object( $decoded );
 		if ( null !== $object && Upgrader::isCurrent() ) {
 			foreach ( $this->names->all() as $def ) {
-				if ( DataTable::Rows === $def['table'] || DataTable::None === $def['table'] ) {
+				if ( DataTable::Rows === $def['table'] ) {
 					continue;
 				}
 				$owned = $def + array(
-					'type' => $object[0],
-					'id'   => $object[1],
+					'type'  => $object[0],
+					'id'    => $object[1],
+					'child' => false,
 				);
 				$value = $this->read( $owned, $this->typeOf( $def['key'] ) );
 				if ( null === $value ) {
 					continue;
+				}
+				if ( DataTable::None === $def['table'] && 'group' === $this->typeOf( $def['key'] ) ) {
+					$value = ''; // ACF keeps a group's own meta empty; its children are the values.
 				}
 				$meta[ $def['name'] ]       = $value;
 				$meta[ '_' . $def['name'] ] = $def['key'];
@@ -601,33 +608,43 @@ final class Reader {
 	 * @param array{type:string,id:int|string} $decoded Decoded post ID.
 	 * @param string                           $key     Field key, '' when unknown.
 	 * @param string                           $name    Field name.
-	 * @return array{key:string,table:DataTable,multi:bool,type:ObjectType,id:int}|null
+	 * @return array{key:string,table:DataTable,multi:bool,type:ObjectType,id:int,child:bool}|null
 	 */
 	public function owned( array $decoded, string $key, string $name ): ?array {
 		$object = PostId::object( $decoded );
 		if ( null === $object || ! Upgrader::isCurrent() ) {
 			return null;
 		}
-		$def = '' !== $key ? $this->names->byKey( $key ) : null;
-		$def = $def ?? $this->names->byName( $name, $object[0], $object[1] );
-		if ( null === $def || DataTable::Rows === $def['table'] || DataTable::None === $def['table'] ) {
+		$def   = '' !== $key ? $this->names->byKey( $key ) : null;
+		$def   = $def ?? $this->names->byName( $name, $object[0], $object[1] );
+		$child = false;
+		if ( null === $def && '' !== $name ) {
+			// `<group>_<child>`: ACF's meta name for a group's sub-field.
+			$def   = $this->names->groupChild( $name, $object[0], $object[1] );
+			$child = null !== $def;
+		}
+		if ( null === $def || DataTable::Rows === $def['table'] ) {
 			return null;
 		}
 		return $def + array(
-			'type' => $object[0],
-			'id'   => $object[1],
+			'type'  => $object[0],
+			'id'    => $object[1],
+			'child' => $child,
 		);
 	}
 
 	/**
 	 * Raw value of an NF field on an object; null when NF holds none.
 	 *
-	 * @param array{key:string,table:DataTable,multi:bool,type:ObjectType,id:int} $owned    Field and object.
-	 * @param string                                                              $acf_type ACF field type, '' when unknown.
+	 * @param array{key:string,table:DataTable,multi:bool,type:ObjectType,id:int,child?:bool} $owned    Field and object.
+	 * @param string                                                                          $acf_type ACF field type, '' when unknown.
 	 * @return mixed
 	 */
 	private function read( array $owned, string $acf_type ): mixed {
-		if ( ObjectType::Post === $owned['type'] ) {
+		if ( DataTable::None === $owned['table'] ) {
+			return $this->readComposite( $owned );
+		}
+		if ( ObjectType::Post === $owned['type'] && empty( $owned['child'] ) ) {
 			$stored = $this->loader->get( $owned['id'], $owned['key'], '' !== $acf_type ? $acf_type : null );
 		} else {
 			$memo = $owned['type']->value . '|' . $owned['id'] . '|' . $owned['key'];
@@ -648,6 +665,88 @@ final class Reader {
 			return null;
 		}
 		return TypeMap::toRaw( $stored, $acf_type, $owned['table'] );
+	}
+
+	/**
+	 * Raw value of a group, link or Google Map field: the children as ACF loads them (a group by sub-field key,
+	 * link and Google Map by part name). Null when NF holds none of them.
+	 *
+	 * @param array{key:string,table:DataTable,multi:bool,type:ObjectType,id:int,child?:bool} $owned Field and object.
+	 * @return array<string,mixed>|null
+	 */
+	private function readComposite( array $owned ): ?array {
+		$field = $this->lookup( $owned['key'] );
+		$parts = false === $field ? null : TypeMap::composite( $field );
+		if ( null === $parts ) {
+			return null;
+		}
+		try {
+			$stored = $this->store->get( $owned['type'], $owned['id'], $owned['key'] );
+		} catch ( \InvalidArgumentException ) {
+			return null;
+		}
+		$raw = self::compositeRaw( is_array( $stored ) ? $stored : array(), $parts );
+		return array() === $raw ? null : $raw;
+	}
+
+	/**
+	 * Stored children to raw values.
+	 *
+	 * @param array<string,mixed>                                                                                $stored Children by name, as the store returns them.
+	 * @param array<int,array{key:string,name:string,table:DataTable,multi:bool,field:array<string,mixed>|null}> $parts  Child definitions.
+	 * @return array<string,mixed> Empty when every child is unset.
+	 */
+	private static function compositeRaw( array $stored, array $parts ): array {
+		$raw   = array();
+		$found = false;
+		foreach ( $parts as $part ) {
+			$value = $stored[ $part['name'] ] ?? null;
+			$slot  = is_array( $part['field'] ) ? $part['key'] : $part['name'];
+			$inner = is_array( $part['field'] ) ? TypeMap::composite( $part['field'] ) : null;
+			if ( null !== $inner ) {
+				$value = self::compositeRaw( is_array( $value ) ? $value : array(), $inner );
+				if ( array() !== $value ) {
+					$found = true;
+				}
+				$raw[ $slot ] = array() === $value ? '' : $value;
+				continue;
+			}
+			if ( null !== $value && array() !== $value ) {
+				$found = true;
+				$type  = is_array( $part['field'] ) ? (string) ( $part['field']['type'] ?? '' ) : '';
+				$value = TypeMap::toRaw( $value, $type, $part['table'] );
+			} else {
+				$value = $part['multi'] ? array() : '';
+			}
+			$raw[ $slot ] = $value;
+		}
+		return $found ? $raw : array();
+	}
+
+	/**
+	 * The formatted value of a group: an array keyed by sub-field name, each formatted by its own type.
+	 *
+	 * @param array<string,mixed> $value       Raw group value, keyed by sub-field key.
+	 * @param mixed               $post_id     ACF post ID.
+	 * @param array<string,mixed> $field       Group field.
+	 * @param bool                $escape_html HTML-safe output.
+	 * @return array<string,mixed>
+	 */
+	private function formatGroup( array $value, mixed $post_id, array $field, bool $escape_html ): array {
+		$out = array();
+		foreach ( (array) ( TypeMap::composite( $field ) ?? array() ) as $part ) {
+			if ( ! is_array( $part['field'] ) ) {
+				continue;
+			}
+			$sub         = $part['field'];
+			$sub['name'] = (string) ( $field['name'] ?? '' ) . '_' . $part['name'];
+			$raw         = $value[ $part['key'] ] ?? ( 'repeater' === ( $sub['type'] ?? '' ) ? false : null );
+			if ( null === $raw ) {
+				continue;
+			}
+			$out[ $part['name'] ] = $escape_html ? $this->escaped( $raw, $post_id, $sub ) : $this->format( $raw, $post_id, $sub );
+		}
+		return $out;
 	}
 
 	/**
@@ -680,6 +779,16 @@ final class Reader {
 			return $this->format( $value, $post_id, $field, true );
 		}
 		return Formatters::escDeep( $this->format( $value, $post_id, $field ) );
+	}
+
+	/**
+	 * A field definition by key (the local registry, or ACF's own lookup).
+	 *
+	 * @param string $key Field key.
+	 * @return array<string,mixed>|false
+	 */
+	public function definition( string $key ): array|false {
+		return $this->lookup( $key );
 	}
 
 	/**
