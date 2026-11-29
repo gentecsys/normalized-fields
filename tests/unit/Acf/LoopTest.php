@@ -17,7 +17,7 @@ use NF\Storage\ObjectType;
 use NF\Storage\Store;
 
 /**
- * have_rows / the_row / get_sub_field over NF-stored Series rows.
+ * The loop functions / the_row / get_sub_field over NF-stored Series rows.
  */
 class LoopTest extends WP_UnitTestCase {
 
@@ -186,7 +186,7 @@ class LoopTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * get_row returns key-keyed raw values, or formatted name-keyed values with $format.
+	 * The row getter returns key-keyed raw values, or formatted name-keyed values with $format.
 	 */
 	public function test_get_row_shapes(): void {
 		$id = $this->post();
@@ -203,7 +203,7 @@ class LoopTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * get_field() on a Series returns formatted name-keyed rows; raw returns key-keyed rows; empty is false.
+	 * A Series read returns formatted name-keyed rows; raw returns key-keyed rows; empty is false.
 	 */
 	public function test_get_field_returns_rows(): void {
 		$id   = $this->post();
@@ -231,7 +231,7 @@ class LoopTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * the_sub_field echoes the escaped value.
+	 * The sub-field echo prints the escaped value.
 	 */
 	public function test_the_sub_field_echoes(): void {
 		$id = $this->post( 1 );

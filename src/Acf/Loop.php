@@ -224,17 +224,17 @@ final class Loop {
 	/**
 	 * Start a loop on a Series sub-field of the current row.
 	 *
-	 * @param array<string,mixed> $parent Parent loop.
+	 * @param array<string,mixed> $outer    Parent loop.
 	 * @param array<string,mixed> $sub      Sub-field.
 	 * @param string              $selector Selector the loop was opened with.
 	 * @return void
 	 */
-	private function openChild( array $parent, array $sub, string $selector ): void {
-		$sub = $this->reader->subField( $parent['field'], (string) $sub['key'], (int) $parent['i'] );
+	private function openChild( array $outer, array $sub, string $selector ): void {
+		$sub = $this->reader->subField( $outer['field'], (string) $sub['key'], (int) $outer['i'] );
 		if ( false === $sub ) {
 			return;
 		}
-		$this->push( $selector, (string) $sub['name'], $parent['value'][ $parent['i'] ][ $sub['key'] ] ?? null, $sub, $parent['post_id'] );
+		$this->push( $selector, (string) $sub['name'], $outer['value'][ $outer['i'] ][ $sub['key'] ] ?? null, $sub, $outer['post_id'] );
 	}
 
 	/**

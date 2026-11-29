@@ -387,6 +387,14 @@ final class Reader {
 	 * @return mixed
 	 */
 	private function storedReference( array $decoded, string $name ): mixed {
+		$object = PostId::object( $decoded );
+		if ( null !== $object && Upgrader::isCurrent() ) {
+			$series = $this->names->seriesKey( '', $name, $object[0], $object[1] );
+			if ( null !== $series ) {
+				$rows = $this->series( $decoded['type'] . '_' . $decoded['id'], array( 'type' => 'repeater', 'key' => $series, 'name' => $name ) );
+				return is_array( $rows ) ? $series : null;
+			}
+		}
 		$owned = $this->owned( $decoded, '', $name );
 		if ( null !== $owned ) {
 			// The field's type goes to the loader, so the first (batched) load primes its targets.
@@ -497,12 +505,12 @@ final class Reader {
 	 * The bare sub-field name out of a row-prefixed one.
 	 *
 	 * @param array<string,mixed> $sub    Sub-field named for its row.
-	 * @param string              $parent Parent field name.
+	 * @param string              $outer  Parent field name.
 	 * @param int                 $row    Row index.
 	 * @return string
 	 */
-	public function subName( array $sub, string $parent, int $row ): string {
-		$prefix = $parent . '_' . $row . '_';
+	public function subName( array $sub, string $outer, int $row ): string {
+		$prefix = $outer . '_' . $row . '_';
 		$name   = (string) ( $sub['name'] ?? '' );
 		return str_starts_with( $name, $prefix ) ? substr( $name, strlen( $prefix ) ) : $name;
 	}
