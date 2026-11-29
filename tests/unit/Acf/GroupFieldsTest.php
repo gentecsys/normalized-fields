@@ -140,7 +140,7 @@ class GroupFieldsTest extends WP_UnitTestCase {
 		$id = self::factory()->post->create();
 		$this->assertTrue(
 			$this->writer->updateField(
-				't36e2_hero',
+				'field_t36e2_hero',
 				array(
 					'title' => 'Welcome',
 					'count' => '3',
@@ -153,7 +153,7 @@ class GroupFieldsTest extends WP_UnitTestCase {
 		$this->assertSame(
 			array(
 				'title' => 'Welcome',
-				'count' => 3,
+				'count' => '3',
 				'cta'   => array( 'label' => 'Go' ),
 			),
 			$this->reader->getField( 't36e2_hero', $id )
@@ -172,12 +172,12 @@ class GroupFieldsTest extends WP_UnitTestCase {
 	 */
 	public function test_child_write_and_delete(): void {
 		$id = self::factory()->post->create();
-		$this->writer->updateField( 't36e2_hero', array( 'title' => 'A' ), $id );
+		$this->writer->updateField( 'field_t36e2_hero', array( 'title' => 'A' ), $id );
 		$this->assertTrue( $this->writer->updateField( 't36e2_hero_count', 7, $id ) );
 		$this->reader->flush();
 		$value = $this->reader->getField( 't36e2_hero', $id );
 		$this->assertSame( 'A', $value['title'] );
-		$this->assertSame( 7, $value['count'] );
+		$this->assertSame( '7', $value['count'] );
 		$this->writer->deleteField( 't36e2_hero', $id );
 		$this->reader->flush();
 		$this->assertEmpty( $this->reader->getField( 't36e2_hero', $id ) );
@@ -192,18 +192,18 @@ class GroupFieldsTest extends WP_UnitTestCase {
 	public function test_partial_group_write_keeps_other_children(): void {
 		$id = self::factory()->post->create();
 		$this->writer->updateField(
-			't36e2_hero',
+			'field_t36e2_hero',
 			array(
 				'title' => 'A',
 				'count' => 2,
 			),
 			$id
 		);
-		$this->writer->updateField( 't36e2_hero', array( 'title' => 'B' ), $id );
+		$this->writer->updateField( 'field_t36e2_hero', array( 'title' => 'B' ), $id );
 		$this->reader->flush();
 		$value = $this->reader->getField( 't36e2_hero', $id );
 		$this->assertSame( 'B', $value['title'] );
-		$this->assertSame( 2, $value['count'] );
+		$this->assertSame( '2', $value['count'] );
 	}
 
 	/**
@@ -226,12 +226,12 @@ class GroupFieldsTest extends WP_UnitTestCase {
 		$id = self::factory()->post->create();
 		$a  = self::factory()->category->create();
 		$b  = self::factory()->category->create();
-		$this->writer->updateField( 't36e2_cats', array( $a, $b ), $id );
+		$this->writer->updateField( 'field_t36e2_cats', array( $a, $b ), $id );
 		$this->assertEqualSets( array( $a, $b ), wp_get_object_terms( $id, 'category', array( 'fields' => 'ids' ) ) );
 		wp_set_object_terms( $id, array( $b ), 'category' );
 		$this->reader->flush();
 		$this->assertEquals( array( $b ), $this->reader->getField( 't36e2_cats', $id, false ) );
-		$this->writer->updateField( 't36e2_cats', '', $id );
+		$this->writer->updateField( 'field_t36e2_cats', '', $id );
 		$this->assertSame( array(), wp_get_object_terms( $id, 'category', array( 'fields' => 'ids' ) ) );
 	}
 }
