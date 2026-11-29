@@ -196,7 +196,7 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 			update_post_meta( $post, '_thumbnail_id', $att );
 		}
 		wp_cache_flush();
-		$this->assertSame( (string) $att, get_post_meta( $posts[0], '_thumbnail_id', true ) );
+		$this->assertNull( $describer->thumbnail( null, $posts[0], '_thumbnail_id' ) );
 		$this->assertNotFalse( wp_cache_get( $posts[1], 'post_meta' ), 'the set was primed by the first read' );
 		$this->assertNotFalse( wp_cache_get( $posts[2], 'post_meta' ) );
 		$this->assertNotFalse( wp_cache_get( $att, 'posts' ), 'the attachment was primed' );
