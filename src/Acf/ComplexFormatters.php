@@ -11,11 +11,12 @@ namespace NF\Acf;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed, Generic.CodeAnalysis.UnusedFunctionParameter.Found -- filter signatures.
+
 /**
  * Registers `acf/format_value/type=...` callbacks for image, file, gallery, post_object, page_link, relationship,
  * taxonomy, user and link fields, with ACF's return formats.
  */
-// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed, Generic.CodeAnalysis.UnusedFunctionParameter.Found -- filter signatures.
 final class ComplexFormatters {
 
 	/**
@@ -75,7 +76,7 @@ final class ComplexFormatters {
 		if ( ! $value ) {
 			return false;
 		}
-		$ids    = array_map( 'intval', (array) $value );
+		$ids = array_map( 'intval', (array) $value );
 		_prime_post_caches( $ids, false, true );
 		$format = $field['return_format'] ?? 'array';
 		$out    = array();

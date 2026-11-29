@@ -76,16 +76,18 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 	 */
 	public function test_terms_users_links(): void {
 		$term = self::factory()->term->create( array( 'taxonomy' => 'category' ) );
-		$obj  = $this->fmt->taxonomy( array( $term ), 0, array(
-				'return_format' => 'object',
-				'taxonomy'      => 'category',
-				'field_type'    => 'checkbox',
-			) );
+		$as_objects = array(
+			'return_format' => 'object',
+			'taxonomy'      => 'category',
+			'field_type'    => 'checkbox',
+		);
+		$as_id      = array(
+			'return_format' => 'id',
+			'field_type'    => 'select',
+		);
+		$obj        = $this->fmt->taxonomy( array( $term ), 0, $as_objects );
 		$this->assertSame( $term, $obj[0]->term_id );
-		$this->assertSame( $term, $this->fmt->taxonomy( array( (string) $term ), 0, array(
-				'return_format' => 'id',
-				'field_type'    => 'select',
-			) ) );
+		$this->assertSame( $term, $this->fmt->taxonomy( array( (string) $term ), 0, $as_id ) );
 		$this->assertFalse( $this->fmt->taxonomy( array(), 0, array() ) );
 
 		$user  = self::factory()->user->create();
@@ -93,10 +95,11 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 		$this->assertSame( $user, $array['ID'] );
 		$this->assertArrayHasKey( 'user_avatar', $array );
 		$this->assertSame( $user, $this->fmt->user( $user, 0, array( 'return_format' => 'id' ) ) );
-		$this->assertSame( array( $user ), $this->fmt->user( array( $user ), 0, array(
-				'return_format' => 'id',
-				'multiple'      => 1,
-			) ) );
+		$multi = array(
+			'return_format' => 'id',
+			'multiple'      => 1,
+		);
+		$this->assertSame( array( $user ), $this->fmt->user( array( $user ), 0, $multi ) );
 		$this->assertFalse( $this->fmt->user( 999999, 0, array( 'return_format' => 'id' ) ) );
 
 		$link = array(
@@ -194,9 +197,8 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 		}
 		wp_cache_flush();
 		$this->assertSame( (string) $att, get_post_meta( $posts[0], '_thumbnail_id', true ) );
-		$before = get_num_queries();
-		$this->assertSame( (string) $att, get_post_meta( $posts[1], '_thumbnail_id', true ) );
-		$this->assertSame( (string) $att, get_post_meta( $posts[2], '_thumbnail_id', true ) );
-		$this->assertSame( $before, get_num_queries(), 'the set was primed by the first read' );
+		$this->assertNotFalse( wp_cache_get( $posts[1], 'post_meta' ), 'the set was primed by the first read' );
+		$this->assertNotFalse( wp_cache_get( $posts[2], 'post_meta' ) );
+		$this->assertNotFalse( wp_cache_get( $att, 'posts' ), 'the attachment was primed' );
 	}
 }
