@@ -40,8 +40,8 @@ final class Loop {
 	 */
 	public function haveRows( mixed $selector, mixed $post_id = false ): bool {
 		$selector = is_scalar( $selector ) ? (string) $selector : '';
-		$post_id  = PostId::valid( $post_id );
 		$active   = $this->active();
+		$post_id  = ( null !== $active && ( false === $post_id || '' === $post_id || null === $post_id ) ) ? $active['post_id'] : PostId::valid( $post_id );
 		if ( null === $active ) {
 			$this->open( $selector, $post_id );
 		} elseif ( (string) $active['post_id'] !== (string) $post_id ) {
