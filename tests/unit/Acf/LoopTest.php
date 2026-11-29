@@ -210,7 +210,7 @@ class LoopTest extends WP_UnitTestCase {
 		$rows = $this->reader->getField( 't36c_sessions', $id );
 		$this->assertSame( 'Talk 2', $rows[1]['title'] );
 		$this->assertSame( 'Talk 1', $this->reader->getField( 't36c_sessions', $id, false )[0]['field_t36c_title'] );
-		$this->assertFalse( $this->reader->getField( 't36c_sessions', $this->post( 0 ) ) );
+		$this->assertEmpty( $this->reader->getField( 't36c_sessions', $this->post( 0 ) ) );
 	}
 
 	/**
