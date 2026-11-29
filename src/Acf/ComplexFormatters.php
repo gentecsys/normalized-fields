@@ -15,6 +15,7 @@ defined( 'ABSPATH' ) || exit;
  * Registers `acf/format_value/type=...` callbacks for image, file, gallery, post_object, page_link, relationship,
  * taxonomy, user and link fields, with ACF's return formats.
  */
+// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed, Generic.CodeAnalysis.UnusedFunctionParameter.Found -- filter signatures.
 final class ComplexFormatters {
 
 	/**
@@ -52,6 +53,7 @@ final class ComplexFormatters {
 			return false;
 		}
 		$id = (int) $value;
+		_prime_post_caches( array( $id ), false, true );
 		switch ( $field['return_format'] ?? 'array' ) {
 			case 'url':
 				return wp_get_attachment_url( $id );
@@ -74,6 +76,7 @@ final class ComplexFormatters {
 			return false;
 		}
 		$ids    = array_map( 'intval', (array) $value );
+		_prime_post_caches( $ids, false, true );
 		$format = $field['return_format'] ?? 'array';
 		$out    = array();
 		foreach ( $ids as $id ) {
@@ -122,10 +125,10 @@ final class ComplexFormatters {
 	 * @return mixed
 	 */
 	public function pageLink( mixed $value, mixed $post_id, array $field ): mixed {
-		if ( null === $value || '' === $value || array() === $value ) {
+		if ( empty( $value ) ) {
 			return $value;
 		}
-		$one = static fn( mixed $v ): mixed => is_numeric( $v ) ? get_permalink( (int) $v ) : $v;
+		$one = static fn( mixed $v ): mixed => is_numeric( $v ) && (int) $v > 0 ? get_permalink( (int) $v ) : $v;
 		return is_array( $value ) ? array_map( $one, $value ) : $one( $value );
 	}
 
@@ -187,7 +190,9 @@ final class ComplexFormatters {
 			return false;
 		}
 		$out = array();
-		foreach ( array_map( 'intval', (array) $value ) as $id ) {
+		$ids = array_map( 'intval', (array) $value );
+		cache_users( $ids );
+		foreach ( $ids as $id ) {
 			$user = get_userdata( $id );
 			if ( ! $user ) {
 				continue;

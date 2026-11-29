@@ -573,12 +573,13 @@ class ReaderTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_name_selector_primes_targets(): void {
-		$target = self::factory()->post->create();
+		$target = self::factory()->attachment->create( array( 'post_mime_type' => 'image/jpeg' ) );
 		$id     = self::factory()->post->create();
 		$this->put( ObjectType::Post, $id, array( 'field_t36b_img' => $target ) );
 		clean_post_cache( $target );
 		$this->assertFalse( wp_cache_get( $target, 'posts' ) );
-		$this->assertSame( (string) $target, $this->reader->getField( 't36b_photo', $id ) );
+		$value = $this->reader->getField( 't36b_photo', $id );
+		$this->assertSame( $target, $value['ID'] );
 		$this->assertNotFalse( wp_cache_get( $target, 'posts' ), 'the image target was primed' );
 	}
 

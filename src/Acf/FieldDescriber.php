@@ -33,7 +33,7 @@ final class FieldDescriber {
 	 */
 	public function register(): void {
 		add_filter( 'nf/loading/describe_field', array( $this, 'describe' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		add_filter( 'get_post_metadata', array( $this, 'thumbnail' ), 5, 4 );
+		add_filter( 'get_post_metadata', array( $this, 'thumbnail' ), 5, 3 );
 	}
 
 	/**
@@ -49,9 +49,14 @@ final class FieldDescriber {
 		}
 		$name = $query['name'];
 		if ( '' === $query['parent'] ) {
-			$found = $this->registry->field( $name );
-			if ( false !== $found && (string) $found['name'] !== $name ) {
-				$found = false;
+			$found = false;
+			foreach ( $this->registry->groups() as $group ) {
+				foreach ( $this->registry->fields( (string) $group['key'] ) as $candidate ) {
+					if ( (string) $candidate['name'] === $name ) {
+						$found = $candidate;
+						break 2;
+					}
+				}
 			}
 		} else {
 			$found = false;
@@ -74,18 +79,29 @@ final class FieldDescriber {
 	 * @param mixed  $value    Short-circuit value.
 	 * @param int    $post_id  Post ID.
 	 * @param string $meta_key Meta key.
-	 * @param bool   $single   Single value.
 	 * @return mixed
 	 */
-	public function thumbnail( mixed $value, mixed $post_id, mixed $meta_key, mixed $single ): mixed {
-		if ( '_thumbnail_id' !== $meta_key ) {
+	public function thumbnail( mixed $value, int $post_id, string $meta_key ): mixed {
+		if ( '_thumbnail_id' !== $meta_key || null !== $value || $this->priming ) {
 			return $value;
 		}
-		$ids = $this->sets->batchFor( (int) $post_id, '_thumbnail_id' );
-		if ( count( $ids ) > 1 ) {
-			$this->primer->primeThumbnails( $ids );
-			$this->sets->markLoaded( '_thumbnail_id', $ids );
+		$this->priming = true;
+		try {
+			$ids = $this->sets->batchFor( $post_id, '_thumbnail_id' );
+			if ( count( $ids ) > 1 ) {
+				$this->sets->markLoaded( '_thumbnail_id', $ids );
+				$this->primer->primeThumbnails( $ids );
+			}
+		} finally {
+			$this->priming = false;
 		}
 		return $value;
 	}
+
+	/**
+	 * Re-entrancy guard: priming reads `_thumbnail_id` itself.
+	 *
+	 * @var bool
+	 */
+	private bool $priming = false;
 }

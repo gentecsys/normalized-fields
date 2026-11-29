@@ -76,9 +76,16 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 	 */
 	public function test_terms_users_links(): void {
 		$term = self::factory()->term->create( array( 'taxonomy' => 'category' ) );
-		$obj  = $this->fmt->taxonomy( array( $term ), 0, array( 'return_format' => 'object', 'taxonomy' => 'category', 'field_type' => 'checkbox' ) );
+		$obj  = $this->fmt->taxonomy( array( $term ), 0, array(
+				'return_format' => 'object',
+				'taxonomy'      => 'category',
+				'field_type'    => 'checkbox',
+			) );
 		$this->assertSame( $term, $obj[0]->term_id );
-		$this->assertSame( $term, $this->fmt->taxonomy( array( (string) $term ), 0, array( 'return_format' => 'id', 'field_type' => 'select' ) ) );
+		$this->assertSame( $term, $this->fmt->taxonomy( array( (string) $term ), 0, array(
+				'return_format' => 'id',
+				'field_type'    => 'select',
+			) ) );
 		$this->assertFalse( $this->fmt->taxonomy( array(), 0, array() ) );
 
 		$user  = self::factory()->user->create();
@@ -86,7 +93,10 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 		$this->assertSame( $user, $array['ID'] );
 		$this->assertArrayHasKey( 'user_avatar', $array );
 		$this->assertSame( $user, $this->fmt->user( $user, 0, array( 'return_format' => 'id' ) ) );
-		$this->assertSame( array( $user ), $this->fmt->user( array( $user ), 0, array( 'return_format' => 'id', 'multiple' => 1 ) ) );
+		$this->assertSame( array( $user ), $this->fmt->user( array( $user ), 0, array(
+				'return_format' => 'id',
+				'multiple'      => 1,
+			) ) );
 		$this->assertFalse( $this->fmt->user( 999999, 0, array( 'return_format' => 'id' ) ) );
 
 		$link = array(
@@ -160,5 +170,33 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 				)
 			)
 		);
+	}
+
+	/**
+	 * Hooks are registered and the thumbnail filter primes a result set once.
+	 */
+	public function test_hooks_and_thumbnail_priming(): void {
+		$this->fmt->register();
+		foreach ( array( 'image', 'file', 'gallery', 'post_object', 'page_link', 'relationship', 'taxonomy', 'user', 'link' ) as $type ) {
+			$this->assertNotFalse( has_filter( 'acf/format_value/type=' . $type ) );
+		}
+		$sets      = new ResultSetRegistry();
+		$describer = new FieldDescriber( new LocalRegistry(), new Primer(), $sets );
+		$describer->register();
+		$this->assertNotFalse( has_filter( 'nf/loading/describe_field' ) );
+		$this->assertNotFalse( has_filter( 'get_post_metadata' ) );
+
+		$posts = self::factory()->post->create_many( 3 );
+		$sets->register( $posts );
+		$att = self::factory()->attachment->create( array( 'post_mime_type' => 'image/jpeg' ) );
+		foreach ( $posts as $post ) {
+			update_post_meta( $post, '_thumbnail_id', $att );
+		}
+		wp_cache_flush();
+		$this->assertSame( (string) $att, get_post_meta( $posts[0], '_thumbnail_id', true ) );
+		$before = get_num_queries();
+		$this->assertSame( (string) $att, get_post_meta( $posts[1], '_thumbnail_id', true ) );
+		$this->assertSame( (string) $att, get_post_meta( $posts[2], '_thumbnail_id', true ) );
+		$this->assertSame( $before, get_num_queries(), 'the set was primed by the first read' );
 	}
 }
