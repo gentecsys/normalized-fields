@@ -185,9 +185,6 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 		}
 		$sets      = new ResultSetRegistry();
 		$describer = new FieldDescriber( new LocalRegistry(), new Primer(), $sets );
-		$describer->register();
-		$this->assertNotFalse( has_filter( 'nf/loading/describe_field' ) );
-		$this->assertNotFalse( has_filter( 'get_post_metadata' ) );
 
 		$posts = self::factory()->post->create_many( 3 );
 		$sets->register( $posts );
@@ -195,6 +192,10 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 		foreach ( $posts as $post ) {
 			update_post_meta( $post, '_thumbnail_id', $att );
 		}
+		// Hooked after the setup writes: update_post_meta() reads the old value through get_post_metadata.
+		$describer->register();
+		$this->assertNotFalse( has_filter( 'nf/loading/describe_field' ) );
+		$this->assertNotFalse( has_filter( 'get_post_metadata' ) );
 		wp_cache_flush();
 		$this->assertNull( $describer->thumbnail( null, $posts[0], '_thumbnail_id' ) );
 		$this->assertNotFalse( wp_cache_get( $posts[1], 'post_meta' ), 'the set was primed by the first read' );
