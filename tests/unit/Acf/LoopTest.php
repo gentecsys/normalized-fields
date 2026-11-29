@@ -269,7 +269,8 @@ class LoopTest extends WP_UnitTestCase {
 			10,
 			3
 		);
-		$seen = array();
+		$GLOBALS['post'] = get_post( $id ); // Inner have_rows() without a post ID resolves to the current post.
+		$seen            = array();
 		while ( $this->loop->haveRows( 'field_t36c_nested', $id ) ) {
 			$this->loop->theRow();
 			$outer = $this->loop->rowIndex() . $this->loop->getSubField( 'title' );
@@ -280,6 +281,7 @@ class LoopTest extends WP_UnitTestCase {
 			$seen[] = $outer . ':after:' . $this->loop->rowIndex();
 		}
 		remove_all_filters( 'acf/pre_load_value' );
+		unset( $GLOBALS['post'] );
 		$this->assertSame( array( '1A/1a1', '1A/2a2', '1A:after:1', '2B/1b1', '2B:after:2' ), $seen );
 		$this->assertSame( 0, $this->loop->rowIndex() );
 	}
