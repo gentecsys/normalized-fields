@@ -603,7 +603,7 @@ final class Reader {
 	 * @param string                           $name    Field name.
 	 * @return array{key:string,table:DataTable,multi:bool,type:ObjectType,id:int}|null
 	 */
-	private function owned( array $decoded, string $key, string $name ): ?array {
+	public function owned( array $decoded, string $key, string $name ): ?array {
 		$object = PostId::object( $decoded );
 		if ( null === $object || ! Upgrader::isCurrent() ) {
 			return null;
@@ -725,7 +725,7 @@ final class Reader {
 	 * @param mixed $selector Selector.
 	 * @return array<string,mixed>
 	 */
-	private static function dummy( mixed $selector ): array {
+	public static function dummy( mixed $selector ): array {
 		return array(
 			'ID'                => 0,
 			'key'               => '',

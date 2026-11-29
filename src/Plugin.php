@@ -254,7 +254,39 @@ final class Plugin {
 	 * @return Acf\Reader
 	 */
 	public static function reader(): Acf\Reader {
-		return self::$reader ??= new Acf\Reader( self::store(), self::loader(), new Acf\FieldNames( self::db(), self::fields() ) );
+		return self::$reader ??= new Acf\Reader( self::store(), self::loader(), self::names() );
+	}
+
+	/**
+	 * Top-level field lookup shared by the ACF read and write APIs.
+	 *
+	 * @var Acf\FieldNames|null
+	 */
+	private static ?Acf\FieldNames $names = null;
+
+	/**
+	 * The field name and key lookup.
+	 *
+	 * @return Acf\FieldNames
+	 */
+	public static function names(): Acf\FieldNames {
+		return self::$names ??= new Acf\FieldNames( self::db(), self::fields() );
+	}
+
+	/**
+	 * The ACF write API.
+	 *
+	 * @var Acf\Writer|null
+	 */
+	private static ?Acf\Writer $writer = null;
+
+	/**
+	 * The ACF template write API (`update_field()` and its family) used when ACF is not loaded.
+	 *
+	 * @return Acf\Writer
+	 */
+	public static function writer(): Acf\Writer {
+		return self::$writer ??= new Acf\Writer( self::store(), self::reader(), self::names(), self::loop() );
 	}
 
 	/**
