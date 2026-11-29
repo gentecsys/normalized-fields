@@ -391,7 +391,14 @@ final class Reader {
 		if ( null !== $object && Upgrader::isCurrent() ) {
 			$series = $this->names->seriesKey( '', $name, $object[0], $object[1] );
 			if ( null !== $series ) {
-				$rows = $this->series( $decoded['type'] . '_' . $decoded['id'], array( 'type' => 'repeater', 'key' => $series, 'name' => $name ) );
+				$rows = $this->series(
+					'post' === $decoded['type'] ? (int) $decoded['id'] : $decoded['type'] . '_' . $decoded['id'],
+					array(
+						'type' => 'repeater',
+						'key'  => $series,
+						'name' => $name,
+					)
+				);
 				return is_array( $rows ) ? $series : null;
 			}
 		}
