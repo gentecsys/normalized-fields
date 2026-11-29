@@ -304,7 +304,9 @@ final class Writer {
 			}
 			if ( DataTable::None === $nf['table'] ) {
 				// Group, link or Google Map: the store writes each child.
-				$this->store->set( $nf['type'], $nf['id'], $nf['key'], TypeMap::normalizeComposite( $field, $value ) );
+				$def = empty( $field['type'] ) ? $this->reader->definition( $nf['key'] ) : $field;
+				$def = false === $def ? $field : $def;
+				$this->store->set( $nf['type'], $nf['id'], $nf['key'], $this->mergeComposite( $def, $value, $this->store->get( $nf['type'], $nf['id'], $nf['key'] ) ) );
 				return true;
 			}
 			$normal = TypeMap::normalize( is_bool( $value ) ? (int) $value : $value, $nf['table'], $nf['multi'] );
@@ -318,6 +320,30 @@ final class Writer {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * The children to store for a group-like value: those in the value, and the stored ones it leaves out.
+	 *
+	 * @param array<string,mixed> $field   Group, link or map field.
+	 * @param mixed               $value   Value being saved.
+	 * @param mixed               $current Stored children by name.
+	 * @return array<string,mixed>|null
+	 */
+	private function mergeComposite( array $field, mixed $value, mixed $current ): ?array {
+		$normal = TypeMap::normalizeComposite( $field, $value );
+		if ( ! is_array( $value ) || ! is_array( $current ) ) {
+			return $normal;
+		}
+		$out = (array) $normal;
+		foreach ( (array) ( TypeMap::composite( $field ) ?? array() ) as $part ) {
+			$given = array_key_exists( $part['name'], $value ) || array_key_exists( $part['key'], $value )
+				|| ( is_array( $part['field'] ) && isset( $part['field']['__key'] ) && array_key_exists( (string) $part['field']['__key'], $value ) );
+			if ( ! $given && isset( $current[ $part['name'] ] ) ) {
+				$out[ $part['name'] ] = $current[ $part['name'] ];
+			}
+		}
+		return array() === $out ? null : $out;
 	}
 
 	/**

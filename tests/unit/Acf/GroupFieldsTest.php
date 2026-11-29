@@ -185,6 +185,21 @@ class GroupFieldsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Saving some sub-fields of a group keeps the ones the value leaves out.
+	 *
+	 * @return void
+	 */
+	public function test_partial_group_write_keeps_other_children(): void {
+		$id = self::factory()->post->create();
+		$this->writer->updateField( 't36e2_hero', array( 'title' => 'A', 'count' => 2 ), $id );
+		$this->writer->updateField( 't36e2_hero', array( 'title' => 'B' ), $id );
+		$this->reader->flush();
+		$value = $this->reader->getField( 't36e2_hero', $id );
+		$this->assertSame( 'B', $value['title'] );
+		$this->assertSame( 2, $value['count'] );
+	}
+
+	/**
 	 * A group with nothing stored is empty and has no meta entry.
 	 *
 	 * @return void

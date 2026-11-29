@@ -782,6 +782,16 @@ final class Reader {
 	}
 
 	/**
+	 * A field definition by key (the local registry, or ACF's own lookup).
+	 *
+	 * @param string $key Field key.
+	 * @return array<string,mixed>|false
+	 */
+	public function definition( string $key ): array|false {
+		return $this->lookup( $key );
+	}
+
+	/**
 	 * ACF type of a field key, '' when it has no definition.
 	 *
 	 * @param string $key Field key.
