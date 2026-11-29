@@ -392,8 +392,8 @@ final class Writer {
 	/**
 	 * A row keyed by sub-field name or key, as the Store takes it: names to normalised values.
 	 *
-	 * @param string              $series_key Series field key.
-	 * @param array<mixed,mixed>  $row        Row.
+	 * @param string             $series_key Series field key.
+	 * @param array<mixed,mixed> $row        Row.
 	 * @return array<string,mixed>
 	 * @throws \InvalidArgumentException On an unknown or unsupported sub-field.
 	 */

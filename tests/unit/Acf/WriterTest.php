@@ -18,7 +18,7 @@ use NF\Storage\ObjectType;
 use NF\Storage\Store;
 
 /**
- * update_field / delete_field / row functions over the Store, and core meta when NF does not own the field.
+ * Writes with update_field, delete_field and the row functions over the Store, and core meta when NF does not own the field.
  */
 class WriterTest extends WP_UnitTestCase {
 
@@ -117,8 +117,10 @@ class WriterTest extends WP_UnitTestCase {
 			)
 		);
 		$names        = new FieldNames( $db, $fields );
-		$this->reader = new Reader( $this->store, new FieldLoader( $this->store, new ResultSetRegistry() ), $names, fn( string $key ) => $local->field( $key ) );
+		$loader       = new FieldLoader( $this->store, new ResultSetRegistry() );
+		$this->reader = new Reader( $this->store, $loader, $names, fn( string $key ) => $local->field( $key ) );
 		$this->loop   = new Loop( $this->reader );
+		$loader->register();
 		$this->writer = new Writer( $this->store, $this->reader, $names, $this->loop );
 	}
 
@@ -230,15 +232,16 @@ class WriterTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * add_row / update_row / delete_row on a Series, by name or key, with sub-fields by name or key.
+	 * The row functions on a Series, by name or key, with sub-fields by name or key.
 	 */
 	public function test_row_functions(): void {
 		$id = $this->post();
-		$this->assertSame( 1, $this->writer->addRow( 't36d_sessions', $this->r( 'A', 5 ), $id ) );
-		$this->assertSame( 2, $this->writer->addRow( 'field_t36d_series', array(
-				'field_t36d_stitle' => 'B',
-				'field_t36d_mins'   => '7',
-			), $id ) );
+		$this->assertSame( 1, $this->writer->addRow( 'field_t36d_series', $this->r( 'A', 5 ), $id ) );
+		$by_key = array(
+			'field_t36d_stitle' => 'B',
+			'field_t36d_mins'   => '7',
+		);
+		$this->assertSame( 2, $this->writer->addRow( 'field_t36d_series', $by_key, $id ) );
 		$this->assertSame(
 			array(
 				$this->r( 'A', 5 ),
@@ -262,7 +265,7 @@ class WriterTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * update_field with a list of rows replaces the Series; an empty value clears it; the reader sees the change.
+	 * A list of rows given to update_field replaces the Series; an empty value clears it; the reader sees the change.
 	 */
 	public function test_update_series_value(): void {
 		$id = $this->post();
@@ -275,12 +278,12 @@ class WriterTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * update_sub_field writes the current loop row, or an explicit row by path.
+	 * The sub-field writer changes the current loop row, or an explicit row by path.
 	 */
 	public function test_update_sub_field(): void {
 		$id = $this->post();
-		$this->writer->addRow( 't36d_sessions', $this->r( 'A', 1 ), $id );
-		$this->writer->addRow( 't36d_sessions', $this->r( 'B', 2 ), $id );
+		$this->writer->addRow( 'field_t36d_series', $this->r( 'A', 1 ), $id );
+		$this->writer->addRow( 'field_t36d_series', $this->r( 'B', 2 ), $id );
 		$this->assertFalse( $this->writer->updateSubField( 'title', 'X', $id ), 'Outside a loop.' );
 		$this->loop->haveRows( 't36d_sessions', $id );
 		$this->loop->theRow();
@@ -299,7 +302,7 @@ class WriterTest extends WP_UnitTestCase {
 	 */
 	public function test_global_row_functions_signature(): void {
 		$id = $this->post();
-		$this->writer->addRow( 't36d_sessions', $this->r( 'A', 1 ), $id );
+		$this->writer->addRow( 'field_t36d_series', $this->r( 'A', 1 ), $id );
 		$rows = new ReflectionFunction( 'update_row' );
 		$this->assertSame( array( 'selector', 'i', 'row', 'post_id' ), array_map( fn( $p ) => $p->getName(), $rows->getParameters() ) );
 		$del = new ReflectionFunction( 'delete_row' );
@@ -326,7 +329,7 @@ class WriterTest extends WP_UnitTestCase {
 				++$fired;
 			}
 		);
-		$this->assertFalse( $this->writer->addRow( 't36d_sessions', $this->r( 'A', 1 ), $id ) );
+		$this->assertFalse( $this->writer->addRow( 'field_t36d_series', $this->r( 'A', 1 ), $id ) );
 		$this->assertTrue( $this->writer->deleteValue( $id, array( 'name' => 't36d_title' ) ) );
 		$this->assertSame( 2, $fired );
 		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
