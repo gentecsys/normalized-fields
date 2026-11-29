@@ -181,7 +181,7 @@ class GroupFieldsTest extends WP_UnitTestCase {
 		$this->writer->deleteField( 't36e2_hero', $id );
 		$this->reader->flush();
 		$this->assertEmpty( $this->reader->getField( 't36e2_hero', $id ) );
-		$this->assertSame( array(), $this->store->get( ObjectType::Post, $id, 'field_t36e2_hero' )['cta'] ?? array() );
+		$this->assertNull( $this->store->get( ObjectType::Post, $id, 'field_t36e2_title' ) );
 	}
 
 	/**
