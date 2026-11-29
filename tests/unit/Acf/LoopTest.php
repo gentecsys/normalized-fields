@@ -73,6 +73,30 @@ class LoopTest extends WP_UnitTestCase {
 				'title'  => 'T36c',
 				'fields' => array(
 					array(
+						'key'        => 'field_t36c_nested',
+						'name'       => 't36c_nested',
+						'type'       => 'repeater',
+						'sub_fields' => array(
+							array(
+								'key'  => 'field_t36c_n_title',
+								'name' => 'title',
+								'type' => 'text',
+							),
+							array(
+								'key'        => 'field_t36c_n_inner',
+								'name'       => 'inner',
+								'type'       => 'repeater',
+								'sub_fields' => array(
+									array(
+										'key'  => 'field_t36c_n_x',
+										'name' => 'x',
+										'type' => 'text',
+									),
+								),
+							),
+						),
+					),
+					array(
 						'key'        => 'field_t36c_series',
 						'name'       => 't36c_sessions',
 						'type'       => 'repeater',
@@ -215,5 +239,48 @@ class LoopTest extends WP_UnitTestCase {
 		$this->loop->theRow();
 		$this->expectOutputString( 'Talk 1' );
 		$this->loop->theSubField( 'title' );
+	}
+
+	/**
+	 * Nested loops (rows injected through acf/pre_load_value): inner rows restart per outer row, indexes are 1-based
+	 * and the outer loop resumes after the inner one ends.
+	 */
+	public function test_nested_loops(): void {
+		$id = $this->post( 0 );
+		add_filter(
+			'acf/pre_load_value',
+			static fn( $value, $post_id, $field ) => 'field_t36c_nested' === ( $field['key'] ?? '' )
+				? array(
+					array(
+						'field_t36c_n_title' => 'A',
+						'field_t36c_n_inner' => array(
+							array( 'field_t36c_n_x' => 'a1' ),
+							array( 'field_t36c_n_x' => 'a2' ),
+						),
+					),
+					array(
+						'field_t36c_n_title' => 'B',
+						'field_t36c_n_inner' => array(
+							array( 'field_t36c_n_x' => 'b1' ),
+						),
+					),
+				)
+				: $value,
+			10,
+			3
+		);
+		$seen = array();
+		while ( $this->loop->haveRows( 'field_t36c_nested', $id ) ) {
+			$this->loop->theRow();
+			$outer = $this->loop->rowIndex() . $this->loop->getSubField( 'title' );
+			while ( $this->loop->haveRows( 'inner' ) ) {
+				$this->loop->theRow();
+				$seen[] = $outer . '/' . $this->loop->rowIndex() . $this->loop->getSubField( 'x' );
+			}
+			$seen[] = $outer . ':after:' . $this->loop->rowIndex();
+		}
+		remove_all_filters( 'acf/pre_load_value' );
+		$this->assertSame( array( '1A/1a1', '1A/2a2', '1A:after:1', '2B/1b1', '2B:after:2' ), $seen );
+		$this->assertSame( 0, $this->loop->rowIndex() );
 	}
 }

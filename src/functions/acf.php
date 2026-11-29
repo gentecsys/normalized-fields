@@ -251,7 +251,7 @@ if ( ! function_exists( 'get_row_index' ) ) {
 	 *
 	 * @return int
 	 */
-	function get_row_index(  ) {
+	function get_row_index() {
 		return \NF\Plugin::loop()->rowIndex();
 	}
 }
@@ -262,7 +262,7 @@ if ( ! function_exists( 'reset_rows' ) ) {
 	 *
 	 * @return void
 	 */
-	function reset_rows(  ) {
+	function reset_rows() {
 		\NF\Plugin::loop()->reset();
 	}
 }
@@ -306,5 +306,18 @@ if ( ! function_exists( 'get_sub_field_object' ) ) {
 	 */
 	function get_sub_field_object( $selector = '', $format_value = true, $load_value = true, $escape_html = false ) {
 		return \NF\Plugin::loop()->subFieldObject( $selector, $format_value, $load_value, $escape_html );
+	}
+}
+
+if ( ! function_exists( 'has_sub_field' ) ) {
+	/**
+	 * Alias of have_rows() (ACF 4 name).
+	 *
+	 * @param mixed $selector Field name or key.
+	 * @param mixed $post_id  ACF post ID.
+	 * @return bool
+	 */
+	function has_sub_field( $selector, $post_id = false ) {
+		return \NF\Plugin::loop()->haveRows( $selector, $post_id );
 	}
 }

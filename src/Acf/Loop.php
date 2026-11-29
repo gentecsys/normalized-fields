@@ -44,7 +44,7 @@ final class Loop {
 		$active   = $this->active();
 		if ( null === $active ) {
 			$this->open( $selector, $post_id );
-		} elseif ( $active['post_id'] !== $post_id ) {
+		} elseif ( (string) $active['post_id'] !== (string) $post_id ) {
 			$this->reset();
 			$this->open( $selector, $post_id );
 		} elseif ( $active['selector'] !== $selector ) {
@@ -149,7 +149,7 @@ final class Loop {
 	public function theSubField( mixed $selector = '', mixed $format_value = true ): void {
 		$value = $this->getSubField( $selector, $format_value, (bool) $format_value );
 		if ( is_array( $value ) ) {
-			$value = implode( ', ', $value );
+			$value = implode( ', ', array_filter( $value, 'is_scalar' ) );
 		}
 		if ( ! is_scalar( $value ) ) {
 			return;
