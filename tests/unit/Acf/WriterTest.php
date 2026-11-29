@@ -246,17 +246,17 @@ class WriterTest extends WP_UnitTestCase {
 			),
 			$this->store->getRows( ObjectType::Post, $id, 'field_t36d_series' )
 		);
-		$this->assertTrue( $this->writer->updateRow( array( 'minutes' => 9 ), 1, 't36d_sessions', $id ) );
-		$this->assertTrue( $this->writer->updateRow( array( 'title' => 'C' ), 3, 't36d_sessions', $id ), 'One past the end appends.' );
-		$this->assertFalse( $this->writer->updateRow( array( 'title' => 'D' ), 9, 't36d_sessions', $id ) );
-		$this->assertFalse( $this->writer->updateRow( array( 'nope' => 'D' ), 1, 't36d_sessions', $id ), 'Unknown sub-field.' );
+		$this->assertTrue( $this->writer->updateRow( 't36d_sessions', 1, array( 'minutes' => 9 ), $id ) );
+		$this->assertTrue( $this->writer->updateRow( 't36d_sessions', 3, array( 'title' => 'C' ), $id ), 'One past the end appends.' );
+		$this->assertFalse( $this->writer->updateRow( 't36d_sessions', 9, array( 'title' => 'D' ), $id ) );
+		$this->assertFalse( $this->writer->updateRow( 't36d_sessions', 1, array( 'nope' => 'D' ), $id ), 'Unknown sub-field.' );
 		$rows = $this->store->getRows( ObjectType::Post, $id, 'field_t36d_series' );
 		$this->assertCount( 3, $rows );
 		$this->assertSame( 'A', $rows[0]['title'] );
 		$this->assertSame( 9, $rows[0]['minutes'] );
-		$this->assertTrue( $this->writer->deleteRow( 1, 't36d_sessions', $id ) );
+		$this->assertTrue( $this->writer->deleteRow( 't36d_sessions', 1, $id ) );
 		$this->assertSame( 'B', $this->store->getRows( ObjectType::Post, $id, 'field_t36d_series' )[0]['title'] );
-		$this->assertFalse( $this->writer->deleteRow( 9, 't36d_sessions', $id ) );
+		$this->assertFalse( $this->writer->deleteRow( 't36d_sessions', 9, $id ) );
 		$this->assertFalse( $this->writer->addRow( 't36d_title', array( 'x' => 1 ), $id ), 'Not a Series.' );
 		$this->assertFalse( $this->writer->addSubRow( array( 't36d_sessions', 1, 'inner' ), array(), $id ) );
 	}
@@ -295,6 +295,20 @@ class WriterTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The global functions take ACF's argument order.
+	 */
+	public function test_global_row_functions_signature(): void {
+		$id = $this->post();
+		$this->writer->addRow( 't36d_sessions', $this->r( 'A', 1 ), $id );
+		$rows = new ReflectionFunction( 'update_row' );
+		$this->assertSame( array( 'selector', 'i', 'row', 'post_id' ), array_map( fn( $p ) => $p->getName(), $rows->getParameters() ) );
+		$del = new ReflectionFunction( 'delete_row' );
+		$this->assertSame( array( 'selector', 'i', 'post_id' ), array_map( fn( $p ) => $p->getName(), $del->getParameters() ) );
+		$this->assertTrue( $this->writer->updateRow( 't36d_sessions', 1, array( 'minutes' => 9 ), $id ) );
+		$this->assertTrue( $this->writer->deleteRow( 't36d_sessions', 1, $id ) );
+	}
+
+	/**
 	 * While the schema is behind, nothing touches NF tables: the value goes to core meta and a re-copy is requested.
 	 */
 	public function test_schema_behind_writes_core_meta(): void {
@@ -304,8 +318,22 @@ class WriterTest extends WP_UnitTestCase {
 		$this->assertTrue( $this->writer->updateField( 't36d_title', 'late', $id ) );
 		$this->assertSame( 'late', get_post_meta( $id, 't36d_title', true ) );
 		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
+		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
+		$fired = 0;
+		add_action(
+			'nf/acf/write_deferred',
+			function () use ( &$fired ) {
+				++$fired;
+			}
+		);
+		$this->assertFalse( $this->writer->addRow( 't36d_sessions', $this->r( 'A', 1 ), $id ) );
+		$this->assertTrue( $this->writer->deleteValue( $id, array( 'name' => 't36d_title' ) ) );
+		$this->assertSame( 2, $fired );
+		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
+		remove_all_actions( 'nf/acf/write_deferred' );
 		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
 		$this->assertNull( $this->store->get( ObjectType::Post, $id, 'field_t36d_title' ) );
+		$this->assertSame( array(), $this->store->getRows( ObjectType::Post, $id, 'field_t36d_series' ) );
 		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
 	}
 }

@@ -129,6 +129,7 @@ final class Writer {
 				$ok = false;
 			}
 		} elseif ( '' !== $name ) {
+			$this->deferred( $decoded, $post_id, $field );
 			$ok = $this->coreDelete( $decoded, $name );
 		}
 		$this->reader->flush();
@@ -163,13 +164,13 @@ final class Writer {
 	/**
 	 * `update_row()`: merge values into row `$i` (1-based); `$i` one past the end appends.
 	 *
-	 * @param mixed $row      Sub-field values keyed by name or key.
-	 * @param mixed $i        Row number, 1-based.
 	 * @param mixed $selector Series name or key.
+	 * @param mixed $i        Row number, 1-based.
+	 * @param mixed $row      Sub-field values keyed by name or key.
 	 * @param mixed $post_id  ACF post ID.
 	 * @return bool
 	 */
-	public function updateRow( mixed $row = array(), mixed $i = 1, mixed $selector = '', mixed $post_id = false ): bool {
+	public function updateRow( mixed $selector = '', mixed $i = 1, mixed $row = false, mixed $post_id = false ): bool {
 		$series = $this->series( $selector, $post_id );
 		$i      = (int) $i;
 		if ( null === $series || ! is_array( $row ) || $i < 1 ) {
@@ -194,12 +195,12 @@ final class Writer {
 	/**
 	 * `delete_row()`: remove row `$i` (1-based); later rows move up.
 	 *
-	 * @param mixed $i        Row number, 1-based.
 	 * @param mixed $selector Series name or key.
+	 * @param mixed $i        Row number, 1-based.
 	 * @param mixed $post_id  ACF post ID.
 	 * @return bool
 	 */
-	public function deleteRow( mixed $i = 1, mixed $selector = '', mixed $post_id = false ): bool {
+	public function deleteRow( mixed $selector = '', mixed $i = 1, mixed $post_id = false ): bool {
 		$series = $this->series( $selector, $post_id );
 		$i      = (int) $i;
 		if ( null === $series || $i < 1 ) {
@@ -235,13 +236,13 @@ final class Writer {
 			if ( 3 !== count( $path ) || ! is_scalar( $path[2] ) ) {
 				return false;
 			}
-			return $this->updateRow( array( (string) $path[2] => $value ), $path[1], $path[0], $post_id );
+			return $this->updateRow( $path[0], $path[1], array( (string) $path[2] => $value ), $post_id );
 		}
 		$current = $this->loop?->current();
 		if ( null === $current || 1 !== $current['depth'] || $current['row'] < 1 || ! is_scalar( $selector ) ) {
 			return false;
 		}
-		return $this->updateRow( array( (string) $selector => $value ), $current['row'], (string) ( $current['field']['key'] ?? $current['selector'] ), $current['post_id'] );
+		return $this->updateRow( (string) ( $current['field']['key'] ?? $current['selector'] ), $current['row'], array( (string) $selector => $value ), $current['post_id'] );
 	}
 
 	/**
@@ -286,13 +287,7 @@ final class Writer {
 			if ( '' === $name ) {
 				return false;
 			}
-			if ( ! Upgrader::isCurrent() && null !== PostId::object( $decoded ) ) {
-				// Reads look at core meta while the schema is behind; ask for a re-copy after the upgrade.
-				if ( false === get_option( Upgrader::NEEDS_RESYNC ) ) {
-					update_option( Upgrader::NEEDS_RESYNC, 1, false );
-				}
-				do_action( 'nf/acf/write_deferred', $post_id, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-			}
+			$this->deferred( $decoded, $post_id, $field );
 			return $this->coreUpdate( $decoded, $name, $value, (string) ( $field['key'] ?? '' ) );
 		}
 		try {
@@ -318,6 +313,24 @@ final class Writer {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * While the schema is behind, NF tables are not written: ask for a re-copy after the upgrade and say so.
+	 *
+	 * @param array{type:string,id:int|string} $decoded Decoded post ID.
+	 * @param mixed                            $post_id ACF post ID.
+	 * @param array<string,mixed>              $field   Field.
+	 * @return void
+	 */
+	private function deferred( array $decoded, mixed $post_id, array $field ): void {
+		if ( Upgrader::isCurrent() || null === PostId::object( $decoded ) ) {
+			return;
+		}
+		if ( false === get_option( Upgrader::NEEDS_RESYNC ) ) {
+			update_option( Upgrader::NEEDS_RESYNC, 1, false );
+		}
+		do_action( 'nf/acf/write_deferred', $post_id, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
@@ -364,6 +377,7 @@ final class Writer {
 	private function series( mixed $selector, mixed $post_id ): ?array {
 		$post_id = PostId::valid( $post_id );
 		$field   = $this->reader->maybeField( $selector, $post_id );
+		$this->deferred( PostId::decode( $post_id ), $post_id, false === $field ? Reader::dummy( $selector ) : $field );
 		if ( false === $field || 'repeater' !== ( $field['type'] ?? '' ) ) {
 			return null;
 		}

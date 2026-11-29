@@ -367,14 +367,14 @@ if ( ! function_exists( 'update_row' ) ) {
 	/**
 	 * Merge values into a Series row.
 	 *
-	 * @param mixed $row Sub-field values.
-	 * @param mixed $i Row number, 1-based.
 	 * @param mixed $selector Series name or key.
+	 * @param mixed $i Row number, 1-based.
+	 * @param mixed $row Sub-field values.
 	 * @param mixed $post_id ACF post ID.
 	 * @return bool
 	 */
-	function update_row( $row = array(), $i = 1, $selector = '', $post_id = false ) {
-		return \NF\Plugin::writer()->updateRow( $row, $i, $selector, $post_id );
+	function update_row( $selector, $i = 1, $row = false, $post_id = false ) {
+		return \NF\Plugin::writer()->updateRow( $selector, $i, $row, $post_id );
 	}
 }
 
@@ -382,13 +382,13 @@ if ( ! function_exists( 'delete_row' ) ) {
 	/**
 	 * Delete a Series row.
 	 *
-	 * @param mixed $i Row number, 1-based.
 	 * @param mixed $selector Series name or key.
+	 * @param mixed $i Row number, 1-based.
 	 * @param mixed $post_id ACF post ID.
 	 * @return bool
 	 */
-	function delete_row( $i = 1, $selector = '', $post_id = false ) {
-		return \NF\Plugin::writer()->deleteRow( $i, $selector, $post_id );
+	function delete_row( $selector, $i = 1, $post_id = false ) {
+		return \NF\Plugin::writer()->deleteRow( $selector, $i, $post_id );
 	}
 }
 
