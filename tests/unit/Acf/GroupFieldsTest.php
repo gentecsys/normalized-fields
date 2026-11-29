@@ -201,9 +201,9 @@ class GroupFieldsTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_taxonomy_terms(): void {
-		$id   = self::factory()->post->create();
-		$a    = self::factory()->category->create();
-		$b    = self::factory()->category->create();
+		$id = self::factory()->post->create();
+		$a  = self::factory()->category->create();
+		$b  = self::factory()->category->create();
 		$this->writer->updateField( 't36e2_cats', array( $a, $b ), $id );
 		$this->assertEqualSets( array( $a, $b ), wp_get_object_terms( $id, 'category', array( 'fields' => 'ids' ) ) );
 		wp_set_object_terms( $id, array( $b ), 'category' );

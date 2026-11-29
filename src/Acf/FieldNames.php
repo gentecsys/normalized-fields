@@ -137,12 +137,12 @@ final class FieldNames {
 	/**
 	 * Find a (nested) child of a group by the remainder of a meta name.
 	 *
-	 * @param \NF\Storage\FieldDef $parent Group definition.
-	 * @param string                $rest   Child name, or `<inner group>_<child>`.
+	 * @param \NF\Storage\FieldDef $group Group definition.
+	 * @param string               $rest  Child name, or `<inner group>_<child>`.
 	 * @return \NF\Storage\FieldDef|null
 	 */
-	private function descend( \NF\Storage\FieldDef $parent, string $rest ): ?\NF\Storage\FieldDef {
-		foreach ( $this->fields->children( $parent->id ) as $child ) {
+	private function descend( \NF\Storage\FieldDef $group, string $rest ): ?\NF\Storage\FieldDef {
+		foreach ( $this->fields->children( $group->id ) as $child ) {
 			if ( $child->name === $rest && DataTable::None !== $child->table ) {
 				return $child;
 			}

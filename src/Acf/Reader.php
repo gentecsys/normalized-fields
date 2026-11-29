@@ -615,7 +615,7 @@ final class Reader {
 		if ( null === $object || ! Upgrader::isCurrent() ) {
 			return null;
 		}
-		$def = '' !== $key ? $this->names->byKey( $key ) : null;
+		$def   = '' !== $key ? $this->names->byKey( $key ) : null;
 		$def   = $def ?? $this->names->byName( $name, $object[0], $object[1] );
 		$child = false;
 		if ( null === $def && '' !== $name ) {
@@ -637,7 +637,7 @@ final class Reader {
 	 * Raw value of an NF field on an object; null when NF holds none.
 	 *
 	 * @param array{key:string,table:DataTable,multi:bool,type:ObjectType,id:int,child?:bool} $owned    Field and object.
-	 * @param string                                                              $acf_type ACF field type, '' when unknown.
+	 * @param string                                                                          $acf_type ACF field type, '' when unknown.
 	 * @return mixed
 	 */
 	private function read( array $owned, string $acf_type ): mixed {
@@ -692,8 +692,8 @@ final class Reader {
 	/**
 	 * Stored children to raw values.
 	 *
-	 * @param array<string,mixed> $stored Children by name, as the store returns them.
-	 * @param array<int,array{key:string,name:string,table:DataTable,multi:bool,field:array<string,mixed>|null}> $parts Child definitions.
+	 * @param array<string,mixed>                                                                                $stored Children by name, as the store returns them.
+	 * @param array<int,array{key:string,name:string,table:DataTable,multi:bool,field:array<string,mixed>|null}> $parts  Child definitions.
 	 * @return array<string,mixed> Empty when every child is unset.
 	 */
 	private static function compositeRaw( array $stored, array $parts ): array {
