@@ -321,3 +321,155 @@ if ( ! function_exists( 'has_sub_field' ) ) {
 		return \NF\Plugin::loop()->haveRows( $selector, $post_id );
 	}
 }
+
+if ( ! function_exists( 'update_field' ) ) {
+	/**
+	 * Update a field value (null deletes).
+	 *
+	 * @param mixed $selector Field name or key.
+	 * @param mixed $value Value.
+	 * @param mixed $post_id ACF post ID.
+	 * @return bool
+	 */
+	function update_field( $selector, $value, $post_id = false ) {
+		return \NF\Plugin::writer()->updateField( $selector, $value, $post_id );
+	}
+}
+
+if ( ! function_exists( 'delete_field' ) ) {
+	/**
+	 * Delete a field value.
+	 *
+	 * @param mixed $selector Field name or key.
+	 * @param mixed $post_id ACF post ID.
+	 * @return bool
+	 */
+	function delete_field( $selector, $post_id = false ) {
+		return \NF\Plugin::writer()->deleteField( $selector, $post_id );
+	}
+}
+
+if ( ! function_exists( 'add_row' ) ) {
+	/**
+	 * Append a row to a Series; returns its 1-based index.
+	 *
+	 * @param mixed $selector Series name or key.
+	 * @param mixed $row Sub-field values.
+	 * @param mixed $post_id ACF post ID.
+	 * @return int|false
+	 */
+	function add_row( $selector, $row = false, $post_id = false ) {
+		return \NF\Plugin::writer()->addRow( $selector, $row, $post_id );
+	}
+}
+
+if ( ! function_exists( 'update_row' ) ) {
+	/**
+	 * Merge values into a Series row.
+	 *
+	 * @param mixed $row Sub-field values.
+	 * @param mixed $i Row number, 1-based.
+	 * @param mixed $selector Series name or key.
+	 * @param mixed $post_id ACF post ID.
+	 * @return bool
+	 */
+	function update_row( $row = array(), $i = 1, $selector = '', $post_id = false ) {
+		return \NF\Plugin::writer()->updateRow( $row, $i, $selector, $post_id );
+	}
+}
+
+if ( ! function_exists( 'delete_row' ) ) {
+	/**
+	 * Delete a Series row.
+	 *
+	 * @param mixed $i Row number, 1-based.
+	 * @param mixed $selector Series name or key.
+	 * @param mixed $post_id ACF post ID.
+	 * @return bool
+	 */
+	function delete_row( $i = 1, $selector = '', $post_id = false ) {
+		return \NF\Plugin::writer()->deleteRow( $i, $selector, $post_id );
+	}
+}
+
+if ( ! function_exists( 'update_sub_field' ) ) {
+	/**
+	 * Update a sub-field of the current loop row, or of an explicit row.
+	 *
+	 * @param mixed $selector Sub-field name or key, or array( series, row, sub-field ).
+	 * @param mixed $value Value.
+	 * @param mixed $post_id ACF post ID.
+	 * @return bool
+	 */
+	function update_sub_field( $selector, $value, $post_id = false ) {
+		return \NF\Plugin::writer()->updateSubField( $selector, $value, $post_id );
+	}
+}
+
+if ( ! function_exists( 'add_sub_row' ) ) {
+	/**
+	 * Append a nested row (nested Series are not stored yet: false).
+	 *
+	 * @param mixed $selector Path.
+	 * @param mixed $row Row.
+	 * @param mixed $post_id ACF post ID.
+	 * @return bool
+	 */
+	function add_sub_row( $selector, $row = false, $post_id = false ) {
+		return \NF\Plugin::writer()->addSubRow( $selector, $row, $post_id );
+	}
+}
+
+if ( ! function_exists( 'delete_sub_row' ) ) {
+	/**
+	 * Delete a nested row (nested Series are not stored yet: false).
+	 *
+	 * @param mixed $selector Path.
+	 * @param mixed $i Row number.
+	 * @param mixed $post_id ACF post ID.
+	 * @return bool
+	 */
+	function delete_sub_row( $selector, $i = 1, $post_id = false ) {
+		return \NF\Plugin::writer()->deleteSubRow( $selector, $i, $post_id );
+	}
+}
+
+if ( ! function_exists( 'acf_update_values' ) ) {
+	/**
+	 * Update values keyed by field key.
+	 *
+	 * @param mixed $values Values keyed by field key.
+	 * @param mixed $post_id ACF post ID.
+	 * @return void
+	 */
+	function acf_update_values( $values, $post_id ) {
+		\NF\Plugin::writer()->updateValues( $values, $post_id );
+	}
+}
+
+if ( ! function_exists( 'acf_delete_value' ) ) {
+	/**
+	 * Delete a value for a field array.
+	 *
+	 * @param mixed $post_id ACF post ID.
+	 * @param mixed $field Field array.
+	 * @return bool
+	 */
+	function acf_delete_value( $post_id, $field ) {
+		return \NF\Plugin::writer()->deleteValue( $post_id, (array) $field );
+	}
+}
+
+if ( ! function_exists( 'acf_update_value' ) ) {
+	/**
+	 * Update a value for a field array.
+	 *
+	 * @param mixed $value   Value.
+	 * @param mixed $post_id ACF post ID.
+	 * @param mixed $field   Field array.
+	 * @return bool
+	 */
+	function acf_update_value( $value, $post_id, $field ) {
+		return \NF\Plugin::writer()->updateValue( $value, $post_id, (array) $field );
+	}
+}

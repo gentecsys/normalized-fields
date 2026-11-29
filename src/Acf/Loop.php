@@ -196,6 +196,25 @@ final class Loop {
 	}
 
 	/**
+	 * The innermost loop and the depth of the stack, for the write API's current-row functions.
+	 *
+	 * @return array{selector:string,field:array<string,mixed>,post_id:mixed,row:int,depth:int}|null Row is 1-based, 0 before the first `the_row()`.
+	 */
+	public function current(): ?array {
+		$loop = $this->active();
+		if ( null === $loop ) {
+			return null;
+		}
+		return array(
+			'selector' => (string) $loop['selector'],
+			'field'    => (array) $loop['field'],
+			'post_id'  => $loop['post_id'],
+			'row'      => (int) $loop['i'] + 1,
+			'depth'    => count( $this->loops ),
+		);
+	}
+
+	/**
 	 * The innermost loop.
 	 *
 	 * @return array<string,mixed>|null
