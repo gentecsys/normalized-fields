@@ -75,7 +75,7 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 	 * Taxonomy, user and link formats.
 	 */
 	public function test_terms_users_links(): void {
-		$term = self::factory()->term->create( array( 'taxonomy' => 'category' ) );
+		$term       = self::factory()->term->create( array( 'taxonomy' => 'category' ) );
 		$as_objects = array(
 			'return_format' => 'object',
 			'taxonomy'      => 'category',
