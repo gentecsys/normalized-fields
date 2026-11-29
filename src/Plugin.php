@@ -258,6 +258,22 @@ final class Plugin {
 	}
 
 	/**
+	 * The Series loop state.
+	 *
+	 * @var Acf\Loop|null
+	 */
+	private static ?Acf\Loop $loop = null;
+
+	/**
+	 * The ACF Series loop (`have_rows()` and friends) used when ACF is not loaded.
+	 *
+	 * @return Acf\Loop
+	 */
+	public static function loop(): Acf\Loop {
+		return self::$loop ??= new Acf\Loop( self::reader() );
+	}
+
+	/**
 	 * Services to register. Each exposes a register() method that adds its hooks.
 	 *
 	 * @return object[]

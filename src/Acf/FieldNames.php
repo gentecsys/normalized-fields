@@ -106,6 +106,46 @@ final class FieldNames {
 	}
 
 	/**
+	 * The sub-fields of a Series field, by name.
+	 *
+	 * @param string $key Series field key.
+	 * @return array<string,array{key:string,table:DataTable,multi:bool}>
+	 */
+	public function subFields( string $key ): array {
+		$def = $this->fields->byKey( $key );
+		if ( null === $def || DataTable::Rows !== $def->table ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $this->fields->children( $def->id ) as $child ) {
+			$out[ $child->name ] = array(
+				'key'   => $child->key,
+				'table' => $child->table,
+				'multi' => $child->multi,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * The top-level Series field behind a key or a name on an object.
+	 *
+	 * @param string     $key  Field key, '' when unknown.
+	 * @param string     $name Field name.
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return string|null The Series field key, or null when the field is not an NF Series there.
+	 */
+	public function seriesKey( string $key, string $name, ObjectType $type, int $id ): ?string {
+		$def = '' !== $key ? $this->fields->byKey( $key ) : null;
+		if ( null !== $def ) {
+			return 0 === $def->parentId && DataTable::Rows === $def->table ? $def->key : null;
+		}
+		$def = $this->byName( $name, $type, $id );
+		return null !== $def && DataTable::Rows === $def['table'] ? $def['key'] : null;
+	}
+
+	/**
 	 * Every top-level field, in registration order.
 	 *
 	 * @return array<int,array{key:string,name:string,table:DataTable,multi:bool}>
