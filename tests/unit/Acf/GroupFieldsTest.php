@@ -191,7 +191,14 @@ class GroupFieldsTest extends WP_UnitTestCase {
 	 */
 	public function test_partial_group_write_keeps_other_children(): void {
 		$id = self::factory()->post->create();
-		$this->writer->updateField( 't36e2_hero', array( 'title' => 'A', 'count' => 2 ), $id );
+		$this->writer->updateField(
+			't36e2_hero',
+			array(
+				'title' => 'A',
+				'count' => 2,
+			),
+			$id
+		);
 		$this->writer->updateField( 't36e2_hero', array( 'title' => 'B' ), $id );
 		$this->reader->flush();
 		$value = $this->reader->getField( 't36e2_hero', $id );
