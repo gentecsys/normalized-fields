@@ -207,3 +207,104 @@ if ( ! function_exists( 'acf_esc_html' ) ) {
 		return \NF\Acf\Formatters::escHtml( $value );
 	}
 }
+
+if ( ! function_exists( 'have_rows' ) ) {
+	/**
+	 * Whether the loop has a next row.
+	 *
+	 * @param mixed $selector Argument.
+	 * @param mixed $post_id Argument.
+	 * @return bool
+	 */
+	function have_rows( $selector, $post_id = false ) {
+		return \NF\Plugin::loop()->haveRows( $selector, $post_id );
+	}
+}
+
+if ( ! function_exists( 'the_row' ) ) {
+	/**
+	 * Step to the next row.
+	 *
+	 * @param mixed $format Argument.
+	 * @return mixed
+	 */
+	function the_row( $format = false ) {
+		return \NF\Plugin::loop()->theRow( $format );
+	}
+}
+
+if ( ! function_exists( 'get_row' ) ) {
+	/**
+	 * The current row.
+	 *
+	 * @param mixed $format Argument.
+	 * @return mixed
+	 */
+	function get_row( $format = false ) {
+		return \NF\Plugin::loop()->getRow( $format );
+	}
+}
+
+if ( ! function_exists( 'get_row_index' ) ) {
+	/**
+	 * 1-based index of the current row.
+	 *
+	 * @return int
+	 */
+	function get_row_index(  ) {
+		return \NF\Plugin::loop()->rowIndex();
+	}
+}
+
+if ( ! function_exists( 'reset_rows' ) ) {
+	/**
+	 * Drop every loop.
+	 *
+	 * @return void
+	 */
+	function reset_rows(  ) {
+		\NF\Plugin::loop()->reset();
+	}
+}
+
+if ( ! function_exists( 'get_sub_field' ) ) {
+	/**
+	 * A sub-field value in the current row.
+	 *
+	 * @param mixed $selector Argument.
+	 * @param mixed $format_value Argument.
+	 * @param mixed $escape_html Argument.
+	 * @return mixed
+	 */
+	function get_sub_field( $selector = '', $format_value = true, $escape_html = false ) {
+		return \NF\Plugin::loop()->getSubField( $selector, $format_value, $escape_html );
+	}
+}
+
+if ( ! function_exists( 'the_sub_field' ) ) {
+	/**
+	 * Echo a sub-field value.
+	 *
+	 * @param mixed $selector Argument.
+	 * @param mixed $format_value Argument.
+	 * @return void
+	 */
+	function the_sub_field( $selector = '', $format_value = true ) {
+		\NF\Plugin::loop()->theSubField( $selector, $format_value );
+	}
+}
+
+if ( ! function_exists( 'get_sub_field_object' ) ) {
+	/**
+	 * A sub-field definition with its value.
+	 *
+	 * @param mixed $selector Argument.
+	 * @param mixed $format_value Argument.
+	 * @param mixed $load_value Argument.
+	 * @param mixed $escape_html Argument.
+	 * @return mixed
+	 */
+	function get_sub_field_object( $selector = '', $format_value = true, $load_value = true, $escape_html = false ) {
+		return \NF\Plugin::loop()->subFieldObject( $selector, $format_value, $load_value, $escape_html );
+	}
+}

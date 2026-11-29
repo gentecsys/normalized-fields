@@ -295,7 +295,7 @@ final class Reader {
 			if ( isset( $this->values[ $cache ] ) ) {
 				return $this->values[ $cache ];
 			}
-			$value = $this->metadata( $post_id, $field );
+			$value = $this->series( $post_id, $field ) ?? $this->metadata( $post_id, $field );
 		}
 		if ( null === $value && isset( $field['default_value'] ) ) {
 			$value = $field['default_value'];
@@ -324,6 +324,9 @@ final class Reader {
 		$cache = self::cacheKey( $post_id, (string) ( $field['name'] ?? '' ) ) . ( $escape_html ? ':escaped' : ':formatted' );
 		if ( isset( $this->values[ $cache ] ) ) {
 			return $this->values[ $cache ];
+		}
+		if ( 'repeater' === ( $field['type'] ?? '' ) && is_array( $value ) ) {
+			$value = $this->formatRows( $value, $post_id, $field, $escape_html );
 		}
 		$value                  = apply_filters( 'acf/format_value', $value, $post_id, $field, $escape_html ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->values[ $cache ] = $value;
@@ -390,6 +393,118 @@ final class Reader {
 			return null === $this->read( $owned, $this->typeOf( $owned['key'] ) ) ? null : $owned['key'];
 		}
 		return $this->core( $decoded, $name, true );
+	}
+
+	/**
+	 * The rows of a Series NF stores, in ACF's load shape: a list of rows keyed by sub-field key with raw values.
+	 *
+	 * @param mixed               $post_id ACF post ID.
+	 * @param array<string,mixed> $field   Field.
+	 * @return array<int,array<string,mixed>>|false|null Null when NF does not own the field; false when it has no rows.
+	 */
+	public function series( mixed $post_id, array $field ): array|false|null {
+		if ( 'repeater' !== ( $field['type'] ?? '' ) || ! Upgrader::isCurrent() ) {
+			return null;
+		}
+		$decoded = PostId::decode( $post_id );
+		$object  = PostId::object( $decoded );
+		if ( null === $object || ! in_array( $decoded['type'], PostId::META_TYPES, true ) ) {
+			return null;
+		}
+		$pre = apply_filters( 'acf/pre_load_metadata', null, $post_id, (string) ( $field['name'] ?? '' ), false ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( null !== $pre ) {
+			return null;
+		}
+		$key = $this->names->seriesKey( (string) ( $field['key'] ?? '' ), (string) ( $field['name'] ?? '' ), $object[0], $object[1] );
+		if ( null === $key ) {
+			return null;
+		}
+		try {
+			$stored = ObjectType::Post === $object[0] ? $this->loader->rows( $object[1], $key ) : $this->store->getRows( $object[0], $object[1], $key );
+		} catch ( \InvalidArgumentException ) {
+			return null;
+		}
+		$subs = $this->names->subFields( $key );
+		$out  = array();
+		foreach ( $stored as $row ) {
+			$raw = array();
+			foreach ( $row as $name => $value ) {
+				$sub = $subs[ $name ] ?? null;
+				if ( null === $sub ) {
+					continue;
+				}
+				$type = $this->typeOf( $sub['key'] );
+				if ( DataTable::None !== $sub['table'] && null !== $value && array() !== $value ) {
+					$value = TypeMap::toRaw( $value, $type, $sub['table'] );
+				}
+				$raw[ $sub['key'] ] = $value;
+			}
+			$out[] = $raw;
+		}
+		return array() === $out ? false : $out;
+	}
+
+	/**
+	 * A Series sub-field definition by name or key, named for the row it is read in (`series_0_sub`), as ACF does.
+	 *
+	 * @param array<string,mixed> $field    Series field.
+	 * @param string              $selector Sub-field name or key.
+	 * @param int                 $row      Row index, -1 for the bare sub-field.
+	 * @return array<string,mixed>|false
+	 */
+	public function subField( array $field, string $selector, int $row = -1 ): array|false {
+		foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
+			if ( is_array( $sub ) && ( ( $sub['name'] ?? null ) === $selector || ( $sub['key'] ?? null ) === $selector ) ) {
+				$sub['parent'] = $field['ID'] ?? ( $field['key'] ?? 0 );
+				if ( $row >= 0 ) {
+					$sub['name'] = ( $field['name'] ?? '' ) . '_' . $row . '_' . ( $sub['name'] ?? '' );
+				}
+				return $sub;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The formatted rows of a Series: a list of rows keyed by sub-field name.
+	 *
+	 * @param array<int|string,mixed> $rows        Rows in load shape.
+	 * @param mixed                   $post_id     ACF post ID.
+	 * @param array<string,mixed>     $field       Series field.
+	 * @param bool                    $escape_html HTML-safe output.
+	 * @return array<int,array<string,mixed>>|false
+	 */
+	private function formatRows( array $rows, mixed $post_id, array $field, bool $escape_html ): array|false {
+		$out = array();
+		foreach ( array_values( $rows ) as $i => $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$formatted = array();
+			foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
+				$sub = is_array( $sub ) ? $this->subField( $field, (string) ( $sub['key'] ?? '' ), $i ) : false;
+				if ( false === $sub || ! array_key_exists( $sub['key'], $row ) ) {
+					continue;
+				}
+				$formatted[ $this->subName( $sub, (string) ( $field['name'] ?? '' ), $i ) ] = $escape_html ? $this->escaped( $row[ $sub['key'] ], $post_id, $sub ) : $this->format( $row[ $sub['key'] ], $post_id, $sub );
+			}
+			$out[] = $formatted;
+		}
+		return array() === $out ? false : $out;
+	}
+
+	/**
+	 * The bare sub-field name out of a row-prefixed one.
+	 *
+	 * @param array<string,mixed> $sub    Sub-field named for its row.
+	 * @param string              $parent Parent field name.
+	 * @param int                 $row    Row index.
+	 * @return string
+	 */
+	public function subName( array $sub, string $parent, int $row ): string {
+		$prefix = $parent . '_' . $row . '_';
+		$name   = (string) ( $sub['name'] ?? '' );
+		return str_starts_with( $name, $prefix ) ? substr( $name, strlen( $prefix ) ) : $name;
 	}
 
 	/**
