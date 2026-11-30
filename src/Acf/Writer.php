@@ -125,6 +125,7 @@ final class Writer {
 		if ( null !== $nf ) {
 			try {
 				$this->store->delete( $nf['type'], $nf['id'], $nf['key'] );
+				$this->dropCore( $decoded, $name );
 			} catch ( \Throwable $e ) {
 				do_action( 'nf/meta/error', $e, $name, $nf['id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				$ok = false;
@@ -322,7 +323,14 @@ final class Writer {
 				if ( ! is_array( $value ) && ! in_array( $value, array( '', false, 0, '0' ), true ) ) {
 					return false;
 				}
-				$this->store->setRows( $nf['type'], $nf['id'], $nf['key'], array_map( fn( $r ) => $this->toStoreRow( $nf['key'], (array) $r ), $rows ) );
+				$new = array_map( fn( $r ) => $this->toStoreRow( $nf['key'], (array) $r ), $rows );
+				if ( array() !== $new && $this->store->getRows( $nf['type'], $nf['id'], $nf['key'] ) === $new ) {
+					return false; // Unchanged, as update_metadata() reports it.
+				}
+				$this->store->setRows( $nf['type'], $nf['id'], $nf['key'], $new );
+				if ( array() === $new ) {
+					$this->dropCore( $decoded, $name );
+				}
 				return true;
 			}
 			if ( $nf['multi'] && ! is_array( $value ) ) {
@@ -336,6 +344,9 @@ final class Writer {
 				return true;
 			}
 			$normal = TypeMap::normalize( is_bool( $value ) ? (int) $value : $value, $nf['table'], $nf['multi'] );
+			if ( null !== $normal && array() !== $normal && $this->store->get( $nf['type'], $nf['id'], $nf['key'] ) === $normal ) {
+				return false; // Unchanged, as update_metadata() reports it.
+			}
 			if ( ( null === $normal || array() === $normal ) && ( '' === $value || array() === $value ) ) {
 				$this->store->setEmpty( $nf['type'], $nf['id'], $nf['key'] ); // Saved empty, as ACF keeps '' and its reference.
 			} else {
@@ -525,6 +536,19 @@ final class Writer {
 			update_metadata( $decoded['type'], (int) $decoded['id'], '_' . $name, $key );
 		}
 		return false !== $ok;
+	}
+
+	/**
+	 * Remove a stale core copy of a value NF now owns, so a name-only read does not fall back to it.
+	 *
+	 * @param array{type:string,id:int|string} $decoded Decoded post ID.
+	 * @param string                           $name    Field name.
+	 * @return void
+	 */
+	private function dropCore( array $decoded, string $name ): void {
+		if ( '' !== $name && 'option' !== $decoded['type'] ) {
+			$this->coreDelete( $decoded, $name );
+		}
 	}
 
 	/**
