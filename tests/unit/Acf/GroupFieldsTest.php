@@ -111,10 +111,12 @@ class GroupFieldsTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		$names        = new FieldNames( $db, $fields );
+		$names  = new FieldNames( $db, $fields );
+		$loader = new FieldLoader( $this->store, new ResultSetRegistry(), new Primer() );
+		$loader->register(); // Store writes drop loaded values, as in the plugin.
 		$this->reader = new Reader(
 			$this->store,
-			new FieldLoader( $this->store, new ResultSetRegistry(), new Primer() ),
+			$loader,
 			$names,
 			fn( string $key ) => $local->field( $key )
 		);

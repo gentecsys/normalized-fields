@@ -46,6 +46,18 @@ final class Store {
 	private ?array $offType = null;
 
 	/**
+	 * Option listing the Series field IDs that have been saved with no rows (see hasEmptyRows()).
+	 */
+	public const EMPTY_ROWS_OPTION = 'nf_empty_series_fields';
+
+	/**
+	 * Memo of the empty-Series option, keyed by field ID.
+	 *
+	 * @var array<int,true>|null
+	 */
+	private ?array $emptyRows = null;
+
+	/**
 	 * Saved-empty memo from reads: "type|object|field" => whether a saved-empty marker exists.
 	 *
 	 * @var array<string,bool>
@@ -276,6 +288,30 @@ final class Store {
 	}
 
 	/**
+	 * Whether a Series was saved with no rows on an object (ACF keeps `''` and its reference). One query, and only
+	 * for Series that ever were saved empty.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @param string     $key  Series field key.
+	 * @return bool
+	 */
+	public function hasEmptyRows( ObjectType $type, int $id, string $key ): bool {
+		$def = $this->fields->byKey( $key );
+		if ( null === $def || DataTable::Rows !== $def->table || ! isset( $this->emptyRowIds()[ $def->id ] ) ) {
+			return false;
+		}
+		$memo = self::memoKey( $type, $id, $def );
+		if ( ! isset( $this->savedEmpty[ $memo ] ) ) {
+			$this->savedEmpty[ $memo ] = array() !== $this->db->select(
+				'SELECT field_id FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = 0',
+				array( $type->value, $id, $def->id )
+			);
+		}
+		return $this->savedEmpty[ $memo ];
+	}
+
+	/**
 	 * Forget the saved-empty memo (switch_blog, or a flush).
 	 *
 	 * @return void
@@ -283,6 +319,7 @@ final class Store {
 	public function forgetSavedEmpty(): void {
 		$this->savedEmpty = array();
 		$this->offType    = null;
+		$this->emptyRows  = null;
 	}
 
 	/**
@@ -592,6 +629,16 @@ final class Store {
 		$this->db->transaction(
 			function () use ( $def, $type, $id, $rows, $byName ): void {
 				$this->deleteRows( $def, $type, $id );
+				if ( array() === $rows ) {
+					// Saved with no rows: a marker, so reads tell it from a Series never saved.
+					$this->markEmptyRows( $def );
+					$this->db->execute(
+						'INSERT INTO ' . $this->db->table( 'nf_json' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)',
+						array( $type->value, $id, $def->id, DataTable::Json->toDb( null ) )
+					);
+					$this->savedEmpty[ self::memoKey( $type, $id, $def ) ] = true;
+					return;
+				}
 				$order = 0;
 				foreach ( array_values( $rows ) as $row ) {
 					$this->db->execute(
@@ -750,6 +797,33 @@ final class Store {
 			return array( $value );
 		}
 		return array_map( fn( array $r ): mixed => $def->table->fromDb( $r['value'] ), $rows );
+	}
+
+	/**
+	 * Series field IDs that have been saved with no rows, from the option.
+	 *
+	 * @return array<int,true>
+	 */
+	private function emptyRowIds(): array {
+		if ( null === $this->emptyRows ) {
+			$ids             = get_option( self::EMPTY_ROWS_OPTION, array() );
+			$this->emptyRows = array_fill_keys( array_map( 'intval', is_array( $ids ) ? $ids : array() ), true );
+		}
+		return $this->emptyRows;
+	}
+
+	/**
+	 * Record that a Series has been saved with no rows.
+	 *
+	 * @param FieldDef $def Series field.
+	 * @return void
+	 */
+	private function markEmptyRows( FieldDef $def ): void {
+		if ( isset( $this->emptyRowIds()[ $def->id ] ) ) {
+			return;
+		}
+		$this->emptyRows[ $def->id ] = true;
+		update_option( self::EMPTY_ROWS_OPTION, array_keys( (array) $this->emptyRows ), true );
 	}
 
 	/**
@@ -915,6 +989,13 @@ final class Store {
 	 * @return void
 	 */
 	private function deleteRows( FieldDef $def, ObjectType $type, int $id ): void {
+		if ( isset( $this->emptyRowIds()[ $def->id ] ) ) {
+			$this->db->execute(
+				'DELETE FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = 0',
+				array( $type->value, $id, $def->id )
+			);
+		}
+		unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
 		$rows = $this->db->select(
 			'SELECT row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ?',
 			array( $type->value, $id, $def->id )

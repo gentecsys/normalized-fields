@@ -125,10 +125,13 @@ final class Writer {
 		if ( null !== $nf ) {
 			try {
 				$this->store->delete( $nf['type'], $nf['id'], $nf['key'] );
-				$this->dropCore( $decoded, $name );
 			} catch ( \Throwable $e ) {
 				do_action( 'nf/meta/error', $e, $name, $nf['id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				$ok = false;
+			}
+			if ( '' !== $name ) {
+				// ACF's own copy (left by a port, or written before NF owned the field) would otherwise be read again.
+				$this->coreDelete( $decoded, $name );
 			}
 		} elseif ( '' !== $name ) {
 			$this->deferred( $decoded, $post_id, $field );
@@ -323,17 +326,12 @@ final class Writer {
 				if ( ! is_array( $value ) && ! in_array( $value, array( '', false, 0, '0' ), true ) ) {
 					return false;
 				}
-				$new = array_map( fn( $r ) => $this->toStoreRow( $nf['key'], (array) $r ), $rows );
-				if ( array() !== $new && $this->store->getRows( $nf['type'], $nf['id'], $nf['key'] ) === $new ) {
-					return false; // Unchanged, as update_metadata() reports it.
-				}
-				$this->store->setRows( $nf['type'], $nf['id'], $nf['key'], $new );
-				if ( array() === $new && '' !== $name ) {
-					// ACF keeps a zero count and the reference for an emptied Series, so the name still resolves.
-					$this->coreUpdate( $decoded, $name, 0, (string) ( $field['key'] ?? '' ) );
-				}
-				return true;
+				$before = $this->rowCount( $nf );
+				$this->store->setRows( $nf['type'], $nf['id'], $nf['key'], array_map( fn( $r ) => $this->toStoreRow( $nf['key'], (array) $r ), $rows ) );
+				// ACF stores the row count as the Series' meta value and reports whether that value changed.
+				return count( $rows ) !== $before;
 			}
+			$before = $this->reader->metadata( $post_id, $field );
 			if ( $nf['multi'] && ! is_array( $value ) ) {
 				$value = '' === $value ? array() : array( $value );
 			}
@@ -342,12 +340,9 @@ final class Writer {
 				$def = empty( $field['type'] ) ? $this->reader->definition( $nf['key'] ) : $field;
 				$def = false === $def ? $field : $def;
 				$this->store->set( $nf['type'], $nf['id'], $nf['key'], $this->mergeComposite( $def, $value, $this->store->get( $nf['type'], $nf['id'], $nf['key'] ) ) );
-				return true;
+				return $this->changed( $before, $post_id, $field );
 			}
 			$normal = TypeMap::normalize( is_bool( $value ) ? (int) $value : $value, $nf['table'], $nf['multi'] );
-			if ( null !== $normal && array() !== $normal && self::same( $this->store->get( $nf['type'], $nf['id'], $nf['key'] ), $normal ) ) {
-				return false; // Unchanged, as update_metadata() reports it.
-			}
 			if ( ( null === $normal || array() === $normal ) && ( '' === $value || array() === $value ) ) {
 				$this->store->setEmpty( $nf['type'], $nf['id'], $nf['key'] ); // Saved empty, as ACF keeps '' and its reference.
 			} else {
@@ -357,7 +352,34 @@ final class Writer {
 			do_action( 'nf/meta/error', $e, $name, $nf['id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
-		return true;
+		return $this->changed( $before, $post_id, $field );
+	}
+
+	/**
+	 * Whether a write changed the stored value: ACF returns false when the meta value is the same.
+	 *
+	 * @param mixed               $before  Raw value before the write (null when none was stored).
+	 * @param mixed               $post_id ACF post ID.
+	 * @param array<string,mixed> $field   Field.
+	 * @return bool
+	 */
+	private function changed( mixed $before, mixed $post_id, array $field ): bool {
+		if ( null === $before ) {
+			return true;
+		}
+		$this->reader->flush();
+		return $before !== $this->reader->metadata( $post_id, $field );
+	}
+
+	/**
+	 * The stored row count of a Series, or -1 when none is stored (never saved, or deleted).
+	 *
+	 * @param array{key:string,type:ObjectType,id:int} $nf Series and object.
+	 * @return int
+	 */
+	private function rowCount( array $nf ): int {
+		$count = count( $this->store->getRows( $nf['type'], $nf['id'], $nf['key'] ) );
+		return 0 === $count && ! $this->store->hasEmptyRows( $nf['type'], $nf['id'], $nf['key'] ) ? -1 : $count;
 	}
 
 	/**
@@ -537,44 +559,6 @@ final class Writer {
 			update_metadata( $decoded['type'], (int) $decoded['id'], '_' . $name, $key );
 		}
 		return false !== $ok;
-	}
-
-	/**
-	 * Whether a stored value equals a new one, comparing numbers by value (a stored decimal is a string).
-	 *
-	 * @param mixed $a Stored value.
-	 * @param mixed $b New value.
-	 * @return bool
-	 */
-	private static function same( mixed $a, mixed $b ): bool {
-		if ( is_array( $a ) || is_array( $b ) ) {
-			if ( ! is_array( $a ) || ! is_array( $b ) || count( $a ) !== count( $b ) ) {
-				return false;
-			}
-			foreach ( $a as $k => $v ) {
-				if ( ! array_key_exists( $k, $b ) || ! self::same( $v, $b[ $k ] ) ) {
-					return false;
-				}
-			}
-			return true;
-		}
-		if ( is_numeric( $a ) && is_numeric( $b ) ) {
-			return (float) $a === (float) $b;
-		}
-		return is_scalar( $a ) && is_scalar( $b ) && (string) $a === (string) $b;
-	}
-
-	/**
-	 * Remove a stale core copy of a value NF now owns, so a name-only read does not fall back to it.
-	 *
-	 * @param array{type:string,id:int|string} $decoded Decoded post ID.
-	 * @param string                           $name    Field name.
-	 * @return void
-	 */
-	private function dropCore( array $decoded, string $name ): void {
-		if ( '' !== $name && 'option' !== $decoded['type'] ) {
-			$this->coreDelete( $decoded, $name );
-		}
 	}
 
 	/**
