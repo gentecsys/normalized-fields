@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace NF\Acf;
 
 /**
- * Registered field type instances by name. Only types registered through `acf_register_field_type()` are held; `acf/include_field_types` is not fired until an `acf_field` base class exists.
+ * Registered field type instances by name. Built-in types are descriptors (name, label, category); plugin types are the instances they register.
  */
 final class FieldTypes {
 
@@ -20,6 +20,30 @@ final class FieldTypes {
 	 * @var array<string,object>
 	 */
 	private array $types = array();
+
+	/**
+	 * Register the built-in ACF field types as plain descriptors.
+	 */
+	public function __construct() {
+		foreach ( BuiltinFieldType::NAMES as $name => $category ) {
+			$this->types[ $name ] = new BuiltinFieldType( $name, $category );
+		}
+	}
+
+	/**
+	 * Fire `acf/include_field_types` on `init` so plugins can register their types.
+	 *
+	 * @return void
+	 */
+	public function register(): void {
+		add_action(
+			'init',
+			function (): void {
+				do_action( 'acf/include_field_types', 6 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+			},
+			5
+		);
+	}
 
 	/**
 	 * Register a field type from a class name or an instance.

@@ -680,3 +680,16 @@ if ( ! function_exists( 'acf' ) ) {
 		return $instance;
 	}
 }
+
+if ( ! function_exists( 'delete_sub_field' ) ) {
+	/**
+	 * Empty a sub-field of the current loop row, or of an explicit row.
+	 *
+	 * @param mixed $selector Sub-field name or key, or array( series, row, sub-field ).
+	 * @param mixed $post_id  ACF post ID.
+	 * @return bool
+	 */
+	function delete_sub_field( $selector, $post_id = false ) {
+		return \NF\Plugin::writer()->deleteSubField( $selector, $post_id );
+	}
+}

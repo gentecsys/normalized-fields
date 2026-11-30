@@ -107,4 +107,46 @@ class StandaloneApiTest extends WP_UnitTestCase {
 		$this->assertSame( 5, acf()->get_setting( 'nf_test_setting' ) );
 		$this->assertFalse( update_sub_row( 'a', 1, array(), 1 ) );
 	}
+
+	/**
+	 * Built-in types are found by name; a plugin type extending acf_field registers and hooks its filters.
+	 */
+	public function test_builtin_and_plugin_field_types(): void {
+		if ( ! NF\Plugin::standalone() ) {
+			$this->markTestSkipped( 'ACF is loaded.' );
+		}
+		$this->assertSame( 'text', acf_get_field_type( 'text' )->name );
+		$this->assertSame( 'repeater', acf_get_field_type( 'repeater' )->name );
+		$type = new class() extends acf_field {
+			/**
+			 * Set the name.
+			 *
+			 * @return void
+			 */
+			public function initialize() {
+				$this->name = 'nf_plugin_type';
+			}
+
+			/**
+			 * Format filter.
+			 *
+			 * @param mixed $value Value.
+			 * @return string
+			 */
+			public function format_value( $value ) {
+				return 'formatted:' . $value;
+			}
+		};
+		acf_register_field_type( $type );
+		$this->assertSame( $type, acf_get_field_type( 'nf_plugin_type' ) );
+		$this->assertSame( 'formatted:x', apply_filters( 'acf/format_value/type=nf_plugin_type', 'x', 1, array(), false ) );
+	}
+
+	/**
+	 * The row index follows the `row_index_offset` setting.
+	 */
+	public function test_row_index_offset(): void {
+		$loop = new NF\Acf\Loop( NF\Plugin::reader(), new Settings() );
+		$this->assertSame( 0, $loop->rowIndex() );
+	}
 }

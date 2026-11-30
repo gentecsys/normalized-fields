@@ -366,7 +366,7 @@ final class Plugin {
 	 * @return Acf\Loop
 	 */
 	public static function loop(): Acf\Loop {
-		return self::$loop ??= new Acf\Loop( self::reader() );
+		return self::$loop ??= new Acf\Loop( self::reader(), self::settings() );
 	}
 
 	/**
@@ -377,6 +377,7 @@ final class Plugin {
 	private function services(): array {
 		$services = array( new Install\Upgrader(), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), self::loader(), self::with() );
 		if ( self::standalone() ) {
+			$services[] = self::fieldTypes();
 			$services[] = new Acf\Shortcode( self::reader(), self::settings() );
 			$services[] = self::localRegistry();
 			$services[] = new Acf\Formatters();
@@ -416,6 +417,7 @@ final class Plugin {
 		if ( self::standalone() && ! function_exists( 'acf_get_field' ) ) {
 			require_once __DIR__ . '/functions/acf.php';
 			require_once __DIR__ . '/functions/acf-class.php';
+			require_once __DIR__ . '/functions/acf-field.php';
 		}
 		foreach ( $this->services() as $service ) {
 			$service->register();
