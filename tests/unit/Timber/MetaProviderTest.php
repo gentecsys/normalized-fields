@@ -66,7 +66,7 @@ class MetaProviderTest extends WP_UnitTestCase {
 	 */
 	public function test_pre_meta_without_name_returns_array(): void {
 		$post_id = self::factory()->post->create();
-		$all = get_fields( $post_id );
+		$all     = get_fields( $post_id );
 		$this->assertSame( is_array( $all ) ? $all : null, ( new MetaProvider() )->preMeta( null, $post_id, '', null, array() ) );
 	}
 
