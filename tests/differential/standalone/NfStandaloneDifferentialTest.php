@@ -38,9 +38,11 @@ final class NfStandaloneDifferentialTest extends TestCase {
 		$store->clear( $dataset );
 		$store->write( $dataset );
 		$artists = array();
-		foreach ( array( 'Artist A', 'Artist B', 'Artist C' ) as $title ) {
+		foreach ( array( 'Artist A', 'Artist B', 'Artist C' ) as $n => $title ) {
+			// Fixed IDs, so the recording and the replay see the same relationship targets.
 			$artists[] = (int) wp_insert_post(
 				array(
+					'import_id'   => 999990 + $n,
 					'post_title'  => $title,
 					'post_status' => 'publish',
 				)

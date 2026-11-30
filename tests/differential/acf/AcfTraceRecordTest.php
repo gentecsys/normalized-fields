@@ -23,9 +23,11 @@ final class AcfTraceRecordTest extends TestCase {
 		$store->clear( $dataset );
 		$store->write( $dataset );
 		$artists = array();
-		foreach ( array( 'Artist A', 'Artist B', 'Artist C' ) as $title ) {
+		foreach ( array( 'Artist A', 'Artist B', 'Artist C' ) as $n => $title ) {
+			// Fixed IDs, so the recording and the replay see the same relationship targets.
 			$artists[] = (int) wp_insert_post(
 				array(
+					'import_id'   => 999990 + $n,
 					'post_title'  => $title,
 					'post_status' => 'publish',
 				)
@@ -40,6 +42,7 @@ final class AcfTraceRecordTest extends TestCase {
 		$target = new RecordingTarget( new GlobalFunctionTarget( 'acf', static fn() => wp_cache_flush(), true ) );
 		$report = ( new Runner() )->run( array( new WriteRoundTripScenario( $ids, $artists ) ), $target, new ReplayTarget( $target->results() ) );
 		$this->assertGreaterThan( 0, $report->steps );
+		$this->assertTrue( $target->results()[ 'wrd:venue:' . $ids[0] ]['updated'], 'ACF must accept the write.' );
 
 		$trace = array(
 			'ids'     => $ids,
