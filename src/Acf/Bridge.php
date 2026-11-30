@@ -54,13 +54,23 @@ final class Bridge {
 	private array $pending = array();
 
 	/**
+	 * Registers fields in the map.
+	 *
+	 * @var FieldRegistrar
+	 */
+	private FieldRegistrar $registrar;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param Store         $store  Store.
-	 * @param FieldMap      $fields Field map.
-	 * @param \Closure|null $reader Reads a raw ACF meta value: fn( mixed $post_id, string $name ): mixed. Defaults to ACF's own.
+	 * @param Store               $store     Store.
+	 * @param FieldMap            $fields    Field map.
+	 * @param \Closure|null       $reader    Reads a raw ACF meta value: fn( mixed $post_id, string $name ): mixed. Defaults to ACF's own.
+	 * @param FieldRegistrar|null $registrar Registers fields in the map; defaults to one over `$fields`.
 	 */
-	public function __construct( private Store $store, private FieldMap $fields, private ?\Closure $reader = null ) {}
+	public function __construct( private Store $store, private FieldMap $fields, private ?\Closure $reader = null, ?FieldRegistrar $registrar = null ) {
+		$this->registrar = $registrar ?? new FieldRegistrar( $fields );
+	}
 
 	/**
 	 * Add hooks. Series run first (priority 1) because ACF's own Series handler replaces the rows with a count.
@@ -188,7 +198,7 @@ final class Bridge {
 			return $value;
 		}
 		try {
-			$def  = $this->ensure( $field );
+			$def  = $this->registrar->ensure( $field );
 			$rows = $this->normalizeRows( $def, $value );
 			$this->store->setRows( $target[0], $target[1], (string) $field['key'], $rows );
 		} catch ( \Throwable $e ) {
@@ -222,7 +232,7 @@ final class Bridge {
 			return $value;
 		}
 		try {
-			$def = $this->ensure( $field );
+			$def = $this->registrar->ensure( $field );
 			$this->store->set( $target[0], $target[1], $def->key, TypeMap::normalizeComposite( $field, $value ) );
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
@@ -270,7 +280,7 @@ final class Bridge {
 			return $value;
 		}
 		try {
-			$def    = $this->ensure( $field );
+			$def    = $this->registrar->ensure( $field );
 			$normal = DataTable::None === $def->table ? TypeMap::normalizeComposite( $field, $value ) : TypeMap::normalize( $value, $def->table, $def->multi );
 			if ( null === $normal && ( '' === $value || array() === $value ) && DataTable::None !== $def->table ) {
 				// ACF saved the field empty: keep a marker so a standalone read returns ACF's empty value, not null.
@@ -347,7 +357,7 @@ final class Bridge {
 				continue;
 			}
 			try {
-				$def = $this->ensure( $series );
+				$def = $this->registrar->ensure( $series );
 				if ( DataTable::Rows !== $def->table ) {
 					// A group: read its current value back from ACF, which saved the sub-field already.
 					if ( ! function_exists( 'acf_get_value' ) ) {
@@ -842,53 +852,5 @@ final class Bridge {
 		}
 		$known = $this->fields->byKey( (string) $field['key'] );
 		return null !== $known && 0 !== $known->parentId;
-	}
-
-	/**
-	 * Register a field (and a Series' sub-fields) in the field map.
-	 *
-	 * @param array<string,mixed> $field ACF field.
-	 * @return \NF\Storage\FieldDef
-	 */
-	private function ensure( array $field ): \NF\Storage\FieldDef {
-		[ $table, $multi ] = TypeMap::storage( $field );
-		$def               = $this->fields->register( (string) $field['key'], (string) ( $field['name'] ?? '' ), $table, $multi );
-		if ( DataTable::Rows === $table ) {
-			foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
-				if ( ! is_array( $sub ) || empty( $sub['key'] ) || 'repeater' === ( $sub['type'] ?? '' ) ) {
-					continue;
-				}
-				[ $sub_table, $sub_multi ] = TypeMap::storage( $sub );
-				if ( DataTable::None === $sub_table ) {
-					// Link, Google Map and Group inside a Series are kept as JSON until Series rows recurse into children.
-					$sub_table = DataTable::Json;
-				}
-				$this->fields->register( (string) $sub['key'], (string) ( $sub['name'] ?? '' ), $sub_table, $sub_multi, $def->id );
-			}
-		}
-		$this->registerParts( $def, $field );
-		foreach ( TypeMap::seamlessFields( $field ) as $cloned ) {
-			$this->ensure( $cloned );
-		}
-		return $def;
-	}
-
-	/**
-	 * Register the children of a group, link or Google Map field (recursively for nested groups).
-	 *
-	 * @param \NF\Storage\FieldDef $owner Parent definition.
-	 * @param array<string,mixed>  $field ACF field.
-	 * @return void
-	 */
-	private function registerParts( \NF\Storage\FieldDef $owner, array $field ): void {
-		if ( DataTable::None !== $owner->table ) {
-			return;
-		}
-		foreach ( TypeMap::composite( $field ) ?? array() as $part ) {
-			$child = $this->fields->register( $part['key'], $part['name'], $part['table'], $part['multi'], $owner->id );
-			if ( is_array( $part['field'] ) ) {
-				$this->registerParts( $child, $part['field'] );
-			}
-		}
 	}
 }

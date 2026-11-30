@@ -286,7 +286,7 @@ final class Plugin {
 	 * @return Acf\Writer
 	 */
 	public static function writer(): Acf\Writer {
-		return self::$writer ??= new Acf\Writer( self::store(), self::reader(), self::names(), self::loop() );
+		return self::$writer ??= new Acf\Writer( self::store(), self::reader(), self::names(), self::loop(), self::standalone() ? new Acf\FieldRegistrar( self::fields() ) : null );
 	}
 
 	/**

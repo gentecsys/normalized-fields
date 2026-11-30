@@ -101,6 +101,10 @@ jobs:
         run: bin/install-scf.sh
       - name: ACF vs ACF baseline on the bench dataset
         run: vendor/bin/phpunit -c phpunit-acf.xml.dist
+      - name: NF standalone (ACF not loaded) replays the recorded ACF results
+        env:
+          NF_DIFF_REQUIRE: '1'
+        run: vendor/bin/phpunit -c phpunit-standalone.xml.dist
 
   bench-spike:
     name: Spike benchmark (10k posts, ACF meta vs NF pivot)

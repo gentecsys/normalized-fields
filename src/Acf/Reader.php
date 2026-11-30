@@ -402,7 +402,8 @@ final class Reader {
 						'name' => $name,
 					)
 				);
-				return is_array( $rows ) ? $series : null;
+				// A Series saved with no rows keeps its reference, as ACF keeps `''` and `_name`.
+				return is_array( $rows ) || $this->store->hasEmptyRows( $object[0], $object[1], $series ) ? $series : null;
 			}
 		}
 		$owned = $this->owned( $decoded, '', $name );

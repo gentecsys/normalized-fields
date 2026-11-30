@@ -26,12 +26,13 @@ final class Writer {
 	/**
 	 * Constructor.
 	 *
-	 * @param Store      $store  Store.
-	 * @param Reader     $reader Reader (field lookup, value cache).
-	 * @param FieldNames $names  Field lookup.
-	 * @param Loop|null  $loop   Series loop, for the current-row sub-field functions.
+	 * @param Store               $store     Store.
+	 * @param Reader              $reader    Reader (field lookup, value cache).
+	 * @param FieldNames          $names     Field lookup.
+	 * @param Loop|null           $loop      Series loop, for the current-row sub-field functions.
+	 * @param FieldRegistrar|null $registrar Registers locally defined fields on their first write (standalone mode); null when ACF owns the definitions.
 	 */
-	public function __construct( private Store $store, private Reader $reader, private FieldNames $names, private ?Loop $loop = null ) {}
+	public function __construct( private Store $store, private Reader $reader, private FieldNames $names, private ?Loop $loop = null, private ?FieldRegistrar $registrar = null ) {}
 
 	/**
 	 * `update_field()`.
@@ -127,6 +128,10 @@ final class Writer {
 			} catch ( \Throwable $e ) {
 				do_action( 'nf/meta/error', $e, $name, $nf['id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				$ok = false;
+			}
+			if ( '' !== $name ) {
+				// ACF's own copy (left by a port, or written before NF owned the field) would otherwise be read again.
+				$this->coreDelete( $decoded, $name );
 			}
 		} elseif ( '' !== $name ) {
 			$this->deferred( $decoded, $post_id, $field );
@@ -321,9 +326,12 @@ final class Writer {
 				if ( ! is_array( $value ) && ! in_array( $value, array( '', false, 0, '0' ), true ) ) {
 					return false;
 				}
+				$before = $this->rowCount( $nf );
 				$this->store->setRows( $nf['type'], $nf['id'], $nf['key'], array_map( fn( $r ) => $this->toStoreRow( $nf['key'], (array) $r ), $rows ) );
-				return true;
+				// ACF stores the row count as the Series' meta value and reports whether that value changed.
+				return count( $rows ) !== $before;
 			}
+			$before = $this->reader->metadata( $post_id, $field );
 			if ( $nf['multi'] && ! is_array( $value ) ) {
 				$value = '' === $value ? array() : array( $value );
 			}
@@ -332,7 +340,7 @@ final class Writer {
 				$def = empty( $field['type'] ) ? $this->reader->definition( $nf['key'] ) : $field;
 				$def = false === $def ? $field : $def;
 				$this->store->set( $nf['type'], $nf['id'], $nf['key'], $this->mergeComposite( $def, $value, $this->store->get( $nf['type'], $nf['id'], $nf['key'] ) ) );
-				return true;
+				return $this->changed( $before, $post_id, $field );
 			}
 			$normal = TypeMap::normalize( is_bool( $value ) ? (int) $value : $value, $nf['table'], $nf['multi'] );
 			if ( ( null === $normal || array() === $normal ) && ( '' === $value || array() === $value ) ) {
@@ -344,7 +352,34 @@ final class Writer {
 			do_action( 'nf/meta/error', $e, $name, $nf['id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
-		return true;
+		return $this->changed( $before, $post_id, $field );
+	}
+
+	/**
+	 * Whether a write changed the stored value: ACF returns false when the meta value is the same.
+	 *
+	 * @param mixed               $before  Raw value before the write (null when none was stored).
+	 * @param mixed               $post_id ACF post ID.
+	 * @param array<string,mixed> $field   Field.
+	 * @return bool
+	 */
+	private function changed( mixed $before, mixed $post_id, array $field ): bool {
+		if ( null === $before ) {
+			return true;
+		}
+		$this->reader->flush();
+		return $before !== $this->reader->metadata( $post_id, $field );
+	}
+
+	/**
+	 * The stored row count of a Series, or -1 when none is stored (never saved, or deleted).
+	 *
+	 * @param array{key:string,type:ObjectType,id:int} $nf Series and object.
+	 * @return int
+	 */
+	private function rowCount( array $nf ): int {
+		$count = count( $this->store->getRows( $nf['type'], $nf['id'], $nf['key'] ) );
+		return 0 === $count && ! $this->store->hasEmptyRows( $nf['type'], $nf['id'], $nf['key'] ) ? -1 : $count;
 	}
 
 	/**
@@ -404,7 +439,8 @@ final class Writer {
 		}
 		$key  = (string) ( $field['key'] ?? '' );
 		$name = (string) ( $field['name'] ?? '' );
-		$own  = $this->reader->owned( $decoded, $key, $name );
+		$this->register( $key, $field );
+		$own = $this->reader->owned( $decoded, $key, $name );
 		if ( null !== $own ) {
 			return $own + array( 'series' => false );
 		}
@@ -421,6 +457,25 @@ final class Writer {
 			'id'     => $object[1],
 			'series' => true,
 		);
+	}
+
+	/**
+	 * Put a locally defined top-level field (and its Series columns or group children) in the field map, on the first write.
+	 *
+	 * @param string              $key   Field key.
+	 * @param array<string,mixed> $field Field.
+	 * @return void
+	 */
+	private function register( string $key, array $field ): void {
+		if ( null === $this->registrar || '' === $key || empty( $field['type'] ) || str_starts_with( (string) ( $field['parent'] ?? '' ), 'field_' ) || null !== $this->names->byKey( $key ) ) {
+			return;
+		}
+		try {
+			$this->registrar->ensure( $field );
+		} catch ( \InvalidArgumentException ) {
+			return;
+		}
+		$this->names->forget();
 	}
 
 	/**

@@ -278,6 +278,64 @@ class WriterTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Writing the stored value again returns false, as ACF's meta update does; a Series compares its row count.
+	 */
+	public function test_unchanged_write_returns_false(): void {
+		$id = $this->post();
+		$this->assertTrue( $this->writer->updateField( 't36d_title', 'A', $id ) );
+		$this->assertFalse( $this->writer->updateField( 't36d_title', 'A', $id ) );
+		$this->assertTrue( $this->writer->updateField( 't36d_title', 'B', $id ) );
+		$this->assertTrue( $this->writer->updateField( 't36d_title', '', $id ) );
+		$this->assertFalse( $this->writer->updateField( 't36d_title', '', $id ), 'Saved empty twice.' );
+		$this->assertTrue( $this->writer->updateField( 't36d_tags', array( 'a', 'b' ), $id ) );
+		$this->assertFalse( $this->writer->updateField( 't36d_tags', array( 'a', 'b' ), $id ) );
+
+		$two = array( $this->r( 'A', 1 ), $this->r( 'B', 2 ) );
+		$this->assertTrue( $this->writer->updateField( 't36d_sessions', $two, $id ) );
+		$this->assertFalse( $this->writer->updateField( 't36d_sessions', $two, $id ) );
+		$this->assertFalse( $this->writer->updateField( 't36d_sessions', array( $this->r( 'C', 3 ), $this->r( 'D', 4 ) ), $id ), 'Same row count.' );
+		$this->assertSame( 'C', $this->reader->getField( 't36d_sessions', $id )[0]['title'], 'The rows are still written.' );
+		$this->assertTrue( $this->writer->updateField( 't36d_sessions', array(), $id ) );
+		$this->assertFalse( $this->writer->updateField( 't36d_sessions', array(), $id ) );
+		$this->writer->deleteField( 't36d_sessions', $id );
+		$this->assertTrue( $this->writer->updateField( 't36d_sessions', array(), $id ), 'Empty after delete is a change.' );
+	}
+
+	/**
+	 * A Series saved with no rows reads false (ACF keeps its reference); delete_field also removes ACF's own meta copy,
+	 * so a value left in postmeta by a port does not come back.
+	 */
+	public function test_empty_series_and_leftover_core_meta(): void {
+		$id = $this->post();
+		foreach ( array(
+			't36d_sessions' => '5',
+			't36d_title'    => 'old',
+		) as $name => $value ) {
+			add_post_meta( $id, $name, $value );
+			add_post_meta( $id, '_' . $name, 't36d_sessions' === $name ? 'field_t36d_series' : 'field_t36d_title' );
+		}
+
+		$this->assertTrue( $this->writer->updateField( 't36d_sessions', array(), $id ) );
+		$this->assertTrue( $this->store->hasEmptyRows( ObjectType::Post, $id, 'field_t36d_series' ) );
+		$this->assertFalse( $this->reader->getField( 't36d_sessions', $id ) );
+		$this->assertFalse( $this->reader->getField( 't36d_sessions', $id, false ) );
+		$this->assertTrue( $this->writer->addRow( 't36d_sessions', $this->r( 'A', 1 ), $id ) > 0 );
+		$this->assertFalse( $this->store->hasEmptyRows( ObjectType::Post, $id, 'field_t36d_series' ), 'A row clears the marker.' );
+
+		$this->writer->updateField( 't36d_title', 'ported', $id );
+		$this->assertSame( 'old', get_post_meta( $id, 't36d_title', true ), 'NF writes leave the core copy alone.' );
+		$this->assertTrue( $this->writer->deleteField( 't36d_sessions', $id ) );
+		$this->assertTrue( $this->writer->deleteField( 't36d_title', $id ) );
+		$this->assertNull( $this->reader->getField( 't36d_sessions', $id ) );
+		$this->assertNull( $this->reader->getField( 't36d_title', $id ) );
+		$this->assertSame( array(), get_post_meta( $id, 't36d_sessions', false ) );
+		$this->assertSame( array(), get_post_meta( $id, '_t36d_title', false ) );
+		$fields = (array) $this->reader->getFields( $id );
+		$this->assertArrayNotHasKey( 't36d_sessions', $fields );
+		$this->assertArrayNotHasKey( 't36d_title', $fields );
+	}
+
+	/**
 	 * The sub-field writer changes the current loop row, or an explicit row by path.
 	 */
 	public function test_update_sub_field(): void {
