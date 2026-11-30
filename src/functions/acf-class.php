@@ -78,15 +78,3 @@ if ( ! class_exists( 'ACF', false ) ) {
 		}
 	}
 }
-
-if ( ! function_exists( 'acf' ) ) {
-	/**
-	 * The ACF singleton.
-	 *
-	 * @return ACF
-	 */
-	function acf() {
-		static $instance = null;
-		return $instance ??= new ACF();
-	}
-}

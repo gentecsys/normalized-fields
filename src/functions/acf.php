@@ -515,11 +515,11 @@ if ( ! function_exists( 'acf_register_field_type' ) ) {
 	/**
 	 * Register a field type from a class name or instance.
 	 *
-	 * @param mixed $class Argument.
+	 * @param mixed $type Argument.
 	 * @return void
 	 */
-	function acf_register_field_type( $class ) {
-		\NF\Plugin::fieldTypes()->add( $class );
+	function acf_register_field_type( $type ) {
+		\NF\Plugin::fieldTypes()->add( $type );
 	}
 }
 
@@ -663,5 +663,20 @@ if ( ! function_exists( 'acf_shortcode' ) ) {
 	 */
 	function acf_shortcode( $atts ) {
 		return ( new \NF\Acf\Shortcode( \NF\Plugin::reader(), \NF\Plugin::settings() ) )->render( $atts );
+	}
+}
+
+if ( ! function_exists( 'acf' ) ) {
+	/**
+	 * The ACF singleton (the shim class in src/functions/acf-class.php).
+	 *
+	 * @return ACF
+	 */
+	function acf() {
+		static $instance = null;
+		if ( null === $instance ) {
+			$instance = new ACF();
+		}
+		return $instance;
 	}
 }
