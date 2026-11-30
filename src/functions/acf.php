@@ -473,3 +473,198 @@ if ( ! function_exists( 'acf_update_value' ) ) {
 		return \NF\Plugin::writer()->updateValue( $value, $post_id, (array) $field );
 	}
 }
+
+if ( ! function_exists( 'acf_get_setting' ) ) {
+	/**
+	 * Value of an ACF setting.
+	 *
+	 * @param mixed $name Argument.
+	 * @param mixed $value Argument.
+	 * @return mixed
+	 */
+	function acf_get_setting( $name = '', $value = null ) {
+		return \NF\Plugin::settings()->get( (string) $name, $value );
+	}
+}
+
+if ( ! function_exists( 'acf_update_setting' ) ) {
+	/**
+	 * Change an ACF setting.
+	 *
+	 * @param mixed $name Argument.
+	 * @param mixed $value Argument.
+	 * @return bool
+	 */
+	function acf_update_setting( $name, $value ) {
+		return \NF\Plugin::settings()->update( (string) $name, $value );
+	}
+}
+
+if ( ! function_exists( 'acf_is_pro' ) ) {
+	/**
+	 * Whether ACF PRO is active (never, in standalone mode).
+	 *
+
+	 * @return bool
+	 */
+	function acf_is_pro(  ) {
+		return false;
+	}
+}
+
+if ( ! function_exists( 'acf_register_field_type' ) ) {
+	/**
+	 * Register a field type from a class name or instance.
+	 *
+	 * @param mixed $class Argument.
+	 * @return void
+	 */
+	function acf_register_field_type( $class ) {
+		\NF\Plugin::fieldTypes()->add( $class );
+	}
+}
+
+if ( ! function_exists( 'acf_get_field_type' ) ) {
+	/**
+	 * A registered field type instance, or null.
+	 *
+	 * @param mixed $name Argument.
+	 * @return object|null
+	 */
+	function acf_get_field_type( $name ) {
+		return \NF\Plugin::fieldTypes()->get( (string) $name );
+	}
+}
+
+if ( ! function_exists( 'acf_get_metadata' ) ) {
+	/**
+	 * Raw core meta or option behind an ACF post ID.
+	 *
+	 * @param mixed $post_id Argument.
+	 * @param mixed $name Argument.
+	 * @param mixed $hidden Argument.
+	 * @return mixed
+	 */
+	function acf_get_metadata( $post_id = 0, $name = '', $hidden = false ) {
+		return \NF\Plugin::metadata()->get( $post_id, (string) $name, (bool) $hidden );
+	}
+}
+
+if ( ! function_exists( 'acf_update_metadata' ) ) {
+	/**
+	 * Write raw core meta or an option behind an ACF post ID.
+	 *
+	 * @param mixed $post_id Argument.
+	 * @param mixed $name Argument.
+	 * @param mixed $value Argument.
+	 * @param mixed $hidden Argument.
+	 * @return int|bool
+	 */
+	function acf_update_metadata( $post_id = 0, $name = '', $value = '', $hidden = false ) {
+		return \NF\Plugin::metadata()->update( $post_id, (string) $name, $value, (bool) $hidden );
+	}
+}
+
+if ( ! function_exists( 'acf_delete_metadata' ) ) {
+	/**
+	 * Delete raw core meta or an option behind an ACF post ID.
+	 *
+	 * @param mixed $post_id Argument.
+	 * @param mixed $name Argument.
+	 * @param mixed $hidden Argument.
+	 * @return bool
+	 */
+	function acf_delete_metadata( $post_id = 0, $name = '', $hidden = false ) {
+		return \NF\Plugin::metadata()->delete( $post_id, (string) $name, (bool) $hidden );
+	}
+}
+
+if ( ! function_exists( 'acf_get_value' ) ) {
+	/**
+	 * Value of a field for an ACF post ID, through acf/load_value.
+	 *
+	 * @param mixed $post_id Argument.
+	 * @param mixed $field Argument.
+	 * @return mixed
+	 */
+	function acf_get_value( $post_id, $field ) {
+		return \NF\Plugin::reader()->value( $post_id, (array) $field );
+	}
+}
+
+if ( ! function_exists( 'acf_get_attachment' ) ) {
+	/**
+	 * Attachment array as ACF image and file fields return it.
+	 *
+	 * @param mixed $attachment Argument.
+	 * @return array|false
+	 */
+	function acf_get_attachment( $attachment ) {
+		$id = is_object( $attachment ) ? (int) ( $attachment->ID ?? 0 ) : (int) $attachment;
+		return \NF\Acf\ComplexFormatters::attachment( $id );
+	}
+}
+
+if ( ! function_exists( 'acf_get_image_sizes' ) ) {
+	/**
+	 * Image size names and labels.
+	 *
+
+	 * @return array
+	 */
+	function acf_get_image_sizes(  ) {
+		return \NF\Acf\ImageSizes::labels();
+	}
+}
+
+if ( ! function_exists( 'has_sub_fields' ) ) {
+	/**
+	 * Alias of have_rows().
+	 *
+	 * @param mixed $selector Argument.
+	 * @param mixed $post_id Argument.
+	 * @return bool
+	 */
+	function has_sub_fields( $selector, $post_id = false ) {
+		return \NF\Plugin::loop()->haveRows( $selector, $post_id );
+	}
+}
+
+if ( ! function_exists( 'the_row_index' ) ) {
+	/**
+	 * Print the 1-based index of the current row.
+	 *
+
+	 * @return void
+	 */
+	function the_row_index(  ) {
+		echo (int) \NF\Plugin::loop()->rowIndex();
+	}
+}
+
+if ( ! function_exists( 'update_sub_row' ) ) {
+	/**
+	 * Replace a nested row (nested Series are not stored yet: false).
+	 *
+	 * @param mixed $selector Argument.
+	 * @param mixed $i Argument.
+	 * @param mixed $row Argument.
+	 * @param mixed $post_id Argument.
+	 * @return bool
+	 */
+	function update_sub_row( $selector, $i = 1, $row = false, $post_id = false ) {
+		return \NF\Plugin::writer()->updateSubRow( $selector, $i, $row, $post_id );
+	}
+}
+
+if ( ! function_exists( 'acf_shortcode' ) ) {
+	/**
+	 * Output of the [acf] shortcode.
+	 *
+	 * @param mixed $atts Argument.
+	 * @return string
+	 */
+	function acf_shortcode( $atts ) {
+		return ( new \NF\Acf\Shortcode( \NF\Plugin::reader(), \NF\Plugin::settings() ) )->render( $atts );
+	}
+}

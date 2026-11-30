@@ -272,6 +272,20 @@ final class Writer {
 	}
 
 	/**
+	 * Replace a nested row (nested Series are not stored yet: false).
+	 *
+	 * @param mixed $selector Path.
+	 * @param mixed $i        Row number.
+	 * @param mixed $row      Row.
+	 * @param mixed $post_id  ACF post ID.
+	 * @return false
+	 */
+	public function updateSubRow( mixed $selector, mixed $i = 1, mixed $row = false, mixed $post_id = false ): bool {
+		unset( $selector, $i, $row, $post_id );
+		return false;
+	}
+
+	/**
 	 * Store, or core meta / options, for one value.
 	 *
 	 * @param mixed               $value   Raw ACF value (not null).

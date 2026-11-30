@@ -297,6 +297,70 @@ final class Plugin {
 	private static ?Acf\Loop $loop = null;
 
 	/**
+	 * Whether ACF is absent, decided once before the `ACF` shim class is declared.
+	 *
+	 * @var bool|null
+	 */
+	private static ?bool $standalone = null;
+
+	/**
+	 * Settings, created on first use.
+	 *
+	 * @var Acf\Settings|null
+	 */
+	private static ?Acf\Settings $settings = null;
+
+	/**
+	 * Field type registry, created on first use.
+	 *
+	 * @var Acf\FieldTypes|null
+	 */
+	private static ?Acf\FieldTypes $fieldTypes = null;
+
+	/**
+	 * Raw meta helpers, created on first use.
+	 *
+	 * @var Acf\Metadata|null
+	 */
+	private static ?Acf\Metadata $metadata = null;
+
+	/**
+	 * True when ACF is not loaded and NF serves the ACF API itself.
+	 *
+	 * @return bool
+	 */
+	public static function standalone(): bool {
+		return self::$standalone ??= ! class_exists( 'ACF', false ) && ! defined( 'ACF_VERSION' );
+	}
+
+	/**
+	 * ACF settings store.
+	 *
+	 * @return Acf\Settings
+	 */
+	public static function settings(): Acf\Settings {
+		return self::$settings ??= new Acf\Settings();
+	}
+
+	/**
+	 * ACF field type registry.
+	 *
+	 * @return Acf\FieldTypes
+	 */
+	public static function fieldTypes(): Acf\FieldTypes {
+		return self::$fieldTypes ??= new Acf\FieldTypes();
+	}
+
+	/**
+	 * Raw meta helpers.
+	 *
+	 * @return Acf\Metadata
+	 */
+	public static function metadata(): Acf\Metadata {
+		return self::$metadata ??= new Acf\Metadata( self::settings() );
+	}
+
+	/**
 	 * The ACF Series loop (`have_rows()` and friends) used when ACF is not loaded.
 	 *
 	 * @return Acf\Loop
@@ -312,7 +376,9 @@ final class Plugin {
 	 */
 	private function services(): array {
 		$services = array( new Install\Upgrader(), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), self::loader(), self::with() );
-		if ( ! class_exists( 'ACF', false ) && ! defined( 'ACF_VERSION' ) ) {
+		if ( self::standalone() ) {
+			$services[] = self::fieldTypes();
+			$services[] = new Acf\Shortcode( self::reader(), self::settings() );
 			$services[] = self::localRegistry();
 			$services[] = new Acf\Formatters();
 			$services[] = new Acf\ComplexFormatters();
@@ -348,8 +414,9 @@ final class Plugin {
 	 */
 	public function register(): void {
 		// Loaded here, after every plugin file, so real ACF (which declares its functions unguarded) is never redeclared.
-		if ( ! class_exists( 'ACF', false ) && ! defined( 'ACF_VERSION' ) && ! function_exists( 'acf_get_field' ) ) {
+		if ( self::standalone() && ! function_exists( 'acf_get_field' ) ) {
 			require_once __DIR__ . '/functions/acf.php';
+			require_once __DIR__ . '/functions/acf-class.php';
 		}
 		foreach ( $this->services() as $service ) {
 			$service->register();

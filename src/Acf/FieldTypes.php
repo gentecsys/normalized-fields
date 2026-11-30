@@ -1,0 +1,109 @@
+<?php
+/**
+ * Field type registry behind `acf_register_field_type()` and `acf_get_field_type()`, standalone mode only.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Acf;
+
+/**
+ * Registered field type instances by name, as ACF's `acf_fields` store them.
+ */
+final class FieldTypes {
+
+	/**
+	 * Registered types by name.
+	 *
+	 * @var array<string,object>
+	 */
+	private array $types = array();
+
+	/**
+	 * Fire `acf/include_field_types` on `init` so plugins can register their types.
+	 *
+	 * @return void
+	 */
+	public function register(): void {
+		add_action(
+			'init',
+			function (): void {
+				do_action( 'acf/include_field_types', 6 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+			},
+			5
+		);
+	}
+
+	/**
+	 * Register a field type from a class name or an instance.
+	 *
+	 * @param string|object $class Class name or instance. Its public `name` property is the type name.
+	 * @return object|null The instance, or null when it has no name.
+	 */
+	public function add( string|object $class ): ?object {
+		if ( is_string( $class ) ) {
+			if ( ! class_exists( $class ) ) {
+				return null;
+			}
+			$class = new $class();
+		}
+		$name = $class->name ?? '';
+		if ( ! is_string( $name ) || '' === $name ) {
+			return null;
+		}
+		$this->types[ $name ] = $class;
+		return $class;
+	}
+
+	/**
+	 * A registered type.
+	 *
+	 * @param string $name Type name.
+	 * @return object|null
+	 */
+	public function get( string $name ): ?object {
+		return $this->types[ $name ] ?? null;
+	}
+
+	/**
+	 * Whether a type is registered.
+	 *
+	 * @param string $name Type name.
+	 * @return bool
+	 */
+	public function has( string $name ): bool {
+		return isset( $this->types[ $name ] );
+	}
+
+	/**
+	 * ACF name of add().
+	 *
+	 * @param string|object $class Class name or instance.
+	 * @return object|null
+	 */
+	public function register_field_type( string|object $class ): ?object { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName
+		return $this->add( $class );
+	}
+
+	/**
+	 * ACF name of get().
+	 *
+	 * @param string $name Type name.
+	 * @return object|null
+	 */
+	public function get_field_type( string $name ): ?object { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName
+		return $this->get( $name );
+	}
+
+	/**
+	 * ACF name of has().
+	 *
+	 * @param string $name Type name.
+	 * @return bool
+	 */
+	public function is_field_type( string $name ): bool { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName
+		return $this->has( $name );
+	}
+}
