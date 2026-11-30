@@ -30,7 +30,7 @@ final class NfStandaloneDifferentialTest extends TestCase {
 			}
 			$this->markTestSkipped( 'No recorded ACF trace; run the real-ACF suite first.' );
 		}
-		$trace = unserialize( (string) file_get_contents( $file ), array( 'allowed_classes' => false ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$trace = unserialize( (string) file_get_contents( $file ), array( 'allowed_classes' => false ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions,WordPress.PHP.DiscouragedPHPFunctions
 		$this->assertIsArray( $trace );
 
 		$dataset = new Dataset( 3 );
@@ -65,6 +65,6 @@ final class NfStandaloneDifferentialTest extends TestCase {
 			wp_delete_post( $id, true );
 		}
 		$this->assertGreaterThan( 0, $report->steps );
-		$this->assertSame( array(), $report->diffs, 'NF standalone must match ACF.' );
+		$this->assertSame( array(), array_map( static fn( Diff $d ): string => $d->describe(), $report->diffs ), 'NF standalone must match ACF.' );
 	}
 }
