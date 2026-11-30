@@ -64,10 +64,10 @@ final class Transformer {
 	 * One object through a Timber factory class (ID, WP_Post, WP_Term, WP_User or ACF image array).
 	 *
 	 * @param mixed  $value Value.
-	 * @param string $class Timber class.
+	 * @param string $timber_class Timber class.
 	 * @return mixed
 	 */
-	private static function one( $value, string $class ) {
+	private static function one( $value, string $timber_class ) {
 		if ( is_array( $value ) && isset( $value['ID'] ) ) {
 			$value = (int) $value['ID'];
 		}
@@ -76,10 +76,10 @@ final class Transformer {
 			'Timber\\Term'  => 'get_term',
 			'Timber\\User'  => 'get_user',
 			'Timber\\Post'  => 'get_post',
-		)[ $class ] ?? '';
+		)[ $timber_class ] ?? '';
 		if ( '' !== $factory && ( is_int( $value ) || $value instanceof \WP_Post || $value instanceof \WP_Term || $value instanceof \WP_User ) && is_callable( array( 'Timber\\Timber', $factory ) ) ) {
-			$object = call_user_func( array( 'Timber\\Timber', $factory ), $value );
-			return $object ?? $value;
+			$timber_object = call_user_func( array( 'Timber\\Timber', $factory ), $value );
+			return $timber_object ?? $value;
 		}
 		return $value;
 	}
@@ -101,13 +101,13 @@ final class Transformer {
 	 * One value or a list, through a Timber class.
 	 *
 	 * @param mixed  $value Value.
-	 * @param string $class Timber class.
+	 * @param string $timber_class Timber class.
 	 * @return mixed
 	 */
-	private static function many( $value, string $class ) {
+	private static function many( $value, string $timber_class ) {
 		if ( is_array( $value ) ) {
-			return array_map( static fn( $v ) => self::one( $v, $class ), $value );
+			return array_map( static fn( $v ) => self::one( $v, $timber_class ), $value );
 		}
-		return self::one( $value, $class );
+		return self::one( $value, $timber_class );
 	}
 }

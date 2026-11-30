@@ -39,15 +39,15 @@ final class MetaProvider {
 	 * @param mixed                $value      Value so far (null lets Timber read raw meta).
 	 * @param int|string           $object_id  Object ID.
 	 * @param string               $field_name Field name, empty for all fields.
-	 * @param object|null          $object     Timber object (Post, Term, User, Comment).
+	 * @param object|null          $timber_object     Timber object (Post, Term, User, Comment).
 	 * @param array<string, mixed> $args       `format_value` and `transform_value`.
 	 * @return mixed
 	 */
-	public function preMeta( $value, $object_id, $field_name = '', $object = null, $args = array() ) {
+	public function preMeta( $value, $object_id, $field_name = '', $timber_object = null, $args = array() ) {
 		if ( ! function_exists( 'get_field' ) ) {
 			return $value;
 		}
-		$args = wp_parse_args(
+		$args       = wp_parse_args(
 			is_array( $args ) ? $args : array(),
 			array(
 				'format_value'    => true,
@@ -55,7 +55,7 @@ final class MetaProvider {
 			)
 		);
 		$format     = (bool) $args['format_value'];
-		$acf_id     = $this->acfId( $object_id, $object );
+		$acf_id     = $this->acfId( $object_id, $timber_object );
 		$field_name = (string) $field_name;
 
 		if ( '' === $field_name ) {
@@ -80,11 +80,11 @@ final class MetaProvider {
 	 * @param mixed       $value      Value so far.
 	 * @param int|string  $object_id  Object ID.
 	 * @param string      $field_name Field name.
-	 * @param object|null $object     Timber object.
+	 * @param object|null $timber_object     Timber object.
 	 * @return mixed
 	 */
-	public function legacyField( $value, $object_id, $field_name = '', $object = null ) {
-		return function_exists( 'get_field' ) ? get_field( (string) $field_name, $this->acfId( $object_id, $object ) ) : $value;
+	public function legacyField( $value, $object_id, $field_name = '', $timber_object = null ) {
+		return function_exists( 'get_field' ) ? get_field( (string) $field_name, $this->acfId( $object_id, $timber_object ) ) : $value;
 	}
 
 	/**
@@ -92,14 +92,14 @@ final class MetaProvider {
 	 *
 	 * @param mixed       $meta      Meta so far.
 	 * @param int|string  $object_id Object ID.
-	 * @param object|null $object    Timber object.
+	 * @param object|null $timber_object    Timber object.
 	 * @return mixed
 	 */
-	public function legacyAll( $meta, $object_id, $object = null ) {
+	public function legacyAll( $meta, $object_id, $timber_object = null ) {
 		if ( ! function_exists( 'get_fields' ) ) {
 			return $meta;
 		}
-		$all = get_fields( $this->acfId( $object_id, $object ) );
+		$all = get_fields( $this->acfId( $object_id, $timber_object ) );
 		return is_array( $all ) ? array_merge( is_array( $meta ) ? $meta : array(), $all ) : $meta;
 	}
 
@@ -107,33 +107,33 @@ final class MetaProvider {
 	 * The ACF `$post_id` for a Timber object: posts as is, terms `{taxonomy}_{id}`, users `user_{id}`, comments `comment_{id}`.
 	 *
 	 * @param int|string  $object_id Object ID.
-	 * @param object|null $object    Timber object.
+	 * @param object|null $timber_object    Timber object.
 	 * @return int|string
 	 */
-	private function acfId( $object_id, $object ) {
+	private function acfId( $object_id, $timber_object ) {
 		if ( is_string( $object_id ) && ! ctype_digit( $object_id ) ) {
 			return $object_id;
 		}
-		$object_id = (int) $object_id;
-		$class     = is_object( $object ) ? get_class( $object ) : '';
-		if ( $object instanceof \WP_Term ) {
-			return sanitize_key( $object->taxonomy ) . '_' . $object_id;
+		$object_id    = (int) $object_id;
+		$timber_class = is_object( $timber_object ) ? get_class( $timber_object ) : '';
+		if ( $timber_object instanceof \WP_Term ) {
+			return sanitize_key( $timber_object->taxonomy ) . '_' . $object_id;
 		}
-		if ( $object instanceof \WP_User ) {
+		if ( $timber_object instanceof \WP_User ) {
 			return 'user_' . $object_id;
 		}
-		if ( $object instanceof \WP_Comment ) {
+		if ( $timber_object instanceof \WP_Comment ) {
 			return 'comment_' . $object_id;
 		}
-		$short     = substr( (string) strrchr( '\\' . $class, '\\' ), 1 );
-		if ( 'Term' === $short || is_subclass_of( $class, 'Timber\\Term' ) ) {
-			$taxonomy = is_object( $object ) && isset( $object->taxonomy ) ? sanitize_key( (string) $object->taxonomy ) : '';
+		$short = substr( (string) strrchr( '\\' . $timber_class, '\\' ), 1 );
+		if ( 'Term' === $short || is_subclass_of( $timber_class, 'Timber\\Term' ) ) {
+			$taxonomy = is_object( $timber_object ) && isset( $timber_object->taxonomy ) ? sanitize_key( (string) $timber_object->taxonomy ) : '';
 			return '' !== $taxonomy ? $taxonomy . '_' . $object_id : 'term_' . $object_id;
 		}
-		if ( 'User' === $short || is_subclass_of( $class, 'Timber\\User' ) ) {
+		if ( 'User' === $short || is_subclass_of( $timber_class, 'Timber\\User' ) ) {
 			return 'user_' . $object_id;
 		}
-		if ( 'Comment' === $short || is_subclass_of( $class, 'Timber\\Comment' ) ) {
+		if ( 'Comment' === $short || is_subclass_of( $timber_class, 'Timber\\Comment' ) ) {
 			return 'comment_' . $object_id;
 		}
 		return $object_id;
@@ -150,7 +150,7 @@ final class MetaProvider {
 		if ( ! function_exists( 'get_field_object' ) ) {
 			return '';
 		}
-		$object = get_field_object( $field_name, $acf_id, false, false );
-		return is_array( $object ) && isset( $object['type'] ) ? (string) $object['type'] : '';
+		$timber_object = get_field_object( $field_name, $acf_id, false, false );
+		return is_array( $timber_object ) && isset( $timber_object['type'] ) ? (string) $timber_object['type'] : '';
 	}
 }
