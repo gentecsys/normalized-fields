@@ -62,11 +62,12 @@ class MetaProviderTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * No field name returns an array, as get_fields() would.
+	 * No field name returns what get_fields() would: its array, or null (Timber's raw meta) when the object has no fields.
 	 */
 	public function test_pre_meta_without_name_returns_array(): void {
 		$post_id = self::factory()->post->create();
-		$this->assertIsArray( ( new MetaProvider() )->preMeta( null, $post_id, '', null, array() ) );
+		$all = get_fields( $post_id );
+		$this->assertSame( is_array( $all ) ? $all : null, ( new MetaProvider() )->preMeta( null, $post_id, '', null, array() ) );
 	}
 
 	/**
