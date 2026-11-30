@@ -60,8 +60,8 @@ final class FieldRegistrar {
 	/**
 	 * Register the children of a group, link or Google Map field (recursively for nested groups).
 	 *
-	 * @param FieldDef $owner Parent definition.
-	 * @param array<string,mixed>  $field ACF field.
+	 * @param FieldDef            $owner Parent definition.
+	 * @param array<string,mixed> $field ACF field.
 	 * @return void
 	 */
 	private function registerParts( FieldDef $owner, array $field ): void {

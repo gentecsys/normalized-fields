@@ -63,9 +63,10 @@ final class Bridge {
 	/**
 	 * Constructor.
 	 *
-	 * @param Store         $store  Store.
-	 * @param FieldMap      $fields Field map.
-	 * @param \Closure|null $reader Reads a raw ACF meta value: fn( mixed $post_id, string $name ): mixed. Defaults to ACF's own.
+	 * @param Store                $store     Store.
+	 * @param FieldMap             $fields    Field map.
+	 * @param \Closure|null        $reader    Reads a raw ACF meta value: fn( mixed $post_id, string $name ): mixed. Defaults to ACF's own.
+	 * @param FieldRegistrar|null  $registrar Registers fields in the map; defaults to one over `$fields`.
 	 */
 	public function __construct( private Store $store, private FieldMap $fields, private ?\Closure $reader = null, ?FieldRegistrar $registrar = null ) {
 		$this->registrar = $registrar ?? new FieldRegistrar( $fields );
