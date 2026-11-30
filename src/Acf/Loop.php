@@ -27,7 +27,8 @@ final class Loop {
 	/**
 	 * Constructor.
 	 *
-	 * @param Reader $reader Reader.
+	 * @param Reader        $reader   Reader.
+	 * @param Settings|null $settings Settings, for `row_index_offset`.
 	 */
 	public function __construct( private Reader $reader, private ?Settings $settings = null ) {}
 

@@ -139,6 +139,7 @@ class StandaloneApiTest extends WP_UnitTestCase {
 		};
 		acf_register_field_type( $type );
 		$this->assertSame( $type, acf_get_field_type( 'nf_plugin_type' ) );
+		// phpcs:ignore WordPress.NamingConventions.ValidHookName
 		$this->assertSame( 'formatted:x', apply_filters( 'acf/format_value/type=nf_plugin_type', 'x', 1, array(), false ) );
 	}
 
