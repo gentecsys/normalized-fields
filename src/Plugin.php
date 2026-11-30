@@ -385,6 +385,7 @@ final class Plugin {
 			$services[] = new Acf\TaxonomyTerms();
 			$services[] = new Acf\FieldDescriber( self::localRegistry(), new Loading\Primer(), self::registry() );
 			$services[] = self::reader();
+			$services[] = new Timber\Registrar();
 		}
 		/**
 		 * Whether NF answers the core meta API for its fields (Layer 1). Off until standalone mode lands (WP 3.6).
