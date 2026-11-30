@@ -328,8 +328,9 @@ final class Writer {
 					return false; // Unchanged, as update_metadata() reports it.
 				}
 				$this->store->setRows( $nf['type'], $nf['id'], $nf['key'], $new );
-				if ( array() === $new ) {
-					$this->dropCore( $decoded, $name );
+				if ( array() === $new && '' !== $name ) {
+					// ACF keeps a zero count and the reference for an emptied Series, so the name still resolves.
+					$this->coreUpdate( $decoded, $name, 0, (string) ( $field['key'] ?? '' ) );
 				}
 				return true;
 			}
@@ -344,7 +345,7 @@ final class Writer {
 				return true;
 			}
 			$normal = TypeMap::normalize( is_bool( $value ) ? (int) $value : $value, $nf['table'], $nf['multi'] );
-			if ( null !== $normal && array() !== $normal && $this->store->get( $nf['type'], $nf['id'], $nf['key'] ) === $normal ) {
+			if ( null !== $normal && array() !== $normal && self::same( $this->store->get( $nf['type'], $nf['id'], $nf['key'] ), $normal ) ) {
 				return false; // Unchanged, as update_metadata() reports it.
 			}
 			if ( ( null === $normal || array() === $normal ) && ( '' === $value || array() === $value ) ) {
@@ -536,6 +537,31 @@ final class Writer {
 			update_metadata( $decoded['type'], (int) $decoded['id'], '_' . $name, $key );
 		}
 		return false !== $ok;
+	}
+
+	/**
+	 * Whether a stored value equals a new one, comparing numbers by value (a stored decimal is a string).
+	 *
+	 * @param mixed $a Stored value.
+	 * @param mixed $b New value.
+	 * @return bool
+	 */
+	private static function same( mixed $a, mixed $b ): bool {
+		if ( is_array( $a ) || is_array( $b ) ) {
+			if ( ! is_array( $a ) || ! is_array( $b ) || count( $a ) !== count( $b ) ) {
+				return false;
+			}
+			foreach ( $a as $k => $v ) {
+				if ( ! array_key_exists( $k, $b ) || ! self::same( $v, $b[ $k ] ) ) {
+					return false;
+				}
+			}
+			return true;
+		}
+		if ( is_numeric( $a ) && is_numeric( $b ) ) {
+			return (float) $a === (float) $b;
+		}
+		return is_scalar( $a ) && is_scalar( $b ) && (string) $a === (string) $b;
 	}
 
 	/**
