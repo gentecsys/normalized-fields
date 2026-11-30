@@ -48,6 +48,16 @@ final class FieldNames {
 	public function __construct( private BackendInterface $db, private FieldMap $fields, private ?FieldScope $scope = null ) {}
 
 	/**
+	 * Drop the cached lookups, after fields were registered.
+	 *
+	 * @return void
+	 */
+	public function forget(): void {
+		$this->names = array();
+		$this->all   = array();
+	}
+
+	/**
 	 * The top-level field a name stands for on an object.
 	 *
 	 * @param string     $name Field name.

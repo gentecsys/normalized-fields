@@ -26,12 +26,13 @@ final class Writer {
 	/**
 	 * Constructor.
 	 *
-	 * @param Store      $store  Store.
-	 * @param Reader     $reader Reader (field lookup, value cache).
-	 * @param FieldNames $names  Field lookup.
-	 * @param Loop|null  $loop   Series loop, for the current-row sub-field functions.
+	 * @param Store               $store     Store.
+	 * @param Reader              $reader    Reader (field lookup, value cache).
+	 * @param FieldNames          $names     Field lookup.
+	 * @param Loop|null           $loop      Series loop, for the current-row sub-field functions.
+	 * @param FieldRegistrar|null $registrar Registers locally defined fields on their first write (standalone mode); null when ACF owns the definitions.
 	 */
-	public function __construct( private Store $store, private Reader $reader, private FieldNames $names, private ?Loop $loop = null ) {}
+	public function __construct( private Store $store, private Reader $reader, private FieldNames $names, private ?Loop $loop = null, private ?FieldRegistrar $registrar = null ) {}
 
 	/**
 	 * `update_field()`.
@@ -404,7 +405,8 @@ final class Writer {
 		}
 		$key  = (string) ( $field['key'] ?? '' );
 		$name = (string) ( $field['name'] ?? '' );
-		$own  = $this->reader->owned( $decoded, $key, $name );
+		$this->register( $key, $field );
+		$own = $this->reader->owned( $decoded, $key, $name );
 		if ( null !== $own ) {
 			return $own + array( 'series' => false );
 		}
@@ -421,6 +423,25 @@ final class Writer {
 			'id'     => $object[1],
 			'series' => true,
 		);
+	}
+
+	/**
+	 * Put a locally defined top-level field (and its Series columns or group children) in the field map, on the first write.
+	 *
+	 * @param string              $key   Field key.
+	 * @param array<string,mixed> $field Field.
+	 * @return void
+	 */
+	private function register( string $key, array $field ): void {
+		if ( null === $this->registrar || '' === $key || empty( $field['type'] ) || str_starts_with( (string) ( $field['parent'] ?? '' ), 'field_' ) || null !== $this->names->byKey( $key ) ) {
+			return;
+		}
+		try {
+			$this->registrar->ensure( $field );
+		} catch ( \InvalidArgumentException ) {
+			return;
+		}
+		$this->names->forget();
 	}
 
 	/**
