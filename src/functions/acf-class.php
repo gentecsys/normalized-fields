@@ -21,7 +21,7 @@ if ( ! class_exists( 'ACF', false ) ) {
 		 *
 		 * @var string
 		 */
-		public $version = '6.8.11';
+		public $version = '';
 
 		/**
 		 * Settings array (read through get_setting()).

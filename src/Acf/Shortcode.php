@@ -23,14 +23,12 @@ final class Shortcode {
 	public function __construct( private Reader $reader, private Settings $settings ) {}
 
 	/**
-	 * Add the shortcode unless a setting turns it off.
+	 * Add the shortcode; the `enable_shortcode` setting is read when it renders.
 	 *
 	 * @return void
 	 */
 	public function register(): void {
-		if ( $this->settings->get( 'enable_shortcode' ) ) {
-			add_shortcode( 'acf', array( $this, 'render' ) );
-		}
+		add_shortcode( 'acf', array( $this, 'render' ) );
 	}
 
 	/**
@@ -40,6 +38,9 @@ final class Shortcode {
 	 * @return string
 	 */
 	public function render( mixed $atts ): string {
+		if ( ! $this->settings->get( 'enable_shortcode' ) ) {
+			return '';
+		}
 		$atts = shortcode_atts(
 			array(
 				'field'        => '',

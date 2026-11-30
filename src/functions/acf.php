@@ -504,10 +504,9 @@ if ( ! function_exists( 'acf_is_pro' ) ) {
 	/**
 	 * Whether ACF PRO is active (never, in standalone mode).
 	 *
-
 	 * @return bool
 	 */
-	function acf_is_pro(  ) {
+	function acf_is_pro() {
 		return false;
 	}
 }
@@ -597,7 +596,7 @@ if ( ! function_exists( 'acf_get_attachment' ) ) {
 	 * Attachment array as ACF image and file fields return it.
 	 *
 	 * @param mixed $attachment Argument.
-	 * @return array|false
+	 * @return array<string,mixed>|false
 	 */
 	function acf_get_attachment( $attachment ) {
 		$id = is_object( $attachment ) ? (int) ( $attachment->ID ?? 0 ) : (int) $attachment;
@@ -609,10 +608,9 @@ if ( ! function_exists( 'acf_get_image_sizes' ) ) {
 	/**
 	 * Image size names and labels.
 	 *
-
-	 * @return array
+	 * @return array<string,string>
 	 */
-	function acf_get_image_sizes(  ) {
+	function acf_get_image_sizes() {
 		return \NF\Acf\ImageSizes::labels();
 	}
 }
@@ -634,17 +632,16 @@ if ( ! function_exists( 'the_row_index' ) ) {
 	/**
 	 * Print the 1-based index of the current row.
 	 *
-
 	 * @return void
 	 */
-	function the_row_index(  ) {
+	function the_row_index() {
 		echo (int) \NF\Plugin::loop()->rowIndex();
 	}
 }
 
 if ( ! function_exists( 'update_sub_row' ) ) {
 	/**
-	 * Replace a nested row (nested Series are not stored yet: false).
+	 * Replace a row of a nested Series. Always false: only top-level Series rows are stored; use update_row().
 	 *
 	 * @param mixed $selector Argument.
 	 * @param mixed $i Argument.

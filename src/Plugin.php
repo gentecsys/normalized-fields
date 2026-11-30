@@ -377,7 +377,6 @@ final class Plugin {
 	private function services(): array {
 		$services = array( new Install\Upgrader(), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), self::loader(), self::with() );
 		if ( self::standalone() ) {
-			$services[] = self::fieldTypes();
 			$services[] = new Acf\Shortcode( self::reader(), self::settings() );
 			$services[] = self::localRegistry();
 			$services[] = new Acf\Formatters();

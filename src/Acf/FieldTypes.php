@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace NF\Acf;
 
 /**
- * Registered field type instances by name, as ACF's `acf_fields` store them.
+ * Registered field type instances by name. Only types registered through `acf_register_field_type()` are held; `acf/include_field_types` is not fired until an `acf_field` base class exists.
  */
 final class FieldTypes {
 
@@ -22,39 +22,24 @@ final class FieldTypes {
 	private array $types = array();
 
 	/**
-	 * Fire `acf/include_field_types` on `init` so plugins can register their types.
-	 *
-	 * @return void
-	 */
-	public function register(): void {
-		add_action(
-			'init',
-			function (): void {
-				do_action( 'acf/include_field_types', 6 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
-			},
-			5
-		);
-	}
-
-	/**
 	 * Register a field type from a class name or an instance.
 	 *
-	 * @param string|object $class Class name or instance. Its public `name` property is the type name.
+	 * @param string|object $type Class name or instance. Its public `name` property is the type name.
 	 * @return object|null The instance, or null when it has no name.
 	 */
-	public function add( string|object $class ): ?object {
-		if ( is_string( $class ) ) {
-			if ( ! class_exists( $class ) ) {
+	public function add( string|object $type ): ?object {
+		if ( is_string( $type ) ) {
+			if ( ! class_exists( $type ) ) {
 				return null;
 			}
-			$class = new $class();
+			$type = new $type();
 		}
-		$name = $class->name ?? '';
+		$name = get_object_vars( $type )['name'] ?? '';
 		if ( ! is_string( $name ) || '' === $name ) {
 			return null;
 		}
-		$this->types[ $name ] = $class;
-		return $class;
+		$this->types[ $name ] = $type;
+		return $type;
 	}
 
 	/**
@@ -80,11 +65,11 @@ final class FieldTypes {
 	/**
 	 * ACF name of add().
 	 *
-	 * @param string|object $class Class name or instance.
+	 * @param string|object $type Class name or instance.
 	 * @return object|null
 	 */
-	public function register_field_type( string|object $class ): ?object { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName
-		return $this->add( $class );
+	public function register_field_type( string|object $type ): ?object { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName
+		return $this->add( $type );
 	}
 
 	/**
