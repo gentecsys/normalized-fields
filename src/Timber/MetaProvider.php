@@ -47,24 +47,29 @@ final class MetaProvider {
 		if ( ! function_exists( 'get_field' ) ) {
 			return $value;
 		}
-		$args   = wp_parse_args(
+		$args = wp_parse_args(
 			is_array( $args ) ? $args : array(),
 			array(
 				'format_value'    => true,
 				'transform_value' => false,
 			)
 		);
-		$format = (bool) $args['format_value'];
-		$acf_id = $this->acfId( $object_id, $object );
+		$format     = (bool) $args['format_value'];
+		$acf_id     = $this->acfId( $object_id, $object );
 		$field_name = (string) $field_name;
 
 		if ( '' === $field_name ) {
 			$all = function_exists( 'get_fields' ) ? get_fields( $acf_id, $format ) : false;
-			return is_array( $all ) ? $all : array();
+			return is_array( $all ) ? $all : $value;
 		}
 		$result = get_field( $field_name, $acf_id, $format );
 		if ( ! empty( $args['transform_value'] ) ) {
-			$result = Transformer::transform( $result, $this->fieldType( $field_name, $acf_id ) );
+			$type = $this->fieldType( $field_name, $acf_id );
+			if ( in_array( $type, array( 'date_picker', 'date_time_picker' ), true ) ) {
+				$result = Transformer::date( get_field( $field_name, $acf_id, false ) );
+			} else {
+				$result = Transformer::transform( $result, $type );
+			}
 		}
 		return $result;
 	}
@@ -111,6 +116,15 @@ final class MetaProvider {
 		}
 		$object_id = (int) $object_id;
 		$class     = is_object( $object ) ? get_class( $object ) : '';
+		if ( $object instanceof \WP_Term ) {
+			return sanitize_key( $object->taxonomy ) . '_' . $object_id;
+		}
+		if ( $object instanceof \WP_User ) {
+			return 'user_' . $object_id;
+		}
+		if ( $object instanceof \WP_Comment ) {
+			return 'comment_' . $object_id;
+		}
 		$short     = substr( (string) strrchr( '\\' . $class, '\\' ), 1 );
 		if ( 'Term' === $short || is_subclass_of( $class, 'Timber\\Term' ) ) {
 			$taxonomy = is_object( $object ) && isset( $object->taxonomy ) ? sanitize_key( (string) $object->taxonomy ) : '';

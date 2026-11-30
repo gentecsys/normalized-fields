@@ -70,21 +70,43 @@ class MetaProviderTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Terms, users and comments use ACF's `{taxonomy}_{id}`, `user_{id}` and `comment_{id}` IDs.
+	 * Terms, users and comments map to ACF's `{taxonomy}_{id}`, `user_{id}` and `comment_{id}` IDs.
 	 */
 	public function test_non_post_ids_are_mapped(): void {
-		$term     = self::factory()->term->create_and_get( array( 'taxonomy' => 'category' ) );
-		$provider = new MetaProvider();
-		update_term_meta( $term->term_id, 'nf_timber_term', 'x' );
+		$map  = new ReflectionMethod( MetaProvider::class, 'acfId' );
+		$prov = new MetaProvider();
+		$term = self::factory()->term->create_and_get( array( 'taxonomy' => 'category' ) );
 
-		$this->assertSame(
-			get_field( 'nf_timber_term', 'category_' . $term->term_id ),
-			$provider->preMeta( null, $term->term_id, 'nf_timber_term', $term, array() )
-		);
-		$this->assertSame(
-			get_field( 'nf_timber_user', 'user_1' ),
-			$provider->preMeta( null, 1, 'nf_timber_user', new \WP_User( 1 ), array() )
-		);
+		$this->assertSame( 'category_' . $term->term_id, $map->invoke( $prov, $term->term_id, $term ) );
+		$this->assertSame( 'user_7', $map->invoke( $prov, 7, new \WP_User( 0 ) ) );
+		$this->assertSame( 'comment_9', $map->invoke( $prov, 9, new \WP_Comment( (object) array( 'comment_ID' => 9 ) ) ) );
+		$this->assertSame( 5, $map->invoke( $prov, 5, null ) );
+		$this->assertSame( 'options', $map->invoke( $prov, 'options', null ) );
+	}
+
+	/**
+	 * Legacy callbacks return the get_field() value; Timber 1.x hooks come from the Registrar when Timber 2 is absent.
+	 */
+	public function test_legacy_filters_and_registrar(): void {
+		$post_id = self::factory()->post->create();
+		$prov    = new MetaProvider();
+		$this->assertSame( get_field( 'nf_timber_none', $post_id ), $prov->legacyField( null, $post_id, 'nf_timber_none' ) );
+		$this->assertIsArray( $prov->legacyAll( array( 'a' => 1 ), $post_id ) );
+
+		add_filter( 'nf/timber/legacy_filters', '__return_true' );
+		( new Registrar() )->register();
+		remove_filter( 'nf/timber/legacy_filters', '__return_true' );
+		$this->assertNotFalse( has_filter( 'timber_post_get_meta_field' ) );
+	}
+
+	/**
+	 * Dates convert from ACF's unformatted value, not the display string.
+	 */
+	public function test_date_from_raw_value(): void {
+		$date = Transformer::date( '20260403' );
+		$this->assertSame( '2026-04-03', $date->format( 'Y-m-d' ) );
+		$this->assertSame( '2026-04-03 10:30:00', Transformer::date( '2026-04-03 10:30:00' )->format( 'Y-m-d H:i:s' ) );
+		$this->assertSame( 'nope', Transformer::date( 'nope' ) );
 	}
 
 	/**

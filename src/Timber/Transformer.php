@@ -31,18 +31,33 @@ final class Transformer {
 			case 'gallery':
 				return is_array( $value ) ? array_map( static fn( $v ) => self::one( $v, 'Timber\\Image' ), $value ) : $value;
 			case 'post_object':
-			case 'page_link':
 			case 'relationship':
 				return self::posts( $value );
 			case 'taxonomy':
 				return self::many( $value, 'Timber\\Term' );
 			case 'user':
 				return self::many( $value, 'Timber\\User' );
-			case 'date_picker':
-			case 'date_time_picker':
-				return is_string( $value ) && '' !== $value ? date_create_immutable( $value, wp_timezone() ) ?: $value : $value;
 		}
 		return $value;
+	}
+
+	/**
+	 * A date from ACF's unformatted value (`Ymd` or `Y-m-d H:i:s`).
+	 *
+	 * @param mixed $raw Unformatted value.
+	 * @return mixed
+	 */
+	public static function date( $raw ) {
+		if ( ! is_string( $raw ) || '' === $raw ) {
+			return $raw;
+		}
+		foreach ( array( 'Ymd', 'Y-m-d H:i:s' ) as $format ) {
+			$date = \DateTimeImmutable::createFromFormat( '!' . $format, $raw, wp_timezone() );
+			if ( false !== $date ) {
+				return $date;
+			}
+		}
+		return $raw;
 	}
 
 	/**
@@ -56,8 +71,15 @@ final class Transformer {
 		if ( is_array( $value ) && isset( $value['ID'] ) ) {
 			$value = (int) $value['ID'];
 		}
-		if ( ( is_int( $value ) || $value instanceof \WP_Post || $value instanceof \WP_Term || $value instanceof \WP_User ) && class_exists( $class ) ) {
-			return new $class( $value );
+		$factory = array(
+			'Timber\\Image' => 'get_image',
+			'Timber\\Term'  => 'get_term',
+			'Timber\\User'  => 'get_user',
+			'Timber\\Post'  => 'get_post',
+		)[ $class ] ?? '';
+		if ( '' !== $factory && ( is_int( $value ) || $value instanceof \WP_Post || $value instanceof \WP_Term || $value instanceof \WP_User ) && is_callable( array( 'Timber\\Timber', $factory ) ) ) {
+			$object = call_user_func( array( 'Timber\\Timber', $factory ), $value );
+			return $object ?? $value;
 		}
 		return $value;
 	}
@@ -72,7 +94,7 @@ final class Transformer {
 		if ( is_array( $value ) ) {
 			return array_map( static fn( $v ) => self::posts( $v ), $value );
 		}
-		return ( $value instanceof \WP_Post || is_int( $value ) ) && class_exists( 'Timber\\Post' ) ? new \Timber\Post( $value ) : $value;
+		return self::one( $value, 'Timber\\Post' );
 	}
 
 	/**
