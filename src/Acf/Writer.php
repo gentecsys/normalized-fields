@@ -246,6 +246,17 @@ final class Writer {
 	}
 
 	/**
+	 * `delete_sub_field()`: empties a sub-field of the current loop row, or of an explicit row (same selectors as update_sub_field()).
+	 *
+	 * @param mixed $selector Sub-field name or key, or the path array.
+	 * @param mixed $post_id  ACF post ID.
+	 * @return bool
+	 */
+	public function deleteSubField( mixed $selector, mixed $post_id = false ): bool {
+		return $this->updateSubField( $selector, '', $post_id );
+	}
+
+	/**
 	 * `add_sub_row()`: needs nested Series, which NF does not store yet.
 	 *
 	 * @param mixed $selector Path.
@@ -268,6 +279,20 @@ final class Writer {
 	 */
 	public function deleteSubRow( mixed $selector, mixed $i = 1, mixed $post_id = false ): bool {
 		unset( $selector, $i, $post_id );
+		return false;
+	}
+
+	/**
+	 * Replace a nested row (nested Series are not stored yet: false).
+	 *
+	 * @param mixed $selector Path.
+	 * @param mixed $i        Row number.
+	 * @param mixed $row      Row.
+	 * @param mixed $post_id  ACF post ID.
+	 * @return false
+	 */
+	public function updateSubRow( mixed $selector, mixed $i = 1, mixed $row = false, mixed $post_id = false ): bool {
+		unset( $selector, $i, $row, $post_id );
 		return false;
 	}
 

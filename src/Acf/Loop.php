@@ -27,9 +27,10 @@ final class Loop {
 	/**
 	 * Constructor.
 	 *
-	 * @param Reader $reader Reader.
+	 * @param Reader        $reader   Reader.
+	 * @param Settings|null $settings Settings, for `row_index_offset`.
 	 */
-	public function __construct( private Reader $reader ) {}
+	public function __construct( private Reader $reader, private ?Settings $settings = null ) {}
 
 	/**
 	 * `have_rows()`.
@@ -114,7 +115,7 @@ final class Loop {
 	 */
 	public function rowIndex(): int {
 		$loop = $this->active();
-		return null === $loop ? 0 : (int) $loop['i'] + 1;
+		return null === $loop ? 0 : (int) $loop['i'] + (int) ( $this->settings?->get( 'row_index_offset', 1 ) ?? 1 );
 	}
 
 	/**
