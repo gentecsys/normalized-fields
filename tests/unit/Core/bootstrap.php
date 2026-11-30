@@ -21,6 +21,12 @@ if ( ! getenv( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH' ) && ! defined( 'WP_TESTS_PHPUN
 
 require_once $nf_tests_dir . '/includes/functions.php';
 
+// Timber 2 is not a Composer dependency (2.4+ needs PHP 8.2); CI installs it apart and points here.
+$nf_timber_autoload = getenv( 'NF_TIMBER_AUTOLOAD' );
+if ( $nf_timber_autoload && file_exists( $nf_timber_autoload ) ) {
+	require_once $nf_timber_autoload;
+}
+
 tests_add_filter(
 	'muplugins_loaded',
 	static function () {

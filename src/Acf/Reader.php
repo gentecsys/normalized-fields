@@ -53,6 +53,13 @@ final class Reader {
 	private array $stored = array();
 
 	/**
+	 * Whether format() neither reads nor writes the formatted entries (while uncached() runs).
+	 *
+	 * @var bool
+	 */
+	private bool $bypass = false;
+
+	/**
 	 * Add hooks: held values go when NF is written or the loading caches are flushed (chunks, switch_blog).
 	 *
 	 * @return void
@@ -70,6 +77,23 @@ final class Reader {
 	public function flush(): void {
 		$this->values = array();
 		$this->stored = array();
+	}
+
+	/**
+	 * Run a lookup whose formatting differs from the normal return formats (Timber's `transform_value`): formatted
+	 * values are neither taken from nor kept in the request store, so the two never mix.
+	 *
+	 * @param \Closure $lookup Lookup.
+	 * @return mixed
+	 */
+	public function uncached( \Closure $lookup ): mixed {
+		$previous     = $this->bypass;
+		$this->bypass = true;
+		try {
+			return $lookup();
+		} finally {
+			$this->bypass = $previous;
+		}
 	}
 
 	/**
@@ -322,7 +346,7 @@ final class Reader {
 			return $check;
 		}
 		$cache = self::cacheKey( $post_id, (string) ( $field['name'] ?? '' ) ) . ( $escape_html ? ':escaped' : ':formatted' );
-		if ( isset( $this->values[ $cache ] ) ) {
+		if ( ! $this->bypass && isset( $this->values[ $cache ] ) ) {
 			return $this->values[ $cache ];
 		}
 		if ( 'repeater' === ( $field['type'] ?? '' ) && is_array( $value ) ) {
@@ -331,8 +355,10 @@ final class Reader {
 		if ( ( 'group' === ( $field['type'] ?? '' ) || TypeMap::isGroupClone( $field ) ) && is_array( $value ) ) {
 			$value = $this->formatGroup( $value, $post_id, $field, $escape_html );
 		}
-		$value                  = apply_filters( 'acf/format_value', $value, $post_id, $field, $escape_html ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		$this->values[ $cache ] = $value;
+		$value = apply_filters( 'acf/format_value', $value, $post_id, $field, $escape_html ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( ! $this->bypass ) {
+			$this->values[ $cache ] = $value;
+		}
 		return $value;
 	}
 

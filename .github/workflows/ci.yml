@@ -74,6 +74,49 @@ jobs:
       - run: bin/install-wp-tests.sh wp_test root root 127.0.0.1 ${{ matrix.wp }}
       - run: vendor/bin/phpunit
 
+  timber:
+    name: Timber ${{ matrix.timber }} / PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Newest Timber 2 release at run time, so new Timber releases are tested without a change here.
+          - { php: '8.3', timber: '^2' }
+          - { php: '8.4', timber: '^2' }
+          # Timber 2.4+ needs PHP 8.2; 2.3 is the last line for NF's minimum PHP.
+          - { php: '8.1', timber: '2.3.*' }
+    services:
+      db:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wp_test
+        ports: [ '3306:3306' ]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli
+          tools: composer
+      - run: composer install --no-interaction --prefer-dist
+      - run: bin/install-wp-tests.sh wp_test root root 127.0.0.1 latest
+      - name: Install Timber outside NF's dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/timber" && echo '{}' > "$RUNNER_TEMP/timber/composer.json"
+          composer require --no-interaction --working-dir="$RUNNER_TEMP/timber" "timber/timber:${{ matrix.timber }}"
+          composer show --working-dir="$RUNNER_TEMP/timber" timber/timber | grep -E '^(name|versions)' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Unit suite with Timber loaded
+        env:
+          NF_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
+          NF_TIMBER_REQUIRE: '1'
+        run: vendor/bin/phpunit
+
   differential:
     name: Differential baseline (ACF vs ACF, SCF)
     runs-on: ubuntu-latest

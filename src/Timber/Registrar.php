@@ -1,6 +1,6 @@
 <?php
 /**
- * Adds NF's integration to Timber's integration list.
+ * Adds NF's integration to Timber 2's integration list.
  *
  * @package NF
  */
@@ -10,9 +10,15 @@ declare(strict_types=1);
 namespace NF\Timber;
 
 /**
- * Hooks `timber/integrations`; does nothing when Timber is absent.
+ * Hooks `timber/integrations`. Timber may load after NF (from a theme), so the interface is checked when Timber
+ * applies the filter; without Timber 2 nothing happens.
  */
 final class Registrar {
+
+	/**
+	 * Timber 2's integration interface.
+	 */
+	public const INTERFACE_NAME = 'Timber\\Integration\\IntegrationInterface';
 
 	/**
 	 * Add the filter.
@@ -21,43 +27,19 @@ final class Registrar {
 	 */
 	public function register(): void {
 		add_filter( 'timber/integrations', array( $this, 'integrations' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		if ( ! interface_exists( 'Timber\\Integrations\\IntegrationInterface' ) && $this->legacy() ) {
-			// Timber 1.x has no integration list: hook its legacy filters directly.
-			( new MetaProvider() )->register( true );
-		}
 	}
 
 	/**
-	 * Whether the Timber 1.x filters are on.
-	 *
-	 * @return bool
-	 */
-	private function legacy(): bool {
-		/**
-		 * Whether to answer the Timber 1.x meta filters.
-		 *
-		 * @param bool $on Default from the nf_timber_legacy_filters option, false.
-		 */
-		return (bool) apply_filters( 'nf/timber/legacy_filters', (bool) get_option( 'nf_timber_legacy_filters', false ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-	}
-
-	/**
-	 * Append the NF integration (Timber 2 only).
+	 * Append the NF integration.
 	 *
 	 * @param mixed $integrations Integration objects.
 	 * @return mixed
 	 */
 	public function integrations( $integrations ) {
-		if ( ! is_array( $integrations ) || ! interface_exists( 'Timber\\Integrations\\IntegrationInterface' ) ) {
+		if ( ! is_array( $integrations ) || ! interface_exists( self::INTERFACE_NAME ) ) {
 			return $integrations;
 		}
-		/**
-		 * Whether to answer the Timber 1.x meta filters too.
-		 *
-		 * @param bool $on Default false.
-		 */
-		$legacy         = (bool) apply_filters( 'nf/timber/legacy_filters', (bool) get_option( 'nf_timber_legacy_filters', false ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		$integrations[] = new Integration( new MetaProvider(), $legacy );
+		$integrations[] = new Integration( new MetaProvider() );
 		return $integrations;
 	}
 }

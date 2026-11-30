@@ -1,6 +1,6 @@
 <?php
 /**
- * Answers Timber meta lookups from NF's ACF-compatible functions.
+ * Answers Timber 2 meta lookups from NF's ACF-compatible functions.
  *
  * @package NF
  */
@@ -10,147 +10,183 @@ declare(strict_types=1);
 namespace NF\Timber;
 
 /**
- * Serves the `timber/{post,term,user,comment}/pre_meta` filters (Timber 2) and, behind a setting,
- * the legacy `timber_*_get_meta*` filters (Timber 1.x).
+ * Serves the Timber 2 filters that Timber's own ACF integration serves when ACF is active, the same way, so
+ * templates render alike with ACF and with NF: `timber/{post,term,user}/pre_meta`, `timber/post/meta_object_field`
+ * and `timber/term/meta/set`.
  */
 final class MetaProvider {
 
 	/**
-	 * Hook the Timber 2 filters, and the Timber 1.x ones when enabled.
+	 * Field types Timber converts to its own objects with `transform_value`, and the Transformer method for each.
+	 */
+	private const TRANSFORMED = array(
+		'file'             => 'file',
+		'image'            => 'image',
+		'gallery'          => 'gallery',
+		'date_picker'      => 'date',
+		'date_time_picker' => 'date',
+		'post_object'      => 'postObject',
+		'relationship'     => 'relationship',
+		'taxonomy'         => 'taxonomy',
+		'user'             => 'user',
+	);
+
+	/**
+	 * Hook the Timber 2 filters.
 	 *
-	 * @param bool $legacy Also hook the Timber 1.x filters.
 	 * @return void
 	 */
-	public function register( bool $legacy = false ): void {
-		foreach ( array( 'post', 'term', 'user', 'comment' ) as $kind ) {
-			add_filter( 'timber/' . $kind . '/pre_meta', array( $this, 'preMeta' ), 10, 5 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		}
-		if ( $legacy ) {
-			foreach ( array( 'post', 'term', 'user' ) as $kind ) {
-				add_filter( 'timber_' . $kind . '_get_meta_field', array( $this, 'legacyField' ), 10, 4 );
-				add_filter( 'timber_' . $kind . '_get_meta', array( $this, 'legacyAll' ), 10, 3 );
-			}
-		}
+	public function register(): void {
+		// phpcs:disable WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_filter( 'timber/post/pre_meta', array( $this, 'postMeta' ), 10, 5 );
+		add_filter( 'timber/post/meta_object_field', array( $this, 'metaObject' ), 10, 3 );
+		add_filter( 'timber/term/pre_meta', array( $this, 'termMeta' ), 10, 5 );
+		add_filter( 'timber/user/pre_meta', array( $this, 'userMeta' ), 10, 5 );
+		add_filter( 'timber/term/meta/set', array( $this, 'termSet' ), 10, 4 );
+		// phpcs:enable
 	}
 
 	/**
-	 * Timber 2 `pre_meta`: the value of one field, or all fields when no name is given.
+	 * `timber/post/pre_meta`.
 	 *
 	 * @param mixed                $value      Value so far (null lets Timber read raw meta).
-	 * @param int|string           $object_id  Object ID.
-	 * @param string               $field_name Field name, empty for all fields.
-	 * @param object|null          $timber_object     Timber object (Post, Term, User, Comment).
+	 * @param int                  $post_id    Post ID.
+	 * @param string               $field_name Field name.
+	 * @param object|null          $post       Timber post.
 	 * @param array<string, mixed> $args       `format_value` and `transform_value`.
 	 * @return mixed
 	 */
-	public function preMeta( $value, $object_id, $field_name = '', $timber_object = null, $args = array() ) {
-		if ( ! function_exists( 'get_field' ) ) {
-			return $value;
-		}
-		$args       = wp_parse_args(
+	public function postMeta( $value, $post_id, $field_name, $post = null, $args = array() ) {
+		return $this->meta( $post_id, $field_name, $args );
+	}
+
+	/**
+	 * `timber/term/pre_meta`: ACF's `{taxonomy}_{id}`.
+	 *
+	 * @param mixed                $value      Value so far.
+	 * @param int                  $term_id    Term ID.
+	 * @param string               $field_name Field name.
+	 * @param object|null          $term       Timber term.
+	 * @param array<string, mixed> $args       `format_value` and `transform_value`.
+	 * @return mixed
+	 */
+	public function termMeta( $value, $term_id, $field_name, $term = null, $args = array() ) {
+		$taxonomy = is_object( $term ) && isset( $term->taxonomy ) ? (string) $term->taxonomy : '';
+		return $this->meta( $taxonomy . '_' . $term_id, $field_name, $args );
+	}
+
+	/**
+	 * `timber/user/pre_meta`: ACF's `user_{id}`.
+	 *
+	 * @param mixed                $value      Value so far.
+	 * @param int                  $user_id    User ID.
+	 * @param string               $field_name Field name.
+	 * @param object|null          $user       Timber user.
+	 * @param array<string, mixed> $args       `format_value` and `transform_value`.
+	 * @return mixed
+	 */
+	public function userMeta( $value, $user_id, $field_name, $user = null, $args = array() ) {
+		return $this->meta( 'user_' . $user_id, $field_name, $args );
+	}
+
+	/**
+	 * `timber/post/meta_object_field`: the field object.
+	 *
+	 * @param mixed  $value      Value so far.
+	 * @param int    $post_id    Post ID.
+	 * @param string $field_name Field name.
+	 * @return mixed
+	 */
+	public function metaObject( $value, $post_id, $field_name ) {
+		return get_field_object( $field_name, $post_id );
+	}
+
+	/**
+	 * `timber/term/meta/set`: `Term::update()` writes the field.
+	 *
+	 * @param mixed  $value   Value.
+	 * @param string $field   Field name.
+	 * @param int    $term_id Term ID.
+	 * @param object $term    Timber term.
+	 * @return mixed
+	 */
+	public function termSet( $value, $field, $term_id, $term ) {
+		$taxonomy = is_object( $term ) && isset( $term->taxonomy ) ? (string) $term->taxonomy : '';
+		update_field( $field, $value, $taxonomy . '_' . $term_id );
+		return $value;
+	}
+
+	/**
+	 * The value Timber's ACF integration would return: `get_field()`, or with `transform_value` the formatted value
+	 * where Timber's conversions replace the return formats of the transformed types (sub-fields included).
+	 *
+	 * @param int|string           $acf_id     ACF post ID.
+	 * @param mixed                $field_name Field name.
+	 * @param array<string, mixed> $args       `format_value` and `transform_value`.
+	 * @return mixed
+	 */
+	private function meta( $acf_id, $field_name, $args ) {
+		$args = wp_parse_args(
 			is_array( $args ) ? $args : array(),
 			array(
 				'format_value'    => true,
 				'transform_value' => false,
 			)
 		);
-		$format     = (bool) $args['format_value'];
-		$acf_id     = $this->acfId( $object_id, $timber_object );
-		$field_name = (string) $field_name;
-
-		if ( '' === $field_name ) {
-			$all = function_exists( 'get_fields' ) ? get_fields( $acf_id, $format ) : false;
-			return is_array( $all ) ? $all : $value;
+		if ( ! $args['transform_value'] ) {
+			return get_field( $field_name, $acf_id, $args['format_value'] );
 		}
-		$result = get_field( $field_name, $acf_id, $format );
-		if ( ! empty( $args['transform_value'] ) ) {
-			$type = $this->fieldType( $field_name, $acf_id );
-			if ( in_array( $type, array( 'date_picker', 'date_time_picker' ), true ) ) {
-				$result = Transformer::date( get_field( $field_name, $acf_id, false ) );
-			} else {
-				$result = Transformer::transform( $result, $type );
+		$swapped = $this->swap();
+		try {
+			return \NF\Plugin::reader()->uncached( static fn() => get_field( $field_name, $acf_id, true ) );
+		} finally {
+			$this->restore( $swapped );
+		}
+	}
+
+	/**
+	 * Replace NF's own formatters of the transformed types with Timber's conversions. Other callbacks stay, as
+	 * Timber only removes ACF's own formatter.
+	 *
+	 * @return array<string, array<int, array<string, mixed>>> Removed callbacks by hook and priority.
+	 */
+	private function swap(): array {
+		global $wp_filter;
+		$removed = array();
+		foreach ( self::TRANSFORMED as $type => $method ) {
+			$hook = 'acf/format_value/type=' . $type;
+			if ( isset( $wp_filter[ $hook ] ) ) {
+				foreach ( $wp_filter[ $hook ]->callbacks as $priority => $callbacks ) {
+					foreach ( $callbacks as $callback ) {
+						$fn = $callback['function'];
+						if ( is_array( $fn ) && ( $fn[0] instanceof \NF\Acf\Formatters || $fn[0] instanceof \NF\Acf\ComplexFormatters ) ) {
+							$removed[ $hook ][ $priority ][] = $callback;
+							remove_filter( $hook, $fn, $priority );
+						}
+					}
+				}
+			}
+			add_filter( $hook, array( Transformer::class, $method ), 10, 3 );
+		}
+		return $removed;
+	}
+
+	/**
+	 * Put NF's formatters back and drop Timber's conversions.
+	 *
+	 * @param array<string, array<int, array<string, mixed>>> $removed Callbacks from swap().
+	 * @return void
+	 */
+	private function restore( array $removed ): void {
+		foreach ( self::TRANSFORMED as $type => $method ) {
+			remove_filter( 'acf/format_value/type=' . $type, array( Transformer::class, $method ), 10 );
+		}
+		foreach ( $removed as $hook => $priorities ) {
+			foreach ( $priorities as $priority => $callbacks ) {
+				foreach ( $callbacks as $callback ) {
+					add_filter( $hook, $callback['function'], $priority, $callback['accepted_args'] );
+				}
 			}
 		}
-		return $result;
-	}
-
-	/**
-	 * Timber 1.x `timber_*_get_meta_field`.
-	 *
-	 * @param mixed       $value      Value so far.
-	 * @param int|string  $object_id  Object ID.
-	 * @param string      $field_name Field name.
-	 * @param object|null $timber_object     Timber object.
-	 * @return mixed
-	 */
-	public function legacyField( $value, $object_id, $field_name = '', $timber_object = null ) {
-		return function_exists( 'get_field' ) ? get_field( (string) $field_name, $this->acfId( $object_id, $timber_object ) ) : $value;
-	}
-
-	/**
-	 * Timber 1.x `timber_*_get_meta`.
-	 *
-	 * @param mixed       $meta      Meta so far.
-	 * @param int|string  $object_id Object ID.
-	 * @param object|null $timber_object    Timber object.
-	 * @return mixed
-	 */
-	public function legacyAll( $meta, $object_id, $timber_object = null ) {
-		if ( ! function_exists( 'get_fields' ) ) {
-			return $meta;
-		}
-		$all = get_fields( $this->acfId( $object_id, $timber_object ) );
-		return is_array( $all ) ? array_merge( is_array( $meta ) ? $meta : array(), $all ) : $meta;
-	}
-
-	/**
-	 * The ACF `$post_id` for a Timber object: posts as is, terms `{taxonomy}_{id}`, users `user_{id}`, comments `comment_{id}`.
-	 *
-	 * @param int|string  $object_id Object ID.
-	 * @param object|null $timber_object    Timber object.
-	 * @return int|string
-	 */
-	private function acfId( $object_id, $timber_object ) {
-		if ( is_string( $object_id ) && ! ctype_digit( $object_id ) ) {
-			return $object_id;
-		}
-		$object_id    = (int) $object_id;
-		$timber_class = is_object( $timber_object ) ? get_class( $timber_object ) : '';
-		if ( $timber_object instanceof \WP_Term ) {
-			return sanitize_key( $timber_object->taxonomy ) . '_' . $object_id;
-		}
-		if ( $timber_object instanceof \WP_User ) {
-			return 'user_' . $object_id;
-		}
-		if ( $timber_object instanceof \WP_Comment ) {
-			return 'comment_' . $object_id;
-		}
-		$short = substr( (string) strrchr( '\\' . $timber_class, '\\' ), 1 );
-		if ( 'Term' === $short || is_subclass_of( $timber_class, 'Timber\\Term' ) ) {
-			$taxonomy = is_object( $timber_object ) && isset( $timber_object->taxonomy ) ? sanitize_key( (string) $timber_object->taxonomy ) : '';
-			return '' !== $taxonomy ? $taxonomy . '_' . $object_id : 'term_' . $object_id;
-		}
-		if ( 'User' === $short || is_subclass_of( $timber_class, 'Timber\\User' ) ) {
-			return 'user_' . $object_id;
-		}
-		if ( 'Comment' === $short || is_subclass_of( $timber_class, 'Timber\\Comment' ) ) {
-			return 'comment_' . $object_id;
-		}
-		return $object_id;
-	}
-
-	/**
-	 * Field type from the unformatted field object.
-	 *
-	 * @param string     $field_name Field name.
-	 * @param int|string $acf_id     ACF post ID.
-	 * @return string
-	 */
-	private function fieldType( string $field_name, $acf_id ): string {
-		if ( ! function_exists( 'get_field_object' ) ) {
-			return '';
-		}
-		$timber_object = get_field_object( $field_name, $acf_id, false, false );
-		return is_array( $timber_object ) && isset( $timber_object['type'] ) ? (string) $timber_object['type'] : '';
 	}
 }

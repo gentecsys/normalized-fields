@@ -1,6 +1,6 @@
 <?php
 /**
- * Type-based value conversion for Timber, as Timber applies to ACF values.
+ * Timber's `transform_value` conversions, applied to NF values as Timber applies them to ACF values.
  *
  * @package NF
  */
@@ -9,105 +9,129 @@ declare(strict_types=1);
 
 namespace NF\Timber;
 
+// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter -- Callbacks of acf/format_value/type=..., which passes three arguments.
+
+use Timber\Timber;
+
 /**
- * Converts formatted field values to Timber objects when Timber is loaded.
+ * `acf/format_value/type=...` callbacks used while a Timber `transform_value` lookup runs. Each receives the
+ * unformatted value, like the formatter it replaces, and returns what Timber 2's ACF integration returns for that
+ * type: `Timber\Attachment`, `Timber\Image`, a post collection, `Timber\Post`, `Timber\Term`, `Timber\User` or a date.
  */
 final class Transformer {
 
 	/**
-	 * Transform a value by its field type.
+	 * File field.
 	 *
-	 * @param mixed  $value Formatted value.
-	 * @param string $type  Field type.
+	 * @param mixed               $value   Unformatted value.
+	 * @param mixed               $post_id ACF post ID.
+	 * @param array<string,mixed> $field   Field.
 	 * @return mixed
 	 */
-	public static function transform( $value, string $type ) {
-		if ( ! class_exists( 'Timber\\Timber', false ) ) {
+	public static function file( $value, $post_id, $field ) {
+		return empty( $value ) ? false : Timber::get_attachment( $value );
+	}
+
+	/**
+	 * Image field.
+	 *
+	 * @param mixed               $value   Unformatted value.
+	 * @param mixed               $post_id ACF post ID.
+	 * @param array<string,mixed> $field   Field.
+	 * @return mixed
+	 */
+	public static function image( $value, $post_id, $field ) {
+		return empty( $value ) ? false : Timber::get_image( $value );
+	}
+
+	/**
+	 * Gallery field: a post collection of the images.
+	 *
+	 * @param mixed               $value   Unformatted value.
+	 * @param mixed               $post_id ACF post ID.
+	 * @param array<string,mixed> $field   Field.
+	 * @return mixed
+	 */
+	public static function gallery( $value, $post_id, $field ) {
+		return empty( $value ) ? false : Timber::get_posts( $value );
+	}
+
+	/**
+	 * Date and date-time pickers: a DateTimeImmutable in the site's timezone.
+	 *
+	 * @param mixed               $value   Unformatted value (`Ymd` or `Y-m-d H:i:s`).
+	 * @param mixed               $post_id ACF post ID.
+	 * @param array<string,mixed> $field   Field.
+	 * @return mixed
+	 */
+	public static function date( $value, $post_id, $field ) {
+		if ( ! $value ) {
 			return $value;
 		}
-		switch ( $type ) {
-			case 'image':
-				return self::one( $value, 'Timber\\Image' );
-			case 'gallery':
-				return is_array( $value ) ? array_map( static fn( $v ) => self::one( $v, 'Timber\\Image' ), $value ) : $value;
-			case 'post_object':
-			case 'relationship':
-				return self::posts( $value );
-			case 'taxonomy':
-				return self::many( $value, 'Timber\\Term' );
-			case 'user':
-				return self::many( $value, 'Timber\\User' );
-		}
-		return $value;
+		// As acf_format_date(): a number that is not `Ymd` is a Unix timestamp, anything else is parsed.
+		$time = is_numeric( $value ) && 8 !== strlen( (string) $value ) ? (int) $value : strtotime( (string) $value );
+		return new \DateTimeImmutable( date_i18n( 'Y-m-d H:i:s', (int) $time ), wp_timezone() );
 	}
 
 	/**
-	 * A date from ACF's unformatted value (`Ymd` or `Y-m-d H:i:s`).
+	 * Post object field: one post, or a collection when the field allows several.
 	 *
-	 * @param mixed $raw Unformatted value.
+	 * @param mixed               $value   Unformatted value.
+	 * @param mixed               $post_id ACF post ID.
+	 * @param array<string,mixed> $field   Field.
 	 * @return mixed
 	 */
-	public static function date( $raw ) {
-		if ( ! is_string( $raw ) || '' === $raw ) {
-			return $raw;
+	public static function postObject( $value, $post_id, $field ) {
+		if ( empty( $value ) ) {
+			return false;
 		}
-		foreach ( array( 'Ymd', 'Y-m-d H:i:s' ) as $format ) {
-			$date = \DateTimeImmutable::createFromFormat( '!' . $format, $raw, wp_timezone() );
-			if ( false !== $date ) {
-				return $date;
-			}
-		}
-		return $raw;
+		return empty( $field['multiple'] ) ? Timber::get_post( $value ) : Timber::get_posts( $value );
 	}
 
 	/**
-	 * One object through a Timber factory class (ID, WP_Post, WP_Term, WP_User or ACF image array).
+	 * Relationship field: a post collection.
 	 *
-	 * @param mixed  $value Value.
-	 * @param string $timber_class Timber class.
+	 * @param mixed               $value   Unformatted value.
+	 * @param mixed               $post_id ACF post ID.
+	 * @param array<string,mixed> $field   Field.
 	 * @return mixed
 	 */
-	private static function one( $value, string $timber_class ) {
-		if ( is_array( $value ) && isset( $value['ID'] ) ) {
-			$value = (int) $value['ID'];
-		}
-		$factory = array(
-			'Timber\\Image' => 'get_image',
-			'Timber\\Term'  => 'get_term',
-			'Timber\\User'  => 'get_user',
-			'Timber\\Post'  => 'get_post',
-		)[ $timber_class ] ?? '';
-		if ( '' !== $factory && ( is_int( $value ) || $value instanceof \WP_Post || $value instanceof \WP_Term || $value instanceof \WP_User ) && is_callable( array( 'Timber\\Timber', $factory ) ) ) {
-			$timber_object = call_user_func( array( 'Timber\\Timber', $factory ), $value );
-			return $timber_object ?? $value;
-		}
-		return $value;
+	public static function relationship( $value, $post_id, $field ) {
+		return empty( $value ) ? false : Timber::get_posts( $value );
 	}
 
 	/**
-	 * Posts: one value or a list.
+	 * Taxonomy field: one term for select and radio, else a list of terms.
 	 *
-	 * @param mixed $value Value.
+	 * @param mixed               $value   Unformatted value.
+	 * @param mixed               $post_id ACF post ID.
+	 * @param array<string,mixed> $field   Field.
 	 * @return mixed
 	 */
-	private static function posts( $value ) {
-		if ( is_array( $value ) ) {
-			return array_map( static fn( $v ) => self::posts( $v ), $value );
+	public static function taxonomy( $value, $post_id, $field ) {
+		if ( empty( $value ) ) {
+			return false;
 		}
-		return self::one( $value, 'Timber\\Post' );
+		if ( in_array( $field['field_type'] ?? '', array( 'select', 'radio' ), true ) ) {
+			// One term; the stored value may be a one-item list, as ACF's own formatter allows.
+			return Timber::get_term( (int) ( is_array( $value ) ? reset( $value ) : $value ) );
+		}
+		// Integers: Timber reads a list of strings as taxonomy names, and stored term IDs can be numeric strings.
+		return Timber::get_terms( array_map( 'intval', (array) $value ) );
 	}
 
 	/**
-	 * One value or a list, through a Timber class.
+	 * User field: one user, or a list when the field allows several.
 	 *
-	 * @param mixed  $value Value.
-	 * @param string $timber_class Timber class.
+	 * @param mixed               $value   Unformatted value.
+	 * @param mixed               $post_id ACF post ID.
+	 * @param array<string,mixed> $field   Field.
 	 * @return mixed
 	 */
-	private static function many( $value, string $timber_class ) {
-		if ( is_array( $value ) ) {
-			return array_map( static fn( $v ) => self::one( $v, $timber_class ), $value );
+	public static function user( $value, $post_id, $field ) {
+		if ( empty( $value ) ) {
+			return false;
 		}
-		return self::one( $value, $timber_class );
+		return empty( $field['multiple'] ) ? Timber::get_user( (int) $value ) : Timber::get_users( array_map( 'intval', (array) $value ) );
 	}
 }
