@@ -88,13 +88,13 @@ function render_timber_template( string $twig, int $post_id, bool $transform = f
 function render_theme_view( string $theme_dir, string $view, int $post_id ): string {
 	\Timber\Timber::init();
 	\Timber\Timber::init_integrations();
-	$filter = static fn(): bool => true;
+	$filter   = static fn(): bool => true;
 	add_filter( 'timber/meta/transform_value', $filter );
 	$previous = \Timber\Timber::$locations;
 	try {
 		\Timber\Timber::$locations = array( $theme_dir . '/views' );
-		$post                        = \Timber\Timber::get_post( $post_id );
-		$context                     = array_merge(
+		$post    = \Timber\Timber::get_post( $post_id );
+		$context = array_merge(
 			\Timber\Timber::context(),
 			array(
 				'post'  => $post,
