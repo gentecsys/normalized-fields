@@ -12,9 +12,10 @@ namespace NF\Tests\Differential;
 final class TimberRenderScenario implements ScenarioInterface {
 
 	/**
-	 * @param int[] $post_ids Bench posts to render.
+	 * @param int[]    $post_ids   Bench posts to render.
+	 * @param string[] $theme_dirs Timber theme directories whose views are rendered too.
 	 */
-	public function __construct( private readonly array $post_ids ) {}
+	public function __construct( private readonly array $post_ids, private readonly array $theme_dirs = array() ) {}
 
 	public function name(): string {
 		return 'timber-render';
@@ -46,6 +47,17 @@ final class TimberRenderScenario implements ScenarioInterface {
 			// Timber's transform_value: relationship targets become Timber posts, dates DateTime objects.
 			$steps[] = new Step( $fn, array( '{% for a in post.meta("artists") %}{{ a.title }};{% endfor %}', $post_id, true ), "render:artists-transformed:{$post_id}" );
 			$steps[] = new Step( $fn, array( '{{ post.meta("event_date")|date("Y-m-d") }}', $post_id, true ), "render:date-transformed:{$post_id}" );
+		}
+		$views = array( 'single.twig', 'page.twig', 'index.twig' );
+		foreach ( $this->theme_dirs as $dir ) {
+			foreach ( $views as $view ) {
+				if ( ! is_file( $dir . '/views/' . $view ) ) {
+					continue;
+				}
+				foreach ( $this->post_ids as $post_id ) {
+					$steps[] = new Step( __NAMESPACE__ . '\\render_theme_view', array( $dir, $view, $post_id ), 'theme:' . basename( $dir ) . ":{$view}:{$post_id}" );
+				}
+			}
 		}
 		return $steps;
 	}

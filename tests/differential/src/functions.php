@@ -76,3 +76,50 @@ function render_timber_template( string $twig, int $post_id, bool $transform = f
 		}
 	}
 }
+
+/**
+ * Render one view of a Timber theme for a post, as the theme's own templates do (Timber context plus the post).
+ *
+ * @param string $theme_dir Absolute path of the theme directory.
+ * @param string $view      View file name inside the theme's `views/` directory.
+ * @param int    $post_id   Post to render.
+ * @return string Rendered HTML, or an `error:` line when the theme template throws (the same under both sides).
+ */
+function render_theme_view( string $theme_dir, string $view, int $post_id ): string {
+	\Timber\Timber::init();
+	\Timber\Timber::init_integrations();
+	$filter = static fn(): bool => true;
+	add_filter( 'timber/meta/transform_value', $filter );
+	$previous = \Timber\Timber::$locations;
+	try {
+		\Timber\Timber::$locations = array( $theme_dir . '/views' );
+		$post                        = \Timber\Timber::get_post( $post_id );
+		$context                     = array(
+			'post'  => $post,
+			'posts' => array( $post ),
+		);
+		return (string) \Timber\Timber::compile( $view, $context );
+	} catch ( \Throwable $e ) {
+		return 'error:' . get_class( $e ) . ':' . $e->getMessage();
+	} finally {
+		\Timber\Timber::$locations = $previous;
+		remove_filter( 'timber/meta/transform_value', $filter );
+	}
+}
+
+/**
+ * Theme directories to render, from NF_THEME_DIRS (path-separated list).
+ *
+ * @return string[]
+ */
+function theme_dirs(): array {
+	$raw  = (string) getenv( 'NF_THEME_DIRS' );
+	$dirs = array();
+	foreach ( explode( PATH_SEPARATOR, $raw ) as $dir ) {
+		$dir = trim( $dir );
+		if ( '' !== $dir && is_dir( $dir . '/views' ) ) {
+			$dirs[] = $dir;
+		}
+	}
+	return $dirs;
+}

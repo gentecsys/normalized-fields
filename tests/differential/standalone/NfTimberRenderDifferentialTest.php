@@ -66,7 +66,7 @@ final class NfTimberRenderDifferentialTest extends TestCase {
 
 		$left   = new ReplayTarget( $trace['results'] );
 		$right  = new GlobalFunctionTarget( 'nf-timber', static fn() => wp_cache_flush(), true );
-		$report = ( new Runner() )->run( array( new TimberRenderScenario( $ids ) ), $left, $right );
+		$report = ( new Runner() )->run( array( new TimberRenderScenario( $ids, theme_dirs() ) ), $left, $right );
 
 		$store->clear( $dataset );
 		foreach ( $artists as $id ) {
