@@ -47,11 +47,15 @@ final class NfTimberRenderDifferentialTest extends TestCase {
 				)
 			);
 		}
-		wp_cache_flush();
 		$ids = array();
 		foreach ( $dataset->records() as $record ) {
 			$ids[] = $record['id'];
 		}
+		// Point the relationship at the artists created above, so the transformed render has real targets.
+		foreach ( $ids as $id ) {
+			update_field( \NF\Bench\AcfMeta::key( 'artists' ), $artists, $id );
+		}
+		wp_cache_flush();
 		$this->assertSame( $trace['ids'], $ids, 'Bench post IDs must match the recording.' );
 		$this->assertSame( $trace['artists'], $artists, 'Artist IDs must match the recording.' );
 

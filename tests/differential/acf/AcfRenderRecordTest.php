@@ -37,16 +37,25 @@ final class AcfRenderRecordTest extends TestCase {
 				)
 			);
 		}
-		wp_cache_flush();
 		$ids = array();
 		foreach ( $dataset->records() as $record ) {
 			$ids[] = $record['id'];
 		}
+		// Point the relationship at the artists created above, so the transformed render has real targets.
+		foreach ( $ids as $id ) {
+			update_field( \NF\Bench\AcfMeta::key( 'artists' ), $artists, $id );
+		}
+		wp_cache_flush();
 
 		$target = new RecordingTarget( new GlobalFunctionTarget( 'acf-timber', static fn() => wp_cache_flush(), true ) );
 		$report = ( new Runner() )->run( array( new TimberRenderScenario( $ids ) ), $target, new ReplayTarget( $target->results() ) );
 		$this->assertGreaterThan( 0, $report->steps );
 		$this->assertStringContainsString( '<tr>', (string) $target->results()[ 'render:series:' . $ids[0] ], 'ACF must render the Series rows.' );
+
+		$this->assertStringContainsString( 'Artist A', (string) $target->results()[ 'render:artists-transformed:' . $ids[0] ], 'ACF must render the related posts.' );
+		foreach ( $target->results() as $label => $result ) {
+			$this->assertIsString( $result, "Render step {$label} must not throw under ACF." );
+		}
 
 		$trace = array(
 			'ids'     => $ids,
