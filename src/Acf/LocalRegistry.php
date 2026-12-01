@@ -38,6 +38,13 @@ final class LocalRegistry {
 	private array $fields = array();
 
 	/**
+	 * Field key by name: the field added last under a name wins, as in ACF's local store aliases.
+	 *
+	 * @var array<string,string>
+	 */
+	private array $aliases = array();
+
+	/**
 	 * Hook the ACF init actions when ACF itself is not loaded.
 	 *
 	 * @return void
@@ -140,6 +147,9 @@ final class LocalRegistry {
 		$field['local']       = 'php';
 		$field['_valid']      = 1;
 		$this->fields[ $key ] = $field;
+		if ( '' !== (string) $field['name'] ) {
+			$this->aliases[ (string) $field['name'] ] = $key;
+		}
 		foreach ( array_values( $subs ) as $i => $sub ) {
 			if ( is_array( $sub ) ) {
 				$sub['parent']     = $key;
@@ -268,13 +278,8 @@ final class LocalRegistry {
 	 */
 	public function field( string $selector ): array|false {
 		$field = $this->fields[ $selector ] ?? null;
-		if ( null === $field ) {
-			foreach ( $this->fields as $candidate ) {
-				if ( (string) $candidate['name'] === $selector ) {
-					$field = $candidate;
-					break;
-				}
-			}
+		if ( null === $field && isset( $this->aliases[ $selector ], $this->fields[ $this->aliases[ $selector ] ] ) ) {
+			$field = $this->fields[ $this->aliases[ $selector ] ];
 		}
 		if ( null === $field ) {
 			return false;

@@ -264,9 +264,10 @@ final class Reader {
 	 *
 	 * @param mixed $selector Field name or key.
 	 * @param mixed $post_id  ACF post ID (already validated).
+	 * @param bool  $strict   False to fall back to the definition registered under the name, as `update_field()` does.
 	 * @return array<string,mixed>|false
 	 */
-	public function maybeField( mixed $selector, mixed $post_id ): array|false {
+	public function maybeField( mixed $selector, mixed $post_id, bool $strict = true ): array|false {
 		if ( self::isFieldKey( $selector ) ) {
 			return $this->lookup( (string) $selector );
 		}
@@ -275,7 +276,7 @@ final class Reader {
 		}
 		$ref = $this->reference( (string) $selector, $post_id );
 		if ( ! is_string( $ref ) || '' === $ref ) {
-			return false;
+			return $strict ? false : $this->lookup( (string) $selector );
 		}
 		$field = $this->lookup( $ref );
 		if ( false === $field ) {

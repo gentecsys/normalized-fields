@@ -44,7 +44,7 @@ final class Writer {
 	 */
 	public function updateField( mixed $selector, mixed $value, mixed $post_id = false ): bool {
 		$post_id = PostId::valid( $post_id );
-		$field   = $this->reader->maybeField( $selector, $post_id );
+		$field   = $this->reader->maybeField( $selector, $post_id, false );
 		if ( false === $field ) {
 			$field = Reader::dummy( $selector );
 		}
@@ -150,7 +150,7 @@ final class Writer {
 	 * @return int|false
 	 */
 	public function addRow( mixed $selector, mixed $row = false, mixed $post_id = false ): int|false {
-		$series = $this->series( $selector, $post_id );
+		$series = $this->series( $selector, $post_id, false );
 		if ( null === $series || ! is_array( $row ) ) {
 			return false;
 		}
@@ -176,7 +176,7 @@ final class Writer {
 	 * @return bool
 	 */
 	public function updateRow( mixed $selector = '', mixed $i = 1, mixed $row = false, mixed $post_id = false ): bool {
-		$series = $this->series( $selector, $post_id );
+		$series = $this->series( $selector, $post_id, false );
 		$i      = (int) $i;
 		if ( null === $series || ! is_array( $row ) || $i < 1 ) {
 			return false;
@@ -483,11 +483,12 @@ final class Writer {
 	 *
 	 * @param mixed $selector Name or key.
 	 * @param mixed $post_id  ACF post ID.
+	 * @param bool  $strict   False when the caller finds a field by name without a stored reference, as ACF's `add_row()` and `update_row()` do.
 	 * @return array{key:string,type:ObjectType,id:int}|null
 	 */
-	private function series( mixed $selector, mixed $post_id ): ?array {
+	private function series( mixed $selector, mixed $post_id, bool $strict = true ): ?array {
 		$post_id = PostId::valid( $post_id );
-		$field   = $this->reader->maybeField( $selector, $post_id );
+		$field   = $this->reader->maybeField( $selector, $post_id, $strict );
 		$this->deferred( PostId::decode( $post_id ), $post_id, false === $field ? Reader::dummy( $selector ) : $field );
 		if ( false === $field || 'repeater' !== ( $field['type'] ?? '' ) ) {
 			return null;

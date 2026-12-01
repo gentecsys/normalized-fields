@@ -178,6 +178,19 @@ class WriterTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A local field is found by name on an object with no stored reference: update_field() writes through NF.
+	 * get_field() stays strict, as ACF's does (no reference, no field).
+	 */
+	public function test_update_field_finds_local_field_by_name(): void {
+		$id = $this->post();
+		$this->assertSame( '', (string) get_post_meta( $id, '_t36d_title', true ), 'No stored reference yet.' );
+		$this->assertTrue( $this->writer->updateField( 't36d_title', 'ByName', $id ) );
+		$this->assertSame( 'ByName', $this->store->get( ObjectType::Post, $id, 'field_t36d_title' ) );
+		$this->assertSame( '', (string) get_post_meta( $id, 't36d_title', true ), 'Nothing in postmeta.' );
+		$this->assertSame( 'ByName', $this->reader->getField( 't36d_title', $id ) );
+	}
+
+	/**
 	 * An empty string is a saved empty value; a single value in a multi-valued field becomes a list.
 	 */
 	public function test_saved_empty_and_multi(): void {
