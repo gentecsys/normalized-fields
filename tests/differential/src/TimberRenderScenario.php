@@ -51,7 +51,7 @@ final class TimberRenderScenario implements ScenarioInterface {
 		$views = array( 'single.twig', 'page.twig', 'index.twig' );
 		foreach ( $this->theme_dirs as $dir ) {
 			foreach ( $views as $view ) {
-				if ( ! is_file( $dir . '/views/' . $view ) ) {
+				if ( ! is_file( $dir . '/views/templates/' . $view ) && ! is_file( $dir . '/views/' . $view ) ) {
 					continue;
 				}
 				foreach ( $this->post_ids as $post_id ) {

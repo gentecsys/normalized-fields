@@ -92,7 +92,7 @@ function render_theme_view( string $theme_dir, string $view, int $post_id ): str
 	add_filter( 'timber/meta/transform_value', $filter );
 	$previous = \Timber\Timber::$locations;
 	try {
-		\Timber\Timber::$locations = array( $theme_dir . '/views' );
+		\Timber\Timber::$locations = array( $theme_dir . '/views/templates', $theme_dir . '/views/layouts', $theme_dir . '/views/partials', $theme_dir . '/views' );
 		$post    = \Timber\Timber::get_post( $post_id );
 		$context = array_merge(
 			\Timber\Timber::context(),
