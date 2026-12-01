@@ -50,6 +50,11 @@ final class NfTimberRenderDifferentialTest extends TestCase {
 		$ids = array();
 		foreach ( $dataset->records() as $record ) {
 			$ids[] = $record['id'];
+			// ACF's bridge mirrors the bench postmeta into NF; standalone NF reads only its own tables, so write the values there.
+			foreach ( $record['fields'] as $name => $value ) {
+				update_field( \NF\Bench\AcfMeta::key( $name ), $value, $record['id'] );
+			}
+			update_field( \NF\Bench\AcfMeta::key( 'sessions' ), $record['sessions'], $record['id'] );
 		}
 		// Point the relationship at the artists created above, so the transformed render has real targets.
 		foreach ( $ids as $id ) {
