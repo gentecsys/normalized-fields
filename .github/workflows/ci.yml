@@ -142,11 +142,20 @@ jobs:
       - run: bin/install-wp-tests.sh wp_test root root 127.0.0.1 7.0
       - name: Install Secure Custom Fields (free ACF fork incl. the repeater)
         run: bin/install-scf.sh
-      - name: ACF vs ACF baseline on the bench dataset
+      - name: Install Timber outside NF's dependencies (newest 2.x)
+        run: |
+          mkdir -p "$RUNNER_TEMP/timber" && echo '{}' > "$RUNNER_TEMP/timber/composer.json"
+          composer require --no-interaction --working-dir="$RUNNER_TEMP/timber" "timber/timber:^2"
+      - name: ACF vs ACF baseline on the bench dataset, and Timber renders under ACF
+        env:
+          NF_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
+          NF_TIMBER_REQUIRE: '1'
         run: vendor/bin/phpunit -c phpunit-acf.xml.dist
-      - name: NF standalone (ACF not loaded) replays the recorded ACF results
+      - name: NF standalone (ACF not loaded) replays the recorded ACF results and Timber renders
         env:
           NF_DIFF_REQUIRE: '1'
+          NF_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
+          NF_TIMBER_REQUIRE: '1'
         run: vendor/bin/phpunit -c phpunit-standalone.xml.dist
 
   bench-spike:
