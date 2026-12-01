@@ -169,6 +169,9 @@ final class LocalRegistry {
 	private function removeChildren( string $owner ): void {
 		foreach ( $this->childKeys( $owner ) as $key ) {
 			$this->removeChildren( $key );
+			if ( ( $this->aliases[ (string) $this->fields[ $key ]['name'] ] ?? null ) === $key ) {
+				unset( $this->aliases[ (string) $this->fields[ $key ]['name'] ] );
+			}
 			unset( $this->fields[ $key ] );
 		}
 	}

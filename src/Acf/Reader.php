@@ -280,7 +280,7 @@ final class Reader {
 		}
 		$field = $this->lookup( $ref );
 		if ( false === $field ) {
-			return false;
+			return $strict ? false : $this->lookup( (string) $selector );
 		}
 		$field['name'] = (string) $selector;
 		return $field;
