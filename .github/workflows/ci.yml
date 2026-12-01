@@ -115,6 +115,7 @@ jobs:
         env:
           NF_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
           NF_TIMBER_REQUIRE: '1'
+          NF_THEME_REQUIRE: '1'
         run: vendor/bin/phpunit
 
   differential:
@@ -153,21 +154,23 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/timber" && echo '{}' > "$RUNNER_TEMP/timber/composer.json"
           composer require --no-interaction --working-dir="$RUNNER_TEMP/timber" "timber/timber:${{ matrix.timber }}"
-      - name: Fetch Timber themes (starter theme; failures leave the theme comparison out)
+      - name: Fetch Timber themes (starter theme)
         run: |
           mkdir -p "$RUNNER_TEMP/themes"
-          git clone --depth 1 https://github.com/timber/starter-theme.git "$RUNNER_TEMP/themes/starter-theme" || true
+          git clone --depth 1 https://github.com/timber/starter-theme.git "$RUNNER_TEMP/themes/starter-theme"
           echo "NF_THEME_DIRS=$RUNNER_TEMP/themes/starter-theme" >> "$GITHUB_ENV"
       - name: ACF vs ACF baseline on the bench dataset, and Timber renders under ACF
         env:
           NF_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
           NF_TIMBER_REQUIRE: '1'
+          NF_THEME_REQUIRE: '1'
         run: vendor/bin/phpunit -c phpunit-acf.xml.dist
       - name: NF standalone (ACF not loaded) replays the recorded ACF results and Timber renders
         env:
           NF_DIFF_REQUIRE: '1'
           NF_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
           NF_TIMBER_REQUIRE: '1'
+          NF_THEME_REQUIRE: '1'
         run: vendor/bin/phpunit -c phpunit-standalone.xml.dist
 
   bench-spike:

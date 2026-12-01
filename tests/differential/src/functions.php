@@ -94,9 +94,12 @@ function render_theme_view( string $theme_dir, string $view, int $post_id ): str
 	try {
 		\Timber\Timber::$locations = array( $theme_dir . '/views' );
 		$post                        = \Timber\Timber::get_post( $post_id );
-		$context                     = array(
-			'post'  => $post,
-			'posts' => array( $post ),
+		$context                     = array_merge(
+			\Timber\Timber::context(),
+			array(
+				'post'  => $post,
+				'posts' => array( $post ),
+			)
 		);
 		return (string) \Timber\Timber::compile( $view, $context );
 	} catch ( \Throwable $e ) {

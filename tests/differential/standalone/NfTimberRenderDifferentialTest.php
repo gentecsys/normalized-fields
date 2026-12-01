@@ -73,6 +73,10 @@ final class NfTimberRenderDifferentialTest extends TestCase {
 			wp_delete_post( $id, true );
 		}
 		$this->assertGreaterThan( 0, $report->steps );
+		if ( getenv( 'NF_THEME_REQUIRE' ) ) {
+			$themes = array_filter( array_keys( $trace['results'] ), static fn( $l ): bool => str_starts_with( (string) $l, 'theme:' ) );
+			$this->assertNotEmpty( $themes, 'NF_THEME_REQUIRE is set but the recording has no theme views.' );
+		}
 		$this->assertSame( array(), array_map( static fn( Diff $d ): string => $d->describe(), $report->diffs ), 'NF must render what ACF renders.' );
 	}
 }
