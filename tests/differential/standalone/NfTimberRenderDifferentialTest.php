@@ -1,0 +1,69 @@
+<?php
+/**
+ * ACF vs NF through Timber: replays the HTML rendered under real ACF and compares it with what NF renders, ACF not loaded.
+ *
+ * @package NormalizedFields
+ */
+
+declare(strict_types=1);
+
+namespace NF\Tests\Differential;
+
+use NF\Bench\AcfStore;
+use NF\Bench\Dataset;
+use PHPUnit\Framework\TestCase;
+
+final class NfTimberRenderDifferentialTest extends TestCase {
+
+	public function test_rendered_html_matches_recorded_acf(): void {
+		global $wpdb;
+		if ( ! class_exists( \Timber\Timber::class ) ) {
+			if ( getenv( 'NF_TIMBER_REQUIRE' ) ) {
+				$this->fail( 'NF_TIMBER_REQUIRE is set but Timber is not loaded (NF_TIMBER_AUTOLOAD).' );
+			}
+			$this->markTestSkipped( 'Timber is not installed.' );
+		}
+		$file = TraceFile::path( 'render' );
+		if ( ! is_file( $file ) ) {
+			if ( getenv( 'NF_DIFF_REQUIRE' ) ) {
+				$this->fail( 'Recorded ACF render trace missing: ' . $file );
+			}
+			$this->markTestSkipped( 'No recorded ACF render trace; run the real-ACF suite first.' );
+		}
+		$trace = unserialize( (string) file_get_contents( $file ), array( 'allowed_classes' => false ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions,WordPress.PHP.DiscouragedPHPFunctions
+		$this->assertIsArray( $trace );
+
+		$dataset = new Dataset( 3 );
+		$store   = new AcfStore( $wpdb );
+		$store->clear( $dataset );
+		$store->write( $dataset );
+		$artists = array();
+		foreach ( array( 'Artist A', 'Artist B', 'Artist C' ) as $n => $title ) {
+			$artists[] = (int) wp_insert_post(
+				array(
+					'import_id'   => 999990 + $n,
+					'post_title'  => $title,
+					'post_status' => 'publish',
+				)
+			);
+		}
+		wp_cache_flush();
+		$ids = array();
+		foreach ( $dataset->records() as $record ) {
+			$ids[] = $record['id'];
+		}
+		$this->assertSame( $trace['ids'], $ids, 'Bench post IDs must match the recording.' );
+		$this->assertSame( $trace['artists'], $artists, 'Artist IDs must match the recording.' );
+
+		$left   = new ReplayTarget( $trace['results'] );
+		$right  = new GlobalFunctionTarget( 'nf-timber', static fn() => wp_cache_flush(), true );
+		$report = ( new Runner() )->run( array( new TimberRenderScenario( $ids ) ), $left, $right );
+
+		$store->clear( $dataset );
+		foreach ( $artists as $id ) {
+			wp_delete_post( $id, true );
+		}
+		$this->assertGreaterThan( 0, $report->steps );
+		$this->assertSame( array(), array_map( static fn( Diff $d ): string => $d->describe(), $report->diffs ), 'NF must render what ACF renders.' );
+	}
+}

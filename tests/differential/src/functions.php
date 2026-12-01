@@ -51,3 +51,28 @@ function overwrite_read( string $field, int $post_id, mixed $first, mixed $secon
 	$result['raw']       = get_field( $field, $post_id, false );
 	return $result;
 }
+
+/**
+ * Render a Twig template string for a post through Timber, as a theme's template would.
+ *
+ * @param string $twig    Twig source.
+ * @param int    $post_id Post ID, available as `post`.
+ * @param bool   $transform Whether Timber's `transform_value` filter is on for the render.
+ * @return string Rendered HTML.
+ */
+function render_timber_template( string $twig, int $post_id, bool $transform = false ): string {
+	\Timber\Timber::init();
+	\Timber\Timber::init_integrations();
+	$filter = static fn(): bool => true;
+	if ( $transform ) {
+		add_filter( 'timber/meta/transform_value', $filter );
+	}
+	try {
+		$post = \Timber\Timber::get_post( $post_id );
+		return (string) \Timber\Timber::compile_string( $twig, array( 'post' => $post ) );
+	} finally {
+		if ( $transform ) {
+			remove_filter( 'timber/meta/transform_value', $filter );
+		}
+	}
+}
