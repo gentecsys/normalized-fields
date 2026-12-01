@@ -77,6 +77,17 @@ class LocalRegistryTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Two fields sharing a name: the one added last is found by name, as in ACF's local store.
+	 */
+	public function test_same_name_last_added_wins() {
+		$r = new LocalRegistry();
+		$r->addField( array( 'key' => 'field_one', 'name' => 'dup', 'type' => 'text' ) );
+		$r->addField( array( 'key' => 'field_two', 'name' => 'dup', 'type' => 'number' ) );
+		$this->assertSame( 'field_two', $r->field( 'dup' )['key'] );
+		$this->assertSame( 'field_one', $r->field( 'field_one' )['key'], 'Keys still find their own field.' );
+	}
+
+	/**
 	 * A field added on its own attaches to a group by `parent`.
 	 */
 	public function test_add_field_standalone() {
