@@ -158,6 +158,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/themes"
           git clone --depth 1 https://github.com/timber/starter-theme.git "$RUNNER_TEMP/themes/starter-theme"
+          ls -a "$RUNNER_TEMP/themes/starter-theme" "$RUNNER_TEMP/themes/starter-theme/views" || true
           echo "NF_THEME_DIRS=$RUNNER_TEMP/themes/starter-theme" >> "$GITHUB_ENV"
       - name: ACF vs ACF baseline on the bench dataset, and Timber renders under ACF
         env:
