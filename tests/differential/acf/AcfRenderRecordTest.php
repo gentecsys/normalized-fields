@@ -48,13 +48,20 @@ final class AcfRenderRecordTest extends TestCase {
 		wp_cache_flush();
 
 		$target = new RecordingTarget( new GlobalFunctionTarget( 'acf-timber', static fn() => wp_cache_flush(), true ) );
-		$report = ( new Runner() )->run( array( new TimberRenderScenario( $ids ) ), $target, new ReplayTarget( $target->results() ) );
+		$report = ( new Runner() )->run( array( new TimberRenderScenario( $ids, theme_dirs() ) ), $target, new ReplayTarget( $target->results() ) );
 		$this->assertGreaterThan( 0, $report->steps );
 		$this->assertStringContainsString( '<tr>', (string) $target->results()[ 'render:series:' . $ids[0] ], 'ACF must render the Series rows.' );
 
 		$this->assertStringContainsString( 'Artist A', (string) $target->results()[ 'render:artists-transformed:' . $ids[0] ], 'ACF must render the related posts.' );
 		foreach ( $target->results() as $label => $result ) {
 			$this->assertIsString( $result, "Render step {$label} must not throw under ACF." );
+		}
+		if ( getenv( 'NF_THEME_REQUIRE' ) ) {
+			$themes = array_filter( array_keys( $target->results() ), static fn( $l ): bool => str_starts_with( (string) $l, 'theme:' ) );
+			$this->assertNotEmpty( $themes, 'NF_THEME_REQUIRE is set but no theme view was rendered (NF_THEME_DIRS).' );
+			foreach ( $themes as $label ) {
+				$this->assertStringStartsNotWith( 'error:', (string) $target->results()[ $label ], "Theme view {$label} must render under ACF." );
+			}
 		}
 
 		$trace = array(
