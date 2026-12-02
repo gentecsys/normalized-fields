@@ -22,6 +22,11 @@ use NF\Storage\Store;
  */
 final class SpikeBenchmark {
 
+	/**
+	 * Most SQL statements one NF query may run (IDs, total, and one spare).
+	 */
+	public const MAX_NF_STATEMENTS = 5;
+
 	private const RUNS = 5;
 
 	/**
@@ -138,16 +143,17 @@ final class SpikeBenchmark {
 	 * Run every query in both stores.
 	 *
 	 * @param Pivot $pivot Prepared pivot.
-	 * @return array<int,array{query:string,acf_ms:float,nf_ms:float,speedup:float,same:bool,found:int,detail:string}>
+	 * @return array<int,array{query:string,acf_ms:float,nf_ms:float,speedup:float,same:bool,found:int,nf_sql:int,detail:string}>
 	 */
 	public function run( Pivot $pivot ): array {
 		$spike = new SpikeQuery( $this->db, $pivot );
 		$out   = array();
 		foreach ( self::queries() as $label => $args ) {
-			$acf = null;
-			$nf  = null;
-			$a   = array();
-			$n   = array();
+			$acf   = null;
+			$stmts = 0;
+			$nf    = null;
+			$a     = array();
+			$n     = array();
 			for ( $i = 0; $i < self::RUNS; $i++ ) {
 				$t   = microtime( true );
 				$q   = new \WP_Query( $args );
@@ -157,9 +163,11 @@ final class SpikeBenchmark {
 					'found_posts'   => (int) $q->found_posts,
 					'max_num_pages' => (int) $q->max_num_pages,
 				);
-				$t   = microtime( true );
-				$nf  = $spike->run( array_diff_key( $args, array( 'cache_results' => 1 ) ) );
-				$n[] = ( microtime( true ) - $t ) * 1000;
+				$before = $this->wpdb->num_queries;
+				$t      = microtime( true );
+				$nf     = $spike->run( array_diff_key( $args, array( 'cache_results' => 1 ) ) );
+				$n[]    = ( microtime( true ) - $t ) * 1000;
+				$stmts  = $this->wpdb->num_queries - $before;
 			}
 			sort( $a );
 			sort( $n );
@@ -172,6 +180,7 @@ final class SpikeBenchmark {
 				'speedup' => $nf_ms > 0 ? $acf_ms / $nf_ms : 0.0,
 				'same'    => null !== $nf && self::equivalent( $acf, $nf, isset( $args['meta_key'] ) ? 'meta' : 'date' ),
 				'found'   => $acf['found_posts'],
+				'nf_sql'  => $stmts,
 				'detail'  => $nf === $acf ? '' : ( null !== $nf && self::equivalent( $acf, $nf, isset( $args['meta_key'] ) ? 'meta' : 'date' ) ? 'tie order differs (tolerated). ' : '' ) . 'ACF ' . wp_json_encode( $acf ) . ' NF ' . wp_json_encode( $nf ),
 			);
 		}
@@ -219,12 +228,12 @@ final class SpikeBenchmark {
 	/**
 	 * Markdown table of results.
 	 *
-	 * @param array<int,array{query:string,acf_ms:float,nf_ms:float,speedup:float,same:bool,found:int,detail:string}> $rows Results.
+	 * @param array<int,array{query:string,acf_ms:float,nf_ms:float,speedup:float,same:bool,found:int,nf_sql:int,detail:string}> $rows Results.
 	 */
 	public static function markdown( array $rows ): string {
-		$md = "| Query | Matches | ACF (stock) ms | NF ms | Speed-up | Same result |\n| --- | --- | --- | --- | --- | --- |\n";
+		$md = "| Query | Matches | ACF (stock) ms | NF ms | Speed-up | NF SQL | Same result |\n| --- | --- | --- | --- | --- | --- | --- |\n";
 		foreach ( $rows as $r ) {
-			$md .= sprintf( "| %s | %d | %.2f | %.2f | %.1fx | %s |\n", $r['query'], $r['found'], $r['acf_ms'], $r['nf_ms'], $r['speedup'], $r['same'] ? 'yes' : '**NO**' );
+			$md .= sprintf( "| %s | %d | %.2f | %.2f | %.1fx | %d | %s |\n", $r['query'], $r['found'], $r['acf_ms'], $r['nf_ms'], $r['speedup'], $r['nf_sql'], $r['same'] ? 'yes' : '**NO**' );
 		}
 		return $md;
 	}
