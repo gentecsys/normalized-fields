@@ -5,6 +5,8 @@
  * @package NF
  */
 
+declare(strict_types=1);
+
 require_once dirname( __DIR__, 3 ) . '/bench/src/RegressionGate.php';
 
 use NF\Bench\RegressionGate;
