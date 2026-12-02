@@ -7,13 +7,14 @@
  * @package NF
  */
 
-foreach ( array( 'Dataset', 'AcfMeta', 'AcfSchema', 'StoreWriter', 'AcfStore', 'NfLayout', 'NfStore', 'SpikeBenchmark' ) as $nf_bench_class ) {
+foreach ( array( 'Dataset', 'AcfMeta', 'AcfSchema', 'StoreWriter', 'AcfStore', 'NfLayout', 'NfStore', 'SpikeBenchmark', 'RegressionGate' ) as $nf_bench_class ) {
 	require_once dirname( __DIR__, 3 ) . '/bench/src/' . $nf_bench_class . '.php';
 }
 
 use NF\Bench\AcfStore;
 use NF\Bench\Dataset;
 use NF\Bench\NfStore;
+use NF\Bench\RegressionGate;
 use NF\Bench\SpikeBenchmark;
 
 /**
@@ -104,7 +105,16 @@ class SpikeBenchmarkTest extends WP_UnitTestCase {
 		}
 		$out = getenv( 'NF_BENCH_OUT' );
 		if ( $out ) {
+			file_put_contents( $out . '.json', wp_json_encode( RegressionGate::baseline( $rows ), JSON_PRETTY_PRINT ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 			file_put_contents( $out, "Posts: {$this->dataset->posts}\n\n" . SpikeBenchmark::markdown( $rows ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+		$base = getenv( 'NF_BENCH_BASELINE' );
+		if ( $base && is_readable( $base ) ) {
+			$decoded = json_decode( (string) file_get_contents( $base ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			$this->assertIsArray( $decoded, 'Baseline file is not valid JSON.' );
+			$this->assertSame( array(), RegressionGate::failures( $rows, $decoded ), 'Benchmark regression over 20%.' );
+		} else {
+			fwrite( STDERR, "\nNF_BENCH_BASELINE not found: regression gate skipped.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		}
 	}
 }
