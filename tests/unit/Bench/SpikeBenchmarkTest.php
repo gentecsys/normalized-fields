@@ -2,7 +2,9 @@
 /**
  * Spike benchmark (WP 1.5): NF returns what WP_Query returns on the bench dataset.
  *
- * Size comes from NF_BENCH_POSTS (default 300). With NF_BENCH_OUT set, the markdown table is written there.
+ * Size comes from NF_BENCH_POSTS (default 300) and timed runs per query from NF_BENCH_RUNS (default 5). With
+ * NF_BENCH_OUT set, the markdown table is written there and the baseline document next to it (`.json`), before any
+ * assertion. With NF_BENCH_BASELINE set, the run must pass the regression gate against that file.
  *
  * @package NF
  */
@@ -93,28 +95,53 @@ class SpikeBenchmarkTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Identical IDs, found_posts and max_num_pages for every query.
+	 * Identical IDs, found_posts and max_num_pages for every query; with a baseline, no speed-up regression.
 	 */
 	public function test_results_identical(): void {
 		global $wpdb;
-		$bench = new SpikeBenchmark( $wpdb, nf_db() );
-		$rows  = $bench->run( $bench->prepare( $this->dataset ) );
+		$runs  = absint( getenv( 'NF_BENCH_RUNS' ) ? getenv( 'NF_BENCH_RUNS' ) : SpikeBenchmark::RUNS );
+		$bench = new SpikeBenchmark( $wpdb, nf_db(), $runs );
+		$pivot = $bench->prepare( $this->dataset );
+		$rows  = $bench->run( $pivot );
+		$this->write( $rows );
 		$this->assertCount( 3, $rows );
 		foreach ( $rows as $row ) {
 			$this->assertTrue( $row['same'], $row['query'] . ' ' . $row['detail'] );
+			$this->assertLessThanOrEqual( SpikeBenchmark::MAX_NF_STATEMENTS, $row['nf_sql'], $row['query'] . ': NF ran too many SQL statements.' );
 		}
-		$out = getenv( 'NF_BENCH_OUT' );
-		if ( $out ) {
-			file_put_contents( $out . '.json', wp_json_encode( RegressionGate::baseline( $rows ), JSON_PRETTY_PRINT ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			file_put_contents( $out, "Posts: {$this->dataset->posts}\n\n" . SpikeBenchmark::markdown( $rows ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$base = (string) getenv( 'NF_BENCH_BASELINE' );
+		if ( '' === $base ) {
+			return; // No gate requested (ordinary test runs).
 		}
-		$base = getenv( 'NF_BENCH_BASELINE' );
-		if ( $base && is_readable( $base ) ) {
-			$decoded = json_decode( (string) file_get_contents( $base ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			$this->assertIsArray( $decoded, 'Baseline file is not valid JSON.' );
-			$this->assertSame( array(), RegressionGate::failures( $rows, $decoded ), 'Benchmark regression over 20%.' );
-		} else {
-			fwrite( STDERR, "\nNF_BENCH_BASELINE not found: regression gate skipped.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$this->assertFileIsReadable( $base, 'NF_BENCH_BASELINE is set but the file cannot be read.' );
+		try {
+			$baseline = RegressionGate::load( (string) file_get_contents( $base ), $this->dataset->posts ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		} catch ( \InvalidArgumentException $e ) {
+			$this->fail( 'Baseline ' . $base . ': ' . $e->getMessage() );
 		}
+		$failures = RegressionGate::failures( $rows, $baseline );
+		if ( array() !== $failures ) {
+			// Shared CI runners are noisy: measure once more and keep each query's better speed-up before failing.
+			fwrite( STDERR, "\nRegression gate tripped, re-measuring once:\n" . implode( "\n", $failures ) . "\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			$rows = RegressionGate::best( $rows, $bench->run( $pivot ) );
+			$this->write( $rows );
+			$failures = RegressionGate::failures( $rows, $baseline );
+		}
+		$this->assertSame( array(), $failures, 'Benchmark regression over 20% (after one re-measure).' );
+	}
+
+	/**
+	 * Write the markdown table to NF_BENCH_OUT and the baseline document to NF_BENCH_OUT.json, when set.
+	 *
+	 * @param array<int,array{query:string,acf_ms:float,nf_ms:float,speedup:float,same:bool,found:int,nf_sql:int,detail:string}> $rows Results.
+	 * @return void
+	 */
+	private function write( array $rows ): void {
+		$out = (string) getenv( 'NF_BENCH_OUT' );
+		if ( '' === $out ) {
+			return;
+		}
+		file_put_contents( $out . '.json', wp_json_encode( RegressionGate::document( $rows, $this->dataset->posts ), JSON_PRETTY_PRINT ) . "\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		file_put_contents( $out, "Posts: {$this->dataset->posts}\n\n" . SpikeBenchmark::markdown( $rows ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 	}
 }

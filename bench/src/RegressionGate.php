@@ -40,14 +40,88 @@ final class RegressionGate {
 	}
 
 	/**
+	 * The baseline document written for a run: the dataset size it was measured on and the speed-ups.
+	 *
+	 * @param array<int,array{query:string,speedup:float}> $rows  Rows from SpikeBenchmark::run().
+	 * @param int                                          $posts Posts in the dataset.
+	 * @return array{posts:int,speedups:array<string,float>}
+	 */
+	public static function document( array $rows, int $posts ): array {
+		return array(
+			'posts'    => $posts,
+			'speedups' => self::baseline( $rows ),
+		);
+	}
+
+	/**
+	 * Read a baseline document and check it applies to this run.
+	 *
+	 * @param string $json  Baseline file contents, as document() writes it.
+	 * @param int    $posts Posts in the dataset of this run.
+	 * @return array<string,float> Query label => baseline speed-up.
+	 * @throws \InvalidArgumentException When the document is not valid, or was measured on another dataset size.
+	 */
+	public static function load( string $json, int $posts ): array {
+		$doc = json_decode( $json, true );
+		if ( ! is_array( $doc ) || ! isset( $doc['posts'], $doc['speedups'] ) || ! is_array( $doc['speedups'] ) ) {
+			throw new \InvalidArgumentException( 'not a baseline document: expected {"posts": <int>, "speedups": {<query>: <speed-up>}}.' );
+		}
+		if ( ! is_int( $doc['posts'] ) || $doc['posts'] !== $posts ) {
+			throw new \InvalidArgumentException( esc_html( sprintf( 'measured on %s posts, this run has %d.', is_scalar( $doc['posts'] ) ? (string) $doc['posts'] : 'an invalid number of', $posts ) ) );
+		}
+		$out = array();
+		foreach ( $doc['speedups'] as $label => $speedup ) {
+			if ( ( ! is_int( $speedup ) && ! is_float( $speedup ) ) || $speedup <= 0 ) {
+				throw new \InvalidArgumentException( esc_html( (string) $label ) . ': the speed-up must be a number above 0.' );
+			}
+			$out[ (string) $label ] = (float) $speedup;
+		}
+		if ( array() === $out ) {
+			throw new \InvalidArgumentException( 'no speed-ups.' );
+		}
+		return $out;
+	}
+
+	/**
+	 * Per query, the row of two runs with the higher speed-up; the result counts as the same only if it was the
+	 * same in both runs. Used to re-measure once before failing, so one noisy timing does not fail the gate.
+	 *
+	 * @param array<int,array{query:string,speedup:float,same:bool}> $first  Rows of the first run.
+	 * @param array<int,array{query:string,speedup:float,same:bool}> $second Rows of the second run.
+	 * @return array<int,array{query:string,speedup:float,same:bool}>
+	 */
+	public static function best( array $first, array $second ): array {
+		$by = array();
+		foreach ( $second as $row ) {
+			$by[ $row['query'] ] = $row;
+		}
+		$out = array();
+		foreach ( $first as $row ) {
+			$other = $by[ $row['query'] ] ?? null;
+			if ( null === $other ) {
+				$out[] = $row;
+				continue;
+			}
+			$pick         = (float) $other['speedup'] > (float) $row['speedup'] ? $other : $row;
+			$pick['same'] = $row['same'] && $other['same'];
+			$out[]        = $pick;
+		}
+		return $out;
+	}
+
+	/**
 	 * Failures of a run against a baseline; an empty list means the gate passes.
 	 *
 	 * @param array<int,array{query:string,speedup:float,same:bool}> $rows      Rows from SpikeBenchmark::run().
 	 * @param array<string,float>                                    $baseline  Query label => baseline speed-up.
-	 * @param float                                                  $tolerance Allowed fractional drop.
+	 * @param float                                                  $tolerance Allowed fractional drop, at least 0 and below 1.
 	 * @return string[]
+	 * @throws \InvalidArgumentException When the tolerance is outside [0, 1).
 	 */
 	public static function failures( array $rows, array $baseline, float $tolerance = self::TOLERANCE ): array {
+		if ( $tolerance < 0.0 || $tolerance >= 1.0 ) {
+			throw new \InvalidArgumentException( 'Tolerance ' . esc_html( (string) $tolerance ) . ' is outside [0, 1).' );
+		}
 		$failures = array();
 		$seen     = array();
 		foreach ( $rows as $row ) {

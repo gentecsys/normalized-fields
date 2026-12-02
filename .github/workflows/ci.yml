@@ -206,12 +206,16 @@ jobs:
         id: bench
         env:
           NF_BENCH_POSTS: '10000'
+          NF_BENCH_RUNS: '11'
           NF_BENCH_OUT: ${{ runner.temp }}/spike.md
           NF_BENCH_BASELINE: ${{ github.workspace }}/bench/baseline-10k.json
+        # Keep phpunit's exit code until the table is in the summary, so a tripped gate still shows its numbers.
         run: |
-          vendor/bin/phpunit --filter SpikeBenchmarkTest
+          rc=0
+          vendor/bin/phpunit --filter SpikeBenchmarkTest || rc=$?
           cat "$NF_BENCH_OUT" | tee -a "$GITHUB_STEP_SUMMARY" || true
           cat "$NF_BENCH_OUT.json" || true
+          exit "$rc"
       - name: Upload the measured speed-ups (copy to bench/baseline-10k.json to set the baseline)
         if: always()
         uses: actions/upload-artifact@v4
