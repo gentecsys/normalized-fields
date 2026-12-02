@@ -76,6 +76,12 @@ final class NfTimberRenderDifferentialTest extends TestCase {
 		if ( getenv( 'NF_THEME_REQUIRE' ) ) {
 			$themes = array_filter( array_keys( $trace['results'] ), static fn( $l ): bool => str_starts_with( (string) $l, 'theme:' ) );
 			$this->assertNotEmpty( $themes, 'NF_THEME_REQUIRE is set but the recording has no theme views.' );
+			foreach ( explode( PATH_SEPARATOR, (string) getenv( 'NF_THEME_DIRS' ) ) as $dir ) {
+				if ( '' === trim( $dir ) ) {
+					continue;
+				}
+				$this->assertNotEmpty( array_filter( $themes, static fn( $l ): bool => str_starts_with( (string) $l, 'theme:' . basename( trim( $dir ) ) . ':' ) ), "No view of theme {$dir} was rendered." );
+			}
 		}
 		$this->assertSame( array(), array_map( static fn( Diff $d ): string => $d->describe(), $report->diffs ), 'NF must render what ACF renders.' );
 	}
