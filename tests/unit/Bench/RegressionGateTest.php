@@ -65,4 +65,12 @@ class RegressionGateTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'a' => 12.35, 'b' => 3.0 ), RegressionGate::baseline( $rows ) ); // phpcs:ignore Universal.Arrays.MixedArrayKeyTypes,WordPress.Arrays.ArrayDeclarationSpacing
 		$this->assertSame( array(), RegressionGate::failures( $rows, RegressionGate::baseline( $rows ) ) );
 	}
+
+	/**
+	 * A zero speed-up fails and is never written to a baseline.
+	 */
+	public function test_zero_speedup(): void {
+		$this->assertCount( 1, RegressionGate::failures( array( $this->row( 'a', 0.0 ) ), array( 'a' => 10.0 ) ) );
+		$this->assertSame( array(), RegressionGate::baseline( array( $this->row( 'a', 0.0 ) ) ) );
+	}
 }

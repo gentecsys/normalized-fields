@@ -32,7 +32,9 @@ final class RegressionGate {
 	public static function baseline( array $rows ): array {
 		$out = array();
 		foreach ( $rows as $row ) {
-			$out[ $row['query'] ] = round( (float) $row['speedup'], 2 );
+			if ( (float) $row['speedup'] > 0.0 ) {
+				$out[ $row['query'] ] = round( (float) $row['speedup'], 2 );
+			}
 		}
 		return $out;
 	}
@@ -49,7 +51,7 @@ final class RegressionGate {
 		$failures = array();
 		$seen     = array();
 		foreach ( $rows as $row ) {
-			$label        = $row['query'];
+			$label          = $row['query'];
 			$seen[ $label ] = true;
 			if ( ! $row['same'] ) {
 				$failures[] = $label . ': NF and ACF results differ.';
@@ -57,6 +59,10 @@ final class RegressionGate {
 			}
 			if ( ! isset( $baseline[ $label ] ) ) {
 				$failures[] = $label . ': no baseline entry.';
+				continue;
+			}
+			if ( (float) $row['speedup'] <= 0.0 ) {
+				$failures[] = $label . ': no valid speed-up measured.';
 				continue;
 			}
 			$floor = $baseline[ $label ] * ( 1 - $tolerance );

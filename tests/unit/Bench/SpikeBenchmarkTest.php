@@ -103,14 +103,18 @@ class SpikeBenchmarkTest extends WP_UnitTestCase {
 		foreach ( $rows as $row ) {
 			$this->assertTrue( $row['same'], $row['query'] . ' ' . $row['detail'] );
 		}
-		$base = getenv( 'NF_BENCH_BASELINE' );
-		if ( $base && is_readable( $base ) ) {
-			$this->assertSame( array(), RegressionGate::failures( $rows, (array) json_decode( (string) file_get_contents( $base ), true ) ), 'Benchmark regression over 20%.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-		}
 		$out = getenv( 'NF_BENCH_OUT' );
 		if ( $out ) {
 			file_put_contents( $out . '.json', wp_json_encode( RegressionGate::baseline( $rows ), JSON_PRETTY_PRINT ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 			file_put_contents( $out, "Posts: {$this->dataset->posts}\n\n" . SpikeBenchmark::markdown( $rows ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+		$base = getenv( 'NF_BENCH_BASELINE' );
+		if ( $base && is_readable( $base ) ) {
+			$decoded = json_decode( (string) file_get_contents( $base ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			$this->assertIsArray( $decoded, 'Baseline file is not valid JSON.' );
+			$this->assertSame( array(), RegressionGate::failures( $rows, $decoded ), 'Benchmark regression over 20%.' );
+		} else {
+			fwrite( STDERR, "\nNF_BENCH_BASELINE not found: regression gate skipped.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		}
 	}
 }
