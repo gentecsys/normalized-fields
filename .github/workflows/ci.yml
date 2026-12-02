@@ -11,6 +11,10 @@ on:
         description: 'Also run the 200k hybrid gates (heavy)'
         type: boolean
         default: false
+      bench_100k:
+        description: 'Also run the 100k spike benchmark (heavy)'
+        type: boolean
+        default: false
 
 concurrency:
   # Run IDs keep main runs apart, so every merge commit on main gets a finished run; a new push to a PR cancels its older run.
@@ -222,6 +226,53 @@ jobs:
         with:
           name: bench-speedups
           path: ${{ runner.temp }}/spike.md.json
+          if-no-files-found: ignore
+
+  bench-100k:
+    name: Spike benchmark (100k posts, ACF meta vs NF pivot)
+    # Heavy: only when a person ticks the input; pull requests and the dispatch after a merge skip it.
+    if: github.event_name == 'workflow_dispatch' && inputs.bench_100k
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      db:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wp_test
+        ports: [ '3306:3306' ]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli
+          tools: composer
+          ini-values: memory_limit=2G
+      - run: composer install --no-interaction --prefer-dist
+      - run: bin/install-wp-tests.sh wp_test root root 127.0.0.1 7.0
+      - name: Run the benchmark
+        env:
+          NF_BENCH_POSTS: '100000'
+          NF_BENCH_RUNS: '11'
+          NF_BENCH_OUT: ${{ runner.temp }}/spike-100k.md
+        # The gate runs once bench/baseline-100k.json is committed (take the numbers from the artifact); until then the run only records.
+        run: |
+          if [ -f bench/baseline-100k.json ]; then export NF_BENCH_BASELINE="$GITHUB_WORKSPACE/bench/baseline-100k.json"; else echo "No bench/baseline-100k.json: recording only." >> "$GITHUB_STEP_SUMMARY"; fi
+          rc=0
+          vendor/bin/phpunit --filter SpikeBenchmarkTest || rc=$?
+          cat "$NF_BENCH_OUT" | tee -a "$GITHUB_STEP_SUMMARY" || true
+          cat "$NF_BENCH_OUT.json" || true
+          exit "$rc"
+      - name: Upload the measured speed-ups (copy to bench/baseline-100k.json to set the baseline)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-speedups-100k
+          path: ${{ runner.temp }}/spike-100k.md.json
           if-no-files-found: ignore
 
   bench-hybrid:
