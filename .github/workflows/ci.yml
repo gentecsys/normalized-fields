@@ -157,8 +157,13 @@ jobs:
       - name: Fetch Timber themes (starter theme and a real theme)
         run: |
           mkdir -p "$RUNNER_TEMP/themes"
-          git clone --depth 1 https://github.com/timber/starter-theme.git "$RUNNER_TEMP/themes/starter-theme"
-          git clone --depth 1 https://github.com/mohamedtwice/wp-starter-theme.git "$RUNNER_TEMP/themes/wp-starter-theme"
+          fetch_theme() {
+            git init -q "$RUNNER_TEMP/themes/$1"
+            git -C "$RUNNER_TEMP/themes/$1" fetch -q --depth 1 "https://github.com/$2.git" "$3"
+            git -C "$RUNNER_TEMP/themes/$1" checkout -q FETCH_HEAD
+          }
+          fetch_theme starter-theme timber/starter-theme c3977b7522dfcc222bb73234606dcfbc4fc3166d
+          fetch_theme wp-starter-theme mohamedtwice/wp-starter-theme 9a1dbb8252951a77bde0f3cc8f2a52daaa5b2055
           echo "NF_THEME_DIRS=$RUNNER_TEMP/themes/starter-theme:$RUNNER_TEMP/themes/wp-starter-theme" >> "$GITHUB_ENV"
       - name: ACF vs ACF baseline on the bench dataset, and Timber renders under ACF
         env:
