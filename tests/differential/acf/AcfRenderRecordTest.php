@@ -59,6 +59,12 @@ final class AcfRenderRecordTest extends TestCase {
 		if ( getenv( 'NF_THEME_REQUIRE' ) ) {
 			$themes = array_filter( array_keys( $target->results() ), static fn( $l ): bool => str_starts_with( (string) $l, 'theme:' ) );
 			$this->assertNotEmpty( $themes, 'NF_THEME_REQUIRE is set but no theme view was rendered (NF_THEME_DIRS).' );
+			foreach ( explode( PATH_SEPARATOR, (string) getenv( 'NF_THEME_DIRS' ) ) as $dir ) {
+				if ( '' === trim( $dir ) ) {
+					continue;
+				}
+				$this->assertNotEmpty( array_filter( $themes, static fn( $l ): bool => str_starts_with( (string) $l, 'theme:' . basename( trim( $dir ) ) . ':' ) ), "No view of theme {$dir} was rendered." );
+			}
 			foreach ( $themes as $label ) {
 				$this->assertStringStartsNotWith( 'error:', (string) $target->results()[ $label ], "Theme view {$label} must render under ACF." );
 			}

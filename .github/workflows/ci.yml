@@ -158,7 +158,6 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/themes"
           git clone --depth 1 https://github.com/timber/starter-theme.git "$RUNNER_TEMP/themes/starter-theme"
-          ls -a "$RUNNER_TEMP/themes/starter-theme" "$RUNNER_TEMP/themes/starter-theme/views/templates" || true
           git clone --depth 1 https://github.com/mohamedtwice/wp-starter-theme.git "$RUNNER_TEMP/themes/wp-starter-theme"
           git clone --depth 1 --filter=blob:none --sparse https://github.com/engagingnewsproject/mediaengagement.git "$RUNNER_TEMP/mediaengagement"
           git -C "$RUNNER_TEMP/mediaengagement" sparse-checkout set wp-content/themes/engage-2-x
