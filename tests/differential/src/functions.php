@@ -81,7 +81,7 @@ function render_timber_template( string $twig, int $post_id, bool $transform = f
  * Render one view of a Timber theme for a post, as the theme's own templates do (Timber context plus the post).
  *
  * @param string $theme_dir Absolute path of the theme directory.
- * @param string $view      View file name inside the theme's `views/` directory.
+ * @param string $view      View file name inside the theme's `views/` or `templates/` directory.
  * @param int    $post_id   Post to render.
  * @return string Rendered HTML, or an `error:` line when the theme template throws (the same under both sides).
  */
@@ -92,7 +92,13 @@ function render_theme_view( string $theme_dir, string $view, int $post_id ): str
 	add_filter( 'timber/meta/transform_value', $filter );
 	$previous = \Timber\Timber::$locations;
 	try {
-		\Timber\Timber::$locations = array( $theme_dir . '/views/templates', $theme_dir . '/views/layouts', $theme_dir . '/views/partials', $theme_dir . '/views' );
+		$locations = array();
+		foreach ( array( '/views/templates', '/views/layouts', '/views/partials', '/views', '/templates', '' ) as $sub ) {
+			if ( is_dir( $theme_dir . $sub ) ) {
+				$locations[] = $theme_dir . $sub;
+			}
+		}
+		\Timber\Timber::$locations = $locations;
 
 		$post    = \Timber\Timber::get_post( $post_id );
 		$context = array_merge(
@@ -121,7 +127,7 @@ function theme_dirs(): array {
 	$dirs = array();
 	foreach ( explode( PATH_SEPARATOR, $raw ) as $dir ) {
 		$dir = trim( $dir );
-		if ( '' !== $dir && is_dir( $dir . '/views' ) ) {
+		if ( '' !== $dir && ( is_dir( $dir . '/views' ) || is_dir( $dir . '/templates' ) ) ) {
 			$dirs[] = $dir;
 		}
 	}

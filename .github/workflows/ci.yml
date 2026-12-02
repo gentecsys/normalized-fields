@@ -154,12 +154,15 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/timber" && echo '{}' > "$RUNNER_TEMP/timber/composer.json"
           composer require --no-interaction --working-dir="$RUNNER_TEMP/timber" "timber/timber:${{ matrix.timber }}"
-      - name: Fetch Timber themes (starter theme)
+      - name: Fetch Timber themes (starter theme and two real themes)
         run: |
           mkdir -p "$RUNNER_TEMP/themes"
           git clone --depth 1 https://github.com/timber/starter-theme.git "$RUNNER_TEMP/themes/starter-theme"
           ls -a "$RUNNER_TEMP/themes/starter-theme" "$RUNNER_TEMP/themes/starter-theme/views/templates" || true
-          echo "NF_THEME_DIRS=$RUNNER_TEMP/themes/starter-theme" >> "$GITHUB_ENV"
+          git clone --depth 1 https://github.com/mohamedtwice/wp-starter-theme.git "$RUNNER_TEMP/themes/wp-starter-theme"
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/engagingnewsproject/mediaengagement.git "$RUNNER_TEMP/mediaengagement"
+          git -C "$RUNNER_TEMP/mediaengagement" sparse-checkout set wp-content/themes/engage-2-x
+          echo "NF_THEME_DIRS=$RUNNER_TEMP/themes/starter-theme:$RUNNER_TEMP/themes/wp-starter-theme:$RUNNER_TEMP/mediaengagement/wp-content/themes/engage-2-x" >> "$GITHUB_ENV"
       - name: ACF vs ACF baseline on the bench dataset, and Timber renders under ACF
         env:
           NF_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
