@@ -27,15 +27,28 @@ final class SpikeBenchmark {
 	 */
 	public const MAX_NF_STATEMENTS = 5;
 
-	private const RUNS = 5;
+	/**
+	 * Default timed runs per query and store; the median is used.
+	 */
+	public const RUNS = 5;
+
+	/**
+	 * Timed runs per query and store.
+	 *
+	 * @var int
+	 */
+	private readonly int $runs;
 
 	/**
 	 * Constructor.
 	 *
 	 * @param \wpdb            $wpdb WordPress database.
 	 * @param BackendInterface $db   NF backend.
+	 * @param int              $runs Timed runs per query and store (at least 1); the median is used.
 	 */
-	public function __construct( private readonly \wpdb $wpdb, private readonly BackendInterface $db ) {}
+	public function __construct( private readonly \wpdb $wpdb, private readonly BackendInterface $db, int $runs = self::RUNS ) {
+		$this->runs = max( 1, $runs );
+	}
 
 	/**
 	 * The benchmarked queries: label => WP_Query arguments.
@@ -154,11 +167,11 @@ final class SpikeBenchmark {
 			$nf    = null;
 			$a     = array();
 			$n     = array();
-			for ( $i = 0; $i < self::RUNS; $i++ ) {
-				$t   = microtime( true );
-				$q   = new \WP_Query( $args );
-				$a[] = ( microtime( true ) - $t ) * 1000;
-				$acf = array(
+			for ( $i = 0; $i < $this->runs; $i++ ) {
+				$t      = microtime( true );
+				$q      = new \WP_Query( $args );
+				$a[]    = ( microtime( true ) - $t ) * 1000;
+				$acf    = array(
 					'ids'           => array_map( 'intval', $q->posts ),
 					'found_posts'   => (int) $q->found_posts,
 					'max_num_pages' => (int) $q->max_num_pages,
@@ -171,8 +184,8 @@ final class SpikeBenchmark {
 			}
 			sort( $a );
 			sort( $n );
-			$acf_ms = $a[ intdiv( self::RUNS, 2 ) ];
-			$nf_ms  = $n[ intdiv( self::RUNS, 2 ) ];
+			$acf_ms = $a[ intdiv( $this->runs, 2 ) ];
+			$nf_ms  = $n[ intdiv( $this->runs, 2 ) ];
 			$out[]  = array(
 				'query'   => $label,
 				'acf_ms'  => $acf_ms,
