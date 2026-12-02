@@ -207,9 +207,18 @@ jobs:
         env:
           NF_BENCH_POSTS: '10000'
           NF_BENCH_OUT: ${{ runner.temp }}/spike.md
+          NF_BENCH_BASELINE: ${{ github.workspace }}/bench/baseline-10k.json
         run: |
           vendor/bin/phpunit --filter SpikeBenchmarkTest
           cat "$NF_BENCH_OUT" | tee -a "$GITHUB_STEP_SUMMARY" || true
+          cat "$NF_BENCH_OUT.json" || true
+      - name: Upload the measured speed-ups (copy to bench/baseline-10k.json to set the baseline)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-speedups
+          path: ${{ runner.temp }}/spike.md.json
+          if-no-files-found: ignore
 
   bench-hybrid:
     name: Hybrid intersection gates (200k posts)
