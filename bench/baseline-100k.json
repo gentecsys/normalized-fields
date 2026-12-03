@@ -3,6 +3,7 @@
     "speedups": {
         "Archive: featured, upcoming, by date, page 1 + total": 76.15,
         "Deep page: featured by date, page 20 + total": 92.22,
-        "Reverse relationship: events featuring artist 123": 71.31
+        "Reverse relationship: events featuring artist 123": 71.31,
+        "Multi-filter: price, capacity, date range + total": 5.0
     }
 }
