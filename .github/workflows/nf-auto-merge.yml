@@ -10,13 +10,18 @@
 # triggers no push workflows and no automatic head-branch deletion.
 #
 # Remove the label to stop a merge. No PR code is checked out or run here.
+#
+# The label trigger is `pull_request`, not `pull_request_target`: GitHub blocks `pull_request_target`
+# on public repositories by default. For a branch in this repository `pull_request` still gets the
+# write token below; it runs this file as it is on the PR branch, which only people with write
+# access can push to. Fork PRs never get a write token and are excluded below.
 name: NF auto-merge
 
 on:
   workflow_run:
     workflows: [ CI ]
     types: [ completed ]
-  pull_request_target:
+  pull_request:
     types: [ labeled ]
 
 permissions:
@@ -38,7 +43,7 @@ jobs:
         && github.event.workflow_run.conclusion == 'success'
         && startsWith(github.event.workflow_run.head_branch, 'wp/')
         && github.event.workflow_run.head_repository.full_name == github.repository)
-      || (github.event_name == 'pull_request_target'
+      || (github.event_name == 'pull_request'
         && github.event.label.name == 'nf:ready'
         && startsWith(github.event.pull_request.head.ref, 'wp/')
         && github.event.pull_request.head.repo.full_name == github.repository)
