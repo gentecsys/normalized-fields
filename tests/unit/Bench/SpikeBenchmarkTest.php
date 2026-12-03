@@ -104,7 +104,7 @@ class SpikeBenchmarkTest extends WP_UnitTestCase {
 		$pivot = $bench->prepare( $this->dataset );
 		$rows  = $bench->run( $pivot );
 		$this->write( $rows );
-		$this->assertCount( 3, $rows );
+		$this->assertCount( 4, $rows );
 		foreach ( $rows as $row ) {
 			$this->assertTrue( $row['same'], $row['query'] . ' ' . $row['detail'] );
 			$this->assertLessThanOrEqual( SpikeBenchmark::MAX_NF_STATEMENTS, $row['nf_sql'], $row['query'] . ': NF ran too many SQL statements.' );

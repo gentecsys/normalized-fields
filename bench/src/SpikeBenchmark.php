@@ -88,6 +88,46 @@ final class SpikeBenchmark {
 				'posts_per_page' => 20,
 				'paged'          => 20,
 			),
+			'Multi-filter: price, capacity, date range + total' => $base + array(
+				'posts_per_page' => 20,
+				'paged'          => 1,
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+					'relation' => 'AND',
+					array(
+						'key'     => 'price',
+						'value'   => '50',
+						'compare' => '>=',
+						'type'    => 'DECIMAL',
+					),
+					array(
+						'key'     => 'price',
+						'value'   => '150',
+						'compare' => '<=',
+						'type'    => 'DECIMAL',
+					),
+					array(
+						'key'     => 'capacity',
+						'value'   => '500',
+						'compare' => '>=',
+						'type'    => 'DECIMAL',
+					),
+					array(
+						'key'     => 'event_date',
+						'value'   => '20260101',
+						'compare' => '>=',
+						'type'    => 'DATE',
+					),
+					array(
+						'key'     => 'event_date',
+						'value'   => '20261231',
+						'compare' => '<=',
+						'type'    => 'DATE',
+					),
+				),
+				'meta_key'       => 'event_date', // phpcs:ignore WordPress.DB.SlowDBQuery
+				'orderby'        => 'meta_value',
+				'order'          => 'ASC',
+			),
 			'Reverse relationship: events featuring artist 123' => $base + array(
 				'posts_per_page' => 20,
 				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery
@@ -116,6 +156,7 @@ final class SpikeBenchmark {
 			'featured'   => 'i1',
 			'event_date' => 't1',
 			'price'      => 'n1',
+			'capacity'   => 'n2',
 		);
 		foreach ( $slots as $name => $slot ) {
 			$pivot->assignSlot( $set, AcfMeta::key( $name ), $slot );
