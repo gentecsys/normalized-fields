@@ -356,6 +356,10 @@ final class TypeMap {
 		if ( is_array( $value ) ) {
 			return array_map( static fn( $v ) => self::toRaw( $v, $acf_type, $table ), $value );
 		}
+		if ( 'null' === $value && in_array( $acf_type, array( 'post_object', 'user' ), true ) ) {
+			// ACF stores the string 'null' for a cleared single post object or user and loads it as false.
+			return false;
+		}
 		$value = self::toMeta( $value, $acf_type, $table );
 		if ( null === $value ) {
 			return '';

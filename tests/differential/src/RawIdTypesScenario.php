@@ -1,0 +1,179 @@
+<?php
+/**
+ * Write scenario for ID-valued field types (post object, user, relationship, taxonomy): values written as ints, numeric
+ * strings, objects with an ID and edit-form strings, on a post, a term and a user, then read back formatted and raw.
+ *
+ * @package NormalizedFields
+ */
+
+declare(strict_types=1);
+
+namespace NF\Tests\Differential;
+
+final class RawIdTypesScenario implements ScenarioInterface {
+
+	public const GROUP_KEY = 'group_nfbench_rawid';
+
+	/** First fixed ID used for terms, users and target posts (artists use 999990+). */
+	public const BASE_ID = 999900;
+
+	/**
+	 * @param array{post:int,posts:int[],terms:int[],users:int[]} $fixtures Objects from create_fixtures().
+	 */
+	public function __construct( private readonly array $fixtures ) {}
+
+	public function name(): string {
+		return 'raw-id-types';
+	}
+
+	/**
+	 * ACF field group holding one field per ID type.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function group(): array {
+		$f = static fn( string $name, string $type, array $extra = array() ): array => array_merge(
+			array(
+				'key'           => 'field_nfbench_' . $name,
+				'label'         => $name,
+				'name'          => $name,
+				'type'          => $type,
+				'return_format' => 'id',
+			),
+			$extra
+		);
+		return array(
+			'key'      => self::GROUP_KEY,
+			'title'    => 'NF raw id types',
+			'fields'   => array(
+				$f( 'rid_post_single', 'post_object', array( 'multiple' => 0 ) ),
+				$f( 'rid_post_multi', 'post_object', array( 'multiple' => 1 ) ),
+				$f( 'rid_user_single', 'user', array( 'multiple' => 0 ) ),
+				$f( 'rid_user_multi', 'user', array( 'multiple' => 1 ) ),
+				$f( 'rid_rel', 'relationship' ),
+				$f( 'rid_tax_checkbox', 'taxonomy', array( 'taxonomy' => 'category', 'field_type' => 'checkbox' ) ),
+				$f( 'rid_tax_select', 'taxonomy', array( 'taxonomy' => 'category', 'field_type' => 'select' ) ),
+				$f( 'rid_tax_radio', 'taxonomy', array( 'taxonomy' => 'category', 'field_type' => 'radio' ) ),
+				$f( 'rid_tax_multi', 'taxonomy', array( 'taxonomy' => 'category', 'field_type' => 'multi_select' ) ),
+			),
+			'location' => array(
+				array(
+					array(
+						'param'    => 'post_type',
+						'operator' => '==',
+						'value'    => 'post',
+					),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Create the target posts, terms and users with fixed IDs, so a recording and its replay see the same IDs.
+	 *
+	 * @param int $host_post Existing post used as the post host.
+	 * @return array{post:int,posts:int[],terms:int[],users:int[]}
+	 */
+	public static function create_fixtures( int $host_post ): array {
+		global $wpdb;
+		$posts = array();
+		$terms = array();
+		$users = array();
+		for ( $n = 0; $n < 3; $n++ ) {
+			$posts[] = (int) wp_insert_post(
+				array(
+					'import_id'   => self::BASE_ID + $n,
+					'post_title'  => 'Rid post ' . $n,
+					'post_status' => 'publish',
+				)
+			);
+			$term_id = self::BASE_ID + 10 + $n;
+			$wpdb->insert( $wpdb->terms, array( 'term_id' => $term_id, 'name' => 'Rid term ' . $n, 'slug' => 'rid-term-' . $n ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->insert( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => $term_id, 'term_id' => $term_id, 'taxonomy' => 'category' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			clean_term_cache( $term_id, 'category' );
+			$terms[] = $term_id;
+			$users[] = (int) wp_insert_user(
+				array(
+					'import_id'  => self::BASE_ID + 20 + $n,
+					'user_login' => 'rid_user_' . $n,
+					'user_pass'  => wp_generate_password(),
+				)
+			);
+		}
+		wp_cache_flush();
+		return array(
+			'post'  => $host_post,
+			'posts' => $posts,
+			'terms' => $terms,
+			'users' => $users,
+		);
+	}
+
+	/**
+	 * Delete what create_fixtures() made.
+	 *
+	 * @param array{post:int,posts:int[],terms:int[],users:int[]} $fixtures Fixtures.
+	 */
+	public static function delete_fixtures( array $fixtures ): void {
+		global $wpdb;
+		foreach ( $fixtures['posts'] as $id ) {
+			wp_delete_post( $id, true );
+		}
+		foreach ( $fixtures['terms'] as $id ) {
+			$wpdb->delete( $wpdb->term_taxonomy, array( 'term_id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->delete( $wpdb->terms, array( 'term_id' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			clean_term_cache( $id, 'category' );
+		}
+		foreach ( $fixtures['users'] as $id ) {
+			wp_delete_user( $id );
+		}
+	}
+
+	public function steps(): array {
+		$w = __NAMESPACE__ . '\\write_read_delete';
+		$s = __NAMESPACE__ . '\\save_form_read_delete';
+		$x = $this->fixtures;
+
+		$kinds = array(
+			'rid_post_single'  => $x['posts'],
+			'rid_user_single'  => $x['users'],
+			'rid_post_multi'   => $x['posts'],
+			'rid_user_multi'   => $x['users'],
+			'rid_rel'          => $x['posts'],
+			'rid_tax_checkbox' => $x['terms'],
+			'rid_tax_select'   => $x['terms'],
+			'rid_tax_radio'    => $x['terms'],
+			'rid_tax_multi'    => $x['terms'],
+		);
+		$single = array( 'rid_post_single', 'rid_user_single', 'rid_tax_radio', 'rid_tax_select' );
+
+		$hosts = array(
+			'post' => $x['post'],
+			'term' => 'term_' . $x['terms'][0],
+			'user' => 'user_' . $x['users'][0],
+		);
+
+		$steps = array();
+		foreach ( $hosts as $host => $post_id ) {
+			foreach ( $kinds as $field => $ids ) {
+				if ( 'post' !== $host && ! in_array( $field, array( 'rid_post_single', 'rid_post_multi', 'rid_user_single', 'rid_tax_multi' ), true ) ) {
+					continue;
+				}
+				$is_single = in_array( $field, $single, true );
+				$forms     = array(
+					'int'    => $is_single ? $ids[0] : array( $ids[0], $ids[1] ),
+					'string' => $is_single ? (string) $ids[0] : array( (string) $ids[0], (string) $ids[1] ),
+					'object' => $is_single ? array( 'ID' => $ids[0] ) : array( array( 'ID' => $ids[0] ), array( 'ID' => $ids[1] ) ),
+				);
+				if ( ! str_starts_with( $field, 'rid_tax' ) && ! str_starts_with( $field, 'rid_rel' ) ) {
+					$forms['null'] = 'null';
+				}
+				foreach ( $forms as $form => $value ) {
+					$steps[] = new Step( $w, array( $field, $post_id, $value ), "rid:{$host}:{$field}:{$form}" );
+				}
+				$steps[] = new Step( $s, array( $field, $post_id, $is_single ? (string) $ids[1] : array( (string) $ids[1], (string) $ids[2] ) ), "rid:{$host}:{$field}:form" );
+			}
+		}
+		return $steps;
+	}
+}
