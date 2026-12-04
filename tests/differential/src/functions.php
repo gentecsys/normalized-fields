@@ -33,6 +33,24 @@ function write_read_delete( string $field, int $post_id, mixed $value ): array {
 }
 
 /**
+ * Save a value the way the edit form does (acf_update_values() with string values keyed by field key), then read it back.
+ *
+ * @param string $field   Field name.
+ * @param mixed  $post_id Object ID or `term_N` / `user_N` string.
+ * @param mixed  $value   Form value.
+ * @return array<string,mixed>
+ */
+function save_form_read_delete( string $field, mixed $post_id, mixed $value ): array {
+	delete_field( \NF\Bench\AcfMeta::key( $field ), $post_id );
+	acf_update_values( array( \NF\Bench\AcfMeta::key( $field ) => $value ), $post_id );
+	$result              = array();
+	$result['formatted'] = get_field( $field, $post_id );
+	$result['raw']       = get_field( $field, $post_id, false );
+	delete_field( \NF\Bench\AcfMeta::key( $field ), $post_id );
+	return $result;
+}
+
+/**
  * Overwrite an existing value: write A, then B, then read.
  *
  * @param string $field   Field name.
