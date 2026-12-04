@@ -692,7 +692,12 @@ final class Reader {
 			}
 			return null;
 		}
-		return TypeMap::toRaw( $stored, $acf_type, $owned['table'] );
+		$single = false;
+		if ( 'taxonomy' === $acf_type ) {
+			$field  = $this->lookup( $owned['key'] );
+			$single = false !== $field && in_array( $field['field_type'] ?? '', array( 'select', 'radio' ), true );
+		}
+		return TypeMap::toRaw( $stored, $acf_type, $owned['table'], $single );
 	}
 
 	/**

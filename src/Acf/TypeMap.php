@@ -292,7 +292,8 @@ final class TypeMap {
 		}
 		if ( DataTable::Int === $table && is_array( $value ) ) {
 			// An image/post array becomes its ID; any other array is kept as is (the Store keeps it in nf_json).
-			return isset( $value['ID'] ) ? (int) $value['ID'] : $value;
+			$id = $value['ID'] ?? $value['term_id'] ?? null;
+			return is_numeric( $id ) ? (int) $id : $value;
 		}
 		if ( DataTable::Int === $table && is_object( $value ) ) {
 			// WP_Post, WP_User or WP_Term passed instead of an ID.
@@ -341,17 +342,20 @@ final class TypeMap {
 	 * @param mixed     $value    Stored value.
 	 * @param string    $acf_type ACF field type, empty when unknown.
 	 * @param DataTable $table    Data table of the field.
+	 * @param bool      $single   A taxonomy field shown as select or radio (one term).
 	 * @return mixed
 	 */
-	public static function toRaw( mixed $value, string $acf_type, DataTable $table ): mixed {
+	public static function toRaw( mixed $value, string $acf_type, DataTable $table, bool $single = false ): mixed {
 		if ( 'taxonomy' === $acf_type && ( is_array( $value ) || is_int( $value ) || ( is_string( $value ) && is_numeric( $value ) ) ) ) {
-			// ACF's taxonomy field loads through acf_get_valid_terms(): always a list of integer term IDs.
-			return array_values(
+			// ACF's taxonomy field loads through acf_get_valid_terms(): a list of integer term IDs; a select or
+			// radio field (single) holds one ID as a scalar.
+			$ids = array_values(
 				array_map(
 					'intval',
 					array_filter( (array) $value, static fn( $v ) => is_int( $v ) || ( is_string( $v ) && is_numeric( $v ) ) )
 				)
 			);
+			return $single && 1 === count( $ids ) ? $ids[0] : $ids;
 		}
 		if ( is_array( $value ) ) {
 			return array_map( static fn( $v ) => self::toRaw( $v, $acf_type, $table ), $value );
