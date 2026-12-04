@@ -91,6 +91,16 @@ class TypeMapTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Raw ID values follow ACF: taxonomy is an int list, other ID fields hold numeric strings.
+	 */
+	public function test_to_raw_id_types() {
+		$this->assertSame( array( 3, 5 ), TypeMap::toRaw( array( '3', 5 ), 'taxonomy', DataTable::Int ) );
+		$this->assertSame( array( 4 ), TypeMap::toRaw( 4, 'taxonomy', DataTable::Int ) );
+		$this->assertSame( array( '3', '5' ), TypeMap::toRaw( array( 3, 5 ), 'relationship', DataTable::Int ) );
+		$this->assertSame( '7', TypeMap::toRaw( 7, 'image', DataTable::Int ) );
+	}
+
+	/**
 	 * Link and Google Map decompose into fixed pseudo sub-fields; a group uses its own sub-fields.
 	 */
 	public function test_composite_parts() {

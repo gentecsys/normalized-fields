@@ -344,6 +344,10 @@ final class TypeMap {
 	 * @return mixed
 	 */
 	public static function toRaw( mixed $value, string $acf_type, DataTable $table ): mixed {
+		if ( 'taxonomy' === $acf_type && ( is_array( $value ) || is_int( $value ) || ( is_string( $value ) && is_numeric( $value ) ) ) ) {
+			// ACF's taxonomy field loads through acf_get_valid_terms(): always a list of integer term IDs.
+			return array_map( 'intval', array_values( (array) $value ) );
+		}
 		if ( is_array( $value ) ) {
 			return array_map( static fn( $v ) => self::toRaw( $v, $acf_type, $table ), $value );
 		}
