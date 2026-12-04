@@ -66,6 +66,29 @@ final class RawIdTypesScenario implements ScenarioInterface {
 				$f( 'rid_tax_checkbox', 'taxonomy', $tax_checkbox ),
 				$f( 'rid_tax_multi', 'taxonomy', $tax_multi ),
 				$f( 'rid_tax_select', 'taxonomy', $tax_select ),
+				$f(
+					'rid_series',
+					'repeater',
+					array(
+						'layout'     => 'table',
+						'sub_fields' => array(
+							array(
+								'key'   => 'field_nfbench_rid_series_label',
+								'label' => 'rid_label',
+								'name'  => 'rid_label',
+								'type'  => 'text',
+							),
+							array(
+								'key'           => 'field_nfbench_rid_series_post',
+								'label'         => 'rid_post',
+								'name'          => 'rid_post',
+								'type'          => 'post_object',
+								'return_format' => 'id',
+								'multiple'      => 0,
+							),
+						),
+					)
+				),
 			),
 			'location' => array(
 				array(
@@ -210,6 +233,11 @@ final class RawIdTypesScenario implements ScenarioInterface {
 				$value   = in_array( $field, $single, true ) ? $ids[0] : array( $ids[0], $ids[1] );
 				$steps[] = new Step( $by_name, array( $field, $post_id, $value ), "rid:name:{$host}:{$field}" );
 			}
+		}
+		// Series rows added and updated by field and sub-field name on an object with no stored reference.
+		$rows = __NAMESPACE__ . '\\add_update_row_by_name_read_delete';
+		foreach ( array( 'post', 'term', 'user' ) as $host ) {
+			$steps[] = new Step( $rows, array( 'rid_series', $hosts[ $host ], $x['posts'] ), "rid:rows:{$host}" );
 		}
 		return $steps;
 	}
