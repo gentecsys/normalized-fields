@@ -10,6 +10,7 @@ declare(strict_types=1);
 require_once dirname( __DIR__, 3 ) . '/bench/src/RegressionGate.php';
 
 use NF\Bench\RegressionGate;
+use NF\Bench\SpikeBenchmark;
 
 /**
  * The gate trips on a speed-up drop over 20%, a result mismatch or a missing query.
@@ -86,11 +87,33 @@ class RegressionGateTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The committed CI baseline is a valid document for the 10k dataset.
+	 * Each committed CI baseline is a valid document for its dataset size and covers exactly the benchmarked queries.
+	 *
+	 * @dataProvider committed_baselines
+	 *
+	 * @param string $file  Baseline file under bench/.
+	 * @param int    $posts Dataset size the baseline was measured on.
 	 */
-	public function test_committed_baseline_is_valid(): void {
-		$json = (string) file_get_contents( dirname( __DIR__, 3 ) . '/bench/baseline-10k.json' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-		$this->assertNotEmpty( RegressionGate::load( $json, 10000 ) );
+	public function test_committed_baseline_is_valid( string $file, int $posts ): void {
+		$json     = (string) file_get_contents( dirname( __DIR__, 3 ) . '/bench/' . $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$baseline = RegressionGate::load( $json, $posts );
+		$expected = array_keys( SpikeBenchmark::queries() );
+		$actual   = array_keys( $baseline );
+		sort( $expected );
+		sort( $actual );
+		$this->assertSame( $expected, $actual, $file . ' must list exactly the benchmarked queries.' );
+	}
+
+	/**
+	 * Committed baseline files and their dataset sizes.
+	 *
+	 * @return array<string,array{0:string,1:int}>
+	 */
+	public static function committed_baselines(): array {
+		return array(
+			'10k'  => array( 'baseline-10k.json', 10000 ),
+			'100k' => array( 'baseline-100k.json', 100000 ),
+		);
 	}
 
 	/**
