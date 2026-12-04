@@ -3,8 +3,8 @@
  * Composite probes for differential scenarios. Each probe resets its own state first (delete_field), so it gives the same
  * answer on every target even though both targets share one database in the ACF-vs-ACF baseline.
  *
- * Writes address fields by ACF key (Local JSON has no DB field post to find by name), which also stores the `_name`
- * reference so the value is typed. Any runner using these probes must require this file.
+ * Most probes write by ACF key, which also stores the `_name` reference so the value is typed; the by-name probe writes by
+ * field name with no stored reference. Any runner using these probes must require this file.
  *
  * @package NormalizedFields
  */
