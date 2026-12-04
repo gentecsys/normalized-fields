@@ -96,6 +96,8 @@ class TypeMapTest extends WP_UnitTestCase {
 	public function test_to_raw_id_types() {
 		$this->assertSame( array( 3, 5 ), TypeMap::toRaw( array( '3', 5 ), 'taxonomy', DataTable::Int ) );
 		$this->assertSame( array( 4 ), TypeMap::toRaw( 4, 'taxonomy', DataTable::Int ) );
+		$this->assertSame( array( 3, 5 ), TypeMap::toRaw( array( '3', array( 9 ), null, 5 ), 'taxonomy', DataTable::Int ) );
+		$this->assertSame( array(), TypeMap::toRaw( array(), 'taxonomy', DataTable::Int ) );
 		$this->assertSame( array( '3', '5' ), TypeMap::toRaw( array( 3, 5 ), 'relationship', DataTable::Int ) );
 		$this->assertSame( '7', TypeMap::toRaw( 7, 'image', DataTable::Int ) );
 	}
