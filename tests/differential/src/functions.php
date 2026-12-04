@@ -33,6 +33,25 @@ function write_read_delete( string $field, int $post_id, mixed $value ): array {
 }
 
 /**
+ * Write by field NAME (no stored field reference on the object), read back, then delete by name.
+ *
+ * @param string $field   Field name.
+ * @param mixed  $post_id Object selector.
+ * @param mixed  $value   Value to write.
+ * @return array<string,mixed>
+ */
+function write_by_name_read_delete( string $field, mixed $post_id, mixed $value ): array {
+	delete_field( $field, $post_id );
+	$result                = array();
+	$result['updated']     = (bool) update_field( $field, $value, $post_id );
+	$result['formatted']   = get_field( $field, $post_id );
+	$result['raw']         = get_field( $field, $post_id, false );
+	$result['deleted']     = (bool) delete_field( $field, $post_id );
+	$result['after_empty'] = get_field( $field, $post_id );
+	return $result;
+}
+
+/**
  * Save a value the way the edit form does (acf_update_values() with string values keyed by field key), then read it back.
  *
  * @param string $field   Field name.
