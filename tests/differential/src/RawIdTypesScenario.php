@@ -199,12 +199,17 @@ final class RawIdTypesScenario implements ScenarioInterface {
 				$steps[] = new Step( $s, array( $field, $post_id, $is_single ? (string) $ids[1] : array( (string) $ids[1], (string) $ids[2] ) ), "rid:{$host}:{$field}:form" );
 			}
 		}
-		// Writes by field name on an object with no stored reference.
+		// Writes by field name on an object with no stored reference, on every host.
 		$by_name = __NAMESPACE__ . '\\write_by_name_read_delete';
-		foreach ( array( 'rid_post_single', 'rid_post_multi', 'rid_rel', 'rid_tax_multi' ) as $field ) {
-			$ids     = $kinds[ $field ];
-			$value   = in_array( $field, $single, true ) ? $ids[0] : array( $ids[0], $ids[1] );
-			$steps[] = new Step( $by_name, array( $field, $x['post'], $value ), "rid:name:{$field}" );
+		foreach ( $hosts as $host => $post_id ) {
+			foreach ( array( 'rid_post_single', 'rid_post_multi', 'rid_rel', 'rid_tax_multi', 'rid_tax_select' ) as $field ) {
+				if ( 'post' !== $host && ! in_array( $field, array( 'rid_post_single', 'rid_post_multi', 'rid_tax_multi', 'rid_tax_select' ), true ) ) {
+					continue;
+				}
+				$ids     = $kinds[ $field ];
+				$value   = in_array( $field, $single, true ) ? $ids[0] : array( $ids[0], $ids[1] );
+				$steps[] = new Step( $by_name, array( $field, $post_id, $value ), "rid:name:{$host}:{$field}" );
+			}
 		}
 		return $steps;
 	}
