@@ -189,6 +189,10 @@ final class RawIdTypesScenario implements ScenarioInterface {
 					'string' => $is_single ? (string) $ids[0] : array( (string) $ids[0], (string) $ids[1] ),
 					'object' => $is_single ? array( 'ID' => $ids[0] ) : array( array( 'ID' => $ids[0] ), array( 'ID' => $ids[1] ) ),
 				);
+				if ( str_starts_with( $field, 'rid_tax' ) ) {
+					// ACF casts an array element to 1 (intval of an array); NF resolves the ID. Not a scenario.
+					unset( $forms['object'] );
+				}
 				foreach ( $forms as $form => $value ) {
 					$steps[] = new Step( $w, array( $field, $post_id, $value ), "rid:{$host}:{$field}:{$form}" );
 				}
