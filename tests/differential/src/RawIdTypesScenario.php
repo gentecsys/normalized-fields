@@ -46,6 +46,10 @@ final class RawIdTypesScenario implements ScenarioInterface {
 			'taxonomy'   => 'category',
 			'field_type' => 'checkbox',
 		);
+		$tax_select   = array(
+			'taxonomy'   => 'category',
+			'field_type' => 'select',
+		);
 		$tax_multi    = array(
 			'taxonomy'   => 'category',
 			'field_type' => 'multi_select',
@@ -61,6 +65,7 @@ final class RawIdTypesScenario implements ScenarioInterface {
 				$f( 'rid_rel', 'relationship' ),
 				$f( 'rid_tax_checkbox', 'taxonomy', $tax_checkbox ),
 				$f( 'rid_tax_multi', 'taxonomy', $tax_multi ),
+				$f( 'rid_tax_select', 'taxonomy', $tax_select ),
 			),
 			'location' => array(
 				array(
@@ -162,8 +167,9 @@ final class RawIdTypesScenario implements ScenarioInterface {
 			'rid_rel'          => $x['posts'],
 			'rid_tax_checkbox' => $x['terms'],
 			'rid_tax_multi'    => $x['terms'],
+			'rid_tax_select'   => $x['terms'],
 		);
-		$single = array( 'rid_post_single', 'rid_user_single' );
+		$single = array( 'rid_post_single', 'rid_user_single', 'rid_tax_select' );
 
 		$hosts = array(
 			'post' => $x['post'],
@@ -184,7 +190,7 @@ final class RawIdTypesScenario implements ScenarioInterface {
 					'object' => $is_single ? array( 'ID' => $ids[0] ) : array( array( 'ID' => $ids[0] ), array( 'ID' => $ids[1] ) ),
 				);
 				if ( str_starts_with( $field, 'rid_tax' ) ) {
-					// Known gap: NF does not resolve ID arrays for taxonomy values.
+					// ACF casts an array element to 1 (intval of an array); NF resolves the ID. Not a scenario.
 					unset( $forms['object'] );
 				}
 				foreach ( $forms as $form => $value ) {
