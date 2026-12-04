@@ -105,8 +105,8 @@ class TimberIntegrationTest extends WP_UnitTestCase {
 	public function test_post_meta_matches_get_field(): void {
 		$post_id = self::factory()->post->create();
 		$att     = $this->attachment( 'photo.jpg', 'image/jpeg' );
-		update_field( 'field_nft_title', 'Hello', $post_id );
-		update_field( 'field_nft_hero', $att, $post_id );
+		update_field( 'nft_title', 'Hello', $post_id );
+		update_field( 'nft_hero', $att, $post_id );
 		$post = Timber::get_post( $post_id );
 
 		$this->assertSame( 'Hello', $post->meta( 'nft_title' ) );
@@ -130,19 +130,19 @@ class TimberIntegrationTest extends WP_UnitTestCase {
 		$cat2    = self::factory()->term->create( array( 'taxonomy' => 'category' ) );
 		$u1      = self::factory()->user->create();
 		$u2      = self::factory()->user->create();
-		update_field( 'field_nft_hero', $img, $post_id );
-		update_field( 'field_nft_doc', $doc, $post_id );
-		update_field( 'field_nft_photos', array( $img ), $post_id );
-		update_field( 'field_nft_day', '20260403', $post_id );
-		update_field( 'field_nft_at', '2026-04-03 10:30:00', $post_id );
-		update_field( 'field_nft_one', $a, $post_id );
-		update_field( 'field_nft_many', array( $a, $b ), $post_id );
-		update_field( 'field_nft_rel', array( $b, $a ), $post_id );
-		update_field( 'field_nft_cats', array( $cat1, $cat2 ), $post_id );
-		update_field( 'field_nft_cat', $cat1, $post_id );
-		update_field( 'field_nft_owner', $u1, $post_id );
-		update_field( 'field_nft_team', array( $u1, $u2 ), $post_id );
-		update_field( 'field_nft_slides', array( array( 'field_nft_slide_img' => $img, 'field_nft_slide_cap' => 'One' ) ), $post_id );
+		update_field( 'nft_hero', $img, $post_id );
+		update_field( 'nft_doc', $doc, $post_id );
+		update_field( 'nft_photos', array( $img ), $post_id );
+		update_field( 'nft_day', '20260403', $post_id );
+		update_field( 'nft_at', '2026-04-03 10:30:00', $post_id );
+		update_field( 'nft_one', $a, $post_id );
+		update_field( 'nft_many', array( $a, $b ), $post_id );
+		update_field( 'nft_rel', array( $b, $a ), $post_id );
+		update_field( 'nft_cats', array( $cat1, $cat2 ), $post_id );
+		update_field( 'nft_cat', $cat1, $post_id );
+		update_field( 'nft_owner', $u1, $post_id );
+		update_field( 'nft_team', array( $u1, $u2 ), $post_id );
+		update_field( 'nft_slides', array( array( 'field_nft_slide_img' => $img, 'field_nft_slide_cap' => 'One' ) ), $post_id );
 		$post = Timber::get_post( $post_id );
 		$t    = array( 'transform_value' => true );
 		$this->assertSame( $img, get_field( 'nft_hero', $post_id )['ID'] ); // Formatted first: the transform must not reuse it.
@@ -180,8 +180,8 @@ class TimberIntegrationTest extends WP_UnitTestCase {
 	public function test_global_transform_and_empty_values(): void {
 		$post_id = self::factory()->post->create();
 		$img     = $this->attachment( 'photo.jpg', 'image/jpeg' );
-		update_field( 'field_nft_hero', $img, $post_id );
-		update_field( 'field_nft_rel', array(), $post_id );
+		update_field( 'nft_hero', $img, $post_id );
+		update_field( 'nft_rel', array(), $post_id );
 		add_filter( 'timber/meta/transform_value', '__return_true' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$post = Timber::get_post( $post_id );
 		$this->assertInstanceOf( \Timber\Image::class, $post->meta( 'nft_hero' ) );
@@ -194,8 +194,8 @@ class TimberIntegrationTest extends WP_UnitTestCase {
 	public function test_term_and_user_meta(): void {
 		$term_id = self::factory()->term->create( array( 'taxonomy' => 'category' ) );
 		$user_id = self::factory()->user->create();
-		update_field( 'field_nft_colour', 'red', 'category_' . $term_id );
-		update_field( 'field_nft_bio', 'Writer', 'user_' . $user_id );
+		update_field( 'nft_colour', 'red', 'category_' . $term_id );
+		update_field( 'nft_bio', 'Writer', 'user_' . $user_id );
 
 		$this->assertSame( 'red', Timber::get_term( $term_id )->meta( 'nft_colour' ) );
 		$this->assertSame( 'Writer', Timber::get_user( $user_id )->meta( 'nft_bio' ) );
