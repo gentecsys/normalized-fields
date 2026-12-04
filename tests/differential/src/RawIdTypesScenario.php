@@ -32,7 +32,7 @@ final class RawIdTypesScenario implements ScenarioInterface {
 	 * @return array<string,mixed>
 	 */
 	public static function group(): array {
-		$f = static fn( string $name, string $type, array $extra = array() ): array => array_merge(
+		$f            = static fn( string $name, string $type, array $extra = array() ): array => array_merge(
 			array(
 				'key'           => 'field_nfbench_' . $name,
 				'label'         => $name,
@@ -94,7 +94,7 @@ final class RawIdTypesScenario implements ScenarioInterface {
 				)
 			);
 			$term_id = self::BASE_ID + 10 + $n;
-			$wpdb->insert(
+			$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->terms,
 				array(
 					'term_id' => $term_id,
@@ -102,7 +102,7 @@ final class RawIdTypesScenario implements ScenarioInterface {
 					'slug'    => 'rid-term-' . $n,
 				)
 			); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->insert(
+			$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->term_taxonomy,
 				array(
 					'term_taxonomy_id' => $term_id,
@@ -154,7 +154,7 @@ final class RawIdTypesScenario implements ScenarioInterface {
 		$s = __NAMESPACE__ . '\\save_form_read_delete';
 		$x = $this->fixtures;
 
-		$kinds = array(
+		$kinds  = array(
 			'rid_post_single'  => $x['posts'],
 			'rid_user_single'  => $x['users'],
 			'rid_post_multi'   => $x['posts'],
