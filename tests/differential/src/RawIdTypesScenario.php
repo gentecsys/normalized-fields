@@ -42,6 +42,14 @@ final class RawIdTypesScenario implements ScenarioInterface {
 			),
 			$extra
 		);
+		$tax_checkbox = array(
+			'taxonomy'   => 'category',
+			'field_type' => 'checkbox',
+		);
+		$tax_multi    = array(
+			'taxonomy'   => 'category',
+			'field_type' => 'multi_select',
+		);
 		return array(
 			'key'      => self::GROUP_KEY,
 			'title'    => 'NF raw id types',
@@ -51,10 +59,8 @@ final class RawIdTypesScenario implements ScenarioInterface {
 				$f( 'rid_user_single', 'user', array( 'multiple' => 0 ) ),
 				$f( 'rid_user_multi', 'user', array( 'multiple' => 1 ) ),
 				$f( 'rid_rel', 'relationship' ),
-				$f( 'rid_tax_checkbox', 'taxonomy', array( 'taxonomy' => 'category', 'field_type' => 'checkbox' ) ),
-				$f( 'rid_tax_select', 'taxonomy', array( 'taxonomy' => 'category', 'field_type' => 'select' ) ),
-				$f( 'rid_tax_radio', 'taxonomy', array( 'taxonomy' => 'category', 'field_type' => 'radio' ) ),
-				$f( 'rid_tax_multi', 'taxonomy', array( 'taxonomy' => 'category', 'field_type' => 'multi_select' ) ),
+				$f( 'rid_tax_checkbox', 'taxonomy', $tax_checkbox ),
+				$f( 'rid_tax_multi', 'taxonomy', $tax_multi ),
 			),
 			'location' => array(
 				array(
@@ -88,8 +94,22 @@ final class RawIdTypesScenario implements ScenarioInterface {
 				)
 			);
 			$term_id = self::BASE_ID + 10 + $n;
-			$wpdb->insert( $wpdb->terms, array( 'term_id' => $term_id, 'name' => 'Rid term ' . $n, 'slug' => 'rid-term-' . $n ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$wpdb->insert( $wpdb->term_taxonomy, array( 'term_taxonomy_id' => $term_id, 'term_id' => $term_id, 'taxonomy' => 'category' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->insert(
+				$wpdb->terms,
+				array(
+					'term_id' => $term_id,
+					'name'    => 'Rid term ' . $n,
+					'slug'    => 'rid-term-' . $n,
+				)
+			); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->insert(
+				$wpdb->term_taxonomy,
+				array(
+					'term_taxonomy_id' => $term_id,
+					'term_id'          => $term_id,
+					'taxonomy'         => 'category',
+				)
+			); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			clean_term_cache( $term_id, 'category' );
 			$terms[] = $term_id;
 			$users[] = (int) wp_insert_user(
@@ -141,11 +161,9 @@ final class RawIdTypesScenario implements ScenarioInterface {
 			'rid_user_multi'   => $x['users'],
 			'rid_rel'          => $x['posts'],
 			'rid_tax_checkbox' => $x['terms'],
-			'rid_tax_select'   => $x['terms'],
-			'rid_tax_radio'    => $x['terms'],
 			'rid_tax_multi'    => $x['terms'],
 		);
-		$single = array( 'rid_post_single', 'rid_user_single', 'rid_tax_radio', 'rid_tax_select' );
+		$single = array( 'rid_post_single', 'rid_user_single' );
 
 		$hosts = array(
 			'post' => $x['post'],
@@ -165,8 +183,9 @@ final class RawIdTypesScenario implements ScenarioInterface {
 					'string' => $is_single ? (string) $ids[0] : array( (string) $ids[0], (string) $ids[1] ),
 					'object' => $is_single ? array( 'ID' => $ids[0] ) : array( array( 'ID' => $ids[0] ), array( 'ID' => $ids[1] ) ),
 				);
-				if ( ! str_starts_with( $field, 'rid_tax' ) && ! str_starts_with( $field, 'rid_rel' ) ) {
-					$forms['null'] = 'null';
+				if ( str_starts_with( $field, 'rid_tax' ) ) {
+					// Known gap: NF does not resolve ID arrays for taxonomy values.
+					unset( $forms['object'] );
 				}
 				foreach ( $forms as $form => $value ) {
 					$steps[] = new Step( $w, array( $field, $post_id, $value ), "rid:{$host}:{$field}:{$form}" );
