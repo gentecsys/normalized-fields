@@ -268,15 +268,16 @@ final class TypeMap {
 	 * @param mixed     $value Raw ACF value.
 	 * @param DataTable $table Target table.
 	 * @param bool      $multi Multi-valued.
+	 * @param bool      $null_is_zero Map the string 'null' to 0 (single-valued ID fields only; list elements pass false).
 	 * @return mixed
 	 */
-	public static function normalize( mixed $value, DataTable $table, bool $multi ): mixed {
+	public static function normalize( mixed $value, DataTable $table, bool $multi, bool $null_is_zero = true ): mixed {
 		if ( null === $value || '' === $value || array() === $value ) {
 			return null;
 		}
 		if ( $multi ) {
 			$list  = is_array( $value ) ? $value : array( $value );
-			$items = array_map( fn( $v ) => self::normalize( $v, $table, false ), array_values( $list ) );
+			$items = array_map( fn( $v ) => self::normalize( $v, $table, false, false ), array_values( $list ) );
 			return array_values( array_filter( $items, static fn( $v ) => null !== $v ) );
 		}
 		if ( is_array( $value ) && DataTable::Int !== $table ) {
@@ -290,8 +291,8 @@ final class TypeMap {
 			}
 			return $s;
 		}
-		if ( DataTable::Int === $table && 'null' === $value ) {
-			// ACF's post object and user fields run the value through acf_idval(): the string 'null' becomes 0.
+		if ( $null_is_zero && DataTable::Int === $table && 'null' === $value ) {
+			// A single post object or user field stores the string 'null' as 0 (ACF); list elements keep it as is.
 			return 0;
 		}
 		if ( DataTable::Int === $table && is_array( $value ) ) {
