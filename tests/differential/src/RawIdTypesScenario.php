@@ -122,8 +122,8 @@ final class RawIdTypesScenario implements ScenarioInterface {
 		$group['fields'] = array(
 			array(
 				'key'           => 'field_nfbench_rid_shared_b',
-				'label'         => 'rid_post_single',
-				'name'          => 'rid_post_single',
+				'label'         => 'rid_shared',
+				'name'          => 'rid_shared',
 				'type'          => 'user',
 				'return_format' => 'id',
 				'multiple'      => 0,
@@ -275,9 +275,10 @@ final class RawIdTypesScenario implements ScenarioInterface {
 		foreach ( array( 'post', 'term', 'user' ) as $host ) {
 			$steps[] = new Step( $rows, array( 'rid_series', $hosts[ $host ], $x['posts'], $x['terms'] ), "rid:rows:{$host}" );
 		}
-		// Two local fields sharing the name rid_post_single (post object, then user): a by-name write on a bare post.
-		$steps[] = new Step( $by_name, array( 'rid_post_single', $hosts['post'], $x['posts'][0] ), 'rid:shared:post:int' );
-		$steps[] = new Step( $by_name, array( 'rid_post_single', $hosts['post'], $x['users'][0] ), 'rid:shared:post:user' );
+		// Two local fields sharing the name rid_shared (post object, then user): a by-name write on a bare post.
+		// The post ID written to the user-typed duplicate is deliberate: ACF maps it through acf_idval either way.
+		$steps[] = new Step( $by_name, array( 'rid_shared', $hosts['post'], $x['posts'][0] ), 'rid:shared:post:post-id' );
+		$steps[] = new Step( $by_name, array( 'rid_shared', $hosts['post'], $x['users'][0] ), 'rid:shared:post:user-id' );
 		return $steps;
 	}
 }
