@@ -231,8 +231,10 @@ final class RawIdTypesScenario implements ScenarioInterface {
 			}
 		}
 		// A stored 'null' string in a single post object or user field: ACF reads it back as false.
-		foreach ( array( 'rid_post_single', 'rid_user_single' ) as $field ) {
-			$steps[] = new Step( $w, array( $field, $x['post'], 'null' ), "rid:post:{$field}:null" );
+		foreach ( $hosts as $host => $post_id ) {
+			foreach ( array( 'rid_post_single', 'rid_user_single' ) as $field ) {
+				$steps[] = new Step( $w, array( $field, $post_id, 'null' ), "rid:{$host}:{$field}:null" );
+			}
 		}
 		// Writes by field name on an object with no stored reference, on every host.
 		$by_name = __NAMESPACE__ . '\\write_by_name_read_delete';
