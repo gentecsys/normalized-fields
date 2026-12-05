@@ -105,6 +105,10 @@ final class ComplexFormatters {
 	 */
 	public function postObject( mixed $value, mixed $post_id, array $field ): mixed {
 		$value = self::numeric( $value );
+		if ( 0 === $value ) {
+			// A stored 0 (ACF wrote the string 'null' as 0) loads as false.
+			return false;
+		}
 		if ( empty( $value ) ) {
 			return $value;
 		}
