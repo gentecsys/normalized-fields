@@ -43,6 +43,8 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 		$this->assertSame( $a, $single->ID );
 		$this->assertSame( $a, $this->fmt->postObject( (string) $a, 0, array( 'return_format' => 'id' ) ) );
 		$this->assertFalse( $this->fmt->postObject( '', 0, array( 'return_format' => 'object' ) ) );
+		$this->assertFalse( $this->fmt->postObject( 0, 0, array( 'return_format' => 'object' ) ) );
+		$this->assertFalse( $this->fmt->postObject( '0', 0, array( 'return_format' => 'id' ) ) );
 
 		$list = $this->fmt->relationship( array( (string) $b, (string) $a ), 0, array( 'return_format' => 'object' ) );
 		$this->assertSame( array( $b, $a ), wp_list_pluck( $list, 'ID' ) );
