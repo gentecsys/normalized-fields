@@ -57,9 +57,10 @@ function write_by_name_read_delete( string $field, mixed $post_id, mixed $value 
  * @param string $field   Series field name (sub-fields rid_label and rid_post).
  * @param mixed  $post_id Object ID or `term_N` / `user_N` string.
  * @param int[]  $targets Post IDs for the rid_post sub-field.
+ * @param int[]  $terms   Term IDs for the rid_term sub-field.
  * @return array<string,mixed>
  */
-function add_update_row_by_name_read_delete( string $field, mixed $post_id, array $targets, array $terms = array() ): array {
+function add_update_row_by_name_read_delete( string $field, mixed $post_id, array $targets, array $terms ): array {
 	delete_field( $field, $post_id );
 	$result                = array();
 	$result['added_1']     = add_row(
@@ -67,7 +68,7 @@ function add_update_row_by_name_read_delete( string $field, mixed $post_id, arra
 		array(
 			'rid_label' => 'one',
 			'rid_post'  => $targets[0],
-			'rid_term'  => $terms[0] ?? '',
+			'rid_term'  => $terms[0],
 		),
 		$post_id
 	);
@@ -76,7 +77,7 @@ function add_update_row_by_name_read_delete( string $field, mixed $post_id, arra
 		array(
 			'rid_label' => 'two',
 			'rid_post'  => (string) $targets[1],
-			'rid_term'  => (string) ( $terms[1] ?? '' ),
+			'rid_term'  => (string) $terms[1],
 		),
 		$post_id
 	);
@@ -87,7 +88,7 @@ function add_update_row_by_name_read_delete( string $field, mixed $post_id, arra
 		array(
 			'rid_label' => 'uno',
 			'rid_post'  => $targets[2],
-			'rid_term'  => $terms[2] ?? '',
+			'rid_term'  => $terms[2],
 		),
 		$post_id
 	);
