@@ -62,8 +62,8 @@ function write_by_name_read_delete( string $field, mixed $post_id, mixed $value 
  */
 function add_update_row_by_name_read_delete( string $field, mixed $post_id, array $targets, array $terms ): array {
 	delete_field( $field, $post_id );
-	$result                = array();
-	$result['added_1']     = add_row(
+	$result              = array();
+	$result['added_1']   = add_row(
 		$field,
 		array(
 			'rid_label' => 'one',
@@ -72,7 +72,7 @@ function add_update_row_by_name_read_delete( string $field, mixed $post_id, arra
 		),
 		$post_id
 	);
-	$result['added_2']     = add_row(
+	$result['added_2']   = add_row(
 		$field,
 		array(
 			'rid_label' => 'two',
@@ -81,8 +81,8 @@ function add_update_row_by_name_read_delete( string $field, mixed $post_id, arra
 		),
 		$post_id
 	);
-	$result['after_add']   = get_field( $field, $post_id );
-	$result['updated']     = (bool) update_row(
+	$result['after_add'] = get_field( $field, $post_id );
+	$result['updated']   = (bool) update_row(
 		$field,
 		1,
 		array(
@@ -92,9 +92,9 @@ function add_update_row_by_name_read_delete( string $field, mixed $post_id, arra
 		),
 		$post_id
 	);
-	$result['after_upd']   = get_field( $field, $post_id );
-	$result['raw']         = get_field( $field, $post_id, false );
-	$result['row_raw']     = array();
+	$result['after_upd'] = get_field( $field, $post_id );
+	$result['raw']       = get_field( $field, $post_id, false );
+	$result['row_raw']   = array();
 	while ( have_rows( $field, $post_id ) ) {
 		the_row();
 		$result['row_raw'][] = array(
