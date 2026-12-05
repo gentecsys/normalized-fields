@@ -103,6 +103,8 @@ class TypeMapTest extends WP_UnitTestCase {
 		$this->assertSame( 7, TypeMap::normalize( array( 'term_id' => '7' ), DataTable::Int, false ) );
 		$this->assertSame( array( '3', '5' ), TypeMap::toRaw( array( 3, 5 ), 'relationship', DataTable::Int ) );
 		$this->assertSame( '7', TypeMap::toRaw( 7, 'image', DataTable::Int ) );
+		$this->assertSame( 0, TypeMap::normalize( 'null', DataTable::Int, false ) );
+		$this->assertSame( '0', TypeMap::toRaw( 0, 'post_object', DataTable::Int ) );
 	}
 
 	/**

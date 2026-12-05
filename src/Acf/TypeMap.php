@@ -290,6 +290,10 @@ final class TypeMap {
 			}
 			return $s;
 		}
+		if ( DataTable::Int === $table && 'null' === $value ) {
+			// ACF's post object and user fields run the value through acf_idval(): the string 'null' becomes 0.
+			return 0;
+		}
 		if ( DataTable::Int === $table && is_array( $value ) ) {
 			// An image/post array becomes its ID; any other array is kept as is (the Store keeps it in nf_json).
 			$id = $value['ID'] ?? $value['term_id'] ?? null;
