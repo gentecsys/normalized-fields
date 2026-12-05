@@ -111,6 +111,28 @@ final class RawIdTypesScenario implements ScenarioInterface {
 	}
 
 	/**
+	 * Second field group declaring a field with the same name as one in group(), so a by-name write has two candidates.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function shared_name_group(): array {
+		$group           = self::group();
+		$group['key']    = self::GROUP_KEY . '_shared';
+		$group['title']  = 'NF raw id shared name';
+		$group['fields'] = array(
+			array(
+				'key'           => 'field_nfbench_rid_shared_b',
+				'label'         => 'rid_post_single',
+				'name'          => 'rid_post_single',
+				'type'          => 'user',
+				'return_format' => 'id',
+				'multiple'      => 0,
+			),
+		);
+		return $group;
+	}
+
+	/**
 	 * Create the target posts, terms and users with fixed IDs, so a recording and its replay see the same IDs.
 	 *
 	 * @param int $host_post Existing post used as the post host.
@@ -253,6 +275,9 @@ final class RawIdTypesScenario implements ScenarioInterface {
 		foreach ( array( 'post', 'term', 'user' ) as $host ) {
 			$steps[] = new Step( $rows, array( 'rid_series', $hosts[ $host ], $x['posts'], $x['terms'] ), "rid:rows:{$host}" );
 		}
+		// Two local fields sharing the name rid_post_single (post object, then user): a by-name write on a bare post.
+		$steps[] = new Step( $by_name, array( 'rid_post_single', $hosts['post'], $x['posts'][0] ), 'rid:shared:post:int' );
+		$steps[] = new Step( $by_name, array( 'rid_post_single', $hosts['post'], $x['users'][0] ), 'rid:shared:post:user' );
 		return $steps;
 	}
 }
