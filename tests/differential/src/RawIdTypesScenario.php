@@ -97,6 +97,31 @@ final class RawIdTypesScenario implements ScenarioInterface {
 						),
 					)
 				),
+				$f(
+					'rid_group',
+					'group',
+					array(
+						'layout'     => 'block',
+						'sub_fields' => array(
+							array(
+								'key'           => 'field_nfbench_rid_group_post',
+								'label'         => 'rid_gpost',
+								'name'          => 'rid_gpost',
+								'type'          => 'post_object',
+								'return_format' => 'id',
+								'multiple'      => 0,
+							),
+							array(
+								'key'        => 'field_nfbench_rid_group_term',
+								'label'      => 'rid_gterm',
+								'name'       => 'rid_gterm',
+								'type'       => 'taxonomy',
+								'taxonomy'   => 'category',
+								'field_type' => 'select',
+							),
+						),
+					)
+				),
 			),
 			'location' => array(
 				array(
@@ -274,6 +299,12 @@ final class RawIdTypesScenario implements ScenarioInterface {
 		$rows = __NAMESPACE__ . '\\add_update_row_by_name_read_delete';
 		foreach ( array( 'post', 'term', 'user' ) as $host ) {
 			$steps[] = new Step( $rows, array( 'rid_series', $hosts[ $host ], $x['posts'], $x['terms'] ), "rid:rows:{$host}" );
+		}
+		// A Group with a post object and a taxonomy select child, written by key as ints and as numeric strings.
+		$group = __NAMESPACE__ . '\\group_write_read_delete';
+		foreach ( $hosts as $host => $post_id ) {
+			$steps[] = new Step( $group, array( 'rid_group', $post_id, $x['posts'][0], $x['terms'][0] ), "rid:group:{$host}:int" );
+			$steps[] = new Step( $group, array( 'rid_group', $post_id, (string) $x['posts'][1], (string) $x['terms'][1] ), "rid:group:{$host}:string" );
 		}
 		// Two local fields sharing the name rid_shared (post object, then user): a by-name write on a bare post.
 		// The post ID written to the user-typed duplicate is deliberate: ACF maps it through acf_idval either way.
