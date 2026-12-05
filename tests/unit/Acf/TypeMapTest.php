@@ -104,7 +104,7 @@ class TypeMapTest extends WP_UnitTestCase {
 		$this->assertSame( array( '3', '5' ), TypeMap::toRaw( array( 3, 5 ), 'relationship', DataTable::Int ) );
 		$this->assertSame( '7', TypeMap::toRaw( 7, 'image', DataTable::Int ) );
 		$this->assertSame( 0, TypeMap::normalize( 'null', DataTable::Int, false ) );
-		$this->assertNotContains( 0, TypeMap::normalize( array( 'null', 5 ), DataTable::Int, true ) );
+		$this->assertSame( array( 'null', 5 ), TypeMap::normalize( array( 'null', 5 ), DataTable::Int, true ) );
 		$this->assertSame( '0', TypeMap::toRaw( 0, 'post_object', DataTable::Int ) );
 	}
 
