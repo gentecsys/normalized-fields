@@ -57,39 +57,51 @@ function write_by_name_read_delete( string $field, mixed $post_id, mixed $value 
  * @param string $field   Series field name (sub-fields rid_label and rid_post).
  * @param mixed  $post_id Object ID or `term_N` / `user_N` string.
  * @param int[]  $targets Post IDs for the rid_post sub-field.
+ * @param int[]  $terms   Term IDs for the rid_term sub-field.
  * @return array<string,mixed>
  */
-function add_update_row_by_name_read_delete( string $field, mixed $post_id, array $targets ): array {
+function add_update_row_by_name_read_delete( string $field, mixed $post_id, array $targets, array $terms ): array {
 	delete_field( $field, $post_id );
-	$result                = array();
-	$result['added_1']     = add_row(
+	$result              = array();
+	$result['added_1']   = add_row(
 		$field,
 		array(
 			'rid_label' => 'one',
 			'rid_post'  => $targets[0],
+			'rid_term'  => $terms[0],
 		),
 		$post_id
 	);
-	$result['added_2']     = add_row(
+	$result['added_2']   = add_row(
 		$field,
 		array(
 			'rid_label' => 'two',
 			'rid_post'  => (string) $targets[1],
+			'rid_term'  => (string) $terms[1],
 		),
 		$post_id
 	);
-	$result['after_add']   = get_field( $field, $post_id );
-	$result['updated']     = (bool) update_row(
+	$result['after_add'] = get_field( $field, $post_id );
+	$result['updated']   = (bool) update_row(
 		$field,
 		1,
 		array(
 			'rid_label' => 'uno',
 			'rid_post'  => $targets[2],
+			'rid_term'  => $terms[2],
 		),
 		$post_id
 	);
-	$result['after_upd']   = get_field( $field, $post_id );
-	$result['raw']         = get_field( $field, $post_id, false );
+	$result['after_upd'] = get_field( $field, $post_id );
+	$result['raw']       = get_field( $field, $post_id, false );
+	$result['row_raw']   = array();
+	while ( have_rows( $field, $post_id ) ) {
+		the_row();
+		$result['row_raw'][] = array(
+			'post' => get_sub_field( 'rid_post', false ),
+			'term' => get_sub_field( 'rid_term', false ),
+		);
+	}
 	$result['deleted']     = (bool) delete_field( $field, $post_id );
 	$result['after_empty'] = get_field( $field, $post_id );
 	return $result;
