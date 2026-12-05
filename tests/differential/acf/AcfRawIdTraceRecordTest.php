@@ -22,6 +22,7 @@ final class AcfRawIdTraceRecordTest extends TestCase {
 		$store->clear( $dataset );
 		$store->write( $dataset );
 		acf_add_local_field_group( RawIdTypesScenario::group() );
+		acf_add_local_field_group( RawIdTypesScenario::shared_name_group() );
 		$ids = array();
 		foreach ( $dataset->records() as $record ) {
 			$ids[] = $record['id'];
