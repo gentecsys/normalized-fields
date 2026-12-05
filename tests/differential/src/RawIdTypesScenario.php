@@ -86,6 +86,14 @@ final class RawIdTypesScenario implements ScenarioInterface {
 								'return_format' => 'id',
 								'multiple'      => 0,
 							),
+							array(
+								'key'        => 'field_nfbench_rid_series_term',
+								'label'      => 'rid_term',
+								'name'       => 'rid_term',
+								'type'       => 'taxonomy',
+								'taxonomy'   => 'category',
+								'field_type' => 'select',
+							),
 						),
 					)
 				),
@@ -237,7 +245,7 @@ final class RawIdTypesScenario implements ScenarioInterface {
 		// Series rows added and updated by field and sub-field name on an object with no stored reference.
 		$rows = __NAMESPACE__ . '\\add_update_row_by_name_read_delete';
 		foreach ( array( 'post', 'term', 'user' ) as $host ) {
-			$steps[] = new Step( $rows, array( 'rid_series', $hosts[ $host ], $x['posts'] ), "rid:rows:{$host}" );
+			$steps[] = new Step( $rows, array( 'rid_series', $hosts[ $host ], $x['posts'], $x['terms'] ), "rid:rows:{$host}" );
 		}
 		return $steps;
 	}
