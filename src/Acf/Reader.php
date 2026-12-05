@@ -481,7 +481,7 @@ final class Reader {
 				}
 				$type = $this->typeOf( $sub['key'] );
 				if ( DataTable::None !== $sub['table'] && null !== $value && array() !== $value ) {
-					$value = TypeMap::toRaw( $value, $type, $sub['table'] );
+					$value = TypeMap::toRaw( $value, $type, $sub['table'], $this->isSingleTaxonomy( $type, $sub['key'] ) );
 				}
 				$raw[ $sub['key'] ] = $value;
 			}
@@ -692,12 +692,21 @@ final class Reader {
 			}
 			return null;
 		}
-		$single = false;
-		if ( 'taxonomy' === $acf_type ) {
-			$field  = $this->lookup( $owned['key'] );
-			$single = false !== $field && in_array( $field['field_type'] ?? '', array( 'select', 'radio' ), true );
+		return TypeMap::toRaw( $stored, $acf_type, $owned['table'], $this->isSingleTaxonomy( $acf_type, $owned['key'] ) );
+	}
+
+	/**
+	 * Whether a field is a taxonomy field shown as select or radio (one term, scalar raw value).
+	 *
+	 * @param string $acf_type ACF field type.
+	 * @param string $key      Field key.
+	 */
+	private function isSingleTaxonomy( string $acf_type, string $key ): bool {
+		if ( 'taxonomy' !== $acf_type ) {
+			return false;
 		}
-		return TypeMap::toRaw( $stored, $acf_type, $owned['table'], $single );
+		$field = $this->lookup( $key );
+		return false !== $field && in_array( $field['field_type'] ?? '', array( 'select', 'radio' ), true );
 	}
 
 	/**
@@ -718,7 +727,7 @@ final class Reader {
 		} catch ( \InvalidArgumentException ) {
 			return null;
 		}
-		$raw = self::compositeRaw( is_array( $stored ) ? $stored : array(), $parts );
+		$raw = $this->compositeRaw( is_array( $stored ) ? $stored : array(), $parts );
 		return array() === $raw ? null : $raw;
 	}
 
@@ -729,7 +738,7 @@ final class Reader {
 	 * @param array<int,array{key:string,name:string,table:DataTable,multi:bool,field:array<string,mixed>|null}> $parts  Child definitions.
 	 * @return array<string,mixed> Empty when every child is unset.
 	 */
-	private static function compositeRaw( array $stored, array $parts ): array {
+	private function compositeRaw( array $stored, array $parts ): array {
 		$raw   = array();
 		$found = false;
 		foreach ( $parts as $part ) {
@@ -737,7 +746,7 @@ final class Reader {
 			$slot  = is_array( $part['field'] ) ? $part['key'] : $part['name'];
 			$inner = is_array( $part['field'] ) ? TypeMap::composite( $part['field'] ) : null;
 			if ( null !== $inner ) {
-				$value = self::compositeRaw( is_array( $value ) ? $value : array(), $inner );
+				$value = $this->compositeRaw( is_array( $value ) ? $value : array(), $inner );
 				if ( array() !== $value ) {
 					$found = true;
 				}
@@ -747,7 +756,7 @@ final class Reader {
 			if ( null !== $value && array() !== $value ) {
 				$found = true;
 				$type  = is_array( $part['field'] ) ? (string) ( $part['field']['type'] ?? '' ) : '';
-				$value = TypeMap::toRaw( $value, $type, $part['table'] );
+				$value = TypeMap::toRaw( $value, $type, $part['table'], is_array( $part['field'] ) && $this->isSingleTaxonomy( $type, $part['key'] ) );
 			} else {
 				$value = $part['multi'] ? array() : '';
 			}
