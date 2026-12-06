@@ -289,6 +289,8 @@ final class RawIdTypesScenario implements ScenarioInterface {
 				$steps[] = new Step( $s, array( $field, $post_id, $is_single ? (string) $ids[1] : array( (string) $ids[1], (string) $ids[2] ) ), "rid:{$host}:{$field}:form" );
 			}
 		}
+		// load_terms reads the terms back in stored order: write them reversed.
+		$steps[] = new Step( $w, array( 'rid_tax_load', $hosts['post'], array( $x['terms'][1], $x['terms'][0] ) ), 'rid:post:rid_tax_load:reversed' );
 		// A stored 'null' string in a single post object or user field: ACF reads it back as false.
 		foreach ( $hosts as $host => $post_id ) {
 			foreach ( array( 'rid_post_single', 'rid_user_single' ) as $field ) {
