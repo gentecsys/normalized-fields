@@ -96,9 +96,9 @@ final class QueryController {
 		?\Closure $read = null,
 		?\Closure $cursor = null
 	) {
-		$this->ids   = $ids ?? static fn( Builder $b ): array => $b->ids();
-		$this->count = $count ?? static fn( Builder $b ): int => $b->count();
-		$this->read  = $read ?? static fn( string $name, int $id ): mixed => get_field( $name, $id, false );
+		$this->ids    = $ids ?? static fn( Builder $b ): array => $b->ids();
+		$this->count  = $count ?? static fn( Builder $b ): int => $b->count();
+		$this->read   = $read ?? static fn( string $name, int $id ): mixed => get_field( $name, $id, false );
 		$this->cursor = $cursor ?? static function ( Builder $b, int $id ): ?array {
 			$raw    = $b->cursor( $id );
 			$values = null === $raw ? null : json_decode( rawurldecode( $raw ), true );
@@ -217,10 +217,10 @@ final class QueryController {
 		}
 		$builder->limit( $per_page + 1 );
 		try {
-			$ids    = ( $this->ids )( $builder );
-			$more   = count( $ids ) > $per_page;
-			$ids    = array_slice( $ids, 0, $per_page );
-			$next   = null;
+			$ids  = ( $this->ids )( $builder );
+			$more = count( $ids ) > $per_page;
+			$ids  = array_slice( $ids, 0, $per_page );
+			$next = null;
 			if ( $more && array() !== $ids ) {
 				$last = ( $this->cursor )( $builder, (int) end( $ids ) );
 				$next = null === $last ? null : $this->sealCursor( $last, $this->queryHash( $request ) );
@@ -282,7 +282,13 @@ final class QueryController {
 		}
 		if ( null !== $next ) {
 			$url = add_query_arg(
-				array_merge( array_diff_key( $request->get_query_params(), array( 'after' => 1, 'page' => 1 ) ), array( 'after' => $next ) ),
+				array_merge( array_diff_key(
+					$request->get_query_params(),
+					array(
+						'after' => 1,
+						'page'  => 1,
+					)
+				), array( 'after' => $next ) ),
 				rest_url( '/nf/v1/query/' . $post_type )
 			);
 			$response->header( 'Link', '<' . esc_url_raw( $url ) . '>; rel="next"' );
@@ -667,7 +673,12 @@ final class QueryController {
 	 * @return string
 	 */
 	private function sealCursor( array $values, string $hash ): string {
-		$payload = rtrim( strtr( base64_encode( (string) wp_json_encode( array( 'v' => 1, 's' => $values, 'h' => $hash ) ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$body    = array(
+			'v' => 1,
+			's' => $values,
+			'h' => $hash,
+		);
+		$payload = rtrim( strtr( base64_encode( (string) wp_json_encode( $body ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
 		$mac     = rtrim( strtr( base64_encode( hash_hmac( 'sha256', $payload, wp_salt( 'auth' ), true ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
 		return $payload . '.' . $mac;
 	}
