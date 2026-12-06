@@ -143,7 +143,8 @@ final class ObjectFieldsController {
 				$values[ $name ] = $this->project( $exposed[ $name ], ( $this->read )( (string) $exposed[ $name ]['key'], $object['acf_id'] ), $sub_names );
 			}
 		}
-		return $this->headers->respond( $this->body( $object, $values ), $this->surrogate( $object ) );
+		$protected = 'post' === $object['type'] && ! empty( $object['post']->post_password );
+		return $this->headers->respond( $this->body( $object, $values ), $this->surrogate( $object ), $protected );
 	}
 
 	/**
@@ -171,9 +172,8 @@ final class ObjectFieldsController {
 		}
 		$errors = array();
 		foreach ( $in as $name => $value ) {
-			$message = $this->validate( $exposed[ (string) $name ], $value );
-			if ( null !== $message ) {
-				$errors[ (string) $name ] = $message;
+			if ( ! $this->validateTree( $exposed[ (string) $name ], $value, (string) $name, $errors ) ) {
+				return $this->notExposed();
 			}
 		}
 		if ( array() !== $errors ) {
@@ -192,6 +192,7 @@ final class ObjectFieldsController {
 		$values = array();
 		foreach ( $in as $name => $value ) {
 			$field = $exposed[ (string) $name ];
+			// The writer returns false for an unchanged value, so its result is not an error.
 			( $this->write )( (string) $field['key'], $value, $object['acf_id'] );
 			$values[ (string) $name ] = $this->project( $field, ( $this->read )( (string) $field['key'], $object['acf_id'] ), array() );
 		}
@@ -211,6 +212,44 @@ final class ObjectFieldsController {
 			'type'   => $object['type'],
 			'fields' => (object) $values,
 		);
+	}
+
+	/**
+	 * Validate a value and, for Series and groups, every sub-value (errors keyed by path such as `rows.0.s1`).
+	 *
+	 * @param array<string,mixed>  $field  Field definition.
+	 * @param mixed                $value  Submitted value.
+	 * @param string               $path   Error key.
+	 * @param array<string,string> $errors Collected errors.
+	 * @return bool False when the value names a sub-field that is not exposed.
+	 */
+	private function validateTree( array $field, mixed $value, string $path, array &$errors ): bool {
+		$message = $this->validate( $field, $value );
+		if ( null !== $message ) {
+			$errors[ $path ] = $message;
+		}
+		if ( ! is_array( $field['sub_fields'] ?? null ) || ! is_array( $value ) ) {
+			return true;
+		}
+		$rows = 'repeater' === ( $field['type'] ?? '' ) ? $value : array( $value );
+		foreach ( $rows as $i => $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$base = 'repeater' === ( $field['type'] ?? '' ) ? $path . '.' . $i : $path;
+			foreach ( $row as $name => $sub_value ) {
+				$sub = $this->subField( $field, (string) $name );
+				if ( null === $sub || ! $this->validateTree( $sub, $sub_value, $base . '.' . $name, $errors ) ) {
+					return false;
+				}
+			}
+			foreach ( $field['sub_fields'] as $sub ) {
+				if ( is_array( $sub ) && ! empty( $sub['required'] ) && $this->exposure->isExposed( $sub ) && ! array_key_exists( (string) $sub['name'], $row ) ) {
+					$errors[ $base . '.' . $sub['name'] ] = $this->validate( $sub, null ) ?? __( 'Value is required', 'normalized-fields' );
+				}
+			}
+		}
+		return true;
 	}
 
 	/**

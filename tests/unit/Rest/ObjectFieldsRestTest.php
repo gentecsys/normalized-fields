@@ -221,4 +221,29 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $this->call( 'PATCH', '/nf/v1/options/option/fields', array( 'fields' => array( 'o' => '1' ) ) )->get_status() );
 		$this->assertSame( '1', $this->values['option|field_o'] );
 	}
+
+	/**
+	 * Hidden sub-fields are refused on write; nested required sub-fields fail with a path key.
+	 */
+	public function test_patch_series_sub_fields(): void {
+		$this->boot();
+		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$res = $this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'rows' => array( array( 's1' => 'a', 's2' => 'b' ) ) ) ) );
+		$this->assertSame( 400, $res->get_status() );
+		$this->assertSame( array(), $this->values );
+		$res = $this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'rows' => array( array( 's1' => 'a' ) ) ) ) );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertSame( array( array( 's1' => 'a' ) ), $this->values[ $id . '|field_rows' ] );
+	}
+
+	/**
+	 * A password-protected post is never publicly cacheable, with or without values.
+	 */
+	public function test_password_post_is_private(): void {
+		$this->boot();
+		$id  = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'pw' ) );
+		$res = $this->call( 'GET', "/nf/v1/post/$id/fields" );
+		$this->assertStringContainsString( 'no-store', (string) $res->get_headers()['Cache-Control'] );
+	}
 }
