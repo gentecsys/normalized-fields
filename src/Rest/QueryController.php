@@ -88,6 +88,7 @@ final class QueryController {
 	 * @param \Closure|null $count    Count runner override (tests).
 	 * @param \Closure|null $read     Value reader override (tests).
 	 * @param \Closure|null $cursor   Cursor values override (tests).
+	 * @param \Closure|null $facets   Facet runner override (tests).
 	 */
 	public function __construct(
 		private readonly LocalRegistry $registry,
@@ -96,8 +97,10 @@ final class QueryController {
 		?\Closure $ids = null,
 		?\Closure $count = null,
 		?\Closure $read = null,
-		?\Closure $cursor = null
+		?\Closure $cursor = null,
+		?\Closure $facets = null
 	) {
+		$this->facets = $facets ?? static fn( Builder $b, array $names ): array => $b->facets( $names );
 		$this->ids    = $ids ?? static fn( Builder $b ): array => $b->ids();
 		$this->count  = $count ?? static fn( Builder $b ): int => $b->count();
 		$this->read   = $read ?? static fn( string $name, int $id ): mixed => get_field( $name, $id, false );
@@ -107,6 +110,13 @@ final class QueryController {
 			return is_array( $values ) ? $values : null;
 		};
 	}
+
+	/**
+	 * Facet runner.
+	 *
+	 * @var \Closure
+	 */
+	private \Closure $facets;
 
 	/**
 	 * Register the route.
@@ -124,6 +134,116 @@ final class QueryController {
 				'allow_batch'         => array( 'v1' => true ),
 			)
 		);
+		register_rest_route(
+			ObjectFieldsController::NAMESPACE,
+			'/facets/(?P<post_type>[a-z0-9_\-]+)',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'facets' ),
+				'permission_callback' => array( $this, 'canQuery' ),
+				'allow_batch'         => array( 'v1' => true ),
+			)
+		);
+	}
+
+	/**
+	 * GET /facets handler: the same filters as /query, counts per value for the requested fields.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function facets( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$post_type = (string) $request['post_type'];
+		$anon      = ! is_user_logged_in();
+		$fields    = $this->fieldsFor( $post_type );
+
+		$param = $request->get_param( 'facets' );
+		$names = is_string( $param ) ? array_values( array_filter( array_map( 'trim', explode( ',', $param ) ), 'strlen' ) ) : array();
+		if ( array() === $names ) {
+			return $this->invalid( 'facets must name at least one field.' );
+		}
+		$max = max( 1, (int) apply_filters( 'nf/rest/max_facets', 5 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( count( $names ) > $max ) {
+			return $this->limit( 'facets', $max );
+		}
+		$names = array_values( array_unique( $names ) );
+		foreach ( $names as $name ) {
+			if ( ! $this->usable( $name, $fields, $anon ) ) {
+				return $this->notExposed();
+			}
+		}
+		$count_mode = (string) ( $request->get_param( 'count' ) ?? '' );
+		if ( '' !== $count_mode && ! in_array( $count_mode, Builder::COUNT_MODES, true ) ) {
+			return $this->invalid( 'count must be exact, capped or none.' );
+		}
+		if ( '' === $count_mode ) {
+			$count_mode = $anon ? 'capped' : 'exact';
+		}
+		if ( $anon && 'exact' === $count_mode ) {
+			$count_mode = 'capped';
+		}
+
+		$builder = $this->build( $request, $post_type, $fields, $anon );
+		if ( $builder instanceof \WP_Error ) {
+			return $builder;
+		}
+		try {
+			$groups = ( $this->facets )( $builder, $names );
+			$total  = null;
+			$capped = false;
+			if ( 'none' !== $count_mode ) {
+				$total = ( $this->count )( $builder );
+				if ( 'capped' === $count_mode && $total >= self::COUNT_CAP ) {
+					$total  = self::COUNT_CAP;
+					$capped = true;
+				}
+			}
+		} catch ( \NF\Query\UnsupportedQueryException | \InvalidArgumentException | \LogicException ) {
+			return $this->invalid( 'The facets could not be computed for these fields.' );
+		}
+
+		$out = array();
+		foreach ( $names as $name ) {
+			$labels = $this->choiceLabels( $fields[ $name ] );
+			$rows   = array();
+			foreach ( $groups[ $name ] ?? array() as $row ) {
+				$value  = (string) $row['value'];
+				$rows[] = array(
+					'value' => $value,
+					'label' => $labels[ $value ] ?? $value,
+					'count' => (int) $row['count'],
+				);
+			}
+			$out[ $name ] = $rows;
+		}
+		$response = $this->headers->respond(
+			array(
+				'facets'       => $out,
+				'total'        => $total,
+				'total_capped' => $capped,
+			),
+			array( 'nf-query', 'nf-query-' . $post_type )
+		);
+		if ( $capped ) {
+			$response->header( 'X-NF-Total-Capped', '1' );
+		}
+		return $response;
+	}
+
+	/**
+	 * Choice labels of a field by value.
+	 *
+	 * @param array<string,mixed> $field Field definition.
+	 * @return array<string,string>
+	 */
+	private function choiceLabels( array $field ): array {
+		$out = array();
+		foreach ( is_array( $field['choices'] ?? null ) ? $field['choices'] : array() as $value => $label ) {
+			if ( is_scalar( $label ) ) {
+				$out[ (string) $value ] = wp_strip_all_tags( (string) $label );
+			}
+		}
+		return $out;
 	}
 
 	/**

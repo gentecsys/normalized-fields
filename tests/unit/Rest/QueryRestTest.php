@@ -49,6 +49,13 @@ class QueryRestTest extends WP_UnitTestCase {
 	private mixed $related = array();
 
 	/**
+	 * Facet groups the stub returns.
+	 *
+	 * @var array<string,array<int,array{value:string,count:int}>>
+	 */
+	private array $groups = array();
+
+	/**
 	 * Reset state.
 	 */
 	public function tear_down(): void {
@@ -70,6 +77,8 @@ class QueryRestTest extends WP_UnitTestCase {
 				'fields'   => array(
 					array( 'key' => 'field_pub', 'name' => 'pub', 'type' => 'text', 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => 1 ) ),
 					array( 'key' => 'field_vis', 'name' => 'vis', 'type' => 'text', 'show_in_rest' => 1 ),
+					array( 'key' => 'field_cat', 'name' => 'cat', 'type' => 'select', 'choices' => array( 'music' => 'Music', 'art' => 'Art' ), 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => 1 ) ),
+					array( 'key' => 'field_cat2', 'name' => 'cat2', 'type' => 'select', 'show_in_rest' => 1 ),
 					array( 'key' => 'field_hid', 'name' => 'hid', 'type' => 'text' ),
 					array( 'key' => 'field_rel', 'name' => 'rel', 'type' => 'relationship', 'show_in_rest' => 1 ),
 					array(
@@ -105,7 +114,10 @@ class QueryRestTest extends WP_UnitTestCase {
 		( new \NF\Rest\Server(
 			new CollectionsController( $r, $exposure ),
 			new ObjectFieldsController( $r, $exposure, new Headers() ),
-			new QueryController( $r, $exposure, new Headers(), $ids, $count, $read, fn( Builder $b, int $id ): array => array( 'k', $id ) )
+			new QueryController( $r, $exposure, new Headers(), $ids, $count, $read, fn( Builder $b, int $id ): array => array( 'k', $id ), function ( Builder $b, array $names ): array {
+				$this->seen = $b;
+				return $this->groups;
+			} )
 		) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		rest_get_server();
@@ -394,5 +406,49 @@ class QueryRestTest extends WP_UnitTestCase {
 			$this->assertSame( 'nf_rest_field_not_exposed', $this->get( '/nf/v1/query/page', array( 'row' => $row ) )->get_data()['code'] );
 		}
 		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'row' => array( 'ser' => array( 'a' => array( 'like' => 'x%' ) ) ) ) )->get_data()['code'] );
+	}
+
+	/**
+	 * Facets: labels, counts, filters reach the builder, total capped for anonymous.
+	 */
+	public function test_facets_response(): void {
+		$this->boot();
+		$this->groups = array( 'cat' => array( array( 'value' => 'music', 'count' => 3 ), array( 'value' => 'jazz', 'count' => 1 ) ) );
+		$this->total  = 5000;
+		$res          = $this->get( '/nf/v1/facets/page', array( 'facets' => 'cat', 'where' => array( 'pub' => 'x' ) ) );
+		$this->assertSame( 200, $res->get_status() );
+		$data = $res->get_data();
+		$this->assertSame( array( array( 'value' => 'music', 'label' => 'Music', 'count' => 3 ), array( 'value' => 'jazz', 'label' => 'jazz', 'count' => 1 ) ), $data['facets']['cat'] );
+		$this->assertSame( 1001, $data['total'] );
+		$this->assertTrue( $data['total_capped'] );
+		$this->assertNotNull( $this->seen );
+		$this->assertStringContainsString( 'public', (string) $res->get_headers()['Cache-Control'] );
+	}
+
+	/**
+	 * Facet oracle: hidden, show-only and unknown fields give the same error for anonymous requests.
+	 */
+	public function test_facets_hidden_field_oracle(): void {
+		$this->boot();
+		foreach ( array( 'hid', 'cat2', 'nope' ) as $name ) {
+			$res = $this->get( '/nf/v1/facets/page', array( 'facets' => $name ) );
+			$this->assertSame( 400, $res->get_status() );
+			$this->assertSame( 'nf_rest_field_not_exposed', $res->get_data()['code'] );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( 200, $this->get( '/nf/v1/facets/page', array( 'facets' => 'cat2' ) )->get_status() );
+		$res = $this->get( '/nf/v1/facets/page', array( 'facets' => 'hid' ) );
+		$this->assertSame( 'nf_rest_field_not_exposed', $res->get_data()['code'] );
+	}
+
+	/**
+	 * Facet parameter validation and the per-request limit.
+	 */
+	public function test_facets_limits(): void {
+		$this->boot();
+		$this->assertSame( 400, $this->get( '/nf/v1/facets/page' )->get_status() );
+		$res = $this->get( '/nf/v1/facets/page', array( 'facets' => 'cat,cat,pub,vis,cat2,hid' ) );
+		$this->assertSame( 'nf_rest_limit_exceeded', $res->get_data()['code'] );
+		$this->assertSame( 404, $this->get( '/nf/v1/facets/nope', array( 'facets' => 'cat' ) )->get_status() );
 	}
 }
