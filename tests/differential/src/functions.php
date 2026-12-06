@@ -108,6 +108,41 @@ function add_update_row_by_name_read_delete( string $field, mixed $post_id, arra
 }
 
 /**
+ * Write a Group (sub-fields rid_gpost and rid_gterm) by key, read formatted, raw and per child, then delete.
+ *
+ * @param string $field   Group field name.
+ * @param mixed  $post_id Object ID or `term_N` / `user_N` string.
+ * @param mixed  $post    Value for the rid_gpost child.
+ * @param mixed  $term    Value for the rid_gterm child.
+ * @return array<string,mixed>
+ */
+function group_write_read_delete( string $field, mixed $post_id, mixed $post, mixed $term ): array {
+	delete_field( \NF\Bench\AcfMeta::key( $field ), $post_id );
+	$result              = array();
+	$result['updated']   = (bool) update_field(
+		\NF\Bench\AcfMeta::key( $field ),
+		array(
+			'rid_gpost' => $post,
+			'rid_gterm' => $term,
+		),
+		$post_id
+	);
+	$result['formatted'] = get_field( $field, $post_id );
+	$result['raw']       = get_field( $field, $post_id, false );
+	$result['child_raw'] = array();
+	while ( have_rows( $field, $post_id ) ) {
+		the_row();
+		$result['child_raw'] = array(
+			'post' => get_sub_field( 'rid_gpost', false ),
+			'term' => get_sub_field( 'rid_gterm', false ),
+		);
+	}
+	$result['deleted']     = (bool) delete_field( \NF\Bench\AcfMeta::key( $field ), $post_id );
+	$result['after_empty'] = get_field( $field, $post_id );
+	return $result;
+}
+
+/**
  * Save a value the way the edit form does (acf_update_values() with string values keyed by field key), then read it back.
  *
  * @param string $field   Field name.
