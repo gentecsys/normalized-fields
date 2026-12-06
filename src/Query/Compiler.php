@@ -55,6 +55,7 @@ final class Compiler {
 		'published' => 'by_published',
 		'modified'  => 'by_modified',
 		'author_id' => 'by_author',
+		'title'     => 'by_title',
 	);
 
 	/**
@@ -224,7 +225,7 @@ final class Compiler {
 			}
 		}
 		if ( '' === $hint && $spec->limit > 0 && 1 === count( $orders ) ) {
-			[ $sortCol ] = $this->resolve( $orders[0][0], $byName );
+			$sortCol     = 'title' === $orders[0][0] && ! isset( $byName['title'] ) ? 'title' : $this->resolve( $orders[0][0], $byName )[0];
 			$index       = self::CORE_INDEX[ $sortCol ] ?? ( 1 === preg_match( '/^[intsn]\d$/', $sortCol ) ? $sortCol : null );
 			if ( null !== $index && $share > self::DRIVER_SHARE ) {
 				$hint   = $d->indexHint( $from, $index );
@@ -282,7 +283,12 @@ final class Compiler {
 		$last   = 'ASC';
 		$names  = array();
 		foreach ( $orders as [ $field, $dir ] ) {
-			[ $column, $kind ] = $this->resolve( $field, $byName );
+			if ( 'title' === $field && ! isset( $byName['title'] ) ) {
+				// Post title mirrored on the pivot (schema 9); callers check the schema version first.
+				[ $column, $kind ] = array( 'title', 'str' );
+			} else {
+				[ $column, $kind ] = $this->resolve( $field, $byName );
+			}
 			$dir               = 'DESC' === strtoupper( $dir ) ? 'DESC' : 'ASC';
 			$last              = $dir;
 			$names[]           = $field;

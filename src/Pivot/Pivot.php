@@ -48,7 +48,7 @@ final class Pivot {
 	/**
 	 * Core columns copied from the object.
 	 */
-	public const CORE = array( 'status', 'author_id', 'parent_id', 'published', 'modified', 'menu_order' );
+	public const CORE = array( 'status', 'author_id', 'parent_id', 'published', 'modified', 'menu_order', 'title' );
 
 	/**
 	 * Row pivot.
@@ -284,7 +284,7 @@ final class Pivot {
 	 *
 	 * @param int                 $pivotId  Pivot set id.
 	 * @param int                 $objectId Object id.
-	 * @param array<string,mixed> $core     status (int), author_id, parent_id, published, modified (Y-m-d H:i:s or null), menu_order.
+	 * @param array<string,mixed> $core     status (int), author_id, parent_id, published, modified (Y-m-d H:i:s or null), menu_order, title (first 191 characters, or null).
 	 * @return void
 	 */
 	public function sync( int $pivotId, int $objectId, array $core ): void {
@@ -300,7 +300,7 @@ final class Pivot {
 				$values = array( $pivotId, $objectId );
 				$nulls  = array();
 				foreach ( self::CORE as $c ) {
-					$val = $core[ $c ] ?? ( in_array( $c, array( 'published', 'modified' ), true ) ? null : 0 );
+					$val = $core[ $c ] ?? ( in_array( $c, array( 'published', 'modified', 'title' ), true ) ? null : 0 );
 					if ( null === $val ) {
 						$nulls[] = $c;
 						continue;
@@ -536,7 +536,7 @@ final class Pivot {
 		global $wpdb;
 		$out = array();
 		if ( ObjectType::Post === $type ) {
-			$sql  = $wpdb->prepare( "SELECT ID, post_status, post_author, post_parent, post_date, post_modified, menu_order FROM {$wpdb->posts} WHERE post_type = %s AND ID > %d ORDER BY ID LIMIT %d", $subtype, $after, $limit );
+			$sql  = $wpdb->prepare( "SELECT ID, post_status, post_author, post_parent, post_date, post_modified, menu_order, post_title FROM {$wpdb->posts} WHERE post_type = %s AND ID > %d ORDER BY ID LIMIT %d", $subtype, $after, $limit );
 			$rows = $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared
 			foreach ( (array) $rows as $r ) {
 				$status                = Status::fromName( (string) $r['post_status'] );
@@ -547,6 +547,7 @@ final class Pivot {
 					'published'  => $this->date( (string) $r['post_date'] ),
 					'modified'   => $this->date( (string) $r['post_modified'] ),
 					'menu_order' => (int) $r['menu_order'],
+					'title'      => mb_substr( (string) $r['post_title'], 0, 191 ),
 				);
 			}
 		}

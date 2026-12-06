@@ -285,4 +285,20 @@ final class CompilerTest extends TestCase {
 			}
 		}
 	}
+
+	/**
+	 * Sorting by title uses the pivot title column and its index, with a cursor of kind str.
+	 */
+	public function test_title_sort(): void {
+		$c    = $this->compiler();
+		$spec = new QuerySpec( ObjectType::Post, 'event', array(), array(), array( array( 'title', 'ASC' ) ), 10 );
+		$kind = $c->cursorKinds( $spec, self::SLOTS );
+		$this->assertSame( array( 'title' => 'str', 'object_id' => 'int' ), $kind );
+		$q = $c->compile( $spec, 7, self::SLOTS );
+		$this->assertStringContainsString( 'title', $q->sql );
+		$this->assertStringContainsString( 'by_title', $q->sql );
+		$after = new QuerySpec( ObjectType::Post, 'event', array(), array(), array( array( 'title', 'ASC' ) ), 10, 0, array(), array(), array( 'Beta', 5 ) );
+		$q     = $c->compile( $after, 7, self::SLOTS );
+		$this->assertContains( 'Beta', $q->params );
+	}
 }
