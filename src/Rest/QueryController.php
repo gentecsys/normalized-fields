@@ -14,7 +14,7 @@ use NF\Query\Builder;
 
 /**
  * Parses the public query grammar into an `nf_query()` builder and returns items with the exposed projection.
- * Cursors, `row`, `embed` and `/facets` arrive in later slices and are refused with a clear error until then.
+ * `like`, `title` sort and `/facets` arrive in later slices and are refused with a clear error until then.
  */
 final class QueryController {
 
@@ -152,8 +152,9 @@ final class QueryController {
 		$anon      = ! is_user_logged_in();
 		$fields    = $this->fieldsFor( $post_type );
 
-		if ( null !== $request->get_param( 'embed' ) ) {
-			return $this->invalid( 'The embed parameter is not supported yet.' );
+		$embed = $this->embeds( $request->get_param( 'embed' ), $fields );
+		if ( $embed instanceof \WP_Error ) {
+			return $embed;
 		}
 		$after = $request->get_param( 'after' );
 		if ( null !== $after && ( ! is_string( $after ) || '' === $after || null !== $request->get_param( 'page' ) ) ) {
@@ -260,6 +261,13 @@ final class QueryController {
 			);
 			foreach ( $projection as $name ) {
 				$item[ $name ] = ( $this->read )( $name, (int) $post->ID );
+			}
+			if ( array() !== $embed ) {
+				$embedded = array();
+				foreach ( $embed as $name ) {
+					$embedded[ $name ] = $this->embedded( ( $this->read )( $name, (int) $post->ID ) );
+				}
+				$item['_embedded'] = $embedded;
 			}
 			$items[] = $item;
 		}
@@ -504,6 +512,74 @@ final class QueryController {
 			} else {
 				return $this->notExposed();
 			}
+		}
+		return $out;
+	}
+
+	/**
+	 * `embed=a,b`: exposed post relation fields, one level (no dots).
+	 *
+	 * @param mixed                             $param  Raw parameter.
+	 * @param array<string,array<string,mixed>> $fields Exposed fields.
+	 * @return string[]|\WP_Error
+	 */
+	private function embeds( mixed $param, array $fields ): array|\WP_Error {
+		if ( null === $param ) {
+			return array();
+		}
+		if ( ! is_string( $param ) ) {
+			return $this->invalid( 'embed needs comma separated field names.' );
+		}
+		$out = array();
+		foreach ( array_filter( array_map( 'trim', explode( ',', $param ) ) ) as $name ) {
+			if ( str_contains( $name, '.' ) ) {
+				return $this->limit( 'embed depth', 1 );
+			}
+			if ( ! isset( $fields[ $name ] ) ) {
+				return $this->notExposed();
+			}
+			if ( ! in_array( (string) ( $fields[ $name ]['type'] ?? '' ), array( 'post_object', 'relationship', 'page_link' ), true ) ) {
+				return $this->invalid( sprintf( 'Field "%s" cannot be embedded.', $name ) );
+			}
+			$out[ $name ] = $name;
+		}
+		$max = max( 1, (int) apply_filters( 'nf/rest/embed_fields', 5 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( count( $out ) > $max ) {
+			return $this->limit( 'embed', $max );
+		}
+		return array_values( $out );
+	}
+
+	/**
+	 * Related posts of a raw relation value as id, title, link. Unreadable, unpublished and protected posts are skipped.
+	 *
+	 * @param mixed $value Raw field value (ID, post, or a list of them).
+	 * @return array<int,array{id:int,title:string,link:string}>
+	 */
+	private function embedded( mixed $value ): array {
+		$max = max( 1, (int) apply_filters( 'nf/rest/embed_items', 20 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$ids = array();
+		foreach ( is_array( $value ) ? $value : array( $value ) as $entry ) {
+			$id = $entry instanceof \WP_Post ? (int) $entry->ID : ( is_scalar( $entry ) ? absint( $entry ) : 0 );
+			if ( $id > 0 ) {
+				$ids[] = $id;
+			}
+		}
+		$out = array();
+		foreach ( array_slice( array_unique( $ids ), 0, $max ) as $id ) {
+			$post = get_post( $id );
+			if ( ! $post instanceof \WP_Post ) {
+				continue;
+			}
+			$readable = 'publish' === $post->post_status || current_user_can( 'read_post', $post->ID );
+			if ( ! $readable || ( '' !== $post->post_password && ! current_user_can( 'edit_post', $post->ID ) ) ) {
+				continue;
+			}
+			$out[] = array(
+				'id'    => (int) $post->ID,
+				'title' => get_the_title( $post ),
+				'link'  => (string) get_permalink( $post ),
+			);
 		}
 		return $out;
 	}
