@@ -158,7 +158,7 @@ final class QueryController {
 		$fields    = $this->fieldsFor( $post_type );
 
 		$param = $request->get_param( 'facets' );
-		$names = is_string( $param ) ? array_values( array_filter( array_map( 'trim', explode( ',', $param ) ), 'strlen' ) ) : array();
+		$names = is_string( $param ) ? array_values( array_filter( array_map( 'trim', explode( ',', $param ) ), static fn( string $n ): bool => '' !== $n ) ) : array();
 		if ( array() === $names ) {
 			return $this->invalid( 'facets must name at least one field.' );
 		}
