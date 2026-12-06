@@ -334,9 +334,9 @@ class QueryRestTest extends WP_UnitTestCase {
 	 */
 	public function test_embed(): void {
 		$this->boot();
-		$pub            = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Venue' ) );
-		$draft          = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'draft' ) );
-		$locked         = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'x' ) );
+		$pub           = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Venue' ) );
+		$draft         = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'draft' ) );
+		$locked        = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'x' ) );
 		$this->ids     = array( $pub );
 		$this->related = array( $pub, $draft, $locked, 999999 );
 
