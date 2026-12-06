@@ -302,6 +302,21 @@ class QueryRestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * `orderby=title` sorts on the pivot title column once the schema is current, and is refused before that.
+	 */
+	public function test_title_sort(): void {
+		$this->boot();
+		$res = $this->get( '/nf/v1/query/page', array( 'orderby' => 'title', 'order' => 'desc' ) );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertSame( array( array( 'title', 'DESC' ) ), $this->seen->toSpec()->orders );
+
+		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		$old = $this->get( '/nf/v1/query/page', array( 'orderby' => 'title' ) );
+		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
+		$this->assertSame( 400, $old->get_status() );
+	}
+
+	/**
 	 * A full page issues a signed cursor and a Link header; the cursor works only for the same query.
 	 */
 	public function test_cursor_round_trip_and_tamper(): void {

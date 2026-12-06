@@ -200,9 +200,11 @@ final class Schema {
   published DATETIME NULL,
   modified DATETIME NULL,
   menu_order INT NOT NULL DEFAULT 0,
+  title VARCHAR(191) NULL,
 {$cols}  PRIMARY KEY  (pivot_id, object_id),
   KEY by_published (pivot_id, status, published),
   KEY by_modified (pivot_id, status, modified),
+  KEY by_title (pivot_id, status, title),
   KEY by_author (pivot_id, author_id){$keys}
 ) {$charset};";
 	}

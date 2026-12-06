@@ -10,11 +10,12 @@ declare(strict_types=1);
 namespace NF\Rest;
 
 use NF\Acf\LocalRegistry;
+use NF\Install\Upgrader;
 use NF\Query\Builder;
 
 /**
  * Parses the public query grammar into an `nf_query()` builder and returns items with the exposed projection.
- * `title` sort and `/facets` arrive in later slices and are refused with a clear error until then.
+ * `/facets` arrives in a later slice and is refused with a clear error until then.
  */
 final class QueryController {
 
@@ -25,6 +26,7 @@ final class QueryController {
 		'date'       => 'date',
 		'modified'   => 'modified',
 		'menu_order' => 'menu_order',
+		'title'      => 'title',
 		'id'         => 'ID',
 	);
 
@@ -526,10 +528,12 @@ final class QueryController {
 			if ( ! in_array( $dir, array( 'asc', 'desc' ), true ) ) {
 				return $this->invalid( 'order must be asc or desc.' );
 			}
+			if ( 'title' === $name && ! Upgrader::isCurrent() ) {
+				// The pivot title column exists from schema 9; reads must not touch a column the schema may lack.
+				return $this->invalid( 'Sorting by title needs the NF database update.' );
+			}
 			if ( isset( self::CORE_SORT[ $name ] ) ) {
 				$out[] = array( self::CORE_SORT[ $name ], strtoupper( $dir ) );
-			} elseif ( 'title' === $name ) {
-				return $this->invalid( 'Sorting by title is not supported yet.' );
 			} elseif ( $this->usable( $name, $fields, $anon ) ) {
 				$out[] = array( $name, strtoupper( $dir ) );
 			} else {

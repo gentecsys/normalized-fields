@@ -12,6 +12,7 @@ declare(strict_types=1);
 use NF\Backend\BackendInterface;
 use NF\Backend\DialectInterface;
 use NF\Backend\MysqlDialect;
+use NF\Install\Upgrader;
 use NF\Query\Compiler;
 use NF\Query\Condition;
 use NF\Query\QuerySpec;
@@ -283,6 +284,34 @@ final class CompilerTest extends TestCase {
 			} catch ( UnsupportedQueryException $e ) {
 				$this->assertNotSame( '', $e->getMessage() );
 			}
+		}
+	}
+
+	/**
+	 * Sorting by title uses the pivot title column and its index, with a cursor of kind str.
+	 */
+	public function test_title_sort(): void {
+		$before = get_option( Upgrader::OPTION );
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
+		$c    = $this->compiler();
+		$spec = new QuerySpec( ObjectType::Post, 'event', array(), array(), array( array( 'title', 'ASC' ) ), 10 );
+		$kind = $c->cursorKinds( $spec, self::SLOTS );
+		$this->assertSame( array( 'title', 'object_id' ), array_keys( $kind ) );
+		$this->assertSame( array( 'str', 'int' ), array_values( $kind ) );
+		$q = $c->compile( $spec, 7, self::SLOTS );
+		$this->assertStringContainsString( 'title', $q->sql );
+		$this->assertStringContainsString( 'by_title', $q->sql );
+		$after = new QuerySpec( ObjectType::Post, 'event', array(), array(), array( array( 'title', 'ASC' ) ), 10, 0, array(), array(), array( 'Beta', 5 ) );
+		$q     = $c->compile( $after, 7, self::SLOTS );
+		$this->assertContains( 'Beta', $q->params );
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION - 1 );
+		try {
+			$c->compile( $spec, 7, self::SLOTS );
+			$this->fail( 'Expected UnsupportedQueryException.' );
+		} catch ( UnsupportedQueryException $e ) {
+			$this->assertNotSame( '', $e->getMessage() );
+		} finally {
+			update_option( Upgrader::OPTION, $before );
 		}
 	}
 }

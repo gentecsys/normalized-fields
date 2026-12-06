@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Query;
 
 use NF\Backend\BackendInterface;
+use NF\Install\Upgrader;
 use NF\Pivot\Dictionary;
 use NF\Storage\DataTable;
 use NF\Storage\FieldDef;
@@ -55,6 +56,7 @@ final class Compiler {
 		'published' => 'by_published',
 		'modified'  => 'by_modified',
 		'author_id' => 'by_author',
+		'title'     => 'by_title',
 	);
 
 	/**
@@ -224,8 +226,8 @@ final class Compiler {
 			}
 		}
 		if ( '' === $hint && $spec->limit > 0 && 1 === count( $orders ) ) {
-			[ $sortCol ] = $this->resolve( $orders[0][0], $byName );
-			$index       = self::CORE_INDEX[ $sortCol ] ?? ( 1 === preg_match( '/^[intsn]\d$/', $sortCol ) ? $sortCol : null );
+			$sortCol = 'title' === $orders[0][0] && ! isset( $byName['title'] ) ? 'title' : $this->resolve( $orders[0][0], $byName )[0];
+			$index   = self::CORE_INDEX[ $sortCol ] ?? ( 1 === preg_match( '/^[intsn]\d$/', $sortCol ) ? $sortCol : null );
 			if ( null !== $index && $share > self::DRIVER_SHARE ) {
 				$hint   = $d->indexHint( $from, $index );
 				$driver = $index . ' (sort: ' . $orders[0][0] . ')';
@@ -282,11 +284,19 @@ final class Compiler {
 		$last   = 'ASC';
 		$names  = array();
 		foreach ( $orders as [ $field, $dir ] ) {
-			[ $column, $kind ] = $this->resolve( $field, $byName );
-			$dir               = 'DESC' === strtoupper( $dir ) ? 'DESC' : 'ASC';
-			$last              = $dir;
-			$names[]           = $field;
-			$plan[]            = array( $column, $dir, $kind, $field );
+			if ( 'title' === $field && ! isset( $byName['title'] ) ) {
+				// Post title mirrored on the pivot (schema 9); callers check the schema version first.
+				if ( function_exists( 'get_option' ) && ! Upgrader::isCurrent() ) {
+					throw new UnsupportedQueryException( 'Sorting by title needs the NF database update.' );
+				}
+				[ $column, $kind ] = array( 'title', 'str' );
+			} else {
+				[ $column, $kind ] = $this->resolve( $field, $byName );
+			}
+			$dir     = 'DESC' === strtoupper( $dir ) ? 'DESC' : 'ASC';
+			$last    = $dir;
+			$names[] = $field;
+			$plan[]  = array( $column, $dir, $kind, $field );
 		}
 		if ( ! in_array( 'ID', $names, true ) ) {
 			$plan[] = array( 'object_id', $last, 'int', '' );
