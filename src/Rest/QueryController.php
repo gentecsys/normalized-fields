@@ -281,7 +281,7 @@ final class QueryController {
 			$response->header( 'X-NF-Total-Capped', '1' );
 		}
 		if ( null !== $next ) {
-			$params = array_diff_key(
+			$params          = array_diff_key(
 				$request->get_query_params(),
 				array(
 					'after' => 1,
