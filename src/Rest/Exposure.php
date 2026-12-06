@@ -54,8 +54,14 @@ final class Exposure {
 			'name'            => (string) ( $field['name'] ?? '' ),
 			'label'           => (string) ( $field['label'] ?? '' ),
 			'type'            => (string) ( $field['type'] ?? '' ),
-			'rest_filterable' => $this->isFilterable( $field ),
+			'required'        => ! empty( $field['required'] ),
+			'filterable'      => $this->isFilterable( $field ),
 		);
+		foreach ( array( 'return_format', 'choices' ) as $optional ) {
+			if ( isset( $field[ $optional ] ) ) {
+				$out[ $optional ] = $field[ $optional ];
+			}
+		}
 		if ( isset( $field['sub_fields'] ) && is_array( $field['sub_fields'] ) ) {
 			$subs = array();
 			foreach ( $field['sub_fields'] as $sub ) {
@@ -72,8 +78,8 @@ final class Exposure {
 	/**
 	 * The public description of a collection, or null when none of its fields is exposed (its existence stays hidden).
 	 *
-	 * @param array<string,mixed>             $collection Group definition (key, title).
-	 * @param array<int,array<string,mixed>>  $fields     Its top-level fields, with `sub_fields` filled in.
+	 * @param array<string,mixed>            $collection Group definition (key, title, location).
+	 * @param array<int,array<string,mixed>> $fields     Its top-level fields, with `sub_fields` filled in.
 	 * @return array<string,mixed>|null
 	 */
 	public function describeCollection( array $collection, array $fields ): ?array {
@@ -88,9 +94,10 @@ final class Exposure {
 			return null;
 		}
 		return array(
-			'key'    => (string) ( $collection['key'] ?? '' ),
-			'title'  => (string) ( $collection['title'] ?? '' ),
-			'fields' => $out,
+			'key'      => (string) ( $collection['key'] ?? '' ),
+			'title'    => (string) ( $collection['title'] ?? '' ),
+			'location' => is_array( $collection['location'] ?? null ) ? $collection['location'] : array(),
+			'fields'   => $out,
 		);
 	}
 }

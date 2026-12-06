@@ -57,10 +57,7 @@ final class CollectionsController {
 				'permission_callback' => '__return_true',
 				'allow_batch'         => array( 'v1' => true ),
 				'args'                => array(
-					'key' => array(
-						'type'              => 'string',
-						'sanitize_callback' => 'sanitize_key',
-					),
+					'key' => array( 'type' => 'string' ),
 				),
 			)
 		);
@@ -79,7 +76,7 @@ final class CollectionsController {
 				$out[] = $described;
 			}
 		}
-		return $this->respond( $out );
+		return $this->respond( array( 'collections' => $out ) );
 	}
 
 	/**
@@ -124,7 +121,7 @@ final class CollectionsController {
 			$ttl = max( 0, (int) apply_filters( 'nf/rest/cache_ttl', 300 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$response->header( 'Cache-Control', sprintf( 'public, s-maxage=%d, stale-while-revalidate=%d, stale-if-error=3600', $ttl, 2 * $ttl ) );
 		}
-		$response->header( 'Vary', 'Accept-Encoding' );
+		$response->header( 'Vary', 'Accept-Encoding', false );
 		return $response;
 	}
 }

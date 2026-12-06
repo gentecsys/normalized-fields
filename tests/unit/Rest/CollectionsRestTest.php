@@ -17,6 +17,14 @@ use NF\Rest\Exposure;
 class CollectionsRestTest extends WP_UnitTestCase {
 
 	/**
+	 * Reset the current user.
+	 */
+	public function tear_down(): void {
+		wp_set_current_user( 0 );
+		parent::tear_down();
+	}
+
+	/**
 	 * Registry with one partly exposed group, one hidden group and one inactive group.
 	 *
 	 * @return LocalRegistry
@@ -82,7 +90,9 @@ class CollectionsRestTest extends WP_UnitTestCase {
 		$pub    = $e->describeCollection( $r->group( 'group_pub' ), $r->fields( 'group_pub' ) );
 		$names  = array_column( $pub['fields'], 'name' );
 		$this->assertSame( array( 'a', 'rows' ), $names );
-		$this->assertTrue( $pub['fields'][0]['rest_filterable'] );
+		$this->assertTrue( $pub['fields'][0]['filterable'] );
+		$this->assertFalse( $pub['fields'][0]['required'] );
+		$this->assertArrayHasKey( 'location', $pub );
 		$this->assertSame( array( 's1' ), array_column( $pub['fields'][1]['sub_fields'], 'name' ) );
 		$this->assertNull( $e->describeCollection( $r->group( 'group_hidden' ), $r->fields( 'group_hidden' ) ) );
 	}
@@ -94,7 +104,7 @@ class CollectionsRestTest extends WP_UnitTestCase {
 		$c = new CollectionsController( $this->registry(), new Exposure() );
 		wp_set_current_user( 0 );
 		$res = $c->index();
-		$this->assertSame( array( 'group_pub' ), array_column( $res->get_data(), 'key' ) );
+		$this->assertSame( array( 'group_pub' ), array_column( $res->get_data()['collections'], 'key' ) );
 		$this->assertStringContainsString( 's-maxage=300', $res->get_headers()['Cache-Control'] );
 		wp_set_current_user( self::factory()->user->create() );
 		$this->assertSame( 'private, no-store', $c->index()->get_headers()['Cache-Control'] );
@@ -110,7 +120,19 @@ class CollectionsRestTest extends WP_UnitTestCase {
 		$err = $c->show( $this->req( 'nope' ) );
 		$this->assertSame( 'nf_rest_collection_not_found', $err->get_error_code() );
 		$this->assertSame( 404, $err->get_error_data()['status'] );
-		$this->assertInstanceOf( WP_REST_Response::class, $c->show( $this->req( 'group_pub' ) ) );
+		$this->assertSame( 'group_pub', $c->show( $this->req( 'group_pub' ) )->get_data()['key'] );
+	}
+
+	/**
+	 * Routes are registered with batch support and dispatch through the real server.
+	 */
+	public function test_routes_dispatch(): void {
+		( new \NF\Rest\Server( new CollectionsController( $this->registry(), new Exposure() ) ) )->registerRoutes();
+		$routes = rest_get_server()->get_routes();
+		$this->assertArrayHasKey( '/nf/v1/collections', $routes );
+		$this->assertSame( array( 'v1' => true ), $routes['/nf/v1/collections'][0]['allow_batch'] );
+		$res = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/collections/nope' ) );
+		$this->assertSame( 404, $res->get_status() );
 	}
 
 	/**
