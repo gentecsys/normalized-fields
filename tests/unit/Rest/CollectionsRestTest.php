@@ -1,6 +1,6 @@
 <?php
 /**
- * nf/v1 collections routes and exposure rules (WP 3.9a).
+ * Collections routes and exposure rules for nf/v1 (WP 3.9a).
  *
  * @package NF
  */
@@ -86,10 +86,10 @@ class CollectionsRestTest extends WP_UnitTestCase {
 	 * Unexposed fields and sub-fields are dropped; a collection with nothing exposed has no description.
 	 */
 	public function test_describe_collection_hides_unexposed(): void {
-		$r      = $this->registry();
-		$e      = new Exposure();
-		$pub    = $e->describeCollection( $r->group( 'group_pub' ), $r->fields( 'group_pub' ) );
-		$names  = array_column( $pub['fields'], 'name' );
+		$r     = $this->registry();
+		$e     = new Exposure();
+		$pub   = $e->describeCollection( $r->group( 'group_pub' ), $r->fields( 'group_pub' ) );
+		$names = array_column( $pub['fields'], 'name' );
 		$this->assertSame( array( 'a', 'rows' ), $names );
 		$this->assertTrue( $pub['fields'][0]['filterable'] );
 		$this->assertFalse( $pub['fields'][0]['required'] );
