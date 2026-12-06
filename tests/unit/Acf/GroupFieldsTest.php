@@ -63,6 +63,8 @@ class GroupFieldsTest extends WP_UnitTestCase {
 		$fields->register( 'field_t36e2_count', 'count', DataTable::Int, false, $hero->id );
 		$fields->register( 'field_t36e2_label', 'label', DataTable::Str, false, $inner->id );
 		$fields->register( 'field_t36e2_cats', 't36e2_cats', DataTable::Int, true );
+		$sel = $fields->register( 'field_t36e2_sel', 't36e2_sel', DataTable::None );
+		$fields->register( 'field_t36e2_selterm', 'term', DataTable::Int, false, $sel->id );
 		$this->store = new Store( $db, $fields );
 		$local       = new LocalRegistry();
 		$local->addGroup(
@@ -96,6 +98,20 @@ class GroupFieldsTest extends WP_UnitTestCase {
 										'type' => 'text',
 									),
 								),
+							),
+						),
+					),
+					array(
+						'key'        => 'field_t36e2_sel',
+						'name'       => 't36e2_sel',
+						'type'       => 'group',
+						'sub_fields' => array(
+							array(
+								'key'        => 'field_t36e2_selterm',
+								'name'       => 'term',
+								'type'       => 'taxonomy',
+								'taxonomy'   => 'category',
+								'field_type' => 'select',
 							),
 						),
 					),
@@ -235,5 +251,21 @@ class GroupFieldsTest extends WP_UnitTestCase {
 		$this->assertEquals( array( $b ), $this->reader->getField( 't36e2_cats', $id, false ) );
 		$this->writer->updateField( 'field_t36e2_cats', '', $id );
 		$this->assertSame( array(), wp_get_object_terms( $id, 'category', array( 'fields' => 'ids' ) ) );
+	}
+
+	/**
+	 * A taxonomy select child of a Group reads raw as a scalar int, as ACF does for a single term.
+	 *
+	 * @return void
+	 */
+	public function test_group_taxonomy_select_child_raw_is_scalar(): void {
+		$id   = self::factory()->post->create();
+		$term = self::factory()->category->create();
+		$this->writer->updateField( 'field_t36e2_sel', array( 'term' => $term ), $id );
+		$this->reader->flush();
+		$raw = $this->reader->getField( 't36e2_sel', $id, false );
+		$this->assertIsArray( $raw );
+		$this->assertSame( $term, $raw['field_t36e2_selterm'] ?? null );
+		$this->assertSame( $term, $this->reader->getField( 't36e2_sel_term', $id, false ) );
 	}
 }

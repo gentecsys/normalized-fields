@@ -68,6 +68,10 @@ final class RawIdTypesScenario implements ScenarioInterface {
 				$f( 'rid_tax_checkbox', 'taxonomy', $tax_checkbox ),
 				$f( 'rid_tax_multi', 'taxonomy', $tax_multi ),
 				$f( 'rid_tax_select', 'taxonomy', $tax_select ),
+				$f( 'rid_tax_load', 'taxonomy', array_merge( $tax_checkbox, array(
+						'load_terms' => 1,
+						'save_terms' => 1,
+					) ) ),
 				$f(
 					'rid_series',
 					'repeater',
@@ -250,6 +254,7 @@ final class RawIdTypesScenario implements ScenarioInterface {
 			'rid_tax_checkbox' => $x['terms'],
 			'rid_tax_multi'    => $x['terms'],
 			'rid_tax_select'   => $x['terms'],
+			'rid_tax_load'     => $x['terms'],
 		);
 		$single = array( 'rid_post_single', 'rid_user_single', 'rid_tax_select', 'rid_image', 'rid_file' );
 
@@ -262,7 +267,7 @@ final class RawIdTypesScenario implements ScenarioInterface {
 		$steps = array();
 		foreach ( $hosts as $host => $post_id ) {
 			foreach ( $kinds as $field => $ids ) {
-				if ( 'post' !== $host && ! in_array( $field, array( 'rid_post_single', 'rid_post_multi', 'rid_user_single', 'rid_tax_multi' ), true ) ) {
+				if ( 'post' !== $host && ! in_array( $field, array( 'rid_post_single', 'rid_post_multi', 'rid_user_single', 'rid_tax_multi', 'rid_image', 'rid_file' ), true ) ) {
 					continue;
 				}
 				$is_single = in_array( $field, $single, true );
