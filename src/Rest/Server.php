@@ -17,9 +17,13 @@ final class Server {
 	/**
 	 * Constructor.
 	 *
-	 * @param CollectionsController $collections Collections routes.
+	 * @param CollectionsController  $collections Collections routes.
+	 * @param ObjectFieldsController $objects     Object field routes.
 	 */
-	public function __construct( private readonly CollectionsController $collections ) {}
+	public function __construct(
+		private readonly CollectionsController $collections,
+		private readonly ObjectFieldsController $objects
+	) {}
 
 	/**
 	 * Hook route registration.
@@ -37,5 +41,6 @@ final class Server {
 	 */
 	public function registerRoutes(): void {
 		$this->collections->registerRoutes();
+		$this->objects->registerRoutes();
 	}
 }

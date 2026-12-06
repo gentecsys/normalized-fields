@@ -76,7 +76,7 @@ final class CollectionsController {
 				$out[] = $described;
 			}
 		}
-		return $this->respond( array( 'collections' => $out ) );
+		return ( new Headers() )->respond( array( 'collections' => $out ) );
 	}
 
 	/**
@@ -91,7 +91,7 @@ final class CollectionsController {
 		if ( null === $described ) {
 			return new \WP_Error( 'nf_rest_collection_not_found', __( 'Collection not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
-		return $this->respond( $described );
+		return ( new Headers() )->respond( $described );
 	}
 
 	/**
@@ -105,23 +105,5 @@ final class CollectionsController {
 			return null;
 		}
 		return $this->exposure->describeCollection( $group, $this->registry->fields( (string) $group['key'] ) );
-	}
-
-	/**
-	 * Wrap data with the cache headers: public for anonymous requests, private and uncached otherwise.
-	 *
-	 * @param mixed $data Response data.
-	 * @return \WP_REST_Response
-	 */
-	private function respond( mixed $data ): \WP_REST_Response {
-		$response = new \WP_REST_Response( $data );
-		if ( is_user_logged_in() ) {
-			$response->header( 'Cache-Control', 'private, no-store' );
-		} else {
-			$ttl = max( 0, (int) apply_filters( 'nf/rest/cache_ttl', 300 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-			$response->header( 'Cache-Control', sprintf( 'public, s-maxage=%d, stale-while-revalidate=%d, stale-if-error=3600', $ttl, 2 * $ttl ) );
-		}
-		$response->header( 'Vary', 'Accept-Encoding', false );
-		return $response;
 	}
 }
