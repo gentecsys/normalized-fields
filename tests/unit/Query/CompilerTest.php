@@ -276,7 +276,7 @@ final class CompilerTest extends TestCase {
 		$q = $c->compile( new QuerySpec( ObjectType::Post, 'event', array(), array( new Condition( 'tagline', 'prefix', '50%_a!' ) ) ), 7, self::SLOTS, $this->fields() );
 		$this->assertStringContainsString( "`value` LIKE ? ESCAPE '!'", $q->sql );
 		$this->assertContains( '50!%!_a!!%', $q->params );
-		foreach ( array( new Condition( 'tagline', 'prefix', '' ), new Condition( 'tagline', 'prefix', str_repeat( 'a', 192 ) ), new Condition( 'tagline', 'prefix', array( 'a' ) ) ) as $cond ) {
+		foreach ( array( new Condition( 'tagline', 'prefix', '' ), new Condition( 'tagline', 'prefix', str_repeat( 'a', 192 ) ), new Condition( 'tagline', 'prefix', array( 'a' ) ), new Condition( 'venue', 'prefix', 'a' ) ) as $cond ) {
 			try {
 				$c->compile( new QuerySpec( ObjectType::Post, 'event', array(), array( $cond ) ), 7, self::SLOTS, $this->fields() );
 				$this->fail( 'Expected UnsupportedQueryException.' );

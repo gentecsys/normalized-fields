@@ -636,7 +636,7 @@ final class Compiler {
 			return '1 = 1';
 		}
 		if ( 'str' === $kind ) {
-			if ( ! in_array( $cond->op, array( '=', '!=', 'in', 'not_in' ), true ) ) {
+			if ( ! in_array( $cond->op, array( '=', '!=', 'in', 'not_in', 'prefix' ), true ) ) {
 				throw new UnsupportedQueryException( 'Only equality and prefix are supported on string fields.' );
 			}
 			foreach ( is_array( $cond->value ) ? $cond->value : array( $cond->value ) as $v ) {
