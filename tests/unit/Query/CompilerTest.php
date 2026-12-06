@@ -293,7 +293,13 @@ final class CompilerTest extends TestCase {
 		$c    = $this->compiler();
 		$spec = new QuerySpec( ObjectType::Post, 'event', array(), array(), array( array( 'title', 'ASC' ) ), 10 );
 		$kind = $c->cursorKinds( $spec, self::SLOTS );
-		$this->assertSame( array( 'title' => 'str', 'object_id' => 'int' ), $kind );
+		$this->assertSame(
+			array(
+				'title'     => 'str',
+				'object_id' => 'int',
+			),
+			$kind
+		);
 		$q = $c->compile( $spec, 7, self::SLOTS );
 		$this->assertStringContainsString( 'title', $q->sql );
 		$this->assertStringContainsString( 'by_title', $q->sql );

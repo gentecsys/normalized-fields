@@ -226,8 +226,8 @@ final class Compiler {
 			}
 		}
 		if ( '' === $hint && $spec->limit > 0 && 1 === count( $orders ) ) {
-			$sortCol     = 'title' === $orders[0][0] && ! isset( $byName['title'] ) ? 'title' : $this->resolve( $orders[0][0], $byName )[0];
-			$index       = self::CORE_INDEX[ $sortCol ] ?? ( 1 === preg_match( '/^[intsn]\d$/', $sortCol ) ? $sortCol : null );
+			$sortCol = 'title' === $orders[0][0] && ! isset( $byName['title'] ) ? 'title' : $this->resolve( $orders[0][0], $byName )[0];
+			$index   = self::CORE_INDEX[ $sortCol ] ?? ( 1 === preg_match( '/^[intsn]\d$/', $sortCol ) ? $sortCol : null );
 			if ( null !== $index && $share > self::DRIVER_SHARE ) {
 				$hint   = $d->indexHint( $from, $index );
 				$driver = $index . ' (sort: ' . $orders[0][0] . ')';
