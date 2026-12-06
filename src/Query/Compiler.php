@@ -296,7 +296,7 @@ final class Compiler {
 			$dir     = 'DESC' === strtoupper( $dir ) ? 'DESC' : 'ASC';
 			$last    = $dir;
 			$names[] = $field;
-			$plan[]   = array( $column, $dir, $kind, $field );
+			$plan[]  = array( $column, $dir, $kind, $field );
 		}
 		if ( ! in_array( 'ID', $names, true ) ) {
 			$plan[] = array( 'object_id', $last, 'int', '' );
