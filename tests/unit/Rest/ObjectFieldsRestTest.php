@@ -71,6 +71,7 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 			)
 		);
 		$this->values = array();
+		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
 
 		$read = fn( string $key, mixed $id ): mixed => $this->values[ $id . '|' . $key ] ?? null;
 
@@ -280,5 +281,17 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 
 		$res = $this->call( 'GET', "/nf/v1/post/$id/fields" );
 		$this->assertStringContainsString( 'no-store', (string) $res->get_headers()['Cache-Control'] );
+	}
+
+	/**
+	 * A PATCH while the schema is behind is refused and saves nothing.
+	 */
+	public function test_patch_refused_while_schema_is_behind(): void {
+		$this->boot();
+		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$res = $this->call( 'PATCH', '/nf/v1/options/option/fields', array( 'fields' => array( 'o' => '1' ) ) );
+		$this->assertSame( 503, $res->get_status() );
+		$this->assertSame( array(), $this->values );
 	}
 }
