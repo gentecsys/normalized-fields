@@ -150,4 +150,19 @@ final class BuilderTest extends TestCase {
 		$this->assertSame( array( '1', '2' ), $m[0]->values );
 		$this->assertSame( 'none', $m[1]->mode );
 	}
+
+	/**
+	 * The prefix operator takes one non-empty string of at most 191 characters.
+	 */
+	public function test_prefix_operator_validation(): void {
+		$this->assertSame( 'prefix', Builder::condition( 'tagline', 'prefix', 'abc' )->op );
+		foreach ( array( '', 5, array( 'a' ), str_repeat( 'a', 192 ) ) as $bad ) {
+			try {
+				Builder::condition( 'tagline', 'prefix', $bad );
+				$this->fail( 'Expected InvalidArgumentException.' );
+			} catch ( \InvalidArgumentException $e ) {
+				$this->assertNotSame( '', $e->getMessage() );
+			}
+		}
+	}
 }

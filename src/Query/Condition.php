@@ -12,11 +12,11 @@ namespace NF\Query;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Immutable `field op value` triple. Operators: = != < <= > >= between in not_in null not_null.
+ * Immutable `field op value` triple. Operators: = != < <= > >= between in not_in null not_null prefix (string starts with, index-backed).
  */
 final class Condition {
 
-	public const OPERATORS = array( '=', '!=', '<', '<=', '>', '>=', 'between', 'in', 'not_in', 'null', 'not_null' );
+	public const OPERATORS = array( '=', '!=', '<', '<=', '>', '>=', 'between', 'in', 'not_in', 'null', 'not_null', 'prefix' );
 
 	/**
 	 * Constructor.

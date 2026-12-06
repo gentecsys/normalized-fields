@@ -159,6 +159,9 @@ final class Builder {
 		if ( ! in_array( $op, array( 'between', 'in', 'not_in', 'null', 'not_null' ), true ) && ! is_scalar( $value ) ) {
 			throw new \InvalidArgumentException( 'This operator needs a scalar value.' );
 		}
+		if ( 'prefix' === $op && ( ! is_string( $value ) || '' === $value || mb_strlen( $value ) > 191 ) ) {
+			throw new \InvalidArgumentException( 'prefix needs a non-empty string of at most 191 characters.' );
+		}
 		if ( is_array( $value ) ) {
 			foreach ( $value as $v ) {
 				if ( ! is_scalar( $v ) ) {
