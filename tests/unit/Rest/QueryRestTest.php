@@ -64,6 +64,16 @@ class QueryRestTest extends WP_UnitTestCase {
 					array( 'key' => 'field_pub', 'name' => 'pub', 'type' => 'text', 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => 1 ) ),
 					array( 'key' => 'field_vis', 'name' => 'vis', 'type' => 'text', 'show_in_rest' => 1 ),
 					array( 'key' => 'field_hid', 'name' => 'hid', 'type' => 'text' ),
+					array(
+						'key'          => 'field_ser',
+						'name'         => 'ser',
+						'type'         => 'repeater',
+						'show_in_rest' => 1,
+						'sub_fields'   => array(
+							array( 'key' => 'field_ser_a', 'name' => 'a', 'type' => 'text', 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => 1 ) ),
+							array( 'key' => 'field_ser_b', 'name' => 'b', 'type' => 'text', 'show_in_rest' => 1 ),
+						),
+					),
 				),
 			)
 		);
@@ -87,7 +97,7 @@ class QueryRestTest extends WP_UnitTestCase {
 		( new \NF\Rest\Server(
 			new CollectionsController( $r, $exposure ),
 			new ObjectFieldsController( $r, $exposure, new Headers() ),
-			new QueryController( $r, $exposure, new Headers(), $ids, $count, $read )
+			new QueryController( $r, $exposure, new Headers(), $ids, $count, $read, fn( Builder $b, int $id ): array => array( 'k', $id ) )
 		) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		rest_get_server();
@@ -163,7 +173,7 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'a', 'b' ), $spec->conditions[0]->value );
 		$this->assertSame( '!=', $spec->conditions[1]->op );
 		$this->assertSame( array( array( 'date', 'DESC' ), array( 'pub', 'ASC' ) ), $spec->orders );
-		$this->assertSame( 5, $spec->limit );
+		$this->assertSame( 6, $spec->limit ); // One extra row detects a next page.
 		$this->assertSame( 5, $spec->offset );
 	}
 
@@ -216,6 +226,7 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'count' => 'bogus' ) )->get_data()['code'] );
 		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'where' => array( 'pub' => array( 'like' => 'a%' ) ) ) )->get_data()['code'] );
 		$this->assertSame( 'nf_rest_cursor_invalid', $this->get( '/nf/v1/query/page', array( 'after' => 'zzz' ) )->get_data()['code'] );
+		$this->assertSame( 'nf_rest_cursor_invalid', $this->get( '/nf/v1/query/page', array( 'after' => 'a.b', 'page' => '2' ) )->get_data()['code'] );
 	}
 
 	/**
@@ -277,5 +288,57 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->assertTrue( $this->get( '/nf/v1/query/page' )->get_data()['total_capped'] );
 		$this->total = 1000;
 		$this->assertFalse( $this->get( '/nf/v1/query/page' )->get_data()['total_capped'] );
+	}
+
+	/**
+	 * A full page issues a signed cursor and a Link header; the cursor works only for the same query.
+	 */
+	public function test_cursor_round_trip_and_tamper(): void {
+		$this->boot();
+		$ids       = self::factory()->post->create_many( 3, array( 'post_type' => 'page', 'post_status' => 'publish' ) );
+		$this->ids = $ids;
+		$res       = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'id' ) );
+		$data      = $res->get_data();
+		$this->assertCount( 2, $data['items'] );
+		$this->assertNotEmpty( $data['next'] );
+		$this->assertStringContainsString( 'rel="next"', (string) $res->get_headers()['Link'] );
+		$this->assertStringContainsString( 'after=', (string) $res->get_headers()['Link'] );
+
+		$ok = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'id', 'after' => $data['next'] ) );
+		$this->assertSame( 200, $ok->get_status() );
+		$this->assertSame( array( 'k', $ids[1] ), $this->seen->toSpec()->after );
+
+		$mismatch = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'date', 'after' => $data['next'] ) );
+		$this->assertSame( 'nf_rest_cursor_invalid', $mismatch->get_data()['code'] );
+		$tampered = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'id', 'after' => 'x' . $data['next'] ) );
+		$this->assertSame( 'nf_rest_cursor_invalid', $tampered->get_data()['code'] );
+		$both = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'id', 'after' => $data['next'], 'page' => '2' ) );
+		$this->assertSame( 'nf_rest_cursor_invalid', $both->get_data()['code'] );
+
+		$this->ids = array( $ids[0], $ids[1] );
+		$last      = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'id' ) );
+		$this->assertNull( $last->get_data()['next'] );
+		$this->assertArrayNotHasKey( 'Link', $last->get_headers() );
+	}
+
+	/**
+	 * Cursors skip the anonymous offset cap; row conditions reach the spec and respect exposure.
+	 */
+	public function test_row_grammar(): void {
+		$this->boot();
+		$res = $this->get( '/nf/v1/query/page', array( 'row' => array( 'ser' => array( 'a' => array( 'eq' => 'x', 'in' => '1,2' ) ) ) ) );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertCount( 1, $this->seen->toSpec()->rows );
+		$this->assertSame( 'ser', $this->seen->toSpec()->rows[0]->series );
+		$this->assertCount( 2, $this->seen->toSpec()->rows[0]->conditions );
+		foreach ( array(
+			array( 'ser' => array( 'b' => 'x' ) ),
+			array( 'ser' => array( 'nope' => 'x' ) ),
+			array( 'pub' => array( 'a' => 'x' ) ),
+			array( 'hid' => array( 'a' => 'x' ) ),
+		) as $row ) {
+			$this->assertSame( 'nf_rest_field_not_exposed', $this->get( '/nf/v1/query/page', array( 'row' => $row ) )->get_data()['code'] );
+		}
+		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'row' => array( 'ser' => array( 'a' => array( 'like' => 'x%' ) ) ) ) )->get_data()['code'] );
 	}
 }

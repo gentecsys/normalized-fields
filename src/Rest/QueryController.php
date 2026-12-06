@@ -70,6 +70,13 @@ final class QueryController {
 	private \Closure $read;
 
 	/**
+	 * Cursor values of one id: (builder, id) => array of sort values or null.
+	 *
+	 * @var \Closure
+	 */
+	private \Closure $cursor;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param LocalRegistry $registry Collection registry.
@@ -78,6 +85,7 @@ final class QueryController {
 	 * @param \Closure|null $ids      Id runner override (tests).
 	 * @param \Closure|null $count    Count runner override (tests).
 	 * @param \Closure|null $read     Value reader override (tests).
+	 * @param \Closure|null $cursor   Cursor values override (tests).
 	 */
 	public function __construct(
 		private readonly LocalRegistry $registry,
@@ -85,11 +93,17 @@ final class QueryController {
 		private readonly Headers $headers,
 		?\Closure $ids = null,
 		?\Closure $count = null,
-		?\Closure $read = null
+		?\Closure $read = null,
+		?\Closure $cursor = null
 	) {
-		$this->ids   = $ids ?? static fn( Builder $b ): array => $b->ids();
-		$this->count = $count ?? static fn( Builder $b ): int => $b->count();
-		$this->read  = $read ?? static fn( string $name, int $id ): mixed => get_field( $name, $id, false );
+		$this->ids    = $ids ?? static fn( Builder $b ): array => $b->ids();
+		$this->count  = $count ?? static fn( Builder $b ): int => $b->count();
+		$this->read   = $read ?? static fn( string $name, int $id ): mixed => get_field( $name, $id, false );
+		$this->cursor = $cursor ?? static function ( Builder $b, int $id ): ?array {
+			$raw    = $b->cursor( $id );
+			$values = null === $raw ? null : json_decode( rawurldecode( $raw ), true );
+			return is_array( $values ) ? $values : null;
+		};
 	}
 
 	/**
@@ -138,13 +152,12 @@ final class QueryController {
 		$anon      = ! is_user_logged_in();
 		$fields    = $this->fieldsFor( $post_type );
 
-		foreach ( array( 'row', 'embed' ) as $later ) {
-			if ( null !== $request->get_param( $later ) ) {
-				return $this->invalid( sprintf( 'The %s parameter is not supported yet.', $later ) );
-			}
+		if ( null !== $request->get_param( 'embed' ) ) {
+			return $this->invalid( 'The embed parameter is not supported yet.' );
 		}
-		if ( null !== $request->get_param( 'after' ) ) {
-			return new \WP_Error( 'nf_rest_cursor_invalid', __( 'Cursors are not supported yet.', 'normalized-fields' ), array( 'status' => 400 ) );
+		$after = $request->get_param( 'after' );
+		if ( null !== $after && ( ! is_string( $after ) || '' === $after || null !== $request->get_param( 'page' ) ) ) {
+			return $this->cursorInvalid();
 		}
 
 		$per_page = $this->intParam( $request, 'per_page', 10 );
@@ -156,7 +169,7 @@ final class QueryController {
 		if ( $per_page > $max_per_page ) {
 			return $this->limit( 'per_page', $max_per_page );
 		}
-		if ( $anon ) {
+		if ( $anon && null === $after ) {
 			$max_offset = (int) apply_filters( 'nf/rest/max_offset', 1000 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			if ( ( $page - 1 ) * $per_page > $max_offset ) {
 				return new \WP_Error(
@@ -191,8 +204,27 @@ final class QueryController {
 		}
 
 		$builder->paginate( $per_page, $page, $count_mode );
+		if ( null !== $after ) {
+			$values = $this->openCursor( $after, $this->queryHash( $request ) );
+			if ( null === $values ) {
+				return $this->cursorInvalid();
+			}
+			try {
+				$builder->after( rawurlencode( (string) wp_json_encode( $values ) ) );
+			} catch ( \InvalidArgumentException ) {
+				return $this->cursorInvalid();
+			}
+		}
+		$builder->limit( $per_page + 1 );
 		try {
-			$ids    = ( $this->ids )( $builder );
+			$ids  = ( $this->ids )( $builder );
+			$more = count( $ids ) > $per_page;
+			$ids  = array_slice( $ids, 0, $per_page );
+			$next = null;
+			if ( $more && array() !== $ids ) {
+				$last = ( $this->cursor )( $builder, (int) end( $ids ) );
+				$next = null === $last ? null : $this->sealCursor( $last, $this->queryHash( $request ) );
+			}
 			$total  = null;
 			$capped = false;
 			if ( 'none' !== $count_mode ) {
@@ -202,6 +234,8 @@ final class QueryController {
 					$capped = true;
 				}
 			}
+		} catch ( \NF\Query\UnsupportedQueryException ) {
+			return null !== $after ? $this->cursorInvalid() : $this->invalid( 'The query could not be run.' );
 		} catch ( \InvalidArgumentException | \LogicException ) {
 			return $this->invalid( 'The query could not be run.' );
 		}
@@ -235,7 +269,7 @@ final class QueryController {
 				'items'        => $items,
 				'total'        => $total,
 				'total_capped' => $capped,
-				'next'         => null,
+				'next'         => $next,
 			),
 			array( 'nf-query', 'nf-query-' . $post_type )
 		);
@@ -245,6 +279,18 @@ final class QueryController {
 		}
 		if ( $capped ) {
 			$response->header( 'X-NF-Total-Capped', '1' );
+		}
+		if ( null !== $next ) {
+			$params          = array_diff_key(
+				$request->get_query_params(),
+				array(
+					'after' => 1,
+					'page'  => 1,
+				)
+			);
+			$params['after'] = $next;
+			$url             = add_query_arg( $params, rest_url( '/nf/v1/query/' . $post_type ) );
+			$response->header( 'Link', '<' . esc_url_raw( $url ) . '>; rel="next"' );
 		}
 		return $response;
 	}
@@ -338,6 +384,46 @@ final class QueryController {
 				}
 				++$count;
 				$builder->tax( $taxonomy, array_map( 'sanitize_title', explode( ',', (string) $csv ) ) );
+			}
+			$rowParam = $request->get_param( 'row' );
+			foreach ( is_array( $rowParam ) ? $rowParam : array() as $series => $subs ) {
+				$series = (string) $series;
+				if ( ! isset( $fields[ $series ] ) || 'repeater' !== ( $fields[ $series ]['type'] ?? '' ) || ! is_array( $subs ) ) {
+					return $this->notExposed();
+				}
+				$conds = array();
+				foreach ( $subs as $sub => $spec ) {
+					$sub      = (string) $sub;
+					$subField = null;
+					foreach ( (array) ( $fields[ $series ]['sub_fields'] ?? array() ) as $candidate ) {
+						if ( is_array( $candidate ) && ( $candidate['name'] ?? '' ) === $sub ) {
+							$subField = $candidate;
+						}
+					}
+					if ( null === $subField || ! $this->exposure->isExposed( $subField ) || ( $anon && ! $this->exposure->isFilterable( $subField ) ) ) {
+						return $this->notExposed();
+					}
+					foreach ( is_array( $spec ) ? $spec : array( 'eq' => $spec ) as $op => $value ) {
+						++$count;
+						$op = (string) $op;
+						if ( is_array( $value ) || ! isset( self::OPS[ $op ] ) ) {
+							return $this->invalid( 'Row conditions take eq, ne, lt, lte, gt, gte, between, in or nin with a comma separated value.' );
+						}
+						$mapped  = self::OPS[ $op ];
+						$conds[] = array( $sub, $mapped, in_array( $mapped, array( 'between', 'in', 'not_in' ), true ) ? array_map( 'trim', explode( ',', (string) $value ) ) : (string) $value );
+					}
+				}
+				if ( array() === $conds ) {
+					return $this->invalid( 'A row condition needs a sub field.' );
+				}
+				$builder->whereRow(
+					$series,
+					static function ( \NF\Query\RowBuilder $row ) use ( $conds ): void {
+						foreach ( $conds as [ $sub, $mapped, $val ] ) {
+							'between' === $mapped ? $row->whereBetween( $sub, $val ) : $row->where( $sub, $mapped, $val );
+						}
+					}
+				);
 			}
 			$search = (string) ( $request->get_param( 'search' ) ?? '' );
 			if ( '' !== $search ) {
@@ -542,5 +628,89 @@ final class QueryController {
 	 */
 	private function invalid( string $message ): \WP_Error {
 		return new \WP_Error( 'nf_rest_invalid_param', esc_html( $message ), array( 'status' => 400 ) );
+	}
+
+	/**
+	 * Hash of the parts of the request that define the result set (not paging, count or projection).
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return string
+	 */
+	private function queryHash( \WP_REST_Request $request ): string {
+		$parts = array();
+		foreach ( array( 'where', 'any', 'all', 'related', 'row', 'tax', 'search', 'status', 'orderby', 'order', 'per_page' ) as $key ) {
+			$value = $request->get_param( $key );
+			if ( null !== $value ) {
+				$parts[ $key ] = $value;
+			}
+		}
+		$parts['post_type'] = (string) $request['post_type'];
+		$this->ksortDeep( $parts );
+		return substr( hash( 'sha256', (string) wp_json_encode( $parts ) ), 0, 16 );
+	}
+
+	/**
+	 * Sort array keys recursively so equal queries hash equally.
+	 *
+	 * @param array<mixed> $value Array, sorted in place.
+	 * @return void
+	 */
+	private function ksortDeep( array &$value ): void {
+		ksort( $value );
+		foreach ( $value as &$child ) {
+			if ( is_array( $child ) ) {
+				$this->ksortDeep( $child );
+			}
+		}
+	}
+
+	/**
+	 * Signed opaque cursor: base64url(payload) . '.' . base64url(hmac).
+	 *
+	 * @param array<int,int|string|null> $values Sort values plus id.
+	 * @param string                     $hash   Query hash.
+	 * @return string
+	 */
+	private function sealCursor( array $values, string $hash ): string {
+		$body    = array(
+			'v' => 1,
+			's' => $values,
+			'h' => $hash,
+		);
+		$payload = rtrim( strtr( base64_encode( (string) wp_json_encode( $body ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$mac     = rtrim( strtr( base64_encode( hash_hmac( 'sha256', $payload, wp_salt( 'auth' ), true ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		return $payload . '.' . $mac;
+	}
+
+	/**
+	 * Verify a cursor for this query and return its values.
+	 *
+	 * @param string $cursor Cursor from sealCursor().
+	 * @param string $hash   Query hash of the current request.
+	 * @return array<int,int|string|null>|null Null when tampered, malformed or issued for another query.
+	 */
+	private function openCursor( string $cursor, string $hash ): ?array {
+		$parts = explode( '.', $cursor );
+		if ( 2 !== count( $parts ) ) {
+			return null;
+		}
+		$expected = rtrim( strtr( base64_encode( hash_hmac( 'sha256', $parts[0], wp_salt( 'auth' ), true ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		if ( ! hash_equals( $expected, $parts[1] ) ) {
+			return null;
+		}
+		$data = json_decode( (string) base64_decode( strtr( $parts[0], '-_', '+/' ), true ), true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+		if ( ! is_array( $data ) || 1 !== ( $data['v'] ?? 0 ) || ( $data['h'] ?? '' ) !== $hash || ! is_array( $data['s'] ?? null ) || array() === $data['s'] ) {
+			return null;
+		}
+		return array_values( $data['s'] );
+	}
+
+	/**
+	 * The error for a bad, tampered or mismatched cursor.
+	 *
+	 * @return \WP_Error
+	 */
+	private function cursorInvalid(): \WP_Error {
+		return new \WP_Error( 'nf_rest_cursor_invalid', __( 'The cursor is not valid for this request.', 'normalized-fields' ), array( 'status' => 400 ) );
 	}
 }
