@@ -1,0 +1,237 @@
+<?php
+/**
+ * GET /nf/v1/query/{post_type} (WP 3.9c1).
+ *
+ * @package NF
+ */
+
+// phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
+
+use NF\Acf\LocalRegistry;
+use NF\Query\Builder;
+use NF\Rest\CollectionsController;
+use NF\Rest\Exposure;
+use NF\Rest\Headers;
+use NF\Rest\ObjectFieldsController;
+use NF\Rest\QueryController;
+
+/**
+ * Grammar, exposure, limits and error codes; the id and count runners are stubbed and record the builder.
+ */
+class QueryRestTest extends WP_UnitTestCase {
+
+	/**
+	 * Builder seen by the last run.
+	 *
+	 * @var Builder|null
+	 */
+	private ?Builder $seen = null;
+
+	/**
+	 * Ids the stub returns.
+	 *
+	 * @var int[]
+	 */
+	private array $ids = array();
+
+	/**
+	 * Total the stub returns.
+	 *
+	 * @var int
+	 */
+	private int $total = 0;
+
+	/**
+	 * Reset state.
+	 */
+	public function tear_down(): void {
+		wp_set_current_user( 0 );
+		$GLOBALS['wp_rest_server'] = null;
+		parent::tear_down();
+	}
+
+	/**
+	 * Register the routes with a private registry.
+	 */
+	private function boot(): void {
+		$r = new LocalRegistry();
+		$r->addGroup(
+			array(
+				'key'      => 'group_page',
+				'title'    => 'Page',
+				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'page' ) ) ),
+				'fields'   => array(
+					array( 'key' => 'field_pub', 'name' => 'pub', 'type' => 'text', 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => 1 ) ),
+					array( 'key' => 'field_vis', 'name' => 'vis', 'type' => 'text', 'show_in_rest' => 1 ),
+					array( 'key' => 'field_hid', 'name' => 'hid', 'type' => 'text' ),
+				),
+			)
+		);
+		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
+		$exposure = new Exposure();
+		$ids      = function ( Builder $b ): array {
+			$this->seen = $b;
+			return $this->ids;
+		};
+		$count    = fn( Builder $b ): int => $this->total;
+		$read     = fn( string $name, int $id ): mixed => "v-$name-$id";
+
+		global $wp_filter;
+		foreach ( $wp_filter['rest_api_init']->callbacks ?? array() as $priority => $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof \NF\Rest\Server ) {
+					remove_action( 'rest_api_init', $callback['function'], $priority );
+				}
+			}
+		}
+		( new \NF\Rest\Server(
+			new CollectionsController( $r, $exposure ),
+			new ObjectFieldsController( $r, $exposure, new Headers() ),
+			new QueryController( $r, $exposure, new Headers(), $ids, $count, $read )
+		) )->register();
+		$GLOBALS['wp_rest_server'] = null;
+		rest_get_server();
+	}
+
+	/**
+	 * Dispatch a GET.
+	 *
+	 * @param string              $route  Route.
+	 * @param array<string,mixed> $params Query parameters.
+	 * @return WP_REST_Response
+	 */
+	private function get( string $route, array $params = array() ): WP_REST_Response {
+		$request = new WP_REST_Request( 'GET', $route );
+		$request->set_query_params( $params );
+		return rest_get_server()->dispatch( $request );
+	}
+
+	/**
+	 * Items carry id, title, link and the projection; totals and headers follow the contract.
+	 */
+	public function test_items_projection_and_headers(): void {
+		$this->boot();
+		$id          = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Hello' ) );
+		$this->ids   = array( $id );
+		$this->total = 1;
+		$res         = $this->get( '/nf/v1/query/page', array( 'fields' => 'pub,vis' ) );
+		$this->assertSame( 200, $res->get_status() );
+		$data = $res->get_data();
+		$this->assertSame( $id, $data['items'][0]['id'] );
+		$this->assertSame( 'Hello', $data['items'][0]['title'] );
+		$this->assertSame( "v-pub-$id", $data['items'][0]['pub'] );
+		$this->assertSame( 1, $data['total'] );
+		$this->assertFalse( $data['total_capped'] );
+		$this->assertNull( $data['next'] );
+		$this->assertSame( '1', $res->get_headers()['X-WP-Total'] );
+		$this->assertStringContainsString( 'public', (string) $res->get_headers()['Cache-Control'] );
+	}
+
+	/**
+	 * Anonymous exact counts are capped; the cap flag and header are set.
+	 */
+	public function test_anonymous_total_is_capped(): void {
+		$this->boot();
+		$this->total = 5000;
+		$res         = $this->get( '/nf/v1/query/page', array( 'count' => 'exact' ) );
+		$this->assertSame( 1001, $res->get_data()['total'] );
+		$this->assertTrue( $res->get_data()['total_capped'] );
+		$this->assertSame( '1', $res->get_headers()['X-NF-Total-Capped'] );
+		$res = $this->get( '/nf/v1/query/page', array( 'count' => 'none' ) );
+		$this->assertNull( $res->get_data()['total'] );
+		$this->assertArrayNotHasKey( 'X-WP-Total', $res->get_headers() );
+	}
+
+	/**
+	 * Filters, sort and pagination reach the builder as a spec.
+	 */
+	public function test_grammar_builds_the_spec(): void {
+		$this->boot();
+		$res = $this->get(
+			'/nf/v1/query/page',
+			array(
+				'where'    => array( 'pub' => array( 'in' => 'a,b', 'ne' => 'c' ) ),
+				'orderby'  => 'date,pub',
+				'order'    => 'desc,asc',
+				'per_page' => '5',
+				'page'     => '2',
+			)
+		);
+		$this->assertSame( 200, $res->get_status() );
+		$spec = $this->seen->toSpec();
+		$this->assertSame( 'in', $spec->conditions[0]->op );
+		$this->assertSame( array( 'a', 'b' ), $spec->conditions[0]->value );
+		$this->assertSame( '!=', $spec->conditions[1]->op );
+		$this->assertSame( array( array( 'date', 'DESC' ), array( 'pub', 'ASC' ) ), $spec->orders );
+		$this->assertSame( 5, $spec->limit );
+		$this->assertSame( 5, $spec->offset );
+	}
+
+	/**
+	 * Hidden, unfilterable and unknown fields all give the same error: no value oracle for anonymous users.
+	 */
+	public function test_hidden_field_oracle(): void {
+		$this->boot();
+		foreach ( array( 'hid', 'vis', 'nope' ) as $name ) {
+			$res = $this->get( '/nf/v1/query/page', array( 'where' => array( $name => 'x' ) ) );
+			$this->assertSame( 400, $res->get_status(), $name );
+			$this->assertSame( 'nf_rest_field_not_exposed', $res->get_data()['code'], $name );
+			$res = $this->get( '/nf/v1/query/page', array( 'orderby' => $name ) );
+			$this->assertSame( 'nf_rest_field_not_exposed', $res->get_data()['code'], $name );
+		}
+		$res = $this->get( '/nf/v1/query/page', array( 'fields' => 'hid' ) );
+		$this->assertSame( 'nf_rest_field_not_exposed', $res->get_data()['code'] );
+	}
+
+	/**
+	 * A logged-in user may filter on an exposed field that is not rest_filterable; never on a hidden one.
+	 */
+	public function test_authenticated_may_filter_exposed_fields(): void {
+		$this->boot();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$res = $this->get( '/nf/v1/query/page', array( 'where' => array( 'vis' => 'x' ) ) );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertStringContainsString( 'no-store', (string) $res->get_headers()['Cache-Control'] );
+		$res = $this->get( '/nf/v1/query/page', array( 'where' => array( 'hid' => 'x' ) ) );
+		$this->assertSame( 'nf_rest_field_not_exposed', $res->get_data()['code'] );
+	}
+
+	/**
+	 * Limits and their error codes.
+	 */
+	public function test_limits(): void {
+		$this->boot();
+		$res = $this->get( '/nf/v1/query/page', array( 'per_page' => '101' ) );
+		$this->assertSame( 'nf_rest_limit_exceeded', $res->get_data()['code'] );
+		$this->assertSame( 100, $res->get_data()['data']['max'] );
+
+		$conds = array( 'where' => array( 'pub' => array( 'eq' => '1', 'ne' => '2', 'lt' => '3', 'lte' => '4', 'gt' => '5', 'gte' => '6', 'in' => '7,8', 'nin' => '9,10' ) ), 'any' => array( 'pub' => 'a' ) );
+		$res   = $this->get( '/nf/v1/query/page', $conds );
+		$this->assertSame( 'nf_rest_limit_exceeded', $res->get_data()['code'] );
+		$this->assertSame( 'conditions', $res->get_data()['data']['limit'] );
+
+		$res = $this->get( '/nf/v1/query/page', array( 'page' => '200', 'per_page' => '10' ) );
+		$this->assertSame( 'nf_rest_use_cursor', $res->get_data()['code'] );
+		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'per_page' => 'x' ) )->get_data()['code'] );
+		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'count' => 'bogus' ) )->get_data()['code'] );
+		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'where' => array( 'pub' => array( 'like' => 'a%' ) ) ) )->get_data()['code'] );
+		$this->assertSame( 'nf_rest_cursor_invalid', $this->get( '/nf/v1/query/page', array( 'after' => 'zzz' ) )->get_data()['code'] );
+	}
+
+	/**
+	 * Anonymous requests cannot choose a status; unknown and non-public post types are refused.
+	 */
+	public function test_status_and_post_types(): void {
+		$this->boot();
+		$this->get( '/nf/v1/query/page', array( 'status' => 'draft' ) );
+		$statuses = $this->seen->toSpec()->statuses;
+		$this->assertCount( 1, $statuses );
+		$this->assertSame( 'Publish', $statuses[0]->name );
+		$this->assertSame( 404, $this->get( '/nf/v1/query/nope' )->get_status() );
+		register_post_type( 'nf_secret', array( 'public' => false ) );
+		$res = $this->get( '/nf/v1/query/nf_secret' );
+		$this->assertSame( 403, $res->get_status() );
+		$this->assertSame( 'nf_rest_post_type_not_public', $res->get_data()['code'] );
+		unregister_post_type( 'nf_secret' );
+	}
+}

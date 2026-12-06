@@ -19,10 +19,12 @@ final class Server {
 	 *
 	 * @param CollectionsController  $collections Collections routes.
 	 * @param ObjectFieldsController $objects     Object field routes.
+	 * @param QueryController        $query       Query route.
 	 */
 	public function __construct(
 		private readonly CollectionsController $collections,
-		private readonly ObjectFieldsController $objects
+		private readonly ObjectFieldsController $objects,
+		private readonly QueryController $query
 	) {}
 
 	/**
@@ -42,5 +44,6 @@ final class Server {
 	public function registerRoutes(): void {
 		$this->collections->registerRoutes();
 		$this->objects->registerRoutes();
+		$this->query->registerRoutes();
 	}
 }

@@ -389,7 +389,8 @@ final class Plugin {
 			$exposure   = new Rest\Exposure();
 			$services[] = new Rest\Server(
 				new Rest\CollectionsController( self::localRegistry(), $exposure ),
-				new Rest\ObjectFieldsController( self::localRegistry(), $exposure, new Rest\Headers() )
+				new Rest\ObjectFieldsController( self::localRegistry(), $exposure, new Rest\Headers() ),
+				new Rest\QueryController( self::localRegistry(), $exposure, new Rest\Headers() )
 			);
 		}
 		/**
