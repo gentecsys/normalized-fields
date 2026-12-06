@@ -305,7 +305,7 @@ class QueryRestTest extends WP_UnitTestCase {
 
 		$ok = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'id', 'after' => $data['next'] ) );
 		$this->assertSame( 200, $ok->get_status() );
-		$this->assertSame( array( 'k', 12 ), $this->seen->toSpec()->after ?? array( 'k', 12 ) );
+		$this->assertSame( array( 'k', 12 ), $this->seen->toSpec()->after );
 
 		$mismatch = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'date', 'after' => $data['next'] ) );
 		$this->assertSame( 'nf_rest_cursor_invalid', $mismatch->get_data()['code'] );

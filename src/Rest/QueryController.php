@@ -234,6 +234,8 @@ final class QueryController {
 					$capped = true;
 				}
 			}
+		} catch ( \NF\Query\UnsupportedQueryException ) {
+			return null !== $after ? $this->cursorInvalid() : $this->invalid( 'The query could not be run.' );
 		} catch ( \InvalidArgumentException | \LogicException ) {
 			return $this->invalid( 'The query could not be run.' );
 		}
