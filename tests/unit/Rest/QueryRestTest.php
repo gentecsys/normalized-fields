@@ -232,7 +232,10 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'nf_rest_use_cursor', $res->get_data()['code'] );
 		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'per_page' => 'x' ) )->get_data()['code'] );
 		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'count' => 'bogus' ) )->get_data()['code'] );
-		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'where' => array( 'pub' => array( 'like' => 'a%' ) ) ) )->get_data()['code'] );
+		foreach ( array( 'a', '%a', 'a%b%', '%', str_repeat( 'a', 192 ) . '%' ) as $bad ) {
+			$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'where' => array( 'pub' => array( 'like' => $bad ) ) ) )->get_data()['code'], $bad );
+		}
+		$this->assertSame( 200, $this->get( '/nf/v1/query/page', array( 'where' => array( 'pub' => array( 'like' => 'a%' ) ) ) )->get_status() );
 		$this->assertSame( 'nf_rest_cursor_invalid', $this->get( '/nf/v1/query/page', array( 'after' => 'zzz' ) )->get_data()['code'] );
 		$this->assertSame( 'nf_rest_cursor_invalid', $this->get( '/nf/v1/query/page', array( 'after' => 'a.b', 'page' => '2' ) )->get_data()['code'] );
 	}

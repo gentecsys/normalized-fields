@@ -345,6 +345,7 @@ final class Compiler {
 			'between'  => 0.25,
 			'<', '<=', '>', '>=' => 0.33,
 			'null'     => 0.1,
+			'prefix'   => 0.2,
 			'not_in', '!=', 'not_null' => 0.9,
 			default    => 0.5,
 		};
@@ -546,6 +547,13 @@ final class Compiler {
 				return "{$expr} IS NULL";
 			case 'not_null':
 				return "{$expr} IS NOT NULL";
+			case 'prefix':
+				if ( 'str' !== $kind || ! is_string( $c->value ) || '' === $c->value || mb_strlen( $c->value ) > 191 ) {
+					throw new UnsupportedQueryException( 'prefix needs a string field and a value of 1 to 191 characters.' );
+				}
+				// Escape character is explicit so the SQL does not depend on a dialect's backslash rules.
+				$params[] = str_replace( array( '!', '%', '_' ), array( '!!', '!%', '!_' ), $c->value ) . '%';
+				return "{$expr} LIKE ? ESCAPE '!'";
 			case 'between':
 				$pair = is_array( $c->value ) ? array_values( $c->value ) : array();
 				if ( 2 !== count( $pair ) ) {
@@ -628,8 +636,8 @@ final class Compiler {
 			return '1 = 1';
 		}
 		if ( 'str' === $kind ) {
-			if ( ! in_array( $cond->op, array( '=', '!=', 'in', 'not_in' ), true ) ) {
-				throw new UnsupportedQueryException( 'Only equality is supported on string fields.' );
+			if ( ! in_array( $cond->op, array( '=', '!=', 'in', 'not_in', 'prefix' ), true ) ) {
+				throw new UnsupportedQueryException( 'Only equality and prefix are supported on string fields.' );
 			}
 			foreach ( is_array( $cond->value ) ? $cond->value : array( $cond->value ) as $v ) {
 				if ( is_scalar( $v ) && mb_strlen( (string) $v ) > 191 ) {

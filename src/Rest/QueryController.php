@@ -14,7 +14,7 @@ use NF\Query\Builder;
 
 /**
  * Parses the public query grammar into an `nf_query()` builder and returns items with the exposed projection.
- * `like`, `title` sort and `/facets` arrive in later slices and are refused with a clear error until then.
+ * `title` sort and `/facets` arrive in later slices and are refused with a clear error until then.
  */
 final class QueryController {
 
@@ -359,6 +359,13 @@ final class QueryController {
 							return $this->invalid( 'null needs 0 or 1.' );
 						}
 						$builder->where( $name, '1' === (string) $value ? 'null' : 'not_null', null );
+					} elseif ( 'like' === $op ) {
+						$text = $this->scalar( $value );
+						$stem = rtrim( $text, '%' );
+						if ( ! str_ends_with( $text, '%' ) || '' === $stem || str_contains( $stem, '%' ) || mb_strlen( $stem ) > 191 ) {
+							return $this->invalid( 'like supports a prefix only: "abc%", at most 191 characters.' );
+						}
+						$builder->where( $name, 'prefix', $stem );
 					} elseif ( isset( self::OPS[ $op ] ) ) {
 						$mapped = self::OPS[ $op ];
 						$vals   = in_array( $mapped, array( 'between', 'in', 'not_in' ), true ) ? array_map( 'trim', explode( ',', (string) $value ) ) : $this->scalar( $value );
