@@ -383,7 +383,7 @@ final class QueryController {
 			$rowParam = $request->get_param( 'row' );
 			foreach ( is_array( $rowParam ) ? $rowParam : array() as $series => $subs ) {
 				$series = (string) $series;
-				if ( ! $this->usable( $series, $fields, $anon ) || 'repeater' !== ( $fields[ $series ]['type'] ?? '' ) || ! is_array( $subs ) ) {
+				if ( ! isset( $fields[ $series ] ) || 'repeater' !== ( $fields[ $series ]['type'] ?? '' ) || ! is_array( $subs ) ) {
 					return $this->notExposed();
 				}
 				$conds = array();

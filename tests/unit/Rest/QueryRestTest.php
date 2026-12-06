@@ -173,7 +173,7 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'a', 'b' ), $spec->conditions[0]->value );
 		$this->assertSame( '!=', $spec->conditions[1]->op );
 		$this->assertSame( array( array( 'date', 'DESC' ), array( 'pub', 'ASC' ) ), $spec->orders );
-		$this->assertSame( 5, $spec->limit );
+		$this->assertSame( 6, $spec->limit ); // One extra row detects a next page.
 		$this->assertSame( 5, $spec->offset );
 	}
 
@@ -295,7 +295,8 @@ class QueryRestTest extends WP_UnitTestCase {
 	 */
 	public function test_cursor_round_trip_and_tamper(): void {
 		$this->boot();
-		$this->ids = array( 11, 12, 13 );
+		$ids       = self::factory()->post->create_many( 3, array( 'post_type' => 'page', 'post_status' => 'publish' ) );
+		$this->ids = $ids;
 		$res       = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'id' ) );
 		$data      = $res->get_data();
 		$this->assertCount( 2, $data['items'] );
@@ -305,7 +306,7 @@ class QueryRestTest extends WP_UnitTestCase {
 
 		$ok = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'id', 'after' => $data['next'] ) );
 		$this->assertSame( 200, $ok->get_status() );
-		$this->assertSame( array( 'k', 12 ), $this->seen->toSpec()->after );
+		$this->assertSame( array( 'k', $ids[1] ), $this->seen->toSpec()->after );
 
 		$mismatch = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'date', 'after' => $data['next'] ) );
 		$this->assertSame( 'nf_rest_cursor_invalid', $mismatch->get_data()['code'] );
@@ -314,7 +315,7 @@ class QueryRestTest extends WP_UnitTestCase {
 		$both = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'id', 'after' => $data['next'], 'page' => '2' ) );
 		$this->assertSame( 'nf_rest_cursor_invalid', $both->get_data()['code'] );
 
-		$this->ids = array( 11, 12 );
+		$this->ids = array( $ids[0], $ids[1] );
 		$last      = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'id' ) );
 		$this->assertNull( $last->get_data()['next'] );
 		$this->assertArrayNotHasKey( 'Link', $last->get_headers() );
