@@ -242,6 +242,22 @@ final class QueryController {
 		}
 
 		$items = array();
+		_prime_post_caches( array_map( 'intval', $ids ), false, false );
+		$related = array();
+		foreach ( $embed as $name ) {
+			foreach ( $ids as $id ) {
+				$related[ $name ][ (int) $id ] = ( $this->read )( $name, (int) $id );
+			}
+		}
+		$prime = array();
+		foreach ( $related as $byId ) {
+			foreach ( $byId as $value ) {
+				$prime = array_merge( $prime, $this->relatedIds( $value ) );
+			}
+		}
+		if ( array() !== $prime ) {
+			_prime_post_caches( array_values( array_unique( $prime ) ), false, false );
+		}
 		foreach ( $ids as $id ) {
 			$post = get_post( (int) $id );
 			if ( ! $post instanceof \WP_Post ) {
@@ -265,7 +281,7 @@ final class QueryController {
 			if ( array() !== $embed ) {
 				$embedded = array();
 				foreach ( $embed as $name ) {
-					$embedded[ $name ] = $this->embedded( ( $this->read )( $name, (int) $post->ID ) );
+					$embedded[ $name ] = $this->embedded( $related[ $name ][ (int) $post->ID ] ?? null );
 				}
 				$item['_embedded'] = $embedded;
 			}
@@ -551,13 +567,13 @@ final class QueryController {
 	}
 
 	/**
-	 * Related posts of a raw relation value as id, title, link. Unreadable, unpublished and protected posts are skipped.
+	 * Post IDs in a raw relation value, capped per field.
 	 *
 	 * @param mixed $value Raw field value (ID, post, or a list of them).
-	 * @return array<int,array{id:int,title:string,link:string}>
+	 * @return int[]
 	 */
-	private function embedded( mixed $value ): array {
-		$max = max( 1, (int) apply_filters( 'nf/rest/embed_items', 20 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	private function relatedIds( mixed $value ): array {
+		$max = max( 1, (int) apply_filters( 'nf/rest/embed_items', 10 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$ids = array();
 		foreach ( is_array( $value ) ? $value : array( $value ) as $entry ) {
 			$id = $entry instanceof \WP_Post ? (int) $entry->ID : ( is_scalar( $entry ) ? absint( $entry ) : 0 );
@@ -565,13 +581,23 @@ final class QueryController {
 				$ids[] = $id;
 			}
 		}
+		return array_slice( array_values( array_unique( $ids ) ), 0, $max );
+	}
+
+	/**
+	 * Related posts of a raw relation value as id, title, link. Unreadable, unpublished and protected posts are skipped.
+	 *
+	 * @param mixed $value Raw field value (ID, post, or a list of them).
+	 * @return array<int,array{id:int,title:string,link:string}>
+	 */
+	private function embedded( mixed $value ): array {
 		$out = array();
-		foreach ( array_slice( array_unique( $ids ), 0, $max ) as $id ) {
+		foreach ( $this->relatedIds( $value ) as $id ) {
 			$post = get_post( $id );
 			if ( ! $post instanceof \WP_Post ) {
 				continue;
 			}
-			$readable = 'publish' === $post->post_status || current_user_can( 'read_post', $post->ID );
+			$readable = ( 'publish' === $post->post_status && is_post_type_viewable( $post->post_type ) ) || current_user_can( 'read_post', $post->ID );
 			if ( ! $readable || ( '' !== $post->post_password && ! current_user_can( 'edit_post', $post->ID ) ) ) {
 				continue;
 			}

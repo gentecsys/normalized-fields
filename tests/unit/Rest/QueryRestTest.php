@@ -345,6 +345,12 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->assertSame( $pub, $data['items'][0]['_embedded']['rel'][0]['id'] );
 		$this->assertSame( 'Venue', $data['items'][0]['_embedded']['rel'][0]['title'] );
 
+		register_post_type( 'nf_hidden', array( 'public' => false ) );
+		$hidden        = self::factory()->post->create( array( 'post_type' => 'nf_hidden', 'post_status' => 'publish' ) );
+		$this->related = array( $pub, $hidden );
+		$data          = $this->get( '/nf/v1/query/page', array( 'embed' => 'rel' ) )->get_data();
+		$this->assertCount( 1, $data['items'][0]['_embedded']['rel'] );
+
 		$this->assertArrayNotHasKey( '_embedded', $this->get( '/nf/v1/query/page' )->get_data()['items'][0] );
 		$this->assertSame( 400, $this->get( '/nf/v1/query/page', array( 'embed' => 'rel.x' ) )->get_status() );
 		$this->assertSame( 400, $this->get( '/nf/v1/query/page', array( 'embed' => 'pub' ) )->get_status() );
