@@ -201,6 +201,7 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 	public function test_patch_permissions_and_write(): void {
 		$this->boot();
 		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
+
 		$res = $this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'a' => 'y', 'req' => 'r' ) ) );
 		$this->assertSame( 401, $res->get_status() );
 		$this->assertSame( array(), $this->values );
@@ -276,6 +277,7 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 	public function test_password_post_is_private(): void {
 		$this->boot();
 		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'pw' ) );
+
 		$res = $this->call( 'GET', "/nf/v1/post/$id/fields" );
 		$this->assertStringContainsString( 'no-store', (string) $res->get_headers()['Cache-Control'] );
 	}

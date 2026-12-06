@@ -19,12 +19,12 @@ final class Headers {
 	 *
 	 * @param mixed    $data      Response data.
 	 * @param string[] $surrogate Surrogate keys, only sent on anonymous (public) responses.
-	 * @param bool     $private   Force `private, no-store` (password-dependent responses).
+	 * @param bool     $no_store  Force `private, no-store` (password-dependent responses).
 	 * @return \WP_REST_Response
 	 */
-	public function respond( mixed $data, array $surrogate = array(), bool $private = false ): \WP_REST_Response {
+	public function respond( mixed $data, array $surrogate = array(), bool $no_store = false ): \WP_REST_Response {
 		$response = new \WP_REST_Response( $data );
-		if ( $private || is_user_logged_in() ) {
+		if ( $no_store || is_user_logged_in() ) {
 			$response->header( 'Cache-Control', 'private, no-store' );
 		} else {
 			$ttl = max( 0, (int) apply_filters( 'nf/rest/cache_ttl', 300 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores

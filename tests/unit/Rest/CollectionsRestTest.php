@@ -130,7 +130,7 @@ class CollectionsRestTest extends WP_UnitTestCase {
 	public function test_routes_dispatch(): void {
 		global $wp_rest_server;
 		$wp_rest_server = null;
-		$exposure = new Exposure();
+		$exposure       = new Exposure();
 		( new \NF\Rest\Server( new CollectionsController( $this->registry(), $exposure ), new \NF\Rest\ObjectFieldsController( $this->registry(), $exposure, new \NF\Rest\Headers() ) ) )->register();
 		$routes = rest_get_server()->get_routes();
 		$this->assertArrayHasKey( '/nf/v1/collections', $routes );
