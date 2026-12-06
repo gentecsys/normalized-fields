@@ -46,6 +46,12 @@ final class RawIdTypesScenario implements ScenarioInterface {
 			'taxonomy'   => 'category',
 			'field_type' => 'checkbox',
 		);
+		$tax_load     = array(
+			'taxonomy'   => 'category',
+			'field_type' => 'checkbox',
+			'load_terms' => 1,
+			'save_terms' => 1,
+		);
 		$tax_select   = array(
 			'taxonomy'   => 'category',
 			'field_type' => 'select',
@@ -68,10 +74,7 @@ final class RawIdTypesScenario implements ScenarioInterface {
 				$f( 'rid_tax_checkbox', 'taxonomy', $tax_checkbox ),
 				$f( 'rid_tax_multi', 'taxonomy', $tax_multi ),
 				$f( 'rid_tax_select', 'taxonomy', $tax_select ),
-				$f( 'rid_tax_load', 'taxonomy', array_merge( $tax_checkbox, array(
-						'load_terms' => 1,
-						'save_terms' => 1,
-					) ) ),
+				$f( 'rid_tax_load', 'taxonomy', $tax_load ),
 				$f(
 					'rid_series',
 					'repeater',
