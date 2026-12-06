@@ -84,7 +84,8 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$this->dropPluginRoutes();
 		( new \NF\Rest\Server(
 			new CollectionsController( $r, $exposure ),
-			new ObjectFieldsController( $r, $exposure, new Headers(), $read, $write )
+			new ObjectFieldsController( $r, $exposure, new Headers(), $read, $write ),
+			new \NF\Rest\QueryController( $r, $exposure, new Headers() )
 		) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		rest_get_server();

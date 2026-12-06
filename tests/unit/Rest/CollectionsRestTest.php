@@ -131,7 +131,7 @@ class CollectionsRestTest extends WP_UnitTestCase {
 		global $wp_rest_server;
 		$wp_rest_server = null;
 		$exposure       = new Exposure();
-		( new \NF\Rest\Server( new CollectionsController( $this->registry(), $exposure ), new \NF\Rest\ObjectFieldsController( $this->registry(), $exposure, new \NF\Rest\Headers() ) ) )->register();
+		( new \NF\Rest\Server( new CollectionsController( $this->registry(), $exposure ), new \NF\Rest\ObjectFieldsController( $this->registry(), $exposure, new \NF\Rest\Headers() ), new \NF\Rest\QueryController( $this->registry(), $exposure, new \NF\Rest\Headers() ) ) )->register();
 		$routes = rest_get_server()->get_routes();
 		$this->assertArrayHasKey( '/nf/v1/collections', $routes );
 		$this->assertSame( array( 'v1' => true ), $routes['/nf/v1/collections'][0]['allow_batch'] );
