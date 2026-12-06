@@ -28,7 +28,7 @@ final class ObjectFieldsController {
 	 *
 	 * @var array<string,mixed>|null
 	 */
-	private ?array $object = null;
+	private ?array $target = null;
 
 	/**
 	 * Value reader: (field key, ACF post ID) => raw value.
@@ -100,11 +100,11 @@ final class ObjectFieldsController {
 	 * @return bool|\WP_Error
 	 */
 	public function canRead( \WP_REST_Request $request ): bool|\WP_Error {
-		$object = $this->resolve( $request );
-		if ( $object instanceof \WP_Error ) {
-			return $object;
+		$target = $this->resolve( $request );
+		if ( $target instanceof \WP_Error ) {
+			return $target;
 		}
-		return $this->allowed( $this->mayRead( $object ) );
+		return $this->allowed( $this->mayRead( $target ) );
 	}
 
 	/**
@@ -114,11 +114,11 @@ final class ObjectFieldsController {
 	 * @return bool|\WP_Error
 	 */
 	public function canEdit( \WP_REST_Request $request ): bool|\WP_Error {
-		$object = $this->resolve( $request );
-		if ( $object instanceof \WP_Error ) {
-			return $object;
+		$target = $this->resolve( $request );
+		if ( $target instanceof \WP_Error ) {
+			return $target;
 		}
-		return $this->allowed( is_user_logged_in() && $this->mayEdit( $object ) );
+		return $this->allowed( is_user_logged_in() && $this->mayEdit( $target ) );
 	}
 
 	/**
@@ -128,23 +128,23 @@ final class ObjectFieldsController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function read( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		$object = $this->resolve( $request );
-		if ( $object instanceof \WP_Error ) {
-			return $object;
+		$target = $this->resolve( $request );
+		if ( $target instanceof \WP_Error ) {
+			return $target;
 		}
-		$exposed = $this->exposedFields( $object );
+		$exposed = $this->exposedFields( $target );
 		$wanted  = $this->projection( (string) $request->get_param( 'fields' ), $exposed );
 		if ( $wanted instanceof \WP_Error ) {
 			return $wanted;
 		}
 		$values = array();
-		if ( $this->valuesVisible( $object ) ) {
+		if ( $this->valuesVisible( $target ) ) {
 			foreach ( $wanted as $name => $sub_names ) {
-				$values[ $name ] = $this->project( $exposed[ $name ], ( $this->read )( (string) $exposed[ $name ]['key'], $object['acf_id'] ), $sub_names );
+				$values[ $name ] = $this->project( $exposed[ $name ], ( $this->read )( (string) $exposed[ $name ]['key'], $target['acf_id'] ), $sub_names );
 			}
 		}
-		$protected = 'post' === $object['type'] && ! empty( $object['post']->post_password );
-		return $this->headers->respond( $this->body( $object, $values ), $this->surrogate( $object ), $protected );
+		$protected = 'post' === $target['type'] && ! empty( $target['post']->post_password );
+		return $this->headers->respond( $this->body( $target, $values ), $this->surrogate( $target ), $protected );
 	}
 
 	/**
@@ -154,9 +154,9 @@ final class ObjectFieldsController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function update( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		$object = $this->resolve( $request );
-		if ( $object instanceof \WP_Error ) {
-			return $object;
+		$target = $this->resolve( $request );
+		if ( $target instanceof \WP_Error ) {
+			return $target;
 		}
 		$body = $request->get_json_params();
 		$body = is_array( $body ) ? $body : $request->get_body_params();
@@ -164,7 +164,7 @@ final class ObjectFieldsController {
 		if ( ! is_array( $in ) || array() === $in || array_is_list( $in ) ) {
 			return new \WP_Error( 'rest_invalid_param', __( 'Send a non-empty "fields" object.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
-		$exposed = $this->exposedFields( $object );
+		$exposed = $this->exposedFields( $target );
 		foreach ( array_keys( $in ) as $name ) {
 			if ( ! isset( $exposed[ (string) $name ] ) ) {
 				return $this->notExposed();
@@ -193,23 +193,23 @@ final class ObjectFieldsController {
 		foreach ( $in as $name => $value ) {
 			$field = $exposed[ (string) $name ];
 			// The writer returns false for an unchanged value, so its result is not an error.
-			( $this->write )( (string) $field['key'], $value, $object['acf_id'] );
-			$values[ (string) $name ] = $this->project( $field, ( $this->read )( (string) $field['key'], $object['acf_id'] ), array() );
+			( $this->write )( (string) $field['key'], $value, $target['acf_id'] );
+			$values[ (string) $name ] = $this->project( $field, ( $this->read )( (string) $field['key'], $target['acf_id'] ), array() );
 		}
-		return $this->headers->respond( $this->body( $object, $values ) );
+		return $this->headers->respond( $this->body( $target, $values ) );
 	}
 
 	/**
 	 * Response body.
 	 *
-	 * @param array<string,mixed> $object Resolved object.
+	 * @param array<string,mixed> $target Resolved object.
 	 * @param array<string,mixed> $values Values by field name.
 	 * @return array<string,mixed>
 	 */
-	private function body( array $object, array $values ): array {
+	private function body( array $target, array $values ): array {
 		return array(
-			'id'     => $object['id'],
-			'type'   => $object['type'],
+			'id'     => $target['id'],
+			'type'   => $target['type'],
 			'fields' => (object) $values,
 		);
 	}
@@ -284,15 +284,15 @@ final class ObjectFieldsController {
 	private function resolve( \WP_REST_Request $request ): array|\WP_Error {
 		$type = (string) $request['type'];
 		$id   = (string) $request['id'];
-		if ( null !== $this->object && $this->object['type'] === $type && (string) $this->object['id'] === $id ) {
-			return $this->object;
+		if ( null !== $this->target && $this->target['type'] === $type && (string) $this->target['id'] === $id ) {
+			return $this->target;
 		}
-		$object = 'options' === $type ? $this->resolveOptions( sanitize_key( $id ) ) : $this->resolveObject( $type, absint( $id ), $id );
-		if ( null === $object ) {
+		$target = 'options' === $type ? $this->resolveOptions( sanitize_key( $id ) ) : $this->resolveObject( $type, absint( $id ), $id );
+		if ( null === $target ) {
 			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
-		$this->object = $object;
-		return $object;
+		$this->target = $target;
+		return $target;
 	}
 
 	/**
@@ -400,30 +400,30 @@ final class ObjectFieldsController {
 	/**
 	 * Whether the current visitor may read the object, as core decides.
 	 *
-	 * @param array<string,mixed> $object Resolved object.
+	 * @param array<string,mixed> $target Resolved object.
 	 * @return bool
 	 */
-	private function mayRead( array $object ): bool {
-		switch ( $object['type'] ) {
+	private function mayRead( array $target ): bool {
+		switch ( $target['type'] ) {
 			case 'post':
-				$post = $object['post'];
+				$post = $target['post'];
 				$type = get_post_type_object( $post->post_type );
 				if ( current_user_can( 'edit_post', $post->ID ) ) {
 					return true;
 				}
 				return 'publish' === $post->post_status && null !== $type && ! empty( $type->public );
 			case 'term':
-				$tax = get_taxonomy( $object['term']->taxonomy );
-				return current_user_can( 'edit_term', $object['id'] ) || ( false !== $tax && ! empty( $tax->public ) );
+				$tax = get_taxonomy( $target['term']->taxonomy );
+				return current_user_can( 'edit_term', $target['id'] ) || ( false !== $tax && ! empty( $tax->public ) );
 			case 'user':
-				return get_current_user_id() === $object['id']
+				return get_current_user_id() === $target['id']
 					|| current_user_can( 'list_users' )
-					|| count_user_posts( $object['id'], get_post_types( array( 'public' => true ) ), true ) > 0;
+					|| count_user_posts( $target['id'], get_post_types( array( 'public' => true ) ), true ) > 0;
 			case 'comment':
-				if ( current_user_can( 'edit_comment', $object['id'] ) ) {
+				if ( current_user_can( 'edit_comment', $target['id'] ) ) {
 					return true;
 				}
-				$comment = $object['comment'];
+				$comment = $target['comment'];
 				$parent  = get_post( (int) $comment->comment_post_ID );
 				return '1' === (string) $comment->comment_approved && $parent instanceof \WP_Post && 'publish' === $parent->post_status && empty( $parent->post_password );
 			default:
@@ -434,15 +434,15 @@ final class ObjectFieldsController {
 	/**
 	 * Whether the current user may edit the object.
 	 *
-	 * @param array<string,mixed> $object Resolved object.
+	 * @param array<string,mixed> $target Resolved object.
 	 * @return bool
 	 */
-	private function mayEdit( array $object ): bool {
-		return match ( $object['type'] ) {
-			'post'    => current_user_can( 'edit_post', $object['id'] ),
-			'term'    => current_user_can( 'edit_term', $object['id'] ),
-			'user'    => current_user_can( 'edit_user', $object['id'] ),
-			'comment' => current_user_can( 'edit_comment', $object['id'] ),
+	private function mayEdit( array $target ): bool {
+		return match ( $target['type'] ) {
+			'post'    => current_user_can( 'edit_post', $target['id'] ),
+			'term'    => current_user_can( 'edit_term', $target['id'] ),
+			'user'    => current_user_can( 'edit_user', $target['id'] ),
+			'comment' => current_user_can( 'edit_comment', $target['id'] ),
 			default   => $this->optionsAllowed( 'write' ),
 		};
 	}
@@ -462,42 +462,42 @@ final class ObjectFieldsController {
 	/**
 	 * Whether values may be returned: a password-protected post gives none to someone who cannot edit it and has not entered the password.
 	 *
-	 * @param array<string,mixed> $object Resolved object.
+	 * @param array<string,mixed> $target Resolved object.
 	 * @return bool
 	 */
-	private function valuesVisible( array $object ): bool {
-		if ( 'post' !== $object['type'] ) {
+	private function valuesVisible( array $target ): bool {
+		if ( 'post' !== $target['type'] ) {
 			return true;
 		}
-		$post = $object['post'];
+		$post = $target['post'];
 		return current_user_can( 'edit_post', $post->ID ) || ! post_password_required( $post );
 	}
 
 	/**
 	 * Surrogate keys for an anonymous GET.
 	 *
-	 * @param array<string,mixed> $object Resolved object.
+	 * @param array<string,mixed> $target Resolved object.
 	 * @return string[]
 	 */
-	private function surrogate( array $object ): array {
-		if ( 'post' === $object['type'] ) {
-			return array( 'nf-pt-' . $object['post']->post_type, 'nf-obj-' . $object['id'] );
+	private function surrogate( array $target ): array {
+		if ( 'post' === $target['type'] ) {
+			return array( 'nf-pt-' . $target['post']->post_type, 'nf-obj-' . $target['id'] );
 		}
-		return array( 'nf-obj-' . $object['type'] . '-' . $object['id'] );
+		return array( 'nf-obj-' . $target['type'] . '-' . $target['id'] );
 	}
 
 	/**
 	 * Top-level exposed fields of every active collection matching the object, by name.
 	 *
-	 * @param array<string,mixed> $object Resolved object.
+	 * @param array<string,mixed> $target Resolved object.
 	 * @return array<string,array<string,mixed>>
 	 */
-	private function exposedFields( array $object ): array {
-		$screens = array( $object['screen'] );
-		if ( 'user' === $object['type'] ) {
+	private function exposedFields( array $target ): array {
+		$screens = array( $target['screen'] );
+		if ( 'user' === $target['type'] ) {
 			$screens[] = array(
 				'user_form' => 'all',
-				'user_role' => $object['screen']['user_role'],
+				'user_role' => $target['screen']['user_role'],
 			);
 		}
 		$out = array();

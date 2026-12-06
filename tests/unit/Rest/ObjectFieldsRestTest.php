@@ -71,18 +71,51 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 			)
 		);
 		$this->values = array();
-		$read         = fn( string $key, mixed $id ): mixed => $this->values[ $id . '|' . $key ] ?? null;
-		$write        = function ( string $key, mixed $value, mixed $id ): bool {
+
+		$read = fn( string $key, mixed $id ): mixed => $this->values[ $id . '|' . $key ] ?? null;
+
+		$write = function ( string $key, mixed $value, mixed $id ): bool {
 			$this->values[ $id . '|' . $key ] = $value;
 			return true;
 		};
-		$exposure     = new Exposure();
+
+		$exposure = new Exposure();
+		$this->dropPluginRoutes();
 		( new \NF\Rest\Server(
 			new CollectionsController( $r, $exposure ),
 			new ObjectFieldsController( $r, $exposure, new Headers(), $read, $write )
 		) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		rest_get_server();
+	}
+
+	/**
+	 * The plugin registers its own empty-registry server on rest_api_init; remove it so these routes are the only ones.
+	 */
+	private function dropPluginRoutes(): void {
+		global $wp_filter;
+		if ( ! isset( $wp_filter['rest_api_init'] ) ) {
+			return;
+		}
+		foreach ( $wp_filter['rest_api_init']->callbacks as $priority => $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				$fn = $callback['function'];
+				if ( is_array( $fn ) && $fn[0] instanceof \NF\Rest\Server ) {
+					remove_action( 'rest_api_init', $fn, $priority );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Store a value in the in-memory store.
+	 *
+	 * @param int    $id    Post ID.
+	 * @param string $key   Field key.
+	 * @param mixed  $value Value.
+	 */
+	private function put( int $id, string $key, mixed $value ): void {
+		$this->values[ $id . '|' . $key ] = $value;
 	}
 
 	/**
@@ -109,10 +142,10 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_get_returns_only_exposed_fields(): void {
 		$this->boot();
-		$id                                = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
-		$this->values[ $id . '|field_a' ]  = 'x';
-		$this->values[ $id . '|field_h' ]  = 'secret';
-		$this->values[ $id . '|field_rows' ] = array( array( 's1' => 'one', 's2' => 'two' ) );
+		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
+		$this->put( $id, 'field_a', 'x' );
+		$this->put( $id, 'field_h', 'secret' );
+		$this->put( $id, 'field_rows', array( array( 's1' => 'one', 's2' => 'two' ) ) );
 		$res = $this->call( 'GET', "/nf/v1/post/$id/fields" );
 		$this->assertSame( 200, $res->get_status() );
 		$data = json_decode( (string) wp_json_encode( $res->get_data() ), true );
@@ -129,7 +162,7 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 	public function test_fields_parameter_projects_and_rejects_hidden(): void {
 		$this->boot();
 		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
-		$this->values[ $id . '|field_a' ] = 'x';
+		$this->put( $id, 'field_a', 'x' );
 		$data = json_decode( (string) wp_json_encode( $this->call( 'GET', "/nf/v1/post/$id/fields", array( 'fields' => 'a' ) )->get_data() ), true );
 		$this->assertSame( array( 'a' ), array_keys( $data['fields'] ) );
 		foreach ( array( 'h', 'nope', 'rows.s2' ) as $bad ) {
@@ -153,7 +186,7 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		wp_set_current_user( 0 );
 
 		$locked = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'pw' ) );
-		$this->values[ $locked . '|field_a' ] = 'x';
+		$this->put( $locked, 'field_a', 'x' );
 		$data = json_decode( (string) wp_json_encode( $this->call( 'GET', "/nf/v1/post/$locked/fields" )->get_data() ), true );
 		$this->assertSame( array(), $data['fields'] );
 
@@ -242,7 +275,7 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_password_post_is_private(): void {
 		$this->boot();
-		$id  = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'pw' ) );
+		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'pw' ) );
 		$res = $this->call( 'GET', "/nf/v1/post/$id/fields" );
 		$this->assertStringContainsString( 'no-store', (string) $res->get_headers()['Cache-Control'] );
 	}
