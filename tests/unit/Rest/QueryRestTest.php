@@ -42,6 +42,13 @@ class QueryRestTest extends WP_UnitTestCase {
 	private int $total = 0;
 
 	/**
+	 * Raw value the stub returns for the `rel` field.
+	 *
+	 * @var mixed
+	 */
+	private mixed $related = array();
+
+	/**
 	 * Reset state.
 	 */
 	public function tear_down(): void {
@@ -64,6 +71,7 @@ class QueryRestTest extends WP_UnitTestCase {
 					array( 'key' => 'field_pub', 'name' => 'pub', 'type' => 'text', 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => 1 ) ),
 					array( 'key' => 'field_vis', 'name' => 'vis', 'type' => 'text', 'show_in_rest' => 1 ),
 					array( 'key' => 'field_hid', 'name' => 'hid', 'type' => 'text' ),
+					array( 'key' => 'field_rel', 'name' => 'rel', 'type' => 'relationship', 'show_in_rest' => 1 ),
 					array(
 						'key'          => 'field_ser',
 						'name'         => 'ser',
@@ -84,7 +92,7 @@ class QueryRestTest extends WP_UnitTestCase {
 			return $this->ids;
 		};
 		$count    = fn(): int => $this->total;
-		$read     = fn( string $name, int $id ): mixed => "v-$name-$id";
+		$read     = fn( string $name, int $id ): mixed => 'rel' === $name ? $this->related : "v-$name-$id";
 
 		global $wp_filter;
 		foreach ( $wp_filter['rest_api_init']->callbacks ?? array() as $priority => $callbacks ) {
@@ -319,6 +327,34 @@ class QueryRestTest extends WP_UnitTestCase {
 		$last      = $this->get( '/nf/v1/query/page', array( 'per_page' => '2', 'orderby' => 'id' ) );
 		$this->assertNull( $last->get_data()['next'] );
 		$this->assertArrayNotHasKey( 'Link', $last->get_headers() );
+	}
+
+	/**
+	 * Embed is one level, limited to relation fields, and skips unpublished and protected posts.
+	 */
+	public function test_embed(): void {
+		$this->boot();
+		$pub           = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Venue' ) );
+		$draft         = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'draft' ) );
+		$locked        = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'x' ) );
+		$this->ids     = array( $pub );
+		$this->related = array( $pub, $draft, $locked, 999999 );
+
+		$data = $this->get( '/nf/v1/query/page', array( 'embed' => 'rel' ) )->get_data();
+		$this->assertCount( 1, $data['items'][0]['_embedded']['rel'] );
+		$this->assertSame( $pub, $data['items'][0]['_embedded']['rel'][0]['id'] );
+		$this->assertSame( 'Venue', $data['items'][0]['_embedded']['rel'][0]['title'] );
+
+		register_post_type( 'nf_hidden', array( 'public' => false ) );
+		$hidden        = self::factory()->post->create( array( 'post_type' => 'nf_hidden', 'post_status' => 'publish' ) );
+		$this->related = array( $pub, $hidden );
+		$data          = $this->get( '/nf/v1/query/page', array( 'embed' => 'rel' ) )->get_data();
+		$this->assertCount( 1, $data['items'][0]['_embedded']['rel'] );
+
+		$this->assertArrayNotHasKey( '_embedded', $this->get( '/nf/v1/query/page' )->get_data()['items'][0] );
+		$this->assertSame( 400, $this->get( '/nf/v1/query/page', array( 'embed' => 'rel.x' ) )->get_status() );
+		$this->assertSame( 400, $this->get( '/nf/v1/query/page', array( 'embed' => 'pub' ) )->get_status() );
+		$this->assertSame( 400, $this->get( '/nf/v1/query/page', array( 'embed' => 'hid' ) )->get_status() );
 	}
 
 	/**
