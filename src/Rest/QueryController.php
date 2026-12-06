@@ -361,10 +361,11 @@ final class QueryController {
 						$builder->where( $name, '1' === (string) $value ? 'null' : 'not_null', null );
 					} elseif ( 'like' === $op ) {
 						$text = $this->scalar( $value );
-						if ( ! is_string( $text ) || ! str_ends_with( $text, '%' ) || '' === rtrim( $text, '%' ) || str_contains( rtrim( $text, '%' ), '%' ) || mb_strlen( rtrim( $text, '%' ) ) > 191 ) {
+						$stem = rtrim( $text, '%' );
+						if ( ! str_ends_with( $text, '%' ) || '' === $stem || str_contains( $stem, '%' ) || mb_strlen( $stem ) > 191 ) {
 							return $this->invalid( 'like supports a prefix only: "abc%", at most 191 characters.' );
 						}
-						$builder->where( $name, 'prefix', rtrim( $text, '%' ) );
+						$builder->where( $name, 'prefix', $stem );
 					} elseif ( isset( self::OPS[ $op ] ) ) {
 						$mapped = self::OPS[ $op ];
 						$vals   = in_array( $mapped, array( 'between', 'in', 'not_in' ), true ) ? array_map( 'trim', explode( ',', (string) $value ) ) : $this->scalar( $value );
