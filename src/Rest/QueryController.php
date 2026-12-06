@@ -192,8 +192,8 @@ final class QueryController {
 
 		$builder->paginate( $per_page, $page, $count_mode );
 		try {
-			$ids   = ( $this->ids )( $builder );
-			$total = null;
+			$ids    = ( $this->ids )( $builder );
+			$total  = null;
 			$capped = false;
 			if ( 'none' !== $count_mode ) {
 				$total = ( $this->count )( $builder );
@@ -202,14 +202,21 @@ final class QueryController {
 					$capped = true;
 				}
 			}
-		} catch ( \InvalidArgumentException | \LogicException $e ) {
-			return $this->invalid( $e->getMessage() );
+		} catch ( \InvalidArgumentException | \LogicException ) {
+			return $this->invalid( 'The query could not be run.' );
 		}
 
 		$items = array();
 		foreach ( $ids as $id ) {
 			$post = get_post( (int) $id );
 			if ( ! $post instanceof \WP_Post ) {
+				continue;
+			}
+			if ( '' !== $post->post_password && ! current_user_can( 'edit_post', $post->ID ) ) {
+				$items[] = array(
+					'id'        => (int) $post->ID,
+					'protected' => true,
+				);
 				continue;
 			}
 			$item = array(
@@ -258,7 +265,11 @@ final class QueryController {
 		try {
 			$builder->status( 'publish' );
 			if ( ! $anon && null !== $request->get_param( 'status' ) ) {
-				$builder->status( array_map( 'sanitize_key', array_map( 'trim', explode( ',', (string) $request->get_param( 'status' ) ) ) ) );
+				$status = $this->statuses( (string) $request->get_param( 'status' ), $post_type );
+				if ( $status instanceof \WP_Error ) {
+					return $status;
+				}
+				$builder->status( $status );
 			}
 
 			$where = $request->get_param( 'where' );
@@ -269,8 +280,14 @@ final class QueryController {
 				}
 				foreach ( is_array( $spec ) ? $spec : array( 'eq' => $spec ) as $op => $value ) {
 					++$count;
+					if ( is_array( $value ) ) {
+						return $this->invalid( 'Filter values must be comma separated strings.' );
+					}
 					$op = (string) $op;
 					if ( 'null' === $op ) {
+						if ( ! in_array( (string) $value, array( '0', '1' ), true ) ) {
+							return $this->invalid( 'null needs 0 or 1.' );
+						}
 						$builder->where( $name, '1' === (string) $value ? 'null' : 'not_null', null );
 					} elseif ( isset( self::OPS[ $op ] ) ) {
 						$mapped = self::OPS[ $op ];
@@ -287,6 +304,9 @@ final class QueryController {
 			) as $param => $method ) {
 				$set = $request->get_param( $param );
 				foreach ( is_array( $set ) ? $set : array() as $name => $csv ) {
+					if ( ! is_scalar( $csv ) ) {
+						return $this->invalid( 'List values must be comma separated strings.' );
+					}
 					if ( ! $this->usable( (string) $name, $fields, $anon ) ) {
 						return $this->notExposed();
 					}
@@ -296,6 +316,9 @@ final class QueryController {
 			}
 			$related = $request->get_param( 'related' );
 			foreach ( is_array( $related ) ? $related : array() as $name => $id ) {
+				if ( ! is_scalar( $id ) ) {
+					return $this->invalid( 'related needs an ID.' );
+				}
 				if ( ! $this->usable( (string) $name, $fields, $anon ) ) {
 					return $this->notExposed();
 				}
@@ -304,6 +327,9 @@ final class QueryController {
 			}
 			$tax = $request->get_param( 'tax' );
 			foreach ( is_array( $tax ) ? $tax : array() as $taxonomy => $csv ) {
+				if ( ! is_scalar( $csv ) ) {
+					return $this->invalid( 'tax needs comma separated slugs.' );
+				}
 				$taxonomy = sanitize_key( (string) $taxonomy );
 				$object   = get_taxonomy( $taxonomy );
 				$allowed  = $object instanceof \WP_Taxonomy && $object->public && in_array( $post_type, (array) $object->object_type, true ) && (bool) apply_filters( 'nf/rest/taxonomy_filterable', false, $taxonomy ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
@@ -334,6 +360,32 @@ final class QueryController {
 			return $this->invalid( $e->getMessage() );
 		}
 		return $builder;
+	}
+
+	/**
+	 * Allowed statuses for an authenticated request: non-publish ones need the type's edit capability, private also read_private.
+	 *
+	 * @param string $param     Comma list.
+	 * @param string $post_type Post type.
+	 * @return string[]|\WP_Error
+	 */
+	private function statuses( string $param, string $post_type ): array|\WP_Error {
+		$type = get_post_type_object( $post_type );
+		$out  = array();
+		foreach ( array_filter( array_map( 'trim', explode( ',', strtolower( $param ) ) ) ) as $status ) {
+			if ( ! in_array( $status, array( 'publish', 'draft', 'pending', 'private', 'future' ), true ) ) {
+				return $this->invalid( 'Unsupported status.' );
+			}
+			if ( 'publish' !== $status ) {
+				$caps = $type instanceof \WP_Post_Type ? $type->cap : null;
+				$need = null === $caps ? 'do_not_allow' : ( 'private' === $status ? $caps->read_private_posts : $caps->edit_others_posts );
+				if ( ! current_user_can( $need ) ) {
+					return new \WP_Error( 'rest_forbidden', __( 'You cannot query this status.', 'normalized-fields' ), array( 'status' => rest_authorization_required_code() ) );
+				}
+			}
+			$out[] = $status;
+		}
+		return array() === $out ? array( 'publish' ) : $out;
 	}
 
 	/**
@@ -433,13 +485,13 @@ final class QueryController {
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @param string           $name    Parameter.
-	 * @param int              $default Default.
+	 * @param int              $fallback Default.
 	 * @return int Zero for a non-numeric value.
 	 */
-	private function intParam( \WP_REST_Request $request, string $name, int $default ): int {
+	private function intParam( \WP_REST_Request $request, string $name, int $fallback ): int {
 		$value = $request->get_param( $name );
 		if ( null === $value || '' === $value ) {
-			return $default;
+			return $fallback;
 		}
 		return is_numeric( $value ) ? (int) $value : 0;
 	}

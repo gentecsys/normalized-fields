@@ -73,7 +73,7 @@ class QueryRestTest extends WP_UnitTestCase {
 			$this->seen = $b;
 			return $this->ids;
 		};
-		$count    = fn( Builder $b ): int => $this->total;
+		$count    = fn(): int => $this->total;
 		$read     = fn( string $name, int $id ): mixed => "v-$name-$id";
 
 		global $wp_filter;
@@ -233,5 +233,49 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->assertSame( 403, $res->get_status() );
 		$this->assertSame( 'nf_rest_post_type_not_public', $res->get_data()['code'] );
 		unregister_post_type( 'nf_secret' );
+	}
+
+	/**
+	 * A subscriber cannot list other statuses; an editor can.
+	 */
+	public function test_status_needs_capability(): void {
+		$this->boot();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$res = $this->get( '/nf/v1/query/page', array( 'status' => 'draft,private' ) );
+		$this->assertContains( $res->get_status(), array( 401, 403 ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertSame( 200, $this->get( '/nf/v1/query/page', array( 'status' => 'draft,private' ) )->get_status() );
+		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'status' => 'bogus' ) )->get_data()['code'] );
+	}
+
+	/**
+	 * Password-protected posts expose neither title, link nor values to visitors.
+	 */
+	public function test_protected_posts_are_redacted(): void {
+		$this->boot();
+		$id          = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'pw', 'post_title' => 'Secret' ) );
+		$this->ids   = array( $id );
+		$this->total = 1;
+		$item        = $this->get( '/nf/v1/query/page', array( 'fields' => 'pub' ) )->get_data()['items'][0];
+		$this->assertSame( array( 'id' => $id, 'protected' => true ), $item );
+	}
+
+	/**
+	 * The remaining grammar reaches the spec; array values are refused.
+	 */
+	public function test_more_grammar(): void {
+		$this->boot();
+		$res = $this->get( '/nf/v1/query/page', array( 'where' => array( 'pub' => array( 'null' => '1' ) ), 'any' => array( 'pub' => 'a,b' ), 'all' => array( 'pub' => 'c' ) ) );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertSame( 'null', $this->seen->toSpec()->conditions[0]->op );
+		$res = $this->get( '/nf/v1/query/page', array( 'where' => array( 'pub' => array( 'between' => '1,5', 'nin' => '8,9' ) ) ) );
+		$ops = array_map( static fn( $c ) => $c->op, $this->seen->toSpec()->conditions );
+		$this->assertSame( array( 'between', 'not_in' ), $ops );
+		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'where' => array( 'pub' => array( 'in' => array( 'a' ) ) ) ) )->get_data()['code'] );
+		$this->assertSame( 'nf_rest_invalid_param', $this->get( '/nf/v1/query/page', array( 'where' => array( 'pub' => array( 'null' => '5' ) ) ) )->get_data()['code'] );
+		$this->total = 1001;
+		$this->assertTrue( $this->get( '/nf/v1/query/page' )->get_data()['total_capped'] );
+		$this->total = 1000;
+		$this->assertFalse( $this->get( '/nf/v1/query/page' )->get_data()['total_capped'] );
 	}
 }
