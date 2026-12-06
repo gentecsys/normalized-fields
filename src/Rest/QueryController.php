@@ -281,16 +281,15 @@ final class QueryController {
 			$response->header( 'X-NF-Total-Capped', '1' );
 		}
 		if ( null !== $next ) {
-			$url = add_query_arg(
-				array_merge( array_diff_key(
-					$request->get_query_params(),
-					array(
-						'after' => 1,
-						'page'  => 1,
-					)
-				), array( 'after' => $next ) ),
-				rest_url( '/nf/v1/query/' . $post_type )
+			$params = array_diff_key(
+				$request->get_query_params(),
+				array(
+					'after' => 1,
+					'page'  => 1,
+				)
 			);
+			$params['after'] = $next;
+			$url             = add_query_arg( $params, rest_url( '/nf/v1/query/' . $post_type ) );
 			$response->header( 'Link', '<' . esc_url_raw( $url ) . '>; rel="next"' );
 		}
 		return $response;
