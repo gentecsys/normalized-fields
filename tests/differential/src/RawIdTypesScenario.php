@@ -63,6 +63,8 @@ final class RawIdTypesScenario implements ScenarioInterface {
 				$f( 'rid_user_single', 'user', array( 'multiple' => 0 ) ),
 				$f( 'rid_user_multi', 'user', array( 'multiple' => 1 ) ),
 				$f( 'rid_rel', 'relationship' ),
+				$f( 'rid_image', 'image' ),
+				$f( 'rid_file', 'file' ),
 				$f( 'rid_tax_checkbox', 'taxonomy', $tax_checkbox ),
 				$f( 'rid_tax_multi', 'taxonomy', $tax_multi ),
 				$f( 'rid_tax_select', 'taxonomy', $tax_select ),
@@ -243,11 +245,13 @@ final class RawIdTypesScenario implements ScenarioInterface {
 			'rid_post_multi'   => $x['posts'],
 			'rid_user_multi'   => $x['users'],
 			'rid_rel'          => $x['posts'],
+			'rid_image'        => $x['posts'],
+			'rid_file'         => $x['posts'],
 			'rid_tax_checkbox' => $x['terms'],
 			'rid_tax_multi'    => $x['terms'],
 			'rid_tax_select'   => $x['terms'],
 		);
-		$single = array( 'rid_post_single', 'rid_user_single', 'rid_tax_select' );
+		$single = array( 'rid_post_single', 'rid_user_single', 'rid_tax_select', 'rid_image', 'rid_file' );
 
 		$hosts = array(
 			'post' => $x['post'],
