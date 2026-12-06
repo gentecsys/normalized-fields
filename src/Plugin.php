@@ -386,6 +386,7 @@ final class Plugin {
 			$services[] = new Acf\FieldDescriber( self::localRegistry(), new Loading\Primer(), self::registry() );
 			$services[] = self::reader();
 			$services[] = new Timber\Registrar();
+			$services[] = new Rest\Server( new Rest\CollectionsController( self::localRegistry(), new Rest\Exposure() ) );
 		}
 		/**
 		 * Whether NF answers the core meta API for its fields (Layer 1). Off until standalone mode lands (WP 3.6).
