@@ -1,9 +1,9 @@
 {
     "posts": 100000,
     "speedups": {
-        "Archive: featured, upcoming, by date, page 1 + total": 76.15,
-        "Deep page: featured by date, page 20 + total": 92.22,
-        "Reverse relationship: events featuring artist 123": 71.31,
+        "Archive: featured, upcoming, by date, page 1 + total": 67.0,
+        "Deep page: featured by date, page 20 + total": 69.0,
+        "Reverse relationship: events featuring artist 123": 61.0,
         "Multi-filter: price, capacity, date range + total": 160.0
     }
 }
