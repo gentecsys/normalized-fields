@@ -1,0 +1,567 @@
+<?php
+/**
+ * `GET` and `PATCH /nf/v1/{type}/{id}/fields` (contracts/rest.md).
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Rest;
+
+use NF\Acf\LocalRegistry;
+use NF\Install\Upgrader;
+
+/**
+ * Reads and writes the exposed field values of one post, term, user, comment or options page.
+ * Reads and writes go through the ACF-compatible API, so the storage layer, hooks and validation are the normal ones.
+ */
+final class ObjectFieldsController {
+
+	/**
+	 * Route namespace.
+	 */
+	public const NAMESPACE = 'nf/v1';
+
+	/**
+	 * Resolved object of the current request: type, id, ACF `$post_id`, and the type's own screen params.
+	 *
+	 * @var array<string,mixed>|null
+	 */
+	private ?array $object = null;
+
+	/**
+	 * Value reader: (field key, ACF post ID) => raw value.
+	 *
+	 * @var \Closure
+	 */
+	private \Closure $read;
+
+	/**
+	 * Value writer: (field key, value, ACF post ID) => bool.
+	 *
+	 * @var \Closure
+	 */
+	private \Closure $write;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param LocalRegistry $registry Collection registry.
+	 * @param Exposure      $exposure Exposure rules.
+	 * @param Headers       $headers  Cache headers.
+	 * @param \Closure|null $read     Value reader override (tests).
+	 * @param \Closure|null $write    Value writer override (tests).
+	 */
+	public function __construct(
+		private readonly LocalRegistry $registry,
+		private readonly Exposure $exposure,
+		private readonly Headers $headers,
+		?\Closure $read = null,
+		?\Closure $write = null
+	) {
+		$this->read  = $read ?? static fn( string $key, mixed $id ): mixed => get_field( $key, $id, false );
+		$this->write = $write ?? static fn( string $key, mixed $value, mixed $id ): bool => (bool) update_field( $key, $value, $id );
+	}
+
+	/**
+	 * Register the route.
+	 *
+	 * @return void
+	 */
+	public function registerRoutes(): void {
+		register_rest_route(
+			self::NAMESPACE,
+			'/(?P<type>post|term|user|comment|options)/(?P<id>[A-Za-z0-9_\-]+)/fields',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'read' ),
+					'permission_callback' => array( $this, 'canRead' ),
+					'allow_batch'         => array( 'v1' => true ),
+					'args'                => array(
+						'fields' => array( 'type' => 'string' ),
+					),
+				),
+				array(
+					'methods'             => 'PATCH',
+					'callback'            => array( $this, 'update' ),
+					'permission_callback' => array( $this, 'canEdit' ),
+					'allow_batch'         => array( 'v1' => true ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Read permission, as in core for the object's type.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return bool|\WP_Error
+	 */
+	public function canRead( \WP_REST_Request $request ): bool|\WP_Error {
+		$object = $this->resolve( $request );
+		if ( $object instanceof \WP_Error ) {
+			return $object;
+		}
+		return $this->allowed( $this->mayRead( $object ) );
+	}
+
+	/**
+	 * Edit permission: a logged-in user (cookie requests carry the REST nonce, application passwords authenticate in core) with the edit capability.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return bool|\WP_Error
+	 */
+	public function canEdit( \WP_REST_Request $request ): bool|\WP_Error {
+		$object = $this->resolve( $request );
+		if ( $object instanceof \WP_Error ) {
+			return $object;
+		}
+		return $this->allowed( is_user_logged_in() && $this->mayEdit( $object ) );
+	}
+
+	/**
+	 * GET handler.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function read( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$object = $this->resolve( $request );
+		if ( $object instanceof \WP_Error ) {
+			return $object;
+		}
+		$exposed = $this->exposedFields( $object );
+		$wanted  = $this->projection( (string) $request->get_param( 'fields' ), $exposed );
+		if ( $wanted instanceof \WP_Error ) {
+			return $wanted;
+		}
+		$values = array();
+		if ( $this->valuesVisible( $object ) ) {
+			foreach ( $wanted as $name => $sub_names ) {
+				$values[ $name ] = $this->project( $exposed[ $name ], ( $this->read )( (string) $exposed[ $name ]['key'], $object['acf_id'] ), $sub_names );
+			}
+		}
+		return $this->headers->respond( $this->body( $object, $values ), $this->surrogate( $object ) );
+	}
+
+	/**
+	 * PATCH handler: validate everything, then write; nothing is saved when any value fails.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function update( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$object = $this->resolve( $request );
+		if ( $object instanceof \WP_Error ) {
+			return $object;
+		}
+		$body = $request->get_json_params();
+		$body = is_array( $body ) ? $body : $request->get_body_params();
+		$in   = $body['fields'] ?? null;
+		if ( ! is_array( $in ) || array() === $in || array_is_list( $in ) ) {
+			return new \WP_Error( 'rest_invalid_param', __( 'Send a non-empty "fields" object.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		$exposed = $this->exposedFields( $object );
+		foreach ( array_keys( $in ) as $name ) {
+			if ( ! isset( $exposed[ (string) $name ] ) ) {
+				return $this->notExposed();
+			}
+		}
+		$errors = array();
+		foreach ( $in as $name => $value ) {
+			$message = $this->validate( $exposed[ (string) $name ], $value );
+			if ( null !== $message ) {
+				$errors[ (string) $name ] = $message;
+			}
+		}
+		if ( array() !== $errors ) {
+			return new \WP_Error(
+				'nf_rest_validation_failed',
+				__( 'Validation failed.', 'normalized-fields' ),
+				array(
+					'status' => 422,
+					'errors' => $errors,
+				)
+			);
+		}
+		if ( ! Upgrader::isCurrent() ) {
+			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
+		$values = array();
+		foreach ( $in as $name => $value ) {
+			$field = $exposed[ (string) $name ];
+			( $this->write )( (string) $field['key'], $value, $object['acf_id'] );
+			$values[ (string) $name ] = $this->project( $field, ( $this->read )( (string) $field['key'], $object['acf_id'] ), array() );
+		}
+		return $this->headers->respond( $this->body( $object, $values ) );
+	}
+
+	/**
+	 * Response body.
+	 *
+	 * @param array<string,mixed> $object Resolved object.
+	 * @param array<string,mixed> $values Values by field name.
+	 * @return array<string,mixed>
+	 */
+	private function body( array $object, array $values ): array {
+		return array(
+			'id'     => $object['id'],
+			'type'   => $object['type'],
+			'fields' => (object) $values,
+		);
+	}
+
+	/**
+	 * Run `acf/validate_value` (and the required rule) on a top-level value.
+	 *
+	 * @param array<string,mixed> $field Field definition.
+	 * @param mixed               $value Submitted value.
+	 * @return string|null Error message, or null when valid.
+	 */
+	private function validate( array $field, mixed $value ): ?string {
+		$input = 'nf[' . (string) $field['name'] . ']';
+		if ( ! empty( $field['required'] ) && ( null === $value || '' === $value || array() === $value ) ) {
+			/* translators: %s: field label. */
+			return sprintf( __( '%s value is required', 'normalized-fields' ), (string) ( $field['label'] ?? $field['name'] ) );
+		}
+		$valid = true;
+		foreach ( array( 'acf/validate_value', 'acf/validate_value/type=' . (string) $field['type'], 'acf/validate_value/key=' . (string) $field['key'], 'acf/validate_value/name=' . (string) $field['name'] ) as $hook ) {
+			$valid = apply_filters( $hook, $valid, $value, $field, $input ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+		}
+		if ( true === $valid ) {
+			return null;
+		}
+		return is_string( $valid ) && '' !== $valid ? wp_strip_all_tags( $valid ) : __( 'Invalid value.', 'normalized-fields' );
+	}
+
+	/**
+	 * Resolve and remember the object of a request, or the error.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	private function resolve( \WP_REST_Request $request ): array|\WP_Error {
+		$type = (string) $request['type'];
+		$id   = (string) $request['id'];
+		if ( null !== $this->object && $this->object['type'] === $type && (string) $this->object['id'] === $id ) {
+			return $this->object;
+		}
+		$object = 'options' === $type ? $this->resolveOptions( sanitize_key( $id ) ) : $this->resolveObject( $type, absint( $id ), $id );
+		if ( null === $object ) {
+			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$this->object = $object;
+		return $object;
+	}
+
+	/**
+	 * Resolve a post, term, user or comment.
+	 *
+	 * @param string $type Object type.
+	 * @param int    $id   Object ID.
+	 * @param string $raw  ID as sent (must be all digits).
+	 * @return array<string,mixed>|null
+	 */
+	private function resolveObject( string $type, int $id, string $raw ): ?array {
+		if ( $id < 1 || (string) $id !== $raw ) {
+			return null;
+		}
+		switch ( $type ) {
+			case 'post':
+				$post = get_post( $id );
+				if ( ! $post instanceof \WP_Post ) {
+					return null;
+				}
+				return array(
+					'type'   => 'post',
+					'id'     => $id,
+					'acf_id' => $id,
+					'post'   => $post,
+					'screen' => array(
+						'post_type'   => $post->post_type,
+						'post'        => (string) $id,
+						'post_status' => $post->post_status,
+					),
+				);
+			case 'term':
+				$term = get_term( $id );
+				if ( ! $term instanceof \WP_Term ) {
+					return null;
+				}
+				return array(
+					'type'   => 'term',
+					'id'     => $id,
+					'acf_id' => 'term_' . $id,
+					'term'   => $term,
+					'screen' => array( 'taxonomy' => $term->taxonomy ),
+				);
+			case 'user':
+				$user = get_userdata( $id );
+				if ( ! $user instanceof \WP_User ) {
+					return null;
+				}
+				return array(
+					'type'   => 'user',
+					'id'     => $id,
+					'acf_id' => 'user_' . $id,
+					'user'   => $user,
+					'screen' => array(
+						'user_form' => 'edit',
+						'user_role' => (string) ( $user->roles[0] ?? '' ),
+					),
+				);
+			default:
+				$comment = get_comment( $id );
+				if ( ! $comment instanceof \WP_Comment ) {
+					return null;
+				}
+				return array(
+					'type'    => 'comment',
+					'id'      => $id,
+					'acf_id'  => 'comment_' . $id,
+					'comment' => $comment,
+					'screen'  => array( 'comment' => 'comment' ),
+				);
+		}
+	}
+
+	/**
+	 * Resolve an options page by slug (`option` is the default page).
+	 *
+	 * @param string $slug Options page slug.
+	 * @return array<string,mixed>|null
+	 */
+	private function resolveOptions( string $slug ): ?array {
+		if ( '' === $slug ) {
+			return null;
+		}
+		return array(
+			'type'   => 'options',
+			'id'     => $slug,
+			'acf_id' => 'option',
+			'screen' => array( 'options_page' => 'option' === $slug ? 'acf-options' : $slug ),
+		);
+	}
+
+	/**
+	 * Core-style permission result: true, 401 for visitors, 403 for users.
+	 *
+	 * @param bool $ok Whether access is allowed.
+	 * @return bool|\WP_Error
+	 */
+	private function allowed( bool $ok ): bool|\WP_Error {
+		if ( $ok ) {
+			return true;
+		}
+		return new \WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'normalized-fields' ), array( 'status' => rest_authorization_required_code() ) );
+	}
+
+	/**
+	 * Whether the current visitor may read the object, as core decides.
+	 *
+	 * @param array<string,mixed> $object Resolved object.
+	 * @return bool
+	 */
+	private function mayRead( array $object ): bool {
+		switch ( $object['type'] ) {
+			case 'post':
+				$post = $object['post'];
+				$type = get_post_type_object( $post->post_type );
+				if ( current_user_can( 'edit_post', $post->ID ) ) {
+					return true;
+				}
+				return 'publish' === $post->post_status && null !== $type && ! empty( $type->public );
+			case 'term':
+				$tax = get_taxonomy( $object['term']->taxonomy );
+				return current_user_can( 'edit_term', $object['id'] ) || ( false !== $tax && ! empty( $tax->public ) );
+			case 'user':
+				return get_current_user_id() === $object['id']
+					|| current_user_can( 'list_users' )
+					|| count_user_posts( $object['id'], get_post_types( array( 'public' => true ) ), true ) > 0;
+			case 'comment':
+				if ( current_user_can( 'edit_comment', $object['id'] ) ) {
+					return true;
+				}
+				$comment = $object['comment'];
+				$parent  = get_post( (int) $comment->comment_post_ID );
+				return '1' === (string) $comment->comment_approved && $parent instanceof \WP_Post && 'publish' === $parent->post_status && empty( $parent->post_password );
+			default:
+				return $this->optionsAllowed( 'read' );
+		}
+	}
+
+	/**
+	 * Whether the current user may edit the object.
+	 *
+	 * @param array<string,mixed> $object Resolved object.
+	 * @return bool
+	 */
+	private function mayEdit( array $object ): bool {
+		return match ( $object['type'] ) {
+			'post'    => current_user_can( 'edit_post', $object['id'] ),
+			'term'    => current_user_can( 'edit_term', $object['id'] ),
+			'user'    => current_user_can( 'edit_user', $object['id'] ),
+			'comment' => current_user_can( 'edit_comment', $object['id'] ),
+			default   => $this->optionsAllowed( 'write' ),
+		};
+	}
+
+	/**
+	 * Options pages: anyone may read exposed fields, `manage_options` writes; both filterable.
+	 *
+	 * @param string $context `read` or `write`.
+	 * @return bool
+	 */
+	private function optionsAllowed( string $context ): bool {
+		$default    = 'write' === $context ? 'manage_options' : '';
+		$capability = (string) apply_filters( 'nf/rest/options_capability', $default, $context ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return '' === $capability || current_user_can( $capability );
+	}
+
+	/**
+	 * Whether values may be returned: a password-protected post gives none to someone who cannot edit it and has not entered the password.
+	 *
+	 * @param array<string,mixed> $object Resolved object.
+	 * @return bool
+	 */
+	private function valuesVisible( array $object ): bool {
+		if ( 'post' !== $object['type'] ) {
+			return true;
+		}
+		$post = $object['post'];
+		return current_user_can( 'edit_post', $post->ID ) || ! post_password_required( $post );
+	}
+
+	/**
+	 * Surrogate keys for an anonymous GET.
+	 *
+	 * @param array<string,mixed> $object Resolved object.
+	 * @return string[]
+	 */
+	private function surrogate( array $object ): array {
+		if ( 'post' === $object['type'] ) {
+			return array( 'nf-pt-' . $object['post']->post_type, 'nf-obj-' . $object['id'] );
+		}
+		return array( 'nf-obj-' . $object['type'] . '-' . $object['id'] );
+	}
+
+	/**
+	 * Top-level exposed fields of every active collection matching the object, by name.
+	 *
+	 * @param array<string,mixed> $object Resolved object.
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function exposedFields( array $object ): array {
+		$screens = array( $object['screen'] );
+		if ( 'user' === $object['type'] ) {
+			$screens[] = array(
+				'user_form' => 'all',
+				'user_role' => $object['screen']['user_role'],
+			);
+		}
+		$out = array();
+		foreach ( $screens as $screen ) {
+			foreach ( $this->registry->groups( $screen ) as $group ) {
+				if ( isset( $group['active'] ) && ! $group['active'] ) {
+					continue;
+				}
+				foreach ( $this->registry->fields( (string) $group['key'] ) as $field ) {
+					$name = (string) ( $field['name'] ?? '' );
+					if ( '' !== $name && $this->exposure->isExposed( $field ) && ! isset( $out[ $name ] ) ) {
+						$out[ $name ] = $field;
+					}
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Parse `fields=a,b,sub.name` into `name => [sub names]` (empty list: every exposed sub-field).
+	 *
+	 * @param string                            $param   Raw parameter.
+	 * @param array<string,array<string,mixed>> $exposed Exposed fields by name.
+	 * @return array<string,string[]>|\WP_Error
+	 */
+	private function projection( string $param, array $exposed ): array|\WP_Error {
+		if ( '' === trim( $param ) ) {
+			return array_map( static fn(): array => array(), $exposed );
+		}
+		$wanted = array();
+		foreach ( explode( ',', $param ) as $part ) {
+			$bits = explode( '.', trim( $part ), 2 );
+			$name = $bits[0];
+			if ( ! isset( $exposed[ $name ] ) ) {
+				return $this->notExposed();
+			}
+			$wanted[ $name ] = $wanted[ $name ] ?? array();
+			if ( isset( $bits[1] ) ) {
+				if ( null === $this->subField( $exposed[ $name ], $bits[1] ) ) {
+					return $this->notExposed();
+				}
+				$wanted[ $name ][] = $bits[1];
+			}
+		}
+		return $wanted;
+	}
+
+	/**
+	 * An exposed direct sub-field by name, or null.
+	 *
+	 * @param array<string,mixed> $field Container field.
+	 * @param string              $name  Sub-field name.
+	 * @return array<string,mixed>|null
+	 */
+	private function subField( array $field, string $name ): ?array {
+		foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
+			if ( is_array( $sub ) && ( $sub['name'] ?? '' ) === $name && $this->exposure->isExposed( $sub ) ) {
+				return $sub;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Strip hidden sub-fields from a container's value, keeping only the requested ones when a projection is given.
+	 *
+	 * @param array<string,mixed> $field Field definition.
+	 * @param mixed               $value Raw value.
+	 * @param string[]            $only  Sub-field names to keep; empty keeps every exposed one.
+	 * @return mixed
+	 */
+	private function project( array $field, mixed $value, array $only ): mixed {
+		if ( ! is_array( $value ) || ! is_array( $field['sub_fields'] ?? null ) ) {
+			return $value;
+		}
+		$subs = array();
+		foreach ( $field['sub_fields'] as $sub ) {
+			if ( is_array( $sub ) && $this->exposure->isExposed( $sub ) && ( array() === $only || in_array( (string) $sub['name'], $only, true ) ) ) {
+				$subs[ (string) $sub['name'] ] = $sub;
+			}
+		}
+		$clean = function ( array $row ) use ( $subs ): array {
+			$out = array();
+			foreach ( $subs as $name => $sub ) {
+				if ( array_key_exists( $name, $row ) ) {
+					$out[ $name ] = $this->project( $sub, $row[ $name ], array() );
+				}
+			}
+			return $out;
+		};
+		if ( 'repeater' === ( $field['type'] ?? '' ) ) {
+			return array_map( $clean, array_values( array_filter( $value, 'is_array' ) ) );
+		}
+		return (object) $clean( $value );
+	}
+
+	/**
+	 * The 400 for an unknown or hidden field; the message never says which.
+	 *
+	 * @return \WP_Error
+	 */
+	private function notExposed(): \WP_Error {
+		return new \WP_Error( 'nf_rest_field_not_exposed', __( 'Unknown field.', 'normalized-fields' ), array( 'status' => 400 ) );
+	}
+}
