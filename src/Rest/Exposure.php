@@ -50,12 +50,12 @@ final class Exposure {
 			return null;
 		}
 		$out = array(
-			'key'             => (string) ( $field['key'] ?? '' ),
-			'name'            => (string) ( $field['name'] ?? '' ),
-			'label'           => (string) ( $field['label'] ?? '' ),
-			'type'            => (string) ( $field['type'] ?? '' ),
-			'required'        => ! empty( $field['required'] ),
-			'filterable'      => $this->isFilterable( $field ),
+			'key'        => (string) ( $field['key'] ?? '' ),
+			'name'       => (string) ( $field['name'] ?? '' ),
+			'label'      => (string) ( $field['label'] ?? '' ),
+			'type'       => (string) ( $field['type'] ?? '' ),
+			'required'   => ! empty( $field['required'] ),
+			'filterable' => $this->isFilterable( $field ),
 		);
 		foreach ( array( 'return_format', 'choices' ) as $optional ) {
 			if ( isset( $field[ $optional ] ) ) {

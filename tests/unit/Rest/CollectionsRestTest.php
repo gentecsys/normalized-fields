@@ -21,6 +21,7 @@ class CollectionsRestTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		wp_set_current_user( 0 );
+		$GLOBALS['wp_rest_server'] = null;
 		parent::tear_down();
 	}
 
@@ -127,7 +128,9 @@ class CollectionsRestTest extends WP_UnitTestCase {
 	 * Routes are registered with batch support and dispatch through the real server.
 	 */
 	public function test_routes_dispatch(): void {
-		( new \NF\Rest\Server( new CollectionsController( $this->registry(), new Exposure() ) ) )->registerRoutes();
+		global $wp_rest_server;
+		$wp_rest_server = null;
+		( new \NF\Rest\Server( new CollectionsController( $this->registry(), new Exposure() ) ) )->register();
 		$routes = rest_get_server()->get_routes();
 		$this->assertArrayHasKey( '/nf/v1/collections', $routes );
 		$this->assertSame( array( 'v1' => true ), $routes['/nf/v1/collections'][0]['allow_batch'] );
