@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Query;
 
 use NF\Backend\BackendInterface;
+use NF\Install\Upgrader;
 use NF\Pivot\Dictionary;
 use NF\Storage\DataTable;
 use NF\Storage\FieldDef;
@@ -285,6 +286,9 @@ final class Compiler {
 		foreach ( $orders as [ $field, $dir ] ) {
 			if ( 'title' === $field && ! isset( $byName['title'] ) ) {
 				// Post title mirrored on the pivot (schema 9); callers check the schema version first.
+				if ( function_exists( 'get_option' ) && ! Upgrader::isCurrent() ) {
+					throw new UnsupportedQueryException( 'Sorting by title needs the NF database update.' );
+				}
 				[ $column, $kind ] = array( 'title', 'str' );
 			} else {
 				[ $column, $kind ] = $this->resolve( $field, $byName );

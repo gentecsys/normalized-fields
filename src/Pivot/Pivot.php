@@ -536,7 +536,7 @@ final class Pivot {
 		global $wpdb;
 		$out = array();
 		if ( ObjectType::Post === $type ) {
-			$sql  = $wpdb->prepare( "SELECT ID, post_status, post_author, post_parent, post_date, post_modified, menu_order, post_title FROM {$wpdb->posts} WHERE post_type = %s AND ID > %d ORDER BY ID LIMIT %d", $subtype, $after, $limit );
+			$sql  = $wpdb->prepare( "SELECT ID, post_status, post_author, post_parent, post_date, post_modified, menu_order, post_title, post_password FROM {$wpdb->posts} WHERE post_type = %s AND ID > %d ORDER BY ID LIMIT %d", $subtype, $after, $limit );
 			$rows = $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared
 			foreach ( (array) $rows as $r ) {
 				$status                = Status::fromName( (string) $r['post_status'] );
@@ -547,7 +547,7 @@ final class Pivot {
 					'published'  => $this->date( (string) $r['post_date'] ),
 					'modified'   => $this->date( (string) $r['post_modified'] ),
 					'menu_order' => (int) $r['menu_order'],
-					'title'      => mb_substr( (string) $r['post_title'], 0, 191 ),
+					'title'      => '' !== (string) $r['post_password'] ? null : mb_substr( (string) $r['post_title'], 0, 191 ),
 				);
 			}
 		}
