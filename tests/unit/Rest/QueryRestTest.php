@@ -101,6 +101,11 @@ class QueryRestTest extends WP_UnitTestCase {
 			return $this->ids;
 		};
 		$count    = fn(): int => $this->total;
+		$cursor   = fn( Builder $b, int $id ): array => array( 'k', $id );
+		$facets   = function ( Builder $b ): array {
+			$this->seen = $b;
+			return $this->groups;
+		};
 		$read     = fn( string $name, int $id ): mixed => 'rel' === $name ? $this->related : "v-$name-$id";
 
 		global $wp_filter;
@@ -114,10 +119,7 @@ class QueryRestTest extends WP_UnitTestCase {
 		( new \NF\Rest\Server(
 			new CollectionsController( $r, $exposure ),
 			new ObjectFieldsController( $r, $exposure, new Headers() ),
-			new QueryController( $r, $exposure, new Headers(), $ids, $count, $read, fn( Builder $b, int $id ): array => array( 'k', $id ), function ( Builder $b, array $names ): array {
-				$this->seen = $b;
-				return $this->groups;
-			} )
+			new QueryController( $r, $exposure, new Headers(), $ids, $count, $read, $cursor, $facets )
 		) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		rest_get_server();
