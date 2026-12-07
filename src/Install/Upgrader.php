@@ -279,6 +279,7 @@ final class Upgrader {
 		$from = (int) get_option( self::OPTION, 0 );
 		$ran  = $this->runUpgrade();
 		if ( $ran ) {
+			\NF\Core\Ownership::refresh();
 			do_action( 'nf/upgraded', $from, self::SCHEMA_VERSION ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		return $ran;
