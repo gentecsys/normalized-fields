@@ -25,3 +25,5 @@ Record `nf_bootstrap_ms` and `nf_facets_ms` (med, p95) for each dataset size as 
 ## Fixture
 
 `price` and `categories` need `show_in_rest` and `rest_filterable`, and the collection needs a `rest_profiles` entry with range buckets that match the `price` steps used in `rest-load.js` (10). Raise `RATE` for a saturation run, since the default does not fill the cold slots. Verify against a small seeded site first.
+
+The collection's `rest_profiles` entry must list every `per_page` value 11..100 used by `list` and `cold` (or edit the script to a smaller declared set), `facets=categories`, and the `gte` and `between` operators on `price`; otherwise anonymous requests return 400. The dataset generator does not set these flags or the profile; add them to the fixture before a run. The X-Forwarded-For check only prints headers and cannot show the IP bucket by itself.

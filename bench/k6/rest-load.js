@@ -1,13 +1,13 @@
 // k6 load test for the anonymous nf/v1 routes. Never loaded by the plugin.
 // Run: k6 run -e BASE_URL=http://localhost:8888 bench/k6/rest-load.js
-// Scenarios: bootstrap (cache-busted request with no query, measures plugin boot),
+// Scenarios: bootstrap (REST bootstrap plus the collection list; not guard-covered, may be edge-cached on a hosted site),
 // list (profile-shaped /query), facets (/facets), cold (varied valid queries that miss caches).
 import http from 'k6/http';
 import { check } from 'k6';
+import { Counter, Trend } from 'k6/metrics';
 
 // 429 and 503 are the specified degradation, not failures; a 308 is a script error.
 http.setResponseCallback( http.expectedStatuses( 200, 429, 503 ) );
-import { Counter, Trend } from 'k6/metrics';
 
 const BASE = (__ENV.BASE_URL || 'http://localhost:8888').replace(/\/$/, '');
 const TYPE = __ENV.POST_TYPE || 'nf_bench_event';
@@ -73,7 +73,7 @@ export function list() {
 }
 
 export function facets() {
-	run( get( url( 'facets', `facets=${ FACETS }&where%5Bprice%5D%5Bgte%5D=${ rnd( 10 ) * 10 }` ) ) );
+	run( get( url( 'facets', `facets=${ FACETS }&where%5Bprice%5D%5Bgte%5D=${ rnd( 10 ) * 10 }` ) ), facetTime );
 }
 
 export function cold() {
