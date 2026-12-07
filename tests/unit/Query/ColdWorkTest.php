@@ -22,6 +22,8 @@ class ColdWorkTest extends WP_UnitTestCase {
 
 	/**
 	 * CLI requests are exempt; scope marks a held slot and unwinds on error.
+	 *
+	 * @throws \RuntimeException Never; the scope's own exception is caught.
 	 */
 	public function test_scope_and_cli_exemption(): void {
 		$this->assertFalse( ColdWork::anonymousWeb() );

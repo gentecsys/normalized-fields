@@ -189,10 +189,10 @@ final class QueryController {
 		if ( $builder instanceof \WP_Error ) {
 			return $builder;
 		}
-		$load    = $anon ? $this->load : null;
-		$warm    = $this->warm( $builder, $load, $count_mode );
-		$rollup  = null !== $load && $this->rollupFacets( $builder );
-		$cost    = ( $rollup ? 0 : 2 ) + ( 'none' === $count_mode || null !== $warm ? 0 : 1 );
+		$load   = $anon ? $this->load : null;
+		$warm   = $this->warm( $builder, $load, $count_mode );
+		$rollup = null !== $load && $this->rollupFacets( $builder );
+		$cost   = ( $rollup ? 0 : 2 ) + ( 'none' === $count_mode || null !== $warm ? 0 : 1 );
 		if ( null !== $load && $cost > 0 ) {
 			$limited = $load->admit( $cost );
 			if ( null !== $limited ) {

@@ -62,6 +62,7 @@ final class QueryContext {
 	 *
 	 * @param QuerySpec $spec Query.
 	 * @return int[]
+	 * @throws QueryTimeoutException Inside a caller-held slot (REST), so the route can degrade.
 	 */
 	public function ids( QuerySpec $spec ): array {
 		try {
@@ -299,10 +300,11 @@ final class QueryContext {
 	/**
 	 * Run a cold SELECT, under the statement timeout when one applies to this request.
 	 *
-	 * @param string                $sql    SQL.
+	 * @param string                  $sql    SQL.
 	 * @param array<int|string,mixed> $params Params.
 	 * @return array<int,array<string,mixed>>
 	 * @throws QueryTimeoutException When the database cancelled the statement.
+	 * @throws \RuntimeException On any other database error.
 	 */
 	private function cold( string $sql, array $params ): array {
 		$ms = ColdWork::timeoutMs();
@@ -316,7 +318,7 @@ final class QueryContext {
 			return $this->db->select( $sql, $params );
 		} catch ( \RuntimeException $e ) {
 			if ( $ms > 0 && ColdWork::isTimeout( $e->getMessage() ) ) {
-				throw new QueryTimeoutException( 'NF query timed out.', 0, $e );
+				throw new QueryTimeoutException( 'NF query timed out.', 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 			}
 			throw $e;
 		}

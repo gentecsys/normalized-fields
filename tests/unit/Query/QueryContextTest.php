@@ -443,7 +443,7 @@ class QueryContextTest extends WP_UnitTestCase {
 	public function test_anonymous_count_without_slot_degrades(): void {
 		$this->make( 10, 1 );
 		$this->make( 20, 1 );
-		$q = fn() => $this->q()->where( 'ctxprice', '>', 5 );
+		$q     = fn() => $this->q()->where( 'ctxprice', '>', 5 );
 		add_filter( 'nf/rest/cold_slots', static fn(): array => array( 'count' => 0 ) );
 		$fired = 0;
 		add_action(
