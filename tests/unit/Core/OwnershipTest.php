@@ -84,4 +84,14 @@ class OwnershipTest extends WP_UnitTestCase {
 		$this->assertTrue( $o->owns( 'fld_a' ) );
 		$this->assertFalse( $o->ownsAll() );
 	}
+
+	/**
+	 * Refresh stores the detected mode (no ACF is loaded in the test run).
+	 */
+	public function test_refresh_stores_mode(): void {
+		delete_option( Ownership::MODE_OPTION );
+		$mode = Ownership::refresh();
+		$this->assertSame( $mode->value, get_option( Ownership::MODE_OPTION ) );
+		$this->assertSame( $mode, ( new Ownership() )->mode() );
+	}
 }

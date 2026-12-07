@@ -132,7 +132,10 @@ final class MetaInterceptor {
 		if ( null !== $this->active ) {
 			return (bool) ( $this->active )();
 		}
-		return null !== $this->owner ? $this->owner->anyOwned() : ! defined( 'ACF_VERSION' );
+		if ( null !== $this->owner && null !== $this->owner->mode() ) {
+			return $this->owner->anyOwned();
+		}
+		return ! defined( 'ACF_VERSION' ); // No stored mode (not detected yet): the old gate.
 	}
 
 	/**
@@ -177,7 +180,7 @@ final class MetaInterceptor {
 		);
 		$row  = ( new FieldScope() )->choose( $rows, $type ?? ObjectType::Post, $subtype, $name );
 		$def  = null;
-		if ( null !== $row && ( null === $this->owner || $this->owner->owns( (string) $row['field_key'] ) ) ) {
+		if ( null !== $row && ( null === $this->owner || null === $this->owner->mode() || $this->owner->owns( (string) $row['field_key'] ) ) ) {
 			$def = array(
 				'key'   => (string) $row['field_key'],
 				'table' => DataTable::from( (string) $row['data_table'] ),
