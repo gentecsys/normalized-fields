@@ -110,9 +110,9 @@ final class CoreExtension {
 	/**
 	 * Resolve the `nf` parameter before the collection callback runs; a bad or over-limit query is refused here.
 	 *
-	 * @param mixed            $response Response so far.
-	 * @param array<string,mixed> $handler Route handler.
-	 * @param \WP_REST_Request $request  Request.
+	 * @param mixed               $response Response so far.
+	 * @param array<string,mixed> $handler  Route handler.
+	 * @param \WP_REST_Request    $request  Request.
 	 * @return mixed
 	 */
 	public function beforeCallbacks( mixed $response, $handler, $request ): mixed {
