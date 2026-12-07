@@ -48,10 +48,10 @@ final class RateLimiter {
 			'window' => 60,
 		);
 		$budget   = apply_filters( 'nf/rest/cost_budget', $defaults ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		$budget = is_array( $budget ) ? $budget : array();
-		$tight  = max( 1, (int) ( $budget['tight'] ?? 30 ) );
-		$loose  = max( 1, (int) ( $budget['loose'] ?? 120 ) );
-		$window = max( 1, (int) ( $budget['window'] ?? 60 ) );
+		$budget   = is_array( $budget ) ? $budget : array();
+		$tight    = max( 1, (int) ( $budget['tight'] ?? 30 ) );
+		$loose    = max( 1, (int) ( $budget['loose'] ?? 120 ) );
+		$window   = max( 1, (int) ( $budget['window'] ?? 60 ) );
 
 		if ( 16 === strlen( $packed ) ) {
 			$first  = max( 1, min( 128, (int) apply_filters( 'nf/rest/ipv6_prefix', 64 ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
