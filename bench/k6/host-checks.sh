@@ -17,7 +17,7 @@ curl -sSI "$q?where%5Bnope%5D=1" | grep -i -E '^(HTTP|cache-control|age)' || tru
 
 echo "== Client IP seen by the site: send two requests with different X-Forwarded-For; the IP bucket must not change"
 for ip in 203.0.113.7 198.51.100.9; do
-	curl -sS -o /dev/null -D - -H "X-Forwarded-For: $ip" "$q?per_page=1&_c=$RANDOM" | grep -i -E '^(HTTP|x-nf-)' || true
+	curl -sS -o /dev/null -D - -H "X-Forwarded-For: $ip" "$q?per_page=$((11 + RANDOM % 90))" | grep -i -E '^(HTTP|x-nf-|retry-after|cache-control)' || true
 done
 
 echo "== Authenticated-looking cookie must not change the cached anonymous answer"

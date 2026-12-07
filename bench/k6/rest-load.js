@@ -4,6 +4,9 @@
 // list (profile-shaped /query), facets (/facets), cold (varied valid queries that miss caches).
 import http from 'k6/http';
 import { check } from 'k6';
+
+// 429 and 503 are the specified degradation, not failures; a 308 is a script error.
+http.setResponseCallback( http.expectedStatuses( 200, 429, 503 ) );
 import { Counter, Trend } from 'k6/metrics';
 
 const BASE = (__ENV.BASE_URL || 'http://localhost:8888').replace(/\/$/, '');
@@ -50,26 +53,30 @@ const url = ( route, qs ) => `${ BASE }${ PREFIX }/nf/v1/${ route }/${ TYPE }?${
 function run( res, trend ) {
 	if ( res.status === 503 ) degraded.add( 1 );
 	if ( res.status === 429 ) limited.add( 1 );
-	if ( trend ) trend.add( res.timings.duration );
-	check( res, { 'ok or degraded as specified': ( r ) => [ 200, 429, 503 ].includes( r.status ) } );
+	if ( trend && res.status === 200 && ! res.headers[ 'X-Nf-Degraded' ] ) trend.add( res.timings.duration );
+	check( res, { '200, 429 or 503 (no redirect)': ( r ) => [ 200, 429, 503 ].includes( r.status ) } );
 }
 
-// A cache-busting parameter changes the full-page cache key but not the query.
-const bust = () => `_b=${ Math.random().toString( 36 ).slice( 2 ) }`;
+// Cache variation uses valid parameter values only: the early guard refuses unknown parameters
+// and redirects (308) any non-canonical URL. URLs below have sorted keys, no default values and
+// encoded brackets and commas. Range values must align with the collection profile's buckets.
+const rnd = ( n ) => Math.floor( Math.random() * n );
+const get = ( u ) => http.get( u, { redirects: 0 } );
 
 export function bootstrap() {
-	run( http.get( `${ BASE }${ PREFIX }/nf/v1/collections?${ bust() }` ), bootTime );
+	run( get( `${ BASE }${ PREFIX }/nf/v1/collections` ), bootTime );
 }
 
 export function list() {
-	run( http.get( url( 'query', `per_page=20&count=capped&${ bust() }` ) ) );
+	// per_page 11..100 (10 is the default and is omitted from canonical URLs).
+	run( get( url( 'query', `per_page=${ 11 + rnd( 90 ) }` ) ) );
 }
 
 export function facets() {
-	run( http.get( url( 'facets', `facets=${ FACETS }&${ bust() }` ) ), facetTime );
+	run( get( url( 'facets', `facets=${ FACETS }&where%5Bprice%5D%5Bgte%5D=${ rnd( 10 ) * 10 }` ) ) );
 }
 
 export function cold() {
-	const lo = Math.floor( Math.random() * 90 );
-	run( http.get( url( 'query', `where[price][between]=${ lo },${ lo + 10 }&per_page=10&count=none&${ bust() }` ) ) );
+	const lo = rnd( 9 ) * 10;
+	run( get( url( 'query', `count=none&per_page=${ 11 + rnd( 90 ) }&where%5Bprice%5D%5Bbetween%5D=${ lo }%2C${ lo + 10 }` ) ) );
 }

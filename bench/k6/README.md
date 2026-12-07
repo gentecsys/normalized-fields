@@ -14,10 +14,14 @@ Load tests for the anonymous `nf/v1` routes. Not loaded by the plugin.
     bench/k6/run.sh http://localhost:8888 1m
 
 Environment variables: `POST_TYPE`, `FACETS`, `RATE` (requests per second per scenario), `DURATION`, `REST_PREFIX`.
-Scenarios: `bootstrap` (a cache-busted `/collections` request, close to plugin boot cost), `list`, `facets` and `cold` (varied range queries). 429 and 503 are counted as the specified degradation, not as failures.
+Scenarios: `bootstrap` (`/collections`: REST bootstrap plus the collection list), `list`, `facets` and `cold` (varied range queries). 429, 503 and degraded 200s (`X-NF-Degraded`) are specified degradation: they are not failures and are left out of the latency trends. Redirects are disabled, so a 308 shows up as a script error (non-canonical URL). URLs vary only valid parameter values, because the guard refuses unknown parameters.
 
-Record `nf_bootstrap_ms` and `nf_facets_ms` (p50, p95) for each dataset size as the baseline, and compare later runs against it.
+Record `nf_bootstrap_ms` and `nf_facets_ms` (med, p95) for each dataset size as the baseline, and compare later runs against it.
 
 ## Hosted checks
 
 `bench/k6/host-checks.sh <url>` prints cache headers, the 4xx caching, the client IP behaviour and the cookie behaviour on a hosted site behind an edge cache. It needs a real hosted environment and is run by the site owner.
+
+## Fixture
+
+`price` and `categories` need `show_in_rest` and `rest_filterable`, and the collection needs a `rest_profiles` entry with range buckets that match the `price` steps used in `rest-load.js` (10). Raise `RATE` for a saturation run, since the default does not fill the cold slots. Verify against a small seeded site first.
