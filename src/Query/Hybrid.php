@@ -216,7 +216,7 @@ final class Hybrid {
 				$this->failClosed( $query, 'no pivot set for the post type' );
 				return;
 			}
-			$ids = $this->context->ids( $spec );
+			$ids = $this->context->idsStrict( $spec );
 		} catch ( \Throwable $e ) {
 			$this->failClosed( $query, 'backend: ' . $e->getMessage() );
 			return;
@@ -272,7 +272,7 @@ final class Hybrid {
 			$spec     = null === $statuses ? null : $this->pureSpec( $split, $vars, $statuses, $per, $offset );
 			if ( null !== $spec ) {
 				// Nothing on the core side but type, status and paging: NF pages its own list.
-				$ids = $this->context->ids( $spec );
+				$ids = $this->context->idsStrict( $spec );
 				if ( empty( $vars['no_found_rows'] ) ) {
 					$this->totals         ??= new \WeakMap();
 					$this->totals[ $query ] = $this->context->count( $spec );
@@ -283,7 +283,7 @@ final class Hybrid {
 			$core = $this->coreIds( $query, array(), $cap + 1 );
 			if ( count( $core ) <= $cap ) {
 				// Core side is the smaller one: filter it on the NF side.
-				$ids = array() === $core ? array() : $this->context->ids( $this->limited( $full, array( new Condition( 'ID', 'in', $core ) ), $cap + 1, 0 ) );
+				$ids = array() === $core ? array() : $this->context->idsStrict( $this->limited( $full, array( new Condition( 'ID', 'in', $core ) ), $cap + 1, 0 ) );
 				$this->finish( $query, $ids, (bool) $split['ordered'] );
 				return;
 			}
@@ -594,7 +594,7 @@ final class Hybrid {
 		$have  = 0;
 		$after = null;
 		while ( $have <= $max ) {
-			$rows = $this->context->ids( $this->limited( $full, array(), min( $chunk, $max + 1 - $have ), 0, $after ) );
+			$rows = $this->context->idsStrict( $this->limited( $full, array(), min( $chunk, $max + 1 - $have ), 0, $after ) );
 			array_push( $out, ...$rows );
 			$have += count( $rows );
 			if ( count( $rows ) < $chunk || $have > $max ) {
@@ -604,7 +604,7 @@ final class Hybrid {
 			$after = $this->context->cursor( $full, (int) end( $rows ) );
 			if ( null === $after ) {
 				// The last row vanished mid-read: fall back to an offset rather than return a short list.
-				$rows = $this->context->ids( $this->limited( $full, array(), min( $chunk, $max + 1 - $have ), $have ) );
+				$rows = $this->context->idsStrict( $this->limited( $full, array(), min( $chunk, $max + 1 - $have ), $have ) );
 				array_push( $out, ...$rows );
 				$have += count( $rows );
 				if ( count( $rows ) < $chunk || $have > $max ) {

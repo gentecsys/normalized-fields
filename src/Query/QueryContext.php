@@ -64,12 +64,8 @@ final class QueryContext {
 	 * @return int[]
 	 */
 	public function ids( QuerySpec $spec ): array {
-		$c = $this->compile( $spec );
-		if ( null === $c ) {
-			return array();
-		}
 		try {
-			$rows = $this->cold( $c->sql, $c->params );
+			return $this->idsStrict( $spec );
 		} catch ( QueryTimeoutException $e ) {
 			if ( ColdWork::held() ) {
 				throw $e;
@@ -83,7 +79,21 @@ final class QueryContext {
 			do_action( 'nf/query/timeout', $spec, 'list' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return array();
 		}
-		return array_map( static fn( array $r ): int => (int) $r['object_id'], $rows );
+	}
+
+	/**
+	 * Matching object ids in query order; a statement timeout always throws, so callers that cache the result never store a short list.
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @return int[]
+	 * @throws QueryTimeoutException When the statement timeout fired.
+	 */
+	public function idsStrict( QuerySpec $spec ): array {
+		$c = $this->compile( $spec );
+		if ( null === $c ) {
+			return array();
+		}
+		return array_map( static fn( array $r ): int => (int) $r['object_id'], $this->cold( $c->sql, $c->params ) );
 	}
 
 	/**
@@ -169,6 +179,9 @@ final class QueryContext {
 	 * @return int|null Null when only the live statement can answer.
 	 */
 	public function warmCount( QuerySpec $spec ): ?int {
+		if ( null === $this->pivot->findSetId( $spec->type, $spec->subtype ) ) {
+			return null;
+		}
 		return $this->lookup( $spec )[0];
 	}
 

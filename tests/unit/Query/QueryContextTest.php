@@ -508,4 +508,13 @@ class QueryContextTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'MAX_EXECUTION_TIME', $seen[0] );
 		$this->assertStringContainsString( 'MAX_EXECUTION_TIME(250)', (string) end( $seen ) );
 	}
+
+	/**
+	 * A type with no pivot set is not a warm hit, so injected runners and slots still apply.
+	 */
+	public function test_warm_count_is_null_without_a_set(): void {
+		$b = new NF\Query\Builder( 'nf_ctx_none_type', $this->context );
+		$this->assertNull( $b->warmCount() );
+		$this->assertSame( 0, $b->count() );
+	}
 }
