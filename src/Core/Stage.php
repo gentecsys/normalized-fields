@@ -27,6 +27,6 @@ enum Stage: string {
 	 * @return bool
 	 */
 	public function ownsValues(): bool {
-		return self::ReadNf === $this || self::Standalone === $this;
+		return self::ReadNf === $this || self::Standalone === $this; // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext -- Enum method.
 	}
 }

@@ -257,7 +257,7 @@ final class Plugin {
 		return self::$ownership ??= new Core\Ownership(
 			static function ( string $key ): string {
 				// Walk up the parent chain to the collection (group) key.
-				for ( $i = 0; $i < 10 && '' !== $key && ! str_starts_with( $key, 'group_' ); $i++ ) {
+				for ( $i = 0, $limit = 10; $i < $limit && '' !== $key && ! str_starts_with( $key, 'group_' ); $i++ ) {
 					$field  = function_exists( 'acf_get_field' ) ? acf_get_field( $key ) : self::localRegistry()->field( $key );
 					$parent = is_array( $field ) ? ( $field['parent'] ?? '' ) : '';
 					// Database fields carry the parent's post ID; its post_name is the key.
