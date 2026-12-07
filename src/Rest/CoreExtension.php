@@ -75,11 +75,11 @@ final class CoreExtension {
 			$object_type,
 			'nf',
 			array(
-				'get_callback'    => function ( $object ) use ( $kind ) {
-					return (object) $this->objects->valuesFor( $kind, (int) ( is_array( $object ) ? ( $object['id'] ?? 0 ) : 0 ) );
+				'get_callback'    => function ( $subject ) use ( $kind ) {
+					return (object) $this->objects->valuesFor( $kind, (int) ( is_array( $subject ) ? ( $subject['id'] ?? 0 ) : 0 ) );
 				},
-				'update_callback' => function ( $value, $object ) use ( $kind ) {
-					$id = (int) ( $object->ID ?? $object->term_id ?? $object->comment_ID ?? 0 );
+				'update_callback' => function ( $value, $subject ) use ( $kind ) {
+					$id = (int) ( $subject->ID ?? $subject->term_id ?? $subject->comment_ID ?? 0 );
 					return $this->objects->saveFor( $kind, $id, is_array( $value ) ? $value : array() );
 				},
 				'schema'          => array(
@@ -169,7 +169,9 @@ final class CoreExtension {
 	private function postTypeOfRoute( string $route ): ?string {
 		$route = '/' . trim( $route, '/' );
 		foreach ( get_post_types( array( 'show_in_rest' => true ), 'objects' ) as $type ) {
-			$base = '/' . ( $type->rest_namespace ?: 'wp/v2' ) . '/' . ( $type->rest_base ?: $type->name );
+			$space = '' !== (string) $type->rest_namespace ? (string) $type->rest_namespace : 'wp/v2';
+			$slug  = '' !== (string) $type->rest_base ? (string) $type->rest_base : $type->name;
+			$base  = '/' . $space . '/' . $slug;
 			if ( $route === $base ) {
 				return $type->name;
 			}

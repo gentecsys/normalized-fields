@@ -5,7 +5,7 @@
  * @package NF
  */
 
-// phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
+// phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Generic.Formatting.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
 use NF\Acf\LocalRegistry;
 use NF\Rest\CoreExtension;
@@ -205,15 +205,16 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * saveFor() writes nothing without a login.
+	 * Saving through the controller writes nothing without a login.
 	 */
 	public function test_save_for_anonymous_is_noop(): void {
 		$this->boot();
 		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
-		$controller = new ObjectFieldsController( new LocalRegistry(), new Exposure(), new Headers(), null, function (): bool {
+		$write      = function (): bool {
 			$this->values['written'] = true;
 			return true;
-		} );
+		};
+		$controller = new ObjectFieldsController( new LocalRegistry(), new Exposure(), new Headers(), null, $write );
 		$this->assertTrue( $controller->saveFor( 'post', $id, array( 'a' => 'x' ) ) );
 		$this->assertArrayNotHasKey( 'written', $this->values );
 	}
