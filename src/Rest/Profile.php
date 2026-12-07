@@ -158,18 +158,18 @@ final class Profile {
 	/**
 	 * Is a value in a declared list.
 	 *
-	 * @param mixed  $list    Declared list.
+	 * @param mixed  $declared Declared list.
 	 * @param string $value   Requested value.
 	 * @param bool   $by_name Compare each comma separated part (sorts) instead of the whole string.
 	 * @return bool
 	 */
-	private static function listed( mixed $list, string $value, bool $by_name = false ): bool {
-		$list = is_array( $list ) ? array_map( 'strval', $list ) : array();
+	private static function listed( mixed $declared, string $value, bool $by_name = false ): bool {
+		$names = is_array( $declared ) ? array_map( 'strval', $declared ) : array();
 		if ( ! $by_name ) {
-			return in_array( $value, $list, true );
+			return in_array( $value, $names, true );
 		}
 		foreach ( explode( ',', $value ) as $part ) {
-			if ( ! in_array( $part, $list, true ) ) {
+			if ( ! in_array( $part, $names, true ) ) {
 				return false;
 			}
 		}

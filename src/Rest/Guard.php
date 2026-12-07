@@ -235,7 +235,12 @@ final class Guard {
 		}
 		header( 'Content-Type: application/json; charset=utf-8' );
 		header( 'Cache-Control: public, max-age=60' );
-		echo json_encode( array( 'code' => $result['code'], 'message' => $result['message'], 'data' => array( 'status' => $result['status'] ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput, WordPress.WP.AlternativeFunctions.json_encode_json_encode
+		$body = array(
+			'code'    => $result['code'],
+			'message' => $result['message'],
+			'data'    => array( 'status' => $result['status'] ),
+		);
+		echo json_encode( $body ); // phpcs:ignore WordPress.Security.EscapeOutput, WordPress.WP.AlternativeFunctions.json_encode_json_encode
 		exit;
 	}
 }

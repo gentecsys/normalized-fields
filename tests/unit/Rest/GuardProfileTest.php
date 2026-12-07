@@ -5,6 +5,8 @@
  * @package NF
  */
 
+// phpcs:disable Squiz.Commenting.FunctionComment.Missing, WordPress.Arrays.ArrayDeclarationSpacing, WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.WP.AlternativeFunctions
+
 declare(strict_types=1);
 
 use NF\Rest\Guard;
