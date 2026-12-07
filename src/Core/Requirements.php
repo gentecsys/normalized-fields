@@ -64,6 +64,9 @@ final class Requirements {
 		if ( class_exists( 'NF\Install\Schema' ) ) {
 			( new \NF\Install\Upgrader() )->maybe_upgrade();
 		}
+		if ( class_exists( 'NF\Core\Ownership' ) ) {
+			\NF\Core\Ownership::refresh();
+		}
 	}
 
 	/**

@@ -242,6 +242,31 @@ final class Plugin {
 	}
 
 	/**
+	 * Site mode and field ownership.
+	 *
+	 * @var Core\Ownership|null
+	 */
+	private static ?Core\Ownership $ownership = null;
+
+	/**
+	 * Field ownership service: the stored site mode and per-collection stages.
+	 *
+	 * @return Core\Ownership
+	 */
+	public static function ownership(): Core\Ownership {
+		return self::$ownership ??= new Core\Ownership(
+			static function ( string $key ): string {
+				// Walk up the parent chain to the collection (group) key.
+				for ( $i = 0; $i < 10 && '' !== $key && 0 !== strpos( $key, 'group_' ); $i++ ) {
+					$field = function_exists( 'acf_get_field' ) ? acf_get_field( $key ) : self::localRegistry()->field( $key );
+					$key   = is_array( $field ) ? (string) ( $field['parent'] ?? '' ) : '';
+				}
+				return 0 === strpos( $key, 'group_' ) ? $key : '';
+			}
+		);
+	}
+
+	/**
 	 * ACF read API.
 	 *
 	 * @var Acf\Reader|null
@@ -393,20 +418,21 @@ final class Plugin {
 				new Rest\QueryController( self::localRegistry(), $exposure, new Rest\Headers(), null, null, null, null, null, Rest\LoadControl::fromEnvironment() )
 			);
 		}
+		$owner = self::ownership();
 		/**
-		 * Whether NF answers the core meta API for its fields (Layer 1). Off until standalone mode lands (WP 3.6).
+		 * Whether NF answers the core meta API for its fields (Layer 1). Defaults to on when the stored site mode says NF owns a field.
 		 *
-		 * @param bool $on Default false.
+		 * @param bool $on Default from the site mode.
 		 */
-		if ( apply_filters( 'nf/meta/intercept', false ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-			$services[] = new Acf\MetaInterceptor( self::store(), self::db() );
+		if ( apply_filters( 'nf/meta/intercept', $owner->anyOwned() ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$services[] = new Acf\MetaInterceptor( self::store(), self::db(), null, null, $owner );
 		}
 		/**
 		 * Whether NF answers translatable WP_Query objects from the pivot (full short-circuit). Off until read-NF mode lands.
 		 *
-		 * @param bool $on Default false.
+		 * @param bool $on Default on for native sites.
 		 */
-		if ( apply_filters( 'nf/query/short_circuit', false ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( apply_filters( 'nf/query/short_circuit', $owner->ownsAll() ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$pre        = new Query\PreQuery( self::queryContext() );
 			$services[] = $pre;
 			$services[] = new Query\Hybrid( self::queryContext(), $pre );

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Acf;
 
 use NF\Backend\BackendInterface;
+use NF\Core\Ownership;
 use NF\Install\Upgrader;
 use NF\Pivot\FieldScope;
 use NF\Storage\DataTable;
@@ -70,8 +71,9 @@ final class MetaInterceptor {
 	 * @param BackendInterface $db     Backend.
 	 * @param \Closure|null    $active Whether interception is on: fn(): bool. Defaults to "ACF is not loaded".
 	 * @param \Closure|null    $typeOf ACF type of a field key: fn( string ): string. Defaults to acf_get_field() when present.
+	 * @param Ownership|null   $owner  Field ownership: only NF-owned fields are answered. Without it, interception is on while ACF is absent.
 	 */
-	public function __construct( private Store $store, private BackendInterface $db, private ?\Closure $active = null, private ?\Closure $typeOf = null ) {}
+	public function __construct( private Store $store, private BackendInterface $db, private ?\Closure $active = null, private ?\Closure $typeOf = null, private ?Ownership $owner = null ) {}
 
 	/**
 	 * ACF type of a field key, empty when unknown.
@@ -127,7 +129,10 @@ final class MetaInterceptor {
 	 * @return bool
 	 */
 	private function isActive(): bool {
-		return null !== $this->active ? (bool) ( $this->active )() : ! defined( 'ACF_VERSION' );
+		if ( null !== $this->active ) {
+			return (bool) ( $this->active )();
+		}
+		return null !== $this->owner ? $this->owner->anyOwned() : ! defined( 'ACF_VERSION' );
 	}
 
 	/**
@@ -172,7 +177,7 @@ final class MetaInterceptor {
 		);
 		$row  = ( new FieldScope() )->choose( $rows, $type ?? ObjectType::Post, $subtype, $name );
 		$def  = null;
-		if ( null !== $row ) {
+		if ( null !== $row && ( null === $this->owner || $this->owner->owns( (string) $row['field_key'] ) ) ) {
 			$def = array(
 				'key'   => (string) $row['field_key'],
 				'table' => DataTable::from( (string) $row['data_table'] ),
