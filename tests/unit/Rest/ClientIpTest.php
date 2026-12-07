@@ -49,6 +49,17 @@ class ClientIpTest extends TestCase {
 		$this->assertSame( '0.0.0.0', ClientIp::resolve( array() ) );
 	}
 
+	public function test_malformed_cidr_never_trusts_everyone(): void {
+		foreach ( array( '10.0.0.0/abc', '/', '10.0.0.0/', '10.0.0.0/33', 'proxy.example' ) as $bad ) {
+			$this->assertFalse( ClientIp::trusted( '203.0.113.9', array( $bad ) ), $bad );
+		}
+	}
+
+	public function test_ipv4_mapped_addresses_are_normalised(): void {
+		$this->assertSame( '203.0.113.9', ClientIp::resolve( array( 'REMOTE_ADDR' => '::ffff:203.0.113.9' ) ) );
+		$this->assertTrue( ClientIp::trusted( '::ffff:10.1.1.1', array( '10.0.0.0/8' ) ) );
+	}
+
 	public function test_ipv6_ranges_and_masks(): void {
 		$this->assertTrue( ClientIp::trusted( '2001:db8::5', array( '2001:db8::/32' ) ) );
 		$this->assertFalse( ClientIp::trusted( '2001:db9::5', array( '2001:db8::/32' ) ) );

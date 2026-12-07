@@ -5,7 +5,7 @@
  * @package NF
  */
 
-// phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
+// phpcs:disable Squiz.Commenting.FunctionComment.Missing, PEAR.Functions.FunctionCallSignature, Generic.Formatting.MultipleStatementAlignment, WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
 use NF\Rest\ColdSlots;
 use NF\Rest\LoadControl;

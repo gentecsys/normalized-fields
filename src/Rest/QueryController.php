@@ -81,15 +81,15 @@ final class QueryController {
 	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry $registry Collection registry.
-	 * @param Exposure      $exposure Exposure rules.
-	 * @param Headers       $headers  Cache headers.
-	 * @param \Closure|null $ids      Id runner override (tests).
-	 * @param \Closure|null $count    Count runner override (tests).
-	 * @param \Closure|null $read     Value reader override (tests).
-	 * @param \Closure|null $cursor   Cursor values override (tests).
-	 * @param \Closure|null $facets   Facet runner override (tests).
-	 * @param LoadControl|null $load  Anonymous load control; null disables it.
+	 * @param LocalRegistry    $registry Collection registry.
+	 * @param Exposure         $exposure Exposure rules.
+	 * @param Headers          $headers  Cache headers.
+	 * @param \Closure|null    $ids      Id runner override (tests).
+	 * @param \Closure|null    $count    Count runner override (tests).
+	 * @param \Closure|null    $read     Value reader override (tests).
+	 * @param \Closure|null    $cursor   Cursor values override (tests).
+	 * @param \Closure|null    $facets   Facet runner override (tests).
+	 * @param LoadControl|null $load     Anonymous load control; null disables it.
 	 */
 	public function __construct(
 		private readonly LocalRegistry $registry,

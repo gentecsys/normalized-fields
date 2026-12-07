@@ -38,11 +38,16 @@ final class RateLimiter {
 	 * @return bool False when a budget is exceeded.
 	 */
 	public function charge( string $ip, int $cost ): bool {
-		$packed = inet_pton( $ip );
+		$packed = inet_pton( ClientIp::unmap( $ip ) );
 		if ( false === $packed ) {
 			return true;
 		}
-		$budget = apply_filters( 'nf/rest/cost_budget', array( 'tight' => 30, 'loose' => 120, 'window' => 60 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores,Universal.Arrays.MultipleStatementAlignment
+		$defaults = array(
+			'tight'  => 30,
+			'loose'  => 120,
+			'window' => 60,
+		);
+		$budget   = apply_filters( 'nf/rest/cost_budget', $defaults ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$budget = is_array( $budget ) ? $budget : array();
 		$tight  = max( 1, (int) ( $budget['tight'] ?? 30 ) );
 		$loose  = max( 1, (int) ( $budget['loose'] ?? 120 ) );
@@ -58,6 +63,9 @@ final class RateLimiter {
 		}
 		$slot = (int) floor( time() / $window );
 		foreach ( array( $tight, $loose ) as $i => $limit ) {
+			if ( $i > 0 && $bits[1] === $bits[0] ) {
+				break; // Same prefix: charge once, against the tight budget.
+			}
 			$key   = 'nf_rl_' . $family . '_' . $bits[ $i ] . '_' . md5( ClientIp::masked( $packed, $bits[ $i ] ) ) . '_' . $slot;
 			$total = $this->increment( $key, max( 1, $cost ), $window * 2 );
 			if ( null !== $total && $total > $limit ) {
