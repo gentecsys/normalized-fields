@@ -72,7 +72,7 @@ final class LoadControl {
 			return array( false, null );
 		}
 		try {
-			return array( true, $work() );
+			return array( true, \NF\Query\ColdWork::scope( $work ) );
 		} finally {
 			$this->slots->release( $slot );
 		}
