@@ -28,6 +28,13 @@ class QueryRestTest extends WP_UnitTestCase {
 	private ?Builder $seen = null;
 
 	/**
+	 * Anonymous load control for the controller under test.
+	 *
+	 * @var \NF\Rest\LoadControl|null
+	 */
+	private ?\NF\Rest\LoadControl $load = null;
+
+	/**
 	 * Ids the stub returns.
 	 *
 	 * @var int[]
@@ -129,7 +136,7 @@ class QueryRestTest extends WP_UnitTestCase {
 		( new \NF\Rest\Server(
 			new CollectionsController( $r, $exposure ),
 			new ObjectFieldsController( $r, $exposure, new Headers() ),
-			new QueryController( $r, $exposure, new Headers(), $ids, $count, $read, $cursor, $facets )
+			new QueryController( $r, $exposure, new Headers(), $ids, $count, $read, $cursor, $facets, $this->load )
 		) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		rest_get_server();
@@ -182,6 +189,59 @@ class QueryRestTest extends WP_UnitTestCase {
 		$res = $this->get( '/nf/v1/query/page', array( 'count' => 'none' ) );
 		$this->assertNull( $res->get_data()['total'] );
 		$this->assertArrayNotHasKey( 'X-WP-Total', $res->get_headers() );
+	}
+
+	/**
+	 * Load control with every slot held (or free) and a budget stub.
+	 *
+	 * @param string[] $held   Lock names already held.
+	 * @param bool     $budget Whether the prefix budget allows the request.
+	 */
+	private function loadControl( array $held, bool $budget = true ): \NF\Rest\LoadControl {
+		return new \NF\Rest\LoadControl(
+			new \NF\Rest\ColdSlots( static fn( string $n ): bool => ! in_array( $n, $held, true ), static function (): void {} ),
+			new \NF\Rest\RateLimiter( static fn(): int => $budget ? 1 : 1000000 ),
+			static fn(): string => '203.0.113.9'
+		);
+	}
+
+	/**
+	 * No count slot: 200 with a null total and the degraded header; no list slot: 503; over budget: 429.
+	 */
+	public function test_anonymous_degradation(): void {
+		$this->load = $this->loadControl( array( 'rest_count_0', 'rest_count_1' ) );
+		$this->boot();
+		$this->total = 5;
+		$res         = $this->get( '/nf/v1/query/page', array( 'count' => 'exact' ) );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertNull( $res->get_data()['total'] );
+		$this->assertSame( 'count', $res->get_headers()['X-NF-Degraded'] );
+		$this->assertSame( 'public, max-age=15', $res->get_headers()['Cache-Control'] );
+		$this->assertArrayNotHasKey( 'X-WP-Total', $res->get_headers() );
+
+		$this->load = $this->loadControl( array( 'rest_list_0', 'rest_list_1', 'rest_list_2', 'rest_list_3' ) );
+		$this->boot();
+		$res = $this->get( '/nf/v1/query/page' );
+		$this->assertSame( 503, $res->get_status() );
+		$this->assertSame( 'nf_rest_busy', $res->get_data()['code'] );
+
+		$this->load = $this->loadControl( array(), false );
+		$this->boot();
+		$this->assertSame( 429, $this->get( '/nf/v1/query/page' )->get_status() );
+	}
+
+	/**
+	 * Logged-in requests are exempt from slots and budgets.
+	 */
+	public function test_logged_in_requests_skip_load_control(): void {
+		$this->load = $this->loadControl( array( 'rest_count_0', 'rest_count_1', 'rest_list_0', 'rest_list_1', 'rest_list_2', 'rest_list_3' ), false );
+		$this->boot();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->total = 7;
+		$res         = $this->get( '/nf/v1/query/page' );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertSame( 7, $res->get_data()['total'] );
+		$this->assertArrayNotHasKey( 'X-NF-Degraded', $res->get_headers() );
 	}
 
 	/**

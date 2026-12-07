@@ -89,6 +89,7 @@ final class QueryController {
 	 * @param \Closure|null $read     Value reader override (tests).
 	 * @param \Closure|null $cursor   Cursor values override (tests).
 	 * @param \Closure|null $facets   Facet runner override (tests).
+	 * @param LoadControl|null $load  Anonymous load control; null disables it.
 	 */
 	public function __construct(
 		private readonly LocalRegistry $registry,
@@ -98,7 +99,8 @@ final class QueryController {
 		?\Closure $count = null,
 		?\Closure $read = null,
 		?\Closure $cursor = null,
-		?\Closure $facets = null
+		?\Closure $facets = null,
+		private readonly ?LoadControl $load = null
 	) {
 		$this->facets = $facets ?? static fn( Builder $b, array $names ): array => $b->facets( $names );
 		$this->ids    = $ids ?? static fn( Builder $b ): array => $b->ids();
@@ -187,13 +189,28 @@ final class QueryController {
 		if ( $builder instanceof \WP_Error ) {
 			return $builder;
 		}
+		$load = $anon ? $this->load : null;
+		if ( null !== $load ) {
+			$limited = $load->admit( 'none' === $count_mode ? 2 : 3 );
+			if ( null !== $limited ) {
+				return $limited;
+			}
+		}
+		$degraded = false;
 		try {
-			$groups = ( $this->facets )( $builder, $names );
+			if ( null !== $load ) {
+				list( $free, $groups ) = $load->run( ColdSlots::COUNT, fn(): array => ( $this->facets )( $builder, $names ) );
+				if ( ! $free ) {
+					return LoadControl::busy();
+				}
+			} else {
+				$groups = ( $this->facets )( $builder, $names );
+			}
 			$total  = null;
 			$capped = false;
 			if ( 'none' !== $count_mode ) {
-				$total = ( $this->count )( $builder );
-				if ( 'capped' === $count_mode && $total >= self::COUNT_CAP ) {
+				$total = $this->counted( $builder, $load, $degraded );
+				if ( null !== $total && 'capped' === $count_mode && $total >= self::COUNT_CAP ) {
 					$total  = self::COUNT_CAP;
 					$capped = true;
 				}
@@ -224,10 +241,34 @@ final class QueryController {
 			),
 			array( 'nf-query', 'nf-query-' . $post_type )
 		);
+		if ( $degraded ) {
+			$response->header( 'X-NF-Degraded', 'count' );
+			$response->header( 'Cache-Control', 'public, max-age=15' );
+		}
 		if ( $capped ) {
 			$response->header( 'X-NF-Total-Capped', '1' );
 		}
 		return $response;
+	}
+
+	/**
+	 * Total through a count slot; null with `$degraded` set when anonymous load control has no free slot.
+	 *
+	 * @param Builder          $builder  Query.
+	 * @param LoadControl|null $load     Load control, null for exempt requests.
+	 * @param bool             $degraded Set when the count was skipped.
+	 * @return int|null
+	 */
+	private function counted( Builder $builder, ?LoadControl $load, bool &$degraded ): ?int {
+		if ( null === $load ) {
+			return ( $this->count )( $builder );
+		}
+		list( $free, $total ) = $load->run( ColdSlots::COUNT, fn(): int => ( $this->count )( $builder ) );
+		if ( ! $free ) {
+			$degraded = true;
+			return null;
+		}
+		return (int) $total;
 	}
 
 	/**
@@ -339,8 +380,23 @@ final class QueryController {
 			}
 		}
 		$builder->limit( $per_page + 1 );
+		$load = $anon ? $this->load : null;
+		if ( null !== $load ) {
+			$limited = $load->admit( 'none' === $count_mode ? 1 : 2 );
+			if ( null !== $limited ) {
+				return $limited;
+			}
+		}
+		$degraded = false;
 		try {
-			$ids  = ( $this->ids )( $builder );
+			if ( null !== $load ) {
+				list( $free, $ids ) = $load->run( ColdSlots::LIST, fn(): array => ( $this->ids )( $builder ) );
+				if ( ! $free ) {
+					return LoadControl::busy();
+				}
+			} else {
+				$ids = ( $this->ids )( $builder );
+			}
 			$more = count( $ids ) > $per_page;
 			$ids  = array_slice( $ids, 0, $per_page );
 			$next = null;
@@ -351,8 +407,8 @@ final class QueryController {
 			$total  = null;
 			$capped = false;
 			if ( 'none' !== $count_mode ) {
-				$total = ( $this->count )( $builder );
-				if ( 'capped' === $count_mode && $total >= self::COUNT_CAP ) {
+				$total = $this->counted( $builder, $load, $degraded );
+				if ( null !== $total && 'capped' === $count_mode && $total >= self::COUNT_CAP ) {
 					$total  = self::COUNT_CAP;
 					$capped = true;
 				}
@@ -419,6 +475,10 @@ final class QueryController {
 			),
 			array( 'nf-query', 'nf-query-' . $post_type )
 		);
+		if ( $degraded ) {
+			$response->header( 'X-NF-Degraded', 'count' );
+			$response->header( 'Cache-Control', 'public, max-age=15' );
+		}
 		if ( null !== $total ) {
 			$response->header( 'X-WP-Total', (string) $total );
 			$response->header( 'X-WP-TotalPages', (string) (int) ceil( $total / $per_page ) );
