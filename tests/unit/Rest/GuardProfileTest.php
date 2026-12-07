@@ -44,6 +44,22 @@ class GuardProfileTest extends TestCase {
 		$this->assertSame( 400, $r['status'] );
 	}
 
+	public function test_case_and_encoding_variants_do_not_bypass(): void {
+		foreach ( array( '/wp-json/NF/v1/Query/event?x=1', '/wp-json/nf/v1/%71uery/event?x=1', '/wp-json//nf/v1/query/event?x=1' ) as $uri ) {
+			$this->assertSame( 400, Guard::inspect( 'GET', $uri )['status'], $uri );
+		}
+		$this->assertSame( 400, Guard::inspect( 'GET', '/?rest_route=/NF/v1/query/event' )['status'] );
+	}
+
+	public function test_redirect_never_leaves_the_site(): void {
+		foreach ( array( '//evil.example/wp-json/nf/v1/query/x?per_page=10', '/\\evil.example/wp-json/nf/v1/query/x?page=1' ) as $uri ) {
+			$r = Guard::inspect( 'GET', $uri );
+			$this->assertSame( 308, $r['status'] );
+			$this->assertStringStartsWith( '/', $r['location'] );
+			$this->assertStringStartsNotWith( '//', $r['location'] );
+		}
+	}
+
 	public function test_long_url_is_refused(): void {
 		$r = Guard::inspect( 'GET', self::BASE . '?search=' . str_repeat( 'a', 2100 ) );
 		$this->assertSame( 400, $r['status'] );

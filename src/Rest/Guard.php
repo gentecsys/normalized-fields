@@ -71,8 +71,9 @@ final class Guard {
 		$uri    = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
 		$cookie = isset( $_SERVER['HTTP_COOKIE'] ) ? (string) $_SERVER['HTTP_COOKIE'] : '';
 		// phpcs:enable
-		if ( str_contains( $cookie, 'wordpress_logged_in_' ) ) {
-			// Logged in, or a forged cookie: the same check repeats at rest_pre_dispatch once WordPress has authenticated.
+		$auth   = ( isset( $_SERVER['HTTP_AUTHORIZATION'] ) || isset( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		if ( $auth || str_contains( $cookie, 'wordpress_logged_in_' ) ) {
+			// Logged in, a forged cookie, or credentials in a header: the same check repeats at rest_pre_dispatch once WordPress has authenticated.
 			return;
 		}
 		$result = self::inspect( $method, $uri, self::mode() );
@@ -95,11 +96,14 @@ final class Guard {
 			return null;
 		}
 		$path  = (string) parse_url( $uri, PHP_URL_PATH ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
+		// One leading slash only (a protocol-relative Location would leave the site); WordPress matches routes case-insensitively and decoded.
+		$path    = '/' . ltrim( (string) preg_replace( '#[\\\\/]+#', '/', $path ), '/' );
+		$decoded = strtolower( rawurldecode( $path ) );
 		$query = (string) parse_url( $uri, PHP_URL_QUERY ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
 		parse_str( $query, $params );
 
-		$routed = isset( $params['rest_route'] ) && is_string( $params['rest_route'] ) && 1 === preg_match( '#^/?nf/v1/(query|facets)(/|$)#', $params['rest_route'] );
-		if ( ! $routed && 1 !== preg_match( '#(^|/)nf/v1/(query|facets)/[^/]+/?$#', $path ) ) {
+		$routed = isset( $params['rest_route'] ) && is_string( $params['rest_route'] ) && 1 === preg_match( '#^[/\\\\]*nf/v1/(query|facets)([/\\\\]|$)#i', rawurldecode( $params['rest_route'] ) );
+		if ( ! $routed && 1 !== preg_match( '#(^|/)nf/v1/(query|facets)/[^/]+/*$#', $decoded ) ) {
 			return null;
 		}
 		if ( 'off' === $mode ) {

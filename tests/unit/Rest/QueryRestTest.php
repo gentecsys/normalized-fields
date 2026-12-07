@@ -58,8 +58,18 @@ class QueryRestTest extends WP_UnitTestCase {
 	/**
 	 * Reset state.
 	 */
+	public function set_up(): void {
+		parent::set_up();
+		// The controller tests exercise the grammar; the profile layer has its own tests.
+		update_option( 'nf_rest_anonymous_mode', 'open' );
+	}
+
+	/**
+	 * Reset state.
+	 */
 	public function tear_down(): void {
 		wp_set_current_user( 0 );
+		delete_option( 'nf_rest_anonymous_mode' );
 		$GLOBALS['wp_rest_server'] = null;
 		parent::tear_down();
 	}

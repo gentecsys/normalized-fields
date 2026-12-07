@@ -44,7 +44,7 @@ final class AnonymousPolicy {
 		if ( null !== $result || ! $request instanceof \WP_REST_Request || is_user_logged_in() ) {
 			return $result;
 		}
-		if ( 1 !== preg_match( '#^/nf/v1/(query|facets)/([^/]+)$#', $request->get_route(), $m ) ) {
+		if ( 1 !== preg_match( '#^/+nf/v1/(query|facets)/([^/]+)/*$#', strtolower( rawurldecode( $request->get_route() ) ), $m ) ) {
 			return $result;
 		}
 		if ( 'GET' !== $request->get_method() && 'HEAD' !== $request->get_method() ) {
@@ -75,7 +75,7 @@ final class AnonymousPolicy {
 		}
 		if ( $check['params'] !== $params ) {
 			$canonical = Guard::canonical( $check['params'] );
-			$path      = (string) wp_parse_url( '' !== $uri ? $uri : rest_url( ltrim( $request->get_route(), '/' ) ), PHP_URL_PATH );
+			$path      = '/' . ltrim( (string) preg_replace( '#[\\\\/]+#', '/', (string) wp_parse_url( '' !== $uri ? $uri : rest_url( ltrim( $request->get_route(), '/' ) ), PHP_URL_PATH ) ), '/' );
 			return $this->redirect( $path . ( '' === $canonical ? '' : '?' . $canonical ) );
 		}
 		return $result;

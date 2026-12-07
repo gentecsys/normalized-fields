@@ -29,6 +29,11 @@ final class Profile {
 	 * @return array{error:?string,params:array<string,mixed>} Error text, or the parameters with ranges snapped.
 	 */
 	public static function check( array $profile, array $params, int $max_values = 20 ): array {
+		foreach ( array( 'search', 'orderby', 'per_page', 'fields', 'embed', 'facets' ) as $scalar ) {
+			if ( isset( $params[ $scalar ] ) && ! is_string( $params[ $scalar ] ) ) {
+				return self::fail( 'Malformed parameter.' );
+			}
+		}
 		$fields = isset( $profile['fields'] ) && is_array( $profile['fields'] ) ? $profile['fields'] : array();
 
 		foreach ( array( 'where', 'any', 'all', 'related', 'tax' ) as $kind ) {
