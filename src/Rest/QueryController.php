@@ -778,6 +778,33 @@ final class QueryController {
 	}
 
 	/**
+	 * Query profile for anonymous requests: the `rest_profiles` of every active collection on the post type, merged.
+	 * Lists are joined, `fields` entries are merged by name, flags are or-ed. No profile gives an empty one.
+	 *
+	 * @param string $post_type Post type.
+	 * @return array<string,mixed>
+	 */
+	public function profileFor( string $post_type ): array {
+		$out = array();
+		foreach ( $this->registry->groups( array( 'post_type' => $post_type ) ) as $group ) {
+			$profile = $group['rest_profiles'] ?? null;
+			if ( ( isset( $group['active'] ) && ! $group['active'] ) || ! is_array( $profile ) ) {
+				continue;
+			}
+			foreach ( $profile as $key => $value ) {
+				if ( 'fields' === $key && is_array( $value ) ) {
+					$out['fields'] = array_merge( $out['fields'] ?? array(), $value );
+				} elseif ( is_array( $value ) ) {
+					$out[ $key ] = array_values( array_unique( array_merge( $out[ $key ] ?? array(), $value ) ) );
+				} elseif ( true === $value ) {
+					$out[ $key ] = true;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Exposed (show_in_rest) fields of every active collection located on a post type.
 	 *
 	 * @param string $post_type Post type.

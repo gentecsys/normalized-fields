@@ -37,6 +37,10 @@ if ( ! is_readable( NF_PATH . 'vendor/autoload.php' ) ) {
 	return;
 }
 
+// Anonymous query guard: plain PHP, runs before Composer so a refused request costs almost nothing.
+require_once NF_PATH . 'src/Rest/Guard.php';
+NF\Rest\Guard::early();
+
 require_once NF_PATH . 'vendor/autoload.php';
 
 register_deactivation_hook( __FILE__, array( 'NF\Install\Activator', 'deactivate' ) );
