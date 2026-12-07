@@ -110,7 +110,7 @@ class GuardProfileTest extends TestCase {
 			'projection' => array( 'id,title,price' ),
 			'facets'     => array( 'city' ),
 		);
-		$ok = array(
+		$ok      = array(
 			'where'    => array( 'city' => array( 'in' => 'a,b' ) ),
 			'orderby'  => 'date,price',
 			'per_page' => '20',
