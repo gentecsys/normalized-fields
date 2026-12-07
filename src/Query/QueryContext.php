@@ -13,6 +13,7 @@ use NF\Backend\BackendInterface;
 use NF\Pivot\Dictionary;
 use NF\Pivot\FieldScope;
 use NF\Pivot\Pivot;
+use NF\Rest\ColdSlots;
 use NF\Storage\DataTable;
 use NF\Storage\FieldDef;
 use NF\Storage\ObjectType;
@@ -61,13 +62,39 @@ final class QueryContext {
 	 *
 	 * @param QuerySpec $spec Query.
 	 * @return int[]
+	 * @throws QueryTimeoutException Inside a caller-held slot (REST), so the route can degrade.
 	 */
 	public function ids( QuerySpec $spec ): array {
+		try {
+			return $this->idsStrict( $spec );
+		} catch ( QueryTimeoutException $e ) {
+			if ( ColdWork::held() ) {
+				throw $e;
+			}
+			/**
+			 * An anonymous front-end list ran past the statement timeout and returned no rows.
+			 *
+			 * @param QuerySpec $spec Query.
+			 * @param string    $kind `list` or `count`.
+			 */
+			do_action( 'nf/query/timeout', $spec, 'list' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			return array();
+		}
+	}
+
+	/**
+	 * Matching object ids in query order; a statement timeout always throws, so callers that cache the result never store a short list.
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @return int[]
+	 * @throws QueryTimeoutException When the statement timeout fired.
+	 */
+	public function idsStrict( QuerySpec $spec ): array {
 		$c = $this->compile( $spec );
 		if ( null === $c ) {
 			return array();
 		}
-		return array_map( static fn( array $r ): int => (int) $r['object_id'], $this->db->select( $c->sql, $c->params ) );
+		return array_map( static fn( array $r ): int => (int) $r['object_id'], $this->cold( $c->sql, $c->params ) );
 	}
 
 	/**
@@ -143,36 +170,158 @@ final class QueryContext {
 	 * @return int
 	 */
 	public function count( QuerySpec $spec, bool $warm = false ): int {
+		return $this->countOrNull( $spec, $warm ) ?? 0;
+	}
+
+	/**
+	 * Count answered without running the live statement: the rollup, the object cache or the table tier.
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @return int|null Null when only the live statement can answer.
+	 */
+	public function warmCount( QuerySpec $spec ): ?int {
+		if ( null === $this->pivot->findSetId( $spec->type, $spec->subtype ) ) {
+			return null;
+		}
+		return $this->lookup( $spec )[0];
+	}
+
+	/**
+	 * Whether the facets of a query come from the rollup (no live statement).
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @return bool
+	 */
+	public function facetsFromRollup( QuerySpec $spec ): bool {
+		$pivotId = $this->pivot->findSetId( $spec->type, $spec->subtype );
+		return null === $pivotId || ( $this->unfiltered( $spec ) && $this->pivot->countsReady( $pivotId ) );
+	}
+
+	/**
+	 * Live count, or null when an anonymous front-end request got no count slot or hit the statement timeout.
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @param bool      $warm True from the recompute job: also store the total in the table tier.
+	 * @return int|null
+	 * @throws QueryTimeoutException Inside a caller-held slot (REST), so the route can degrade.
+	 */
+	public function countOrNull( QuerySpec $spec, bool $warm = false ): ?int {
+		list( $hit, $live ) = $this->lookup( $spec );
+		if ( null !== $hit ) {
+			return $hit;
+		}
+		if ( null === $live ) {
+			return 0;
+		}
+		$slot = null;
+		if ( ! $warm && ! ColdWork::held() && ColdWork::anonymousWeb() ) {
+			$slot = ( new ColdSlots( fn( string $n ): bool => $this->db->tryLock( $n ), fn( string $n ) => $this->db->unlock( $n ) ) )->take( ColdSlots::COUNT );
+			if ( null === $slot ) {
+				/**
+				 * An anonymous front-end count found no free count slot and was skipped.
+				 *
+				 * @param QuerySpec $spec Query.
+				 */
+				do_action( 'nf/query/count_degraded', $spec ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				return null;
+			}
+		}
+		try {
+			$rows = $this->cold( $live['sql'], $live['params'] );
+		} catch ( QueryTimeoutException $e ) {
+			if ( ColdWork::held() ) {
+				throw $e;
+			}
+			do_action( 'nf/query/timeout', $spec, 'count' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			return null;
+		} finally {
+			if ( null !== $slot ) {
+				$this->db->unlock( $slot );
+			}
+		}
+		$total = (int) ( $rows[0]['c'] ?? 0 );
+		CountCache::set( $live['key'], $total );
+		( new CountTable( $this->db ) )->put( $live['key'], $live['pivot'], $live['version'], $total, $warm );
+		return $total;
+	}
+
+	/**
+	 * Answer a count from the rollup, object cache or table tier when possible.
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @return array{0:int|null,1:array{sql:string,params:array<int,mixed>,key:string,pivot:int,version:int}|null} Total (or null) and the live statement when one is needed.
+	 */
+	private function lookup( QuerySpec $spec ): array {
 		$c = $this->compile( $spec );
 		if ( null === $c ) {
-			return 0;
+			return array( 0, null );
 		}
 		$pivotId = $this->pivot->findSetId( $spec->type, $spec->subtype );
 		if ( null === $pivotId ) {
-			return 0;
+			return array( 0, null );
 		}
 		$statuses = array() === $spec->statuses ? array( Status::Publish ) : $spec->statuses;
-		// Unfiltered means no conditions, masks or rows: add a check here whenever QuerySpec gains a filter.
-		if ( array() === $spec->conditions && array() === $spec->masks && array() === $spec->rows && $this->pivot->countsReady( $pivotId ) ) {
-			return $this->pivot->counts()->count( $pivotId, array_map( static fn ( Status $s ): int => $s->value, $statuses ) );
+		if ( $this->unfiltered( $spec ) && $this->pivot->countsReady( $pivotId ) ) {
+			return array( $this->pivot->counts()->count( $pivotId, array_map( static fn ( Status $s ): int => $s->value, $statuses ) ), null );
 		}
 		$version = $this->pivot->writeVersion( $pivotId );
 		$key     = CountCache::key( $pivotId, $version, $c->count_sql, $c->count_params );
 		$cached  = CountCache::get( $key );
 		if ( null !== $cached ) {
-			return $cached;
+			return array( $cached, null );
 		}
-		$table  = new CountTable( $this->db );
-		$stored = $table->get( $key, $pivotId, $version );
+		$stored = ( new CountTable( $this->db ) )->get( $key, $pivotId, $version );
 		if ( null !== $stored ) {
 			CountCache::set( $key, $stored );
-			return $stored;
+			return array( $stored, null );
 		}
-		$rows  = $this->db->select( $c->count_sql, $c->count_params );
-		$total = (int) ( $rows[0]['c'] ?? 0 );
-		CountCache::set( $key, $total );
-		$table->put( $key, $pivotId, $version, $total, $warm );
-		return $total;
+		return array(
+			null,
+			array(
+				'sql'     => $c->count_sql,
+				'params'  => $c->count_params,
+				'key'     => $key,
+				'pivot'   => $pivotId,
+				'version' => $version,
+			),
+		);
+	}
+
+	/**
+	 * Whether a spec has no conditions, masks or rows: add a check here whenever QuerySpec gains a filter.
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @return bool
+	 */
+	private function unfiltered( QuerySpec $spec ): bool {
+		return array() === $spec->conditions && array() === $spec->masks && array() === $spec->rows;
+	}
+
+	/**
+	 * Run a cold SELECT, under the statement timeout when one applies to this request.
+	 *
+	 * @param string                  $sql    SQL.
+	 * @param array<int|string,mixed> $params Params.
+	 * @return array<int,array<string,mixed>>
+	 * @throws QueryTimeoutException When the database cancelled the statement.
+	 * @throws \RuntimeException On any other database error.
+	 */
+	private function cold( string $sql, array $params ): array {
+		$ms = ColdWork::timeoutMs();
+		if ( $ms > 0 ) {
+			$hint = $this->db->dialect()->statementTimeout( $ms );
+			if ( '' !== $hint ) {
+				$sql = (string) preg_replace( '/^(\s*SELECT)\b/i', '$1 ' . $hint, $sql, 1 );
+			}
+		}
+		try {
+			return $this->db->select( $sql, $params );
+		} catch ( \RuntimeException $e ) {
+			if ( $ms > 0 && ColdWork::isTimeout( $e->getMessage() ) ) {
+				throw new QueryTimeoutException( 'NF query timed out.', 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			}
+			throw $e;
+		}
 	}
 
 	/**
@@ -193,7 +342,7 @@ final class QueryContext {
 		$statuses = array() === $spec->statuses ? array( Status::Publish ) : $spec->statuses;
 		$codes    = array_map( static fn ( Status $s ): int => $s->value, $statuses );
 		$facets   = new Facets( $this->db );
-		$ready    = array() === $spec->conditions && array() === $spec->masks && array() === $spec->rows && $this->pivot->countsReady( $in['pivot'] );
+		$ready    = $this->unfiltered( $spec ) && $this->pivot->countsReady( $in['pivot'] );
 		$ids      = null;
 		$out      = array();
 		foreach ( $fields as $name ) {

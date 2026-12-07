@@ -436,4 +436,85 @@ class QueryContextTest extends WP_UnitTestCase {
 		$sql = $this->q()->where( 'ctxprice', '>', 1 )->toSql();
 		$this->assertStringContainsString( 'i1', $sql );
 	}
+
+	/**
+	 * An anonymous front-end count with no free count slot degrades to null and fires the action.
+	 */
+	public function test_anonymous_count_without_slot_degrades(): void {
+		$this->make( 10, 1 );
+		$this->make( 20, 1 );
+		$q     = fn() => $this->q()->where( 'ctxprice', '>', 5 );
+		add_filter( 'nf/rest/cold_slots', static fn(): array => array( 'count' => 0 ) );
+		$fired = 0;
+		add_action(
+			'nf/query/count_degraded',
+			static function () use ( &$fired ): void {
+				++$fired;
+			}
+		);
+		\NF\Query\ColdWork::forceAnonymous( true );
+		try {
+			$this->assertNull( $q()->countOrNull() );
+			$this->assertSame( 1, $fired );
+			$this->assertSame( 0, $q()->count() );
+			// A caller-held slot (REST) is not slotted twice.
+			$this->assertSame( 2, \NF\Query\ColdWork::scope( fn(): int => $q()->count() ) );
+		} finally {
+			\NF\Query\ColdWork::forceAnonymous( null );
+		}
+	}
+
+	/**
+	 * A count the cache already holds needs no slot and is not degraded.
+	 */
+	public function test_warm_count_is_exempt_from_slots(): void {
+		$this->make( 10, 1 );
+		$q = fn() => $this->q()->where( 'ctxprice', '>', 5 );
+		$this->assertNull( $q()->warmCount() );
+		$this->assertSame( 1, $q()->count() );
+		$this->assertSame( 1, $q()->warmCount() );
+		add_filter( 'nf/rest/cold_slots', static fn(): array => array( 'count' => 0 ) );
+		\NF\Query\ColdWork::forceAnonymous( true );
+		try {
+			$this->assertSame( 1, $q()->countOrNull() );
+		} finally {
+			\NF\Query\ColdWork::forceAnonymous( null );
+		}
+	}
+
+	/**
+	 * Anonymous cold statements carry the timeout hint; exempt requests do not.
+	 */
+	public function test_cold_statement_carries_timeout_hint(): void {
+		$this->make( 10, 1 );
+		$seen = array();
+		add_filter(
+			'query',
+			static function ( $sql ) use ( &$seen ) {
+				if ( str_contains( (string) $sql, 'nf_pivot' ) && str_contains( (string) $sql, 'object_id' ) ) {
+					$seen[] = (string) $sql;
+				}
+				return $sql;
+			}
+		);
+		$this->q()->where( 'ctxprice', '>', 5 )->ids();
+		\NF\Query\ColdWork::forceAnonymous( true );
+		try {
+			$this->q()->where( 'ctxprice', '>', 5 )->ids();
+		} finally {
+			\NF\Query\ColdWork::forceAnonymous( null );
+		}
+		$this->assertCount( 2, $seen );
+		$this->assertStringNotContainsString( 'MAX_EXECUTION_TIME', $seen[0] );
+		$this->assertStringContainsString( 'MAX_EXECUTION_TIME(250)', (string) end( $seen ) );
+	}
+
+	/**
+	 * A type with no pivot set is not a warm hit, so injected runners and slots still apply.
+	 */
+	public function test_warm_count_is_null_without_a_set(): void {
+		$b = new NF\Query\Builder( 'nf_ctx_none_type', $this->context );
+		$this->assertNull( $b->warmCount() );
+		$this->assertSame( 0, $b->count() );
+	}
 }

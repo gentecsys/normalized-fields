@@ -529,6 +529,33 @@ final class Builder {
 	}
 
 	/**
+	 * Count answered without a live statement (rollup, object cache or table tier); null when only the live statement can answer.
+	 *
+	 * @return int|null
+	 */
+	public function warmCount(): ?int {
+		return $this->context()->warmCount( $this->toSpec() );
+	}
+
+	/**
+	 * Live count, or null when an anonymous front-end request was degraded (no count slot, or the statement timeout).
+	 *
+	 * @return int|null
+	 */
+	public function countOrNull(): ?int {
+		return $this->context()->countOrNull( $this->toSpec() );
+	}
+
+	/**
+	 * Whether facets come from the rollup, without a live statement.
+	 *
+	 * @return bool
+	 */
+	public function facetsFromRollup(): bool {
+		return $this->context()->facetsFromRollup( $this->toSpec() );
+	}
+
+	/**
 	 * Facet counts per value for dictionary or bitmask fields, over the matches (limit and offset ignored).
 	 *
 	 * @param string[] $fields Field names.

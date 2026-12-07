@@ -63,6 +63,20 @@ class QueryRestTest extends WP_UnitTestCase {
 	private array $groups = array();
 
 	/**
+	 * Exception the id runner throws, if any.
+	 *
+	 * @var \Throwable|null
+	 */
+	private ?\Throwable $fail_ids = null;
+
+	/**
+	 * Exception the count runner throws, if any.
+	 *
+	 * @var \Throwable|null
+	 */
+	private ?\Throwable $fail_count = null;
+
+	/**
 	 * Reset state.
 	 */
 	public function set_up(): void {
@@ -115,9 +129,17 @@ class QueryRestTest extends WP_UnitTestCase {
 		$exposure = new Exposure();
 		$ids      = function ( Builder $b ): array {
 			$this->seen = $b;
+			if ( null !== $this->fail_ids ) {
+				throw $this->fail_ids;
+			}
 			return $this->ids;
 		};
-		$count    = fn(): int => $this->total;
+		$count    = function (): int {
+			if ( null !== $this->fail_count ) {
+				throw $this->fail_count;
+			}
+			return $this->total;
+		};
 		$cursor   = fn( Builder $b, int $id ): array => array( 'k', $id );
 		$facets   = function ( Builder $b ): array {
 			$this->seen = $b;
@@ -228,6 +250,25 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->load = $this->loadControl( array(), false );
 		$this->boot();
 		$this->assertSame( 429, $this->get( '/nf/v1/query/page' )->get_status() );
+	}
+
+	/**
+	 * A statement timeout degrades the count (200, null total) and turns a timed-out list into 503.
+	 */
+	public function test_statement_timeout_degrades(): void {
+		$this->load = $this->loadControl( array() );
+		$this->boot();
+		$this->total      = 5;
+		$this->fail_count = new \NF\Query\QueryTimeoutException( 'timeout' );
+		$res              = $this->get( '/nf/v1/query/page', array( 'count' => 'exact' ) );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertNull( $res->get_data()['total'] );
+		$this->assertSame( 'count', $res->get_headers()['X-NF-Degraded'] );
+
+		$this->fail_ids = new \NF\Query\QueryTimeoutException( 'timeout' );
+		$res            = $this->get( '/nf/v1/query/page' );
+		$this->assertSame( 503, $res->get_status() );
+		$this->assertSame( 'nf_rest_busy', $res->get_data()['code'] );
 	}
 
 	/**

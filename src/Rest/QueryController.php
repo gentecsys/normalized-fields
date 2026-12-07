@@ -189,16 +189,19 @@ final class QueryController {
 		if ( $builder instanceof \WP_Error ) {
 			return $builder;
 		}
-		$load = $anon ? $this->load : null;
-		if ( null !== $load ) {
-			$limited = $load->admit( 'none' === $count_mode ? 2 : 3 );
+		$load   = $anon ? $this->load : null;
+		$warm   = $this->warm( $builder, $load, $count_mode );
+		$rollup = null !== $load && $this->rollupFacets( $builder );
+		$cost   = ( $rollup ? 0 : 2 ) + ( 'none' === $count_mode || null !== $warm ? 0 : 1 );
+		if ( null !== $load && $cost > 0 ) {
+			$limited = $load->admit( $cost );
 			if ( null !== $limited ) {
 				return $limited;
 			}
 		}
 		$degraded = false;
 		try {
-			if ( null !== $load ) {
+			if ( null !== $load && ! $rollup ) {
 				list( $free, $groups ) = $load->run( ColdSlots::COUNT, fn(): array => ( $this->facets )( $builder, $names ) );
 				if ( ! $free ) {
 					return LoadControl::busy();
@@ -209,12 +212,14 @@ final class QueryController {
 			$total  = null;
 			$capped = false;
 			if ( 'none' !== $count_mode ) {
-				$total = $this->counted( $builder, $load, $degraded );
+				$total = $this->counted( $builder, $load, $degraded, $warm );
 				if ( null !== $total && 'capped' === $count_mode && $total >= self::COUNT_CAP ) {
 					$total  = self::COUNT_CAP;
 					$capped = true;
 				}
 			}
+		} catch ( \NF\Query\QueryTimeoutException ) {
+			return LoadControl::busy();
 		} catch ( \NF\Query\UnsupportedQueryException | \InvalidArgumentException | \LogicException ) {
 			return $this->invalid( 'The facets could not be computed for these fields.' );
 		}
@@ -252,23 +257,66 @@ final class QueryController {
 	}
 
 	/**
-	 * Total through a count slot; null with `$degraded` set when anonymous load control has no free slot.
+	 * Total through a count slot; null with `$degraded` set when anonymous load control has no free slot or the count timed out.
+	 * A count the rollup, cache or table tier already answered (`$warm`) takes no slot.
 	 *
 	 * @param Builder          $builder  Query.
 	 * @param LoadControl|null $load     Load control, null for exempt requests.
 	 * @param bool             $degraded Set when the count was skipped.
+	 * @param int|null         $warm     Total answered without a live statement, if any.
 	 * @return int|null
 	 */
-	private function counted( Builder $builder, ?LoadControl $load, bool &$degraded ): ?int {
+	private function counted( Builder $builder, ?LoadControl $load, bool &$degraded, ?int $warm = null ): ?int {
+		if ( null !== $warm ) {
+			return $warm;
+		}
 		if ( null === $load ) {
 			return ( $this->count )( $builder );
 		}
-		list( $free, $total ) = $load->run( ColdSlots::COUNT, fn(): int => ( $this->count )( $builder ) );
+		try {
+			list( $free, $total ) = $load->run( ColdSlots::COUNT, fn(): int => ( $this->count )( $builder ) );
+		} catch ( \NF\Query\QueryTimeoutException ) {
+			$degraded = true;
+			return null;
+		}
 		if ( ! $free ) {
 			$degraded = true;
 			return null;
 		}
 		return (int) $total;
+	}
+
+	/**
+	 * Count the rollup, object cache or table tier answers without a live statement (exempt from slots and budget).
+	 *
+	 * @param Builder          $builder    Query.
+	 * @param LoadControl|null $load       Load control, null for exempt requests.
+	 * @param string           $count_mode Count mode.
+	 * @return int|null
+	 */
+	private function warm( Builder $builder, ?LoadControl $load, string $count_mode ): ?int {
+		if ( null === $load || 'none' === $count_mode ) {
+			return null;
+		}
+		try {
+			return $builder->warmCount();
+		} catch ( \LogicException | \InvalidArgumentException | \NF\Query\UnsupportedQueryException ) {
+			return null;
+		}
+	}
+
+	/**
+	 * Whether the facets are answered from the rollup (exempt from slots and budget).
+	 *
+	 * @param Builder $builder Query.
+	 * @return bool
+	 */
+	private function rollupFacets( Builder $builder ): bool {
+		try {
+			return $builder->facetsFromRollup();
+		} catch ( \LogicException | \InvalidArgumentException | \NF\Query\UnsupportedQueryException ) {
+			return false;
+		}
 	}
 
 	/**
@@ -381,8 +429,9 @@ final class QueryController {
 		}
 		$builder->limit( $per_page + 1 );
 		$load = $anon ? $this->load : null;
+		$warm = $this->warm( $builder, $load, $count_mode );
 		if ( null !== $load ) {
-			$limited = $load->admit( 'none' === $count_mode ? 1 : 2 );
+			$limited = $load->admit( 'none' === $count_mode || null !== $warm ? 1 : 2 );
 			if ( null !== $limited ) {
 				return $limited;
 			}
@@ -407,12 +456,14 @@ final class QueryController {
 			$total  = null;
 			$capped = false;
 			if ( 'none' !== $count_mode ) {
-				$total = $this->counted( $builder, $load, $degraded );
+				$total = $this->counted( $builder, $load, $degraded, $warm );
 				if ( null !== $total && 'capped' === $count_mode && $total >= self::COUNT_CAP ) {
 					$total  = self::COUNT_CAP;
 					$capped = true;
 				}
 			}
+		} catch ( \NF\Query\QueryTimeoutException ) {
+			return LoadControl::busy();
 		} catch ( \NF\Query\UnsupportedQueryException ) {
 			return null !== $after ? $this->cursorInvalid() : $this->invalid( 'The query could not be run.' );
 		} catch ( \InvalidArgumentException | \LogicException ) {
