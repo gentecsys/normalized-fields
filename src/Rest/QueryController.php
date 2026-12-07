@@ -584,7 +584,7 @@ final class QueryController {
 		if ( $builder instanceof \WP_Error ) {
 			return $builder;
 		}
-		$cap = max( 1, (int) apply_filters( 'nf/rest/core_nf_max_ids', 1000 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$cap = max( 1, (int) apply_filters( 'nf/rest/core_nf_max_ids', $anon ? 1000 : 10000, $anon ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$builder->limit( $cap + 1 );
 		$load = $anon ? $this->load : null;
 		try {

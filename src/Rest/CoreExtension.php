@@ -117,7 +117,7 @@ final class CoreExtension {
 	 */
 	public function beforeCallbacks( mixed $response, $handler, $request ): mixed {
 		unset( $handler );
-		if ( null !== $response || ! $request instanceof \WP_REST_Request || 'GET' !== $request->get_method() ) {
+		if ( null !== $response || ! $request instanceof \WP_REST_Request || ! in_array( $request->get_method(), array( 'GET', 'HEAD' ), true ) ) {
 			return $response;
 		}
 		$spec = $request->get_param( 'nf' );

@@ -167,7 +167,8 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 				'nf'           => array( 'c' => 'anon' ),
 			)
 		);
-		rest_do_request( $req );
+		$response = rest_do_request( $req );
+		$this->assertSame( 201, $response->get_status() );
 		remove_filter( 'rest_allow_anonymous_comments', '__return_true' );
 		$this->assertSame( array(), array_filter( array_keys( $this->values ), static fn( $k ) => str_ends_with( (string) $k, '|field_c' ) ) );
 	}
@@ -201,5 +202,43 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 		$bad = new WP_REST_Request( 'GET', '/wp/v2/pages' );
 		$bad->set_query_params( array( 'nf' => array( 'where' => array( 'h' => array( 'eq' => 'x' ) ) ) ) );
 		$this->assertTrue( rest_do_request( $bad )->is_error() );
+	}
+
+	/**
+	 * saveFor() writes nothing without a login.
+	 */
+	public function test_save_for_anonymous_is_noop(): void {
+		$this->boot();
+		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
+		$controller = new ObjectFieldsController( new LocalRegistry(), new Exposure(), new Headers(), null, function (): bool {
+			$this->values['written'] = true;
+			return true;
+		} );
+		$this->assertTrue( $controller->saveFor( 'post', $id, array( 'a' => 'x' ) ) );
+		$this->assertArrayNotHasKey( 'written', $this->values );
+	}
+
+	/**
+	 * Anonymous requests are refused when anonymous queries are off.
+	 */
+	public function test_anonymous_off_refuses(): void {
+		$this->boot();
+		update_option( 'nf_rest_anonymous_mode', 'off' );
+		$req = new WP_REST_Request( 'GET', '/wp/v2/pages' );
+		$req->set_query_params( array( 'nf' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) );
+		$this->assertTrue( rest_do_request( $req )->is_error() );
+	}
+
+	/**
+	 * Too many matches are refused for an anonymous request.
+	 */
+	public function test_match_cap(): void {
+		$this->boot();
+		add_filter( 'nf/rest/core_nf_max_ids', static fn() => 2 );
+		$this->matches = array( 1, 2, 3 );
+		$req           = new WP_REST_Request( 'GET', '/wp/v2/pages' );
+		$req->set_query_params( array( 'nf' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) );
+		$this->assertTrue( rest_do_request( $req )->is_error() );
+		remove_all_filters( 'nf/rest/core_nf_max_ids' );
 	}
 }
