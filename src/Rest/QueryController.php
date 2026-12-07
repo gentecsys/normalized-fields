@@ -553,6 +553,65 @@ final class QueryController {
 	}
 
 	/**
+	 * IDs matching the `nf` parameter of a core `/wp/v2` collection request, under the same limits as `/query`.
+	 *
+	 * @param array<string,mixed> $spec      The `nf` parameter: where, any, all, related, tax, row, search.
+	 * @param string              $post_type Post type.
+	 * @param string              $status    Core `status` parameter (authenticated requests only).
+	 * @return int[]|\WP_Error|\WP_REST_Response IDs, or the refusal.
+	 */
+	public function matchingIds( array $spec, string $post_type, string $status = '' ): array|\WP_Error|\WP_REST_Response {
+		$anon   = ! is_user_logged_in();
+		$fields = $this->fieldsFor( $post_type );
+		$params = array_intersect_key( $spec, array_flip( array( 'where', 'any', 'all', 'related', 'tax', 'row', 'search' ) ) );
+		if ( $anon ) {
+			$mode = Guard::mode();
+			if ( 'off' === $mode ) {
+				return new \WP_Error( 'nf_rest_query_not_allowed', __( 'Anonymous queries are turned off.', 'normalized-fields' ), array( 'status' => 400 ) );
+			}
+			if ( 'profiles' === $mode ) {
+				$max   = max( 1, (int) apply_filters( 'nf/rest/max_values', 20 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				$check = Profile::check( $this->profileFor( $post_type ), $params, $max );
+				if ( null !== $check['error'] ) {
+					return new \WP_Error( 'nf_rest_query_not_allowed', $check['error'], array( 'status' => 400 ) );
+				}
+				$params = $check['params'];
+			}
+		}
+		$inner = new \WP_REST_Request( 'GET' );
+		$inner->set_query_params( $params + ( ! $anon && '' !== $status ? array( 'status' => $status ) : array() ) );
+		$builder = $this->build( $inner, $post_type, $fields, $anon );
+		if ( $builder instanceof \WP_Error ) {
+			return $builder;
+		}
+		$cap = max( 1, (int) apply_filters( 'nf/rest/core_nf_max_ids', 1000 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$builder->limit( $cap + 1 );
+		$load = $anon ? $this->load : null;
+		try {
+			if ( null !== $load ) {
+				$limited = $load->admit( 1 );
+				if ( null !== $limited ) {
+					return $limited;
+				}
+				list( $free, $ids ) = $load->run( ColdSlots::LIST, fn(): array => ( $this->ids )( $builder ) );
+				if ( ! $free ) {
+					return LoadControl::busy();
+				}
+			} else {
+				$ids = ( $this->ids )( $builder );
+			}
+		} catch ( \NF\Query\QueryTimeoutException ) {
+			return LoadControl::busy();
+		} catch ( \InvalidArgumentException | \LogicException ) {
+			return $this->invalid( 'The query could not be run.' );
+		}
+		if ( count( $ids ) > $cap ) {
+			return $this->limit( 'matches', $cap );
+		}
+		return array_map( 'intval', $ids );
+	}
+
+	/**
 	 * Translate the request into a builder, enforcing exposure and the condition cap.
 	 *
 	 * @param \WP_REST_Request                  $request   Request.

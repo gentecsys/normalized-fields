@@ -164,6 +164,21 @@ final class ObjectFieldsController {
 		if ( ! is_array( $in ) || array() === $in || array_is_list( $in ) ) {
 			return new \WP_Error( 'rest_invalid_param', __( 'Send a non-empty "fields" object.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
+		$values = $this->apply( $target, $in );
+		if ( $values instanceof \WP_Error ) {
+			return $values;
+		}
+		return $this->headers->respond( $this->body( $target, $values ) );
+	}
+
+	/**
+	 * Validate every submitted value, then write; nothing is saved when any value fails.
+	 *
+	 * @param array<string,mixed> $target Resolved object.
+	 * @param array<string,mixed> $in     Submitted values by field name.
+	 * @return array<string,mixed>|\WP_Error Saved values by name.
+	 */
+	private function apply( array $target, array $in ): array|\WP_Error {
 		$exposed = $this->exposedFields( $target );
 		foreach ( array_keys( $in ) as $name ) {
 			if ( ! isset( $exposed[ (string) $name ] ) ) {
@@ -196,7 +211,53 @@ final class ObjectFieldsController {
 			( $this->write )( (string) $field['key'], $value, $target['acf_id'] );
 			$values[ (string) $name ] = $this->project( $field, ( $this->read )( (string) $field['key'], $target['acf_id'] ), array() );
 		}
-		return $this->headers->respond( $this->body( $target, $values ) );
+		return $values;
+	}
+
+	/**
+	 * Exposed field values of an object for the core `nf` REST field. Empty when the visitor may not read it.
+	 *
+	 * @param string $type Object type: post, term, user or comment.
+	 * @param int    $id   Object ID.
+	 * @return array<string,mixed>
+	 */
+	public function valuesFor( string $type, int $id ): array {
+		$target = $this->resolveTarget( $type, (string) $id );
+		if ( $target instanceof \WP_Error || ! $this->mayRead( $target ) || ! $this->valuesVisible( $target ) ) {
+			return array();
+		}
+		$exposed = $this->exposedFields( $target );
+		$values  = array();
+		foreach ( $exposed as $name => $field ) {
+			$values[ $name ] = $this->project( $field, ( $this->read )( (string) $field['key'], $target['acf_id'] ), array() );
+		}
+		return $values;
+	}
+
+	/**
+	 * Save values from the core `nf` REST field. Anonymous visitors save nothing.
+	 *
+	 * @param string              $type Object type: post, term, user or comment.
+	 * @param int                 $id   Object ID.
+	 * @param array<string,mixed> $in   Submitted values by field name.
+	 * @return bool|\WP_Error
+	 */
+	public function saveFor( string $type, int $id, array $in ): bool|\WP_Error {
+		if ( ! is_user_logged_in() ) {
+			return true;
+		}
+		$target = $this->resolveTarget( $type, (string) $id );
+		if ( $target instanceof \WP_Error ) {
+			return $target;
+		}
+		if ( ! $this->mayEdit( $target ) ) {
+			return $this->allowed( false );
+		}
+		if ( array() === $in || array_is_list( $in ) ) {
+			return new \WP_Error( 'rest_invalid_param', __( 'Send "nf" as an object of field values.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		$saved = $this->apply( $target, $in );
+		return $saved instanceof \WP_Error ? $saved : true;
 	}
 
 	/**
@@ -282,8 +343,17 @@ final class ObjectFieldsController {
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	private function resolve( \WP_REST_Request $request ): array|\WP_Error {
-		$type = (string) $request['type'];
-		$id   = (string) $request['id'];
+		return $this->resolveTarget( (string) $request['type'], (string) $request['id'] );
+	}
+
+	/**
+	 * Resolve and remember an object by type and ID.
+	 *
+	 * @param string $type Object type.
+	 * @param string $id   Object ID or options slug.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	private function resolveTarget( string $type, string $id ): array|\WP_Error {
 		if ( null !== $this->target && $this->target['type'] === $type && (string) $this->target['id'] === $id ) {
 			return $this->target;
 		}
