@@ -54,6 +54,40 @@ final class PortCommand {
 	}
 
 	/**
+	 * Register ACF field group definitions in NF without ACF running (field map, default pivot sets and slots).
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--dry-run]
+	 * : List the groups that would be registered, write nothing.
+	 *
+	 * @param string[]             $args  Positional arguments.
+	 * @param array<string,string> $assoc Options.
+	 * @return void
+	 */
+	public function definitions( array $args, array $assoc ): void {
+		unset( $args );
+		if ( ! \NF\Install\Upgrader::isCurrent() ) {
+			\WP_CLI::error( 'The NF schema is behind. Run "wp nf upgrade" first.' );
+		}
+		$source = new StoredDefinitions();
+		$groups = $source->groups();
+		foreach ( $source->skipped() as $key ) {
+			\WP_CLI::warning( sprintf( 'Skipped %s: it holds a flexible content field, which NF does not support.', $key ) );
+		}
+		$active = array_values( array_filter( $groups, static fn( array $g ): bool => ! empty( $g['active'] ) ) );
+		if ( isset( $assoc['dry-run'] ) ) {
+			foreach ( $active as $g ) {
+				\WP_CLI::log( sprintf( '%s: %s (%d field(s))', (string) $g['key'], (string) ( $g['title'] ?? '' ), count( (array) $g['fields'] ) ) );
+			}
+			\WP_CLI::success( sprintf( 'Dry run: %d group(s) would be registered.', count( $active ) ) );
+			return;
+		}
+		( new \NF\Pivot\LocalSync( Plugin::localRegistry() ) )->sync( $active );
+		\WP_CLI::success( sprintf( 'Registered %d group(s).', count( $active ) ) );
+	}
+
+	/**
 	 * Copy ACF values of one post type into NF. Safe to repeat: this is also the re-port.
 	 *
 	 * ## OPTIONS

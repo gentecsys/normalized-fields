@@ -42,7 +42,7 @@ final class ModeNotice {
 	 */
 	public static function message( ?SiteMode $stored, bool $acfActive ): string {
 		if ( SiteMode::AcfDataOnly === $stored && ! $acfActive ) {
-			return __( 'This site has ACF field definitions, but ACF is not active. NF owns no fields yet, so field values are not read from NF. Reactivate ACF or Secure Custom Fields, then run wp nf port scan to move the data into NF.', 'normalized-fields' );
+			return __( 'This site has ACF field definitions, but ACF is not active. NF owns no fields yet, so field values are not read from NF. Reactivate ACF or Secure Custom Fields, then run wp nf port scan to move the data into NF. To register the field definitions without ACF, run wp nf port definitions.', 'normalized-fields' );
 		}
 		if ( SiteMode::Bridge === $stored && ! $acfActive ) {
 			return __( 'ACF was deactivated since NF last checked this site. Fields moved to NF keep working only when NF owns them. Run wp nf mode refresh to re-detect the site mode.', 'normalized-fields' );
