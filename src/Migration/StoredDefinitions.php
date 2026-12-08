@@ -66,10 +66,10 @@ class StoredDefinitions {
 			if ( null === $data || '' === (string) $row['post_name'] ) {
 				continue;
 			}
-			$data['key']                                  = (string) $row['post_name'];
-			$data['label']                                = (string) ( $data['label'] ?? $row['post_title'] );
-			$data['menu_order']                           = (int) $row['menu_order'];
-			$data['_id']                                  = (int) $row['ID'];
+			$data['key']        = (string) $row['post_name'];
+			$data['label']      = (string) ( $data['label'] ?? $row['post_title'] );
+			$data['menu_order'] = (int) $row['menu_order'];
+			$data['_id']        = (int) $row['ID'];
 			$by_parent[ (int) $row['post_parent'] ][] = $data;
 		}
 		$out = array();
@@ -124,11 +124,11 @@ class StoredDefinitions {
 	 * Children of a parent id, ordered, with `sub_fields` filled in.
 	 *
 	 * @param array<int,array<int,array<string,mixed>>> $by_parent Fields keyed by parent post id.
-	 * @param int                                       $parent    Parent post id.
+	 * @param int                                       $parent_id Parent post id.
 	 * @return array<int,array<string,mixed>>
 	 */
-	private static function tree( array $by_parent, int $parent ): array {
-		$list = $by_parent[ $parent ] ?? array();
+	private static function tree( array $by_parent, int $parent_id ): array {
+		$list = $by_parent[ $parent_id ] ?? array();
 		usort( $list, static fn( array $a, array $b ): int => $a['menu_order'] <=> $b['menu_order'] );
 		foreach ( $list as $i => $field ) {
 			$id = (int) $field['_id'];

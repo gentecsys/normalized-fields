@@ -18,19 +18,19 @@ class StoredDefinitionsTest extends WP_UnitTestCase {
 	 * @param int                 $id     Post id.
 	 * @param string              $key    Key.
 	 * @param array<string,mixed> $data   Settings.
-	 * @param int                 $parent Parent id.
+	 * @param int                 $parent_id Parent id.
 	 * @param int                 $order  Menu order.
 	 * @param string              $status Status.
 	 * @return array<string,mixed>
 	 */
-	private function row( int $id, string $key, array $data, int $parent = 0, int $order = 0, string $status = 'publish' ): array {
+	private function row( int $id, string $key, array $data, int $parent_id = 0, int $order = 0, string $status = 'publish' ): array {
 		return array(
 			'ID'           => $id,
 			'post_name'    => $key,
 			'post_title'   => 'T ' . $key,
 			'post_content' => serialize( $data ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
 			'post_status'  => $status,
-			'post_parent'  => $parent,
+			'post_parent'  => $parent_id,
 			'menu_order'   => $order,
 		);
 	}
@@ -40,10 +40,22 @@ class StoredDefinitionsTest extends WP_UnitTestCase {
 	 */
 	public function test_assemble_nests_and_orders(): void {
 		$groups = array( $this->row( 1, 'group_a', array( 'location' => array() ) ) );
+		$text   = array(
+			'name' => 'b',
+			'type' => 'text',
+		);
+		$rep    = array(
+			'name' => 'rep',
+			'type' => 'repeater',
+		);
+		$sub    = array(
+			'name' => 'sub',
+			'type' => 'text',
+		);
 		$fields = array(
-			$this->row( 3, 'field_b', array( 'name' => 'b', 'type' => 'text' ), 1, 2 ),
-			$this->row( 2, 'field_rep', array( 'name' => 'rep', 'type' => 'repeater' ), 1, 1 ),
-			$this->row( 4, 'field_sub', array( 'name' => 'sub', 'type' => 'text' ), 2, 0 ),
+			$this->row( 3, 'field_b', $text, 1, 2 ),
+			$this->row( 2, 'field_rep', $rep, 1, 1 ),
+			$this->row( 4, 'field_sub', $sub, 2, 0 ),
 		);
 		$out    = StoredDefinitions::assemble( $groups, $fields );
 		$this->assertCount( 1, $out );
@@ -69,7 +81,12 @@ class StoredDefinitionsTest extends WP_UnitTestCase {
 	 * Flexible content is found at any depth.
 	 */
 	public function test_has_flexible(): void {
-		$this->assertTrue( StoredDefinitions::hasFlexible( array( array( 'type' => 'repeater', 'sub_fields' => array( array( 'type' => 'flexible_content' ) ) ) ) ) );
+		$flex = array( 'type' => 'flexible_content' );
+		$rep  = array(
+			'type'       => 'repeater',
+			'sub_fields' => array( $flex ),
+		);
+		$this->assertTrue( StoredDefinitions::hasFlexible( array( $rep ) ) );
 		$this->assertFalse( StoredDefinitions::hasFlexible( array( array( 'type' => 'text' ) ) ) );
 	}
 
@@ -79,7 +96,16 @@ class StoredDefinitionsTest extends WP_UnitTestCase {
 	public function test_from_json_data(): void {
 		$this->assertNull( StoredDefinitions::fromJsonData( array( 'key' => 'field_x' ) ) );
 		$this->assertNull( StoredDefinitions::fromJsonData( 'x' ) );
-		$group = StoredDefinitions::fromJsonData( array( 'key' => 'group_j', 'fields' => array( array( 'key' => 'field_j', 'type' => 'text' ) ) ) );
+		$field = array(
+			'key'  => 'field_j',
+			'type' => 'text',
+		);
+		$group = StoredDefinitions::fromJsonData(
+			array(
+				'key'    => 'group_j',
+				'fields' => array( $field ),
+			)
+		);
 		$this->assertTrue( $group['active'] );
 		$this->assertCount( 1, $group['fields'] );
 	}
