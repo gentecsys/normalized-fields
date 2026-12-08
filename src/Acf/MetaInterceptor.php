@@ -445,8 +445,8 @@ final class MetaInterceptor {
 	 * Raw meta value of a group leaf.
 	 *
 	 * @param array{key:string,table:DataTable,multi:bool,path:string[]} $leaf  Leaf.
-	 * @param mixed                                                       $value Whole group value from the store.
-	 * @param bool                                                        $ref   Reference row.
+	 * @param mixed                                                      $value Whole group value from the store.
+	 * @param bool                                                       $ref   Reference row.
 	 * @return mixed
 	 */
 	private function groupValue( array $leaf, mixed $value, bool $ref ): mixed {
@@ -504,7 +504,13 @@ final class MetaInterceptor {
 				$this->addGroup( $core, $raw, $sub['key'], $part );
 				continue;
 			}
-			$core[ $raw ]       = array( $this->groupValue( array( ...$sub, 'path' => array() ), $part, false ) );
+			$leaf               = array(
+				'key'   => $sub['key'],
+				'table' => $sub['table'],
+				'multi' => $sub['multi'],
+				'path'  => array(),
+			);
+			$core[ $raw ]       = array( $this->groupValue( $leaf, $part, false ) );
 			$core[ '_' . $raw ] = array( $sub['key'] );
 		}
 	}
