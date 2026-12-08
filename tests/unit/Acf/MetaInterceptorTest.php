@@ -132,11 +132,11 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 		update_post_meta( $this->post, 't24_tags', array( 'x' ) );
 		$all = get_post_meta( $this->post );
 		$this->assertSame( array( '9' ), $all['t24_price'] );
-		$this->assertSame( array( array( 'x' ) ), $all['t24_tags'] );
+		$this->assertSame( array( maybe_serialize( array( 'x' ) ) ), $all['t24_tags'], 'Raw rows, as core returns them.' );
 		$copy = self::factory()->post->create();
 		foreach ( $all as $k => $vals ) {
 			foreach ( $vals as $v ) {
-				add_post_meta( $copy, $k, $v );
+				add_post_meta( $copy, $k, maybe_unserialize( $v ) ); // Copy tools unserialize raw rows.
 			}
 		}
 		$this->assertSame( 9, $this->store->get( ObjectType::Post, $copy, 'field_t24a' ) );

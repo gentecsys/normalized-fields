@@ -221,17 +221,6 @@ final class NfBridgeReadDifferentialTest extends TestCase {
 				remove_filter( "{$op}_post_metadata", array( $interceptor, $op ), 10 );
 			}
 		}
-		$note = '';
-		if ( array() !== $diffs ) {
-			$db   = nf_db();
-			$id   = self::$post_ids[0];
-			$note = "\nDIAG by name: " . wp_json_encode( $db->select( 'SELECT field_id, field_key, field_name, parent_id, data_table, multi FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_name = ?', array( 'venue' ) ) )
-				. "\nDIAG by key: " . wp_json_encode( $db->select( 'SELECT field_id, field_name, parent_id FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key = ?', array( 'field_nfbench_venue' ) ) )
-				. "\nDIAG filter: " . wp_json_encode( has_filter( 'get_post_metadata' ) )
-				. "\nDIAG postmeta rows: " . wp_json_encode( get_post_meta( $id ) )
-				. "\nDIAG store: " . wp_json_encode( Plugin::store()->get( ObjectType::Post, $id, 'field_nfbench_venue' ) )
-				. "\nDIAG current: " . ( \NF\Install\Upgrader::isCurrent() ? 'yes' : 'no' ) . ' ver ' . get_option( \NF\Install\Upgrader::OPTION );
-		}
-		$this->assertSame( array(), $diffs, implode( "\n", array_slice( $diffs, 0, 8 ) ) . $note );
+		$this->assertSame( array(), $diffs, implode( "\n", array_slice( $diffs, 0, 40 ) ) );
 	}
 }
