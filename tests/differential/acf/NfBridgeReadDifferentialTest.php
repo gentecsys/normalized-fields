@@ -11,8 +11,7 @@ declare(strict_types=1);
 namespace NF\Tests\Differential;
 
 use NF\Acf\MetaInterceptor;
-use NF\Bench\AcfStore;
-use NF\Bench\Dataset;
+use NF\Bench\AcfMeta;
 use NF\Install\Schema;
 use NF\Plugin;
 use NF\Storage\ObjectType;
@@ -29,29 +28,76 @@ final class NfBridgeReadDifferentialTest extends TestCase {
 	private const SUBS = array( 'date', 'time', 'room' );
 
 	/**
-	 * Dataset under test.
+	 * Posts under test.
 	 *
-	 * @var Dataset
+	 * @var int[]
 	 */
-	private static Dataset $dataset;
+	private static array $post_ids = array();
+
+	/**
+	 * Real posts used as relationship targets.
+	 *
+	 * @var int[]
+	 */
+	private static array $artist_ids = array();
 
 	public static function setUpBeforeClass(): void {
-		global $wpdb;
 		Schema::install();
 		wp_set_current_user( 1 );
-		self::$dataset = new Dataset( self::POSTS );
-		$store         = new AcfStore( $wpdb );
-		$store->clear( self::$dataset );
-		$store->write( self::$dataset );
+		foreach ( array( 'Artist A', 'Artist B', 'Artist C' ) as $title ) {
+			self::$artist_ids[] = (int) wp_insert_post(
+				array(
+					'post_title'  => $title,
+					'post_status' => 'publish',
+				)
+			);
+		}
+		$a = self::$artist_ids;
+		for ( $n = 0; $n < self::POSTS; $n++ ) {
+			$id = (int) wp_insert_post(
+				array(
+					'post_title'  => "Bridge read {$n}",
+					'post_status' => 'publish',
+				)
+			);
+			self::$post_ids[] = $id;
+			// Written through ACF: the bridge mirrors each value into the NF tables.
+			$values = array(
+				'venue'      => "Venue {$n} Café <b>x</b>",
+				'price'      => 12.5 + $n,
+				'capacity'   => 300 + $n,
+				'event_date' => '2026122' . $n,
+				'featured'   => $n % 2,
+				'categories' => array( 'music', 'film' ),
+				'artists'    => array( $a[0], $a[1], $a[2] ),
+				'sessions'   => array(
+					array(
+						'date' => '20261224',
+						'time' => '18:30:00',
+						'room' => 'A',
+					),
+					array(
+						'date' => '20261225',
+						'time' => '20:00:00',
+						'room' => 'B',
+					),
+				),
+			);
+			foreach ( $values as $name => $value ) {
+				update_field( AcfMeta::key( $name ), $value, $id );
+			}
+		}
 		wp_cache_flush();
 	}
 
 	public static function tearDownAfterClass(): void {
-		global $wpdb;
-		foreach ( self::$dataset->records() as $record ) {
-			Plugin::store()->deleteObject( ObjectType::Post, $record['id'] );
+		foreach ( self::$post_ids as $id ) {
+			Plugin::store()->deleteObject( ObjectType::Post, $id );
+			wp_delete_post( $id, true );
 		}
-		( new AcfStore( $wpdb ) )->clear( self::$dataset );
+		foreach ( self::$artist_ids as $id ) {
+			wp_delete_post( $id, true );
+		}
 		$db = nf_db();
 		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfbench\\_%' ) );
 		wp_cache_flush();
@@ -133,9 +179,9 @@ final class NfBridgeReadDifferentialTest extends TestCase {
 	public function test_owned_reads_match_acf_without_postmeta_rows(): void {
 		$interceptor = new MetaInterceptor( Plugin::store(), Plugin::db(), static fn(): bool => true );
 		$baseline    = array();
-		foreach ( self::$dataset->records() as $record ) {
-			$baseline[ $record['id'] ] = $this->snapshot( $record['id'] );
-			$this->assertNotEmpty( $baseline[ $record['id'] ]['meta:venue'], 'ACF must have written the value.' );
+		foreach ( self::$post_ids as $id ) {
+			$baseline[ $id ] = $this->snapshot( $id );
+			$this->assertNotEmpty( $baseline[ $id ]['meta:venue'], 'ACF must have written the value.' );
 		}
 
 		$deleted = 0;
