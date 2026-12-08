@@ -70,6 +70,7 @@ class StoredDefinitions {
 			$data['label']      = (string) ( $data['label'] ?? $row['post_title'] );
 			$data['menu_order'] = (int) $row['menu_order'];
 			$data['_id']        = (int) $row['ID'];
+
 			$by_parent[ (int) $row['post_parent'] ][] = $data;
 		}
 		$out = array();
