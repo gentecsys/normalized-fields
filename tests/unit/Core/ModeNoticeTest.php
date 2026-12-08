@@ -30,7 +30,7 @@ class ModeNoticeTest extends WP_UnitTestCase {
 	 * Only administrators see it, and the stored mode drives it.
 	 */
 	public function test_notice_output_needs_capability(): void {
-		update_option( 'nf_site_mode', SiteMode::AcfDataOnly->value );
+		update_option( \NF\Core\Ownership::MODE_OPTION, SiteMode::AcfDataOnly->value );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		ob_start();
 		( new ModeNotice() )->notice();
@@ -45,9 +45,6 @@ class ModeNoticeTest extends WP_UnitTestCase {
 	 * Activation on a site with no ACF and no ACF data stores native.
 	 */
 	public function test_refresh_without_acf_is_native(): void {
-		if ( defined( 'ACF_VERSION' ) ) {
-			$this->markTestSkipped( 'ACF is loaded.' );
-		}
-		$this->assertSame( SiteMode::Native, \NF\Core\Ownership::refresh() );
+		$this->assertSame( SiteMode::Native, \NF\Core\Ownership::detect( false, false ) );
 	}
 }

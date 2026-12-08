@@ -22,14 +22,14 @@ defined( 'ABSPATH' ) || exit;
 final class ModeNotice {
 
 	/**
-	 * Add the admin notice and `wp nf mode refresh`.
+	 * Add the admin notice and the `wp nf mode` command (subcommand `refresh`).
 	 *
 	 * @return void
 	 */
 	public function register(): void {
 		add_action( 'admin_notices', array( $this, 'notice' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
-			\WP_CLI::add_command( 'nf mode refresh', array( $this, 'cliRefresh' ) );
+			\WP_CLI::add_command( 'nf mode', $this );
 		}
 	}
 
@@ -77,7 +77,7 @@ final class ModeNotice {
 	 *
 	 * @return void
 	 */
-	public function cliRefresh(): void {
+	public function refresh(): void {
 		if ( ! Upgrader::isCurrent() ) {
 			\WP_CLI::error( 'The NF schema is behind. Run wp nf upgrade first.' );
 		}
