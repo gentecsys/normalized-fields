@@ -270,8 +270,10 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 		$this->assertFalse( add_post_meta( $this->post, 't24_tags', 'x' ) );
 		$this->assertFalse( update_post_meta( $this->post, '_t24_price', 'field_t24a' ) );
 		$this->assertFalse( delete_post_meta( $this->post, 't24_price' ) );
+		$this->assertFalse( update_post_meta( $this->post, 't24_series_0_label', 'x' ) );
+		$this->assertFalse( update_post_meta( $this->post, '_t24_series_0_label', 'field_x' ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test asserts nothing reached core meta.
-		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key IN ('t24_price','_t24_price','t24_tags')", $this->post ) ) );
+		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key IN ('t24_price','_t24_price','t24_tags','t24_series_0_label','_t24_series_0_label')", $this->post ) ) );
 		$this->assertTrue( (bool) update_post_meta( $this->post, 'other_key', 'v' ) );
 		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
 		$this->assertSame( 5, $this->store->get( ObjectType::Post, $this->post, 'field_t24a' ) );

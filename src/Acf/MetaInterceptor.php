@@ -828,12 +828,19 @@ final class MetaInterceptor {
 		if ( '' === $name || (int) get_option( Upgrader::OPTION, 0 ) < 1 ) {
 			return $check;
 		}
+		// A Series sub-key `<series>_<n>_<sub>` is managed when its Series prefix is.
+		$names = array( $name );
+		if ( preg_match_all( '/_\d+_/', $name, $m, PREG_OFFSET_CAPTURE ) ) {
+			foreach ( $m[0] as $hit ) {
+				$names[] = substr( $name, 0, (int) $hit[1] );
+			}
+		}
 		$memo = 'behind|' . $this->db->table( 'nf_fields' ) . '|' . $name;
 		if ( ! array_key_exists( $memo, $this->managed ) ) {
 			try {
 				$this->managed[ $memo ] = array() !== $this->db->select(
-					'SELECT field_id FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_name = ? AND parent_id = 0 LIMIT 1',
-					array( $name )
+					'SELECT field_id FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_name IN (' . implode( ',', array_fill( 0, count( $names ), '?' ) ) . ') AND parent_id = 0 LIMIT 1',
+					$names
 				);
 			} catch ( \Throwable $e ) {
 				do_action( 'nf/meta/error', $e, $key, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
