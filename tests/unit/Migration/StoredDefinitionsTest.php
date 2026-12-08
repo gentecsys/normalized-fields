@@ -58,9 +58,9 @@ class StoredDefinitionsTest extends WP_UnitTestCase {
 	 * Disabled groups stay but are inactive; non-serialized content is skipped.
 	 */
 	public function test_disabled_and_invalid_rows(): void {
-		$bad         = $this->row( 9, 'group_bad', array() );
+		$bad                 = $this->row( 9, 'group_bad', array() );
 		$bad['post_content'] = 'nope';
-		$out         = StoredDefinitions::assemble( array( $this->row( 1, 'group_off', array(), 0, 0, 'acf-disabled' ), $bad ), array() );
+		$out                 = StoredDefinitions::assemble( array( $this->row( 1, 'group_off', array(), 0, 0, 'acf-disabled' ), $bad ), array() );
 		$this->assertCount( 1, $out );
 		$this->assertFalse( $out[0]['active'] );
 	}
