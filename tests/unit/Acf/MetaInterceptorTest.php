@@ -150,6 +150,40 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Series raw writes (count, sub-fields, reference rows, deletes) land in NF rows, not wp_postmeta.
+	 */
+	public function test_series_raw_meta_writes(): void {
+		global $wpdb;
+		$db     = nf_db();
+		$fields = new FieldMap( $db );
+		$series = $fields->byKey( 'field_t24s' );
+		$fields->register( 'field_t24sa', 'label', DataTable::Str, false, $series->id );
+		$fields->register( 'field_t24sb', 'qty', DataTable::Int, false, $series->id );
+		$store = new Store( $db, $fields );
+		( new MetaInterceptor( $store, $db, static fn(): bool => true ) )->register();
+		update_post_meta( $this->post, 't24_series_0_label', 'a' );
+		update_post_meta( $this->post, '_t24_series_0_label', 'field_t24sa' );
+		update_post_meta( $this->post, 't24_series_1_label', 'b' );
+		update_post_meta( $this->post, 't24_series_1_qty', '4' );
+		update_post_meta( $this->post, 't24_series', '2' );
+		update_post_meta( $this->post, '_t24_series', 'field_t24s' );
+		$rows = $store->getRows( ObjectType::Post, $this->post, 'field_t24s' );
+		$this->assertCount( 2, $rows );
+		$this->assertSame( 'a', $rows[0]['label'] );
+		$this->assertSame( 'b', $rows[1]['label'] );
+		$this->assertSame( 4, (int) $rows[1]['qty'] );
+		$this->assertSame( '2', get_post_meta( $this->post, 't24_series', true ) );
+		delete_post_meta( $this->post, 't24_series_1_qty' );
+		$this->assertSame( '', get_post_meta( $this->post, 't24_series_1_qty', true ) );
+		update_post_meta( $this->post, 't24_series', '1' );
+		$this->assertCount( 1, $store->getRows( ObjectType::Post, $this->post, 'field_t24s' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test asserts nothing reached core meta.
+		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s", $this->post, 't24\\_series%' ) ) );
+		delete_post_meta( $this->post, 't24_series' );
+		$this->assertSame( array(), $store->getRows( ObjectType::Post, $this->post, 'field_t24s' ) );
+	}
+
+	/**
 	 * Group raw meta (`group_sub`, nested groups, reference rows) and the full-array read of Series and Groups.
 	 */
 	public function test_group_raw_meta_reads_and_full_array(): void {
@@ -237,8 +271,10 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 		$this->assertFalse( add_post_meta( $this->post, 't24_tags', 'x' ) );
 		$this->assertFalse( update_post_meta( $this->post, '_t24_price', 'field_t24a' ) );
 		$this->assertFalse( delete_post_meta( $this->post, 't24_price' ) );
+		$this->assertFalse( update_post_meta( $this->post, 't24_series_0_label', 'x' ) );
+		$this->assertFalse( update_post_meta( $this->post, '_t24_series_0_label', 'field_x' ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test asserts nothing reached core meta.
-		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key IN ('t24_price','_t24_price','t24_tags')", $this->post ) ) );
+		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key IN ('t24_price','_t24_price','t24_tags','t24_series_0_label','_t24_series_0_label')", $this->post ) ) );
 		$this->assertTrue( (bool) update_post_meta( $this->post, 'other_key', 'v' ) );
 		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
 		$this->assertSame( 5, $this->store->get( ObjectType::Post, $this->post, 'field_t24a' ) );
