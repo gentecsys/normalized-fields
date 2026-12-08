@@ -56,7 +56,7 @@ final class NfBridgeReadDifferentialTest extends TestCase {
 		}
 		$a = self::$artist_ids;
 		for ( $n = 0; $n < self::POSTS; $n++ ) {
-			$id = (int) wp_insert_post(
+			$id               = (int) wp_insert_post(
 				array(
 					'post_title'  => "Bridge read {$n}",
 					'post_status' => 'publish',
@@ -211,7 +211,7 @@ final class NfBridgeReadDifferentialTest extends TestCase {
 						}
 						continue;
 					}
-					if ( $value !== ( $actual[ $label ] ?? null ) && $value != ( $actual[ $label ] ?? null ) ) { // phpcs:ignore Universal.Operators.StrictComparisons
+					if ( ( $actual[ $label ] ?? null ) != $value ) { // phpcs:ignore Universal.Operators.StrictComparisons
 						$diffs[] = "post {$id} {$label}: ACF " . wp_json_encode( $value ) . ' vs NF ' . wp_json_encode( $actual[ $label ] ?? null );
 					}
 				}
