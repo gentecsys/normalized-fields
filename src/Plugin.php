@@ -403,7 +403,7 @@ final class Plugin {
 	 * @return object[]
 	 */
 	private function services(): array {
-		$services = array( new Install\Upgrader(), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Pivot\LocalSync( self::localRegistry() ), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), self::loader(), self::with() );
+		$services = array( new Install\Upgrader(), new Core\ModeNotice(), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Pivot\LocalSync( self::localRegistry() ), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), self::loader(), self::with() );
 		if ( self::standalone() ) {
 			$services[] = self::fieldTypes();
 			$services[] = new Acf\Shortcode( self::reader(), self::settings() );
