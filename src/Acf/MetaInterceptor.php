@@ -622,7 +622,8 @@ final class MetaInterceptor {
 			if ( '' === $value || array() === $value ) {
 				continue;
 			}
-			$core[ (string) $row['field_name'] ]       = array( $value );
+			// The full-array read gives raw rows, as core does: multi-valued fields are serialized strings.
+			$core[ (string) $row['field_name'] ]       = array( is_array( $value ) ? maybe_serialize( $value ) : $value );
 			$core[ '_' . (string) $row['field_name'] ] = array( (string) $row['field_key'] );
 		}
 		return $core;
