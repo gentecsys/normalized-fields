@@ -36,7 +36,15 @@ class LocalSyncTest extends WP_UnitTestCase {
 			array(
 				'key'      => 'group_t312a',
 				'title'    => 'T',
-				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'post_type',
+							'operator' => '==',
+							'value'    => 'post',
+						),
+					),
+				),
 				'fields'   => array(
 					array(
 						'key'   => 'field_t312a_price',
@@ -65,12 +73,26 @@ class LocalSyncTest extends WP_UnitTestCase {
 	public function test_sync_registers_fields_and_is_idempotent(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		set_current_screen( 'dashboard' );
-		$sync = new LocalSync( $this->registry() );
 		if ( ! NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
+		$sync = new LocalSync( $this->registry() );
 		$this->assertTrue( $sync->maybeSync() );
 		$this->assertNotNull( NF\Plugin::fields()->byKey( 'field_t312a_price' ) );
 		$this->assertFalse( $sync->maybeSync(), 'Unchanged definitions are not synced twice.' );
+	}
+
+	/**
+	 * While the schema is behind nothing is written and no hash is stored.
+	 */
+	public function test_schema_behind_skips_sync(): void {
+		if ( ! NF\Plugin::standalone() ) {
+			$this->markTestSkipped( 'ACF is loaded.' );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		set_current_screen( 'dashboard' );
+		update_option( NF\Install\Upgrader::OPTION, '0.0.1' );
+		$this->assertFalse( ( new LocalSync( $this->registry() ) )->maybeSync() );
+		$this->assertFalse( get_option( LocalSync::OPTION ) );
 	}
 }
