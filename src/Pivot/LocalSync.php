@@ -42,8 +42,17 @@ final class LocalSync {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'init', array( $this, 'maybeSync' ), 99 );
+		add_action( 'init', array( $this, 'onInit' ), 99 );
 		add_action( 'nf/upgraded', array( $this, 'onUpgraded' ) );
+	}
+
+	/**
+	 * `init` callback.
+	 *
+	 * @return void
+	 */
+	public function onInit(): void {
+		$this->maybeSync();
 	}
 
 	/**
