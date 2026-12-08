@@ -25,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
  * Only active in standalone mode (ACF absent), where NF owns the values; with ACF active the Bridge
  * mirrors ACF's own postmeta writes instead. Top-level scalar and multi-valued fields are covered.
  * Series and Group raw meta reads (count, `rows_0_name`, `group_sub`, nested groups and the `_` reference rows)
- * are answered; Series and Group raw writes are not intercepted yet and fall through to core.
+ * are answered; Series raw writes (count, scalar sub-fields, their `_` rows and deletes) go to NF rows; Group raw writes are not intercepted yet and fall through to core.
  *
  * While the schema is behind, writes and deletes of NF-managed names are refused (owner, 2026-11-13): they
  * must not land in wp_postmeta, where NF would never see them. Reads fall through to core until the upgrade.
@@ -678,7 +678,8 @@ final class MetaInterceptor {
 		}
 		$hit = $this->resolve( $key, $type, $id );
 		if ( null === $hit ) {
-			return $check;
+			$done = $this->seriesWrite( $key, $type, $id, $value, false );
+			return $done ?? $check;
 		}
 		[ $def, $ref ] = $hit;
 		if ( $ref ) {
@@ -726,7 +727,8 @@ final class MetaInterceptor {
 		}
 		$hit = $this->resolve( (string) $meta_key, $type, (int) $object_id );
 		if ( null === $hit ) {
-			return $check;
+			$done = $this->seriesWrite( (string) $meta_key, $type, (int) $object_id, null, true );
+			return $done ?? $check;
 		}
 		[ $def, $ref ] = $hit;
 		if ( $ref ) {
@@ -734,6 +736,82 @@ final class MetaInterceptor {
 		}
 		$this->store->delete( $type, (int) $object_id, $def['key'] );
 		return true;
+	}
+
+	/**
+	 * Raw write of a top-level Series key: the row count (`name`), a scalar sub-field (`name_0_sub`) or one of
+	 * their `_` reference rows (discarded; field keys live in nf_fields). Writes go to NF rows only.
+	 *
+	 * @param string     $key    Meta key.
+	 * @param ObjectType $type   Object type.
+	 * @param int        $id     Object ID.
+	 * @param mixed      $value  Value (ignored for a delete).
+	 * @param bool       $delete Delete instead of write.
+	 * @return bool|null True/false when the key is a Series key, null to fall through to core.
+	 */
+	private function seriesWrite( string $key, ObjectType $type, int $id, mixed $value, bool $delete ): ?bool {
+		if ( '' === $key ) {
+			return null;
+		}
+		$ref  = '_' === $key[0];
+		$name = $ref ? substr( $key, 1 ) : $key;
+		try {
+			$series = $this->field( $name, $type, $id );
+			if ( null !== $series && DataTable::Rows === $series['table'] ) {
+				if ( $ref ) {
+					return true;
+				}
+				if ( $delete ) {
+					$this->store->delete( $type, $id, $series['key'] );
+					return true;
+				}
+				$count = max( 0, (int) ( is_scalar( $value ) ? $value : 0 ) );
+				$rows  = array_slice( array_values( $this->store->getRows( $type, $id, $series['key'] ) ), 0, $count );
+				while ( count( $rows ) < $count ) {
+					$rows[] = array();
+				}
+				$this->store->setRows( $type, $id, $series['key'], $rows );
+				return true;
+			}
+			if ( 1 > preg_match_all( '/_(\d+)_/', $name, $m, PREG_OFFSET_CAPTURE ) ) {
+				return null;
+			}
+			foreach ( $m[0] as $i => $hit ) {
+				$series = $this->field( substr( $name, 0, (int) $hit[1] ), $type, $id );
+				if ( null === $series || DataTable::Rows !== $series['table'] ) {
+					continue;
+				}
+				$sub = $this->subField( $series['key'], substr( $name, (int) $hit[1] + strlen( $hit[0] ) ) );
+				if ( null === $sub || DataTable::Rows === $sub['table'] || DataTable::None === $sub['table'] ) {
+					return null;
+				}
+				if ( $ref ) {
+					return true;
+				}
+				$index = (int) $m[1][ $i ][0];
+				$rows  = array_values( $this->store->getRows( $type, $id, $series['key'] ) );
+				if ( $delete ) {
+					if ( ! isset( $rows[ $index ][ $sub['name'] ] ) ) {
+						return true;
+					}
+					unset( $rows[ $index ][ $sub['name'] ] );
+				} else {
+					if ( $sub['multi'] && ! is_array( $value ) ) {
+						$value = '' === $value || null === $value ? array() : array( $value );
+					}
+					while ( count( $rows ) <= $index ) {
+						$rows[] = array();
+					}
+					$rows[ $index ][ $sub['name'] ] = TypeMap::normalize( $value, $sub['table'], $sub['multi'] );
+				}
+				$this->store->setRows( $type, $id, $series['key'], $rows );
+				return true;
+			}
+		} catch ( \Throwable $e ) {
+			do_action( 'nf/meta/error', $e, $key, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			return false;
+		}
+		return null;
 	}
 
 	/**
