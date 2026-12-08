@@ -44,6 +44,8 @@ final class NfBridgeReadDifferentialTest extends TestCase {
 	public static function setUpBeforeClass(): void {
 		Schema::install();
 		wp_set_current_user( 1 );
+		// An earlier class deleted the bench rows of nf_fields; drop the field map's memo so the bridge registers them again.
+		Plugin::fields()->flush();
 		foreach ( array( 'Artist A', 'Artist B', 'Artist C' ) as $title ) {
 			self::$artist_ids[] = (int) wp_insert_post(
 				array(
@@ -100,6 +102,7 @@ final class NfBridgeReadDifferentialTest extends TestCase {
 		}
 		$db = nf_db();
 		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfbench\\_%' ) );
+		Plugin::fields()->flush();
 		wp_cache_flush();
 	}
 
