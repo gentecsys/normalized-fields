@@ -150,6 +150,45 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Group raw meta (`group_sub`, nested groups, reference rows) and the full-array read of Series and Groups.
+	 */
+	public function test_group_raw_meta_reads_and_full_array(): void {
+		$db     = nf_db();
+		$fields = new FieldMap( $db );
+		$g      = $fields->register( 'field_t24g', 't24_grp', DataTable::None );
+		$fields->register( 'field_t24ga', 'title', DataTable::Str, false, $g->id );
+		$in = $fields->register( 'field_t24gi', 'inner', DataTable::None, false, $g->id );
+		$fields->register( 'field_t24gib', 'n', DataTable::Int, false, $in->id );
+		$series = $fields->byKey( 'field_t24s' );
+		$fields->register( 'field_t24sa', 'label', DataTable::Str, false, $series->id );
+		$store = new Store( $db, $fields );
+		( new MetaInterceptor( $store, $db, static fn(): bool => true ) )->register();
+		$this->assertSame( '', get_post_meta( $this->post, 't24_grp_title', true ), 'Unsaved group.' );
+		$store->set(
+			ObjectType::Post,
+			$this->post,
+			'field_t24g',
+			array(
+				'title' => 'T',
+				'inner' => array( 'n' => 7 ),
+			)
+		);
+		$store->setRows( ObjectType::Post, $this->post, 'field_t24s', array( array( 'label' => 'a' ) ) );
+		$this->assertSame( 'T', get_post_meta( $this->post, 't24_grp_title', true ) );
+		$this->assertSame( '7', get_post_meta( $this->post, 't24_grp_inner_n', true ) );
+		$this->assertSame( 'field_t24gib', get_post_meta( $this->post, '_t24_grp_inner_n', true ) );
+		$this->assertSame( 'field_t24g', get_post_meta( $this->post, '_t24_grp', true ) );
+		$this->assertSame( '', get_post_meta( $this->post, 't24_grp', true ) );
+		$this->assertSame( '', get_post_meta( $this->post, 't24_grp_missing', true ) );
+		$all = get_post_meta( $this->post );
+		$this->assertSame( array( 'T' ), $all['t24_grp_title'] );
+		$this->assertSame( array( '7' ), $all['t24_grp_inner_n'] );
+		$this->assertSame( array( '1' ), $all['t24_series'] );
+		$this->assertSame( array( 'a' ), $all['t24_series_0_label'] );
+		$this->assertSame( array( 'field_t24sa' ), $all['_t24_series_0_label'] );
+	}
+
+	/**
 	 * Delete removes the value.
 	 */
 	public function test_delete(): void {

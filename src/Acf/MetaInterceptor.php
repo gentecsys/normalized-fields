@@ -24,8 +24,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Only active in standalone mode (ACF absent), where NF owns the values; with ACF active the Bridge
  * mirrors ACF's own postmeta writes instead. Top-level scalar and multi-valued fields are covered.
- * Series raw meta reads (count, `rows_0_name` and the `_` reference rows) are answered; Series writes and
- * Group raw meta are not intercepted yet and fall through to core.
+ * Series and Group raw meta reads (count, `rows_0_name`, `group_sub`, nested groups and the `_` reference rows)
+ * are answered; Series and Group raw writes are not intercepted yet and fall through to core.
  *
  * While the schema is behind, writes and deletes of NF-managed names are refused (owner, 2026-11-13): they
  * must not land in wp_postmeta, where NF would never see them. Reads fall through to core until the upgrade.
@@ -50,6 +50,13 @@ final class MetaInterceptor {
 	 * @var array<string,array{key:string,table:DataTable,multi:bool,name?:string}|null>
 	 */
 	private array $names = array();
+
+	/**
+	 * Top-level group-like field names by table prefix (nf_fields table => name => true).
+	 *
+	 * @var array<string,array<string,bool>>
+	 */
+	private array $groupNames = array();
 
 	/**
 	 * Managed-name lookups made while the schema is behind.
@@ -231,6 +238,10 @@ final class MetaInterceptor {
 		if ( null !== $series ) {
 			return ( $single || '' !== $series[0] ) ? $series : array();
 		}
+		$group = $this->groupGet( (string) $meta_key, $type, $id );
+		if ( null !== $group ) {
+			return ( $single || '' !== $group[0] ) ? $group : array();
+		}
 		$hit = $this->resolve( (string) $meta_key, $type, $id );
 		if ( null === $hit ) {
 			return $check;
@@ -312,6 +323,230 @@ final class MetaInterceptor {
 	}
 
 	/**
+	 * Names of top-level group-like fields (data table `none`), loaded once per table prefix.
+	 *
+	 * @return array<string,bool>
+	 */
+	private function groupNames(): array {
+		$table = $this->db->table( 'nf_fields' );
+		if ( ! isset( $this->groupNames[ $table ] ) ) {
+			$this->groupNames[ $table ] = array();
+			$rows                       = $this->db->select(
+				'SELECT field_name FROM ' . $table . ' WHERE parent_id = 0 AND data_table = ?',
+				array( DataTable::None->value )
+			);
+			foreach ( $rows as $row ) {
+				$this->groupNames[ $table ][ (string) $row['field_name'] ] = true;
+			}
+		}
+		return $this->groupNames[ $table ];
+	}
+
+	/**
+	 * Whether a field is a plain Group: link and Google Map parents keep ACF's single serialised value, and
+	 * their children carry the pseudo key `<parent>__<name>`.
+	 *
+	 * @param string $parentKey Parent field key.
+	 * @param string $childKey  Child field key.
+	 * @param string $childName Child field name.
+	 * @return bool
+	 */
+	private static function isGroupChild( string $parentKey, string $childKey, string $childName ): bool {
+		return $childKey !== $parentKey . '__' . $childName;
+	}
+
+	/**
+	 * Raw meta of a top-level Group: `group_sub`, nested `group_inner_sub` and their `_` reference rows. The
+	 * group's own row is ''. Link, Google Map and Group-in-Series keys fall through.
+	 *
+	 * @param string     $key  Meta key.
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return array{0:mixed}|null One-element list as core expects, or null when the key is not a Group key.
+	 */
+	private function groupGet( string $key, ObjectType $type, int $id ): ?array {
+		if ( '' === $key ) {
+			return null;
+		}
+		$ref   = '_' === $key[0];
+		$name  = $ref ? substr( $key, 1 ) : $key;
+		$names = $this->groupNames();
+		if ( array() === $names ) {
+			return null;
+		}
+		$offset = 0;
+		while ( true ) {
+			$cut    = strpos( $name, '_', $offset );
+			$prefix = false === $cut ? $name : substr( $name, 0, $cut );
+			if ( isset( $names[ $prefix ] ) ) {
+				$top = $this->field( $prefix, $type, $id );
+				if ( null !== $top && DataTable::None === $top['table'] ) {
+					$hit = $this->groupLeaf( $top['key'], false === $cut ? '' : substr( $name, $cut + 1 ), array(), $ref );
+					if ( null !== $hit ) {
+						$value = $this->store->get( $type, $id, $top['key'] );
+						return array( $this->groupValue( $hit, $value, $ref ) );
+					}
+				}
+			}
+			if ( false === $cut ) {
+				return null;
+			}
+			$offset = $cut + 1;
+		}
+	}
+
+	/**
+	 * Resolve the part of a raw key below a group to a leaf definition.
+	 *
+	 * @param string   $parentKey Group field key.
+	 * @param string   $rest      Remaining name below the group ('' for the group itself).
+	 * @param string[] $path      Child names walked so far.
+	 * @param bool     $ref       Whether this is a `_` reference row.
+	 * @return array{key:string,table:DataTable,multi:bool,path:string[]}|null
+	 */
+	private function groupLeaf( string $parentKey, string $rest, array $path, bool $ref ): ?array {
+		if ( '' === $rest ) {
+			return array(
+				'key'   => $parentKey,
+				'table' => DataTable::None,
+				'multi' => false,
+				'path'  => $path,
+			);
+		}
+		$offset = 0;
+		while ( true ) {
+			$cut = strpos( $rest, '_', $offset );
+			$sub = $this->subField( $parentKey, false === $cut ? $rest : substr( $rest, 0, $cut ) );
+			if ( null !== $sub && self::isGroupChild( $parentKey, $sub['key'], $sub['name'] ) && DataTable::Rows !== $sub['table'] ) {
+				$next = array( ...$path, $sub['name'] );
+				if ( false === $cut ) {
+					return array(
+						'key'   => $sub['key'],
+						'table' => $sub['table'],
+						'multi' => $sub['multi'],
+						'path'  => $next,
+					);
+				}
+				if ( DataTable::None === $sub['table'] ) {
+					$hit = $this->groupLeaf( $sub['key'], substr( $rest, $cut + 1 ), $next, $ref );
+					if ( null !== $hit ) {
+						return $hit;
+					}
+				}
+			}
+			if ( false === $cut ) {
+				return null;
+			}
+			$offset = $cut + 1;
+		}
+	}
+
+	/**
+	 * Raw meta value of a group leaf.
+	 *
+	 * @param array{key:string,table:DataTable,multi:bool,path:string[]} $leaf  Leaf.
+	 * @param mixed                                                      $value Whole group value from the store.
+	 * @param bool                                                       $ref   Reference row.
+	 * @return mixed
+	 */
+	private function groupValue( array $leaf, mixed $value, bool $ref ): mixed {
+		if ( $ref ) {
+			return self::anySet( $value ) ? $leaf['key'] : '';
+		}
+		if ( DataTable::None === $leaf['table'] ) {
+			return ''; // A group's own row is empty in ACF.
+		}
+		foreach ( $leaf['path'] as $step ) {
+			$value = is_array( $value ) ? ( $value[ $step ] ?? null ) : null;
+		}
+		$raw = $this->toMeta( $value, $leaf );
+		return ( null === $raw || ( $leaf['multi'] && array() === $raw ) ) ? '' : $raw;
+	}
+
+	/**
+	 * Whether a group value holds anything.
+	 *
+	 * @param mixed $value Value.
+	 * @return bool
+	 */
+	private static function anySet( mixed $value ): bool {
+		if ( is_array( $value ) ) {
+			foreach ( $value as $v ) {
+				if ( self::anySet( $v ) ) {
+					return true;
+				}
+			}
+			return false;
+		}
+		return null !== $value;
+	}
+
+	/**
+	 * Add a group's leaves to a full-array read, as `<prefix>_<sub>` and `_<prefix>_<sub>`.
+	 *
+	 * @param array<string,array<int,mixed>> $core      Meta being built.
+	 * @param string                         $prefix    Raw name of the group.
+	 * @param string                         $parentKey Group field key.
+	 * @param mixed                          $value     Group value.
+	 * @return void
+	 */
+	private function addGroup( array &$core, string $prefix, string $parentKey, mixed $value ): void {
+		if ( ! is_array( $value ) ) {
+			return;
+		}
+		foreach ( $value as $name => $part ) {
+			$sub = $this->subField( $parentKey, (string) $name );
+			if ( null === $sub || ! self::isGroupChild( $parentKey, $sub['key'], $sub['name'] ) || DataTable::Rows === $sub['table'] ) {
+				continue;
+			}
+			$raw = $prefix . '_' . $sub['name'];
+			if ( DataTable::None === $sub['table'] ) {
+				$this->addGroup( $core, $raw, $sub['key'], $part );
+				continue;
+			}
+			$leaf               = array(
+				'key'   => $sub['key'],
+				'table' => $sub['table'],
+				'multi' => $sub['multi'],
+				'path'  => array(),
+			);
+			$core[ $raw ]       = array( $this->groupValue( $leaf, $part, false ) );
+			$core[ '_' . $raw ] = array( $sub['key'] );
+		}
+	}
+
+	/**
+	 * Add a Series' count, field key and scalar sub-field rows to a full-array read.
+	 *
+	 * @param array<string,array<int,mixed>> $core Meta being built.
+	 * @param string                         $name Series name.
+	 * @param string                         $key  Series field key.
+	 * @param ObjectType                     $type Object type.
+	 * @param int                            $id   Object ID.
+	 * @return void
+	 */
+	private function addSeries( array &$core, string $name, string $key, ObjectType $type, int $id ): void {
+		if ( ! $this->hasSeries( $type, $id, $key ) ) {
+			return;
+		}
+		$rows                = $this->store->getRows( $type, $id, $key );
+		$core[ $name ]       = array( (string) count( $rows ) );
+		$core[ '_' . $name ] = array( $key );
+		foreach ( $rows as $i => $row ) {
+			foreach ( $row as $sub => $part ) {
+				$def = $this->subField( $key, (string) $sub );
+				if ( null === $def || DataTable::Rows === $def['table'] || DataTable::None === $def['table'] ) {
+					continue;
+				}
+				$raw                = $name . '_' . $i . '_' . $def['name'];
+				$value              = $this->toMeta( $part, $def );
+				$core[ $raw ]       = array( null === $value ? '' : $value );
+				$core[ '_' . $raw ] = array( $def['key'] );
+			}
+		}
+	}
+
+	/**
 	 * Whether the object holds a saved Series (rows, or saved empty).
 	 *
 	 * @param ObjectType $type Object type.
@@ -368,7 +603,12 @@ final class MetaInterceptor {
 		);
 		foreach ( $rows as $row ) {
 			$table = DataTable::from( (string) $row['data_table'] );
-			if ( DataTable::Rows === $table || DataTable::None === $table ) {
+			if ( DataTable::Rows === $table ) {
+				$this->addSeries( $core, (string) $row['field_name'], (string) $row['field_key'], $type, $id );
+				continue;
+			}
+			if ( DataTable::None === $table ) {
+				$this->addGroup( $core, (string) $row['field_name'], (string) $row['field_key'], $this->store->get( $type, $id, (string) $row['field_key'] ) );
 				continue;
 			}
 			$value = $this->toMeta(
