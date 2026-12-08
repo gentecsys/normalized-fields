@@ -177,6 +177,7 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 		$this->assertSame( '', get_post_meta( $this->post, 't24_series_1_qty', true ) );
 		update_post_meta( $this->post, 't24_series', '1' );
 		$this->assertCount( 1, $store->getRows( ObjectType::Post, $this->post, 'field_t24s' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test asserts nothing reached core meta.
 		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s", $this->post, 't24\\_series%' ) ) );
 		delete_post_meta( $this->post, 't24_series' );
 		$this->assertSame( array(), $store->getRows( ObjectType::Post, $this->post, 'field_t24s' ) );

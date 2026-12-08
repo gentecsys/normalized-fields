@@ -767,9 +767,7 @@ final class MetaInterceptor {
 				}
 				$count = max( 0, (int) ( is_scalar( $value ) ? $value : 0 ) );
 				$rows  = array_slice( array_values( $this->store->getRows( $type, $id, $series['key'] ) ), 0, $count );
-				while ( count( $rows ) < $count ) {
-					$rows[] = array();
-				}
+				$rows = array_pad( $rows, $count, array() );
 				$this->store->setRows( $type, $id, $series['key'], $rows );
 				return true;
 			}
@@ -799,9 +797,7 @@ final class MetaInterceptor {
 					if ( $sub['multi'] && ! is_array( $value ) ) {
 						$value = '' === $value || null === $value ? array() : array( $value );
 					}
-					while ( count( $rows ) <= $index ) {
-						$rows[] = array();
-					}
+					$rows = array_pad( $rows, $index + 1, array() );
 					$rows[ $index ][ $sub['name'] ] = TypeMap::normalize( $value, $sub['table'], $sub['multi'] );
 				}
 				$this->store->setRows( $type, $id, $series['key'], $rows );
