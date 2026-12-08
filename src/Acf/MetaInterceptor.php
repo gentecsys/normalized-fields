@@ -24,7 +24,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Only active in standalone mode (ACF absent), where NF owns the values; with ACF active the Bridge
  * mirrors ACF's own postmeta writes instead. Top-level scalar and multi-valued fields are covered.
- * Series and Group raw meta (`rows_0_name`, `group_sub`) is not intercepted yet: it falls through to core.
+ * Series raw meta reads (count, `rows_0_name` and the `_` reference rows) are answered; Series writes and
+ * Group raw meta are not intercepted yet and fall through to core.
  *
  * While the schema is behind, writes and deletes of NF-managed names are refused (owner, 2026-11-13): they
  * must not land in wp_postmeta, where NF would never see them. Reads fall through to core until the upgrade.
@@ -46,7 +47,7 @@ final class MetaInterceptor {
 	/**
 	 * Top-level fields by name for the current table prefix (null = not a managed name).
 	 *
-	 * @var array<string,array{key:string,table:DataTable,multi:bool}|null>
+	 * @var array<string,array{key:string,table:DataTable,multi:bool,name?:string}|null>
 	 */
 	private array $names = array();
 
@@ -226,13 +227,17 @@ final class MetaInterceptor {
 		if ( '' === (string) $meta_key ) {
 			return $this->all( $type, $id, $meta_type );
 		}
+		$series = $this->seriesGet( (string) $meta_key, $type, $id );
+		if ( null !== $series ) {
+			return ( $single || '' !== $series[0] ) ? $series : array();
+		}
 		$hit = $this->resolve( (string) $meta_key, $type, $id );
 		if ( null === $hit ) {
 			return $check;
 		}
 		[ $def, $ref ] = $hit;
-		if ( $ref && DataTable::Rows === $def['table'] ) {
-			return $check; // Series reference rows are not intercepted yet (WP 2.4b).
+		if ( DataTable::Rows === $def['table'] ) {
+			return $check; // A Series count was answered above; anything else is not a managed key.
 		}
 		if ( $ref ) {
 			$stored = $this->store->get( $type, $id, $def['key'] );
@@ -248,6 +253,98 @@ final class MetaInterceptor {
 		}
 		// Core takes element 0 of the array for single reads.
 		return ( $single || '' !== $value ) ? array( $value ) : array();
+	}
+
+	/**
+	 * Raw meta of a top-level Series: the row count (`name`), the field key (`_name`), a scalar sub-field
+	 * (`name_0_sub`) and its field key (`_name_0_sub`). Nested Series and Group sub-fields fall through.
+	 *
+	 * @param string     $key  Meta key.
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return array{0:mixed}|null One-element list as core expects, or null when the key is not a Series key.
+	 */
+	private function seriesGet( string $key, ObjectType $type, int $id ): ?array {
+		if ( '' === $key ) {
+			return null;
+		}
+		$ref  = '_' === $key[0];
+		$name = $ref ? substr( $key, 1 ) : $key;
+		// The Series name itself: count or field key.
+		$def = $this->field( $name, $type, $id );
+		if ( null !== $def && DataTable::Rows === $def['table'] ) {
+			if ( $ref ) {
+				return array( $this->hasSeries( $type, $id, $def['key'] ) ? $def['key'] : '' );
+			}
+			if ( ! $this->hasSeries( $type, $id, $def['key'] ) ) {
+				return array( '' );
+			}
+			return array( (string) count( $this->store->getRows( $type, $id, $def['key'] ) ) );
+		}
+		// A sub-field: `<series>_<n>_<sub>`; the split is ambiguous, so try each `_<digits>_`.
+		if ( 1 > preg_match_all( '/_(\d+)_/', $name, $m, PREG_OFFSET_CAPTURE ) ) {
+			return null;
+		}
+		foreach ( $m[0] as $i => $hit ) {
+			$series = $this->field( substr( $name, 0, (int) $hit[1] ), $type, $id );
+			if ( null === $series || DataTable::Rows !== $series['table'] ) {
+				continue;
+			}
+			$sub = $this->subField( $series['key'], substr( $name, (int) $hit[1] + strlen( $hit[0] ) ) );
+			if ( null === $sub || DataTable::Rows === $sub['table'] || DataTable::None === $sub['table'] ) {
+				return null;
+			}
+			$index = (int) $m[1][ $i ][0];
+			if ( ! $this->hasSeries( $type, $id, $series['key'] ) ) {
+				return array( '' );
+			}
+			if ( $ref ) {
+				return array( isset( $this->store->getRows( $type, $id, $series['key'] )[ $index ] ) ? $sub['key'] : '' );
+			}
+			$rows = $this->store->getRows( $type, $id, $series['key'] );
+			if ( ! isset( $rows[ $index ] ) || ! array_key_exists( $sub['name'], $rows[ $index ] ) ) {
+				return array( '' );
+			}
+			$value = $this->toMeta( $rows[ $index ][ $sub['name'] ], $sub );
+			return array( null === $value ? '' : $value );
+		}
+		return null;
+	}
+
+	/**
+	 * Whether the object holds a saved Series (rows, or saved empty).
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @param string     $key  Series field key.
+	 * @return bool
+	 */
+	private function hasSeries( ObjectType $type, int $id, string $key ): bool {
+		return array() !== $this->store->getRows( $type, $id, $key ) || $this->store->hasEmptyRows( $type, $id, $key );
+	}
+
+	/**
+	 * A sub-field of a Series by name.
+	 *
+	 * @param string $seriesKey Series field key.
+	 * @param string $name      Sub-field name.
+	 * @return array{key:string,name:string,table:DataTable,multi:bool}|null
+	 */
+	private function subField( string $seriesKey, string $name ): ?array {
+		$memo = 'sub|' . $this->db->table( 'nf_fields' ) . '|' . $seriesKey . '|' . $name;
+		if ( ! array_key_exists( $memo, $this->names ) ) {
+			$rows                 = $this->db->select(
+				'SELECT c.field_key, c.field_name, c.data_table, c.multi FROM ' . $this->db->table( 'nf_fields' ) . ' c JOIN ' . $this->db->table( 'nf_fields' ) . ' p ON p.field_id = c.parent_id WHERE p.field_key = ? AND c.field_name = ? ORDER BY c.field_id LIMIT 1',
+				array( $seriesKey, $name )
+			);
+			$this->names[ $memo ] = array() === $rows ? null : array(
+				'key'   => (string) $rows[0]['field_key'],
+				'name'  => (string) $rows[0]['field_name'],
+				'table' => DataTable::from( (string) $rows[0]['data_table'] ),
+				'multi' => 1 === (int) $rows[0]['multi'],
+			);
+		}
+		return $this->names[ $memo ];
 	}
 
 	/**

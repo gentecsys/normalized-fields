@@ -115,6 +115,41 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Series raw meta: count, field keys and sub-field values are answered from the rows.
+	 */
+	public function test_series_raw_meta_reads(): void {
+		$db     = nf_db();
+		$fields = new FieldMap( $db );
+		$series = $fields->byKey( 'field_t24s' );
+		$fields->register( 'field_t24sa', 'label', DataTable::Str, false, $series->id );
+		$fields->register( 'field_t24sb', 'qty', DataTable::Int, false, $series->id );
+		$store = new Store( $db, $fields );
+		( new MetaInterceptor( $store, $db, static fn(): bool => true ) )->register();
+		$this->assertSame( '', get_post_meta( $this->post, 't24_series', true ), 'Unsaved Series has no count.' );
+		$store->setRows(
+			ObjectType::Post,
+			$this->post,
+			'field_t24s',
+			array(
+				array(
+					'label' => 'a',
+					'qty'   => 3,
+				),
+				array(
+					'label' => 'b',
+					'qty'   => 4,
+				),
+			)
+		);
+		$this->assertSame( '2', get_post_meta( $this->post, 't24_series', true ) );
+		$this->assertSame( 'field_t24s', get_post_meta( $this->post, '_t24_series', true ) );
+		$this->assertSame( 'b', get_post_meta( $this->post, 't24_series_1_label', true ) );
+		$this->assertSame( '3', get_post_meta( $this->post, 't24_series_0_qty', true ) );
+		$this->assertSame( 'field_t24sb', get_post_meta( $this->post, '_t24_series_1_qty', true ) );
+		$this->assertSame( '', get_post_meta( $this->post, 't24_series_5_label', true ), 'Missing row.' );
+	}
+
+	/**
 	 * Delete removes the value.
 	 */
 	public function test_delete(): void {
