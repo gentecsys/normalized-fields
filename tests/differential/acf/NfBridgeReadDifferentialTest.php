@@ -202,6 +202,15 @@ final class NfBridgeReadDifferentialTest extends TestCase {
 			foreach ( $baseline as $id => $expected ) {
 				$actual = $this->snapshot( $id );
 				foreach ( $expected as $label => $value ) {
+					if ( 'meta_all' === $label ) {
+						$other = $actual['meta_all'] ?? array();
+						foreach ( array_unique( array_merge( array_keys( $value ), array_keys( $other ) ) ) as $k ) {
+							if ( ( $value[ $k ] ?? null ) != ( $other[ $k ] ?? null ) ) { // phpcs:ignore Universal.Operators.StrictComparisons
+								$diffs[] = "post {$id} meta_all[{$k}]: ACF " . wp_json_encode( $value[ $k ] ?? null ) . ' vs NF ' . wp_json_encode( $other[ $k ] ?? null );
+							}
+						}
+						continue;
+					}
 					if ( $value !== ( $actual[ $label ] ?? null ) && $value != ( $actual[ $label ] ?? null ) ) { // phpcs:ignore Universal.Operators.StrictComparisons
 						$diffs[] = "post {$id} {$label}: ACF " . wp_json_encode( $value ) . ' vs NF ' . wp_json_encode( $actual[ $label ] ?? null );
 					}
