@@ -22,14 +22,14 @@ defined( 'ABSPATH' ) || exit;
 final class ModeNotice {
 
 	/**
-	 * Add the admin notice and the `wp nf mode` command (subcommand `refresh`).
+	 * Add the admin notice and `wp nf mode`.
 	 *
 	 * @return void
 	 */
 	public function register(): void {
 		add_action( 'admin_notices', array( $this, 'notice' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
-			\WP_CLI::add_command( 'nf mode', $this );
+			\WP_CLI::add_command( 'nf mode', ModeCommand::class );
 		}
 	}
 
@@ -66,22 +66,5 @@ final class ModeNotice {
 		if ( '' !== $text ) {
 			echo '<div class="notice notice-warning"><p>' . esc_html( $text ) . '</p></div>';
 		}
-	}
-
-	/**
-	 * Detect the site mode again and store it.
-	 *
-	 * ## EXAMPLES
-	 *
-	 *     wp nf mode refresh
-	 *
-	 * @return void
-	 */
-	public function refresh(): void {
-		if ( ! Upgrader::isCurrent() ) {
-			\WP_CLI::error( 'The NF schema is behind. Run wp nf upgrade first.' );
-		}
-		$mode = Ownership::refresh();
-		\WP_CLI::success( sprintf( 'Site mode: %s.', $mode->value ) );
 	}
 }
