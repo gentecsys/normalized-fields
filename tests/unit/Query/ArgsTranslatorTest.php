@@ -23,6 +23,8 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 		$kinds = array(
 			'price'       => 'number',
 			'start_date'  => 'date',
+			'starts_at'   => 'datetime',
+			'legacy_date' => 'datemixed',
 			'is_featured' => 'text',
 			'artists'     => 'related',
 		);
@@ -126,6 +128,18 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 			'menu_order 0'     => array( array( 'menu_order' => 0 ) ),
 			'meta_type'        => array( array( 'meta_key' => 'price', 'meta_type' => 'NUMERIC' ) ),
 			'untyped number'   => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => 5, 'compare' => '<' ) ) ) ),
+			'untyped padded'   => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => '05' ) ) ) ),
+			'untyped float'    => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => 1.0 ) ) ) ),
+			'exists + value'   => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => 1, 'compare' => 'EXISTS' ) ) ) ),
+			'dt as Ymd text'   => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => '20261209', 'compare' => '>=' ) ) ) ),
+			'mixed date text'  => array( array( 'meta_query' => array( array( 'key' => 'legacy_date', 'value' => '20261209' ) ) ) ),
+			'mixed date sort'  => array( array( 'meta_key' => 'legacy_date', 'orderby' => 'meta_value' ) ),
+			'dt DATE not eq'   => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => '2026-12-09', 'compare' => '!=', 'type' => 'DATE' ) ) ) ),
+			'dt DATE in'       => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => array( '2026-12-09' ), 'compare' => 'IN', 'type' => 'DATE' ) ) ) ),
+			'DATE impossible'  => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => '2026-02-30', 'type' => 'DATE' ) ) ) ),
+			'DATE with time'   => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => '2026-12-09 10:00:00', 'type' => 'DATE' ) ) ) ),
+			'date TIME type'   => array( array( 'meta_query' => array( array( 'key' => 'start_date', 'value' => '20261209', 'type' => 'TIME' ) ) ) ),
+			'date slashes'     => array( array( 'meta_query' => array( array( 'key' => 'start_date', 'value' => '2026/12/09', 'type' => 'DATE' ) ) ) ),
 			'typed text'       => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => 1, 'type' => 'NUMERIC' ) ) ) ),
 			'compare_key'      => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => 1, 'compare_key' => 'LIKE' ) ) ) ),
 			'text less than'   => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => 'b', 'compare' => '<' ) ) ) ),
@@ -140,6 +154,29 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 			'has_password'     => array( array( 'has_password' => false ) ),
 			'multi post type'  => array( array( 'post_type' => array( 'a', 'b' ) ) ),
 		);
+	}
+
+	public function test_untyped_integer_equality_and_date_types(): void {
+		$meta = static fn( array $clause ) => array( 'post_type' => 'event', 'meta_query' => array( $clause ) );
+		$s    = $this->t( $meta( array( 'key' => 'price', 'value' => '1' ) ) );
+		$this->assertEquals( array( new \NF\Query\Condition( 'price', '=', '1' ) ), $s->conditions );
+		$this->assertNotNull( $this->t( $meta( array( 'key' => 'price', 'value' => array( 0, '-3' ), 'compare' => 'NOT IN' ) ) ) );
+		$this->assertEquals( array( new \NF\Query\Condition( 'price', 'not_null' ) ), $this->t( $meta( array( 'key' => 'price', 'compare' => 'EXISTS' ) ) )->conditions );
+		$s = $this->t( $meta( array( 'key' => 'starts_at', 'value' => '20261231', 'compare' => '=', 'type' => 'DATE' ) ) );
+		$this->assertEquals(
+			array( new \NF\Query\Condition( 'starts_at', '>=', '2026-12-31 00:00:00' ), new \NF\Query\Condition( 'starts_at', '<', '2027-01-01 00:00:00' ) ),
+			$s->conditions
+		);
+		$s = $this->t( $meta( array( 'key' => 'legacy_date', 'value' => '2024-02-28', 'compare' => '>', 'type' => 'DATE' ) ) );
+		$this->assertEquals( array( new \NF\Query\Condition( 'legacy_date', '>=', '2024-02-29 00:00:00' ) ), $s->conditions );
+		$s = $this->t( $meta( array( 'key' => 'starts_at', 'value' => '20261209', 'compare' => '<=', 'type' => 'DATETIME' ) ) );
+		$this->assertEquals( array( new \NF\Query\Condition( 'starts_at', '<=', '2026-12-09 00:00:00' ) ), $s->conditions );
+		$s = $this->t( $meta( array( 'key' => 'starts_at', 'value' => '2026-12-09 10:00:00', 'compare' => '<' ) ) );
+		$this->assertEquals( array( new \NF\Query\Condition( 'starts_at', '<', '2026-12-09 10:00:00' ) ), $s->conditions );
+		$s = $this->t( $meta( array( 'key' => 'start_date', 'value' => array( '2026-12-09', '20261210' ), 'compare' => 'IN', 'type' => 'DATE' ) ) );
+		$this->assertEquals( array( new \NF\Query\Condition( 'start_date', 'in', array( '2026-12-09 00:00:00', '2026-12-10 00:00:00' ) ) ), $s->conditions );
+		$s = $this->t( array( 'post_type' => 'event', 'meta_key' => 'starts_at', 'orderby' => 'meta_value', 'order' => 'ASC' ) );
+		$this->assertSame( array( array( 'starts_at', 'ASC' ) ), $s->orders );
 	}
 
 	public function test_relationship_like_becomes_membership(): void {

@@ -436,14 +436,17 @@ final class Plugin {
 			$services[] = new Acf\MetaInterceptor( self::store(), self::db(), $owner->anyOwned() ? null : static fn(): bool => true, null, $owner, self::loader() ); // A forced filter turns interception on; ownership still limits fields once a mode is stored.
 		}
 		/**
-		 * Whether NF answers translatable WP_Query objects from the pivot (full short-circuit). Off until read-NF mode lands.
+		 * Whether NF answers WP_Query objects on its fields from the pivot (full short-circuit, or hybrid with core).
+		 * On bridge sites only fields of NF-owned collections are answered; core keeps the rest and plain post queries.
 		 *
-		 * @param bool $on Default on for native sites.
+		 * @param bool $on Default on when the stored site mode says NF owns a field.
 		 */
-		if ( apply_filters( 'nf/query/short_circuit', $owner->ownsAll() ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-			$pre        = new Query\PreQuery( self::queryContext() );
+		if ( apply_filters( 'nf/query/short_circuit', $owner->anyOwned() ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$bridge     = Core\SiteMode::Bridge === $owner->mode();
+			$context    = $bridge ? self::queryContext()->scoped( static fn( string $key ): bool => self::ownership()->owns( $key ) ) : self::queryContext();
+			$pre        = new Query\PreQuery( $context, $bridge );
 			$services[] = $pre;
-			$services[] = new Query\Hybrid( self::queryContext(), $pre );
+			$services[] = new Query\Hybrid( $context, $pre );
 		}
 		return $services;
 	}

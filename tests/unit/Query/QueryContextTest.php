@@ -517,4 +517,41 @@ class QueryContextTest extends WP_UnitTestCase {
 		$this->assertNull( $b->warmCount() );
 		$this->assertSame( 0, $b->count() );
 	}
+
+	/**
+	 * Field kinds follow the ACF type, and a scoped copy only sees owned fields (WP 3.17).
+	 */
+	public function test_field_kind_by_acf_type_and_owned_scope(): void {
+		$db     = nf_db();
+		$fields = new FieldMap( $db );
+		$fields->register( 'field_t32b_when', 'ctxwhen', DataTable::Date );
+		$fields->register( 'field_t32b_day', 'ctxday', DataTable::Date );
+		$fields->register( 'field_t32b_old', 'ctxold', DataTable::Date );
+		$fields->register( 'field_t32b_open', 'ctxopen', DataTable::Int );
+		$types = array(
+			'field_t32b_when'  => 'date_time_picker',
+			'field_t32b_day'   => 'date_picker',
+			'field_t32b_open'  => 'time_picker',
+			'field_t32b_price' => 'number',
+		);
+		$ctx   = new QueryContext( $db, $this->pivot, $this->pivot->dictionary(), static fn( string $k ): string => $types[ $k ] ?? '' );
+		$this->assertSame( 'datetime', $ctx->fieldKind( 'ctxwhen', self::TYPE ) );
+		$this->assertSame( 'date', $ctx->fieldKind( 'ctxday', self::TYPE ) );
+		$this->assertSame( 'datemixed', $ctx->fieldKind( 'ctxold', self::TYPE ) );
+		$this->assertNull( $ctx->fieldKind( 'ctxopen', self::TYPE ), 'time_picker meta is H:i:s, not an integer' );
+		$this->assertSame( 'number', $ctx->fieldKind( 'ctxprice', self::TYPE ) );
+
+		$scoped = $ctx->scoped( static fn( string $k ): bool => 'field_t32b_price' === $k );
+		$this->assertSame( 'number', $scoped->fieldKind( 'ctxprice', self::TYPE ) );
+		$this->assertTrue( $scoped->ownsField( 'ctxprice', self::TYPE ) );
+		$this->assertNull( $scoped->fieldKind( 'ctxseats', self::TYPE ) );
+		$this->assertFalse( $scoped->ownsField( 'ctxseats', self::TYPE ) );
+		$this->assertTrue( $ctx->ownsField( 'ctxseats', self::TYPE ), 'the unscoped context is unchanged' );
+
+		$this->assertNull( $ctx->fieldKind( 'ctxlate', self::TYPE ) );
+		$fields->register( 'field_t32b_late', 'ctxlate', DataTable::Str );
+		$this->assertSame( 'text', $ctx->fieldKind( 'ctxlate', self::TYPE ), 'a field registered later in the request is seen' );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key IN (?, ?, ?, ?, ?)', array( 'field_t32b_when', 'field_t32b_day', 'field_t32b_old', 'field_t32b_open', 'field_t32b_late' ) );
+		$fields->flush();
+	}
 }
