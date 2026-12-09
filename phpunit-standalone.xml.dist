@@ -3,6 +3,11 @@
 	<testsuites>
 		<testsuite name="differential-standalone">
 			<directory suffix="Test.php">tests/differential/standalone</directory>
+			<exclude>tests/differential/standalone/NfScenarioNativeTest.php</exclude>
+		</testsuite>
+		<!-- Runs last: the native fixture registers fields and writes values the recorded-ACF replay must not see. -->
+		<testsuite name="scenario-native">
+			<file>tests/differential/standalone/NfScenarioNativeTest.php</file>
 		</testsuite>
 	</testsuites>
 </phpunit>
