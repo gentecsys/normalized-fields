@@ -16,6 +16,7 @@ use NF\Pivot\Pivot;
 use NF\Rest\ColdSlots;
 use NF\Storage\DataTable;
 use NF\Storage\FieldDef;
+use NF\Storage\FieldMap;
 use NF\Storage\ObjectType;
 use NF\Storage\Status;
 
@@ -23,8 +24,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Reads NF's own tables through the backend only (no core tables, ADR-0009) and runs compiled queries.
- * Read only: it never writes, so it is safe on anonymous requests. Nothing is cached across calls: slots, stats and the
- * site prefix can change within a request (switch_blog, writes); caching with the pivot write_version comes with WP 3.4.
+ * Read only: it never writes, so it is safe on anonymous requests. Slots, stats and the site prefix are read on every call:
+ * they can change within a request (switch_blog, writes). Only field rows by name and ACF types are kept, per blog and
+ * FieldMap generation (field definitions).
  */
 final class QueryContext {
 
@@ -39,8 +41,81 @@ final class QueryContext {
 	 * @param BackendInterface $db         Backend.
 	 * @param Pivot            $pivot      Pivot service (set ids and slots).
 	 * @param Dictionary|null  $dictionary Dictionary for bitmask bits and row-slot strings.
+	 * @param \Closure|null    $typeOf     ACF type of a field key (empty when unknown); default `acf_get_field()`.
 	 */
-	public function __construct( private BackendInterface $db, private Pivot $pivot, private ?Dictionary $dictionary = null ) {}
+	public function __construct( private BackendInterface $db, private Pivot $pivot, private ?Dictionary $dictionary = null, private ?\Closure $typeOf = null ) {}
+
+	/**
+	 * Field keys the WP_Query layer may answer (null: all); set by scoped().
+	 *
+	 * @var \Closure(string):bool|null
+	 */
+	private ?\Closure $owns = null;
+
+	/**
+	 * ACF types by field key (memo of acfType()).
+	 *
+	 * @var array<string,string>
+	 */
+	private array $acfTypes = array();
+
+	/**
+	 * Top-level nf_fields rows by name, with the blog and FieldMap generation they were read under.
+	 *
+	 * @var array{0:int,1:int,2:array<string,array<int,array<string,mixed>>>}|null
+	 */
+	private ?array $byName = null;
+
+	/**
+	 * Top-level nf_fields rows of a name, read once per request until field definitions change or the blog switches.
+	 *
+	 * @param string $name Field name.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function topRows( string $name ): array {
+		$at = array( get_current_blog_id(), FieldMap::generation() );
+		if ( null === $this->byName || $this->byName[0] !== $at[0] || $this->byName[1] !== $at[1] ) {
+			$this->byName = array( $at[0], $at[1], array() );
+		}
+		if ( ! isset( $this->byName[2][ $name ] ) ) {
+			$this->byName[2][ $name ] = $this->db->select(
+				'SELECT field_id, field_key, data_table, multi FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_name = ? AND parent_id = 0 ORDER BY field_id',
+				array( $name )
+			);
+		}
+		return $this->byName[2][ $name ];
+	}
+
+	/**
+	 * A copy whose fieldKind() and ownsField() only see the fields `$owns` accepts (bridge sites: NF-owned collections).
+	 *
+	 * @param \Closure $owns Whether NF owns a field key: `fn( string $key ): bool`.
+	 * @return self
+	 */
+	public function scoped( \Closure $owns ): self {
+		$copy       = clone $this;
+		$copy->owns = $owns;
+		return $copy;
+	}
+
+	/**
+	 * ACF type of a field key, empty when unknown.
+	 *
+	 * @param string $key Field key.
+	 * @return string
+	 */
+	private function acfType( string $key ): string {
+		if ( ! isset( $this->acfTypes[ $key ] ) ) {
+			if ( null !== $this->typeOf ) {
+				$type = (string) ( $this->typeOf )( $key );
+			} else {
+				$f    = function_exists( 'acf_get_field' ) ? acf_get_field( $key ) : null;
+				$type = is_array( $f ) ? (string) ( $f['type'] ?? '' ) : '';
+			}
+			$this->acfTypes[ $key ] = $type;
+		}
+		return $this->acfTypes[ $key ];
+	}
 
 	/**
 	 * Compile a spec against the stored pivot set.
@@ -90,9 +165,20 @@ final class QueryContext {
 	 * @throws QueryTimeoutException When the statement timeout fired.
 	 */
 	public function idsStrict( QuerySpec $spec ): array {
+		return $this->idsOrNull( $spec ) ?? array();
+	}
+
+	/**
+	 * Like idsStrict(), but null when the type has no pivot set: one compile for callers that must tell the two apart.
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @return int[]|null
+	 * @throws QueryTimeoutException When the statement timeout fired.
+	 */
+	public function idsOrNull( QuerySpec $spec ): ?array {
 		$c = $this->compile( $spec );
 		if ( null === $c ) {
-			return array();
+			return null;
 		}
 		return array_map( static fn( array $r ): int => (int) $r['object_id'], $this->cold( $c->sql, $c->params ) );
 	}
@@ -493,19 +579,18 @@ final class QueryContext {
 	 *
 	 * @param string $key  Meta key (the field name).
 	 * @param string $type Post type.
-	 * @return string|null `text`, `number` (integer fields), `decimal`, `date` or `related` (multi-valued integer ids); null for unmanaged, multi-valued or serialized fields.
+	 * @return string|null `text`, `number` (integer fields), `decimal`, `date` (date_picker: meta `Ymd`), `datetime` (date_time_picker:
+	 *                     meta `Y-m-d H:i:s`), `datemixed` (other date fields: meta format varies by value) or `related` (multi-valued
+	 *                     integer ids); null for unmanaged, unowned, multi-valued or serialized fields and for time_picker (meta `H:i:s`).
 	 */
 	public function fieldKind( string $key, string $type ): ?string {
-		$rows = $this->db->select(
-			'SELECT field_id, field_key, data_table, multi FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_name = ? AND parent_id = 0 ORDER BY field_id',
-			array( $key )
-		);
+		$rows = $this->topRows( $key );
 		try {
 			$r = ( new FieldScope() )->choose( $rows, ObjectType::Post, $type, $key );
 		} catch ( \InvalidArgumentException $e ) {
 			return null;
 		}
-		if ( null === $r ) {
+		if ( null === $r || ( null !== $this->owns && ! ( $this->owns )( (string) $r['field_key'] ) ) ) {
 			return null;
 		}
 		if ( 1 === (int) $r['multi'] ) {
@@ -513,34 +598,38 @@ final class QueryContext {
 		}
 		return match ( (string) $r['data_table'] ) {
 			'str', 'text' => 'text',
-			'int'         => 'number',
+			'int'         => 'time_picker' === $this->acfType( (string) $r['field_key'] ) ? null : 'number', // time_picker meta is H:i:s.
 			'dec'         => 'decimal',
-			'date'        => 'date',
+			'date'        => match ( $this->acfType( (string) $r['field_key'] ) ) {
+				'date_picker'      => 'date',
+				'date_time_picker' => 'datetime',
+				default            => 'datemixed',
+			},
 			default       => null,
 		};
 	}
 
 	/**
 	 * Whether a top-level field of this name exists for the post type (any data table, single or multi-valued).
-	 * An ambiguous name counts as owned, so callers fail closed instead of falling back to `wp_postmeta`.
+	 * An ambiguous name counts as owned, so callers fail closed instead of falling back to `wp_postmeta`. A scoped() copy
+	 * only counts NF-owned fields.
 	 *
 	 * @param string $key  Meta key (the field name).
 	 * @param string $type Post type.
 	 * @return bool
 	 */
 	public function ownsField( string $key, string $type ): bool {
-		$rows = $this->db->select(
-			'SELECT field_id, field_key, data_table, multi FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_name = ? AND parent_id = 0 ORDER BY field_id',
-			array( $key )
-		);
+		$rows = $this->topRows( $key );
 		if ( array() === $rows ) {
 			return false;
 		}
 		try {
-			return null !== ( new FieldScope() )->choose( $rows, ObjectType::Post, $type, $key );
+			$r = ( new FieldScope() )->choose( $rows, ObjectType::Post, $type, $key );
 		} catch ( \InvalidArgumentException $e ) {
-			return true;
+			// Ambiguous: NF's when any candidate is NF-owned.
+			return null === $this->owns || array() !== array_filter( $rows, fn( array $r ): bool => (bool) ( $this->owns )( (string) $r['field_key'] ) );
 		}
+		return null !== $r && ( null === $this->owns || ( $this->owns )( (string) $r['field_key'] ) );
 	}
 
 	/**

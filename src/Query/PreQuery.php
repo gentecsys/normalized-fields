@@ -36,9 +36,10 @@ final class PreQuery {
 	/**
 	 * Constructor.
 	 *
-	 * @param QueryContext $context Query context.
+	 * @param QueryContext $context    Query context.
+	 * @param bool         $fieldsOnly Only answer queries on NF fields (bridge sites: core keeps plain post queries).
 	 */
-	public function __construct( private QueryContext $context ) {}
+	public function __construct( private QueryContext $context, private bool $fieldsOnly = false ) {}
 
 	/**
 	 * Add hooks.
@@ -209,6 +210,9 @@ final class PreQuery {
 			return null;
 		}
 		$vars = $query->query_vars;
+		if ( $this->fieldsOnly && empty( $vars['meta_query'] ) && empty( $vars['meta_key'] ) && empty( $vars['nf'] ) ) {
+			return null;
+		}
 		if ( empty( $vars['suppress_filters'] ) && $this->hasClauseFilters() ) {
 			return null; // Third-party clause filters (language, restriction) only apply to core's SQL.
 		}

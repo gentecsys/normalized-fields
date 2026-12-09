@@ -212,11 +212,11 @@ final class Hybrid {
 			}
 			$full = new QuerySpec( $spec->type, $spec->subtype, Status::cases(), $spec->conditions, $spec->orders, 0, 0, $spec->masks, $spec->rows );
 			$spec = $this->limited( $full, array(), $cap + 1, 0 );
-			if ( null === $this->context->compile( $spec ) ) {
+			$ids  = $this->context->idsOrNull( $spec );
+			if ( null === $ids ) {
 				$this->failClosed( $query, 'no pivot set for the post type' );
 				return;
 			}
-			$ids = $this->context->idsStrict( $spec );
 		} catch ( \Throwable $e ) {
 			$this->failClosed( $query, 'backend: ' . $e->getMessage() );
 			return;

@@ -105,7 +105,7 @@ final class ArgsTranslator {
 	 */
 	private function kind( string $key, string $type ): ?string {
 		$kind = ( $this->fieldKind )( $key, $type );
-		return in_array( $kind, array( 'text', 'number', 'decimal', 'date' ), true ) ? $kind : null;
+		return in_array( $kind, array( 'text', 'number', 'decimal', 'date', 'datetime', 'datemixed' ), true ) ? $kind : null;
 	}
 
 	/**
@@ -377,26 +377,32 @@ final class ArgsTranslator {
 			if ( null === $op ) {
 				return null; // LIKE, REGEXP and the rest are for later WPs.
 			}
-			if ( 'decimal' === $kind && in_array( $op, array( 'null', 'not_null' ), true ) ) {
+			if ( in_array( $op, array( 'null', 'not_null' ), true ) ) {
+				if ( 'not_null' === $op && array_key_exists( 'value', $clause ) ) {
+					return null; // Core turns EXISTS with a value into `=`.
+				}
 				$out[] = new Condition( $key, $op ); // Existence needs no cast.
 				continue;
 			}
 			// Core compares as CHAR unless typed; NF compares by the field's own type. Only agree when they match.
-			$type = isset( $clause['type'] ) && is_string( $clause['type'] ) ? strtoupper( $clause['type'] ) : '';
+			$type    = isset( $clause['type'] ) && is_string( $clause['type'] ) ? strtoupper( $clause['type'] ) : '';
+			$untyped = '' === $type || 'CHAR' === $type;
+			$date    = in_array( $kind, array( 'date', 'datetime', 'datemixed' ), true );
 			if ( 'decimal' === $kind ) {
 				$cast = DecimalCast::parseType( $type );
 				if ( $this->exact() ? ! DecimalCast::isNumericType( $type ) : null === $cast ) {
 					return null; // BINARY, UNSIGNED and the like cannot be reproduced from the exact value.
 				}
-			} elseif ( 'number' === $kind ? ! in_array( $type, self::NUMERIC_TYPES, true ) : ( '' !== $type && 'CHAR' !== $type ) ) {
+			} elseif ( 'number' === $kind ) {
+				// Untyped, core compares the text: only equality with canonical integers agrees with NF's integers.
+				if ( $untyped ? ! in_array( $op, array( '=', '!=', 'in', 'not_in' ), true ) : ! in_array( $type, self::NUMERIC_TYPES, true ) ) {
+					return null;
+				}
+			} elseif ( $date ? ! $untyped && 'DATE' !== $type && 'DATETIME' !== $type : ! $untyped ) {
 				return null;
 			}
 			if ( 'text' === $kind && in_array( $op, array( '<', '<=', '>', '>=', 'between' ), true ) ) {
 				return null; // Core compares text by the column collation; leave ranges on text to core.
-			}
-			if ( in_array( $op, array( 'null', 'not_null' ), true ) ) {
-				$out[] = new Condition( $key, $op );
-				continue;
 			}
 			if ( ! array_key_exists( 'value', $clause ) ) {
 				return null;
@@ -419,16 +425,20 @@ final class ArgsTranslator {
 					return null;
 				}
 				$str = (string) $one;
-				// Core compares dates as raw strings; NF normalises them. Only agree on one canonical form.
-				if ( 'date' === $kind && 1 !== preg_match( '/^\d{8}$/', $str ) ) {
-					return null;
-				}
-				if ( 'number' === $kind && 1 !== preg_match( '/^-?\d+$/', $str ) ) {
+				if ( 'number' === $kind && ( $untyped ? ! ( is_int( $one ) || ( is_string( $one ) && 1 === preg_match( '/^(0|-?[1-9]\d*)$/', $one ) ) ) : 1 !== preg_match( '/^-?\d+$/', $str ) ) ) {
 					return null;
 				}
 				if ( 'decimal' === $kind && 1 !== preg_match( '/^-?\d+(\.\d+)?$/', $str ) ) {
 					return null;
 				}
+			}
+			if ( $date ) {
+				$cond = self::fieldDateConditions( $key, $kind, $untyped ? 'CHAR' : $type, $op, array_map( 'strval', (array) $value ) );
+				if ( null === $cond ) {
+					return null;
+				}
+				array_push( $out, ...$cond );
+				continue;
 			}
 			if ( 'decimal' === $kind && ! $this->exact() ) {
 				$cond = DecimalCast::conditions( $key, $op, is_array( $value ) ? array_map( 'strval', $value ) : (string) $value, $cast[0] ?? 'trunc', $cast[1] ?? 0 );
@@ -517,6 +527,92 @@ final class ArgsTranslator {
 	}
 
 	/**
+	 * Conditions on a date field that match core's comparison of its meta value.
+	 *
+	 * CHAR (untyped) compares the meta text, so a value only agrees in the field's own fixed-width format: `Ymd` for
+	 * date_picker, `Y-m-d H:i:s` for date_time_picker. DATETIME compares the instant. DATE compares the day of a
+	 * date-time, which becomes a range: `= d` is `>= d AND < d+1`, `<= d` is `< d+1`, `> d` is `>= d+1`.
+	 *
+	 * @param string   $key    Field name.
+	 * @param string   $kind   `date`, `datetime` or `datemixed`.
+	 * @param string   $type   CHAR, DATE or DATETIME.
+	 * @param string   $op     Operator.
+	 * @param string[] $values Values (one for scalar operators).
+	 * @return Condition[]|null
+	 */
+	private static function fieldDateConditions( string $key, string $kind, string $type, string $op, array $values ): ?array {
+		$single = in_array( $op, array( 'between', 'in', 'not_in' ), true ) ? $values : $values[0];
+		try {
+			if ( 'CHAR' === $type ) {
+				$format = match ( $kind ) {
+					'date'     => '/^\d{8}$/',
+					'datetime' => '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/',
+					default    => null,
+				};
+				foreach ( $values as $v ) {
+					if ( null === $format || 1 !== preg_match( $format, $v ) || null === self::instant( $v ) ) {
+						return null;
+					}
+				}
+				return array( Builder::condition( $key, $op, $single ) );
+			}
+			if ( 'DATETIME' === $type ) {
+				$at = array_map( array( self::class, 'instant' ), $values );
+				if ( in_array( null, $at, true ) ) {
+					return null;
+				}
+				return array( Builder::condition( $key, $op, is_array( $single ) ? $at : $at[0] ) );
+			}
+			$days = array_map( array( self::class, 'day' ), $values );
+			if ( in_array( null, $days, true ) ) {
+				return null;
+			}
+			$start = static fn( string $d ): string => $d . ' 00:00:00';
+			$next  = static fn( string $d ): string => ( new \DateTimeImmutable( $d, new \DateTimeZone( 'UTC' ) ) )->modify( '+1 day' )->format( 'Y-m-d' ) . ' 00:00:00';
+			return match ( $op ) {
+				'='       => array( Builder::condition( $key, '>=', $start( $days[0] ) ), Builder::condition( $key, '<', $next( $days[0] ) ) ),
+				'<'       => array( Builder::condition( $key, '<', $start( $days[0] ) ) ),
+				'<='      => array( Builder::condition( $key, '<', $next( $days[0] ) ) ),
+				'>'       => array( Builder::condition( $key, '>=', $next( $days[0] ) ) ),
+				'>='      => array( Builder::condition( $key, '>=', $start( $days[0] ) ) ),
+				'between' => array( Builder::condition( $key, '>=', $start( $days[0] ) ), Builder::condition( $key, '<', $next( $days[1] ) ) ),
+				// A date_picker value has no time, so its day compares directly.
+				default   => 'date' === $kind ? array( Builder::condition( $key, $op, is_array( $single ) ? array_map( $start, $days ) : $start( $days[0] ) ) ) : null,
+			};
+		} catch ( \InvalidArgumentException ) {
+			return null;
+		}
+	}
+
+	/**
+	 * A valid day written `Y-m-d` or `Ymd`, as `Y-m-d`.
+	 *
+	 * @param string $v Value.
+	 * @return string|null
+	 */
+	private static function day( string $v ): ?string {
+		if ( 1 !== preg_match( '/^(\d{4})-?(\d{2})-?(\d{2})$/', $v, $m ) || ( 8 !== strlen( $v ) && 10 !== strlen( $v ) ) || ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) || '0000' === $m[1] ) {
+			return null;
+		}
+		return "{$m[1]}-{$m[2]}-{$m[3]}";
+	}
+
+	/**
+	 * A valid instant written `Y-m-d H:i:s`, `Y-m-d` or `Ymd`, as `Y-m-d H:i:s`.
+	 *
+	 * @param string $v Value.
+	 * @return string|null
+	 */
+	private static function instant( string $v ): ?string {
+		if ( 1 === preg_match( '/^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2}):(\d{2})$/', $v, $m ) ) {
+			$day = self::day( $m[1] );
+			return null !== $day && (int) $m[2] < 24 && (int) $m[3] < 60 && (int) $m[4] < 60 ? $v : null;
+		}
+		$day = self::day( $v );
+		return null === $day ? null : $day . ' 00:00:00';
+	}
+
+	/**
 	 * Sort keys, matching core: `meta_value` and `meta_value_num` order by the `meta_key` field.
 	 *
 	 * @param array<string,mixed> $args Arguments.
@@ -550,7 +646,8 @@ final class ArgsTranslator {
 					$key  = $args['meta_key'] ?? null;
 					$kind = is_string( $key ) ? $this->kind( $key, $type ) : null;
 					// meta_value sorts as text in core, meta_value_num as a number.
-					if ( null === $kind || 'text' === $kind || ( 'meta_value_num' === $part ) !== in_array( $kind, array( 'number', 'decimal' ), true ) ) {
+					// A date field whose meta format varies by value (datemixed) sorts differently as text.
+					if ( null === $kind || 'text' === $kind || 'datemixed' === $kind || ( 'meta_value_num' === $part ) !== in_array( $kind, array( 'number', 'decimal' ), true ) ) {
 						return null;
 					}
 					$out[] = array( $key, $dir );

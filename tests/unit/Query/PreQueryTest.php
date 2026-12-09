@@ -212,6 +212,25 @@ class PreQueryTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Bridge sites: only queries on NF-owned fields are answered; plain post queries and unowned fields stay with core (WP 3.17).
+	 */
+	public function test_bridge_scope_answers_owned_fields_only(): void {
+		remove_filter( 'posts_pre_query', array( $this->hook, 'answer' ), 10 );
+		$db      = nf_db();
+		$context = new QueryContext( $db, $this->pivot, $this->pivot->dictionary() );
+		foreach ( array( true, false ) as $owned ) {
+			$hook = new PreQuery( $context->scoped( static fn( string $k ): bool => $owned && 'field_t33b_price' === $k ), true );
+			add_filter( 'posts_pre_query', array( $hook, 'answer' ), 10, 2 );
+			$this->assertSame( $owned ? 'short-circuit' : '', (string) $this->nf_run()->get( 'nf_mode' ), $owned ? 'owned' : 'not owned' );
+			$plain = new WP_Query( array( 'post_type' => self::TYPE ) );
+			$this->assertSame( '', (string) $plain->get( 'nf_mode' ), 'plain query' );
+			$this->assertSame( 7, $plain->found_posts );
+			remove_filter( 'posts_pre_query', array( $hook, 'answer' ), 10 );
+		}
+		add_filter( 'posts_pre_query', array( $this->hook, 'answer' ), 10, 2 );
+	}
+
+	/**
 	 * A clause filter from another plugin sends the query to core; suppress_filters overrides.
 	 */
 	public function test_clause_filter_passes_through(): void {
