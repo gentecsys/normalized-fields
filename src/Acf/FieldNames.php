@@ -32,9 +32,30 @@ final class FieldNames {
 	private array $names = array();
 
 	/**
+	 * Same-name candidates: prefix|type|name|subtype => [rows of the post type, other rows of the name].
+	 *
+	 * @var array<string,array{0:array<int,array<string,mixed>>,1:array<int,array<string,mixed>>}>
+	 */
+	private array $sameName = array();
+
+	/**
+	 * Top-level field rows by name, per table prefix.
+	 *
+	 * @var array<string,array<string,array<int,array<string,mixed>>>>
+	 */
+	private array $topRows = array();
+
+	/**
+	 * Field map generation the top-level rows were loaded at.
+	 *
+	 * @var int
+	 */
+	private int $generation = -1;
+
+	/**
 	 * Every top-level field, per table prefix.
 	 *
-	 * @var array<string,array<int,array{key:string,name:string,table:DataTable,multi:bool}>>
+	 * @var array<string,array<int,array{field_id:int,key:string,name:string,table:DataTable,multi:bool}>>
 	 */
 	private array $all = array();
 
@@ -44,8 +65,22 @@ final class FieldNames {
 	 * @param BackendInterface $db     Backend.
 	 * @param FieldMap         $fields Field map.
 	 * @param FieldScope|null  $scope  Chooses among same-name fields; defaults to a new FieldScope.
+	 * @param \Closure|null    $holds  Whether an object has a value for a field row: fn( ObjectType, int, array ): bool.
+	 *                                 Settles same-name fields of one post type per object; without it such names stay unresolved.
 	 */
-	public function __construct( private BackendInterface $db, private FieldMap $fields, private ?FieldScope $scope = null ) {}
+	public function __construct( private BackendInterface $db, private FieldMap $fields, private ?FieldScope $scope = null, private ?\Closure $holds = null ) {}
+
+	/**
+	 * Drop every cache when fields were registered or flushed (through any field map) since they were filled.
+	 *
+	 * @return void
+	 */
+	private function fresh(): void {
+		if ( FieldMap::generation() !== $this->generation ) {
+			$this->forget();
+			$this->generation = FieldMap::generation();
+		}
+	}
 
 	/**
 	 * Drop the cached lookups, after fields were registered.
@@ -53,8 +88,10 @@ final class FieldNames {
 	 * @return void
 	 */
 	public function forget(): void {
-		$this->names = array();
-		$this->all   = array();
+		$this->names    = array();
+		$this->sameName = array();
+		$this->topRows  = array();
+		$this->all      = array();
 	}
 
 	/**
@@ -63,7 +100,7 @@ final class FieldNames {
 	 * @param string     $name Field name.
 	 * @param ObjectType $type Object type.
 	 * @param int        $id   Object ID.
-	 * @return array{key:string,table:DataTable,multi:bool}|null Null when the name is not an NF field there, or is ambiguous.
+	 * @return array{key:string,table:DataTable,multi:bool}|null Null when the name is not an NF field there.
 	 */
 	public function byName( string $name, ObjectType $type, int $id ): ?array {
 		if ( '' === $name ) {
@@ -72,19 +109,31 @@ final class FieldNames {
 		$subtype = ObjectType::Post === $type && $id > 0 ? (string) get_post_type( $id ) : '';
 		$table   = $this->db->table( 'nf_fields' );
 		$memo    = $table . '|' . $type->value . '|' . $name . '|' . $subtype;
+		$this->fresh();
 		if ( array_key_exists( $memo, $this->names ) ) {
 			return $this->names[ $memo ];
 		}
-		$rows = $this->db->select(
-			'SELECT field_key, data_table, multi FROM ' . $table . ' WHERE field_name = ? AND parent_id = 0 ORDER BY field_id',
-			array( $name )
-		);
-		try {
-			$row = ( $this->scope ?? new FieldScope() )->choose( $rows, $type, $subtype, $name );
-		} catch ( \InvalidArgumentException ) {
-			// Two collections on this post type define the name: ACF would follow the stored reference; NF can't pick.
-			$row = null;
+		if ( ! isset( $this->sameName[ $memo ] ) ) {
+			if ( ! isset( $this->topRows[ $table ] ) ) {
+				// Every top-level field in one query, grouped by name (a site has a few hundred at most).
+				$this->topRows[ $table ] = array();
+				foreach ( $this->db->select( 'SELECT field_id, field_key, field_name, data_table, multi FROM ' . $table . ' WHERE parent_id = 0 ORDER BY field_id' ) as $r ) {
+					$this->topRows[ $table ][ (string) $r['field_name'] ][] = $r;
+				}
+			}
+			$rows                    = $this->topRows[ $table ][ $name ] ?? array();
+			$hits                    = ( $this->scope ?? new FieldScope() )->candidates( $rows, $type, $subtype );
+			$this->sameName[ $memo ] = array( $hits, null === $this->holds ? array() : FieldScope::others( $rows, $hits ) );
 		}
+		[ $hits, $others ] = $this->sameName[ $memo ];
+		if ( count( $hits ) > 1 && null === $this->holds ) {
+			// Several fields of this post type share the name and nothing can tell which one holds the value.
+			$this->names[ $memo ] = null;
+			return null;
+		}
+		$holds = $this->holds;
+		// Several fields share the name (ACF allows it): pick per object, as ACF follows the object's stored reference.
+		$row = FieldScope::pick( $hits, static fn( array $r ): bool => null !== $holds && (bool) $holds( $type, $id, $r ), $others );
 		$def = null;
 		if ( null !== $row ) {
 			$def = array(
@@ -93,7 +142,9 @@ final class FieldNames {
 				'multi' => 1 === (int) $row['multi'],
 			);
 		}
-		$this->names[ $memo ] = $def;
+		if ( count( $hits ) < 2 && array() === $others ) {
+			$this->names[ $memo ] = $def;
+		}
 		return $def;
 	}
 
@@ -209,20 +260,22 @@ final class FieldNames {
 	/**
 	 * Every top-level field, in registration order.
 	 *
-	 * @return array<int,array{key:string,name:string,table:DataTable,multi:bool}>
+	 * @return array<int,array{field_id:int,key:string,name:string,table:DataTable,multi:bool}>
 	 */
 	public function all(): array {
+		$this->fresh();
 		$table = $this->db->table( 'nf_fields' );
 		if ( isset( $this->all[ $table ] ) ) {
 			return $this->all[ $table ];
 		}
 		$out = array();
-		foreach ( $this->db->select( 'SELECT field_key, field_name, data_table, multi FROM ' . $table . ' WHERE parent_id = 0 ORDER BY field_id' ) as $row ) {
+		foreach ( $this->db->select( 'SELECT field_id, field_key, field_name, data_table, multi FROM ' . $table . ' WHERE parent_id = 0 ORDER BY field_id' ) as $row ) {
 			$out[] = array(
-				'key'   => (string) $row['field_key'],
-				'name'  => (string) $row['field_name'],
-				'table' => DataTable::from( (string) $row['data_table'] ),
-				'multi' => 1 === (int) $row['multi'],
+				'field_id' => (int) $row['field_id'],
+				'key'      => (string) $row['field_key'],
+				'name'     => (string) $row['field_name'],
+				'table'    => DataTable::from( (string) $row['data_table'] ),
+				'multi'    => 1 === (int) $row['multi'],
 			);
 		}
 		$this->all[ $table ] = $out;

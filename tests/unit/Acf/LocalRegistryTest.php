@@ -122,4 +122,48 @@ class LocalRegistryTest extends WP_UnitTestCase {
 		$this->assertFalse( acf_get_fields( '' ) );
 		$this->assertContains( 'group_fn', array_column( acf_get_field_groups(), 'key' ) );
 	}
+
+	/**
+	 * Stored groups load when ACF is absent: active ones only, and never over a key already registered.
+	 */
+	public function test_load_stored_groups() {
+		$field  = array(
+			'key'  => 'field_st',
+			'name' => 'stored_name',
+			'type' => 'text',
+		);
+		$stored = array(
+			array(
+				'key'    => 'group_st',
+				'title'  => 'Stored',
+				'active' => true,
+				'fields' => array( $field ),
+			),
+			array(
+				'key'    => 'group_off',
+				'title'  => 'Off',
+				'active' => false,
+				'fields' => array(),
+			),
+			array(
+				'key'    => 'group_php',
+				'title'  => 'From the database',
+				'active' => true,
+				'fields' => array(),
+			),
+		);
+		$r      = new LocalRegistry( static fn(): array => $stored );
+		$r->addGroup(
+			array(
+				'key'   => 'group_php',
+				'title' => 'From PHP',
+			)
+		);
+		$r->loadStored();
+		$this->assertSame( 'Stored', $r->group( 'group_st' )['title'] );
+		$this->assertSame( 'stored_name', $r->field( 'field_st' )['name'] );
+		$this->assertSame( 'field_st', $r->field( 'stored_name' )['key'] );
+		$this->assertFalse( $r->group( 'group_off' ) );
+		$this->assertSame( 'From PHP', $r->group( 'group_php' )['title'] );
+	}
 }

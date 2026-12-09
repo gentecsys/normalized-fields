@@ -480,7 +480,14 @@ final class Reader {
 					continue;
 				}
 				$type = $this->typeOf( $sub['key'] );
-				if ( DataTable::None !== $sub['table'] && null !== $value && array() !== $value ) {
+				if ( DataTable::None === $sub['table'] || DataTable::Rows === $sub['table'] ) {
+					$raw[ $sub['key'] ] = $value;
+					continue;
+				}
+				if ( null === $value ) {
+					$value = ''; // ACF writes every sub-field of a row, so an empty cell reads as its '' meta row.
+				} elseif ( array() !== $value && ( ! is_array( $value ) || ! empty( $sub['multi'] ) || 'taxonomy' === $type ) ) {
+					// An array in a scalar sub-field (taxonomy aside) is an off-type value: kept as stored.
 					$value = TypeMap::toRaw( $value, $type, $sub['table'], $this->isSingleTaxonomy( $type, $sub['key'] ) );
 				}
 				$raw[ $sub['key'] ] = $value;
@@ -607,10 +614,13 @@ final class Reader {
 		}
 		$object = PostId::object( $decoded );
 		if ( null !== $object && Upgrader::isCurrent() ) {
+			// Only the fields the object holds (a value, a composite part or a saved-empty marker): one batched query.
+			$present = ObjectType::Post === $object[0] ? $this->loader->present( $object[1] ) : $this->store->topLevelWithValues( $object[0], $object[1] );
 			foreach ( $this->names->all() as $def ) {
-				if ( DataTable::Rows === $def['table'] ) {
+				if ( DataTable::Rows === $def['table'] || ! isset( $present[ $def['field_id'] ] ) ) {
 					continue;
 				}
+				unset( $def['field_id'] );
 				$owned = $def + array(
 					'type'  => $object[0],
 					'id'    => $object[1],
@@ -691,6 +701,9 @@ final class Reader {
 				return $owned['multi'] ? array() : '';
 			}
 			return null;
+		}
+		if ( is_array( $stored ) && empty( $owned['multi'] ) && 'taxonomy' !== $acf_type ) {
+			return $stored; // An off-type value (an array kept in a scalar field): as stored, like core's unserialized row.
 		}
 		return TypeMap::toRaw( $stored, $acf_type, $owned['table'], $this->isSingleTaxonomy( $acf_type, $owned['key'] ) );
 	}

@@ -318,6 +318,7 @@ final class Store {
 	 */
 	public function forgetSavedEmpty(): void {
 		$this->savedEmpty = array();
+		$this->present    = array();
 		$this->offType    = null;
 		$this->emptyRows  = null;
 	}
@@ -681,6 +682,102 @@ final class Store {
 	}
 
 	/**
+	 * Top-level fields holding anything for one object (values, Series rows or saved-empty markers), in one query.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return array<int,true> Top-level field IDs.
+	 */
+	public function topLevelWithValues( ObjectType $type, int $id ): array {
+		$memo = $this->db->table( 'nf_fields' ) . '|' . $type->value . '|' . $id;
+		if ( isset( $this->present[ $memo ] ) ) {
+			return $this->present[ $memo ];
+		}
+		return $this->topLevelWithValuesMany( $type, array( $id ) )[ $id ];
+	}
+
+	/**
+	 * Top-level fields holding anything for each of many objects, in one query.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int[]      $ids  Object IDs.
+	 * @return array<int,array<int,true>> Top-level field IDs per object ID (every requested ID is present).
+	 */
+	public function topLevelWithValuesMany( ObjectType $type, array $ids ): array {
+		$ids = array_values( array_unique( array_map( 'intval', $ids ) ) );
+		if ( array() === $ids ) {
+			return array();
+		}
+		if ( count( $this->present ) + count( $ids ) > self::PRESENT_CAP ) {
+			$this->present = array();
+		}
+		$in     = implode( ', ', array_fill( 0, count( $ids ), '?' ) );
+		$parts  = array();
+		$params = array();
+		$tables = array();
+		foreach ( DataTable::cases() as $t ) {
+			if ( $t->hasValues() ) {
+				$tables[] = $t->table();
+			}
+		}
+		$tables[] = 'nf_rows';
+		foreach ( $tables as $table ) {
+			$parts[] = 'SELECT object_id, field_id FROM ' . $this->db->table( $table ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
+			array_push( $params, $type->value, ...$ids );
+		}
+		$out = array_fill_keys( $ids, array() );
+		foreach ( $this->db->select( implode( ' UNION ', $parts ), $params ) as $row ) {
+			$out[ (int) $row['object_id'] ][ $this->topLevelOf( (int) $row['field_id'] ) ] = true;
+		}
+		$prefix = $this->db->table( 'nf_fields' ) . '|' . $type->value . '|';
+		foreach ( $out as $id => $fields ) {
+			$this->present[ $prefix . $id ] = $fields;
+		}
+		return $out;
+	}
+
+	/**
+	 * Most objects kept in the topLevelWithValues() memo.
+	 */
+	private const PRESENT_CAP = 5000;
+
+	/**
+	 * Memo of topLevelWithValues(), per table prefix, object type and ID; dropped for an object when it changes.
+	 *
+	 * @var array<string,array<int,true>>
+	 */
+	private array $present = array();
+
+	/**
+	 * Parent of every field, per table prefix (field ID => parent ID).
+	 *
+	 * @var array<string,array<int,int>>
+	 */
+	private array $parents = array();
+
+	/**
+	 * The top-level ancestor of a field.
+	 *
+	 * @param int $fieldId Field ID.
+	 * @return int
+	 */
+	private function topLevelOf( int $fieldId ): int {
+		$table = $this->db->table( 'nf_fields' );
+		if ( ! isset( $this->parents[ $table ][ $fieldId ] ) ) {
+			$this->parents[ $table ] = array();
+			foreach ( $this->db->select( 'SELECT field_id, parent_id FROM ' . $table ) as $row ) {
+				$this->parents[ $table ][ (int) $row['field_id'] ] = (int) $row['parent_id'];
+			}
+			$this->parents[ $table ][ $fieldId ] ??= 0; // Unknown (removed) field: don't reload for it again.
+		}
+		$map = $this->parents[ $table ];
+		for ( $i = 0; $i < 32 && ( $map[ $fieldId ] ?? 0 ) > 0; $i++ ) {
+			$fieldId = $map[ $fieldId ];
+		}
+		return $fieldId;
+	}
+
+	/**
 	 * Tell listeners (the loader's value cache) that an object's stored values changed.
 	 *
 	 * @param ObjectType $type Object type.
@@ -688,6 +785,7 @@ final class Store {
 	 * @return void
 	 */
 	private function changed( ObjectType $type, int $id ): void {
+		unset( $this->present[ $this->db->table( 'nf_fields' ) . '|' . $type->value . '|' . $id ] );
 		do_action( 'nf/store/changed', $type->value, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 

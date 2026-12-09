@@ -56,7 +56,7 @@ class StoredDefinitions {
 	 * Build groups from `acf-field-group` and `acf-field` rows.
 	 *
 	 * @param array<int,array<string,mixed>> $group_rows Rows with ID, post_name, post_title, post_content, post_status.
-	 * @param array<int,array<string,mixed>> $field_rows Rows with the same columns plus post_parent and menu_order.
+	 * @param array<int,array<string,mixed>> $field_rows Rows with the same columns plus post_excerpt (the name), post_parent and menu_order.
 	 * @return array<int,array<string,mixed>>
 	 */
 	public static function assemble( array $group_rows, array $field_rows ): array {
@@ -67,6 +67,7 @@ class StoredDefinitions {
 				continue;
 			}
 			$data['key']        = (string) $row['post_name'];
+			$data['name']       = '' !== (string) ( $row['post_excerpt'] ?? '' ) ? (string) $row['post_excerpt'] : (string) ( $data['name'] ?? '' ); // ACF keeps the name in post_excerpt.
 			$data['label']      = (string) ( $data['label'] ?? $row['post_title'] );
 			$data['menu_order'] = (int) $row['menu_order'];
 			$data['_id']        = (int) $row['ID'];
@@ -166,7 +167,7 @@ class StoredDefinitions {
 	 */
 	private function fromDatabase(): array {
 		global $wpdb;
-		$cols   = 'ID, post_name, post_title, post_content, post_status, post_parent, menu_order';
+		$cols   = 'ID, post_name, post_title, post_excerpt, post_content, post_status, post_parent, menu_order';
 		$groups = (array) $wpdb->get_results( "SELECT {$cols} FROM {$wpdb->posts} WHERE post_type = 'acf-field-group' AND post_status IN ('publish','acf-disabled') ORDER BY menu_order ASC, ID ASC", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$fields = (array) $wpdb->get_results( "SELECT {$cols} FROM {$wpdb->posts} WHERE post_type = 'acf-field' AND post_status = 'publish' ORDER BY menu_order ASC, ID ASC", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		return self::assemble( $groups, $fields );

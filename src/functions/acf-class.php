@@ -17,6 +17,11 @@ if ( ! class_exists( 'ACF', false ) ) {
 	class ACF {
 
 		/**
+		 * Marks this class as NF's shim, so NF stays standalone when the shim is loaded before plugins.
+		 */
+		public const NF_SHIM = true;
+
+		/**
 		 * Version of the ACF API NF implements.
 		 *
 		 * @var string

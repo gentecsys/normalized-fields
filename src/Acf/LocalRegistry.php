@@ -45,6 +45,13 @@ final class LocalRegistry {
 	private array $aliases = array();
 
 	/**
+	 * Constructor.
+	 *
+	 * @param \Closure|null $stored Stored field groups to load on init: fn(): array. Defaults to the database and acf-json.
+	 */
+	public function __construct( private ?\Closure $stored = null ) {}
+
+	/**
 	 * Hook the ACF init actions when ACF itself is not loaded.
 	 *
 	 * @return void
@@ -62,8 +69,24 @@ final class LocalRegistry {
 		if ( did_action( 'acf/init' ) ) {
 			return;
 		}
+		$this->loadStored();
 		do_action( 'acf/init' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		do_action( 'acf/include_fields' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	}
+
+	/**
+	 * Add the active field groups ACF kept in the database and acf-json files: ACF loads them itself, so NF does when
+	 * ACF is absent. Runs before `acf/init`, so PHP registrations of the same key replace them, as local groups do in
+	 * ACF; a key already registered is left alone.
+	 *
+	 * @return void
+	 */
+	public function loadStored(): void {
+		foreach ( ( $this->stored ?? static fn(): array => ( new \NF\Migration\StoredDefinitions() )->groups() )() as $group ) {
+			if ( is_array( $group ) && ! empty( $group['active'] ) && ! isset( $this->groups[ (string) ( $group['key'] ?? '' ) ] ) ) {
+				$this->addGroup( $group );
+			}
+		}
 	}
 
 	/**

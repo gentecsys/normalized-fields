@@ -298,7 +298,12 @@ final class Plugin {
 	 * @return Acf\FieldNames
 	 */
 	public static function names(): Acf\FieldNames {
-		return self::$names ??= new Acf\FieldNames( self::db(), self::fields() );
+		return self::$names ??= new Acf\FieldNames(
+			self::db(),
+			self::fields(),
+			null,
+			static fn( Storage\ObjectType $type, int $id, array $row ): bool => $id > 0 && isset( self::store()->topLevelWithValues( $type, $id )[ (int) $row['field_id'] ] )
+		);
 	}
 
 	/**
@@ -353,12 +358,12 @@ final class Plugin {
 	private static ?Acf\Metadata $metadata = null;
 
 	/**
-	 * True when ACF is not loaded and NF serves the ACF API itself.
+	 * True when ACF is not loaded and NF serves the ACF API itself (an `ACF` class that is NF's own shim counts as absent).
 	 *
 	 * @return bool
 	 */
 	public static function standalone(): bool {
-		return self::$standalone ??= ! class_exists( 'ACF', false ) && ! defined( 'ACF_VERSION' );
+		return self::$standalone ??= ! defined( 'ACF_VERSION' ) && ( ! class_exists( 'ACF', false ) || defined( 'ACF::NF_SHIM' ) );
 	}
 
 	/**
@@ -428,7 +433,7 @@ final class Plugin {
 		 * @param bool $on Default from the site mode.
 		 */
 		if ( apply_filters( 'nf/meta/intercept', $owner->anyOwned() ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-			$services[] = new Acf\MetaInterceptor( self::store(), self::db(), $owner->anyOwned() ? null : static fn(): bool => true, null, $owner ); // A forced filter turns interception on; ownership still limits fields once a mode is stored.
+			$services[] = new Acf\MetaInterceptor( self::store(), self::db(), $owner->anyOwned() ? null : static fn(): bool => true, null, $owner, self::loader() ); // A forced filter turns interception on; ownership still limits fields once a mode is stored.
 		}
 		/**
 		 * Whether NF answers translatable WP_Query objects from the pivot (full short-circuit). Off until read-NF mode lands.

@@ -12,8 +12,10 @@ namespace NF\Acf;
 use NF\Backend\BackendInterface;
 use NF\Core\Ownership;
 use NF\Install\Upgrader;
+use NF\Loading\FieldLoader;
 use NF\Pivot\FieldScope;
 use NF\Storage\DataTable;
+use NF\Storage\FieldMap;
 use NF\Storage\ObjectType;
 use NF\Storage\Store;
 
@@ -52,6 +54,41 @@ final class MetaInterceptor {
 	private array $names = array();
 
 	/**
+	 * Top-level field rows of a name on a post type: those attached to it in field group order, then the others.
+	 *
+	 * @var array<string,array{0:array<int,array<string,mixed>>,1:array<int,array<string,mixed>>}>
+	 */
+	private array $sameName = array();
+
+	/**
+	 * Top-level field rows by name, per table prefix.
+	 *
+	 * @var array<string,array<string,array<int,array<string,mixed>>>>
+	 */
+	private array $topRows = array();
+
+	/**
+	 * Field map generation the top-level rows were loaded at.
+	 *
+	 * @var int
+	 */
+	private int $generation = -1;
+
+	/**
+	 * Every top-level field row by field ID, per table prefix (for full-array reads).
+	 *
+	 * @var array<string,array<int,array<string,mixed>>>
+	 */
+	private array $topLevel = array();
+
+	/**
+	 * Memo of overlay(), per table prefix, object type and ID.
+	 *
+	 * @var array<string,array<string,array<int,mixed>>>
+	 */
+	private array $overlays = array();
+
+	/**
 	 * Top-level group-like field names by table prefix (nf_fields table => name => true).
 	 *
 	 * @var array<string,array<string,bool>>
@@ -80,8 +117,44 @@ final class MetaInterceptor {
 	 * @param \Closure|null    $active Whether interception is on: fn(): bool. Defaults to "ACF is not loaded".
 	 * @param \Closure|null    $typeOf ACF type of a field key: fn( string ): string. Defaults to acf_get_field() when present.
 	 * @param Ownership|null   $owner  Field ownership: only NF-owned fields are answered. Without it, interception is on while ACF is absent.
+	 * @param FieldLoader|null $loader Post reads through the batched loader (one query per field per result set).
 	 */
-	public function __construct( private Store $store, private BackendInterface $db, private ?\Closure $active = null, private ?\Closure $typeOf = null, private ?Ownership $owner = null ) {}
+	public function __construct( private Store $store, private BackendInterface $db, private ?\Closure $active = null, private ?\Closure $typeOf = null, private ?Ownership $owner = null, private ?FieldLoader $loader = null ) {}
+
+	/**
+	 * A stored value, through the loader for posts.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @param string     $key  Field key (a value field).
+	 * @return mixed
+	 */
+	private function value( ObjectType $type, int $id, string $key ): mixed {
+		return null !== $this->loader && ObjectType::Post === $type && $id > 0 ? $this->loader->get( $id, $key ) : $this->store->get( $type, $id, $key );
+	}
+
+	/**
+	 * A Series' rows, through the loader for posts.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @param string     $key  Series field key.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function rowsOf( ObjectType $type, int $id, string $key ): array {
+		return null !== $this->loader && ObjectType::Post === $type && $id > 0 ? $this->loader->rows( $id, $key ) : $this->store->getRows( $type, $id, $key );
+	}
+
+	/**
+	 * Top-level fields an object holds anything for, through the loader for posts.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return array<int,true>
+	 */
+	private function present( ObjectType $type, int $id ): array {
+		return null !== $this->loader && ObjectType::Post === $type ? $this->loader->present( $id ) : $this->store->topLevelWithValues( $type, $id );
+	}
 
 	/**
 	 * ACF type of a field key, empty when unknown.
@@ -90,15 +163,47 @@ final class MetaInterceptor {
 	 * @return string
 	 */
 	private function acfType( string $key ): string {
+		if ( isset( $this->acfTypes[ $key ] ) ) {
+			return $this->acfTypes[ $key ];
+		}
 		if ( null !== $this->typeOf ) {
 			return (string) ( $this->typeOf )( $key );
 		}
+		$type = '';
 		if ( function_exists( 'acf_get_field' ) ) {
-			$f = acf_get_field( $key );
-			return is_array( $f ) ? (string) ( $f['type'] ?? '' ) : '';
+			$f    = acf_get_field( $key );
+			$type = is_array( $f ) ? (string) ( $f['type'] ?? '' ) : '';
 		}
-		return '';
+		$this->acfTypes[ $key ] = $type;
+		return $type;
 	}
+
+	/**
+	 * ACF field types by key (memo of acfType()).
+	 *
+	 * @var array<string,string>
+	 */
+	private array $acfTypes = array();
+
+	/**
+	 * Whether NF owns a field key (always, without a stored mode or an ownership service). Memoised per key.
+	 *
+	 * @param string $key Field key.
+	 * @return bool
+	 */
+	private function ownsKey( string $key ): bool {
+		if ( null === $this->owner || null === $this->owner->mode() ) {
+			return true;
+		}
+		return $this->owned[ $key ] ??= $this->owner->owns( $key );
+	}
+
+	/**
+	 * Memo of ownsKey().
+	 *
+	 * @var array<string,bool>
+	 */
+	private array $owned = array();
 
 	/**
 	 * Raw meta value of a stored field.
@@ -109,6 +214,9 @@ final class MetaInterceptor {
 	 */
 	private function toMeta( mixed $stored, array $def ): mixed {
 		$type = $this->acfType( $def['key'] );
+		if ( is_array( $stored ) && ! $def['multi'] && 'taxonomy' !== $type ) {
+			return $stored; // An off-type value (an array kept in a scalar field): as stored, like core's unserialized row.
+		}
 		if ( is_array( $stored ) ) {
 			$stored = array_map( static fn( $v ) => TypeMap::toMeta( $v, $type, $def['table'] ), $stored );
 		} else {
@@ -129,6 +237,7 @@ final class MetaInterceptor {
 			add_filter( "update_{$type}_metadata", array( $this, 'update' ), 10, 5 );
 			add_filter( "delete_{$type}_metadata", array( $this, 'delete' ), 10, 5 );
 		}
+		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
@@ -140,8 +249,9 @@ final class MetaInterceptor {
 		if ( null !== $this->active ) {
 			return (bool) ( $this->active )();
 		}
-		if ( null !== $this->owner && null !== $this->owner->mode() ) {
-			return $this->owner->anyOwned();
+		$mode = $this->owner?->mode();
+		if ( null !== $mode ) {
+			return $this->owner->anyOwnedIn( $mode );
 		}
 		return ! defined( 'ACF_VERSION' ); // No stored mode (not detected yet): the old gate.
 	}
@@ -174,20 +284,46 @@ final class MetaInterceptor {
 	 * @param ObjectType|null $type Object type of the call.
 	 * @param int             $id   Object id of the call.
 	 * @return array{key:string,table:DataTable,multi:bool}|null
-	 * @throws \InvalidArgumentException When the name is ambiguous and the post type does not settle it.
 	 */
 	private function field( string $name, ?ObjectType $type = null, int $id = 0 ): ?array {
+		$type    = $type ?? ObjectType::Post;
 		$subtype = ObjectType::Post === $type && $id > 0 ? (string) get_post_type( $id ) : '';
 		$memo    = $this->db->table( 'nf_fields' ) . '|' . $name . '|' . $subtype;
+		if ( FieldMap::generation() !== $this->generation ) {
+			// Fields were registered or flushed since the caches were filled.
+			$this->names      = array();
+			$this->sameName   = array();
+			$this->topRows    = array();
+			$this->generation = FieldMap::generation();
+		}
 		if ( array_key_exists( $memo, $this->names ) ) {
 			return $this->names[ $memo ];
 		}
-		$rows = $this->db->select(
-			'SELECT field_key, data_table, multi FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_name = ? AND parent_id = 0 ORDER BY field_id',
-			array( $name )
-		);
-		$row  = ( new FieldScope() )->choose( $rows, $type ?? ObjectType::Post, $subtype, $name );
-		$def  = null;
+		if ( ! isset( $this->sameName[ $memo ] ) ) {
+			$table = $this->db->table( 'nf_fields' );
+			if ( ! isset( $this->topRows[ $table ] ) ) {
+				// Every top-level field in one query, grouped by name: most meta keys read are not NF fields at all.
+				$this->topRows[ $table ] = array();
+				foreach ( $this->db->select( 'SELECT field_id, field_key, field_name, data_table, multi FROM ' . $table . ' WHERE parent_id = 0 ORDER BY field_id' ) as $r ) {
+					$this->topRows[ $table ][ (string) $r['field_name'] ][] = $r;
+				}
+			}
+			$rows  = $this->topRows[ $table ][ $name ] ?? array();
+			$scope = new FieldScope();
+			if ( ObjectType::Post === $type && '' !== $subtype && array() !== $rows && $scope->knowsAttachments() ) {
+				// A post answers for the fields of the collections attached to its type; any other same-name field only
+				// where the object already holds an NF value. A post type with no collection keeps its meta in core.
+				$hits = $scope->attachedRows( $rows, $subtype );
+			} else {
+				$hits = $scope->candidates( $rows, $type, $subtype );
+			}
+			$this->sameName[ $memo ] = array( $hits, FieldScope::others( $rows, $hits ) );
+		}
+		[ $hits, $others ] = $this->sameName[ $memo ];
+		$holds             = fn( array $r ): bool => $this->holds( $type, $id, $r );
+		// Several fields share the name (ACF allows it, and reads the meta row by name): pick per object, unmemoised.
+		$row = FieldScope::pick( $hits, $holds, $others );
+		$def = null;
 		if ( null !== $row && ( null === $this->owner || null === $this->owner->mode() || $this->owner->owns( (string) $row['field_key'] ) ) ) {
 			$def = array(
 				'key'   => (string) $row['field_key'],
@@ -195,8 +331,22 @@ final class MetaInterceptor {
 				'multi' => 1 === (int) $row['multi'],
 			);
 		}
-		$this->names[ $memo ] = $def;
+		if ( count( $hits ) < 2 && array() === $others ) {
+			$this->names[ $memo ] = $def;
+		}
 		return $def;
+	}
+
+	/**
+	 * Whether an object holds anything (a value, rows or a saved-empty marker) for a top-level field row.
+	 *
+	 * @param ObjectType          $type Object type.
+	 * @param int                 $id   Object ID.
+	 * @param array<string,mixed> $row  Field row with `field_id`.
+	 * @return bool
+	 */
+	private function holds( ObjectType $type, int $id, array $row ): bool {
+		return $id > 0 && isset( $this->present( $type, $id )[ (int) $row['field_id'] ] );
 	}
 
 	/**
@@ -251,15 +401,20 @@ final class MetaInterceptor {
 			return $check; // A Series count was answered above; anything else is not a managed key.
 		}
 		if ( $ref ) {
-			$stored = $this->store->get( $type, $id, $def['key'] );
+			$stored = $this->value( $type, $id, $def['key'] );
 			$value  = ( ( null === $stored || array() === $stored ) && ! $this->store->isSavedEmpty( $type, $id, $def['key'] ) ) ? '' : $def['key'];
 		} else {
-			$value = $this->toMeta( $this->store->get( $type, $id, $def['key'] ), $def );
+			$stored = $this->value( $type, $id, $def['key'] );
+			$value  = $this->toMeta( $stored, $def );
 			if ( $def['multi'] ) {
 				$value = is_array( $value ) ? $value : array();
 				if ( array() === $value ) {
 					$value = '';
 				}
+			}
+			if ( '' === $value && ! $single && ( ( null !== $stored && array() !== $stored ) || $this->store->isSavedEmpty( $type, $id, $def['key'] ) ) ) {
+				// Saved empty: core has a row holding '' (ACF then skips the field's default value).
+				return array( '' );
 			}
 		}
 		// Core takes element 0 of the array for single reads.
@@ -290,7 +445,7 @@ final class MetaInterceptor {
 			if ( ! $this->hasSeries( $type, $id, $def['key'] ) ) {
 				return array( '' );
 			}
-			return array( (string) count( $this->store->getRows( $type, $id, $def['key'] ) ) );
+			return array( (string) count( $this->rowsOf( $type, $id, $def['key'] ) ) );
 		}
 		// A sub-field: `<series>_<n>_<sub>`; the split is ambiguous, so try each `_<digits>_`.
 		if ( 1 > preg_match_all( '/_(\d+)_/', $name, $m, PREG_OFFSET_CAPTURE ) ) {
@@ -310,9 +465,9 @@ final class MetaInterceptor {
 				return array( '' );
 			}
 			if ( $ref ) {
-				return array( isset( $this->store->getRows( $type, $id, $series['key'] )[ $index ] ) ? $sub['key'] : '' );
+				return array( isset( $this->rowsOf( $type, $id, $series['key'] )[ $index ] ) ? $sub['key'] : '' );
 			}
-			$rows = $this->store->getRows( $type, $id, $series['key'] );
+			$rows = $this->rowsOf( $type, $id, $series['key'] );
 			if ( ! isset( $rows[ $index ] ) || ! array_key_exists( $sub['name'], $rows[ $index ] ) ) {
 				return array( '' );
 			}
@@ -357,7 +512,7 @@ final class MetaInterceptor {
 
 	/**
 	 * Raw meta of a top-level Group: `group_sub`, nested `group_inner_sub` and their `_` reference rows. The
-	 * group's own row is ''. Link, Google Map and Group-in-Series keys fall through.
+	 * group's own row is ''; a Link or Google Map row is its serialised array. Group-in-Series keys fall through.
 	 *
 	 * @param string     $key  Meta key.
 	 * @param ObjectType $type Object type.
@@ -453,11 +608,18 @@ final class MetaInterceptor {
 		if ( $ref ) {
 			return self::anySet( $value ) ? $leaf['key'] : '';
 		}
-		if ( DataTable::None === $leaf['table'] ) {
-			return ''; // A group's own row is empty in ACF.
-		}
 		foreach ( $leaf['path'] as $step ) {
 			$value = is_array( $value ) ? ( $value[ $step ] ?? null ) : null;
+		}
+		if ( DataTable::None === $leaf['table'] ) {
+			if ( ! in_array( $this->acfType( $leaf['key'] ), array( 'link', 'google_map' ), true ) ) {
+				return ''; // A group's own row is empty in ACF.
+			}
+			// Link and Google Map keep one serialised array, as ACF saves it.
+			if ( ! self::anySet( $value ) ) {
+				return '';
+			}
+			return self::raw( 'link' === $this->acfType( $leaf['key'] ) ? array_merge( array_fill_keys( array( 'title', 'url', 'target' ), null ), (array) $value ) : (array) $value );
 		}
 		$raw = $this->toMeta( $value, $leaf );
 		return ( null === $raw || ( $leaf['multi'] && array() === $raw ) ) ? '' : $raw;
@@ -529,7 +691,7 @@ final class MetaInterceptor {
 		if ( ! $this->hasSeries( $type, $id, $key ) ) {
 			return;
 		}
-		$rows                = $this->store->getRows( $type, $id, $key );
+		$rows                = $this->rowsOf( $type, $id, $key );
 		$core[ $name ]       = array( (string) count( $rows ) );
 		$core[ '_' . $name ] = array( $key );
 		foreach ( $rows as $i => $row ) {
@@ -555,7 +717,7 @@ final class MetaInterceptor {
 	 * @return bool
 	 */
 	private function hasSeries( ObjectType $type, int $id, string $key ): bool {
-		return array() !== $this->store->getRows( $type, $id, $key ) || $this->store->hasEmptyRows( $type, $id, $key );
+		return array() !== $this->rowsOf( $type, $id, $key ) || $this->store->hasEmptyRows( $type, $id, $key );
 	}
 
 	/**
@@ -598,21 +760,53 @@ final class MetaInterceptor {
 			$this->reading = false;
 		}
 		$core = is_array( $core ) ? $core : array();
-		$rows = $this->db->select(
-			'SELECT field_key, field_name, data_table, multi FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE parent_id = 0 ORDER BY field_id'
-		);
-		foreach ( $rows as $row ) {
+		foreach ( $this->overlay( $type, $id ) as $key => $rows ) {
+			$core[ $key ] = $rows;
+		}
+		return $core;
+	}
+
+	/**
+	 * The NF rows of an object's full-array read (raw values and field keys), memoised until the object changes.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return array<string,array<int,mixed>>
+	 */
+	private function overlay( ObjectType $type, int $id ): array {
+		$fields = $this->db->table( 'nf_fields' );
+		$memo   = $fields . '|' . $type->value . '|' . $id;
+		if ( isset( $this->overlays[ $memo ] ) ) {
+			return $this->overlays[ $memo ];
+		}
+		$over = array();
+		// Only the fields this object holds anything for (one query per result set), not a read per field of the site.
+		$present = $this->present( $type, $id );
+		if ( array() !== $present && ! isset( $this->topLevel[ $fields ] ) ) {
+			$this->topLevel[ $fields ] = array();
+			foreach ( $this->db->select( 'SELECT field_id, field_key, field_name, data_table, multi FROM ' . $fields . ' WHERE parent_id = 0' ) as $row ) {
+				$this->topLevel[ $fields ][ (int) $row['field_id'] ] = $row;
+			}
+		}
+		ksort( $present ); // Field order, so a later same-name field wins as before.
+		foreach ( array_keys( $present ) as $fieldId ) {
+			$row = $this->topLevel[ $fields ][ $fieldId ] ?? null;
+			// Fields NF doesn't own here keep their core rows, as single-key reads do.
+			if ( null === $row || ! $this->ownsKey( (string) $row['field_key'] ) ) {
+				continue;
+			}
 			$table = DataTable::from( (string) $row['data_table'] );
 			if ( DataTable::Rows === $table ) {
-				$this->addSeries( $core, (string) $row['field_name'], (string) $row['field_key'], $type, $id );
+				$this->addSeries( $over, (string) $row['field_name'], (string) $row['field_key'], $type, $id );
 				continue;
 			}
 			if ( DataTable::None === $table ) {
-				$this->addGroup( $core, (string) $row['field_name'], (string) $row['field_key'], $this->store->get( $type, $id, (string) $row['field_key'] ) );
+				$this->addGroup( $over, (string) $row['field_name'], (string) $row['field_key'], $this->store->get( $type, $id, (string) $row['field_key'] ) );
 				continue;
 			}
-			$value = $this->toMeta(
-				$this->store->get( $type, $id, (string) $row['field_key'] ),
+			$stored = $this->value( $type, $id, (string) $row['field_key'] );
+			$value  = $this->toMeta(
+				$stored,
 				array(
 					'key'   => (string) $row['field_key'],
 					'table' => $table,
@@ -620,13 +814,32 @@ final class MetaInterceptor {
 				)
 			);
 			if ( '' === $value || array() === $value ) {
-				continue;
+				// Saved empty: core holds a '' row for it (and its reference), which full-array readers index into.
+				if ( ( null === $stored || array() === $stored ) && ! $this->store->isSavedEmpty( $type, $id, (string) $row['field_key'] ) ) {
+					continue;
+				}
+				$value = '';
 			}
 			// The full-array read gives raw rows, as core does: multi-valued fields are serialized strings.
-			$core[ (string) $row['field_name'] ]       = array( is_array( $value ) ? maybe_serialize( $value ) : $value );
-			$core[ '_' . (string) $row['field_name'] ] = array( (string) $row['field_key'] );
+			$over[ (string) $row['field_name'] ]       = array( is_array( $value ) ? maybe_serialize( $value ) : $value );
+			$over[ '_' . (string) $row['field_name'] ] = array( (string) $row['field_key'] );
 		}
-		return $core;
+		if ( count( $this->overlays ) >= 5000 ) {
+			$this->overlays = array();
+		}
+		$this->overlays[ $memo ] = $over;
+		return $over;
+	}
+
+	/**
+	 * Drop an object's memoised full-array rows after its NF values changed.
+	 *
+	 * @param mixed $object_type Object type value.
+	 * @param mixed $object_id   Object ID.
+	 * @return void
+	 */
+	public function onStoreChanged( mixed $object_type, mixed $object_id ): void {
+		unset( $this->overlays[ $this->db->table( 'nf_fields' ) . '|' . (int) $object_type . '|' . (int) $object_id ] );
 	}
 
 	/**

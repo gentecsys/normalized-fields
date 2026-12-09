@@ -117,6 +117,24 @@ final class FieldLoader {
 	}
 
 	/**
+	 * Top-level fields a post holds anything for, found for the post's whole result set on first use.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array<int,true> Top-level field IDs.
+	 */
+	public function present( int $post_id ): array {
+		if ( $this->registry->isLoaded( 'present:', $post_id ) ) {
+			return $this->store->topLevelWithValues( ObjectType::Post, $post_id ); // Held in the store's memo.
+		}
+		$batch = $this->registry->batchFor( $post_id, 'present:' );
+		if ( count( $batch ) > 1 ) {
+			$this->store->topLevelWithValuesMany( ObjectType::Post, $batch );
+		}
+		$this->registry->markLoaded( 'present:', $batch );
+		return $this->store->topLevelWithValues( ObjectType::Post, $post_id );
+	}
+
+	/**
 	 * Whether a field's value is already held for a post.
 	 *
 	 * @param int    $post_id Post ID.

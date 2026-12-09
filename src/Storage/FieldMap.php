@@ -33,6 +33,22 @@ final class FieldMap {
 	public function __construct( private BackendInterface $db ) {}
 
 	/**
+	 * Bumped whenever any field map registers a field or is flushed, so name caches elsewhere can tell they are stale.
+	 *
+	 * @var int
+	 */
+	private static int $generation = 0;
+
+	/**
+	 * The current generation of field definitions.
+	 *
+	 * @return int
+	 */
+	public static function generation(): int {
+		return self::$generation;
+	}
+
+	/**
 	 * Find a field by key.
 	 *
 	 * @param string $key Field key.
@@ -79,6 +95,8 @@ final class FieldMap {
 		);
 		$def                            = new FieldDef( $this->db->insertId(), $key, $name, $parentId, $table, $multi );
 		$this->byKey[ $t . '|' . $key ] = $def;
+		unset( $this->children[ $t . '|' . $parentId ] );
+		++self::$generation;
 		return $def;
 	}
 
@@ -89,9 +107,21 @@ final class FieldMap {
 	 * @return FieldDef[]
 	 */
 	public function children( int $parentId ): array {
-		$rows = $this->db->select( 'SELECT field_id, field_key, field_name, parent_id, data_table, multi FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE parent_id = ? ORDER BY field_id', array( $parentId ) );
-		return array_map( array( $this, 'hydrate' ), $rows );
+		$table = $this->db->table( 'nf_fields' );
+		$memo  = $table . '|' . $parentId;
+		if ( ! isset( $this->children[ $memo ] ) ) {
+			$rows                    = $this->db->select( 'SELECT field_id, field_key, field_name, parent_id, data_table, multi FROM ' . $table . ' WHERE parent_id = ? ORDER BY field_id', array( $parentId ) );
+			$this->children[ $memo ] = array_map( array( $this, 'hydrate' ), $rows );
+		}
+		return $this->children[ $memo ];
 	}
+
+	/**
+	 * Children by table prefix and parent field_id (memo of children(); fields are only added through register()).
+	 *
+	 * @var array<string,FieldDef[]>
+	 */
+	private array $children = array();
 
 	/**
 	 * Drop the in-memory cache.
@@ -99,7 +129,9 @@ final class FieldMap {
 	 * @return void
 	 */
 	public function flush(): void {
-		$this->byKey = array();
+		$this->byKey    = array();
+		$this->children = array();
+		++self::$generation;
 	}
 
 	/**
