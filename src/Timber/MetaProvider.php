@@ -148,7 +148,7 @@ final class MetaProvider {
 	 * Replace NF's own formatters of the transformed types with Timber's conversions. Other callbacks stay, as
 	 * Timber only removes ACF's own formatter.
 	 *
-	 * @return array<string, array<int, array<string, mixed>>> Removed callbacks by hook and priority.
+	 * @return array<string, array<int, array<int, array<string, mixed>>>> Removed callbacks by hook and priority.
 	 */
 	private function swap(): array {
 		global $wp_filter;
@@ -174,7 +174,7 @@ final class MetaProvider {
 	/**
 	 * Put NF's formatters back and drop Timber's conversions.
 	 *
-	 * @param array<string, array<int, array<string, mixed>>> $removed Callbacks from swap().
+	 * @param array<string, array<int, array<int, array<string, mixed>>>> $removed Callbacks from swap().
 	 * @return void
 	 */
 	private function restore( array $removed ): void {
