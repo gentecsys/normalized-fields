@@ -115,8 +115,8 @@ final class ScenarioCorpus {
 	 * @return array<string,mixed>
 	 */
 	public static function query_results( array $ids ): array {
-		$post_type = \NF\Bench\Dataset::POST_TYPE;
 		self::prepare_pivot( $ids );
+		$post_type = \NF\Bench\Dataset::POST_TYPE;
 		$keep      = static fn( array $found ): array => array_values( array_map( 'intval', array_intersect( $found, $ids ) ) );
 		return array(
 			'order_desc' => $keep( nf_query( $post_type )->orderBy( 'capacity', 'DESC' )->limit( 100000 )->ids() ),
