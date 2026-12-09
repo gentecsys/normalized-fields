@@ -108,6 +108,12 @@ final class NfScenarioBridgeTest extends TestCase {
 		wp_cache_flush();
 	}
 
+	public function test_nf_query_corpus_and_bulk_meta_loads(): void {
+		$this->delete_owned_rows();
+		$this->assertEquals( ScenarioCorpus::expected_query_results( self::$ids ), ScenarioCorpus::query_results( self::$ids ) );
+		$this->assertSame( array(), ScenarioCorpus::bulk_loaded_keys( self::$ids ), 'A bulk meta cache load brings in no NF-owned key.' );
+	}
+
 	public function test_owned_collection_never_reads_postmeta_and_acf_only_still_does(): void {
 		$this->assertTrue( Plugin::ownership()->owns( 'field_nfbench_venue' ), 'The bench collection is NF-owned.' );
 		$this->assertFalse( Plugin::ownership()->owns( 'field_nfmatrix_note' ), 'The ACF-only collection is not.' );
