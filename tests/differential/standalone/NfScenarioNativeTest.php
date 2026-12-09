@@ -51,6 +51,11 @@ final class NfScenarioNativeTest extends TestCase {
 		wp_cache_flush();
 	}
 
+	public function test_nf_query_corpus_and_bulk_meta_loads(): void {
+		$this->assertEquals( ScenarioCorpus::expected_query_results( self::$ids ), ScenarioCorpus::query_results( self::$ids ) );
+		$this->assertSame( array(), ScenarioCorpus::bulk_loaded_keys( self::$ids ), 'A bulk meta cache load brings in no NF-owned key.' );
+	}
+
 	public function test_corpus_reads_from_nf_without_postmeta(): void {
 		$this->assertSame( 0, ScenarioCorpus::postmeta_rows( self::$ids ), 'A native site stores no corpus rows in wp_postmeta.' );
 

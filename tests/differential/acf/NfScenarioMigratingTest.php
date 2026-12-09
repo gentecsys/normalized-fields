@@ -132,7 +132,9 @@ final class NfScenarioMigratingTest extends TestCase {
 				} finally {
 					$log->stop();
 				}
+				$this->assertEquals( ScenarioCorpus::expected_query_results( self::$ids ), ScenarioCorpus::query_results( self::$ids ), "{$stage->value}: nf_query()" );
 				if ( $stage->ownsValues() ) {
+					$this->assertSame( array(), ScenarioCorpus::bulk_loaded_keys( self::$ids ), "{$stage->value}: bulk meta load has no NF-owned key." );
 					$this->assertSame( array(), $log->postmeta_reads_of( ScenarioCorpus::names() ), "{$stage->value}: no NF-owned key from wp_postmeta." );
 					$this->assertSame( 0, ScenarioCorpus::postmeta_rows( self::$ids ), "{$stage->value}: no rows brought back." );
 				}

@@ -10,6 +10,9 @@ declare(strict_types=1);
 namespace NF\Tests\Differential;
 
 use NF\Bench\AcfMeta;
+use NF\Plugin;
+use NF\Storage\ObjectType;
+use NF\Storage\Status;
 
 final class ScenarioCorpus {
 
@@ -103,6 +106,101 @@ final class ScenarioCorpus {
 			'categories' => $values['categories'],
 			'sessions'   => $values['sessions'],
 		);
+	}
+
+	/**
+	 * Run the corpus queries through nf_query() and return IDs, order and totals, restricted to the corpus posts.
+	 *
+	 * @param int[] $ids Corpus post IDs, in post-number order.
+	 * @return array<string,mixed>
+	 */
+	public static function query_results( array $ids ): array {
+		self::prepare_pivot( $ids );
+		$post_type = \NF\Bench\Dataset::POST_TYPE;
+		$keep      = static fn( array $found ): array => array_values( array_map( 'intval', array_intersect( $found, $ids ) ) );
+		return array(
+			'order_desc' => $keep( nf_query( $post_type )->orderBy( 'capacity', 'DESC' )->limit( 100000 )->ids() ),
+			'order_asc'  => $keep( nf_query( $post_type )->orderBy( 'capacity', 'ASC' )->limit( 100000 )->ids() ),
+			'between'    => $keep( nf_query( $post_type )->whereBetween( 'capacity', array( 301, 302 ) )->orderBy( 'capacity', 'ASC' )->ids() ),
+			'equals'     => $keep( nf_query( $post_type )->where( 'capacity', '=', 300 )->ids() ),
+			'venue'      => $keep( nf_query( $post_type )->where( 'venue', '=', 'Venue 1 Cafe' )->ids() ),
+			'total'      => nf_query( $post_type )->whereBetween( 'capacity', array( 300, 302 ) )->count() >= count( $ids ),
+		);
+	}
+
+	/**
+	 * Slot capacity and venue in the post type's pivot set and sync the corpus posts into it (idempotent).
+	 *
+	 * @param int[] $ids Corpus post IDs.
+	 * @return void
+	 */
+	private static function prepare_pivot( array $ids ): void {
+		$pivot = new \NF\Pivot\Pivot( Plugin::db(), Plugin::fields(), Plugin::store() );
+		$set   = $pivot->setId( ObjectType::Post, \NF\Bench\Dataset::POST_TYPE );
+		$pivot->assignSlot( $set, AcfMeta::key( 'capacity' ), 'n1' );
+		$pivot->assignSlot( $set, AcfMeta::key( 'venue' ), 's1' );
+		foreach ( $ids as $id ) {
+			$post = get_post( $id );
+			if ( ! $post instanceof \WP_Post ) {
+				continue;
+			}
+			$pivot->sync(
+				$set,
+				$id,
+				array(
+					'status'     => Status::fromName( $post->post_status )->value,
+					'author_id'  => (int) $post->post_author,
+					'parent_id'  => (int) $post->post_parent,
+					'published'  => $post->post_date,
+					'modified'   => $post->post_modified,
+					'menu_order' => (int) $post->menu_order,
+				)
+			);
+		}
+		// Slots registered by the collection may still be pending a rebuild; the posts above are synced.
+		$pivot->clearPending( $set );
+		wp_cache_flush();
+	}
+
+	/**
+	 * What nf_query() must return for the corpus posts, given their IDs in post-number order.
+	 *
+	 * @param int[] $ids Corpus post IDs.
+	 * @return array<string,mixed>
+	 */
+	public static function expected_query_results( array $ids ): array {
+		return array(
+			'order_desc' => array( $ids[2], $ids[1], $ids[0] ),
+			'order_asc'  => array( $ids[0], $ids[1], $ids[2] ),
+			'between'    => array( $ids[1], $ids[2] ),
+			'equals'     => array( $ids[0] ),
+			'venue'      => array( $ids[1] ),
+			'total'      => true,
+		);
+	}
+
+	/**
+	 * Corpus meta keys that a bulk wp_postmeta cache load brings in for the posts.
+	 *
+	 * @param int[] $ids Post IDs.
+	 * @return string[]
+	 */
+	public static function bulk_loaded_keys( array $ids ): array {
+		wp_cache_flush();
+		update_meta_cache( 'post', $ids );
+		$found = array();
+		foreach ( $ids as $id ) {
+			$cached = wp_cache_get( $id, 'post_meta' );
+			foreach ( is_array( $cached ) ? array_keys( $cached ) : array() as $key ) {
+				$plain = ltrim( (string) $key, '_' );
+				foreach ( self::names() as $name ) {
+					if ( $plain === $name || str_starts_with( $plain, $name . '_' ) ) {
+						$found[] = (string) $key;
+					}
+				}
+			}
+		}
+		return $found;
 	}
 
 	/**
