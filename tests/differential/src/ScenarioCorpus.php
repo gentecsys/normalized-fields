@@ -157,6 +157,8 @@ final class ScenarioCorpus {
 				)
 			);
 		}
+		// Slots registered by the collection may still be pending a rebuild; the posts above are synced.
+		$pivot->clearPending( $set );
 		wp_cache_flush();
 	}
 
