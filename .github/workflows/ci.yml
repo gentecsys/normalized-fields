@@ -222,7 +222,7 @@ jobs:
           exit "$rc"
       - name: Upload the measured speed-ups (copy to bench/baseline-10k.json to set the baseline)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bench-speedups
           path: ${{ runner.temp }}/spike.md.json
@@ -269,7 +269,7 @@ jobs:
           exit "$rc"
       - name: Upload the measured speed-ups (copy to bench/baseline-100k.json to set the baseline)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bench-speedups-100k
           path: ${{ runner.temp }}/spike-100k.md.json
