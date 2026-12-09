@@ -67,6 +67,28 @@ class StoredDefinitionsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * ACF keeps a field's name in post_excerpt, not in its serialized settings.
+	 */
+	public function test_field_name_comes_from_post_excerpt(): void {
+		$groups                 = array( $this->row( 1, 'group_n', array( 'location' => array() ) ) );
+		$named                  = $this->row( 2, 'field_n', array( 'type' => 'text' ), 1, 0 );
+		$named['post_excerpt']  = 'real_name';
+		$legacy                 = $this->row(
+			3,
+			'field_l',
+			array(
+				'type' => 'text',
+				'name' => 'from_settings',
+			),
+			1,
+			1
+		);
+		$legacy['post_excerpt'] = '';
+		$out                    = StoredDefinitions::assemble( $groups, array( $named, $legacy ) );
+		$this->assertSame( array( 'real_name', 'from_settings' ), array_column( $out[0]['fields'], 'name' ) );
+	}
+
+	/**
 	 * Disabled groups stay but are inactive; non-serialized content is skipped.
 	 */
 	public function test_disabled_and_invalid_rows(): void {

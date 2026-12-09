@@ -38,6 +38,13 @@ final class Ownership {
 	public function __construct( private ?\Closure $collectionOf = null ) {}
 
 	/**
+	 * The stage map anyOwned() last answered for, and its answer.
+	 *
+	 * @var array{0:array<string,string>,1:bool}|null
+	 */
+	private ?array $anyOwned = null;
+
+	/**
 	 * Detect the mode of this site.
 	 *
 	 * @param bool $acfActive  Whether ACF or SCF is active.
@@ -155,11 +162,25 @@ final class Ownership {
 	 * @return bool
 	 */
 	public function anyOwned(): bool {
-		return match ( $this->mode() ) {
-			SiteMode::Native => true,
-			SiteMode::Bridge => array() !== array_filter( $this->stageMap(), static fn( string $s ): bool => Stage::tryFrom( $s )?->ownsValues() ?? false ),
-			default          => false,
-		};
+		return $this->anyOwnedIn( $this->mode() );
+	}
+
+	/**
+	 * Whether NF owns anything under a mode already read (saves an option read on hot paths).
+	 *
+	 * @param SiteMode|null $mode Stored mode.
+	 * @return bool
+	 */
+	public function anyOwnedIn( ?SiteMode $mode ): bool {
+		if ( SiteMode::Bridge !== $mode ) {
+			return SiteMode::Native === $mode;
+		}
+		// Asked on every meta read: computed once per stage map.
+		$stages = $this->stageMap();
+		if ( null === $this->anyOwned || $this->anyOwned[0] !== $stages ) {
+			$this->anyOwned = array( $stages, array() !== array_filter( $stages, static fn( string $s ): bool => Stage::tryFrom( $s )?->ownsValues() ?? false ) );
+		}
+		return $this->anyOwned[1];
 	}
 
 	/**

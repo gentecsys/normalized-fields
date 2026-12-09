@@ -711,4 +711,75 @@ class ReaderTest extends WP_UnitTestCase {
 		$this->store->set( ObjectType::Post, $id, 'field_t36b_text', 'Back' );
 		$this->assertSame( 'Back', $this->reader()->getField( 't36b_headline', $id, false ) );
 	}
+
+	/**
+	 * An array kept in a scalar field reads back exactly as stored, and an empty cell of a stored row reads as ''.
+	 */
+	public function test_off_type_array_and_empty_row_cell(): void {
+		$this->fields->register( 'field_t36b_blob', 't36b_blob', DataTable::Str );
+		$rows = $this->fields->register( 'field_t36b_rows', 't36b_rows', DataTable::Rows );
+		$this->fields->register( 'field_t36b_rows_a', 'a', DataTable::Str, false, $rows->id );
+		$this->fields->register( 'field_t36b_rows_b', 'b', DataTable::Str, false, $rows->id );
+		$this->local->addGroup(
+			array(
+				'key'    => 'group_t36b_x',
+				'title'  => 'X',
+				'fields' => array(
+					array(
+						'key'  => 'field_t36b_blob',
+						'name' => 't36b_blob',
+						'type' => 'textarea',
+					),
+					array(
+						'key'        => 'field_t36b_rows',
+						'name'       => 't36b_rows',
+						'type'       => 'repeater',
+						'sub_fields' => array(
+							array(
+								'key'  => 'field_t36b_rows_a',
+								'name' => 'a',
+								'type' => 'text',
+							),
+							array(
+								'key'  => 'field_t36b_rows_b',
+								'name' => 'b',
+								'type' => 'text',
+							),
+						),
+					),
+				),
+			)
+		);
+		$id   = self::factory()->post->create();
+		$blob = array(
+			array(
+				'on'   => true,
+				'none' => null,
+				'n'    => 3,
+			),
+		);
+		$this->put( ObjectType::Post, $id, array( 'field_t36b_blob' => $blob ) );
+		$this->store->setRows(
+			ObjectType::Post,
+			$id,
+			'field_t36b_rows',
+			array(
+				array(
+					'a' => 'x',
+					'b' => null,
+				),
+			)
+		);
+		$reader = $this->reader();
+		$this->assertSame( $blob, $reader->getField( 't36b_blob', $id, false ) );
+		$this->assertSame(
+			array(
+				array(
+					'field_t36b_rows_a' => 'x',
+					'field_t36b_rows_b' => '',
+				),
+			),
+			$reader->getField( 't36b_rows', $id, false )
+		);
+	}
 }

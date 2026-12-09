@@ -130,11 +130,25 @@ final class ComplexFormatters {
 	 * @return mixed
 	 */
 	public function pageLink( mixed $value, mixed $post_id, array $field ): mixed {
+		if ( 'null' === $value ) {
+			return false; // An ACF 4 empty value.
+		}
 		if ( empty( $value ) ) {
 			return $value;
 		}
-		$one = static fn( mixed $v ): mixed => is_numeric( $v ) && (int) $v > 0 ? get_permalink( (int) $v ) : $v;
-		return is_array( $value ) ? array_map( $one, $value ) : $one( $value );
+		// As ACF: a list, IDs of missing posts dropped, other values (URLs, off-type data) kept; one value unless multiple.
+		$out = array();
+		foreach ( (array) $value as $v ) {
+			if ( ! is_numeric( $v ) ) {
+				$out[] = $v;
+				continue;
+			}
+			$link = (int) $v > 0 ? get_permalink( (int) $v ) : false;
+			if ( false !== $link ) {
+				$out[] = $link;
+			}
+		}
+		return empty( $field['multiple'] ) ? array_shift( $out ) : $out;
 	}
 
 	/**
@@ -295,15 +309,38 @@ final class ComplexFormatters {
 			'subtype'     => $type[1] ?? '',
 			'icon'        => wp_mime_type_icon( $post->ID ),
 		);
-		if ( $file && file_exists( $file ) ) {
-			$out['filesize'] = (int) filesize( $file );
+		// As ACF: the size WordPress recorded, then the `acf/filesize` shortcut (offloaded media), then the file itself.
+		if ( is_array( $meta ) && isset( $meta['filesize'] ) ) {
+			$out['filesize'] = $meta['filesize'];
+		} else {
+			$shortcut = apply_filters( 'acf/filesize', null, $post ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			if ( $shortcut ) {
+				$out['filesize'] = (int) $shortcut;
+			} elseif ( $file && file_exists( $file ) ) {
+				$out['filesize'] = (int) filesize( $file );
+			}
 		}
-		if ( 'image' === $type[0] && is_array( $meta ) ) {
-			$out['width']  = $meta['width'] ?? 0;
-			$out['height'] = $meta['height'] ?? 0;
-			$sizes         = array();
+		// As ACF: images take URL and size from the full image; video and audio show their featured image's sizes.
+		$sizes_id = 0;
+		if ( 'image' === $type[0] ) {
+			$sizes_id = $post->ID;
+			$src      = wp_get_attachment_image_src( $post->ID, 'full' );
+			if ( $src ) {
+				$out['url']    = $src[0];
+				$out['width']  = $src[1];
+				$out['height'] = $src[2];
+			}
+		} elseif ( 'video' === $type[0] || 'audio' === $type[0] ) {
+			if ( 'video' === $type[0] ) {
+				$out['width']  = is_array( $meta ) && isset( $meta['width'] ) ? $meta['width'] : 0;
+				$out['height'] = is_array( $meta ) && isset( $meta['height'] ) ? $meta['height'] : 0;
+			}
+			$sizes_id = (int) get_post_thumbnail_id( $post->ID );
+		}
+		if ( $sizes_id ) {
+			$sizes = array();
 			foreach ( get_intermediate_image_sizes() as $size ) {
-				$src = wp_get_attachment_image_src( $post->ID, $size );
+				$src = wp_get_attachment_image_src( $sizes_id, $size );
 				if ( ! $src ) {
 					continue;
 				}
@@ -313,7 +350,8 @@ final class ComplexFormatters {
 			}
 			$out['sizes'] = $sizes;
 		}
-		return $out;
+		$out = apply_filters( 'acf/load_attachment', $out, $post, $meta ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return is_array( $out ) ? $out : false;
 	}
 
 	/**

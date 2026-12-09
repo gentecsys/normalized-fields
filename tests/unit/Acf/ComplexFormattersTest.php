@@ -52,7 +52,21 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->fmt->relationship( '', 0, array() ) );
 
 		$this->assertSame( get_permalink( $a ), $this->fmt->pageLink( (string) $a, 0, array() ) );
-		$this->assertSame( array( get_permalink( $a ) ), $this->fmt->pageLink( array( $a ), 0, array() ) );
+		$this->assertSame( array( get_permalink( $a ) ), $this->fmt->pageLink( array( $a ), 0, array( 'multiple' => 1 ) ) );
+		$this->assertSame( array( get_permalink( $a ), 'https://example.com/' ), $this->fmt->pageLink( array( $a, 999999, 'https://example.com/' ), 0, array( 'multiple' => 1 ) ) );
+		$this->assertFalse( $this->fmt->pageLink( 'null', 0, array() ) );
+		// An off-type link array in a single page link: its first value, as ACF returns.
+		$this->assertSame(
+			'More',
+			$this->fmt->pageLink(
+				array(
+					'title' => 'More',
+					'url'   => 'https://example.com/',
+				),
+				0,
+				array()
+			)
+		);
 	}
 
 	/**
@@ -71,6 +85,41 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 		$gallery = $this->fmt->gallery( array( $att, 999999 ), 0, array( 'return_format' => 'id' ) );
 		$this->assertSame( array( $att ), $gallery );
 		$this->assertFalse( $this->fmt->gallery( array(), 0, array() ) );
+	}
+
+	/**
+	 * The attachment array follows ACF: recorded file size first, video dimensions, then `acf/load_attachment`.
+	 */
+	public function test_attachment_matches_acf(): void {
+		$img = self::factory()->attachment->create( array( 'post_mime_type' => 'image/jpeg' ) );
+		wp_update_attachment_metadata(
+			$img,
+			array(
+				'width'    => 10,
+				'height'   => 5,
+				'filesize' => 1234,
+			)
+		);
+		$this->assertSame( 1234, NF\Acf\ComplexFormatters::attachment( $img )['filesize'], 'no file on disk: the recorded size' );
+
+		$video = self::factory()->attachment->create( array( 'post_mime_type' => 'video/mp4' ) );
+		wp_update_attachment_metadata(
+			$video,
+			array(
+				'width'  => 1920,
+				'height' => 786,
+			)
+		);
+		$array = NF\Acf\ComplexFormatters::attachment( $video );
+		$this->assertSame( array( 1920, 786 ), array( $array['width'], $array['height'] ) );
+
+		$filter = static function ( array $response ): array {
+			$response['extra'] = 'x';
+			return $response;
+		};
+		add_filter( 'acf/load_attachment', $filter );
+		$this->assertSame( 'x', NF\Acf\ComplexFormatters::attachment( $video )['extra'] );
+		remove_filter( 'acf/load_attachment', $filter );
 	}
 
 	/**
