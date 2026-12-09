@@ -10,6 +10,9 @@ declare(strict_types=1);
 namespace NF\Tests\Differential;
 
 use NF\Bench\AcfMeta;
+use NF\Plugin;
+use NF\Storage\ObjectType;
+use NF\Storage\Status;
 
 final class ScenarioCorpus {
 
@@ -113,6 +116,7 @@ final class ScenarioCorpus {
 	 */
 	public static function query_results( array $ids ): array {
 		$post_type = \NF\Bench\Dataset::POST_TYPE;
+		self::prepare_pivot( $ids );
 		$keep      = static fn( array $found ): array => array_values( array_map( 'intval', array_intersect( $found, $ids ) ) );
 		return array(
 			'order_desc' => $keep( nf_query( $post_type )->orderBy( 'capacity', 'DESC' )->limit( 100000 )->ids() ),
@@ -122,6 +126,38 @@ final class ScenarioCorpus {
 			'venue'      => $keep( nf_query( $post_type )->where( 'venue', '=', 'Venue 1 Cafe' )->ids() ),
 			'total'      => nf_query( $post_type )->whereBetween( 'capacity', array( 300, 302 ) )->count() >= count( $ids ),
 		);
+	}
+
+	/**
+	 * Slot capacity and venue in the post type's pivot set and sync the corpus posts into it (idempotent).
+	 *
+	 * @param int[] $ids Corpus post IDs.
+	 * @return void
+	 */
+	private static function prepare_pivot( array $ids ): void {
+		$pivot = new \NF\Pivot\Pivot( Plugin::db(), Plugin::fields(), Plugin::store() );
+		$set   = $pivot->setId( ObjectType::Post, \NF\Bench\Dataset::POST_TYPE );
+		$pivot->assignSlot( $set, AcfMeta::key( 'capacity' ), 'n1' );
+		$pivot->assignSlot( $set, AcfMeta::key( 'venue' ), 's1' );
+		foreach ( $ids as $id ) {
+			$post = get_post( $id );
+			if ( ! $post instanceof \WP_Post ) {
+				continue;
+			}
+			$pivot->sync(
+				$set,
+				$id,
+				array(
+					'status'     => Status::fromName( $post->post_status )->value,
+					'author_id'  => (int) $post->post_author,
+					'parent_id'  => (int) $post->post_parent,
+					'published'  => $post->post_date,
+					'modified'   => $post->post_modified,
+					'menu_order' => (int) $post->menu_order,
+				)
+			);
+		}
+		wp_cache_flush();
 	}
 
 	/**
