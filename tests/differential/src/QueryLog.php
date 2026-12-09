@@ -51,7 +51,7 @@ final class QueryLog {
 				continue;
 			}
 			foreach ( $names as $name ) {
-				if ( 1 === preg_match( "/meta_key\\s*(=|IN|LIKE)[^)]*'_?" . preg_quote( $name, '/' ) . "/i", $sql ) ) {
+				if ( 1 === preg_match( '/meta_key\\s*(=|IN|LIKE)[^)]*\'_?' . preg_quote( $name, '/' ) . '/i', $sql ) ) {
 					$hits[] = $sql;
 					break;
 				}

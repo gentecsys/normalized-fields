@@ -42,7 +42,15 @@ final class NfScenarioBridgeTest extends TestCase {
 						'type'  => 'text',
 					),
 				),
-				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => \NF\Bench\Dataset::POST_TYPE ) ) ), // phpcs:ignore Universal.Arrays.MixedKeyedUnkeyedArray
+				'location' => array(
+					array(
+						array(
+							'param'    => 'post_type',
+							'operator' => '==',
+							'value'    => \NF\Bench\Dataset::POST_TYPE,
+						),
+					),
+				),
 			)
 		);
 		for ( $n = 0; $n < ScenarioCorpus::POSTS; $n++ ) {

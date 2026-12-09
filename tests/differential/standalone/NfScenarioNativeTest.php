@@ -48,9 +48,6 @@ final class NfScenarioNativeTest extends TestCase {
 			wp_delete_post( $id, true );
 		}
 		delete_option( Ownership::MODE_OPTION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfbench\\_%' ) );
-		Plugin::fields()->flush();
 		wp_cache_flush();
 	}
 

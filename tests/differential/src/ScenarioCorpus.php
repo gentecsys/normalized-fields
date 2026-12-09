@@ -125,12 +125,13 @@ final class ScenarioCorpus {
 		if ( array() === $ids ) {
 			return 0;
 		}
+		$list  = implode( ',', array_map( 'intval', $ids ) );
 		$count = 0;
 		foreach ( self::names() as $name ) {
 			$like   = $wpdb->esc_like( $name );
 			$count += (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$wpdb->prepare(
-					"SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id IN (" . implode( ',', array_map( 'intval', $ids ) ) . ') AND ( meta_key = %s OR meta_key = %s OR meta_key LIKE %s OR meta_key LIKE %s )', // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders
+					"SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id IN ({$list}) AND ( meta_key = %s OR meta_key = %s OR meta_key LIKE %s OR meta_key LIKE %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					$name,
 					'_' . $name,
 					$like . '\_%',
