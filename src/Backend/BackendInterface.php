@@ -39,6 +39,15 @@ interface BackendInterface {
 	public function table( string $logical ): string;
 
 	/**
+	 * A statement or part of one with its values bound, for a query something else runs.
+	 *
+	 * @param string                        $sql    SQL with positional ? placeholders.
+	 * @param array<int|string,scalar|null> $params Values.
+	 * @return string
+	 */
+	public function prepare( string $sql, array $params ): string;
+
+	/**
 	 * Run a SELECT with positional ? placeholders.
 	 *
 	 * @param string                        $sql    SQL.

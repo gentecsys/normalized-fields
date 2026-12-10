@@ -124,6 +124,35 @@ final class QueryContext {
 	}
 
 	/**
+	 * A spec as parts of core's query on wp_posts: the rows that match, and NF's order.
+	 *
+	 * @param QuerySpec $spec Query (limit, offset and cursor are core's).
+	 * @return array{join:string,where:string,orderby:string}|null Null when the type has no pivot set.
+	 * @throws UnsupportedQueryException When the pivot and probes cannot answer the query.
+	 */
+	public function clauses( QuerySpec $spec ): ?array {
+		global $wpdb;
+		$c       = $this->compile( $spec );
+		$pivotId = $this->setId( $spec );
+		if ( null === $c || null === $pivotId ) {
+			return null;
+		}
+		$d     = $this->db->dialect();
+		$pivot = $this->db->table( 'nf_pivot' );
+		$rows  = $this->db->prepare( (string) preg_replace( '/^SELECT COUNT\(\*\) AS c /', 'SELECT object_id ', $c->count_sql ), $c->count_params );
+		$sort  = array();
+		foreach ( $c->sort as list( $column, $dir ) ) {
+			$sort[] = 'nf_sort.' . $d->quoteIdentifier( $column ) . ' ' . $dir;
+		}
+		return array(
+			'join'    => " INNER JOIN {$pivot} AS nf_sort ON nf_sort.pivot_id = {$pivotId} AND nf_sort.object_id = {$wpdb->posts}.ID",
+			// Core caches a query's result by its SQL, which must therefore change when values do.
+			'where'   => " AND {$wpdb->posts}.ID IN ({$rows}) /* nf {$pivotId}:" . $this->pivot->writeVersion( $pivotId ) . ' */',
+			'orderby' => implode( ', ', $sort ),
+		);
+	}
+
+	/**
 	 * Matching object ids in query order.
 	 *
 	 * @param QuerySpec $spec Query.

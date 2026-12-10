@@ -100,6 +100,7 @@ class HybridTest extends WP_UnitTestCase {
 	 * Remove hooks and data.
 	 */
 	public function tear_down() {
+		remove_all_filters( 'nf/hybrid/in_core_query' );
 		remove_all_filters( 'nf/hybrid/id_cap' );
 		remove_all_filters( 'nf/hybrid/set_max' );
 		remove_all_filters( 'nf/hybrid/chunk' );
@@ -377,6 +378,7 @@ class HybridTest extends WP_UnitTestCase {
 	public function test_over_cap_fails_closed(): void {
 		$this->setExpectedIncorrectUsage( Hybrid::class );
 		$cap = static fn() => 2;
+		add_filter( 'nf/hybrid/in_core_query', '__return_false' );
 		add_filter( 'nf/hybrid/id_cap', $cap );
 		add_filter( 'nf/hybrid/set_max', $cap );
 		$q = $this->hy_run( array( 'meta_key' => 'hyprice' ) );
@@ -475,11 +477,12 @@ class HybridTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Lower the ID cap so seven posts are a large list.
+	 * Name IDs rather than let core run NF's conditions, with a cap that makes seven posts a large list.
 	 *
 	 * @param int $cap Cap.
 	 */
 	private function hy_cap( int $cap ): void {
+		add_filter( 'nf/hybrid/in_core_query', '__return_false' );
 		add_filter(
 			'nf/hybrid/id_cap',
 			static function () use ( $cap ) {
@@ -892,5 +895,100 @@ class HybridTest extends WP_UnitTestCase {
 		);
 		remove_all_actions( 'nf/hybrid/failed' );
 		$this->assertSame( 'NF side over 3 ids', $why );
+	}
+
+	/**
+	 * Another plugin's SQL filters apply to a query on NF fields, and core pages and counts what is left.
+	 */
+	public function test_other_sql_filters_apply_before_paging_and_counting(): void {
+		$skip  = $this->ids[4];
+		$where = static function ( $w ) use ( $skip ) {
+			global $wpdb;
+			return $w . " AND {$wpdb->posts}.ID <> {$skip}";
+		};
+		add_filter( 'posts_where', $where );
+		$args = array(
+			'post_type'      => self::TYPE,
+			'meta_key'       => 'hyprice',
+			'orderby'        => 'meta_value_num',
+			'order'          => 'DESC',
+			'posts_per_page' => 2,
+			'paged'          => 2,
+		);
+		$q    = new WP_Query( $args );
+		$core = new WP_Query( array_merge( $args, array( 'fields' => 'ids' ) ) );
+		remove_filter( 'posts_where', $where );
+		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( array( $this->ids[3], $this->ids[2] ), wp_list_pluck( $q->posts, 'ID' ), 'A full page: the post they hide is not on page 1.' );
+		$this->assertSame( array( $this->ids[3], $this->ids[2] ), $core->posts );
+		$this->assertSame( 6, $q->found_posts );
+		$this->assertSame( 3, $q->max_num_pages );
+		$this->assertStringNotContainsString( 'postmeta', $q->request );
+		$this->assertFalse( has_filter( 'posts_clauses' ), 'NF filters the SQL of its own queries alone.' );
+	}
+
+	/**
+	 * Core caches results by their SQL: a changed value shows in the next query.
+	 */
+	public function test_a_changed_value_is_not_answered_from_cores_query_cache(): void {
+		$args = array(
+			'meta_query' => array(
+				array(
+					'key'     => 'hyprice',
+					'value'   => 60,
+					'compare' => '>=',
+					'type'    => 'NUMERIC',
+				),
+			),
+		);
+		$this->assertCount( 2, $this->hy_run( $args )->posts );
+		$this->store->set( ObjectType::Post, $this->ids[0], 'field_t33c2a_price', 90 );
+		$this->pivot->sync( $this->pid, $this->ids[0], array( 'status' => 1 ) );
+		$this->assertCount( 3, $this->hy_run( $args )->posts );
+	}
+
+	/**
+	 * With suppress_filters set after NF saw the query, its SQL has no NF conditions: the query runs again.
+	 */
+	public function test_suppress_filters_set_late(): void {
+		$late = static function ( WP_Query $q ): void {
+			$q->set( 'suppress_filters', true );
+		};
+		add_action( 'pre_get_posts', $late, 10000 );
+		$q = $this->hy_run(
+			array(
+				'meta_query' => array(
+					array(
+						'key'     => 'hyprice',
+						'value'   => 60,
+						'compare' => '>=',
+						'type'    => 'NUMERIC',
+					),
+				),
+			)
+		);
+		remove_action( 'pre_get_posts', $late, 10000 );
+		$this->assertSame( array( $this->ids[6], $this->ids[5] ), wp_list_pluck( $q->posts, 'ID' ) );
+		$this->assertSame( 2, $q->found_posts );
+	}
+
+	/**
+	 * A large list under suppress_filters is read in one go: reading it in chunks needs an SQL filter.
+	 */
+	public function test_large_list_under_suppress_filters(): void {
+		$this->hy_cap( 3 );
+		add_filter( 'nf/hybrid/chunk', static fn () => 2 );
+		$q = $this->hy_run(
+			array(
+				'suppress_filters' => true,
+				'meta_key'         => 'hyprice',
+				'orderby'          => 'meta_value_num',
+				'order'            => 'DESC',
+				'posts_per_page'   => 2,
+				'paged'            => 2,
+			)
+		);
+		$this->assertSame( array( $this->ids[4], $this->ids[3] ), wp_list_pluck( $q->posts, 'ID' ) );
+		$this->assertSame( 7, $q->found_posts );
 	}
 }

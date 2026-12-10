@@ -24,13 +24,15 @@ final class CompiledQuery {
 	 * @param string              $count_sql    COUNT(*) AS c over the same filter.
 	 * @param array<int,scalar>   $count_params Parameters of the count.
 	 * @param array<string,mixed> $plan         Mode, driver and notes.
+	 * @param array<int,string[]> $sort         Pivot column and direction of each sort key.
 	 */
 	public function __construct(
 		public readonly string $sql,
 		public readonly array $params,
 		public readonly string $count_sql,
 		public readonly array $count_params,
-		public readonly array $plan
+		public readonly array $plan,
+		public readonly array $sort = array()
 	) {}
 
 	/**
