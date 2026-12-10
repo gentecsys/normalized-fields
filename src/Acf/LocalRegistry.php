@@ -45,6 +45,13 @@ final class LocalRegistry {
 	private array $aliases = array();
 
 	/**
+	 * Children by parent key, as fields() returns them; emptied whenever a group or field is added.
+	 *
+	 * @var array<string,array<int,array<string,mixed>>>
+	 */
+	private array $children = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @param \Closure|null $stored Stored field groups to load on init: fn(): array. Defaults to the database and acf-json.
@@ -166,6 +173,7 @@ final class LocalRegistry {
 			),
 			$field
 		);
+		$this->children       = array();
 		$field['_name']       = $field['name'];
 		$field['local']       = 'php';
 		$field['_valid']      = 1;
@@ -190,6 +198,7 @@ final class LocalRegistry {
 	 * @return void
 	 */
 	private function removeChildren( string $owner ): void {
+		$this->children = array();
 		foreach ( $this->childKeys( $owner ) as $key ) {
 			$this->removeChildren( $key );
 			if ( ( $this->aliases[ (string) $this->fields[ $key ]['name'] ] ?? null ) === $key ) {
@@ -286,6 +295,9 @@ final class LocalRegistry {
 	 * @return array<int,array<string,mixed>>
 	 */
 	public function fields( string $owner ): array {
+		if ( isset( $this->children[ $owner ] ) ) {
+			return $this->children[ $owner ];
+		}
 		$out = array();
 		foreach ( $this->childKeys( $owner ) as $key ) {
 			$field = $this->field( $key );
@@ -293,6 +305,7 @@ final class LocalRegistry {
 				$out[] = $field;
 			}
 		}
+		$this->children[ $owner ] = $out;
 		return $out;
 	}
 

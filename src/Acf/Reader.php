@@ -53,6 +53,20 @@ final class Reader {
 	private array $stored = array();
 
 	/**
+	 * Raw values read this request: "type|id|key|ACF type" => value. `get_fields()` reads each one twice.
+	 *
+	 * @var array<string,mixed>
+	 */
+	private array $raw = array();
+
+	/**
+	 * Field keys found this request for the names objects hold values under: "type|id|name" => key.
+	 *
+	 * @var array<string,string>
+	 */
+	private array $references = array();
+
+	/**
 	 * Whether format() neither reads nor writes the formatted entries (while uncached() runs).
 	 *
 	 * @var bool
@@ -77,6 +91,9 @@ final class Reader {
 	public function flush(): void {
 		$this->values = array();
 		$this->stored = array();
+		$this->raw    = array();
+
+		$this->references = array();
 	}
 
 	/**
@@ -418,6 +435,10 @@ final class Reader {
 	 */
 	private function storedReference( array $decoded, string $name ): mixed {
 		$object = PostId::object( $decoded );
+		$memo   = null === $object ? '' : $object[0]->value . '|' . $object[1] . '|' . $name;
+		if ( isset( $this->references[ $memo ] ) ) {
+			return $this->references[ $memo ];
+		}
 		if ( null !== $object && Upgrader::isCurrent() ) {
 			$series = $this->names->seriesKey( '', $name, $object[0], $object[1] );
 			if ( null !== $series ) {
@@ -430,13 +451,21 @@ final class Reader {
 					)
 				);
 				// A Series saved with no rows keeps its reference, as ACF keeps `''` and `_name`.
-				return is_array( $rows ) || $this->store->hasEmptyRows( $object[0], $object[1], $series ) ? $series : null;
+				if ( ! is_array( $rows ) && ! $this->store->hasEmptyRows( $object[0], $object[1], $series ) ) {
+					return null;
+				}
+				$this->references[ $memo ] = $series;
+				return $series;
 			}
 		}
 		$owned = $this->owned( $decoded, '', $name );
 		if ( null !== $owned ) {
 			// The field's type goes to the loader, so the first (batched) load primes its targets.
-			return null === $this->read( $owned, $this->typeOf( $owned['key'] ) ) ? null : $owned['key'];
+			if ( null === $this->read( $owned, $this->typeOf( $owned['key'] ) ) ) {
+				return null;
+			}
+			$this->references[ $memo ] = $owned['key'];
+			return $owned['key'];
 		}
 		return $this->core( $decoded, $name, true );
 	}
@@ -540,11 +569,14 @@ final class Reader {
 			}
 			$formatted = array();
 			foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
-				$sub = is_array( $sub ) ? $this->subField( $field, (string) ( $sub['key'] ?? '' ), $i ) : false;
-				if ( false === $sub || ! array_key_exists( $sub['key'], $row ) ) {
+				if ( ! is_array( $sub ) || ! isset( $sub['key'] ) || ! array_key_exists( $sub['key'], $row ) ) {
 					continue;
 				}
-				$formatted[ $this->subName( $sub, (string) ( $field['name'] ?? '' ), $i ) ] = $escape_html ? $this->escaped( $row[ $sub['key'] ], $post_id, $sub ) : $this->format( $row[ $sub['key'] ], $post_id, $sub );
+				$name          = (string) ( $sub['name'] ?? '' );
+				$sub['parent'] = $field['ID'] ?? ( $field['key'] ?? 0 );
+				$sub['name']   = ( $field['name'] ?? '' ) . '_' . $i . '_' . $name;
+
+				$formatted[ $name ] = $escape_html ? $this->escaped( $row[ $sub['key'] ], $post_id, $sub ) : $this->format( $row[ $sub['key'] ], $post_id, $sub );
 			}
 			$out[] = $formatted;
 		}
@@ -597,7 +629,7 @@ final class Reader {
 	}
 
 	/**
-	 * `acf_get_meta()`: name => raw value plus `_name` => field key, for every field stored on the object.
+	 * `acf_get_meta()`: name => raw value plus `_name` => field key, for every field stored on the object (a Series as '').
 	 *
 	 * @param mixed $post_id ACF post ID.
 	 * @return array<string,mixed>
@@ -607,10 +639,12 @@ final class Reader {
 		if ( null !== $pre ) {
 			return '__return_null' === $pre ? array() : (array) $pre;
 		}
-		$decoded = PostId::decode( $post_id );
-		$meta    = array();
+		$decoded  = PostId::decode( $post_id );
+		$meta     = array();
+		$filtered = has_filter( 'acf/load_meta' );
 		if ( in_array( $decoded['type'], array( 'post', 'term', 'user', 'comment' ), true ) && $decoded['id'] ) {
-			$all = get_metadata( $decoded['type'], (int) $decoded['id'] );
+			// NF's fields are added below; only a filter sees the other rows NF makes up for core's readers.
+			$all = $filtered ? get_metadata( $decoded['type'], (int) $decoded['id'] ) : MetaInterceptor::core( $decoded['type'], (int) $decoded['id'] );
 			foreach ( is_array( $all ) ? $all : array() as $key => $values ) {
 				if ( isset( $all[ '_' . $key ] ) ) {
 					$meta[ $key ]       = self::unserialize( $values[0] ?? null );
@@ -623,7 +657,14 @@ final class Reader {
 			// Only the fields the object holds (a value, a composite part or a saved-empty marker): one batched query.
 			$present = ObjectType::Post === $object[0] ? $this->loader->present( $object[1] ) : $this->store->topLevelWithValues( $object[0], $object[1] );
 			foreach ( $this->names->all() as $def ) {
-				if ( DataTable::Rows === $def['table'] || ! isset( $present[ $def['field_id'] ] ) ) {
+				if ( ! isset( $present[ $def['field_id'] ] ) ) {
+					continue;
+				}
+				if ( DataTable::Rows === $def['table'] ) {
+					if ( ! $filtered ) {
+						$meta[ $def['name'] ]       = '';
+						$meta[ '_' . $def['name'] ] = $def['key'];
+					}
 					continue;
 				}
 				unset( $def['field_id'] );
@@ -687,12 +728,26 @@ final class Reader {
 	 * @return mixed
 	 */
 	private function read( array $owned, string $acf_type, bool $shown = true ): mixed {
+		$memo                        = $owned['type']->value . '|' . $owned['id'] . '|' . $owned['key'] . '|' . $acf_type;
+		return $this->raw[ $memo ] ??= $this->fresh( $owned, $acf_type, $shown );
+	}
+
+	/**
+	 * What read() returns, from the store.
+	 *
+	 * @param array{key:string,table:DataTable,multi:bool,type:ObjectType,id:int,child?:bool} $owned    Field and object.
+	 * @param string                                                                          $acf_type ACF field type, '' when unknown.
+	 * @param bool                                                                            $shown    Whether the value will be shown.
+	 * @return mixed
+	 */
+	private function fresh( array $owned, string $acf_type, bool $shown ): mixed {
 		if ( DataTable::None === $owned['table'] ) {
 			// A link or Google Map saved empty reads as ACF's ''.
 			return $this->readComposite( $owned ) ?? ( $this->store->isSavedEmpty( $owned['type'], $owned['id'], $owned['key'] ) ? '' : null );
 		}
 		if ( ObjectType::Post === $owned['type'] && empty( $owned['child'] ) ) {
-			$stored = $this->loader->get( $owned['id'], $owned['key'], $shown && '' !== $acf_type ? $acf_type : null );
+			$ids    = 'post_object' === $acf_type || 'relationship' === $acf_type ? ( $this->lookup( $owned['key'] )['return_format'] ?? '' ) : '';
+			$stored = $this->loader->get( $owned['id'], $owned['key'], $shown && '' !== $acf_type ? $acf_type : null, 'id' === $ids );
 		} else {
 			$memo = $owned['type']->value . '|' . $owned['id'] . '|' . $owned['key'];
 			if ( ! array_key_exists( $memo, $this->stored ) ) {

@@ -97,6 +97,18 @@ class LocalRegistryTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Children that were read already include a field added later, at any depth.
+	 */
+	public function test_fields_added_after_a_read() {
+		$r = $this->sample();
+		$this->assertCount( 1, $r->fields( 'group_a' )[1]['sub_fields'] );
+		$this->assertCount( 1, $r->field( 'field_rep' )['sub_fields'] );
+		$r->addField( array( 'key' => 'field_room', 'name' => 'room', 'type' => 'text', 'parent' => 'field_rep', 'menu_order' => 1 ) );
+		$this->assertSame( array( 'field_time', 'field_room' ), array_column( $r->field( 'field_rep' )['sub_fields'], 'key' ) );
+		$this->assertCount( 2, $r->fields( 'group_a' )[1]['sub_fields'] );
+	}
+
+	/**
 	 * Location filter: == and != on screen params, no filter returns all.
 	 */
 	public function test_location_filter() {

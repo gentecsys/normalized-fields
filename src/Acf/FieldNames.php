@@ -163,7 +163,14 @@ final class FieldNames {
 	 */
 	public function readFrom( string $key, string $name, ObjectType $type, int $id ): ?array {
 		$def = $this->byKey( $key );
-		if ( null === $def || '' === $name || $name !== $this->fields->byKey( $key )?->name ) {
+		if ( null === $def || '' === $name ) {
+			return $def;
+		}
+		$same = FieldMap::topRows( $this->db )[ $name ] ?? array();
+		if ( count( $same ) < 2 ) {
+			return $def; // No other field has the name.
+		}
+		if ( $name !== $this->fields->byKey( $key )?->name ) {
 			return $def;
 		}
 		$here = $this->byName( $name, $type, $id );

@@ -452,8 +452,9 @@ final class Store {
 			$owner[ (int) $r['row_id'] ] = (int) $r['object_id'];
 		}
 		$cells = array();
+		$subs  = $this->fields->children( $def->id );
 		if ( array() !== $owner ) {
-			foreach ( $this->fields->children( $def->id ) as $sub ) {
+			foreach ( $subs as $sub ) {
 				foreach ( $this->readSubValuesMany( $sub, $type, $ids, $owner ) as $row_id => $vals ) {
 					$cells[ $row_id ][ $sub->name ] = $vals;
 				}
@@ -463,7 +464,7 @@ final class Store {
 		foreach ( $rowRows as $r ) {
 			$row_id = (int) $r['row_id'];
 			$row    = array();
-			foreach ( $this->fields->children( $def->id ) as $sub ) {
+			foreach ( $subs as $sub ) {
 				$vals              = $cells[ $row_id ][ $sub->name ] ?? array();
 				$row[ $sub->name ] = $sub->multi ? $vals : ( $vals[0] ?? null );
 			}
@@ -853,10 +854,11 @@ final class Store {
 		}
 		$parts[] = 'SELECT \'nf_rows\' AS t, object_id, field_id, row_id, parent_row_id AS position, ' . $dialect->cast( 'row_order', 'str' ) . ' AS value FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
 		array_push( $params, $type->value, ...$todo );
-		$rows = $this->db->select( implode( ' UNION ALL ', $parts ), $params );
-		$new  = array();
+		$rows   = $this->db->select( implode( ' UNION ALL ', $parts ), $params );
+		$prefix = $this->objectPrefix( $type );
+		$new    = array();
 		foreach ( $rows as $r ) {
-			$okey  = $this->objectKey( $type, (int) $r['object_id'] );
+			$okey  = $prefix . (int) $r['object_id'];
 			$table = (string) $r['t'];
 			if ( 'nf_rows' === $table ) {
 				if ( 0 === (int) $r['position'] ) {
@@ -876,6 +878,10 @@ final class Store {
 		foreach ( $new as $table => $by_object ) {
 			foreach ( $by_object as $okey => $by_field ) {
 				foreach ( $by_field as $field_id => $list ) {
+					if ( 1 === count( $list ) ) {
+						$this->raw[ $table ][ $okey ][ $field_id ] = $list;
+						continue;
+					}
 					if ( 'nf_rows' === $table ) {
 						usort( $list, static fn( array $a, array $b ): int => array( $a['row_order'], $a['row_id'] ) <=> array( $b['row_order'], $b['row_id'] ) );
 					} else {
@@ -885,10 +891,8 @@ final class Store {
 				}
 			}
 		}
-		$prefix = $this->db->table( 'nf_fields' ) . '|' . $type->value . '|';
 		foreach ( $todo as $id ) {
-			$this->primed[ $this->objectKey( $type, $id ) ] = true;
-
+			$this->primed[ $prefix . $id ]  = true;
 			$this->present[ $prefix . $id ] = $this->heldFields( $prefix . $id );
 		}
 	}
@@ -959,7 +963,17 @@ final class Store {
 	 * @return string
 	 */
 	private function objectKey( ObjectType $type, int $id ): string {
-		return $this->db->table( 'nf_fields' ) . '|' . $type->value . '|' . $id;
+		return $this->objectPrefix( $type ) . $id;
+	}
+
+	/**
+	 * What the keys of a type's objects start with.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @return string
+	 */
+	private function objectPrefix( ObjectType $type ): string {
+		return $this->db->table( 'nf_fields' ) . '|' . $type->value . '|';
 	}
 
 	/**
@@ -973,8 +987,9 @@ final class Store {
 		if ( array() === $this->primed ) {
 			return false;
 		}
+		$prefix = $this->objectPrefix( $type );
 		foreach ( $ids as $id ) {
-			if ( ! isset( $this->primed[ $this->objectKey( $type, (int) $id ) ] ) ) {
+			if ( ! isset( $this->primed[ $prefix . (int) $id ] ) ) {
 				return false;
 			}
 		}
@@ -996,14 +1011,30 @@ final class Store {
 	private function valueRows( string $table, ObjectType $type, int $field_id, array $ids, ?int $row_id = null, ?int $position = null ): array {
 		$out = array();
 		if ( $this->allPrimed( $type, $ids ) ) {
+			$prefix = $this->objectPrefix( $type );
+			$ids    = array_map( 'intval', $ids );
+			$sorted = true;
+			sort( $ids );
 			foreach ( $ids as $id ) {
-				foreach ( $this->raw[ $table ][ $this->objectKey( $type, (int) $id ) ][ $field_id ] ?? array() as $r ) {
+				$row = 0;
+				$pos = -1;
+				foreach ( $this->raw[ $table ][ $prefix . $id ][ $field_id ] ?? array() as $r ) {
 					if ( ( null === $row_id || $r['row_id'] === $row_id ) && ( null === $position || $r['position'] === $position ) ) {
-						$out[] = array( 'object_id' => (int) $id ) + $r;
+						$out[]  = array(
+							'object_id' => $id,
+							'row_id'    => $r['row_id'],
+							'position'  => $r['position'],
+							'value'     => $r['value'],
+						);
+						$sorted = $sorted && ( $r['row_id'] > $row || ( $r['row_id'] === $row && $r['position'] > $pos ) );
+						$row    = $r['row_id'];
+						$pos    = $r['position'];
 					}
 				}
 			}
-			usort( $out, static fn( array $a, array $b ): int => array( $a['object_id'], $a['row_id'], $a['position'] ) <=> array( $b['object_id'], $b['row_id'], $b['position'] ) );
+			if ( ! $sorted ) {
+				usort( $out, static fn( array $a, array $b ): int => array( $a['object_id'], $a['row_id'], $a['position'] ) <=> array( $b['object_id'], $b['row_id'], $b['position'] ) );
+			}
 			return $out;
 		}
 		$sql    = 'SELECT object_id, row_id, position, value FROM ' . $this->db->table( $table ) . ' WHERE object_type = ? AND field_id = ? AND object_id IN (' . implode( ',', array_fill( 0, count( $ids ), '?' ) ) . ')';
@@ -1030,9 +1061,10 @@ final class Store {
 	 */
 	private function seriesRowIds( ObjectType $type, int $field_id, array $ids ): array {
 		if ( $this->allPrimed( $type, $ids ) ) {
-			$out = array();
+			$out    = array();
+			$prefix = $this->objectPrefix( $type );
 			foreach ( $ids as $id ) {
-				foreach ( $this->raw['nf_rows'][ $this->objectKey( $type, (int) $id ) ][ $field_id ] ?? array() as $r ) {
+				foreach ( $this->raw['nf_rows'][ $prefix . (int) $id ][ $field_id ] ?? array() as $r ) {
 					$out[] = array(
 						'object_id' => (int) $id,
 						'row_id'    => $r['row_id'],

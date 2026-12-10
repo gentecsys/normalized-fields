@@ -1,4 +1,11 @@
 {
-    "Filter on 2 fields, sort by date": 1.5,
-    "The same, page 20": 1.4
+    "Newest 20 posts, no field filter": 1.0,
+    "Filter on 2 fields, sort by date": 5.0,
+    "The same, page 20": 5.0,
+    "Filter on 3 ranges, sort by date": 15.0,
+    "Filter on a multi-value choice": 1.2,
+    "Reverse relationship": 1.1,
+    "Either of 2 fields (OR)": 1.2,
+    "100 posts, every field and its repeater": 1.0,
+    "Save every field of one post": 0.8
 }

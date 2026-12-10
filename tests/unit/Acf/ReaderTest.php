@@ -626,6 +626,74 @@ class ReaderTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Dates read as date_i18n() gives them, whatever the format, language, time zone and filters.
+	 *
+	 * @return void
+	 */
+	public function test_dates_match_date_i18n(): void {
+		$format = new ReflectionMethod( \NF\Acf\Formatters::class, 'formatDate' );
+		$value  = static fn( string $f, mixed $v ) => $format->invoke( null, $v, $f );
+		$check  = function ( string $label ) use ( $value ): void {
+			foreach ( array( 'Ymd', 'd/m/Y', 'j.n.y', 'Y-m-d H:i:s', 'g:i a', 'F j, Y', 'D jS M', 'l', 'c', 'U', 'T P', '\\Y Y', 'Y \\d\\e m', 'L N z', 'G\\h' ) as $f ) {
+				foreach ( array( '20260308', '2026-03-08 02:30:00', '19:05:00', '2026-12-31 23:59:59', 1780000000 ) as $v ) {
+					$expected = date_i18n( $f, is_int( $v ) ? $v : strtotime( $v ) );
+					for ( $i = 0; $i < 2; $i++ ) {
+						$this->assertSame( $expected, $value( $f, $v ), "{$label}: {$f} of {$v}" );
+					}
+				}
+			}
+		};
+		$check( 'UTC' );
+		update_option( 'timezone_string', 'America/New_York' );
+		$check( 'New York' );
+		global $wp_locale;
+		$english   = $wp_locale;
+		$wp_locale = clone $english; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- put back below.
+
+		$wp_locale->month['03']          = 'März';
+		$wp_locale->month_genitive['03'] = 'März';
+		$wp_locale->month_abbrev['März'] = 'Mär';
+		$check( 'another language' );
+		$this->assertSame( 'März 8, 2026', $value( 'F j, Y', '20260308' ) );
+		$wp_locale = $english; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$filter    = static fn( string $date ): string => "<{$date}>";
+		add_filter( 'date_i18n', $filter );
+		$check( 'filtered' );
+		$this->assertSame( '<08/03/2026>', $value( 'd/m/Y', '20260308' ) );
+		remove_filter( 'date_i18n', $filter );
+		$check( 'after' );
+	}
+
+	/**
+	 * The field list is the same whether or not a plugin filters the loaded meta, and a callback added after a
+	 * value was read still runs for the next one.
+	 *
+	 * @return void
+	 */
+	public function test_field_list_and_late_callbacks(): void {
+		$id      = $this->event();
+		$plain   = $this->reader->getFields( $id );
+		$seen    = array();
+		add_filter(
+			'acf/load_meta',
+			$spy = static function ( $meta ) use ( &$seen ) {
+				$seen = $meta;
+				return $meta;
+			}
+		);
+		$this->assertSame( $plain, $this->reader()->getFields( $id ) );
+		$this->assertSame( 'field_t36b_text', $seen['_t36b_headline'] );
+		remove_filter( 'acf/load_meta', $spy );
+		add_filter( 'acf/load_value/key=field_t36b_select', $late = static fn() => 'new' );
+		$this->assertSame( 'Beginner', $this->reader()->getFields( $id )['t36b_level'] );
+		remove_filter( 'acf/load_value/key=field_t36b_select', $late );
+		$this->assertSame( 'Professional', $this->reader()->getFields( $id )['t36b_level'] );
+		$this->store->set( ObjectType::Post, $id, 'field_t36b_select', 'new' );
+		$this->reader->flush();
+		$this->assertSame( 'Beginner', $this->reader()->getFields( $id )['t36b_level'] );
+	}
+
+	/**
 	 * Echoing with the_field() joins lists, escapes and reports removed HTML.
 	 *
 	 * @return void

@@ -39,15 +39,16 @@ final class Primer {
 	 *
 	 * @param string           $type   ACF field type.
 	 * @param array<int,mixed> $values Values of any shape (usually by post ID); IDs are found recursively.
+	 * @param bool             $terms  Load the terms of posts too.
 	 * @return void
 	 */
-	public function prime( string $type, array $values ): void {
+	public function prime( string $type, array $values, bool $terms = true ): void {
 		$ids = self::ids( $values );
 		if ( array() === $ids ) {
 			return;
 		}
 		if ( in_array( $type, self::POST_TYPES, true ) ) {
-			$this->primePosts( $ids );
+			$this->primePosts( $ids, $terms );
 		} elseif ( in_array( $type, self::MEDIA_TYPES, true ) ) {
 			$this->primeMedia( $ids );
 		} elseif ( 'user' === $type ) {
@@ -113,13 +114,14 @@ final class Primer {
 	/**
 	 * Post targets: post cache, then their meta and term caches.
 	 *
-	 * @param int[] $ids Post IDs.
+	 * @param int[] $ids   Post IDs.
+	 * @param bool  $terms Load their terms.
 	 * @return void
 	 */
-	private function primePosts( array $ids ): void {
-		$ids = $this->fresh( 'post', $ids );
+	private function primePosts( array $ids, bool $terms ): void {
+		$ids = $this->fresh( $terms ? 'post' : 'post-meta', $ids );
 		if ( array() !== $ids ) {
-			_prime_post_caches( $ids, true, true );
+			_prime_post_caches( $ids, $terms, true );
 		}
 	}
 
