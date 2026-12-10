@@ -864,6 +864,23 @@ final class Store {
 	}
 
 	/**
+	 * Hold objects that are known to have nothing stored, as primeMany() would, without a query.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int[]      $ids  Object IDs.
+	 * @return void
+	 */
+	public function primeEmpty( ObjectType $type, array $ids ): void {
+		foreach ( $ids as $id ) {
+			$okey = $this->objectKey( $type, $id );
+			if ( ! isset( $this->primed[ $okey ] ) ) {
+				$this->primed[ $okey ]  = true;
+				$this->present[ $okey ] = array();
+			}
+		}
+	}
+
+	/**
 	 * Whether primeMany() holds an object.
 	 *
 	 * @param ObjectType $type Object type.

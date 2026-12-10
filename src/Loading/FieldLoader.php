@@ -130,7 +130,12 @@ final class FieldLoader {
 			return;
 		}
 		$batch = $this->registry->batchFor( $post_id, 'prime:' );
-		$this->store->primeMany( ObjectType::Post, $batch );
+		if ( MenuItems::holdsNothing( $post_id ) ) {
+			$batch = array_values( array_filter( $batch, array( MenuItems::class, 'holdsNothing' ) ) );
+			$this->store->primeEmpty( ObjectType::Post, $batch );
+		} else {
+			$this->store->primeMany( ObjectType::Post, $batch );
+		}
 		$this->registry->markLoaded( 'prime:', $batch );
 	}
 

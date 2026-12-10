@@ -302,7 +302,7 @@ final class Plugin {
 			self::db(),
 			self::fields(),
 			null,
-			static fn( Storage\ObjectType $type, int $id, array $row ): bool => $id > 0 && isset( self::store()->topLevelWithValues( $type, $id )[ (int) $row['field_id'] ] )
+			static fn( Storage\ObjectType $type, int $id, array $row ): bool => $id > 0 && isset( ( Storage\ObjectType::Post === $type ? self::loader()->present( $id ) : self::store()->topLevelWithValues( $type, $id ) )[ (int) $row['field_id'] ] )
 		);
 	}
 
@@ -408,7 +408,7 @@ final class Plugin {
 	 * @return object[]
 	 */
 	private function services(): array {
-		$services = array( new Install\Upgrader(), new Core\ModeNotice(), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Pivot\PivotSync( new Pivot\Pivot( self::db(), self::fields(), self::store() ) ), new Pivot\LocalSync( self::localRegistry() ), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), self::loader(), self::with() );
+		$services = array( new Install\Upgrader(), new Core\ModeNotice(), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Pivot\PivotSync( new Pivot\Pivot( self::db(), self::fields(), self::store() ) ), new Pivot\LocalSync( self::localRegistry() ), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), new Loading\MenuItems( self::store() ), self::loader(), self::with() );
 		if ( self::standalone() ) {
 			$services[] = self::fieldTypes();
 			$services[] = new Acf\Shortcode( self::reader(), self::settings() );
