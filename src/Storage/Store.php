@@ -183,8 +183,8 @@ final class Store {
 		if ( array() === $long ) {
 			return $rows;
 		}
-		$full  = $this->valueRows( 'nf_text', $type, $def->id, array_keys( $long ), 0 );
-		$by    = array();
+		$full = $this->valueRows( 'nf_text', $type, $def->id, array_keys( $long ), 0 );
+		$by   = array();
 		foreach ( $full as $f ) {
 			$by[ (int) $f['object_id'] ][ (int) $f['position'] ] = $f['value'];
 		}

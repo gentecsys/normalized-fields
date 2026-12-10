@@ -147,6 +147,7 @@ final class FieldMap {
 			unset( $this->children[ $t . '|' . $parentId ] );
 		}
 		++self::$generation;
+		$this->seen = self::$generation;
 		return $def;
 	}
 
