@@ -17,11 +17,11 @@ defined( 'ABSPATH' ) || exit;
 final class MysqlBackend implements BackendInterface {
 
 	/**
-	 * Dialect.
+	 * Dialect, chosen on first use.
 	 *
-	 * @var MysqlDialect
+	 * @var MysqlDialect|null
 	 */
-	private MysqlDialect $dialect;
+	private ?MysqlDialect $dialect = null;
 
 	/**
 	 * Open transaction depth.
@@ -29,13 +29,6 @@ final class MysqlBackend implements BackendInterface {
 	 * @var int
 	 */
 	private int $depth = 0;
-
-	/**
-	 * Constructor.
-	 */
-	public function __construct() {
-		$this->dialect = new MysqlDialect();
-	}
 
 	/**
 	 * Name.
@@ -47,12 +40,13 @@ final class MysqlBackend implements BackendInterface {
 	}
 
 	/**
-	 * Dialect.
+	 * Dialect of the connected server, MySQL or MariaDB.
 	 *
 	 * @return DialectInterface
 	 */
 	public function dialect(): DialectInterface {
-		return $this->dialect;
+		global $wpdb;
+		return $this->dialect ??= str_contains( (string) $wpdb->db_server_info(), 'MariaDB' ) ? new MariaDbDialect() : new MysqlDialect();
 	}
 
 	/**

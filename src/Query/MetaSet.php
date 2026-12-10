@@ -266,7 +266,7 @@ final class MetaSet {
 		if ( null === $expr || 'CHAR' !== $c['cast'] || ! in_array( $c['compare'], self::SQL_OPS, true ) ) {
 			$out = array();
 			foreach ( $this->fieldValues( $field ) as $id => $v ) {
-				if ( self::matches( $v, $c ) ) {
+				if ( $this->matches( $v, $c ) ) {
 					$out[ $id ] = true;
 				}
 			}
@@ -284,7 +284,7 @@ final class MetaSet {
 		}
 		foreach ( $this->untyped( $field ) as $id => $v ) {
 			unset( $out[ $id ] );
-			if ( self::matches( $v, $c ) ) {
+			if ( $this->matches( $v, $c ) ) {
 				$out[ $id ] = true;
 			}
 		}
@@ -648,7 +648,7 @@ final class MetaSet {
 	 * @param array{compare:string,cast:string,value:mixed} $c Comparison.
 	 * @return bool
 	 */
-	private static function matches( string $v, array $c ): bool {
+	private function matches( string $v, array $c ): bool {
 		$op = $c['compare'];
 		if ( in_array( $op, array( 'REGEXP', 'RLIKE', 'NOT REGEXP' ), true ) ) {
 			$hit = 1 === @preg_match( '/' . str_replace( '/', '\\/', $c['value'] ) . '/iu', $v ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- an invalid pattern matches nothing.
@@ -659,6 +659,9 @@ final class MetaSet {
 			return 'NOT LIKE' === $op ? ! $hit : $hit;
 		}
 		$x = self::castTo( $v, $c['cast'] );
+		if ( null === $x && $this->db->dialect()->zeroDates() ) {
+			$x = 'TIME' === $c['cast'] ? '000:00:00' : '0000-00-00 00:00:00';
+		}
 		if ( null === $x ) {
 			return false;
 		}
