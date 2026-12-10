@@ -68,6 +68,9 @@ final class Writer {
 		foreach ( array( 'type', 'name', 'key' ) as $variation ) {
 			$value = apply_filters( "acf/update_value/{$variation}=" . (string) ( $field[ $variation ] ?? '' ), $value, $post_id, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
+		if ( 'link' === ( $field['type'] ?? '' ) && ( ! is_array( $value ) || empty( $value['url'] ) ) ) {
+			$value = ''; // ACF saves a link without a URL, or null, as empty.
+		}
 		if ( null === $value ) {
 			return $this->deleteValue( $post_id, $field );
 		}

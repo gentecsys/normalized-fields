@@ -482,6 +482,12 @@ class WriterTest extends WP_UnitTestCase {
 		$this->writer->updateField( 't36d_link', $url, $id );
 		$this->assertFalse( $this->store->isSavedEmpty( ObjectType::Post, $id, 'field_t36d_link' ) );
 		$this->assertSame( '/x', $this->reader->getField( 't36d_link', $id, false )['url'] );
+		foreach ( array( null, array( 'title' => 'No URL' ) ) as $empty ) {
+			$this->assertTrue( $this->writer->updateField( 't36d_link', $empty, $id ) );
+			$this->assertTrue( $this->store->isSavedEmpty( ObjectType::Post, $id, 'field_t36d_link' ), 'Null and a link without a URL are saved empty.' );
+			$this->assertFalse( $this->writer->updateField( 't36d_link', $empty, $id ) );
+			$this->writer->updateField( 't36d_link', $url, $id );
+		}
 		$this->writer->updateField( 't36d_link', '', $id );
 		$this->writer->deleteField( 't36d_link', $id );
 		$this->assertFalse( $this->store->isSavedEmpty( ObjectType::Post, $id, 'field_t36d_link' ) );
