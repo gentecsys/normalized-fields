@@ -69,6 +69,10 @@ class UpgraderTest extends WP_UnitTestCase {
 		$this->assertFalse( $this->table_exists( $table ) );
 		$upgraded = ( new Upgrader() )->maybe_upgrade();
 		$exists   = $this->table_exists( $table );
+		// The new table numbers sets from 1 again: drop rows of the old sets so later tests do not inherit them.
+		foreach ( array( 'nf_pivot', 'nf_pivot_slots', 'nf_row_pivot', 'nf_count', 'nf_count_cache' ) as $child ) {
+			$wpdb->query( "DELETE FROM {$wpdb->prefix}{$child} WHERE pivot_id NOT IN (SELECT pivot_id FROM {$table})" ); // phpcs:ignore WordPress.DB
+		}
 		add_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		add_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		$this->assertTrue( $upgraded );

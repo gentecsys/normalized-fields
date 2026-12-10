@@ -29,6 +29,11 @@ class OwnershipTest extends WP_UnitTestCase {
 		$this->assertSame( SiteMode::Bridge, Ownership::detect( true, true ) );
 		$this->assertSame( SiteMode::AcfDataOnly, Ownership::detect( false, true ) );
 		$this->assertSame( SiteMode::Native, Ownership::detect( false, false ) );
+		// ACF switched off on a bridge site: it stays bridge while NF owns a collection (WP 3.19).
+		$this->assertSame( SiteMode::Bridge, Ownership::detect( false, true, SiteMode::Bridge, true ) );
+		$this->assertSame( SiteMode::AcfDataOnly, Ownership::detect( false, true, SiteMode::Bridge, false ) );
+		$this->assertSame( SiteMode::AcfDataOnly, Ownership::detect( false, true, SiteMode::AcfDataOnly, true ) );
+		$this->assertSame( SiteMode::Native, Ownership::detect( false, false, SiteMode::Bridge, true ) );
 	}
 
 	/**
@@ -93,5 +98,33 @@ class OwnershipTest extends WP_UnitTestCase {
 		$mode = Ownership::refresh();
 		$this->assertSame( $mode->value, get_option( Ownership::MODE_OPTION ) );
 		$this->assertSame( $mode, ( new Ownership() )->mode() );
+	}
+
+	/**
+	 * A refresh with ACF off keeps bridge and the owned stages when NF owns a collection, and drops to
+	 * acf-data-only when it owns none.
+	 */
+	public function test_refresh_keeps_bridge_with_owned_collections(): void {
+		self::factory()->post->create(
+			array(
+				'post_type'   => 'acf-field-group',
+				'post_status' => 'publish',
+			)
+		);
+		update_option( Ownership::MODE_OPTION, SiteMode::Bridge->value );
+		update_option(
+			Ownership::STAGES_OPTION,
+			array(
+				'group_a' => Stage::Standalone->value,
+				'group_b' => Stage::Shadow->value,
+			)
+		);
+		$this->assertSame( SiteMode::Bridge, Ownership::refresh() );
+		$this->assertTrue( $this->owner()->owns( 'fld_a' ) );
+		$this->assertFalse( $this->owner()->owns( 'fld_other' ) );
+
+		update_option( Ownership::STAGES_OPTION, array( 'group_a' => Stage::Verify->value ) );
+		$this->assertSame( SiteMode::AcfDataOnly, Ownership::refresh() );
+		$this->assertFalse( $this->owner()->owns( 'fld_a' ) );
 	}
 }
