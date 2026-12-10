@@ -64,25 +64,11 @@ final class MetaInterceptor {
 	private array $sameName = array();
 
 	/**
-	 * Top-level field rows by name, per table prefix.
-	 *
-	 * @var array<string,array<string,array<int,array<string,mixed>>>>
-	 */
-	private array $topRows = array();
-
-	/**
 	 * Field map generation the top-level rows were loaded at.
 	 *
 	 * @var int
 	 */
 	private int $generation = -1;
-
-	/**
-	 * Every top-level field row by field ID, per table prefix (for full-array reads).
-	 *
-	 * @var array<string,array<int,array<string,mixed>>>
-	 */
-	private array $topLevel = array();
 
 	/**
 	 * Memo of overlay(), per table prefix, object type and ID.
@@ -366,22 +352,14 @@ final class MetaInterceptor {
 			// Fields were registered or flushed since the caches were filled.
 			$this->names      = array();
 			$this->sameName   = array();
-			$this->topRows    = array();
+			$this->groupNames = array();
 			$this->generation = FieldMap::generation();
 		}
 		if ( array_key_exists( $memo, $this->names ) ) {
 			return $this->names[ $memo ];
 		}
 		if ( ! isset( $this->sameName[ $memo ] ) ) {
-			$table = $this->db->table( 'nf_fields' );
-			if ( ! isset( $this->topRows[ $table ] ) ) {
-				// Every top-level field in one query, grouped by name: most meta keys read are not NF fields at all.
-				$this->topRows[ $table ] = array();
-				foreach ( $this->db->select( 'SELECT field_id, field_key, field_name, data_table, multi FROM ' . $table . ' WHERE parent_id = 0 ORDER BY field_id' ) as $r ) {
-					$this->topRows[ $table ][ (string) $r['field_name'] ][] = $r;
-				}
-			}
-			$rows  = $this->topRows[ $table ][ $name ] ?? array();
+			$rows  = FieldMap::topRows( $this->db )[ $name ] ?? array(); // Most meta keys read are not NF fields at all.
 			$scope = new FieldScope();
 			if ( ObjectType::Post === $type && '' !== $subtype && array() !== $rows && $scope->knowsAttachments() ) {
 				// A post answers for the fields of the collections attached to its type; any other same-name field only
@@ -560,12 +538,10 @@ final class MetaInterceptor {
 		$table = $this->db->table( 'nf_fields' );
 		if ( ! isset( $this->groupNames[ $table ] ) ) {
 			$this->groupNames[ $table ] = array();
-			$rows                       = $this->db->select(
-				'SELECT field_name FROM ' . $table . ' WHERE parent_id = 0 AND data_table = ?',
-				array( DataTable::None->value )
-			);
-			foreach ( $rows as $row ) {
-				$this->groupNames[ $table ][ (string) $row['field_name'] ] = true;
+			foreach ( FieldMap::topRows( $this->db ) as $name => $rows ) {
+				if ( in_array( DataTable::None->value, array_column( $rows, 'data_table' ), true ) ) {
+					$this->groupNames[ $table ][ (string) $name ] = true;
+				}
 			}
 		}
 		return $this->groupNames[ $table ];
@@ -819,10 +795,20 @@ final class MetaInterceptor {
 	private function subField( string $seriesKey, string $name ): ?array {
 		$memo = 'sub|' . $this->db->table( 'nf_fields' ) . '|' . $seriesKey . '|' . $name;
 		if ( ! array_key_exists( $memo, $this->names ) ) {
-			$rows                 = $this->db->select(
-				'SELECT c.field_key, c.field_name, c.data_table, c.multi FROM ' . $this->db->table( 'nf_fields' ) . ' c JOIN ' . $this->db->table( 'nf_fields' ) . ' p ON p.field_id = c.parent_id WHERE p.field_key = ? AND c.field_name = ? ORDER BY c.field_id LIMIT 1',
-				array( $seriesKey, $name )
-			);
+			$rows   = array();
+			$parent = null;
+			foreach ( FieldMap::rows( $this->db ) as $row ) {
+				if ( $seriesKey === (string) $row['field_key'] ) {
+					$parent = (int) $row['field_id'];
+					break;
+				}
+			}
+			foreach ( null === $parent ? array() : FieldMap::rows( $this->db ) as $row ) {
+				if ( $parent === (int) $row['parent_id'] && $name === (string) $row['field_name'] ) {
+					$rows[] = $row;
+					break;
+				}
+			}
 			$this->names[ $memo ] = array() === $rows ? null : array(
 				'key'   => (string) $rows[0]['field_key'],
 				'name'  => (string) $rows[0]['field_name'],
@@ -871,15 +857,10 @@ final class MetaInterceptor {
 		$over = array();
 		// Only the fields this object holds anything for (one query per result set), not a read per field of the site.
 		$present = $this->present( $type, $id );
-		if ( array() !== $present && ! isset( $this->topLevel[ $fields ] ) ) {
-			$this->topLevel[ $fields ] = array();
-			foreach ( $this->db->select( 'SELECT field_id, field_key, field_name, data_table, multi FROM ' . $fields . ' WHERE parent_id = 0' ) as $row ) {
-				$this->topLevel[ $fields ][ (int) $row['field_id'] ] = $row;
-			}
-		}
+		$defs    = FieldMap::rows( $this->db );
 		ksort( $present ); // Field order, so a later same-name field wins as before.
 		foreach ( array_keys( $present ) as $fieldId ) {
-			$row = $this->topLevel[ $fields ][ $fieldId ] ?? null;
+			$row = $defs[ $fieldId ] ?? null;
 			// Fields NF doesn't own here keep their core rows, as single-key reads do.
 			if ( null === $row || ! $this->ownsKey( (string) $row['field_key'] ) ) {
 				continue;

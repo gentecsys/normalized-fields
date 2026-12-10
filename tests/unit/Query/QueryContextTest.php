@@ -178,6 +178,32 @@ class QueryContextTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The explain output still says how many rows to expect; the query itself never counts its whole set.
+	 */
+	public function test_row_estimate_is_for_explain_only(): void {
+		$this->make( 1, 1 );
+		$this->make( 2, 1 );
+		$this->assertSame( 2, $this->q()->explain()['plan']['estimated_rows'] );
+		global $wpdb;
+		$this->q()->ids();
+		$before = $wpdb->num_queries;
+		$this->q()->where( 'ctxprice', '>', 1 )->ids();
+		$this->assertSame( 1, $wpdb->num_queries - $before, 'definitions are held for the request' );
+	}
+
+	/**
+	 * A slot assigned after the first query of the request is used by the next one.
+	 */
+	public function test_slot_assigned_mid_request_is_seen(): void {
+		$a = $this->make( 1, 5 );
+		$b = $this->make( 2, 3 );
+		$this->assertSame( array( $a, $b ), $this->q()->orderBy( 'ctxprice' )->ids() );
+		$this->pivot->assignSlot( $this->pivot_id, 'field_t32b_seats', 'i2' );
+		$this->pivot->rebuild( $this->pivot_id );
+		$this->assertSame( array( $b, $a ), $this->q()->orderBy( 'ctxseats' )->ids() );
+	}
+
+	/**
 	 * The nf_query function is bound to the plugin's context.
 	 */
 	public function test_nf_query_function(): void {

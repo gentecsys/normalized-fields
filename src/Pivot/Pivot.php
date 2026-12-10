@@ -142,6 +142,61 @@ final class Pivot {
 	}
 
 	/**
+	 * Bumped whenever a set or a slot assignment is written, so copies held for the request can tell they are stale.
+	 *
+	 * @var int
+	 */
+	private static int $generation = 0;
+
+	/**
+	 * The current generation of pivot set definitions.
+	 *
+	 * @return int
+	 */
+	public static function generation(): int {
+		return self::$generation;
+	}
+
+	/**
+	 * A set or a slot assignment was written.
+	 *
+	 * @return void
+	 */
+	public static function definitionsChanged(): void {
+		++self::$generation;
+	}
+
+	/**
+	 * Every set with its slot assignments (row slots included), in one query: set id => object type, subtype and
+	 * assignments. For the query layer, which holds it for the request; writes read slots() afresh.
+	 *
+	 * @return array<int,array{type:int,subtype:string,slots:array<int,array{series:int,slot:string,field:int,rollup:string}>}>
+	 */
+	public function definitions(): array {
+		$rows = $this->db->select(
+			'SELECT p.pivot_id, p.object_type, p.subtype, s.repeater_id, s.slot, s.field_id, s.rollup FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' p LEFT JOIN ' . $this->db->table( 'nf_pivot_slots' ) .
+			' s ON s.pivot_id = p.pivot_id ORDER BY p.pivot_id, s.repeater_id, s.slot'
+		);
+		$out  = array();
+		foreach ( $rows as $r ) {
+			$out[ (int) $r['pivot_id'] ] ??= array(
+				'type'    => (int) $r['object_type'],
+				'subtype' => (string) $r['subtype'],
+				'slots'   => array(),
+			);
+			if ( null !== $r['slot'] ) {
+				$out[ (int) $r['pivot_id'] ]['slots'][] = array(
+					'series' => (int) $r['repeater_id'],
+					'slot'   => (string) $r['slot'],
+					'field'  => (int) $r['field_id'],
+					'rollup' => (string) $r['rollup'],
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Pivot set id for an object type and subtype, created when missing.
 	 *
 	 * @param ObjectType $type    Object type.
@@ -155,6 +210,7 @@ final class Pivot {
 		}
 		$t = $this->db->table( 'nf_pivot_sets' );
 		$this->db->execute( "INSERT INTO {$t} (object_type, subtype) VALUES (?, ?)", array( $type->value, $subtype ) );
+		self::definitionsChanged();
 		return $this->db->insertId();
 	}
 
@@ -220,6 +276,7 @@ final class Pivot {
 			$this->db->dialect()->upsert( $this->db->table( 'nf_pivot_slots' ), array( 'pivot_id', 'repeater_id', 'slot' ), array( 'field_id', 'rollup' ) ),
 			array( $pivotId, 0, $slot, $def->id, 'none' )
 		);
+		self::definitionsChanged();
 	}
 
 	/**

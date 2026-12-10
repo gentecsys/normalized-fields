@@ -864,6 +864,23 @@ final class Store {
 	}
 
 	/**
+	 * Hold objects that are known to have nothing stored, as primeMany() would, without a query.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int[]      $ids  Object IDs.
+	 * @return void
+	 */
+	public function primeEmpty( ObjectType $type, array $ids ): void {
+		foreach ( $ids as $id ) {
+			$okey = $this->objectKey( $type, $id );
+			if ( ! isset( $this->primed[ $okey ] ) ) {
+				$this->primed[ $okey ]  = true;
+				$this->present[ $okey ] = array();
+			}
+		}
+	}
+
+	/**
 	 * Whether primeMany() holds an object.
 	 *
 	 * @param ObjectType $type Object type.
@@ -1001,30 +1018,19 @@ final class Store {
 	private array $present = array();
 
 	/**
-	 * Parent of every field, per table prefix (field ID => parent ID).
-	 *
-	 * @var array<string,array<int,int>>
-	 */
-	private array $parents = array();
-
-	/**
 	 * The top-level ancestor of a field.
 	 *
 	 * @param int $fieldId Field ID.
 	 * @return int
 	 */
 	private function topLevelOf( int $fieldId ): int {
-		$table = $this->db->table( 'nf_fields' );
-		if ( ! isset( $this->parents[ $table ][ $fieldId ] ) ) {
-			$this->parents[ $table ] = array();
-			foreach ( $this->db->select( 'SELECT field_id, parent_id FROM ' . $table ) as $row ) {
-				$this->parents[ $table ][ (int) $row['field_id'] ] = (int) $row['parent_id'];
+		$rows = FieldMap::rows( $this->db );
+		for ( $i = 0; $i < 32; $i++ ) {
+			$parent = (int) ( $rows[ $fieldId ]['parent_id'] ?? 0 );
+			if ( $parent < 1 ) {
+				break;
 			}
-			$this->parents[ $table ][ $fieldId ] ??= 0; // Unknown (removed) field: don't reload for it again.
-		}
-		$map = $this->parents[ $table ];
-		for ( $i = 0; $i < 32 && ( $map[ $fieldId ] ?? 0 ) > 0; $i++ ) {
-			$fieldId = $map[ $fieldId ];
+			$fieldId = $parent;
 		}
 		return $fieldId;
 	}

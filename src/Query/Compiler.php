@@ -263,6 +263,7 @@ final class Compiler {
 				'order'          => $names,
 				'driver'         => $driver,
 				'clause_order'   => array_map( static fn( int $i ): string => $clauses[ $i ][4], $indexed ),
+				'share'          => $share,
 				'estimated_rows' => null === $total ? null : (int) round( $total * $share ),
 				'deferred_join'  => $deferred,
 				'joins'          => $deferred ? 1 : 0,
