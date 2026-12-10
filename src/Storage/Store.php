@@ -137,11 +137,7 @@ final class Store {
 	 * @return array<int,array<int,mixed>>
 	 */
 	private function readValuesMany( FieldDef $def, ObjectType $type, array $ids ): array {
-		$marks = implode( ',', array_fill( 0, count( $ids ), '?' ) );
-		$rows  = $this->db->select(
-			'SELECT object_id, position, value FROM ' . $this->db->table( $def->table->table() ) . ' WHERE object_type = ? AND field_id = ? AND row_id = 0 AND object_id IN (' . $marks . ') ORDER BY object_id, position',
-			array_merge( array( $type->value, $def->id ), $ids )
-		);
+		$rows = $this->valueRows( $def->table->table(), $type, $def->id, $ids, 0 );
 		if ( DataTable::Str === $def->table ) {
 			$rows = $this->withSpillMany( $def, $type, $rows );
 		}
@@ -152,11 +148,7 @@ final class Store {
 		if ( $this->hasOffType( $def ) ) {
 			$missing = array_values( array_diff( $ids, array_keys( $by ) ) );
 			if ( array() !== $missing ) {
-				$marks = implode( ',', array_fill( 0, count( $missing ), '?' ) );
-				$json  = $this->db->select(
-					'SELECT object_id, value FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND field_id = ? AND row_id = 0 AND position = 0 AND object_id IN (' . $marks . ')',
-					array_merge( array( $type->value, $def->id ), $missing )
-				);
+				$json = $this->valueRows( 'nf_json', $type, $def->id, $missing, 0, 0 );
 				foreach ( $missing as $oid ) {
 					$this->savedEmpty[ self::memoKey( $type, (int) $oid, $def ) ] = false;
 				}
@@ -191,13 +183,8 @@ final class Store {
 		if ( array() === $long ) {
 			return $rows;
 		}
-		$need  = array_keys( $long );
-		$marks = implode( ',', array_fill( 0, count( $need ), '?' ) );
-		$full  = $this->db->select(
-			'SELECT object_id, position, value FROM ' . $this->db->table( 'nf_text' ) . ' WHERE object_type = ? AND field_id = ? AND row_id = 0 AND object_id IN (' . $marks . ')',
-			array_merge( array( $type->value, $def->id ), $need )
-		);
-		$by    = array();
+		$full = $this->valueRows( 'nf_text', $type, $def->id, array_keys( $long ), 0 );
+		$by   = array();
 		foreach ( $full as $f ) {
 			$by[ (int) $f['object_id'] ][ (int) $f['position'] ] = $f['value'];
 		}
@@ -303,10 +290,7 @@ final class Store {
 		}
 		$memo = self::memoKey( $type, $id, $def );
 		if ( ! isset( $this->savedEmpty[ $memo ] ) ) {
-			$this->savedEmpty[ $memo ] = array() !== $this->db->select(
-				'SELECT field_id FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = 0',
-				array( $type->value, $id, $def->id )
-			);
+			$this->savedEmpty[ $memo ] = array() !== $this->valueRows( 'nf_json', $type, $def->id, array( $id ), 0 );
 		}
 		return $this->savedEmpty[ $memo ];
 	}
@@ -319,6 +303,8 @@ final class Store {
 	public function forgetSavedEmpty(): void {
 		$this->savedEmpty = array();
 		$this->present    = array();
+		$this->primed     = array();
+		$this->raw        = array();
 		$this->offType    = null;
 		$this->emptyRows  = null;
 	}
@@ -394,11 +380,7 @@ final class Store {
 		if ( array() === $ids ) {
 			return array();
 		}
-		$marks   = implode( ',', array_fill( 0, count( $ids ), '?' ) );
-		$rowRows = $this->db->select(
-			'SELECT object_id, row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND field_id = ? AND parent_row_id = 0 AND object_id IN (' . $marks . ') ORDER BY object_id, row_order',
-			array_merge( array( $type->value, $def->id ), $ids )
-		);
+		$rowRows = $this->seriesRowIds( $type, $def->id, $ids );
 		$out     = array();
 		$owner   = array();
 		foreach ( $ids as $id ) {
@@ -443,12 +425,8 @@ final class Store {
 	 * @return array<int,array<int,mixed>> Values by row ID in position order.
 	 */
 	private function readSubValuesMany( FieldDef $sub, ObjectType $type, array $ids, array $owner ): array {
-		$marks = implode( ',', array_fill( 0, count( $ids ), '?' ) );
-		$rows  = $this->db->select(
-			'SELECT object_id, row_id, position, value FROM ' . $this->db->table( $sub->table->table() ) . ' WHERE object_type = ? AND field_id = ? AND object_id IN (' . $marks . ') ORDER BY object_id, row_id, position',
-			array_merge( array( $type->value, $sub->id ), $ids )
-		);
-		$rows  = array_values( array_filter( $rows, static fn( array $r ): bool => isset( $owner[ (int) $r['row_id'] ] ) ) );
+		$rows = $this->valueRows( $sub->table->table(), $type, $sub->id, $ids );
+		$rows = array_values( array_filter( $rows, static fn( array $r ): bool => isset( $owner[ (int) $r['row_id'] ] ) ) );
 		if ( DataTable::Str === $sub->table ) {
 			$long = false;
 			foreach ( $rows as $r ) {
@@ -459,10 +437,7 @@ final class Store {
 			}
 			if ( $long ) {
 				$full = array();
-				foreach ( $this->db->select(
-					'SELECT object_id, row_id, position, value FROM ' . $this->db->table( 'nf_text' ) . ' WHERE object_type = ? AND field_id = ? AND object_id IN (' . $marks . ')',
-					array_merge( array( $type->value, $sub->id ), $ids )
-				) as $f ) {
+				foreach ( $this->valueRows( 'nf_text', $type, $sub->id, $ids ) as $f ) {
 					$full[ (int) $f['row_id'] ][ (int) $f['position'] ] = $f['value'];
 				}
 				$seen = array();
@@ -481,10 +456,7 @@ final class Store {
 			$by[ (int) $r['row_id'] ][] = $sub->table->fromDb( $r['value'] );
 		}
 		if ( $this->hasOffType( $sub ) ) {
-			foreach ( $this->db->select(
-				'SELECT object_id, row_id, value FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND field_id = ? AND position = 0 AND object_id IN (' . $marks . ')',
-				array_merge( array( $type->value, $sub->id ), $ids )
-			) as $j ) {
+			foreach ( $this->valueRows( 'nf_json', $type, $sub->id, $ids, null, 0 ) as $j ) {
 				$rid = (int) $j['row_id'];
 				if ( isset( $owner[ $rid ] ) && ! isset( $by[ $rid ] ) ) {
 					$by[ $rid ] = array( DataTable::Json->fromDb( $j['value'] ) );
@@ -517,10 +489,7 @@ final class Store {
 	private function readRows( ObjectType $type, int $id, string $key ): array {
 		$def  = $this->rowsField( $key );
 		$subs = $this->fields->children( $def->id );
-		$rows = $this->db->select(
-			'SELECT row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND parent_row_id = 0 ORDER BY row_order',
-			array( $type->value, $id, $def->id )
-		);
+		$rows = $this->seriesRowIds( $type, $def->id, array( $id ) );
 		$out  = array();
 		foreach ( $rows as $r ) {
 			$row_id = (int) $r['row_id'];
@@ -737,6 +706,234 @@ final class Store {
 	}
 
 	/**
+	 * Most objects held by primeMany() at once.
+	 */
+	private const PRIMED_CAP = 3000;
+
+	/**
+	 * Objects whose stored values primeMany() holds, by "table prefix|type|id".
+	 *
+	 * @var array<string,true>
+	 */
+	private array $primed = array();
+
+	/**
+	 * Stored rows held by primeMany(): logical table, then "table prefix|type|id", then field ID, rows in
+	 * (row_id, position) order. For `nf_rows`, each entry is array( row_id, row_order ) in row order, parent 0 only.
+	 *
+	 * @var array<string,array<string,array<int,array<int,array<string,int|string>>>>>
+	 */
+	private array $raw = array();
+
+	/**
+	 * Load every stored value, Series row and saved-empty marker of many objects in one query (one UNION ALL over
+	 * the typed tables and `nf_rows`). Later reads of those objects through get(), getMany(), getRows() and
+	 * getRowsMany() answer from memory, with the same values as before. A write to an object drops it again.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int[]      $ids  Object IDs.
+	 * @return void
+	 */
+	public function primeMany( ObjectType $type, array $ids ): void {
+		$todo = array();
+		foreach ( array_unique( array_map( 'intval', $ids ) ) as $id ) {
+			if ( ! isset( $this->primed[ $this->objectKey( $type, $id ) ] ) ) {
+				$todo[] = $id;
+			}
+		}
+		if ( array() === $todo ) {
+			return;
+		}
+		if ( count( $this->primed ) + count( $todo ) > self::PRIMED_CAP ) {
+			$this->primed = array();
+			$this->raw    = array();
+		}
+		$in      = implode( ', ', array_fill( 0, count( $todo ), '?' ) );
+		$parts   = array();
+		$params  = array();
+		$dialect = $this->db->dialect();
+		// One text column for every branch, cast explicitly (portable; the strings match what each table returns).
+		foreach ( DataTable::cases() as $t ) {
+			if ( $t->hasValues() ) {
+				$value   = in_array( $t, array( DataTable::Text, DataTable::Json ), true ) ? 'value' : $dialect->cast( 'value', 'str' );
+				$parts[] = 'SELECT \'' . $t->table() . '\' AS t, object_id, field_id, row_id, position, ' . $value . ' AS value FROM ' . $this->db->table( $t->table() ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
+				array_push( $params, $type->value, ...$todo );
+			}
+		}
+		$parts[] = 'SELECT \'nf_rows\' AS t, object_id, field_id, row_id, parent_row_id AS position, ' . $dialect->cast( 'row_order', 'str' ) . ' AS value FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
+		array_push( $params, $type->value, ...$todo );
+		$rows = $this->db->select( implode( ' UNION ALL ', $parts ), $params );
+		$new  = array();
+		foreach ( $rows as $r ) {
+			$okey  = $this->objectKey( $type, (int) $r['object_id'] );
+			$table = (string) $r['t'];
+			if ( 'nf_rows' === $table ) {
+				if ( 0 === (int) $r['position'] ) {
+					$new[ $table ][ $okey ][ (int) $r['field_id'] ][] = array(
+						'row_id'    => (int) $r['row_id'],
+						'row_order' => (int) $r['value'],
+					);
+				}
+				continue;
+			}
+			$new[ $table ][ $okey ][ (int) $r['field_id'] ][] = array(
+				'row_id'   => (int) $r['row_id'],
+				'position' => (int) $r['position'],
+				'value'    => $r['value'],
+			);
+		}
+		foreach ( $new as $table => $by_object ) {
+			foreach ( $by_object as $okey => $by_field ) {
+				foreach ( $by_field as $field_id => $list ) {
+					if ( 'nf_rows' === $table ) {
+						usort( $list, static fn( array $a, array $b ): int => array( $a['row_order'], $a['row_id'] ) <=> array( $b['row_order'], $b['row_id'] ) );
+					} else {
+						usort( $list, static fn( array $a, array $b ): int => array( $a['row_id'], $a['position'] ) <=> array( $b['row_id'], $b['position'] ) );
+					}
+					$this->raw[ $table ][ $okey ][ $field_id ] = $list;
+				}
+			}
+		}
+		$prefix = $this->db->table( 'nf_fields' ) . '|' . $type->value . '|';
+		foreach ( $todo as $id ) {
+			$this->primed[ $this->objectKey( $type, $id ) ] = true;
+
+			$fields = array();
+			foreach ( $this->raw as $by_object ) {
+				foreach ( array_keys( $by_object[ $this->objectKey( $type, $id ) ] ?? array() ) as $field_id ) {
+					$fields[ $this->topLevelOf( (int) $field_id ) ] = true;
+				}
+			}
+			$this->present[ $prefix . $id ] = $fields;
+		}
+	}
+
+	/**
+	 * Whether primeMany() holds an object.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return bool
+	 */
+	public function isPrimed( ObjectType $type, int $id ): bool {
+		return isset( $this->primed[ $this->objectKey( $type, $id ) ] );
+	}
+
+	/**
+	 * Drop one object from the primed rows.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return void
+	 */
+	private function unprime( ObjectType $type, int $id ): void {
+		$okey = $this->objectKey( $type, $id );
+		if ( ! isset( $this->primed[ $okey ] ) ) {
+			return;
+		}
+		unset( $this->primed[ $okey ] );
+		foreach ( array_keys( $this->raw ) as $table ) {
+			unset( $this->raw[ $table ][ $okey ] );
+		}
+	}
+
+	/**
+	 * Key of an object in the primed rows.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return string
+	 */
+	private function objectKey( ObjectType $type, int $id ): string {
+		return $this->db->table( 'nf_fields' ) . '|' . $type->value . '|' . $id;
+	}
+
+	/**
+	 * Whether every object is held by primeMany().
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int[]      $ids  Object IDs.
+	 * @return bool
+	 */
+	private function allPrimed( ObjectType $type, array $ids ): bool {
+		if ( array() === $this->primed ) {
+			return false;
+		}
+		foreach ( $ids as $id ) {
+			if ( ! isset( $this->primed[ $this->objectKey( $type, (int) $id ) ] ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Stored values of one field for objects, as rows with object_id, row_id, position and value, ordered by
+	 * object, row and position. Served from primeMany() when it holds every object, else one query.
+	 *
+	 * @param string     $table    Logical value table.
+	 * @param ObjectType $type     Object type.
+	 * @param int        $field_id Field ID.
+	 * @param int[]      $ids      Object IDs.
+	 * @param int|null   $row_id   Only this row (0 for top-level values), or every row when null.
+	 * @param int|null   $position Only this position, or every position when null.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function valueRows( string $table, ObjectType $type, int $field_id, array $ids, ?int $row_id = null, ?int $position = null ): array {
+		$out = array();
+		if ( $this->allPrimed( $type, $ids ) ) {
+			foreach ( $ids as $id ) {
+				foreach ( $this->raw[ $table ][ $this->objectKey( $type, (int) $id ) ][ $field_id ] ?? array() as $r ) {
+					if ( ( null === $row_id || $r['row_id'] === $row_id ) && ( null === $position || $r['position'] === $position ) ) {
+						$out[] = array( 'object_id' => (int) $id ) + $r;
+					}
+				}
+			}
+			usort( $out, static fn( array $a, array $b ): int => array( $a['object_id'], $a['row_id'], $a['position'] ) <=> array( $b['object_id'], $b['row_id'], $b['position'] ) );
+			return $out;
+		}
+		$sql    = 'SELECT object_id, row_id, position, value FROM ' . $this->db->table( $table ) . ' WHERE object_type = ? AND field_id = ? AND object_id IN (' . implode( ',', array_fill( 0, count( $ids ), '?' ) ) . ')';
+		$params = array_merge( array( $type->value, $field_id ), array_values( $ids ) );
+		if ( null !== $row_id ) {
+			array_push( $params, $row_id );
+			$sql .= ' AND row_id = ?';
+		}
+		if ( null !== $position ) {
+			array_push( $params, $position );
+			$sql .= ' AND position = ?';
+		}
+		return $this->db->select( $sql . ' ORDER BY object_id, row_id, position', $params );
+	}
+
+	/**
+	 * Top-level Series row IDs of one field for objects, as rows with object_id and row_id, ordered by object and
+	 * `row_order`. Served from primeMany() when it holds every object, else one query.
+	 *
+	 * @param ObjectType $type     Object type.
+	 * @param int        $field_id Series field ID.
+	 * @param int[]      $ids      Object IDs.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function seriesRowIds( ObjectType $type, int $field_id, array $ids ): array {
+		if ( $this->allPrimed( $type, $ids ) ) {
+			$out = array();
+			foreach ( $ids as $id ) {
+				foreach ( $this->raw['nf_rows'][ $this->objectKey( $type, (int) $id ) ][ $field_id ] ?? array() as $r ) {
+					$out[] = array(
+						'object_id' => (int) $id,
+						'row_id'    => $r['row_id'],
+					);
+				}
+			}
+			return $out;
+		}
+		return $this->db->select(
+			'SELECT object_id, row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND field_id = ? AND parent_row_id = 0 AND object_id IN (' . implode( ',', array_fill( 0, count( $ids ), '?' ) ) . ') ORDER BY object_id, row_order',
+			array_merge( array( $type->value, $field_id ), array_values( $ids ) )
+		);
+	}
+
+	/**
 	 * Most objects kept in the topLevelWithValues() memo.
 	 */
 	private const PRESENT_CAP = 5000;
@@ -786,6 +983,7 @@ final class Store {
 	 */
 	private function changed( ObjectType $type, int $id ): void {
 		unset( $this->present[ $this->db->table( 'nf_fields' ) . '|' . $type->value . '|' . $id ] );
+		$this->unprime( $type, $id );
 		do_action( 'nf/store/changed', $type->value, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
@@ -871,18 +1069,12 @@ final class Store {
 	 * @return array<int,mixed>
 	 */
 	private function readValues( FieldDef $def, ObjectType $type, int $id, int $row_id ): array {
-		$rows = $this->db->select(
-			'SELECT value FROM ' . $this->db->table( $def->table->table() ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = ? ORDER BY position',
-			array( $type->value, $id, $def->id, $row_id )
-		);
+		$rows = $this->valueRows( $def->table->table(), $type, $def->id, array( $id ), $row_id );
 		if ( DataTable::Str === $def->table ) {
 			$rows = $this->withSpill( $def, $type, $id, $row_id, $rows );
 		}
 		if ( array() === $rows && $this->hasOffType( $def ) ) {
-			$json = $this->db->select(
-				'SELECT value FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = ? AND position = 0',
-				array( $type->value, $id, $def->id, $row_id )
-			);
+			$json = $this->valueRows( 'nf_json', $type, $def->id, array( $id ), $row_id, 0 );
 			if ( array() === $json ) {
 				$this->savedEmpty[ self::memoKey( $type, $id, $def ) ] = false;
 				return array();
@@ -994,10 +1186,7 @@ final class Store {
 		if ( ! $long ) {
 			return $rows;
 		}
-		$full = $this->db->select(
-			'SELECT position, value FROM ' . $this->db->table( 'nf_text' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = ?',
-			array( $type->value, $id, $def->id, $row_id )
-		);
+		$full = $this->valueRows( 'nf_text', $type, $def->id, array( $id ), $row_id );
 		$by   = array();
 		foreach ( $full as $f ) {
 			$by[ (int) $f['position'] ] = $f['value'];
