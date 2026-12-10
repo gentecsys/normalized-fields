@@ -336,7 +336,7 @@ final class Writer {
 				// ACF stores the row count as the Series' meta value and reports whether that value changed.
 				return count( $rows ) !== $before;
 			}
-			$before = $this->reader->metadata( $post_id, $field );
+			$before = $this->reader->metadata( $post_id, $field, false );
 			$value  = self::unslash( $value );
 			$list   = array() === $value;
 			if ( $nf['multi'] && ! is_array( $value ) ) {
@@ -396,7 +396,7 @@ final class Writer {
 			return true;
 		}
 		$this->reader->flush();
-		return $before !== $this->reader->metadata( $post_id, $field );
+		return $before !== $this->reader->metadata( $post_id, $field, false );
 	}
 
 	/**

@@ -376,6 +376,153 @@ class StoreTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * After any write to an object held in memory, reads without a query match the database: every value after every
+	 * other, for each kind of field.
+	 */
+	public function test_held_values_match_the_database_after_writes(): void {
+		$link = $this->fields->register( 'field_t11_link', 'link', DataTable::None );
+		$this->fields->register( 'field_t11_l_url', 'url', DataTable::Str, false, $link->id );
+		$this->fields->register( 'field_t11_l_tags', 'tags', DataTable::Str, true, $link->id );
+		$this->fields->register( 'field_t11_tags', 'tags', DataTable::Str, true );
+		$long   = str_repeat( 'é', 300 );
+		$off    = array( 'a' => 1 );
+		$empty  = new stdClass(); // Saved empty.
+		$clear  = new stdClass(); // Deleted.
+		$values = array(
+			'field_t11_title' => array( 'One', 'one', ' one ', $long, $long . '!', str_repeat( 'x', 191 ), '', $off, $empty, $clear, null ),
+			'field_t11_price' => array( '12.5', '12.50', 12, -3, '-0.00', '.5', '1e3', '007', '0.12345678901', $empty, $clear ),
+			'field_t11_start' => array( '2026-03-01 10:00:00', '2026-03-02 00:00:00', $empty, $clear ),
+			'field_t11_cap'   => array( 42, '42', 0, true, '7.9', $off, $empty, $clear ),
+			'field_t11_body'  => array( 'short', $long, '50% "quoted" \\ \' %s', $empty, $clear ),
+			'field_t11_meta'  => array( array( 'a' => 'é' ), array( 'a' => array( 1 ) ), 'text', $empty, $clear, null ),
+			'field_t11_rel'   => array( array( 3, 1, 2 ), array( 1 ), 5, array( 1, 2 ), array(), $empty, $clear ),
+			'field_t11_tags'  => array( array( 'a', $long ), array( $long, 'a', 'b' ), array( 'b' ), array(), $empty, $clear ),
+			'field_t11_link'  => array(
+				array(
+					'url'  => 'https://example.com/',
+					'tags' => array( 'a', 'b' ),
+				),
+				array( 'url' => $long ),
+				$empty,
+				$clear,
+			),
+		);
+		$this->store->setRows( ObjectType::Post, 101, 'field_t11_sessions', array( array( 'name' => 'Keynote' ) ) );
+		$write = function ( string $key, $value ) use ( $empty, $clear ): void {
+			match ( $value ) {
+				$empty  => $this->store->setEmpty( ObjectType::Post, 101, $key ),
+				$clear  => $this->store->delete( ObjectType::Post, 101, $key ),
+				default => $this->store->set( ObjectType::Post, 101, $key, $value ),
+			};
+		};
+		foreach ( $values as $key => $list ) {
+			foreach ( $list as $from => $first ) {
+				foreach ( $list as $to => $second ) {
+					$this->store->primeMany( ObjectType::Post, array( 101 ) );
+					$write( $key, $first );
+					$this->store->primeMany( ObjectType::Post, array( 101 ) );
+					$write( $key, $second );
+					$fresh = new Store( nf_db(), $this->fields );
+					$label = "{$key}: {$from} then {$to}";
+					$this->assertSame( $fresh->get( ObjectType::Post, 101, $key ), $this->store->get( ObjectType::Post, 101, $key ), $label );
+					$this->assertSame( $fresh->isSavedEmpty( ObjectType::Post, 101, $key ), $this->store->isSavedEmpty( ObjectType::Post, 101, $key ), $label );
+					$this->assertEquals( $fresh->topLevelWithValues( ObjectType::Post, 101 ), $this->store->topLevelWithValues( ObjectType::Post, 101 ), $label );
+					$this->assertSame( array( 'Keynote' ), array_column( $this->store->getRows( ObjectType::Post, 101, 'field_t11_sessions' ), 'name' ), $label );
+				}
+			}
+		}
+
+		// The same value again costs nothing, and a changed one a single statement.
+		$this->store->set( ObjectType::Post, 101, 'field_t11_title', 'One' );
+		$this->store->set( ObjectType::Post, 101, 'field_t11_price', '12.5' );
+		$this->store->primeMany( ObjectType::Post, array( 101 ) );
+		$sql = array();
+		$log = static function ( $query ) use ( &$sql ) {
+			if ( str_contains( $query, '_nf_' ) || 1 === preg_match( '/^(START|COMMIT)/', $query ) ) {
+				$sql[] = $query;
+			}
+			return $query;
+		};
+		add_filter( 'query', $log );
+		$this->store->set( ObjectType::Post, 101, 'field_t11_title', 'One' );
+		$this->store->set( ObjectType::Post, 101, 'field_t11_price', 12.5 );
+		$this->assertSame( array(), $sql );
+		$this->store->set( ObjectType::Post, 101, 'field_t11_title', 'Two' );
+		$this->assertSame( 'Two', $this->store->get( ObjectType::Post, 101, 'field_t11_title' ) );
+		remove_filter( 'query', $log );
+		$this->assertCount( 1, $sql, implode( "\n", $sql ) );
+	}
+
+	/**
+	 * The same for a Series: every list of rows after every other, and an unchanged one is not written again.
+	 */
+	public function test_held_rows_match_the_database_after_writes(): void {
+		$long  = str_repeat( 'é', 300 );
+		$lists = array(
+			array(),
+			array( array( 'name' => 'One' ) ),
+			array( array( 'name' => 'one' ) ),
+			array(
+				array(
+					'name'     => 'One',
+					'length'   => 30,
+					'speakers' => array( 3, 1 ),
+				),
+				array(
+					'name'     => $long,
+					'speakers' => array(),
+				),
+				array( 'length' => '45' ),
+			),
+			array(
+				array( 'name' => $long ),
+				array(
+					'name'     => array( 'off' => 'type' ),
+					'speakers' => array( 3, 1, 2 ),
+				),
+				array(),
+			),
+		);
+		$read  = static fn( Store $store ): array => array( $store->getRows( ObjectType::Post, 101, 'field_t11_sessions' ), $store->hasEmptyRows( ObjectType::Post, 101, 'field_t11_sessions' ), $store->topLevelWithValues( ObjectType::Post, 101 ) );
+		$this->store->set( ObjectType::Post, 101, 'field_t11_cap', 7 );
+		foreach ( $lists as $from => $first ) {
+			foreach ( $lists as $to => $second ) {
+				$this->store->primeMany( ObjectType::Post, array( 101 ) );
+				$this->store->setRows( ObjectType::Post, 101, 'field_t11_sessions', $first );
+				$this->store->primeMany( ObjectType::Post, array( 101 ) );
+				$this->store->setRows( ObjectType::Post, 101, 'field_t11_sessions', $second );
+				$this->assertEquals( $read( new Store( nf_db(), $this->fields ) ), $read( $this->store ), "{$from} then {$to}" );
+				$this->assertSame( 7, $this->store->get( ObjectType::Post, 101, 'field_t11_cap' ) );
+			}
+		}
+		$ids = static fn(): array => array_column( nf_db()->select( 'SELECT row_id FROM ' . nf_db()->table( 'nf_rows' ) . ' WHERE object_type = 1 AND object_id = ? ORDER BY row_id', array( 101 ) ), 'row_id' );
+		foreach ( $lists as $n => $list ) {
+			$this->store->setRows( ObjectType::Post, 101, 'field_t11_sessions', $list );
+			$this->store->primeMany( ObjectType::Post, array( 101 ) );
+			$had = $ids();
+			$this->store->setRows( ObjectType::Post, 101, 'field_t11_sessions', $list );
+			$this->assertSame( $had, $ids(), "list {$n} again" );
+		}
+	}
+
+	/**
+	 * A write that fails leaves the object as it was, in memory too.
+	 */
+	public function test_held_values_after_a_failed_write(): void {
+		$this->store->set( ObjectType::Post, 101, 'field_t11_rel', array( 1, 2 ) );
+		$this->store->primeMany( ObjectType::Post, array( 101 ) );
+		try {
+			$this->store->set( ObjectType::Post, 101, 'field_t11_rel', array( 5, 'nope' ) );
+			$this->fail( 'A value that is no number was accepted.' );
+		} catch ( InvalidArgumentException $e ) {
+			$this->assertSame( array( 1, 2 ), $this->store->get( ObjectType::Post, 101, 'field_t11_rel' ) );
+		}
+		$this->store->set( ObjectType::Post, 101, 'field_t11_cap', 9 );
+		$this->assertSame( array( 1, 2 ), $this->store->get( ObjectType::Post, 101, 'field_t11_rel' ) );
+		$this->assertSame( 9, $this->store->get( ObjectType::Post, 101, 'field_t11_cap' ) );
+	}
+
+	/**
 	 * A flush by another FieldMap instance (fields deleted and registered again) drops this instance's cache too.
 	 */
 	public function test_field_map_sees_other_instances_flush(): void {

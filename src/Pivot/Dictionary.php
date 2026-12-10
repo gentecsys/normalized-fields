@@ -164,6 +164,24 @@ final class Dictionary {
 	}
 
 	/**
+	 * Bit positions of several values: value => bit, for those found exactly as given. Never writes.
+	 *
+	 * @param int      $fieldId Field id.
+	 * @param string[] $values  Values.
+	 * @return array<string,int>
+	 */
+	public function findBits( int $fieldId, array $values ): array {
+		if ( array() === $values ) {
+			return array();
+		}
+		$rows = $this->db->select(
+			'SELECT value, bit FROM ' . $this->db->table( 'nf_dict' ) . ' WHERE field_id = ? AND bit IS NOT NULL AND value IN (' . implode( ', ', array_fill( 0, count( $values ), '?' ) ) . ')',
+			array( $fieldId, ...array_values( $values ) )
+		);
+		return array_map( 'intval', array_column( $rows, 'bit', 'value' ) );
+	}
+
+	/**
 	 * Bit position of a value, or null when it has none. Never writes.
 	 *
 	 * @param int    $fieldId Field id.

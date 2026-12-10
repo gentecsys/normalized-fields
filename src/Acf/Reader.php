@@ -570,9 +570,10 @@ final class Reader {
 	 *
 	 * @param mixed               $post_id ACF post ID.
 	 * @param array<string,mixed> $field   Field.
+	 * @param bool                $shown   Whether the value will be shown, so what it points to (posts, images) is loaded too.
 	 * @return mixed
 	 */
-	public function metadata( mixed $post_id, array $field ): mixed {
+	public function metadata( mixed $post_id, array $field, bool $shown = true ): mixed {
 		$name = (string) ( $field['name'] ?? '' );
 		if ( '' === $name ) {
 			return null;
@@ -590,7 +591,7 @@ final class Reader {
 		}
 		$owned = $this->owned( $decoded, (string) ( $field['key'] ?? '' ), $name );
 		if ( null !== $owned ) {
-			return $this->read( $owned, (string) ( $field['type'] ?? '' ) );
+			return $this->read( $owned, (string) ( $field['type'] ?? '' ), $shown );
 		}
 		return $this->core( $decoded, $name, false );
 	}
@@ -682,15 +683,16 @@ final class Reader {
 	 *
 	 * @param array{key:string,table:DataTable,multi:bool,type:ObjectType,id:int,child?:bool} $owned    Field and object.
 	 * @param string                                                                          $acf_type ACF field type, '' when unknown.
+	 * @param bool                                                                            $shown    Whether the value will be shown, so what it points to is loaded too.
 	 * @return mixed
 	 */
-	private function read( array $owned, string $acf_type ): mixed {
+	private function read( array $owned, string $acf_type, bool $shown = true ): mixed {
 		if ( DataTable::None === $owned['table'] ) {
 			// A link or Google Map saved empty reads as ACF's ''.
 			return $this->readComposite( $owned ) ?? ( $this->store->isSavedEmpty( $owned['type'], $owned['id'], $owned['key'] ) ? '' : null );
 		}
 		if ( ObjectType::Post === $owned['type'] && empty( $owned['child'] ) ) {
-			$stored = $this->loader->get( $owned['id'], $owned['key'], '' !== $acf_type ? $acf_type : null );
+			$stored = $this->loader->get( $owned['id'], $owned['key'], $shown && '' !== $acf_type ? $acf_type : null );
 		} else {
 			$memo = $owned['type']->value . '|' . $owned['id'] . '|' . $owned['key'];
 			if ( ! array_key_exists( $memo, $this->stored ) ) {
