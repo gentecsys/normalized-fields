@@ -263,6 +263,7 @@ final class RowPivot {
 			$this->db->dialect()->upsert( $this->db->table( 'nf_pivot_slots' ), array( 'pivot_id', 'repeater_id', 'slot' ), array( 'field_id', 'rollup' ) ),
 			array( $pivotId, $repeaterId, $slot, $fieldId, $mode )
 		);
+		Pivot::definitionsChanged();
 	}
 
 	/**

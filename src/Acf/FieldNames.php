@@ -39,13 +39,6 @@ final class FieldNames {
 	private array $sameName = array();
 
 	/**
-	 * Top-level field rows by name, per table prefix.
-	 *
-	 * @var array<string,array<string,array<int,array<string,mixed>>>>
-	 */
-	private array $topRows = array();
-
-	/**
 	 * Field map generation the top-level rows were loaded at.
 	 *
 	 * @var int
@@ -90,7 +83,6 @@ final class FieldNames {
 	public function forget(): void {
 		$this->names    = array();
 		$this->sameName = array();
-		$this->topRows  = array();
 		$this->all      = array();
 	}
 
@@ -114,14 +106,7 @@ final class FieldNames {
 			return $this->names[ $memo ];
 		}
 		if ( ! isset( $this->sameName[ $memo ] ) ) {
-			if ( ! isset( $this->topRows[ $table ] ) ) {
-				// Every top-level field in one query, grouped by name (a site has a few hundred at most).
-				$this->topRows[ $table ] = array();
-				foreach ( $this->db->select( 'SELECT field_id, field_key, field_name, data_table, multi FROM ' . $table . ' WHERE parent_id = 0 ORDER BY field_id' ) as $r ) {
-					$this->topRows[ $table ][ (string) $r['field_name'] ][] = $r;
-				}
-			}
-			$rows                    = $this->topRows[ $table ][ $name ] ?? array();
+			$rows                    = FieldMap::topRows( $this->db )[ $name ] ?? array();
 			$hits                    = ( $this->scope ?? new FieldScope() )->candidates( $rows, $type, $subtype );
 			$this->sameName[ $memo ] = array( $hits, null === $this->holds ? array() : FieldScope::others( $rows, $hits ) );
 		}
@@ -288,7 +273,10 @@ final class FieldNames {
 			return $this->all[ $table ];
 		}
 		$out = array();
-		foreach ( $this->db->select( 'SELECT field_id, field_key, field_name, data_table, multi FROM ' . $table . ' WHERE parent_id = 0 ORDER BY field_id' ) as $row ) {
+		foreach ( FieldMap::rows( $this->db ) as $row ) {
+			if ( 0 !== (int) $row['parent_id'] ) {
+				continue;
+			}
 			$out[] = array(
 				'field_id' => (int) $row['field_id'],
 				'key'      => (string) $row['field_key'],

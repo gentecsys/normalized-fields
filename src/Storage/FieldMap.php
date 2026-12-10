@@ -26,11 +26,15 @@ final class FieldMap {
 	private array $byKey = array();
 
 	/**
-	 * Constructor.
+	 * Constructor. A new map reads the table afresh, so it also drops the shared copy.
 	 *
 	 * @param BackendInterface $db Backend.
 	 */
-	public function __construct( private BackendInterface $db ) {}
+	public function __construct( private BackendInterface $db ) {
+		if ( null !== self::$shared ) {
+			unset( self::$shared[ $db ] );
+		}
+	}
 
 	/**
 	 * Bumped whenever any field map registers a field or is flushed, so name caches elsewhere can tell they are stale.
@@ -46,6 +50,89 @@ final class FieldMap {
 	 */
 	public static function generation(): int {
 		return self::$generation;
+	}
+
+	/**
+	 * Rows of `nf_fields` read this request, per backend and physical table: the generation they belong to, the rows by
+	 * field ID, and the top-level rows by name.
+	 *
+	 * @var \WeakMap<BackendInterface,array<string,array{0:int,1:array<int,array<string,mixed>>,2:array<string,array<int,array<string,mixed>>>}>>|null
+	 */
+	private static ?\WeakMap $shared = null;
+
+	/**
+	 * Every row of `nf_fields` on the current site, by field ID in registration order: one query per request, shared by
+	 * everything that looks fields up.
+	 *
+	 * @param BackendInterface $db Backend.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function rows( BackendInterface $db ): array {
+		return self::shared( $db )[1];
+	}
+
+	/**
+	 * Top-level rows of `nf_fields` by field name, each list in registration order.
+	 *
+	 * @param BackendInterface $db Backend.
+	 * @return array<string,array<int,array<string,mixed>>>
+	 */
+	public static function topRows( BackendInterface $db ): array {
+		return self::shared( $db )[2];
+	}
+
+	/**
+	 * The shared copy for the current site and generation.
+	 *
+	 * @param BackendInterface $db Backend.
+	 * @return array{0:int,1:array<int,array<string,mixed>>,2:array<string,array<int,array<string,mixed>>>}
+	 */
+	private static function shared( BackendInterface $db ): array {
+		self::$shared ??= new \WeakMap();
+		$table          = $db->table( 'nf_fields' );
+		$held           = self::$shared[ $db ] ?? array();
+		if ( ! isset( $held[ $table ] ) || self::$generation !== $held[ $table ][0] ) {
+			$rows = array();
+			$top  = array();
+			foreach ( $db->select( 'SELECT * FROM ' . $table . ' ORDER BY field_id' ) as $row ) {
+				$rows[ (int) $row['field_id'] ] = $row;
+				if ( 0 === (int) $row['parent_id'] ) {
+					$top[ (string) $row['field_name'] ][] = $row;
+				}
+			}
+			$held[ $table ]      = array( self::$generation, $rows, $top );
+			self::$shared[ $db ] = $held;
+		}
+		return $held[ $table ];
+	}
+
+	/**
+	 * Add a row just written or found to the shared copy, and carry the copy over to the current generation.
+	 *
+	 * @param FieldDef $def  Field.
+	 * @param int      $from Generation the copy has to be at to still be complete.
+	 * @return void
+	 */
+	private function share( FieldDef $def, int $from ): void {
+		$table = $this->db->table( 'nf_fields' );
+		$held  = null === self::$shared ? array() : ( self::$shared[ $this->db ] ?? array() );
+		if ( ! isset( $held[ $table ] ) || $from !== $held[ $table ][0] || isset( $held[ $table ][1][ $def->id ] ) ) {
+			return; // A copy at another generation is read again when next asked for.
+		}
+		$row                           = array(
+			'field_id'   => $def->id,
+			'field_key'  => $def->key,
+			'field_name' => $def->name,
+			'parent_id'  => $def->parentId,
+			'data_table' => $def->table->value,
+			'multi'      => $def->multi ? 1 : 0,
+		);
+		$held[ $table ][0]             = self::$generation;
+		$held[ $table ][1][ $def->id ] = $row;
+		if ( 0 === $def->parentId ) {
+			$held[ $table ][2][ $def->name ][] = $row;
+		}
+		self::$shared[ $this->db ] = $held;
 	}
 
 	/**
@@ -76,9 +163,8 @@ final class FieldMap {
 			return;
 		}
 		$this->loaded[ $table ] = true;
-		$rows                   = $this->db->select( 'SELECT field_id, field_key, field_name, parent_id, data_table, multi FROM ' . $table . ' ORDER BY field_id' );
 		$kids                   = array();
-		foreach ( $rows as $row ) {
+		foreach ( self::rows( $this->db ) as $row ) {
 			$def                                     = $this->hydrate( $row );
 			$this->byKey[ $table . '|' . $def->key ] = $def;
 			$kids[ $def->parentId ][]                = $def;
@@ -105,6 +191,7 @@ final class FieldMap {
 		if ( isset( $this->loaded[ $table ] ) ) {
 			$this->children[ $table . '|' . $def->parentId ][] = $def;
 		}
+		$this->share( $def, self::$generation );
 		return $def;
 	}
 
@@ -148,6 +235,7 @@ final class FieldMap {
 		}
 		++self::$generation;
 		$this->seen = self::$generation;
+		$this->share( $def, self::$generation - 1 );
 		return $def;
 	}
 

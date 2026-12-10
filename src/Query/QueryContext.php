@@ -61,30 +61,13 @@ final class QueryContext {
 	private array $acfTypes = array();
 
 	/**
-	 * Top-level nf_fields rows by name, with the blog and FieldMap generation they were read under.
-	 *
-	 * @var array{0:int,1:int,2:array<string,array<int,array<string,mixed>>>}|null
-	 */
-	private ?array $byName = null;
-
-	/**
 	 * Top-level nf_fields rows of a name, read once per request until field definitions change or the blog switches.
 	 *
 	 * @param string $name Field name.
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function topRows( string $name ): array {
-		$at = array( get_current_blog_id(), FieldMap::generation() );
-		if ( null === $this->byName || $this->byName[0] !== $at[0] || $this->byName[1] !== $at[1] ) {
-			$this->byName = array( $at[0], $at[1], array() );
-		}
-		if ( ! isset( $this->byName[2][ $name ] ) ) {
-			$this->byName[2][ $name ] = $this->db->select(
-				'SELECT field_id, field_key, field_name, data_table, multi FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_name = ? AND parent_id = 0 ORDER BY field_id',
-				array( $name )
-			);
-		}
-		return $this->byName[2][ $name ];
+		return FieldMap::topRows( $this->db )[ $name ] ?? array();
 	}
 
 	/**
@@ -217,7 +200,7 @@ final class QueryContext {
 	 * @return int|null
 	 */
 	public function version( QuerySpec $spec ): ?int {
-		$pivotId = $this->pivot->findSetId( $spec->type, $spec->subtype );
+		$pivotId = $this->setId( $spec );
 		return null === $pivotId ? null : $this->pivot->writeVersion( $pivotId );
 	}
 
@@ -273,7 +256,7 @@ final class QueryContext {
 	 * @return int|null Null when only the live statement can answer.
 	 */
 	public function warmCount( QuerySpec $spec ): ?int {
-		if ( null === $this->pivot->findSetId( $spec->type, $spec->subtype ) ) {
+		if ( null === $this->setId( $spec ) ) {
 			return null;
 		}
 		return $this->lookup( $spec )[0];
@@ -286,7 +269,7 @@ final class QueryContext {
 	 * @return bool
 	 */
 	public function facetsFromRollup( QuerySpec $spec ): bool {
-		$pivotId = $this->pivot->findSetId( $spec->type, $spec->subtype );
+		$pivotId = $this->setId( $spec );
 		return null === $pivotId || ( $this->unfiltered( $spec ) && $this->pivot->countsReady( $pivotId ) );
 	}
 
@@ -349,7 +332,7 @@ final class QueryContext {
 		if ( null === $c ) {
 			return array( 0, null );
 		}
-		$pivotId = $this->pivot->findSetId( $spec->type, $spec->subtype );
+		$pivotId = $this->setId( $spec );
 		if ( null === $pivotId ) {
 			return array( 0, null );
 		}
@@ -477,8 +460,14 @@ final class QueryContext {
 				'db'   => array(),
 			);
 		}
+		$plan = $c->plan;
+		if ( isset( $plan['share'] ) ) {
+			// Counted for explain() alone: a query must not count its whole set to describe itself.
+			$count                  = $this->db->select( 'SELECT COUNT(*) AS c FROM ' . $this->db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( (int) $this->setId( $spec ) ) );
+			$plan['estimated_rows'] = (int) round( (int) ( $count[0]['c'] ?? 0 ) * (float) $plan['share'] );
+		}
 		return array(
-			'plan' => $c->plan,
+			'plan' => $plan,
 			'sql'  => $c->toSql(),
 			'db'   => $this->db->select( 'EXPLAIN ' . $c->sql, $c->params ),
 		);
@@ -723,6 +712,41 @@ final class QueryContext {
 	}
 
 	/**
+	 * Pivot sets with their slots, and the blog and generation they were read at.
+	 *
+	 * @var array{0:int,1:int,2:array<int,array{type:int,subtype:string,slots:array<int,array{series:int,slot:string,field:int,rollup:string}>}>}|null
+	 */
+	private ?array $sets = null;
+
+	/**
+	 * Every pivot set with its slots, read once per request until one is written or the blog switches.
+	 *
+	 * @return array<int,array{type:int,subtype:string,slots:array<int,array{series:int,slot:string,field:int,rollup:string}>}>
+	 */
+	private function sets(): array {
+		$blog = get_current_blog_id();
+		if ( null === $this->sets || $blog !== $this->sets[0] || Pivot::generation() !== $this->sets[1] ) {
+			$this->sets = array( $blog, Pivot::generation(), $this->pivot->definitions() );
+		}
+		return $this->sets[2];
+	}
+
+	/**
+	 * The pivot set a spec reads, or null when its type has none.
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @return int|null
+	 */
+	private function setId( QuerySpec $spec ): ?int {
+		foreach ( $this->sets() as $id => $set ) {
+			if ( $set['type'] === $spec->type->value && $set['subtype'] === $spec->subtype ) {
+				return $id;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Resolve everything the compiler needs for a type.
 	 *
 	 * @param QuerySpec $spec Query.
@@ -730,19 +754,15 @@ final class QueryContext {
 	 * @throws UnsupportedQueryException When a field name used by the query is ambiguous.
 	 */
 	private function resolve( QuerySpec $spec ): ?array {
-		$pivotId = $this->pivot->findSetId( $spec->type, $spec->subtype );
+		$pivotId = $this->setId( $spec );
 		if ( null === $pivotId ) {
 			return null;
 		}
 
 		$fields = array();
 		$stats  = array();
-		$by     = array();
-		$rows   = $this->db->select( 'SELECT field_id, field_key, field_name, parent_id, data_table, multi, row_count, distinct_count FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE parent_id = 0 ORDER BY field_id' );
-		foreach ( $rows as $r ) {
-			$by[ (string) $r['field_name'] ][] = $r;
-		}
-		$used = array();
+		$by     = FieldMap::topRows( $this->db );
+		$used   = array();
 		foreach ( $spec->conditions as $c ) {
 			$used[ $c->field ] = true;
 		}
@@ -768,40 +788,49 @@ final class QueryContext {
 			$name            = (string) $name;
 			$fields[ $name ] = new FieldDef( (int) $r['field_id'], (string) $r['field_key'], $name, 0, DataTable::from( (string) $r['data_table'] ), 1 === (int) $r['multi'] );
 			$stats[ $name ]  = array(
-				'rows'     => (int) $r['row_count'],
-				'distinct' => (int) $r['distinct_count'],
+				'rows'     => (int) ( $r['row_count'] ?? 0 ),
+				'distinct' => (int) ( $r['distinct_count'] ?? 0 ),
 			);
 		}
-		$count      = $this->db->select( 'SELECT COUNT(*) AS c FROM ' . $this->db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
-		$stats['*'] = array(
-			'rows'     => (int) ( $count[0]['c'] ?? 0 ),
-			'distinct' => 0,
-		);
-
+		$slots    = array();
 		$rowSlots = array();
-		$series   = $this->db->select(
-			'SELECT s.slot, s.repeater_id, f.field_id, f.field_name, f.data_table, p.field_name AS series_name FROM ' . $this->db->table( 'nf_pivot_slots' ) . ' s JOIN ' . $this->db->table( 'nf_fields' ) .
-			' f ON f.field_id = s.field_id JOIN ' . $this->db->table( 'nf_fields' ) . ' p ON p.field_id = s.repeater_id WHERE s.pivot_id = ? AND s.repeater_id > 0 ORDER BY s.repeater_id, s.slot',
-			array( $pivotId )
-		);
-		foreach ( $series as $r ) {
-			$sn = (string) $r['series_name'];
-			if ( ! isset( $rowSlots[ $sn ] ) ) {
-				$rowSlots[ $sn ] = array(
-					'id'    => (int) $r['repeater_id'],
-					'slots' => array(),
-				);
+		$defs     = FieldMap::rows( $this->db );
+		foreach ( $this->sets()[ $pivotId ]['slots'] as $slot ) {
+			$f = $defs[ $slot['field'] ] ?? null;
+			if ( null === $f ) {
+				continue; // The field is gone.
 			}
-			$rowSlots[ $sn ]['slots'][ (string) $r['slot'] ] = array(
-				'name'  => (string) $r['field_name'],
-				'table' => DataTable::from( (string) $r['data_table'] ),
-				'id'    => (int) $r['field_id'],
+			if ( 0 === $slot['series'] ) {
+				$slots[ $slot['slot'] ] = array(
+					'id'     => $slot['field'],
+					'key'    => (string) $f['field_key'],
+					'name'   => (string) $f['field_name'],
+					'table'  => DataTable::from( (string) $f['data_table'] ),
+					'rollup' => $slot['rollup'],
+					'parent' => (string) ( $defs[ (int) $f['parent_id'] ]['field_key'] ?? '' ),
+				);
+				continue;
+			}
+			$series = $defs[ $slot['series'] ] ?? null;
+			if ( null === $series ) {
+				continue;
+			}
+			$sn                = (string) $series['field_name'];
+			$rowSlots[ $sn ] ??= array(
+				'id'    => $slot['series'],
+				'slots' => array(),
+			);
+
+			$rowSlots[ $sn ]['slots'][ $slot['slot'] ] = array(
+				'name'  => (string) $f['field_name'],
+				'table' => DataTable::from( (string) $f['data_table'] ),
+				'id'    => $slot['field'],
 			);
 		}
 
 		return array(
 			'pivot'    => $pivotId,
-			'slots'    => array_diff_key( $this->pivot->slots( $pivotId ), array_flip( $this->pivot->pendingSlots( $pivotId ) ) ),
+			'slots'    => array_diff_key( $slots, array_flip( $this->pivot->pendingSlots( $pivotId ) ) ),
 			'fields'   => $fields,
 			'rowSlots' => $rowSlots,
 			'stats'    => $stats,
