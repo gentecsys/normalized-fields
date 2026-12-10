@@ -45,4 +45,8 @@ require_once NF_PATH . 'vendor/autoload.php';
 
 register_deactivation_hook( __FILE__, array( 'NF\Install\Activator', 'deactivate' ) );
 
+// D-07: NF loads first and serves the ACF API to plugins included after it when ACF is not active.
+NF\Core\EarlyShim::register();
+NF\Core\EarlyShim::load();
+
 NF\Plugin::boot();
