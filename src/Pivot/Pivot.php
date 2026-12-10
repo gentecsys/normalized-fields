@@ -251,8 +251,36 @@ final class Pivot {
 	 * @return ObjectType
 	 */
 	public function setType( int $pivotId ): ObjectType {
-		$set = $this->db->select( 'SELECT object_type FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
-		return $set ? ( ObjectType::tryFrom( (int) $set[0]['object_type'] ) ?? ObjectType::Post ) : ObjectType::Post;
+		$set = $this->set( $pivotId );
+		return null === $set ? ObjectType::Post : ( ObjectType::tryFrom( $set['type'] ) ?? ObjectType::Post );
+	}
+
+	/**
+	 * Sets already read, by table and ID.
+	 *
+	 * @var array<string,array{type:int,subtype:string}>
+	 */
+	private array $sets = array();
+
+	/**
+	 * Object type and subtype of a set, which never change, or null when there is no such set.
+	 *
+	 * @param int $pivotId Pivot set id.
+	 * @return array{type:int,subtype:string}|null
+	 */
+	private function set( int $pivotId ): ?array {
+		$memo = $this->db->table( 'nf_pivot_sets' ) . '|' . self::$generation . '|' . $pivotId;
+		if ( ! isset( $this->sets[ $memo ] ) ) {
+			$rows = $this->db->select( 'SELECT object_type, subtype FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
+			if ( array() === $rows ) {
+				return null;
+			}
+			$this->sets[ $memo ] = array(
+				'type'    => (int) $rows[0]['object_type'],
+				'subtype' => (string) $rows[0]['subtype'],
+			);
+		}
+		return $this->sets[ $memo ];
 	}
 
 	/**
@@ -448,6 +476,7 @@ final class Pivot {
 		}
 		$this->db->transaction(
 			function () use ( $pivotId, $objectId, $core, $type ): void {
+				$this->store->refresh( $type, $objectId );
 				$d      = $this->db->dialect();
 				$t      = $this->db->table( 'nf_pivot' );
 				$slots  = $this->slots( $pivotId );
@@ -520,11 +549,11 @@ final class Pivot {
 	 * @return bool True when a row was written, false when it was removed.
 	 */
 	public function syncObject( int $pivotId, int $objectId ): bool {
-		$set = $this->db->select( 'SELECT object_type, subtype FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
+		$set = $this->set( $pivotId );
 		$obj = array();
-		if ( $set && $objectId > 0 ) {
-			$type = ObjectType::tryFrom( (int) $set[0]['object_type'] );
-			$obj  = null === $type ? array() : $this->coreObjects( $type, (string) $set[0]['subtype'], $objectId - 1, 1 );
+		if ( null !== $set && $objectId > 0 ) {
+			$type = ObjectType::tryFrom( $set['type'] );
+			$obj  = null === $type ? array() : $this->coreObjects( $type, $set['subtype'], $objectId - 1, 1 );
 		}
 		if ( ! isset( $obj[ $objectId ] ) ) {
 			$this->remove( $pivotId, $objectId );
@@ -542,9 +571,10 @@ final class Pivot {
 	 * @return string
 	 */
 	private function mask( int $fieldId, array $values ): string {
-		$mask = 0;
+		$mask  = 0;
+		$known = count( $values ) > 1 ? $this->dictionary->findBits( $fieldId, array_filter( array_map( 'strval', $values ), array( Dictionary::class, 'fits' ) ) ) : array();
 		foreach ( $values as $value ) {
-			$bit = $this->dictionary->bit( $fieldId, (string) $value );
+			$bit = $known[ (string) $value ] ?? $this->dictionary->bit( $fieldId, (string) $value );
 			if ( null !== $bit ) {
 				$mask |= 1 << $bit;
 			}

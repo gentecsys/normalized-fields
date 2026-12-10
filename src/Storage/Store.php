@@ -217,16 +217,17 @@ final class Store {
 	 */
 	public function set( ObjectType $type, int $id, string $key, mixed $value ): void {
 		$def = $this->valueField( $key );
-		$this->db->transaction(
+		$this->write(
+			$type,
+			$id,
 			function () use ( $def, $type, $id, $value ): void {
 				if ( DataTable::None === $def->table ) {
 					$this->writeComposite( $def, $type, $id, $value );
 					return;
 				}
-				$this->writeValues( $def, $type, $id, 0, $value );
+				$this->writeValues( $def, $type, $id, $value );
 			}
 		);
-		$this->changed( $type, $id );
 	}
 
 	/**
@@ -247,22 +248,19 @@ final class Store {
 			$this->set( $type, $id, $key, null );
 			return;
 		}
-		$this->db->transaction(
+		$this->write(
+			$type,
+			$id,
 			function () use ( $def, $type, $id, $asArray ): void {
 				$this->markOffType( $def, $asArray && ! $def->multi );
+				$marker = array( DataTable::Json->toDb( $asArray ? array() : null ) );
 				if ( DataTable::None === $def->table ) {
-					$this->writeComposite( $def, $type, $id, null );
+					$this->writeComposite( $def, $type, $id, null, $marker );
 				} else {
-					$this->deleteValues( $def, $type, $id, 0 );
+					$this->replaceValues( $def, $type, $id, array(), $marker );
 				}
-				$this->db->execute(
-					'INSERT INTO ' . $this->db->table( 'nf_json' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)',
-					array( $type->value, $id, $def->id, DataTable::Json->toDb( $asArray ? array() : null ) )
-				);
-				unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
 			}
 		);
-		$this->changed( $type, $id );
 	}
 
 	/**
@@ -363,18 +361,22 @@ final class Store {
 		if ( null === $def ) {
 			return;
 		}
-		$this->db->transaction(
+		if ( DataTable::Rows === $def->table ) {
+			$this->db->transaction( fn() => $this->deleteRows( $def, $type, $id ) );
+			$this->changed( $type, $id );
+			return;
+		}
+		$this->write(
+			$type,
+			$id,
 			function () use ( $def, $type, $id ): void {
-				if ( DataTable::Rows === $def->table ) {
-					$this->deleteRows( $def, $type, $id );
-				} elseif ( DataTable::None === $def->table ) {
+				if ( DataTable::None === $def->table ) {
 					$this->writeComposite( $def, $type, $id, null );
 				} else {
-					$this->deleteValues( $def, $type, $id, 0 );
+					$this->replaceValues( $def, $type, $id, array(), array() );
 				}
 			}
 		);
-		$this->changed( $type, $id );
 	}
 
 	/**
@@ -656,36 +658,65 @@ final class Store {
 			}
 			$byName[ $sub->name ] = $sub;
 		}
-		$this->db->transaction(
-			function () use ( $def, $type, $id, $rows, $byName ): void {
-				$this->deleteRows( $def, $type, $id );
-				if ( array() === $rows ) {
-					// Saved with no rows: a marker, so reads tell it from a Series never saved.
-					$this->markEmptyRows( $def );
-					$this->db->execute(
-						'INSERT INTO ' . $this->db->table( 'nf_json' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)',
-						array( $type->value, $id, $def->id, DataTable::Json->toDb( null ) )
-					);
-					$this->savedEmpty[ self::memoKey( $type, $id, $def ) ] = true;
-					return;
+		$values = array();
+		foreach ( array_values( $rows ) as $order => $row ) {
+			$values[ $order ] = array();
+			foreach ( $row as $name => $value ) {
+				if ( ! isset( $byName[ $name ] ) ) {
+					throw new \InvalidArgumentException( 'Unknown Series sub-field: ' . sanitize_key( (string) $name ) );
 				}
-				$order = 0;
-				foreach ( array_values( $rows ) as $row ) {
-					$this->db->execute(
-						'INSERT INTO ' . $this->db->table( 'nf_rows' ) . ' (object_type, object_id, field_id, parent_row_id, row_order) VALUES (?, ?, ?, 0, ?)',
-						array( $type->value, $id, $def->id, $order++ )
-					);
-					$row_id = $this->db->insertId();
-					foreach ( $row as $name => $value ) {
-						if ( ! isset( $byName[ $name ] ) ) {
-							throw new \InvalidArgumentException( 'Unknown Series sub-field: ' . sanitize_key( (string) $name ) );
-						}
-						$this->writeValues( $byName[ $name ], $type, $id, $row_id, $value );
+				if ( self::isOffType( $byName[ $name ], $value ) ) {
+					$this->markOffType( $byName[ $name ], true );
+				}
+				unset( $this->savedEmpty[ self::memoKey( $type, $id, $byName[ $name ] ) ] );
+				foreach ( self::stored( $byName[ $name ], $value ) as $table => $list ) {
+					foreach ( $list as $position => $db_value ) {
+						$values[ $order ][ $table ][] = array( $byName[ $name ]->id, $position, $db_value );
 					}
 				}
 			}
+		}
+		if ( $this->holdsRows( $def, $type, $id, $values ) ) {
+			return; // Nothing changed.
+		}
+		$row_ids = array();
+		$this->db->transaction(
+			function () use ( $def, $type, $id, $values, &$row_ids ): void {
+				$this->deleteRows( $def, $type, $id );
+				if ( array() === $values ) {
+					// Saved with no rows: a marker, so reads tell it from a Series never saved.
+					$this->markEmptyRows( $def );
+					$this->insert( 'nf_json', self::VALUE_COLUMNS, array( array( $type->value, $id, $def->id, 0, 0, DataTable::Json->toDb( null ) ) ) );
+					$this->savedEmpty[ self::memoKey( $type, $id, $def ) ] = true;
+					return;
+				}
+				$list = array();
+				foreach ( array_keys( $values ) as $order ) {
+					$list[] = array( $type->value, $id, $def->id, 0, $order );
+				}
+				$this->insert( 'nf_rows', array( 'object_type', 'object_id', 'field_id', 'parent_row_id', 'row_order' ), $list );
+				$row_ids = $this->db->select(
+					'SELECT row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND parent_row_id = 0 ORDER BY row_order, row_id',
+					array( $type->value, $id, $def->id )
+				);
+				$row_ids = array_map( static fn( array $r ): int => (int) $r['row_id'], $row_ids );
+				if ( count( $row_ids ) !== count( $values ) ) {
+					throw new \RuntimeException( 'Another request saved the same Series.' );
+				}
+				$inserts = array();
+				foreach ( $values as $order => $tables ) {
+					foreach ( $tables as $table => $cells ) {
+						foreach ( $cells as list( $field_id, $position, $db_value ) ) {
+							$inserts[ $table ][] = array( $type->value, $id, $field_id, $row_ids[ $order ], $position, $db_value );
+						}
+					}
+				}
+				foreach ( $inserts as $table => $cells ) {
+					$this->insert( $table, self::VALUE_COLUMNS, $cells );
+				}
+			}
 		);
-		$this->changed( $type, $id );
+		$this->changed( $type, $id, $this->holdRows( $def, $type, $id, $values, $row_ids ) );
 	}
 
 	/**
@@ -858,13 +889,7 @@ final class Store {
 		foreach ( $todo as $id ) {
 			$this->primed[ $this->objectKey( $type, $id ) ] = true;
 
-			$fields = array();
-			foreach ( $this->raw as $by_object ) {
-				foreach ( array_keys( $by_object[ $this->objectKey( $type, $id ) ] ?? array() ) as $field_id ) {
-					$fields[ $this->topLevelOf( (int) $field_id ) ] = true;
-				}
-			}
-			$this->present[ $prefix . $id ] = $fields;
+			$this->present[ $prefix . $id ] = $this->heldFields( $prefix . $id );
 		}
 	}
 
@@ -894,6 +919,18 @@ final class Store {
 	 */
 	public function isPrimed( ObjectType $type, int $id ): bool {
 		return isset( $this->primed[ $this->objectKey( $type, $id ) ] );
+	}
+
+	/**
+	 * Forget what one object holds.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return void
+	 */
+	private function forgetObject( ObjectType $type, int $id ): void {
+		unset( $this->present[ $this->objectKey( $type, $id ) ] );
+		$this->unprime( $type, $id );
 	}
 
 	/**
@@ -1045,11 +1082,13 @@ final class Store {
 	 *
 	 * @param ObjectType $type Object type.
 	 * @param int        $id   Object ID.
+	 * @param bool       $known Whether the primed rows are right already.
 	 * @return void
 	 */
-	private function changed( ObjectType $type, int $id ): void {
-		unset( $this->present[ $this->db->table( 'nf_fields' ) . '|' . $type->value . '|' . $id ] );
-		$this->unprime( $type, $id );
+	private function changed( ObjectType $type, int $id, bool $known = false ): void {
+		if ( ! $known ) {
+			$this->forgetObject( $type, $id );
+		}
 		do_action( 'nf/store/changed', $type->value, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
@@ -1111,15 +1150,13 @@ final class Store {
 	 * @param ObjectType $type  Object type.
 	 * @param int        $id    Object ID.
 	 * @param mixed      $value Children by name, or null to clear.
+	 * @param string[]   $marker The saved-empty marker to leave, or nothing.
 	 * @return void
 	 */
-	private function writeComposite( FieldDef $def, ObjectType $type, int $id, mixed $value ): void {
+	private function writeComposite( FieldDef $def, ObjectType $type, int $id, mixed $value, array $marker = array() ): void {
 		unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
 		if ( $this->hasOffType( $def ) ) {
-			$this->db->execute(
-				'DELETE FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = 0',
-				array( $type->value, $id, $def->id )
-			);
+			$this->replaceRows( 'nf_json', $def, $type, $id, $marker );
 		}
 		$this->writeGroup( $def, $type, $id, $value );
 	}
@@ -1140,7 +1177,7 @@ final class Store {
 			if ( DataTable::None === $child->table ) {
 				$this->writeGroup( $child, $type, $id, $part );
 			} else {
-				$this->writeValues( $child, $type, $id, 0, $part );
+				$this->writeValues( $child, $type, $id, $part );
 			}
 		}
 	}
@@ -1327,71 +1364,425 @@ final class Store {
 	}
 
 	/**
-	 * Replace values for (object, field, row).
+	 * Replace the values of a field outside a Series.
 	 *
-	 * @param FieldDef   $def    Field.
-	 * @param ObjectType $type   Object type.
-	 * @param int        $id     Object ID.
-	 * @param int        $row_id Row ID.
-	 * @param mixed      $value  Scalar or list.
+	 * @param FieldDef   $def   Field.
+	 * @param ObjectType $type  Object type.
+	 * @param int        $id    Object ID.
+	 * @param mixed      $value Scalar or list.
 	 * @return void
 	 */
-	private function writeValues( FieldDef $def, ObjectType $type, int $id, int $row_id, mixed $value ): void {
-		$this->deleteValues( $def, $type, $id, $row_id );
-		unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
+	private function writeValues( FieldDef $def, ObjectType $type, int $id, mixed $value ): void {
 		if ( self::isOffType( $def, $value ) ) {
 			$this->markOffType( $def, true );
-			$this->db->execute(
-				'INSERT INTO ' . $this->db->table( 'nf_json' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, ?, 0, ?)',
-				array( $type->value, $id, $def->id, $row_id, DataTable::Json->toDb( $value ) )
-			);
-			return;
 		}
-		$list = $def->multi ? ( is_array( $value ) ? array_values( $value ) : ( null === $value ? array() : array( $value ) ) ) : ( null === $value ? array() : array( $value ) );
-		$t    = $this->db->table( $def->table->table() );
-		foreach ( $list as $pos => $v ) {
+		$stored = self::stored( $def, $value );
+		$this->replaceValues( $def, $type, $id, $stored, DataTable::Json === $def->table ? array() : ( $stored['nf_json'] ?? array() ) );
+	}
+
+	/**
+	 * A value as it is stored: logical table => position => database value. Text over 191 characters has its start in
+	 * nf_str and all of it in nf_text; an array in a scalar field is in nf_json.
+	 *
+	 * @param FieldDef $def   Field.
+	 * @param mixed    $value Scalar or list.
+	 * @return array<string,array<int,int|string>>
+	 */
+	private static function stored( FieldDef $def, mixed $value ): array {
+		if ( self::isOffType( $def, $value ) ) {
+			return array( 'nf_json' => array( DataTable::Json->toDb( $value ) ) );
+		}
+		$list = null === $value ? array() : ( $def->multi && is_array( $value ) ? array_values( $value ) : array( $value ) );
+		$out  = array();
+		foreach ( $list as $position => $v ) {
 			$db_value = $def->table->toDb( $v, true );
 			if ( DataTable::Str === $def->table && mb_strlen( (string) $db_value ) > self::STR_MAX ) {
-				$this->db->execute(
-					'INSERT INTO ' . $this->db->table( 'nf_text' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, ?, ?, ?)',
-					array( $type->value, $id, $def->id, $row_id, $pos, (string) $db_value )
-				);
-				$db_value = mb_substr( (string) $db_value, 0, self::STR_MAX );
+				$out['nf_text'][ $position ] = (string) $db_value;
+				$db_value                    = mb_substr( (string) $db_value, 0, self::STR_MAX );
 			}
-			$this->db->execute(
-				'INSERT INTO ' . $t . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, ?, ?, ?)',
-				array( $type->value, $id, $def->id, $row_id, $pos, $db_value )
-			);
+			$out[ $def->table->table() ][ $position ] = $db_value;
+		}
+		return $out;
+	}
+
+	/**
+	 * Replace what a field outside a Series stores, in every table it may use.
+	 *
+	 * @param FieldDef                            $def    Field.
+	 * @param ObjectType                          $type   Object type.
+	 * @param int                                 $id     Object ID.
+	 * @param array<string,array<int,int|string>> $stored Values as stored() gives them.
+	 * @param array<int,int|string>               $json   Off-type value or saved-empty marker.
+	 * @return void
+	 */
+	private function replaceValues( FieldDef $def, ObjectType $type, int $id, array $stored, array $json ): void {
+		unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
+		$table = $def->table->table();
+		$this->replaceRows( $table, $def, $type, $id, $stored[ $table ] ?? array() );
+		if ( DataTable::Str === $def->table ) {
+			$this->replaceRows( 'nf_text', $def, $type, $id, $stored['nf_text'] ?? array() );
+		}
+		if ( $this->hasOffType( $def ) ) {
+			$this->replaceRows( 'nf_json', $def, $type, $id, $json );
 		}
 	}
 
 	/**
-	 * Delete values for (object, field, row).
+	 * Columns of a value table.
+	 */
+	private const VALUE_COLUMNS = array( 'object_type', 'object_id', 'field_id', 'row_id', 'position', 'value' );
+
+	/**
+	 * Most rows in one INSERT.
+	 */
+	private const INSERT_ROWS = 200;
+
+	/**
+	 * Statements write() is collecting: SQL and values.
 	 *
-	 * @param FieldDef   $def    Field.
-	 * @param ObjectType $type   Object type.
-	 * @param int        $id     Object ID.
-	 * @param int        $row_id Row ID.
+	 * @var array<int,array{0:string,1:array<int,int|string>}>
+	 */
+	private array $statements = array();
+
+	/**
+	 * Rows write() is storing: table, its name, field ID and database values by position.
+	 *
+	 * @var array<int,array{0:DataTable,1:string,2:int,3:array<int,int|string>}>
+	 */
+	private array $writes = array();
+
+	/**
+	 * Run a write: collect its statements, run them (in a transaction when there are several), and keep the object's
+	 * primed rows right, so the next read of it needs no query.
+	 *
+	 * @param ObjectType $type    Object type.
+	 * @param int        $id      Object ID.
+	 * @param \Closure   $collect Queues statements with statement() and replaceRows().
+	 * @return void
+	 * @throws \Throwable When the write fails.
+	 */
+	private function write( ObjectType $type, int $id, \Closure $collect ): void {
+		$outer            = array( $this->statements, $this->writes );
+		$this->statements = array();
+		$this->writes     = array();
+		$known            = false;
+		try {
+			$collect();
+			$statements = $this->collected();
+			if ( array() === $statements ) {
+				$known = true;
+				return; // Nothing changed.
+			}
+			if ( 1 === count( $statements ) ) {
+				$this->db->execute( ...$statements[0] );
+			} else {
+				$this->db->transaction(
+					function () use ( $statements ): void {
+						foreach ( $statements as $statement ) {
+							$this->db->execute( ...$statement );
+						}
+					}
+				);
+			}
+			$known = $this->isPrimed( $type, $id ) && $this->hold( $type, $id );
+		} finally {
+			list( $this->statements, $this->writes ) = $outer;
+			if ( ! $known ) {
+				$this->forgetObject( $type, $id );
+			}
+		}
+		$this->changed( $type, $id, true );
+	}
+
+	/**
+	 * What write() has collected.
+	 *
+	 * @return array<int,array{0:string,1:array<int,int|string>}>
+	 */
+	private function collected(): array {
+		return $this->statements;
+	}
+
+	/**
+	 * Queue a statement of write().
+	 *
+	 * @param string                $sql    SQL with ? placeholders.
+	 * @param array<int,int|string> $params Values.
 	 * @return void
 	 */
-	private function deleteValues( FieldDef $def, ObjectType $type, int $id, int $row_id ): void {
-		unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
-		$this->db->execute(
-			'DELETE FROM ' . $this->db->table( $def->table->table() ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = ?',
-			array( $type->value, $id, $def->id, $row_id )
-		);
-		if ( DataTable::Str === $def->table ) {
-			$this->db->execute(
-				'DELETE FROM ' . $this->db->table( 'nf_text' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = ?',
-				array( $type->value, $id, $def->id, $row_id )
+	private function statement( string $sql, array $params ): void {
+		$this->statements[] = array( $sql, $params );
+	}
+
+	/**
+	 * Queue the replacement of a field's rows in one table, outside a Series. What the object is known to hold already
+	 * is not written again.
+	 *
+	 * @param string                $table  Logical table.
+	 * @param FieldDef              $def    Field.
+	 * @param ObjectType            $type   Object type.
+	 * @param int                   $id     Object ID.
+	 * @param array<int,int|string> $values Database values by position.
+	 * @return void
+	 */
+	private function replaceRows( string $table, FieldDef $def, ObjectType $type, int $id, array $values ): void {
+		$data = DataTable::from( substr( $table, 3 ) );
+		$keys = array( $type->value, $id, $def->id, 0 );
+		$held = null;
+		if ( $this->isPrimed( $type, $id ) ) {
+			$held = array();
+			foreach ( $this->raw[ $table ][ $this->objectKey( $type, $id ) ][ $def->id ] ?? array() as $r ) {
+				if ( 0 === $r['row_id'] ) {
+					$held[ (int) $r['position'] ] = (string) $r['value'];
+				}
+			}
+			$same = array_keys( $held ) === array_keys( $values );
+			foreach ( $values as $position => $value ) {
+				$same = $same && self::canonical( $data, $value ) === $held[ $position ];
+			}
+			if ( $same ) {
+				return;
+			}
+			$this->writes[] = array( $data, $table, $def->id, $values );
+		}
+		if ( null !== $held && array( 0 ) === array_keys( $values ) && array() === array_diff( array_keys( $held ), array( 0 ) ) ) {
+			$this->statement(
+				$this->db->dialect()->upsert( $this->db->table( $table ), array_slice( self::VALUE_COLUMNS, 0, 5 ), array( 'value' ) ),
+				array( ...$keys, 0, $values[0] )
+			);
+			return;
+		}
+		$this->statement( 'DELETE FROM ' . $this->db->table( $table ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = ?', $keys );
+		$rows = array();
+		foreach ( $values as $position => $value ) {
+			$rows[] = array( ...$keys, $position, $value );
+		}
+		foreach ( $this->inserts( $table, self::VALUE_COLUMNS, $rows ) as $statement ) {
+			$this->statement( ...$statement );
+		}
+	}
+
+	/**
+	 * INSERT statements for a list of rows.
+	 *
+	 * @param string                           $table   Logical table.
+	 * @param string[]                         $columns Columns.
+	 * @param array<int,array<int,int|string>> $rows    Values in column order.
+	 * @return array<int,array{0:string,1:array<int,int|string>}>
+	 */
+	private function inserts( string $table, array $columns, array $rows ): array {
+		$out   = array();
+		$marks = '(' . implode( ', ', array_fill( 0, count( $columns ), '?' ) ) . ')';
+		foreach ( array_chunk( $rows, self::INSERT_ROWS ) as $chunk ) {
+			$out[] = array(
+				'INSERT INTO ' . $this->db->table( $table ) . ' (' . implode( ', ', $columns ) . ') VALUES ' . implode( ', ', array_fill( 0, count( $chunk ), $marks ) ),
+				array_merge( ...$chunk ),
 			);
 		}
-		if ( $this->hasOffType( $def ) ) {
-			$this->db->execute(
-				'DELETE FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = ?',
-				array( $type->value, $id, $def->id, $row_id )
-			);
+		return $out;
+	}
+
+	/**
+	 * Insert a list of rows.
+	 *
+	 * @param string                           $table   Logical table.
+	 * @param string[]                         $columns Columns.
+	 * @param array<int,array<int,int|string>> $rows    Values in column order.
+	 * @return void
+	 */
+	private function insert( string $table, array $columns, array $rows ): void {
+		foreach ( $this->inserts( $table, $columns, $rows ) as $statement ) {
+			$this->db->execute( ...$statement );
 		}
+	}
+
+	/**
+	 * A database value as a read returns it, or null when that can't be told without reading it.
+	 *
+	 * @param DataTable  $table Table.
+	 * @param int|string $value Value sent.
+	 * @return string|null
+	 */
+	private static function canonical( DataTable $table, int|string $value ): ?string {
+		$text = (string) $value;
+		if ( DataTable::Dec === $table ) {
+			if ( 1 !== preg_match( '/^(-?)0*(\d{1,14})(?:\.(\d{1,10}))?$/', $text, $m ) ) {
+				return null;
+			}
+			$fraction = str_pad( $m[3] ?? '', 10, '0' );
+			$zero     = '' === trim( $m[2] . $fraction, '0' );
+			return ( $zero ? '' : $m[1] ) . $m[2] . '.' . $fraction;
+		}
+		if ( DataTable::Date === $table ) {
+			return 1 === preg_match( '/^[12]\d{3}-\d\d-\d\d \d\d:\d\d:\d\d$/', $text ) && gmdate( 'Y-m-d H:i:s', (int) strtotime( $text . ' UTC' ) ) === $text ? $text : null;
+		}
+		return DataTable::Int === $table || mb_check_encoding( $text, 'UTF-8' ) ? $text : null;
+	}
+
+	/**
+	 * Put what write() stored in the object's primed rows.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return bool False when a value isn't known as it will be read.
+	 */
+	private function hold( ObjectType $type, int $id ): bool {
+		$okey = $this->objectKey( $type, $id );
+		foreach ( $this->writes as list( $data, $table, $field_id, $values ) ) {
+			$rows = array();
+			foreach ( $values as $position => $value ) {
+				$text = self::canonical( $data, $value );
+				if ( null === $text ) {
+					return false;
+				}
+				$rows[] = array(
+					'row_id'   => 0,
+					'position' => $position,
+					'value'    => $text,
+				);
+			}
+			foreach ( $this->raw[ $table ][ $okey ][ $field_id ] ?? array() as $r ) {
+				if ( 0 !== $r['row_id'] ) {
+					$rows[] = $r;
+				}
+			}
+			if ( array() === $rows ) {
+				unset( $this->raw[ $table ][ $okey ][ $field_id ] );
+			} else {
+				$this->raw[ $table ][ $okey ][ $field_id ] = $rows;
+			}
+		}
+		$this->present[ $okey ] = $this->heldFields( $okey );
+		return true;
+	}
+
+	/**
+	 * Whether a Series is known to hold exactly these rows.
+	 *
+	 * @param FieldDef                                                            $def    Series field.
+	 * @param ObjectType                                                          $type   Object type.
+	 * @param int                                                                 $id     Object ID.
+	 * @param array<int,array<string,array<int,array{0:int,1:int,2:int|string}>>> $values Per row: table => field ID, position and database value.
+	 * @return bool
+	 */
+	private function holdsRows( FieldDef $def, ObjectType $type, int $id, array $values ): bool {
+		if ( array() === $values || ! $this->isPrimed( $type, $id ) ) {
+			return false;
+		}
+		$okey    = $this->objectKey( $type, $id );
+		$row_ids = array_column( $this->raw['nf_rows'][ $okey ][ $def->id ] ?? array(), 'row_id' );
+		if ( count( $row_ids ) !== count( $values ) ) {
+			return false;
+		}
+		$order = array_flip( $row_ids );
+		$held  = array();
+		foreach ( $this->fields->children( $def->id ) as $sub ) {
+			foreach ( array_keys( $this->raw ) as $table ) {
+				foreach ( 'nf_rows' === $table ? array() : ( $this->raw[ $table ][ $okey ][ $sub->id ] ?? array() ) as $r ) {
+					if ( isset( $order[ $r['row_id'] ] ) ) {
+						$held[ "{$table}|{$order[ $r['row_id'] ]}|{$sub->id}|{$r['position']}" ] = (string) $r['value'];
+					}
+				}
+			}
+		}
+		$cells = 0;
+		foreach ( $values as $row => $tables ) {
+			foreach ( $tables as $table => $list ) {
+				$data = DataTable::from( substr( $table, 3 ) );
+				foreach ( $list as list( $field_id, $position, $value ) ) {
+					++$cells;
+					$text = self::canonical( $data, $value );
+					if ( null === $text || ( $held[ "{$table}|{$row}|{$field_id}|{$position}" ] ?? null ) !== $text ) {
+						return false;
+					}
+				}
+			}
+		}
+		return count( $held ) === $cells;
+	}
+
+	/**
+	 * Put the rows just stored in a Series in the object's primed rows.
+	 *
+	 * @param FieldDef                                                            $def     Series field.
+	 * @param ObjectType                                                          $type    Object type.
+	 * @param int                                                                 $id      Object ID.
+	 * @param array<int,array<string,array<int,array{0:int,1:int,2:int|string}>>> $values  Per row: table => field ID, position and database value.
+	 * @param int[]                                                               $row_ids Row IDs in order.
+	 * @return bool False when the object isn't primed, or a value isn't known as it will be read.
+	 */
+	private function holdRows( FieldDef $def, ObjectType $type, int $id, array $values, array $row_ids ): bool {
+		if ( array() === $values || count( $row_ids ) !== count( $values ) || ! $this->isPrimed( $type, $id ) ) {
+			return false;
+		}
+		$okey = $this->objectKey( $type, $id );
+		$new  = array();
+		foreach ( $values as $order => $tables ) {
+			$new['nf_rows'][ $def->id ][] = array(
+				'row_id'    => $row_ids[ $order ],
+				'row_order' => $order,
+			);
+			foreach ( $tables as $table => $list ) {
+				$data = DataTable::from( substr( $table, 3 ) );
+				foreach ( $list as list( $field_id, $position, $value ) ) {
+					$text = self::canonical( $data, $value );
+					if ( null === $text ) {
+						return false;
+					}
+					$new[ $table ][ $field_id ][] = array(
+						'row_id'   => $row_ids[ $order ],
+						'position' => $position,
+						'value'    => $text,
+					);
+				}
+			}
+		}
+		$ids = array( $def->id );
+		foreach ( $this->fields->children( $def->id ) as $sub ) {
+			$ids[] = $sub->id;
+		}
+		foreach ( array_keys( $this->raw ) as $table ) {
+			foreach ( $ids as $field_id ) {
+				unset( $this->raw[ $table ][ $okey ][ $field_id ] );
+			}
+		}
+		foreach ( $new as $table => $by_field ) {
+			foreach ( $by_field as $field_id => $list ) {
+				$this->raw[ $table ][ $okey ][ $field_id ] = $list;
+			}
+		}
+		$this->present[ $okey ] = $this->heldFields( $okey );
+		return true;
+	}
+
+	/**
+	 * Read what an object holds again, when it is in memory: another request may have changed it since.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return void
+	 */
+	public function refresh( ObjectType $type, int $id ): void {
+		if ( $this->isPrimed( $type, $id ) ) {
+			$this->forgetObject( $type, $id );
+			$this->primeMany( $type, array( $id ) );
+		}
+	}
+
+	/**
+	 * Top-level fields an object's primed rows hold anything for.
+	 *
+	 * @param string $okey Object key.
+	 * @return array<int,true>
+	 */
+	private function heldFields( string $okey ): array {
+		$fields = array();
+		foreach ( $this->raw as $by_object ) {
+			foreach ( array_keys( $by_object[ $okey ] ?? array() ) as $field_id ) {
+				$fields[ $this->topLevelOf( (int) $field_id ) ] = true;
+			}
+		}
+		return $fields;
 	}
 
 	/**

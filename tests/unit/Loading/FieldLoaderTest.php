@@ -260,9 +260,9 @@ class FieldLoaderTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 0, $rest, 'every other field of the set is already loaded' );
 		$this->assertTrue( $store->isPrimed( ObjectType::Post, 9112 ) );
-		// A write drops the primed object, and the next read sees the new value.
+		// A write keeps the object primed, with the new value.
 		$store->set( ObjectType::Post, 9112, 'field_t35b_cap', 77 );
-		$this->assertFalse( $store->isPrimed( ObjectType::Post, 9112 ) );
+		$this->assertTrue( $store->isPrimed( ObjectType::Post, 9112 ) );
 		$this->assertSame( 77, $store->get( ObjectType::Post, 9112, 'field_t35b_cap' ) );
 		$this->assertTrue( $store->isPrimed( ObjectType::Post, 9111 ) );
 	}
