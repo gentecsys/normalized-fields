@@ -68,6 +68,9 @@ final class PlannerTest extends TestCase {
 			public function table( string $logical ): string {
 				return 'wp_' . $logical;
 			}
+			public function prepare( string $sql, array $params ): string {
+				return $sql;
+			}
 			public function select( string $sql, array $params = array() ): array {
 				return array();
 			}

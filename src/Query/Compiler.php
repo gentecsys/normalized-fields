@@ -255,7 +255,8 @@ final class Compiler {
 				'estimated_rows' => null === $total ? null : (int) round( $total * $share ),
 				'deferred_join'  => $deferred,
 				'joins'          => $deferred ? 1 : 0,
-			)
+			),
+			array_map( static fn( array $k ): array => array( $k[0], $k[1] ), $plan )
 		);
 	}
 

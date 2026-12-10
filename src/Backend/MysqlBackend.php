@@ -183,7 +183,7 @@ final class MysqlBackend implements BackendInterface {
 	 * @param array<int|string,scalar|null> $params Values.
 	 * @return string
 	 */
-	private function prepare( string $sql, array $params ): string {
+	public function prepare( string $sql, array $params ): string {
 		global $wpdb;
 		if ( array() === $params ) {
 			return $sql;

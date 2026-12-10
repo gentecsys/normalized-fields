@@ -70,6 +70,9 @@ final class MaskRowCompilerTest extends TestCase {
 			public function table( string $logical ): string {
 				return 'wp_' . $logical;
 			}
+			public function prepare( string $sql, array $params ): string {
+				return $sql;
+			}
 			public function select( string $sql, array $params = array() ): array {
 				if ( str_starts_with( $sql, 'SELECT COUNT(*)' ) ) {
 					return array( array( 'c' => 2 ) ); // Bits in use for the field: far below 64.

@@ -77,6 +77,18 @@ final class Hybrid {
 	private ?\WeakMap $pending = null;
 
 	/**
+	 * What to add to the SQL of queries core runs (see QueryContext::clauses()), and their NF arguments.
+	 *
+	 * @var \WeakMap<\WP_Query,array{join:string,where:string,orderby:string,vars:array<string,mixed>}>|null
+	 */
+	private ?\WeakMap $sql = null;
+
+	/**
+	 * Query arguments NF takes out of a query.
+	 */
+	private const STRIPPED = array( 'meta_query', 'meta_key', 'meta_value', 'meta_value_num', 'meta_compare', 'meta_type', 'nf', 'nf_mode' );
+
+	/**
 	 * Set while a query the short-circuit handed back is run again: the next query skips the short-circuit.
 	 *
 	 * @var bool
@@ -105,24 +117,33 @@ final class Hybrid {
 	}
 
 	/**
-	 * Answer a query that names NF fields when the full short-circuit handed it back (no pivot set, unsupported shape).
+	 * Answer a query that names NF fields when the full short-circuit handed it back (no pivot set, unsupported shape),
+	 * or whose SQL was built without its filters (`suppress_filters` set after NF saw it).
 	 *
 	 * @param mixed     $posts Posts from earlier filters.
 	 * @param \WP_Query $query Query.
 	 * @return mixed
 	 */
 	public function guardHandBack( $posts, $query ) {
-		if ( ! $query instanceof \WP_Query || null === $this->pending || ! isset( $this->pending[ $query ] ) ) {
+		if ( ! $query instanceof \WP_Query ) {
 			return $posts;
 		}
-		unset( $this->pending[ $query ] );
+		$vars = $query->query_vars;
+		if ( null !== $this->sql && isset( $this->sql[ $query ] ) ) {
+			$vars = array_merge( $vars, array_fill_keys( self::STRIPPED, null ), $this->sql[ $query ]['vars'] );
+			unset( $this->sql[ $query ] );
+		} elseif ( null !== $this->pending && isset( $this->pending[ $query ] ) ) {
+			unset( $this->pending[ $query ] );
+		} else {
+			return $posts;
+		}
 		if ( null !== $posts ) {
 			return $posts; // Answered by the short-circuit or another plugin.
 		}
-		// No pivot set, or a shape the pivot cannot answer: run it again without the short-circuit.
+		// Run it again without the short-circuit.
 		$this->handedBack = true;
 		try {
-			$again = new \WP_Query( $query->query_vars );
+			$again = new \WP_Query( $vars );
 		} finally {
 			$this->handedBack = false;
 		}
@@ -187,6 +208,9 @@ final class Hybrid {
 		if ( null !== $this->pending ) {
 			unset( $this->pending[ $query ] );
 		}
+		if ( null !== $this->sql ) {
+			unset( $this->sql[ $query ] );
+		}
 		if ( null !== $query->get( 'nf_mode' ) && '' !== $query->get( 'nf_mode' ) ) {
 			return;
 		}
@@ -221,7 +245,21 @@ final class Hybrid {
 			$ids  = null;
 			if ( null !== $spec ) {
 				$full = new QuerySpec( $spec->type, $spec->subtype, Status::cases(), $spec->conditions, $spec->orders, 0, 0, $spec->masks, $spec->rows, null, $spec->groups );
-				$ids  = $this->context->idsOrNull( $this->limited( $full, array(), $cap + 1, 0 ) );
+				/**
+				 * Whether core runs a query with NF's conditions in its SQL. False names the matching IDs instead.
+				 *
+				 * @param bool      $in_core Default true, except where nothing filters the SQL or a search engine may read the arguments.
+				 * @param \WP_Query $query   Query.
+				 */
+				$in_core = (bool) apply_filters( 'nf/hybrid/in_core_query', empty( $vars['suppress_filters'] ) && '' === (string) ( $vars['s'] ?? '' ), $query ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				if ( $in_core && empty( $vars['suppress_filters'] ) ) {
+					$sql = $this->context->clauses( $full );
+					if ( null !== $sql ) {
+						$this->intoCore( $query, $split, $sql );
+						return;
+					}
+				}
+				$ids = $this->context->idsOrNull( $this->limited( $full, array(), $cap + 1, 0 ) );
 			}
 		} catch ( UnsupportedQueryException $e ) {
 			$ids = null;
@@ -248,6 +286,50 @@ final class Hybrid {
 			$query->set( 'orderby', 'post__in' );
 		}
 		$query->set( 'nf_mode', 'hybrid' );
+	}
+
+	/**
+	 * Let core run the query, with NF's conditions and order in its SQL: whatever other plugins add to it still applies,
+	 * and core pages and counts.
+	 *
+	 * @param \WP_Query                                      $query Query.
+	 * @param array<string,mixed>                            $split Split.
+	 * @param array{join:string,where:string,orderby:string} $sql   SQL parts.
+	 * @return void
+	 */
+	private function intoCore( \WP_Query $query, array $split, array $sql ): void {
+		if ( ! $split['ordered'] ) {
+			$sql['join']    = '';
+			$sql['orderby'] = '';
+		}
+		$sql['vars'] = array_intersect_key( $query->query_vars, array_flip( self::STRIPPED ) );
+		$this->strip( $query, $split );
+		$query->set( 'nf_mode', 'hybrid' );
+		$this->sql         ??= new \WeakMap();
+		$this->sql[ $query ] = $sql;
+		// Added only now: PreQuery leaves every query to core while anything filters the SQL.
+		add_filter( 'posts_clauses', array( $this, 'addSql' ), 9999, 2 );
+	}
+
+	/**
+	 * `posts_clauses` callback.
+	 *
+	 * @param array<string,string> $clauses SQL clauses.
+	 * @param \WP_Query            $query   Query.
+	 * @return array<string,string>
+	 */
+	public function addSql( $clauses, $query ) {
+		if ( null !== $this->sql && $query instanceof \WP_Query && isset( $this->sql[ $query ] ) ) {
+			$sql                = $this->sql[ $query ];
+			$clauses['where']  .= $sql['where'];
+			$clauses['join']   .= $sql['join'];
+			$clauses['orderby'] = '' === $sql['orderby'] ? $clauses['orderby'] : $sql['orderby'];
+			unset( $this->sql[ $query ] );
+			if ( 0 === count( $this->sql ) ) {
+				remove_filter( 'posts_clauses', array( $this, 'addSql' ), 9999 );
+			}
+		}
+		return $clauses;
 	}
 
 	/**
@@ -663,7 +745,7 @@ final class Hybrid {
 			}
 		}
 		$chunk = max( 1, min( 50000, (int) apply_filters( 'nf/hybrid/chunk', self::CHUNK ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		if ( array() !== $in || $limit <= $chunk ) {
+		if ( array() !== $in || $limit <= $chunk || ! empty( $vars['suppress_filters'] ) ) { // Reading in chunks filters the SQL.
 			$sub = new \WP_Query();
 			return array_map( 'intval', (array) $sub->query( $vars ) );
 		}
