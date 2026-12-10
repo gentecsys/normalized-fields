@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
 final class ModeNotice {
 
 	/**
-	 * Add the admin notice and `wp nf mode`.
+	 * Add the admin notice, `wp nf mode` and `wp nf stage`.
 	 *
 	 * @return void
 	 */
@@ -30,6 +30,7 @@ final class ModeNotice {
 		add_action( 'admin_notices', array( $this, 'notice' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
 			\WP_CLI::add_command( 'nf mode', ModeCommand::class );
+			\WP_CLI::add_command( 'nf stage', StageCommand::class );
 		}
 	}
 

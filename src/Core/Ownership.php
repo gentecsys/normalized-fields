@@ -20,8 +20,16 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Ownership {
 
-	public const MODE_OPTION   = 'nf_site_mode';
-	public const STAGES_OPTION = 'nf_collection_stages';
+	public const MODE_OPTION       = 'nf_site_mode';
+	public const STAGES_OPTION     = 'nf_collection_stages';
+	public const WRITE_BOTH_OPTION = 'nf_write_both';
+
+	/**
+	 * Write-both settings: which NF-owned collections also keep wp_postmeta current on a bridge site.
+	 */
+	public const WRITE_BOTH_READ_NF = 'read-nf';
+	public const WRITE_BOTH_OWNED   = 'owned';
+	public const WRITE_BOTH_OFF     = 'off';
 
 	/**
 	 * Memoised stage map.
@@ -112,17 +120,87 @@ final class Ownership {
 	}
 
 	/**
-	 * Set a collection's stage.
+	 * Set a collection's stage. Fires `nf/ownership/changed` so per-request memos of ownership are dropped.
 	 *
 	 * @param string $collection Collection key.
 	 * @param Stage  $stage      Stage.
+	 * @param bool   $persist    Store it; false changes this request only (the back-fill reads both sides).
 	 * @return void
 	 */
-	public function setStage( string $collection, Stage $stage ): void {
+	public function setStage( string $collection, Stage $stage, bool $persist = true ): void {
 		$stages                = $this->stageMap();
 		$stages[ $collection ] = $stage->value;
-		update_option( self::STAGES_OPTION, $stages, true );
+		if ( $persist ) {
+			update_option( self::STAGES_OPTION, $stages, true );
+		}
 		$this->stages = $stages;
+		/**
+		 * Fires after a collection's stage changed (stored, or for this request only).
+		 *
+		 * @param string $collection Collection key.
+		 * @param string $stage      New stage.
+		 */
+		do_action( 'nf/ownership/changed', $collection, $stage->value ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	}
+
+	/**
+	 * Stored stages by collection key (collections never set are shadow and not listed).
+	 *
+	 * @return array<string,Stage>
+	 */
+	public function stages(): array {
+		$out = array();
+		foreach ( $this->stageMap() as $collection => $value ) {
+			$stage = Stage::tryFrom( $value );
+			if ( null !== $stage ) {
+				$out[ (string) $collection ] = $stage;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Write-both setting: `read-nf` (default) keeps wp_postmeta current for read-nf collections, `owned` also for
+	 * standalone ones, `off` writes NF only.
+	 *
+	 * @return string
+	 */
+	public function writeBothSetting(): string {
+		$value = get_option( self::WRITE_BOTH_OPTION, self::WRITE_BOTH_READ_NF );
+		return in_array( $value, array( self::WRITE_BOTH_READ_NF, self::WRITE_BOTH_OWNED, self::WRITE_BOTH_OFF ), true ) ? $value : self::WRITE_BOTH_READ_NF;
+	}
+
+	/**
+	 * Whether a write to an NF-owned field also goes to wp_postmeta (write-both), so moving its collection back
+	 * to shadow or verify finds ACF's rows current. Bridge sites only; a native site has no ACF rows to keep.
+	 *
+	 * @param string $fieldKey Field key.
+	 * @return bool
+	 */
+	public function writesBoth( string $fieldKey ): bool {
+		if ( SiteMode::Bridge !== $this->mode() || null === $this->collectionOf ) {
+			return false;
+		}
+		$setting = $this->writeBothSetting();
+		if ( self::WRITE_BOTH_OFF === $setting ) {
+			return false;
+		}
+		$collection = (string) ( $this->collectionOf )( $fieldKey );
+		if ( '' === $collection ) {
+			return false;
+		}
+		$stage = $this->stage( $collection );
+		return Stage::ReadNf === $stage || ( Stage::Standalone === $stage && self::WRITE_BOTH_OWNED === $setting );
+	}
+
+	/**
+	 * Collection key of a field key ('' when unknown or without a resolver).
+	 *
+	 * @param string $fieldKey Field key.
+	 * @return string
+	 */
+	public function collectionOf( string $fieldKey ): string {
+		return null === $this->collectionOf ? '' : (string) ( $this->collectionOf )( $fieldKey );
 	}
 
 	/**
