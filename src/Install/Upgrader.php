@@ -21,9 +21,9 @@ defined( 'ABSPATH' ) || exit;
 final class Upgrader {
 
 	/**
-	 * Current schema version. 2 = 1.3 pivot tables added; 3 = 2.2a nf_dict added; 4 = 2.3 nf_archive added; 5 = decimals widened to DECIMAL(24,10) (M005WidenDecimals, before dbDelta); 6 = 2.2c nf_row_pivot added; 7 = 3.4a nf_count added; 8 = 3.4c nf_count_cache added; 9 = nf_pivot.title and by_title added (3.9c2d); 10 = by_field added to nf_text and nf_json (3.24).
+	 * Current schema version. 2 = 1.3 pivot tables added; 3 = 2.2a nf_dict added; 4 = 2.3 nf_archive added; 5 = decimals widened to DECIMAL(24,10) (M005WidenDecimals, before dbDelta); 6 = 2.2c nf_row_pivot added; 7 = 3.4a nf_count added; 8 = 3.4c nf_count_cache added; 9 = nf_pivot.title and by_title added (3.9c2d); 10 = by_field added to nf_text and nf_json (3.24); 11 = nf_pivot's keys end in object_id (M011PivotKeysByObject, before dbDelta).
 	 */
-	public const SCHEMA_VERSION = 10;
+	public const SCHEMA_VERSION = 11;
 
 	/**
 	 * Option holding the installed schema version for the current site.
@@ -54,7 +54,7 @@ final class Upgrader {
 	 * @return MigrationInterface[]
 	 */
 	public static function defaults(): array {
-		return array( new Migrations\M005WidenDecimals() );
+		return array( new Migrations\M005WidenDecimals(), new Migrations\M011PivotKeysByObject() );
 	}
 
 	/**
