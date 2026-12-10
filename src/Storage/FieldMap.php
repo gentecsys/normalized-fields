@@ -61,14 +61,59 @@ final class FieldMap {
 		if ( isset( $this->byKey[ $memo ] ) ) {
 			return $this->byKey[ $memo ];
 		}
-		$rows = $this->db->select( 'SELECT field_id, field_key, field_name, parent_id, data_table, multi FROM ' . $table . ' WHERE field_key = ?', array( $key ) );
+		$this->loadAll();
+		return $this->byKey[ $memo ] ?? null;
+	}
+
+	/**
+	 * Load every field of the current site in one query (the map is small), and keep it for the request.
+	 *
+	 * @return void
+	 */
+	private function loadAll(): void {
+		$table = $this->db->table( 'nf_fields' );
+		if ( isset( $this->loaded[ $table ] ) ) {
+			return;
+		}
+		$this->loaded[ $table ] = true;
+		$rows                   = $this->db->select( 'SELECT field_id, field_key, field_name, parent_id, data_table, multi FROM ' . $table . ' ORDER BY field_id' );
+		$kids                   = array();
+		foreach ( $rows as $row ) {
+			$def                                     = $this->hydrate( $row );
+			$this->byKey[ $table . '|' . $def->key ] = $def;
+			$kids[ $def->parentId ][]                = $def;
+		}
+		foreach ( $kids as $parent => $list ) {
+			$this->children[ $table . '|' . $parent ] = $list;
+		}
+	}
+
+	/**
+	 * One field straight from the database, for register() to find a row another request added after loadAll().
+	 *
+	 * @param string $key Field key.
+	 * @return FieldDef|null
+	 */
+	private function fetchOne( string $key ): ?FieldDef {
+		$table = $this->db->table( 'nf_fields' );
+		$rows  = $this->db->select( 'SELECT field_id, field_key, field_name, parent_id, data_table, multi FROM ' . $table . ' WHERE field_key = ?', array( $key ) );
 		if ( array() === $rows ) {
 			return null;
 		}
-		$def                  = $this->hydrate( $rows[0] );
-		$this->byKey[ $memo ] = $def;
+		$def                                = $this->hydrate( $rows[0] );
+		$this->byKey[ $table . '|' . $key ] = $def;
+		if ( isset( $this->loaded[ $table ] ) ) {
+			$this->children[ $table . '|' . $def->parentId ][] = $def;
+		}
 		return $def;
 	}
+
+	/**
+	 * Tables whose fields were all loaded by loadAll().
+	 *
+	 * @var array<string,true>
+	 */
+	private array $loaded = array();
 
 	/**
 	 * Register a field, or return the existing one. A key never changes its type here; use a migration.
@@ -82,7 +127,7 @@ final class FieldMap {
 	 * @throws \InvalidArgumentException When the key exists with a different type.
 	 */
 	public function register( string $key, string $name, DataTable $table, bool $multi = false, int $parentId = 0 ): FieldDef {
-		$existing = $this->byKey( $key );
+		$existing = $this->byKey( $key ) ?? $this->fetchOne( $key );
 		if ( null !== $existing ) {
 			if ( $existing->table !== $table || $existing->multi !== $multi ) {
 				throw new \InvalidArgumentException( 'Field key already registered with a different storage type.' );
@@ -96,7 +141,11 @@ final class FieldMap {
 		);
 		$def                            = new FieldDef( $this->db->insertId(), $key, $name, $parentId, $table, $multi );
 		$this->byKey[ $t . '|' . $key ] = $def;
-		unset( $this->children[ $t . '|' . $parentId ] );
+		if ( isset( $this->loaded[ $t ] ) ) {
+			$this->children[ $t . '|' . $parentId ][] = $def;
+		} else {
+			unset( $this->children[ $t . '|' . $parentId ] );
+		}
 		++self::$generation;
 		return $def;
 	}
@@ -111,11 +160,8 @@ final class FieldMap {
 		$this->sync();
 		$table = $this->db->table( 'nf_fields' );
 		$memo  = $table . '|' . $parentId;
-		if ( ! isset( $this->children[ $memo ] ) ) {
-			$rows                    = $this->db->select( 'SELECT field_id, field_key, field_name, parent_id, data_table, multi FROM ' . $table . ' WHERE parent_id = ? ORDER BY field_id', array( $parentId ) );
-			$this->children[ $memo ] = array_map( array( $this, 'hydrate' ), $rows );
-		}
-		return $this->children[ $memo ];
+		$this->loadAll();
+		return $this->children[ $memo ] ?? array();
 	}
 
 	/**
@@ -133,6 +179,7 @@ final class FieldMap {
 	public function flush(): void {
 		$this->byKey    = array();
 		$this->children = array();
+		$this->loaded   = array();
 		++self::$generation;
 		$this->seen = self::$generation;
 	}
@@ -153,6 +200,7 @@ final class FieldMap {
 		if ( $this->seen !== self::$generation ) {
 			$this->byKey    = array();
 			$this->children = array();
+			$this->loaded   = array();
 			$this->seen     = self::$generation;
 		}
 	}

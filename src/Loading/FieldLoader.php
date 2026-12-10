@@ -67,6 +67,7 @@ final class FieldLoader {
 	public function get( int $post_id, string $key, ?string $type = null ): mixed {
 		if ( ! array_key_exists( $post_id, $this->values[ $key ] ?? array() ) ) {
 			do_action( 'nf/loading/before_read' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$this->primeSet( $post_id );
 			$batch = $this->registry->batchFor( $post_id, $key );
 			try {
 				$loaded = $this->store->getMany( ObjectType::Post, $batch, $key );
@@ -98,6 +99,7 @@ final class FieldLoader {
 	public function rows( int $post_id, string $key ): array {
 		if ( ! array_key_exists( $post_id, $this->rows[ $key ] ?? array() ) ) {
 			do_action( 'nf/loading/before_read' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$this->primeSet( $post_id );
 			$mark  = 'rows:' . $key;
 			$batch = $this->registry->batchFor( $post_id, $mark );
 			try {
@@ -117,21 +119,30 @@ final class FieldLoader {
 	}
 
 	/**
+	 * Load every field of a post's whole result set in one query, the first time any field of the set is read.
+	 * The per-field loads that follow answer from the store's memory.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return void
+	 */
+	private function primeSet( int $post_id ): void {
+		if ( $this->registry->isLoaded( 'prime:', $post_id ) && $this->store->isPrimed( ObjectType::Post, $post_id ) ) {
+			return;
+		}
+		$batch = $this->registry->batchFor( $post_id, 'prime:' );
+		$this->store->primeMany( ObjectType::Post, $batch );
+		$this->registry->markLoaded( 'prime:', $batch );
+	}
+
+	/**
 	 * Top-level fields a post holds anything for, found for the post's whole result set on first use.
 	 *
 	 * @param int $post_id Post ID.
 	 * @return array<int,true> Top-level field IDs.
 	 */
 	public function present( int $post_id ): array {
-		if ( $this->registry->isLoaded( 'present:', $post_id ) ) {
-			return $this->store->topLevelWithValues( ObjectType::Post, $post_id ); // Held in the store's memo.
-		}
-		$batch = $this->registry->batchFor( $post_id, 'present:' );
-		if ( count( $batch ) > 1 ) {
-			$this->store->topLevelWithValuesMany( ObjectType::Post, $batch );
-		}
-		$this->registry->markLoaded( 'present:', $batch );
-		return $this->store->topLevelWithValues( ObjectType::Post, $post_id );
+		$this->primeSet( $post_id );
+		return $this->store->topLevelWithValues( ObjectType::Post, $post_id ); // Held in the store's memo.
 	}
 
 	/**

@@ -210,6 +210,64 @@ class FieldLoaderTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The first read of any field loads every field and Series row of the whole set in one query; later reads of
+	 * other fields cost nothing, and the values equal the unprimed reads.
+	 *
+	 * @return void
+	 */
+	public function test_first_read_loads_every_field_of_the_set(): void {
+		$ids = array( 9111, 9112, 9113 );
+		foreach ( $ids as $id ) {
+			$this->store->set( ObjectType::Post, $id, 'field_t35b_title', 'title ' . $id );
+			$this->store->set( ObjectType::Post, $id, 'field_t35b_cap', $id );
+			$this->store->set( ObjectType::Post, $id, 'field_t35b_related', array( $id + 1, $id + 2 ) );
+			$this->store->setRows(
+				ObjectType::Post,
+				$id,
+				'field_t35d_rows',
+				array(
+					array(
+						'name' => 'n' . $id,
+						'note' => str_repeat( 'z', 250 ),
+					),
+				)
+			);
+		}
+		$keys     = array( 'field_t35b_title', 'field_t35b_cap', 'field_t35b_related' );
+		$expected = array();
+		foreach ( $ids as $id ) {
+			foreach ( $keys as $key ) {
+				$expected[ $id ][ $key ] = $this->store->get( ObjectType::Post, $id, $key );
+			}
+			$expected[ $id ]['rows'] = $this->store->getRows( ObjectType::Post, $id, 'field_t35d_rows' );
+		}
+		// A new store: nothing primed, and the field map loads once.
+		$store    = new Store( nf_db(), new FieldMap( nf_db() ) );
+		$registry = new ResultSetRegistry();
+		$registry->register( $ids );
+		$loader = new FieldLoader( $store, $registry );
+		$n      = $this->queries( fn() => $loader->get( 9111, 'field_t35b_title' ) );
+		$this->assertLessThanOrEqual( 3, $n, 'field map plus one value query' );
+		$rest = $this->queries(
+			function () use ( $loader, $ids, $keys, $expected ): void {
+				foreach ( $ids as $id ) {
+					foreach ( $keys as $key ) {
+						$this->assertSame( $expected[ $id ][ $key ], $loader->get( $id, $key ), $key . ' ' . $id );
+					}
+					$this->assertSame( $expected[ $id ]['rows'], $loader->rows( $id, 'field_t35d_rows' ), 'rows ' . $id );
+				}
+			}
+		);
+		$this->assertSame( 0, $rest, 'every other field of the set is already loaded' );
+		$this->assertTrue( $store->isPrimed( ObjectType::Post, 9112 ) );
+		// A write drops the primed object, and the next read sees the new value.
+		$store->set( ObjectType::Post, 9112, 'field_t35b_cap', 77 );
+		$this->assertFalse( $store->isPrimed( ObjectType::Post, 9112 ) );
+		$this->assertSame( 77, $store->get( ObjectType::Post, 9112, 'field_t35b_cap' ) );
+		$this->assertTrue( $store->isPrimed( ObjectType::Post, 9111 ) );
+	}
+
+	/**
 	 * A write drops the held Series rows.
 	 *
 	 * @return void
