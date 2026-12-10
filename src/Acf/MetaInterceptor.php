@@ -29,6 +29,9 @@ defined( 'ABSPATH' ) || exit;
  * Series and Group raw meta reads (count, `rows_0_name`, `group_sub`, nested groups and the `_` reference rows)
  * are answered; Series raw writes (count, scalar sub-fields, their `_` rows and deletes) go to NF rows; Group raw writes are not intercepted yet and fall through to core.
  *
+ * Write-both (bridge sites, Ownership::writesBoth()): a write or delete NF makes for a read-nf collection is passed on
+ * to core as well, `_` reference rows included, so ACF's rows stay current and the collection can be handed back.
+ *
  * While the schema is behind, writes and deletes of NF-managed names are refused (owner, 2026-11-13): they
  * must not land in wp_postmeta, where NF would never see them. Reads fall through to core until the upgrade.
  */
@@ -108,6 +111,20 @@ final class MetaInterceptor {
 	 * @var bool
 	 */
 	private bool $reading = false;
+
+	/**
+	 * Set while a write-both call passes the same write on to core: every filter here stands aside.
+	 *
+	 * @var bool
+	 */
+	private bool $passing = false;
+
+	/**
+	 * Memo of Ownership::writesBoth() per field key.
+	 *
+	 * @var array<string,bool>
+	 */
+	private array $both = array();
 
 	/**
 	 * Constructor.
@@ -238,6 +255,62 @@ final class MetaInterceptor {
 			add_filter( "delete_{$type}_metadata", array( $this, 'delete' ), 10, 5 );
 		}
 		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nf/ownership/changed', array( $this, 'onOwnershipChanged' ), 10, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	}
+
+	/**
+	 * A collection's stage changed: drop every memo that depends on ownership.
+	 *
+	 * @return void
+	 */
+	public function onOwnershipChanged(): void {
+		$this->owned    = array();
+		$this->both     = array();
+		$this->names    = array();
+		$this->overlays = array();
+	}
+
+	/**
+	 * Whether a write to an owned field also goes to wp_postmeta (Ownership::writesBoth()), memoised per key.
+	 *
+	 * @param string $key Field key.
+	 * @return bool
+	 */
+	private function writesBoth( string $key ): bool {
+		if ( null === $this->owner ) {
+			return false;
+		}
+		return $this->both[ $key ] ??= $this->owner->writesBoth( $key );
+	}
+
+	/**
+	 * Write-both: pass a write NF has made on to core as well, with every filter here standing aside.
+	 * The filter got the key and value unslashed; core unslashes again, so they are slashed back.
+	 *
+	 * @param string $op    add, update or delete.
+	 * @param int    $id    Object ID.
+	 * @param string $key   Meta key.
+	 * @param mixed  $value Value (delete: the value to match, '' for any).
+	 * @param mixed  $extra add: unique flag; update: previous value.
+	 * @param bool   $exact Return core's result as it is (a write NF did not make).
+	 * @return mixed Core's result; true when core changed nothing (its row already held the value), unless exact.
+	 */
+	private function alsoCore( string $op, int $id, string $key, mixed $value, mixed $extra = null, bool $exact = false ): mixed {
+		$meta = array_search( $this->typeOfFilter(), self::TYPES, true );
+		if ( false === $meta ) {
+			return true;
+		}
+		$this->passing = true;
+		try {
+			$result = match ( $op ) {
+				'add'    => add_metadata( $meta, $id, wp_slash( $key ), wp_slash( $value ), (bool) $extra ),
+				'update' => update_metadata( $meta, $id, wp_slash( $key ), wp_slash( $value ), $extra ),
+				default  => delete_metadata( $meta, $id, wp_slash( $key ), wp_slash( $value ) ),
+			};
+		} finally {
+			$this->passing = false;
+		}
+		return false === $result && ! $exact ? true : $result;
 	}
 
 	/**
@@ -377,7 +450,7 @@ final class MetaInterceptor {
 	 */
 	public function get( mixed $check, $object_id, $meta_key, $single, $meta_type = '' ): mixed {
 		$type = self::TYPES[ $meta_type ] ?? null;
-		if ( null !== $check || null === $type || $this->reading || ! $this->isActive() || ! Upgrader::isCurrent() ) {
+		if ( null !== $check || null === $type || $this->reading || $this->passing || ! $this->isActive() || ! Upgrader::isCurrent() ) {
 			return $check;
 		}
 		$id = (int) $object_id;
@@ -863,12 +936,11 @@ final class MetaInterceptor {
 	 * @param int    $object_id  Object ID.
 	 * @param string $meta_key   Key.
 	 * @param mixed  $meta_value Value.
-	 * @param mixed  $prev_value Previous value (ignored).
+	 * @param mixed  $prev_value Previous value (NF ignores it; a write-both passes it on to core).
 	 * @return mixed
 	 */
 	public function update( mixed $check, $object_id, $meta_key, $meta_value, $prev_value = '' ): mixed {
-		unset( $prev_value );
-		return $this->write( $check, (int) $object_id, (string) $meta_key, $meta_value, false, false );
+		return $this->write( $check, (int) $object_id, (string) $meta_key, $meta_value, false, false, $prev_value );
 	}
 
 	/**
@@ -880,24 +952,36 @@ final class MetaInterceptor {
 	 * @param mixed  $value  Value.
 	 * @param bool   $unique Unique flag of add.
 	 * @param bool   $isAdd  Called from add.
+	 * @param mixed  $prev   Previous value of an update (passed on to core by a write-both).
 	 * @return mixed
 	 */
-	private function write( mixed $check, int $id, string $key, mixed $value, bool $unique, bool $isAdd ): mixed {
+	private function write( mixed $check, int $id, string $key, mixed $value, bool $unique, bool $isAdd, mixed $prev = '' ): mixed {
 		$type = $this->typeOfFilter();
-		if ( null !== $check || null === $type || ! $this->isActive() ) {
+		if ( null !== $check || null === $type || $this->passing || ! $this->isActive() ) {
 			return $check;
 		}
 		if ( ! Upgrader::isCurrent() ) {
 			return $this->refuseWhileBehind( $check, $key );
 		}
+		$op  = $isAdd ? 'add' : 'update';
 		$hit = $this->resolve( $key, $type, $id );
 		if ( null === $hit ) {
-			$done = $this->seriesWrite( $key, $type, $id, $value, false );
+			$series = '';
+			$done   = $this->seriesWrite( $key, $type, $id, $value, false, $series );
+			if ( true === $done && $this->writesBoth( $series ) ) {
+				return $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev );
+			}
+			if ( null === $done && ! $isAdd && null !== $this->groupGet( $key, $type, $id ) ) {
+				// A Group key is written by core, but core first reads the old value to skip an unchanged write, and
+				// NF would answer that read (with what the bridge just stored): let core read its own row.
+				return $this->alsoCore( $op, $id, $key, $value, $prev, true );
+			}
 			return $done ?? $check;
 		}
 		[ $def, $ref ] = $hit;
 		if ( $ref ) {
-			return true; // Field keys live in nf_fields; copied reference rows are discarded.
+			// Field keys live in nf_fields; copied reference rows are discarded, unless ACF's rows are kept current.
+			return $this->writesBoth( $def['key'] ) ? $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev ) : true;
 		}
 		$current = $this->store->get( $type, $id, $def['key'] );
 		if ( $isAdd && ( $unique || ! $def['multi'] ) && null !== $current && array() !== $current ) {
@@ -917,7 +1001,7 @@ final class MetaInterceptor {
 			do_action( 'nf/meta/error', $e, $key, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
-		return true;
+		return $this->writesBoth( $def['key'] ) ? $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev ) : true;
 	}
 
 	/**
@@ -931,25 +1015,29 @@ final class MetaInterceptor {
 	 * @return mixed
 	 */
 	public function delete( mixed $check, $object_id, $meta_key, $meta_value = '', $delete_all = false ): mixed {
-		unset( $meta_value );
 		$type = $this->typeOfFilter();
-		if ( null !== $check || null === $type || $delete_all || ! $this->isActive() ) {
+		if ( null !== $check || null === $type || $delete_all || $this->passing || ! $this->isActive() ) {
 			return $check;
 		}
 		if ( ! Upgrader::isCurrent() ) {
 			return $this->refuseWhileBehind( $check, (string) $meta_key );
 		}
-		$hit = $this->resolve( (string) $meta_key, $type, (int) $object_id );
+		$id  = (int) $object_id;
+		$key = (string) $meta_key;
+		$hit = $this->resolve( $key, $type, $id );
 		if ( null === $hit ) {
-			$done = $this->seriesWrite( (string) $meta_key, $type, (int) $object_id, null, true );
+			$series = '';
+			$done   = $this->seriesWrite( $key, $type, $id, null, true, $series );
+			if ( true === $done && $this->writesBoth( $series ) ) {
+				return $this->alsoCore( 'delete', $id, $key, $meta_value );
+			}
 			return $done ?? $check;
 		}
 		[ $def, $ref ] = $hit;
-		if ( $ref ) {
-			return true;
+		if ( ! $ref ) {
+			$this->store->delete( $type, $id, $def['key'] );
 		}
-		$this->store->delete( $type, (int) $object_id, $def['key'] );
-		return true;
+		return $this->writesBoth( $def['key'] ) ? $this->alsoCore( 'delete', $id, $key, $meta_value ) : true;
 	}
 
 	/**
@@ -961,9 +1049,10 @@ final class MetaInterceptor {
 	 * @param int        $id     Object ID.
 	 * @param mixed      $value  Value (ignored for a delete).
 	 * @param bool       $delete Delete instead of write.
+	 * @param string     $handled Set to the Series field key the write was for.
 	 * @return bool|null True/false when the key is a Series key, null to fall through to core.
 	 */
-	private function seriesWrite( string $key, ObjectType $type, int $id, mixed $value, bool $delete ): ?bool {
+	private function seriesWrite( string $key, ObjectType $type, int $id, mixed $value, bool $delete, string &$handled = '' ): ?bool {
 		if ( '' === $key ) {
 			return null;
 		}
@@ -972,6 +1061,7 @@ final class MetaInterceptor {
 		try {
 			$series = $this->field( $name, $type, $id );
 			if ( null !== $series && DataTable::Rows === $series['table'] ) {
+				$handled = $series['key'];
 				if ( $ref ) {
 					return true;
 				}
@@ -997,6 +1087,7 @@ final class MetaInterceptor {
 				if ( null === $sub || DataTable::Rows === $sub['table'] || DataTable::None === $sub['table'] ) {
 					return null;
 				}
+				$handled = $series['key'];
 				if ( $ref ) {
 					return true;
 				}

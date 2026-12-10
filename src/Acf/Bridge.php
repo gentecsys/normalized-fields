@@ -61,6 +61,13 @@ final class Bridge {
 	private FieldRegistrar $registrar;
 
 	/**
+	 * Depth of paused() calls: ACF writes made inside are not mirrored.
+	 *
+	 * @var int
+	 */
+	private int $paused = 0;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Store               $store     Store.
@@ -95,6 +102,22 @@ final class Bridge {
 		add_action( 'nf/upgraded', array( $this, 'resyncAfterUpgrade' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
 			\WP_CLI::add_command( 'nf resync', array( $this, 'cliResync' ) );
+		}
+	}
+
+	/**
+	 * Run a callback without mirroring ACF's writes to NF: the back-fill writes NF's own values to wp_postmeta
+	 * through ACF, and copying them back would only rewrite the same rows.
+	 *
+	 * @param \Closure $callback Callback.
+	 * @return mixed Its result.
+	 */
+	public function paused( \Closure $callback ): mixed {
+		++$this->paused;
+		try {
+			return $callback();
+		} finally {
+			--$this->paused;
 		}
 	}
 
@@ -181,6 +204,9 @@ final class Bridge {
 		$field  = self::scoped( $field );
 		$nested = $this->seriesDepth > 0;
 		++$this->seriesDepth;
+		if ( $this->paused > 0 ) {
+			return $value;
+		}
 		if ( ! $nested && ( $this->skippedAnonymous( $post_id, $field ) || $this->schemaBehind( $post_id, $field ) ) ) {
 			return $value;
 		}
@@ -220,6 +246,9 @@ final class Bridge {
 	 * @return mixed Unchanged value.
 	 */
 	public function beforeGroup( mixed $value, mixed $post_id, array $field ): mixed {
+		if ( $this->paused > 0 ) {
+			return $value;
+		}
 		$field = self::scoped( $field );
 		if ( 0 === $this->seriesDepth && ( $this->skippedAnonymous( $post_id, $field ) || $this->schemaBehind( $post_id, $field ) ) ) {
 			return $value;
@@ -260,6 +289,9 @@ final class Bridge {
 	 * @return mixed
 	 */
 	public function onUpdate( mixed $value, mixed $post_id, array $field ): mixed {
+		if ( $this->paused > 0 ) {
+			return $value;
+		}
 		$field = self::scoped( $field );
 		if ( 0 === $this->seriesDepth && ( $this->skippedAnonymous( $post_id, $field ) || $this->schemaBehind( $post_id, $field ) ) ) {
 			return $value;
@@ -303,6 +335,9 @@ final class Bridge {
 	 * @return void
 	 */
 	public function onDelete( mixed $post_id, string $name, mixed $field = null ): void {
+		if ( $this->paused > 0 ) {
+			return;
+		}
 		$target = self::decode( $post_id );
 		if ( null === $target || ! is_array( $field ) || empty( $field['key'] ) || $this->seriesDepth > 0 ) {
 			return;
