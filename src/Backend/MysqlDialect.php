@@ -74,7 +74,10 @@ class MysqlDialect implements DialectInterface {
 	public function nullsOrder( string $column, string $dir, string $nulls ): string {
 		$col = $this->quoteIdentifier( $column );
 		$dir = 'DESC' === strtoupper( $dir ) ? 'DESC' : 'ASC';
-		$nl  = 'FIRST' === strtoupper( $nulls ) ? 'DESC' : 'ASC';
+		if ( ( 'ASC' === $dir ) === ( 'FIRST' === strtoupper( $nulls ) ) ) {
+			return "{$col} {$dir}"; // Where the database puts NULLs anyway: an index on the column gives the order.
+		}
+		$nl = 'FIRST' === strtoupper( $nulls ) ? 'DESC' : 'ASC';
 		return "{$col} IS NULL {$nl}, {$col} {$dir}";
 	}
 

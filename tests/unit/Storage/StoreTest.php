@@ -322,7 +322,10 @@ class StoreTest extends WP_UnitTestCase {
 		$d = nf_db()->dialect();
 		$this->assertSame( 'LIMIT 10 OFFSET 20', $d->limit( 10, 20 ) );
 		$this->assertStringContainsString( 'ON DUPLICATE KEY UPDATE', $d->upsert( 'wp_nf_int', array( 'object_id' ), array( 'value' ) ) );
-		$this->assertSame( '`c` IS NULL ASC, `c` DESC', $d->nullsOrder( 'c', 'DESC', 'LAST' ) );
+		$this->assertSame( '`c` DESC', $d->nullsOrder( 'c', 'DESC', 'LAST' ), 'Where the database puts them anyway: an index can give the order.' );
+		$this->assertSame( '`c` ASC', $d->nullsOrder( 'c', 'ASC', 'FIRST' ) );
+		$this->assertSame( '`c` IS NULL DESC, `c` DESC', $d->nullsOrder( 'c', 'DESC', 'FIRST' ) );
+		$this->assertSame( '`c` IS NULL ASC, `c` ASC', $d->nullsOrder( 'c', 'ASC', 'LAST' ) );
 	}
 
 	/**

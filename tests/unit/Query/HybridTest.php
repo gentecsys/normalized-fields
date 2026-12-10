@@ -434,7 +434,7 @@ class HybridTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( array( $this->ids[1], $this->ids[0] ), wp_list_pluck( $q->posts, 'ID' ) );
-		$this->assertSame( 'exact', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
 	}
 
 	/**

@@ -46,6 +46,11 @@ final class Store {
 	private ?array $offType = null;
 
 	/**
+	 * Option listing the fields of OFF_TYPE_OPTION that have held an array, not only `''` (see holdsArrays()).
+	 */
+	public const ARRAYS_OPTION = 'nf_array_fields';
+
+	/**
 	 * Option listing the Series field IDs that have been saved with no rows (see hasEmptyRows()).
 	 */
 	public const EMPTY_ROWS_OPTION = 'nf_empty_series_fields';
@@ -244,7 +249,7 @@ final class Store {
 		}
 		$this->db->transaction(
 			function () use ( $def, $type, $id, $asArray ): void {
-				$this->markOffType( $def );
+				$this->markOffType( $def, $asArray && ! $def->multi );
 				if ( DataTable::None === $def->table ) {
 					$this->writeComposite( $def, $type, $id, null );
 				} else {
@@ -1233,12 +1238,53 @@ final class Store {
 	}
 
 	/**
+	 * Whether a single-valued field may hold an array somewhere. Otherwise its rows in nf_json all stand for `''`, so
+	 * a query can read them as that.
+	 *
+	 * @param BackendInterface $db      Backend.
+	 * @param int              $fieldId Field ID.
+	 * @return bool
+	 */
+	public static function holdsArrays( BackendInterface $db, int $fieldId ): bool {
+		return in_array( $fieldId, self::arrayIds( $db ), true );
+	}
+
+	/**
+	 * Field IDs of ARRAYS_OPTION, found in the tables the first time.
+	 *
+	 * @param BackendInterface $db Backend.
+	 * @return int[]
+	 */
+	private static function arrayIds( BackendInterface $db ): array {
+		$ids = get_option( self::ARRAYS_OPTION );
+		if ( ! is_array( $ids ) ) {
+			$ids = array();
+			$off = get_option( self::OFF_TYPE_OPTION, array() );
+			foreach ( is_array( $off ) ? $off : array() as $id ) {
+				$rows = $db->select(
+					'SELECT value FROM ' . $db->table( 'nf_json' ) . ' WHERE field_id = ? AND row_id = 0 AND value <> ? LIMIT 1',
+					array( (int) $id, 'null' )
+				);
+				if ( array() !== $rows ) {
+					$ids[] = (int) $id;
+				}
+			}
+			update_option( self::ARRAYS_OPTION, $ids, true );
+		}
+		return array_map( 'intval', $ids );
+	}
+
+	/**
 	 * Record that a field holds an off-type value.
 	 *
-	 * @param FieldDef $def Field.
+	 * @param FieldDef $def    Field.
+	 * @param bool     $arrays Whether it is an array, not `''`.
 	 * @return void
 	 */
-	private function markOffType( FieldDef $def ): void {
+	private function markOffType( FieldDef $def, bool $arrays = false ): void {
+		if ( $arrays && ! self::holdsArrays( $this->db, $def->id ) ) {
+			update_option( self::ARRAYS_OPTION, array_merge( self::arrayIds( $this->db ), array( $def->id ) ), true );
+		}
 		if ( isset( $this->offTypeIds()[ $def->id ] ) ) {
 			return;
 		}
@@ -1294,7 +1340,7 @@ final class Store {
 		$this->deleteValues( $def, $type, $id, $row_id );
 		unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
 		if ( self::isOffType( $def, $value ) ) {
-			$this->markOffType( $def );
+			$this->markOffType( $def, true );
 			$this->db->execute(
 				'INSERT INTO ' . $this->db->table( 'nf_json' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, ?, 0, ?)',
 				array( $type->value, $id, $def->id, $row_id, DataTable::Json->toDb( $value ) )

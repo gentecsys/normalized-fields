@@ -208,6 +208,23 @@ final class MetaSet {
 	}
 
 	/**
+	 * Whether `''` matches a clause.
+	 *
+	 * @param array<string,mixed> $clause Clause.
+	 * @return bool|null Null when the clause cannot be compared.
+	 */
+	public function matchesEmpty( array $clause ): ?bool {
+		$c = self::normalise( $clause );
+		if ( in_array( $c['compare'], array( 'EXISTS', 'NOT EXISTS' ), true ) ) {
+			return 'EXISTS' === $c['compare'];
+		}
+		if ( is_array( $c['value'] ) && count( $c['value'] ) < ( in_array( $c['compare'], array( 'BETWEEN', 'NOT BETWEEN' ), true ) ? 2 : 1 ) ) {
+			return null;
+		}
+		return $this->matches( '', $c );
+	}
+
+	/**
 	 * Comparison of a clause, as WP_Meta_Query reads it.
 	 *
 	 * @param array<string,mixed> $clause Clause.
@@ -331,6 +348,7 @@ final class MetaSet {
 		return match ( $this->context->kindOf( $field ) ) {
 			'text'     => 'value',
 			'number', 'datetime' => $text,
+			'decimal'  => "TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM {$text}))", // The column pads to its scale.
 			'date'     => "REPLACE(SUBSTR({$text}, 1, 10), '-', '')",
 			default    => null,
 		};
@@ -418,7 +436,7 @@ final class MetaSet {
 		$out  = array();
 		if ( null === $expr ) {
 			foreach ( array_chunk( array_keys( $this->holders( $field ) ), self::CHUNK ) as $ids ) {
-				$out += $this->metaOf( $ids, (string) $field['field_name'] );
+				$out += $this->metaOf( $ids, $field );
 			}
 			uasort( $out, self::order( ... ) );
 		} else {
@@ -482,15 +500,19 @@ final class MetaSet {
 	}
 
 	/**
-	 * Meta strings through the meta API (which NF answers for its fields).
+	 * Meta strings of a field, read in one go where it has a value table, else through the meta API.
 	 *
-	 * @param int[]  $ids  Object IDs.
-	 * @param string $name Field name.
+	 * @param int[]               $ids   Object IDs.
+	 * @param array<string,mixed> $field Field row.
 	 * @return array<int,string>
 	 */
-	private function metaOf( array $ids, string $name ): array {
+	private function metaOf( array $ids, array $field ): array {
+		$name = (string) $field['field_name'];
 		if ( null !== $this->meta ) {
 			return ( $this->meta )( $ids, $name );
+		}
+		if ( ! in_array( $field['data_table'], array( 'rows', 'json' ), true ) ) {
+			return $this->context->metaStrings( $ids, $field );
 		}
 		$out = array();
 		foreach ( $ids as $id ) {

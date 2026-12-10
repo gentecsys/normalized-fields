@@ -341,6 +341,39 @@ final class TypeMap {
 	}
 
 	/**
+	 * Raw meta value of a stored field, as core keeps it.
+	 *
+	 * @param mixed     $stored Store value.
+	 * @param string    $type   ACF field type, empty when unknown.
+	 * @param DataTable $table  Data table of the field.
+	 * @param bool      $multi  Whether it is multi-valued.
+	 * @return mixed
+	 */
+	public static function fieldMeta( mixed $stored, string $type, DataTable $table, bool $multi ): mixed {
+		if ( is_array( $stored ) && ! $multi && 'taxonomy' !== $type ) {
+			return $stored; // An off-type value (an array kept in a scalar field): as stored, like core's unserialized row.
+		}
+		$stored = is_array( $stored ) ? array_map( static fn( $v ) => self::toMeta( $v, $type, $table ), $stored ) : self::toMeta( $stored, $type, $table );
+		return self::raw( $stored );
+	}
+
+	/**
+	 * Raw (meta API) shape of a stored value: scalars as strings, lists of strings.
+	 *
+	 * @param mixed $value Store value.
+	 * @return mixed
+	 */
+	public static function raw( mixed $value ): mixed {
+		if ( is_array( $value ) ) {
+			return array_map( array( self::class, 'raw' ), $value );
+		}
+		if ( null === $value ) {
+			return '';
+		}
+		return is_bool( $value ) ? ( $value ? '1' : '0' ) : ( is_scalar( $value ) ? (string) $value : $value );
+	}
+
+	/**
 	 * Raw ACF value of a stored value, as the meta API holds it: dates in ACF's meta format, scalars as strings
 	 * (booleans as '1'/'0', null as ''), lists element by element.
 	 *

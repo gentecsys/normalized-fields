@@ -216,16 +216,7 @@ final class MetaInterceptor {
 	 * @return mixed
 	 */
 	private function toMeta( mixed $stored, array $def ): mixed {
-		$type = $this->acfType( $def['key'] );
-		if ( is_array( $stored ) && ! $def['multi'] && 'taxonomy' !== $type ) {
-			return $stored; // An off-type value (an array kept in a scalar field): as stored, like core's unserialized row.
-		}
-		if ( is_array( $stored ) ) {
-			$stored = array_map( static fn( $v ) => TypeMap::toMeta( $v, $type, $def['table'] ), $stored );
-		} else {
-			$stored = TypeMap::toMeta( $stored, $type, $def['table'] );
-		}
-		return self::raw( $stored );
+		return TypeMap::fieldMeta( $stored, $this->acfType( $def['key'] ), $def['table'], $def['multi'] );
 	}
 
 	/**
@@ -398,22 +389,6 @@ final class MetaInterceptor {
 	 */
 	private function holds( ObjectType $type, int $id, array $row ): bool {
 		return $id > 0 && isset( $this->present( $type, $id )[ (int) $row['field_id'] ] );
-	}
-
-	/**
-	 * Raw (meta API) shape of a stored value: scalars as strings, lists of strings.
-	 *
-	 * @param mixed $value Store value.
-	 * @return mixed
-	 */
-	private static function raw( mixed $value ): mixed {
-		if ( is_array( $value ) ) {
-			return array_map( array( self::class, 'raw' ), $value );
-		}
-		if ( null === $value ) {
-			return '';
-		}
-		return is_bool( $value ) ? ( $value ? '1' : '0' ) : ( is_scalar( $value ) ? (string) $value : $value );
 	}
 
 	/**
@@ -674,7 +649,7 @@ final class MetaInterceptor {
 			if ( ! self::anySet( $value ) ) {
 				return '';
 			}
-			return self::raw( 'link' === $this->acfType( $leaf['key'] ) ? array_merge( array_fill_keys( array( 'title', 'url', 'target' ), null ), (array) $value ) : (array) $value );
+			return TypeMap::raw( 'link' === $this->acfType( $leaf['key'] ) ? array_merge( array_fill_keys( array( 'title', 'url', 'target' ), null ), (array) $value ) : (array) $value );
 		}
 		$raw = $this->toMeta( $value, $leaf );
 		return ( null === $raw || ( $leaf['multi'] && array() === $raw ) ) ? '' : $raw;

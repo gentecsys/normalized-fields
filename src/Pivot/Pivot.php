@@ -78,6 +78,15 @@ final class Pivot {
 	}
 
 	/**
+	 * The store values are read from.
+	 *
+	 * @return Store
+	 */
+	public function store(): Store {
+		return $this->store;
+	}
+
+	/**
 	 * Count rollup (nf_count) service.
 	 *
 	 * @return Counts

@@ -127,8 +127,11 @@ final class Hybrid {
 			$this->handedBack = false;
 		}
 		$query->set( 'nf_mode', $again->get( 'nf_mode' ) );
-		$query->found_posts   = $again->found_posts;
-		$query->max_num_pages = $again->max_num_pages;
+		// For `fields => ids` core counts after a posts_pre_query answer, from a statement that is not this query's.
+		$this->totals         ??= new \WeakMap();
+		$this->totals[ $query ] = (int) $again->found_posts;
+		$query->found_posts     = $again->found_posts;
+		$query->max_num_pages   = $again->max_num_pages;
 		return $again->posts;
 	}
 
@@ -217,7 +220,7 @@ final class Hybrid {
 			$spec = null === $split['args'] || null === $type ? null : $this->translator( false )->translate( $split['args'] );
 			$ids  = null;
 			if ( null !== $spec ) {
-				$full = new QuerySpec( $spec->type, $spec->subtype, Status::cases(), $spec->conditions, $spec->orders, 0, 0, $spec->masks, $spec->rows );
+				$full = new QuerySpec( $spec->type, $spec->subtype, Status::cases(), $spec->conditions, $spec->orders, 0, 0, $spec->masks, $spec->rows, null, $spec->groups );
 				$ids  = $this->context->idsOrNull( $this->limited( $full, array(), $cap + 1, 0 ) );
 			}
 		} catch ( UnsupportedQueryException $e ) {
@@ -254,7 +257,7 @@ final class Hybrid {
 	 * @return ArgsTranslator
 	 */
 	private function translator( bool $loggedIn ): ArgsTranslator {
-		return new ArgsTranslator( array( $this->context, 'fieldKind' ), $loggedIn, null, $this->context->mayBeEmpty( ... ) );
+		return new ArgsTranslator( array( $this->context, 'fieldKind' ), $loggedIn, null, $this->context->mayBeEmpty( ... ), $this->context->matchesEmpty( ... ) );
 	}
 
 	/**
@@ -464,7 +467,7 @@ final class Hybrid {
 	 * @return QuerySpec
 	 */
 	private function limited( QuerySpec $s, array $extra, int $limit, int $offset, ?array $after = null ): QuerySpec {
-		return new QuerySpec( $s->type, $s->subtype, $s->statuses, array_merge( $s->conditions, $extra ), $s->orders, $limit, $offset, $s->masks, $s->rows, $after );
+		return new QuerySpec( $s->type, $s->subtype, $s->statuses, array_merge( $s->conditions, $extra ), $s->orders, $limit, $offset, $s->masks, $s->rows, $after, $s->groups );
 	}
 
 	/**
@@ -540,7 +543,7 @@ final class Hybrid {
 			$args['order']   = $vars['order'] ?? 'DESC';
 		}
 		$s = $this->translator( is_user_logged_in() )->translate( $args );
-		return null === $s ? null : new QuerySpec( $s->type, $s->subtype, $statuses, $s->conditions, $s->orders, $s->limit, $s->offset, $s->masks, $s->rows, $s->after );
+		return null === $s ? null : new QuerySpec( $s->type, $s->subtype, $statuses, $s->conditions, $s->orders, $s->limit, $s->offset, $s->masks, $s->rows, $s->after, $s->groups );
 	}
 
 	/**
@@ -1020,32 +1023,33 @@ final class Hybrid {
 			if ( 'relation' === $k ) {
 				continue;
 			}
-			if ( is_array( $clause ) && ! isset( $clause[0] ) && array_key_exists( 'key', $clause ) && is_int( $k ) ) {
-				if ( $owns( $clause['key'] ) ) {
-					$nf[] = $clause;
-				} else {
-					$core[ $k ] = $clause;
-				}
-				continue;
-			}
-			// Nested group or named clause: fine for core unless an NF key hides inside it.
-			if ( $this->mentionsNf( $clause, $owns ) ) {
-				$bad = true;
-			} else {
+			if ( ! $this->mentionsNf( $clause, $owns ) ) {
 				$core[ $k ] = $clause;
+			} elseif ( self::namesOnly( $clause, $owns ) ) {
+				$nf[ $k ] = $clause;
+			} else {
+				$bad = true; // A group of both.
 			}
 		}
-		$relation = strtoupper( (string) ( $meta['relation'] ?? 'AND' ) );
-		if ( 'AND' !== $relation && ( count( $nf ) > 1 || ( array() !== $nf && array() !== $core ) ) ) {
-			$bad = true; // OR across NF clauses, or between an NF clause and a core clause, cannot be split.
+		$or = 'OR' === strtoupper( (string) ( $meta['relation'] ?? 'AND' ) );
+		if ( $or && array() !== $nf && array() !== $core ) {
+			$bad = true; // OR between an NF clause and a core clause cannot be split.
 		}
 		$key     = $vars['meta_key'] ?? '';
 		$nf_key  = $owns( $key );
 		$nf_arg  = isset( $vars['nf'] ) && is_array( $vars['nf'] ) && array() !== $vars['nf'];
 		$orderby = $vars['orderby'] ?? '';
-		$ordered = ( $nf_arg && isset( $vars['nf']['orderby'] ) ) || ( $nf_key && is_string( $orderby ) && 1 === preg_match( '/\bmeta_value(_num)?\b/', $orderby ) );
 		if ( array() === $nf && ! $nf_key && ! $nf_arg && ! $bad ) {
 			return null;
+		}
+		$ordered = $nf_arg && isset( $vars['nf']['orderby'] );
+		$by_meta = self::metaSorts( $orderby );
+		if ( ! $ordered && array() !== $by_meta ) {
+			if ( $nf_key || ( '' === $key && array() === $core && array() !== $nf ) ) {
+				$ordered = true;
+			} elseif ( ( '' === $key && array() !== $nf ) || array() !== array_intersect( $by_meta, array_map( 'strval', array_keys( $nf ) ) ) ) {
+				$bad = true; // Sorted by a clause of one side while the other has clauses too.
+			}
 		}
 		$args       = null;
 		$value_used = false;
@@ -1054,12 +1058,12 @@ final class Hybrid {
 				$value_used = true;
 			}
 		}
-		if ( ! $bad && ! ( $nf_key && ( $value_used || is_array( $orderby ) ) ) ) {
+		if ( ! $bad && ! ( $nf_key && $value_used ) ) {
 			$args = array(
 				'post_type'   => $type,
 				'post_status' => 'publish',
 				'nopaging'    => true,
-				'meta_query'  => $nf,
+				'meta_query'  => ( $or ? array( 'relation' => 'OR' ) : array() ) + $nf,
 			);
 			if ( $nf_key ) {
 				$args['meta_key'] = $key;
@@ -1082,6 +1086,44 @@ final class Hybrid {
 			'strip_key'  => $nf_key,
 			'ordered'    => $ordered,
 		);
+	}
+
+	/**
+	 * Names in `orderby` that can only be a meta sort: `meta_value`, `meta_value_num`, a meta key or a clause name.
+	 *
+	 * @param mixed $orderby The argument.
+	 * @return string[]
+	 */
+	private static function metaSorts( mixed $orderby ): array {
+		$names = is_array( $orderby ) ? array_map( 'strval', array_keys( $orderby ) ) : ( is_string( $orderby ) ? (array) preg_split( '/\s+/', trim( $orderby ) ) : array() );
+		return array_values(
+			array_filter(
+				$names,
+				static fn( $n ): bool => '' !== $n && 1 !== preg_match( '/^(ID|(post_)?(author|date|modified|name|parent|title|type)|comment_count|menu_order|none|relevance|rand(\(.*)?|post(_name|_parent)?__in)$/i', (string) $n )
+			)
+		);
+	}
+
+	/**
+	 * Whether every clause of a meta_query part is on an NF field.
+	 *
+	 * @param mixed    $part Part.
+	 * @param callable $owns Key test.
+	 * @return bool
+	 */
+	private static function namesOnly( mixed $part, callable $owns ): bool {
+		if ( ! is_array( $part ) ) {
+			return false;
+		}
+		if ( isset( $part['key'] ) || isset( $part['value'] ) ) {
+			return $owns( $part['key'] ?? null );
+		}
+		foreach ( $part as $k => $child ) {
+			if ( 'relation' !== $k && ! self::namesOnly( $child, $owns ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
