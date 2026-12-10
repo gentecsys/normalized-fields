@@ -246,13 +246,12 @@ final class Hybrid {
 			if ( null !== $spec ) {
 				$full = new QuerySpec( $spec->type, $spec->subtype, Status::cases(), $spec->conditions, $spec->orders, 0, 0, $spec->masks, $spec->rows, null, $spec->groups );
 				/**
-				 * Whether core runs a query with NF's conditions in its SQL. False names the matching IDs instead.
+				 * Whether core runs a query whose SQL other plugins filter with NF's conditions in that SQL. False names the matching IDs.
 				 *
-				 * @param bool      $in_core Default true, except where nothing filters the SQL or a search engine may read the arguments.
+				 * @param bool      $in_core Default true, except for searches, whose arguments a search engine may read.
 				 * @param \WP_Query $query   Query.
 				 */
-				$in_core = (bool) apply_filters( 'nf/hybrid/in_core_query', empty( $vars['suppress_filters'] ) && '' === (string) ( $vars['s'] ?? '' ), $query ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-				if ( $in_core && empty( $vars['suppress_filters'] ) ) {
+				if ( empty( $vars['suppress_filters'] ) && PreQuery::sqlIsFiltered() && apply_filters( 'nf/hybrid/in_core_query', '' === (string) ( $vars['s'] ?? '' ), $query ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 					$sql = $this->context->clauses( $full );
 					if ( null !== $sql ) {
 						$this->intoCore( $query, $split, $sql );
@@ -289,8 +288,8 @@ final class Hybrid {
 	}
 
 	/**
-	 * Let core run the query, with NF's conditions and order in its SQL: whatever other plugins add to it still applies,
-	 * and core pages and counts.
+	 * Let core run a query whose SQL other plugins filter, with NF's conditions and order in that SQL: what they add still
+	 * applies, and core pages and counts. The only place NF joins a core table; every other query names IDs.
 	 *
 	 * @param \WP_Query                                      $query Query.
 	 * @param array<string,mixed>                            $split Split.
@@ -573,7 +572,9 @@ final class Hybrid {
 		}
 		$offset = isset( $vars['offset'] ) && is_numeric( $vars['offset'] ) && (int) $vars['offset'] > 0 ? (int) $vars['offset'] : ( max( 1, (int) ( $vars['paged'] ?? 1 ) ) - 1 ) * $per;
 		try {
-			$statuses = $this->isPure( $vars ) ? $this->coreStatuses( $vars, $full->subtype ) : null;
+			// Other plugins' SQL filters hide rows NF doesn't know of.
+			$known    = ! empty( $vars['suppress_filters'] ) || ! PreQuery::sqlIsFiltered();
+			$statuses = $known && $this->isPure( $vars ) ? $this->coreStatuses( $vars, $full->subtype ) : null;
 			$spec     = null === $statuses ? null : $this->pureSpec( $split, $vars, $statuses, $per, $offset );
 			if ( null !== $spec ) {
 				// Nothing on the core side but type, status and paging: NF pages its own list.
@@ -990,7 +991,8 @@ final class Hybrid {
 	}
 
 	/**
-	 * Cache key of an intersection: the query, the NF side's version and the bounds. Null when the version is unknown.
+	 * Cache key of an intersection: the query, the NF side's version and the bounds. Null when the version is unknown,
+	 * or another plugin filters the SQL: what its filters do (a language, say) is not in the key.
 	 *
 	 * @param \WP_Query $query   Query.
 	 * @param QuerySpec $full    NF spec.
@@ -1000,7 +1002,7 @@ final class Hybrid {
 	 */
 	private function cacheKey( \WP_Query $query, QuerySpec $full, bool $ordered, int $max ): ?string {
 		$version = $this->context->version( $full );
-		if ( null === $version ) {
+		if ( null === $version || ( empty( $query->query_vars['suppress_filters'] ) && PreQuery::sqlIsFiltered() ) ) {
 			return null;
 		}
 		$vars = $query->query_vars;

@@ -127,11 +127,14 @@ final class QueryContext {
 	 * A spec as parts of core's query on wp_posts: the rows that match, and NF's order.
 	 *
 	 * @param QuerySpec $spec Query (limit, offset and cursor are core's).
-	 * @return array{join:string,where:string,orderby:string}|null Null when the type has no pivot set.
+	 * @return array{join:string,where:string,orderby:string}|null Null when the type has no pivot set, or NF's tables are in another database.
 	 * @throws UnsupportedQueryException When the pivot and probes cannot answer the query.
 	 */
 	public function clauses( QuerySpec $spec ): ?array {
 		global $wpdb;
+		if ( 'mysql' !== $this->db->name() ) {
+			return null;
+		}
 		$c       = $this->compile( $spec );
 		$pivotId = $this->setId( $spec );
 		if ( null === $c || null === $pivotId ) {

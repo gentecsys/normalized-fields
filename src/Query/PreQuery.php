@@ -186,14 +186,22 @@ final class PreQuery {
 	}
 
 	/**
-	 * Whether anything is attached to the SQL clause filters of WP_Query.
+	 * Whether anything but NF filters the SQL of queries.
 	 *
 	 * @return bool
 	 */
-	private function hasClauseFilters(): bool {
+	public static function sqlIsFiltered(): bool {
+		global $wp_filter;
 		foreach ( array( 'posts_where', 'posts_join', 'posts_clauses', 'posts_orderby', 'posts_groupby', 'posts_distinct', 'posts_fields', 'post_limits', 'posts_where_paged', 'posts_join_paged', 'posts_clauses_request', 'posts_request', 'posts_where_request', 'posts_join_request', 'posts_groupby_request', 'posts_orderby_request', 'posts_distinct_request', 'posts_fields_request', 'post_limits_request' ) as $tag ) {
-			if ( has_filter( $tag ) ) {
-				return true;
+			if ( ! has_filter( $tag ) ) {
+				continue;
+			}
+			foreach ( $wp_filter[ $tag ]->callbacks as $callbacks ) {
+				foreach ( $callbacks as $callback ) {
+					if ( ! is_array( $callback['function'] ) || ! $callback['function'][0] instanceof Hybrid ) {
+						return true;
+					}
+				}
 			}
 		}
 		return false;
@@ -213,7 +221,7 @@ final class PreQuery {
 		if ( $this->fieldsOnly && empty( $vars['meta_query'] ) && empty( $vars['meta_key'] ) && empty( $vars['nf'] ) ) {
 			return null;
 		}
-		if ( empty( $vars['suppress_filters'] ) && $this->hasClauseFilters() ) {
+		if ( empty( $vars['suppress_filters'] ) && self::sqlIsFiltered() ) {
 			return null; // Third-party clause filters (language, restriction) only apply to core's SQL.
 		}
 		if ( $query->is_home() && empty( $vars['ignore_sticky_posts'] ) && array() !== (array) get_option( 'sticky_posts', array() ) ) {
