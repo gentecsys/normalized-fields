@@ -748,16 +748,19 @@ final class Store {
 			$this->primed = array();
 			$this->raw    = array();
 		}
-		$in     = implode( ', ', array_fill( 0, count( $todo ), '?' ) );
-		$parts  = array();
-		$params = array();
+		$in      = implode( ', ', array_fill( 0, count( $todo ), '?' ) );
+		$parts   = array();
+		$params  = array();
+		$dialect = $this->db->dialect();
+		// One text column for every branch, cast explicitly (portable; the strings match what each table returns).
 		foreach ( DataTable::cases() as $t ) {
 			if ( $t->hasValues() ) {
-				$parts[] = 'SELECT \'' . $t->table() . '\' AS t, object_id, field_id, row_id, position, value FROM ' . $this->db->table( $t->table() ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
+				$value   = in_array( $t, array( DataTable::Text, DataTable::Json ), true ) ? 'value' : $dialect->cast( 'value', 'str' );
+				$parts[] = 'SELECT \'' . $t->table() . '\' AS t, object_id, field_id, row_id, position, ' . $value . ' AS value FROM ' . $this->db->table( $t->table() ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
 				array_push( $params, $type->value, ...$todo );
 			}
 		}
-		$parts[] = 'SELECT \'nf_rows\' AS t, object_id, field_id, row_id, parent_row_id AS position, row_order AS value FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
+		$parts[] = 'SELECT \'nf_rows\' AS t, object_id, field_id, row_id, parent_row_id AS position, ' . $dialect->cast( 'row_order', 'str' ) . ' AS value FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
 		array_push( $params, $type->value, ...$todo );
 		$rows = $this->db->select( implode( ' UNION ALL ', $parts ), $params );
 		$new  = array();
