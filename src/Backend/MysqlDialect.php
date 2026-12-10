@@ -141,13 +141,14 @@ class MysqlDialect implements DialectInterface {
 	}
 
 	/**
-	 * Statement timeout optimizer hint (MySQL; MariaDB ignores the hint comment).
+	 * A SELECT with a time limit, set by an optimizer hint.
 	 *
-	 * @param int $ms Milliseconds.
+	 * @param string $select SELECT statement.
+	 * @param int    $ms     Milliseconds.
 	 * @return string
 	 */
-	public function statementTimeout( int $ms ): string {
-		return '/*+ MAX_EXECUTION_TIME(' . max( 1, $ms ) . ') */';
+	public function statementTimeout( string $select, int $ms ): string {
+		return (string) preg_replace( '/^(\s*SELECT)\b/i', '$1 /*+ MAX_EXECUTION_TIME(' . max( 1, $ms ) . ') */', $select, 1 );
 	}
 
 	/**
