@@ -371,4 +371,18 @@ class StoreTest extends WP_UnitTestCase {
 		$this->store->delete( ObjectType::Post, 101, 'field_t11_link' );
 		$this->assertSame( $empty, $this->store->get( ObjectType::Post, 101, 'field_t11_link' ) );
 	}
+
+	/**
+	 * A flush by another FieldMap instance (fields deleted and registered again) drops this instance's cache too.
+	 */
+	public function test_field_map_sees_other_instances_flush(): void {
+		$db  = nf_db();
+		$old = $this->fields->byKey( 'field_t11_cap' );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key = ?', array( 'field_t11_cap' ) );
+		$other = new FieldMap( $db );
+		$other->flush();
+		$new = $other->register( 'field_t11_cap', 'cap', DataTable::Int );
+		$this->assertNotSame( $old->id, $new->id );
+		$this->assertSame( $new->id, $this->fields->byKey( 'field_t11_cap' )->id );
+	}
 }

@@ -125,6 +125,12 @@ final class QueryContext {
 	 * @throws UnsupportedQueryException When the pivot and probes cannot answer the query.
 	 */
 	public function compile( QuerySpec $spec ): ?CompiledQuery {
+		/**
+		 * Fires before NF answers a query from the pivot (pending pivot write-through runs here).
+		 *
+		 * @param QuerySpec $spec Query.
+		 */
+		do_action( 'nf/query/before', $spec ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$in = $this->resolve( $spec );
 		if ( null === $in ) {
 			return null;
