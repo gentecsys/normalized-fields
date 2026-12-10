@@ -72,6 +72,10 @@ class WriterTest extends WP_UnitTestCase {
 		$fields->flush();
 		$fields->register( 'field_t36d_title', 't36d_title', DataTable::Str );
 		$fields->register( 'field_t36d_tags', 't36d_tags', DataTable::Str, true );
+		$link = $fields->register( 'field_t36d_link', 't36d_link', DataTable::None );
+		foreach ( array( 'url', 'title', 'target' ) as $part ) {
+			$fields->register( 'field_t36d_link__' . $part, $part, DataTable::Str, false, $link->id );
+		}
 		$series = $fields->register( 'field_t36d_series', 't36d_sessions', DataTable::Rows );
 		$fields->register( 'field_t36d_stitle', 'title', DataTable::Str, false, $series->id );
 		$fields->register( 'field_t36d_mins', 'minutes', DataTable::Int, false, $series->id );
@@ -95,6 +99,11 @@ class WriterTest extends WP_UnitTestCase {
 							'a' => 'A',
 							'b' => 'B',
 						),
+					),
+					array(
+						'key'  => 'field_t36d_link',
+						'name' => 't36d_link',
+						'type' => 'link',
 					),
 					array(
 						'key'        => 'field_t36d_series',
@@ -409,5 +418,46 @@ class WriterTest extends WP_UnitTestCase {
 		$this->assertNull( $this->store->get( ObjectType::Post, $id, 'field_t36d_title' ) );
 		$this->assertSame( array(), $this->store->getRows( ObjectType::Post, $id, 'field_t36d_series' ) );
 		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
+	}
+
+	/**
+	 * Values are unslashed once, as ACF's save through update_metadata() does.
+	 */
+	public function test_values_are_unslashed(): void {
+		$id = $this->post();
+		$this->writer->updateField( 't36d_title', 'O\\\'Neil \\"q\\" \\\\ C:\\dir', $id );
+		$this->assertSame( 'O\'Neil "q" \\ C:dir', $this->store->get( ObjectType::Post, $id, 'field_t36d_title' ) );
+		$this->writer->updateField( 't36d_tags', array( 'a\\"', 'b' ), $id );
+		$this->assertSame( array( 'a"', 'b' ), $this->store->get( ObjectType::Post, $id, 'field_t36d_tags' ) );
+		$this->writer->updateField( 't36d_sessions', array( $this->r( 'x\\"', 1 ) ), $id );
+		$this->writer->addRow( 't36d_sessions', $this->r( 'y\\"', 2 ), $id );
+		$this->assertSame( array( 'x"', 'y"' ), array_column( $this->store->getRows( ObjectType::Post, $id, 'field_t36d_series' ), 'title' ) );
+		$this->writer->updateField( 't36d_unknown', 'z\\"', $id );
+		$this->assertSame( 'z"', get_post_meta( $id, 't36d_unknown', true ) );
+	}
+
+	/**
+	 * A link saved empty reads as '' and keeps its reference; deleted, it is gone.
+	 */
+	public function test_link_saved_empty(): void {
+		$id  = $this->post();
+		$url = array(
+			'title'  => 'T',
+			'url'    => '/x',
+			'target' => '',
+		);
+		$this->writer->updateField( 't36d_link', $url, $id );
+		$this->assertFalse( $this->store->isSavedEmpty( ObjectType::Post, $id, 'field_t36d_link' ) );
+		$this->writer->updateField( 't36d_link', '', $id );
+		$this->assertTrue( $this->store->isSavedEmpty( ObjectType::Post, $id, 'field_t36d_link' ) );
+		$this->assertSame( '', $this->reader->getField( 't36d_link', $id, false ) );
+		$this->assertSame( 'field_t36d_link', $this->reader->reference( 't36d_link', $id ) );
+		$this->writer->updateField( 't36d_link', $url, $id );
+		$this->assertFalse( $this->store->isSavedEmpty( ObjectType::Post, $id, 'field_t36d_link' ) );
+		$this->assertSame( '/x', $this->reader->getField( 't36d_link', $id, false )['url'] );
+		$this->writer->updateField( 't36d_link', '', $id );
+		$this->writer->deleteField( 't36d_link', $id );
+		$this->assertFalse( $this->store->isSavedEmpty( ObjectType::Post, $id, 'field_t36d_link' ) );
+		$this->assertNull( $this->reader->getField( 't36d_link', $id, false ) );
 	}
 }

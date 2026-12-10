@@ -459,11 +459,12 @@ final class MetaInterceptor {
 		}
 		$series = $this->seriesGet( (string) $meta_key, $type, $id );
 		if ( null !== $series ) {
-			return ( $single || '' !== $series[0] ) ? $series : array();
+			return array() === $series && $single ? array( '' ) : $series;
 		}
-		$group = $this->groupGet( (string) $meta_key, $type, $id );
+		$empty = false;
+		$group = $this->groupGet( (string) $meta_key, $type, $id, $empty );
 		if ( null !== $group ) {
-			return ( $single || '' !== $group[0] ) ? $group : array();
+			return ( $single || $empty || '' !== $group[0] ) ? $group : array();
 		}
 		$hit = $this->resolve( (string) $meta_key, $type, $id );
 		if ( null === $hit ) {
@@ -501,7 +502,7 @@ final class MetaInterceptor {
 	 * @param string     $key  Meta key.
 	 * @param ObjectType $type Object type.
 	 * @param int        $id   Object ID.
-	 * @return array{0:mixed}|null One-element list as core expects, or null when the key is not a Series key.
+	 * @return array{0?:mixed}|null One-element list as core expects, empty when there is no such row, or null when the key is not a Series key.
 	 */
 	private function seriesGet( string $key, ObjectType $type, int $id ): ?array {
 		if ( '' === $key ) {
@@ -513,12 +514,12 @@ final class MetaInterceptor {
 		$def = $this->field( $name, $type, $id );
 		if ( null !== $def && DataTable::Rows === $def['table'] ) {
 			if ( $ref ) {
-				return array( $this->hasSeries( $type, $id, $def['key'] ) ? $def['key'] : '' );
+				return $this->hasSeries( $type, $id, $def['key'] ) ? array( $def['key'] ) : array();
 			}
 			if ( ! $this->hasSeries( $type, $id, $def['key'] ) ) {
-				return array( '' );
+				return array();
 			}
-			return array( (string) count( $this->rowsOf( $type, $id, $def['key'] ) ) );
+			return array( self::rowCount( $this->rowsOf( $type, $id, $def['key'] ) ) );
 		}
 		// A sub-field: `<series>_<n>_<sub>`; the split is ambiguous, so try each `_<digits>_`.
 		if ( 1 > preg_match_all( '/_(\d+)_/', $name, $m, PREG_OFFSET_CAPTURE ) ) {
@@ -534,15 +535,12 @@ final class MetaInterceptor {
 				return null;
 			}
 			$index = (int) $m[1][ $i ][0];
-			if ( ! $this->hasSeries( $type, $id, $series['key'] ) ) {
-				return array( '' );
+			$rows  = $this->rowsOf( $type, $id, $series['key'] );
+			if ( ! isset( $rows[ $index ] ) || ! array_key_exists( $sub['name'], $rows[ $index ] ) ) {
+				return array();
 			}
 			if ( $ref ) {
-				return array( isset( $this->rowsOf( $type, $id, $series['key'] )[ $index ] ) ? $sub['key'] : '' );
-			}
-			$rows = $this->rowsOf( $type, $id, $series['key'] );
-			if ( ! isset( $rows[ $index ] ) || ! array_key_exists( $sub['name'], $rows[ $index ] ) ) {
-				return array( '' );
+				return array( $sub['key'] );
 			}
 			$value = $this->toMeta( $rows[ $index ][ $sub['name'] ], $sub );
 			return array( null === $value ? '' : $value );
@@ -590,9 +588,10 @@ final class MetaInterceptor {
 	 * @param string     $key  Meta key.
 	 * @param ObjectType $type Object type.
 	 * @param int        $id   Object ID.
+	 * @param bool       $saved_empty Set to true when the key is a link or Google Map saved empty (core has a '' row).
 	 * @return array{0:mixed}|null One-element list as core expects, or null when the key is not a Group key.
 	 */
-	private function groupGet( string $key, ObjectType $type, int $id ): ?array {
+	private function groupGet( string $key, ObjectType $type, int $id, bool &$saved_empty = false ): ?array {
 		if ( '' === $key ) {
 			return null;
 		}
@@ -611,6 +610,10 @@ final class MetaInterceptor {
 				if ( null !== $top && DataTable::None === $top['table'] ) {
 					$hit = $this->groupLeaf( $top['key'], false === $cut ? '' : substr( $name, $cut + 1 ), array(), $ref );
 					if ( null !== $hit ) {
+						if ( $hit['key'] === $top['key'] && $this->store->isSavedEmpty( $type, $id, $top['key'] ) ) {
+							$saved_empty = true;
+							return array( $ref ? $top['key'] : '' );
+						}
 						$value = $this->store->get( $type, $id, $top['key'] );
 						return array( $this->groupValue( $hit, $value, $ref ) );
 					}
@@ -765,7 +768,7 @@ final class MetaInterceptor {
 			return;
 		}
 		$rows                = $this->rowsOf( $type, $id, $key );
-		$core[ $name ]       = array( (string) count( $rows ) );
+		$core[ $name ]       = array( self::rowCount( $rows ) );
 		$core[ '_' . $name ] = array( $key );
 		foreach ( $rows as $i => $row ) {
 			foreach ( $row as $sub => $part ) {
@@ -779,6 +782,16 @@ final class MetaInterceptor {
 				$core[ '_' . $raw ] = array( $def['key'] );
 			}
 		}
+	}
+
+	/**
+	 * A Series' raw meta value: its row count, '' when saved empty (as ACF saves it).
+	 *
+	 * @param array<int,mixed> $rows Rows.
+	 * @return string
+	 */
+	private static function rowCount( array $rows ): string {
+		return array() === $rows ? '' : (string) count( $rows );
 	}
 
 	/**
@@ -874,7 +887,20 @@ final class MetaInterceptor {
 				continue;
 			}
 			if ( DataTable::None === $table ) {
-				$this->addGroup( $over, (string) $row['field_name'], (string) $row['field_key'], $this->store->get( $type, $id, (string) $row['field_key'] ) );
+				$parts = $this->store->get( $type, $id, (string) $row['field_key'] );
+				$this->addGroup( $over, (string) $row['field_name'], (string) $row['field_key'], $parts );
+				if ( in_array( $this->acfType( (string) $row['field_key'] ), array( 'link', 'google_map' ), true ) ) {
+					// One serialised row in core; '' when saved empty.
+					$leaf = array(
+						'key'   => (string) $row['field_key'],
+						'table' => $table,
+						'multi' => false,
+						'path'  => array(),
+					);
+
+					$over[ (string) $row['field_name'] ]       = array( maybe_serialize( $this->groupValue( $leaf, $parts, false ) ) );
+					$over[ '_' . (string) $row['field_name'] ] = array( (string) $row['field_key'] );
+				}
 				continue;
 			}
 			$stored = $this->value( $type, $id, (string) $row['field_key'] );
@@ -997,6 +1023,7 @@ final class MetaInterceptor {
 			} else {
 				$this->store->set( $type, $id, $def['key'], $normal );
 			}
+			$this->store->dropSameName( $type, $id, $def['key'] );
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/meta/error', $e, $key, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
@@ -1028,16 +1055,19 @@ final class MetaInterceptor {
 		if ( null === $hit ) {
 			$series = '';
 			$done   = $this->seriesWrite( $key, $type, $id, null, true, $series );
-			if ( true === $done && $this->writesBoth( $series ) ) {
-				return $this->alsoCore( 'delete', $id, $key, $meta_value );
+			if ( true === $done ) {
+				$this->alsoCore( 'delete', $id, $key, $meta_value );
 			}
 			return $done ?? $check;
 		}
 		[ $def, $ref ] = $hit;
 		if ( ! $ref ) {
 			$this->store->delete( $type, $id, $def['key'] );
+			$this->store->dropSameName( $type, $id, $def['key'] );
 		}
-		return $this->writesBoth( $def['key'] ) ? $this->alsoCore( 'delete', $id, $key, $meta_value ) : true;
+		// A delete also reaches core's own row, if any (left by a port, or from before NF owned the field): it would be read again.
+		$this->alsoCore( 'delete', $id, $key, $this->writesBoth( $def['key'] ) ? $meta_value : '' );
+		return true;
 	}
 
 	/**
@@ -1067,6 +1097,7 @@ final class MetaInterceptor {
 				}
 				if ( $delete ) {
 					$this->store->delete( $type, $id, $series['key'] );
+					$this->store->dropSameName( $type, $id, $series['key'] );
 					return true;
 				}
 				$count = max( 0, (int) ( is_scalar( $value ) ? $value : 0 ) );

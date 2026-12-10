@@ -227,6 +227,7 @@ final class Bridge {
 			$def  = $this->registrar->ensure( $field );
 			$rows = $this->normalizeRows( $def, $value );
 			$this->store->setRows( $target[0], $target[1], (string) $field['key'], $rows );
+			$this->store->dropSameName( $target[0], $target[1], (string) $field['key'] );
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
@@ -263,6 +264,7 @@ final class Bridge {
 		try {
 			$def = $this->registrar->ensure( $field );
 			$this->store->set( $target[0], $target[1], $def->key, TypeMap::normalizeComposite( $field, $value ) );
+			$this->store->dropSameName( $target[0], $target[1], $def->key );
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
@@ -314,12 +316,13 @@ final class Bridge {
 		try {
 			$def    = $this->registrar->ensure( $field );
 			$normal = DataTable::None === $def->table ? TypeMap::normalizeComposite( $field, $value ) : TypeMap::normalize( $value, $def->table, $def->multi );
-			if ( null === $normal && ( '' === $value || array() === $value ) && DataTable::None !== $def->table ) {
+			if ( null === $normal && ( '' === $value || array() === $value ) ) {
 				// ACF saved the field empty: keep a marker so a standalone read returns ACF's empty value, not null.
 				$this->store->setEmpty( $target[0], $target[1], $def->key );
 			} else {
 				$this->store->set( $target[0], $target[1], $def->key, $normal );
 			}
+			$this->store->dropSameName( $target[0], $target[1], $def->key );
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
@@ -354,6 +357,7 @@ final class Bridge {
 			$def = $this->fields->byKey( (string) $field['key'] );
 			if ( null !== $def && 0 === $def->parentId ) {
 				$this->store->delete( $target[0], $target[1], $def->key );
+				$this->store->dropSameName( $target[0], $target[1], $def->key );
 			}
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores

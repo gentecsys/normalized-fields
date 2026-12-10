@@ -231,9 +231,9 @@ class SameNameFieldsTest extends WP_UnitTestCase {
 	 */
 	public function test_saved_empty_non_single_read_returns_empty_row(): void {
 		$this->store->setEmpty( ObjectType::Post, $this->post, 'field_t315_flag' );
-		$this->assertSame( array( '' ), get_post_meta( $this->post, 't315_flag' ) ); // phpcs:ignore WordPress.WP.GetMetaSingle.Missing -- Non-single read on purpose.
+		$this->assertSame( array( '' ), get_post_meta( $this->post, 't315_flag', false ) ); // phpcs:ignore WordPress.WP.GetMetaSingle.Missing -- Non-single read on purpose.
 		$this->assertSame( '', get_post_meta( $this->post, 't315_flag', true ) );
-		$this->assertSame( array(), get_post_meta( $this->post, 't315_dup' ) ); // phpcs:ignore WordPress.WP.GetMetaSingle.Missing -- Never saved: no row.
+		$this->assertSame( array(), get_post_meta( $this->post, 't315_dup', false ) ); // phpcs:ignore WordPress.WP.GetMetaSingle.Missing -- Never saved: no row.
 	}
 
 	/**
@@ -348,5 +348,48 @@ class SameNameFieldsTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'kept' ), $all['t315_list'] ?? null );
 		$this->assertSame( array( '' ), $all['t315_flag'] ?? null );
 		$this->assertSame( array( 'field_t315_flag' ), $all['_t315_flag'] ?? null );
+	}
+
+	/**
+	 * A write or a delete through one field's key replaces what the object held in the other fields of the name.
+	 */
+	public function test_one_value_per_name(): void {
+		$this->store->set( ObjectType::Post, $this->post, 'field_t315_b', 'borrowed' );
+		$this->assertSame( 'borrowed', get_post_meta( $this->post, 't315_shared', true ) );
+		$this->store->set( ObjectType::Post, $this->post, 'field_t315_a', 'own' );
+		$this->store->dropSameName( ObjectType::Post, $this->post, 'field_t315_a' );
+		$this->assertNull( $this->store->get( ObjectType::Post, $this->post, 'field_t315_b' ) );
+		$this->assertSame( 'own', get_post_meta( $this->post, 't315_shared', true ) );
+		$this->store->set( ObjectType::Post, $this->post, 'field_t315_b', 'again' );
+		delete_post_meta( $this->post, 't315_shared' );
+		$this->assertSame( '', get_post_meta( $this->post, 't315_shared', true ), 'A deleted value does not come back from the other field.' );
+	}
+
+	/**
+	 * Asked by key, the field holding the object's value answers; a write goes to the key's own field.
+	 */
+	public function test_read_by_key_follows_the_value(): void {
+		$db    = nf_db();
+		$map   = new FieldMap( $db );
+		$names = new NF\Acf\FieldNames( $db, $map, null, fn( ObjectType $t, int $id, array $r ): bool => isset( $this->store->topLevelWithValues( $t, $id )[ (int) $r['field_id'] ] ) );
+		$this->store->set( ObjectType::Post, $this->post, 'field_t315_b', 'borrowed' );
+		$this->assertSame( 'field_t315_b', $names->readFrom( 'field_t315_a', 't315_shared', ObjectType::Post, $this->post )['key'] );
+		$this->store->set( ObjectType::Post, $this->post, 'field_t315_a', 'own' );
+		$this->assertSame( 'field_t315_a', $names->readFrom( 'field_t315_a', 't315_shared', ObjectType::Post, $this->post )['key'] );
+		$this->assertSame( 'field_t315_a', $names->byKey( 'field_t315_a' )['key'] );
+	}
+
+	/**
+	 * A link saved empty has core's '' row in the meta API; one never saved has none.
+	 */
+	public function test_empty_link_meta(): void {
+		$this->assertSame( array(), get_post_meta( $this->post, 't315_link', false ) );
+		$this->store->setEmpty( ObjectType::Post, $this->post, 'field_t315_link' );
+		$this->assertSame( array( '' ), get_post_meta( $this->post, 't315_link', false ) );
+		$this->assertSame( 'field_t315_link', get_post_meta( $this->post, '_t315_link', true ) );
+		$this->assertSame( array( '' ), get_post_meta( $this->post )['t315_link'] );
+		$this->store->set( ObjectType::Post, $this->post, 'field_t315_link', array( 'url' => '/x' ) );
+		$this->assertSame( '/x', get_post_meta( $this->post, 't315_link', true )['url'] );
+		$this->assertSame( '/x', maybe_unserialize( get_post_meta( $this->post )['t315_link'][0] )['url'] );
 	}
 }
