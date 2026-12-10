@@ -324,6 +324,33 @@ class WriterTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The plugin's own hooks leave the return value alone: without ACF the bridge must not save the value first.
+	 */
+	public function test_update_field_reports_changes_through_the_plugin(): void {
+		$this->assertTrue( NF\Plugin::standalone() );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) ); // The bridge skips logged-out page views.
+		NF\Plugin::fields()->flush();
+		acf_add_local_field_group(
+			array(
+				'key'    => 'group_t36d_plugin',
+				'title'  => 'T36d plugin',
+				'fields' => array(
+					array(
+						'key'  => 'field_t36d_plugin',
+						'name' => 't36d_plugin',
+						'type' => 'text',
+					),
+				),
+			)
+		);
+		$id = $this->post();
+		$this->assertTrue( update_field( 'field_t36d_plugin', 'A', $id ) );
+		$this->assertTrue( update_field( 'field_t36d_plugin', 'B', $id ) );
+		$this->assertFalse( update_field( 'field_t36d_plugin', 'B', $id ) );
+		$this->assertSame( 'B', get_field( 't36d_plugin', $id ) );
+	}
+
+	/**
 	 * A Series saved with no rows reads false (ACF keeps its reference); delete_field also removes ACF's own meta copy,
 	 * so a value left in postmeta by a port does not come back.
 	 */
