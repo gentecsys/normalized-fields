@@ -1,6 +1,6 @@
 <?php
 /**
- * MySQL / MariaDB dialect.
+ * MySQL dialect.
  *
  * @package NF
  */
@@ -12,9 +12,9 @@ namespace NF\Backend;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * MySQL SQL text. Phase 1 covers what the store needs; the query compiler (A4) extends the rest.
+ * MySQL SQL text, also the base of MariaDB's. Phase 1 covers what the store needs; the query compiler (A4) extends the rest.
  */
-final class MysqlDialect implements DialectInterface {
+class MysqlDialect implements DialectInterface {
 
 	/**
 	 * Ident check: names come from the contract, but fail closed anyway.
@@ -145,5 +145,14 @@ final class MysqlDialect implements DialectInterface {
 	 */
 	public function statementTimeout( int $ms ): string {
 		return '/*+ MAX_EXECUTION_TIME(' . max( 1, $ms ) . ') */';
+	}
+
+	/**
+	 * MySQL compares a text that is no date as NULL.
+	 *
+	 * @return bool
+	 */
+	public function zeroDates(): bool {
+		return false;
 	}
 }

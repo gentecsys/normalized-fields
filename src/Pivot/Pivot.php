@@ -171,6 +171,15 @@ final class Pivot {
 	}
 
 	/**
+	 * Ids of every post set.
+	 *
+	 * @return int[]
+	 */
+	public function postSets(): array {
+		return array_map( 'intval', array_column( $this->db->select( 'SELECT pivot_id FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' WHERE object_type = ? ORDER BY pivot_id', array( ObjectType::Post->value ) ), 'pivot_id' ) );
+	}
+
+	/**
 	 * Object type of a set (posts when the set is unknown).
 	 *
 	 * @param int $pivotId Pivot set id.
@@ -280,6 +289,85 @@ final class Pivot {
 	}
 
 	/**
+	 * Option listing the names some post of a type holds in another collection's field of that name: post type => name => 1.
+	 */
+	public const BORROWED_OPTION = 'nf_borrowed_fields';
+
+	/**
+	 * Whether some post of a type holds a field's value in another collection's field of the same name (written
+	 * through that field's key, which ACF accepts). The pivot and the type's own field do not show such values.
+	 *
+	 * @param string $postType Post type.
+	 * @param string $name     Field name.
+	 * @return bool
+	 */
+	public static function isBorrowed( string $postType, string $name ): bool {
+		$all = get_option( self::BORROWED_OPTION, array() );
+		return is_array( $all ) && isset( $all[ $postType ][ $name ] );
+	}
+
+	/**
+	 * Same-name fields of other collections, by post type and FieldMap generation: name => [own field ids, other field ids].
+	 *
+	 * @var array<string,array<string,array{0:int[],1:int[]}>>
+	 */
+	private array $shared = array();
+
+	/**
+	 * Record the names a post holds only in another field than the one queries read: the set's slot, or without a
+	 * slot the field of the post type's own collections.
+	 *
+	 * @param int $pivotId Pivot set id.
+	 * @param int $postId  Post id.
+	 * @return void
+	 */
+	private function noteBorrowed( int $pivotId, int $postId ): void {
+		$postType = (string) get_post_type( $postId );
+		$memo     = get_current_blog_id() . '|' . FieldMap::generation() . '|' . $postType;
+		if ( ! isset( $this->shared[ $memo ] ) ) {
+			$by = array();
+			foreach ( $this->fields->children( 0 ) as $def ) {
+				$by[ $def->name ][] = array(
+					'field_key' => $def->key,
+					'field_id'  => $def->id,
+				);
+			}
+			$scope                 = new FieldScope();
+			$this->shared[ $memo ] = array();
+			foreach ( $by as $name => $rows ) {
+				$hits = count( $rows ) > 1 ? $scope->candidates( $rows, ObjectType::Post, $postType ) : array();
+				if ( array() !== $hits && count( $hits ) < count( $rows ) ) {
+					$this->shared[ $memo ][ $name ] = array( array_column( $hits, 'field_id' ), array_column( FieldScope::others( $rows, $hits ), 'field_id' ) );
+				}
+			}
+		}
+		if ( array() === $this->shared[ $memo ] ) {
+			return;
+		}
+		$held    = $this->store->topLevelWithValues( ObjectType::Post, $postId );
+		$slotted = array();
+		foreach ( $this->slots( $pivotId ) as $slot ) {
+			$slotted[ $slot['name'] ][] = $slot['id'];
+		}
+		$new = array();
+		foreach ( $this->shared[ $memo ] as $name => list( $own, $others ) ) {
+			if ( isset( $slotted[ $name ] ) ) {
+				$others = array_diff( array_merge( $own, $others ), $slotted[ $name ] );
+				$own    = $slotted[ $name ];
+			}
+			if ( array() === array_intersect_key( $held, array_flip( $own ) ) && array() !== array_intersect_key( $held, array_flip( $others ) ) && ! self::isBorrowed( $postType, (string) $name ) ) {
+				$new[ (string) $name ] = 1;
+			}
+		}
+		if ( array() !== $new ) {
+			$all              = get_option( self::BORROWED_OPTION, array() );
+			$all              = is_array( $all ) ? $all : array();
+			$all[ $postType ] = $new + ( $all[ $postType ] ?? array() );
+			update_option( self::BORROWED_OPTION, $all, true );
+		}
+	}
+
+	/**
 	 * Write-through: rewrite one object's pivot row from the typed tables and bump the set's write_version, in one transaction.
 	 *
 	 * @param int                 $pivotId  Pivot set id.
@@ -289,6 +377,9 @@ final class Pivot {
 	 */
 	public function sync( int $pivotId, int $objectId, array $core ): void {
 		$type = $this->setType( $pivotId );
+		if ( ObjectType::Post === $type ) {
+			$this->noteBorrowed( $pivotId, $objectId );
+		}
 		$this->db->transaction(
 			function () use ( $pivotId, $objectId, $core, $type ): void {
 				$d      = $this->db->dialect();

@@ -97,4 +97,11 @@ interface DialectInterface {
 	 * @return string
 	 */
 	public function statementTimeout( int $ms ): string;
+
+	/**
+	 * Whether comparing a text cast to a date or time, when it is none, compares the zero date (true) or NULL (false).
+	 *
+	 * @return bool
+	 */
+	public function zeroDates(): bool;
 }

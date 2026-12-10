@@ -446,7 +446,7 @@ final class Plugin {
 			$context    = $bridge ? self::queryContext()->scoped( static fn( string $key ): bool => self::ownership()->owns( $key ) ) : self::queryContext();
 			$pre        = new Query\PreQuery( $context, $bridge );
 			$services[] = $pre;
-			$services[] = new Query\Hybrid( $context, $pre );
+			$services[] = new Query\Hybrid( $context, $pre, static fn( string $key ): bool => self::ownership()->writesBoth( $key ) );
 		}
 		return $services;
 	}

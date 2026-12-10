@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Query;
 
+use NF\Pivot\Pivot;
 use NF\Storage\ObjectType;
 use NF\Storage\Status;
 
@@ -83,8 +84,40 @@ final class ArgsTranslator {
 	 * @param bool                                  $loggedIn       Whether a user is logged in; core then adds their own `private` posts to a
 	 *                                                              query without `post_status`, which the translator does not answer.
 	 * @param bool|null                             $exactDecimals  Compare decimal fields by stored value; null reads the `nf/query/exact_decimals` filter.
+	 * @param \Closure|null                         $mayBeEmpty     Whether a field (name, post type) may be saved empty: ACF then keeps a `''` meta row the typed tables
+	 *                                                              do not show, so only comparisons `''` cannot match are translated; null when no field is.
 	 */
-	public function __construct( private $fieldKind, private bool $loggedIn = false, private ?bool $exactDecimals = null ) {}
+	public function __construct( private $fieldKind, private bool $loggedIn = false, private ?bool $exactDecimals = null, private ?\Closure $mayBeEmpty = null ) {}
+
+	/**
+	 * Whether a field may be saved empty on a post type.
+	 *
+	 * @param string $key  Field name.
+	 * @param string $type Post type.
+	 * @return bool
+	 */
+	private function maybeEmpty( string $key, string $type ): bool {
+		return null !== $this->mayBeEmpty && (bool) ( $this->mayBeEmpty )( $key, $type );
+	}
+
+	/**
+	 * Whether an empty meta string cannot match a comparison: `=` and IN with values that are not empty or zero.
+	 *
+	 * @param string $op    Operator.
+	 * @param mixed  $value Value.
+	 * @return bool
+	 */
+	private static function skipsEmpty( string $op, mixed $value ): bool {
+		if ( ! in_array( $op, array( '=', 'in' ), true ) ) {
+			return false;
+		}
+		foreach ( (array) $value as $v ) {
+			if ( ! is_scalar( $v ) || '' === trim( (string) $v ) || ( is_numeric( $v ) && 0.0 === (float) $v ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
 
 	/**
 	 * Whether decimal fields compare their exact stored values instead of core's cast values.
@@ -183,7 +216,7 @@ final class ArgsTranslator {
 		}
 		if ( ! empty( $args['meta_key'] ) ) {
 			// A bare meta_key without orderby only filters on existence in core.
-			if ( ! is_string( $args['meta_key'] ) || null === $this->kind( $args['meta_key'], $type ) ) {
+			if ( ! is_string( $args['meta_key'] ) || null === $this->kind( $args['meta_key'], $type ) || $this->maybeEmpty( $args['meta_key'], $type ) ) {
 				return null;
 			}
 			$clauses[] = new Condition( $args['meta_key'], 'not_null' );
@@ -376,6 +409,9 @@ final class ArgsTranslator {
 			$op      = self::META_OPS[ $compare ] ?? null;
 			if ( null === $op ) {
 				return null; // LIKE, REGEXP and the rest are for later WPs.
+			}
+			if ( $this->maybeEmpty( $key, $post_type ) && ( Pivot::isBorrowed( $post_type, $key ) || ! self::skipsEmpty( $op, $clause['value'] ?? '' ) ) ) {
+				return null; // A field saved empty has a meta row in core that only MetaSet counts.
 			}
 			if ( in_array( $op, array( 'null', 'not_null' ), true ) ) {
 				if ( 'not_null' === $op && array_key_exists( 'value', $clause ) ) {
