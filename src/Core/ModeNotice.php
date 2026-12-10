@@ -39,13 +39,15 @@ final class ModeNotice {
 	 *
 	 * @param SiteMode|null $stored    Stored mode.
 	 * @param bool          $acfActive Whether ACF or SCF is active now.
+	 * @param bool          $owned     Whether NF owns any collection (bridge sites).
 	 * @return string
 	 */
-	public static function message( ?SiteMode $stored, bool $acfActive ): string {
+	public static function message( ?SiteMode $stored, bool $acfActive, bool $owned = false ): string {
 		if ( SiteMode::AcfDataOnly === $stored && ! $acfActive ) {
 			return __( 'This site has ACF field definitions, but ACF is not active. NF owns no fields yet, so field values are not read from NF. Reactivate ACF or Secure Custom Fields, then run wp nf port scan to move the data into NF. To register the field definitions without ACF, run wp nf port definitions.', 'normalized-fields' );
 		}
-		if ( SiteMode::Bridge === $stored && ! $acfActive ) {
+		if ( SiteMode::Bridge === $stored && ! $acfActive && ! $owned ) {
+			// With collections NF owns, ACF switched off is the expected last step of a migration.
 			return __( 'ACF was deactivated since NF last checked this site. Fields moved to NF keep working only when NF owns them. Run wp nf mode refresh to re-detect the site mode.', 'normalized-fields' );
 		}
 		if ( ( SiteMode::Native === $stored || SiteMode::AcfDataOnly === $stored ) && $acfActive ) {
@@ -63,7 +65,8 @@ final class ModeNotice {
 		if ( ! current_user_can( Upgrader::CAPABILITY ) ) {
 			return;
 		}
-		$text = self::message( ( new Ownership() )->mode(), defined( 'ACF_VERSION' ) );
+		$owner = new Ownership();
+		$text  = self::message( $owner->mode(), defined( 'ACF_VERSION' ), $owner->anyOwned() );
 		if ( '' !== $text ) {
 			echo '<div class="notice notice-warning"><p>' . esc_html( $text ) . '</p></div>';
 		}

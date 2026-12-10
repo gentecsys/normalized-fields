@@ -55,15 +55,23 @@ final class Ownership {
 	/**
 	 * Detect the mode of this site.
 	 *
-	 * @param bool $acfActive  Whether ACF or SCF is active.
-	 * @param bool $acfData    Whether ACF definitions exist (field group posts or acf-json files).
+	 * A bridge site whose collections NF already owns (read-nf or standalone) stays bridge when ACF is switched off:
+	 * acf-data-only owns nothing and would send those collections' reads and writes back to wp_postmeta.
+	 *
+	 * @param bool          $acfActive Whether ACF or SCF is active.
+	 * @param bool          $acfData   Whether ACF definitions exist (field group posts or acf-json files).
+	 * @param SiteMode|null $stored    Mode stored now.
+	 * @param bool          $owned     Whether any collection is at a stage where NF owns its values.
 	 * @return SiteMode
 	 */
-	public static function detect( bool $acfActive, bool $acfData ): SiteMode {
+	public static function detect( bool $acfActive, bool $acfData, ?SiteMode $stored = null, bool $owned = false ): SiteMode {
 		if ( $acfActive ) {
 			return SiteMode::Bridge;
 		}
-		return $acfData ? SiteMode::AcfDataOnly : SiteMode::Native;
+		if ( ! $acfData ) {
+			return SiteMode::Native;
+		}
+		return SiteMode::Bridge === $stored && $owned ? SiteMode::Bridge : SiteMode::AcfDataOnly;
 	}
 
 	/**
@@ -72,7 +80,9 @@ final class Ownership {
 	 * @return SiteMode
 	 */
 	public static function refresh(): SiteMode {
-		$mode = self::detect( defined( 'ACF_VERSION' ), self::hasAcfData() );
+		$now  = new self();
+		$was  = $now->mode();
+		$mode = self::detect( defined( 'ACF_VERSION' ), self::hasAcfData(), $was, $now->anyOwnedIn( SiteMode::Bridge ) );
 		update_option( self::MODE_OPTION, $mode->value, true );
 		return $mode;
 	}

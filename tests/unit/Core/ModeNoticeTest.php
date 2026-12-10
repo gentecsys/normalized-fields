@@ -24,6 +24,7 @@ class ModeNoticeTest extends WP_UnitTestCase {
 		$this->assertSame( '', ModeNotice::message( SiteMode::Native, false ) );
 		$this->assertSame( '', ModeNotice::message( SiteMode::Bridge, true ) );
 		$this->assertSame( '', ModeNotice::message( null, false ) );
+		$this->assertSame( '', ModeNotice::message( SiteMode::Bridge, false, true ), 'ACF off is expected once NF owns collections.' );
 	}
 
 	/**
