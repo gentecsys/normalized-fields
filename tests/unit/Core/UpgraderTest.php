@@ -134,6 +134,48 @@ class UpgraderTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Schema 11: the pivot's keys end in object_id, in one ALTER, so a list by a value and then by ID is read in order.
+	 */
+	public function test_pivot_keys_give_the_order() {
+		global $wpdb;
+		NF\Install\Schema::install();
+		$pivot = $wpdb->prefix . 'nf_pivot';
+		$wpdb->query( "ALTER TABLE {$pivot} DROP KEY by_published, ADD KEY by_published (pivot_id, status, published), DROP KEY n1, ADD KEY n1 (pivot_id, n1), ADD KEY own (pivot_id, parent_id)" ); // phpcs:ignore WordPress.DB
+		update_option( Upgrader::OPTION, 10 );
+		$alters = array();
+		$log    = static function ( string $sql ) use ( &$alters ): string {
+			if ( 0 === stripos( ltrim( $sql ), 'ALTER TABLE' ) ) {
+				$alters[] = $sql;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $log );
+		$this->assertTrue( ( new Upgrader() )->maybe_upgrade() );
+		remove_filter( 'query', $log );
+		$this->assertCount( 1, $alters, implode( "\n", $alters ) );
+		$this->assertStringNotContainsString( ' own ', $alters[0], "A key NF didn't make is left alone." );
+		$wpdb->query( "ALTER TABLE {$pivot} DROP KEY own" ); // phpcs:ignore WordPress.DB
+
+		$rows = array();
+		for ( $id = 1; $id <= 50; $id++ ) {
+			$rows[] = "(65000, {$id}, 1, '2026-01-01 00:00:00', {$id})";
+		}
+		$wpdb->query( "INSERT INTO {$pivot} (pivot_id, object_id, status, published, n1) VALUES " . implode( ', ', $rows ) ); // phpcs:ignore WordPress.DB
+		$extra = array();
+		foreach ( array(
+			'by_published' => 'status = 1 ORDER BY published DESC, object_id DESC',
+			'n1'           => 'status = 1 ORDER BY n1 DESC, object_id DESC',
+		) as $key => $tail ) {
+			$plan          = $wpdb->get_row( "EXPLAIN SELECT object_id FROM {$pivot} FORCE INDEX ({$key}) WHERE pivot_id = 65000 AND {$tail} LIMIT 5", ARRAY_A ); // phpcs:ignore WordPress.DB
+			$extra[ $key ] = (string) ( $plan['Extra'] ?? '' );
+		}
+		$wpdb->query( "DELETE FROM {$pivot} WHERE pivot_id = 65000" ); // phpcs:ignore WordPress.DB
+		foreach ( $extra as $key => $text ) {
+			$this->assertStringNotContainsString( 'filesort', $text, $key );
+		}
+	}
+
+	/**
 	 * Only migrations newer than the stored version run, in order.
 	 */
 	public function test_migrations_run_in_order_once() {
