@@ -107,6 +107,10 @@ class WriteBothTest extends WP_UnitTestCase {
 		update_post_meta( $this->post, 'wb_tags', wp_slash( array( 'a\\b', 'c' ) ) );
 		$this->assertSame( array( 'a\\b', 'c' ), $this->store->get( ObjectType::Post, $this->post, 'field_wb_tags' ) );
 		$this->assertSame( array( 'a\\b', 'c' ), maybe_unserialize( $this->core( 'wb_tags' )[0] ) );
+		// A list saved empty as '' is '' in core's row too.
+		update_post_meta( $this->post, 'wb_tags', '' );
+		$this->assertSame( array(), $this->store->get( ObjectType::Post, $this->post, 'field_wb_tags' ) );
+		$this->assertSame( array( null ), $this->core( 'wb_tags' ) ); // get_col() gives '' as null.
 		delete_post_meta( $this->post, 'wb_price' );
 		delete_post_meta( $this->post, '_wb_price' );
 		$this->assertNull( $this->store->get( ObjectType::Post, $this->post, 'field_wb_price' ) );

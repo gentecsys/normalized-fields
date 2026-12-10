@@ -147,7 +147,7 @@ final class BackFill {
 	 */
 	private function settle( array &$report, int|string $id, array $field, array $nf, array $acf, bool $dryRun, bool $deleteMissing ): void {
 		if ( $nf[0] ) {
-			if ( $acf[0] && array() === ValueComparer::diff( $acf[1], $nf[1] ) ) {
+			if ( $acf[0] && array() === ValueComparer::diff( $acf[1], $nf[1] ) && ! self::blankButOther( $acf[1], $nf[1] ) ) {
 				return;
 			}
 			$kind = 'written';
@@ -194,6 +194,17 @@ final class BackFill {
 			return true;
 		}
 		return null === $value || '' === $value || false === $value;
+	}
+
+	/**
+	 * Whether two lists that hold nothing differ in shape (other keys, or another count of empty rows).
+	 *
+	 * @param mixed $a Raw value.
+	 * @param mixed $b Raw value.
+	 * @return bool
+	 */
+	private static function blankButOther( mixed $a, mixed $b ): bool {
+		return is_array( $a ) && is_array( $b ) && self::blank( $a ) && self::blank( $b ) && $a != $b; // phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual -- '' and null are the same nothing.
 	}
 
 	/**

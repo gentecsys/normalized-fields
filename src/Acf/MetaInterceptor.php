@@ -1013,12 +1013,13 @@ final class MetaInterceptor {
 		if ( $isAdd && ( $unique || ! $def['multi'] ) && null !== $current && array() !== $current ) {
 			return false; // A scalar field holds one value; $unique refuses a second one.
 		}
+		$list = $value; // Core's own row, under write-both, gets the value as it came.
 		if ( $def['multi'] && ! is_array( $value ) ) {
-			$value = '' === $value || null === $value ? array() : array( $value );
+			$list = '' === $value || null === $value ? array() : array( $value );
 		}
 		try {
-			$normal = TypeMap::normalize( $value, $def['table'], $def['multi'] );
-			if ( ( null === $normal || array() === $normal ) && ( '' === $value || array() === $value ) && DataTable::Rows !== $def['table'] ) {
+			$normal = TypeMap::normalize( $list, $def['table'], $def['multi'] );
+			if ( ( null === $normal || array() === $normal ) && ( '' === $list || array() === $list ) && DataTable::Rows !== $def['table'] ) {
 				$this->store->setEmpty( $type, $id, $def['key'] ); // Saved empty, as core keeps '' for the meta row.
 			} else {
 				$this->store->set( $type, $id, $def['key'], $normal );
