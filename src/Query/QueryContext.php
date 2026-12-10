@@ -19,6 +19,7 @@ use NF\Storage\FieldDef;
 use NF\Storage\FieldMap;
 use NF\Storage\ObjectType;
 use NF\Storage\Status;
+use NF\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -79,7 +80,7 @@ final class QueryContext {
 		}
 		if ( ! isset( $this->byName[2][ $name ] ) ) {
 			$this->byName[2][ $name ] = $this->db->select(
-				'SELECT field_id, field_key, data_table, multi FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_name = ? AND parent_id = 0 ORDER BY field_id',
+				'SELECT field_id, field_key, field_name, data_table, multi FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_name = ? AND parent_id = 0 ORDER BY field_id',
 				array( $name )
 			);
 		}
@@ -599,6 +600,16 @@ final class QueryContext {
 		if ( null === $r || ( null !== $this->owns && ! ( $this->owns )( (string) $r['field_key'] ) ) ) {
 			return null;
 		}
+		return $this->kindOf( $r );
+	}
+
+	/**
+	 * Kind of a field row, as fieldKind().
+	 *
+	 * @param array<string,mixed> $r Field row.
+	 * @return string|null
+	 */
+	public function kindOf( array $r ): ?string {
 		if ( 1 === (int) $r['multi'] ) {
 			return 'int' === (string) $r['data_table'] ? 'related' : null; // Relationship-like: a set of ids.
 		}
@@ -613,6 +624,79 @@ final class QueryContext {
 			},
 			default       => null,
 		};
+	}
+
+	/**
+	 * Rows of the NF-owned top-level fields a name stands for on a post type, the one an object's value is read from
+	 * first: its collections' fields, last first, then same-name fields of other collections (ACF accepts a value
+	 * written through their key, as the meta row is named after the field).
+	 *
+	 * @param string $key    Field name.
+	 * @param string $type   Post type.
+	 * @param bool   $others Include the fields of other collections.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function fieldsNamed( string $key, string $type, bool $others = true ): array {
+		$all  = $this->topRows( $key );
+		$hits = ( new FieldScope() )->candidates( $all, ObjectType::Post, $type );
+		if ( array() === $hits ) {
+			return array();
+		}
+		$rows = array_merge( array_reverse( $hits ), $others ? FieldScope::others( $all, $hits ) : array() );
+		return array_values( array_filter( $rows, fn( array $r ): bool => null === $this->owns || ( $this->owns )( (string) $r['field_key'] ) ) );
+	}
+
+	/**
+	 * Whether a scalar field may have values outside its typed table (saved empty, or an array kept as is).
+	 *
+	 * @param int $fieldId Field ID.
+	 * @return bool
+	 */
+	public static function hasUntyped( int $fieldId ): bool {
+		$ids = get_option( Store::OFF_TYPE_OPTION, array() );
+		return is_array( $ids ) && in_array( $fieldId, array_map( 'intval', $ids ), true );
+	}
+
+	/**
+	 * Whether a field of this name on the post type may have values outside its typed table, which the pivot and the
+	 * typed tables do not show (or in another collection's field): comparisons that match an empty string, existence and
+	 * sorting then need MetaSet.
+	 *
+	 * @param string $key  Field name.
+	 * @param string $type Post type.
+	 * @return bool
+	 */
+	public function mayBeEmpty( string $key, string $type ): bool {
+		if ( Pivot::isBorrowed( $type, $key ) ) {
+			return true; // Some objects hold the value in another collection's field of the same name.
+		}
+		foreach ( $this->fieldsNamed( $key, $type, false ) as $r ) {
+			if ( self::hasUntyped( (int) $r['field_id'] ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Read from NF's tables, under the statement timeout when one applies to this request.
+	 *
+	 * @param string                  $sql    SELECT.
+	 * @param array<int|string,mixed> $params Params.
+	 * @return array<int,array<string,mixed>>
+	 * @throws QueryTimeoutException When the database cancelled the statement.
+	 */
+	public function read( string $sql, array $params ): array {
+		return $this->cold( $sql, $params );
+	}
+
+	/**
+	 * Evaluator for meta queries the compiler does not answer.
+	 *
+	 * @return MetaSet
+	 */
+	public function metaSet(): MetaSet {
+		return new MetaSet( $this->db, $this );
 	}
 
 	/**

@@ -272,13 +272,12 @@ class HybridTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * An NF key fails closed when the query can reach several post types.
+	 * An NF key is answered by NF when the query can reach several post types.
 	 *
 	 * @dataProvider multi_type_provider
 	 * @param mixed $type post_type value.
 	 */
-	public function test_several_post_types_fail_closed_for_nf_key( $type ): void {
-		$this->setExpectedIncorrectUsage( Hybrid::class );
+	public function test_several_post_types_answer_an_nf_key( $type ): void {
 		$q = $this->hy_run(
 			array(
 				'post_type'  => $type,
@@ -292,8 +291,9 @@ class HybridTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		$this->assertSame( 'hybrid-failed', $q->get( 'nf_mode' ) );
-		$this->assertSame( array(), $q->posts );
+		$this->assertSame( 'exact', $q->get( 'nf_mode' ) );
+		$expected = 'any' === $type ? array() : array_reverse( array_slice( $this->ids, 4 ) ); // 'any' skips the test type: it is not public.
+		$this->assertSame( $expected, wp_list_pluck( $q->posts, 'ID' ) );
 	}
 
 	/**
@@ -319,23 +319,22 @@ class HybridTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A hand-back after the short-circuit was expected returns no rows and fires the action.
+	 * A query the short-circuit hands back (a sort field without a slot) is answered without it.
 	 */
-	public function test_hand_back_fails_closed(): void {
-		$this->setExpectedIncorrectUsage( Hybrid::class );
-		$q = new WP_Query();
+	public function test_hand_back_is_answered(): void {
+		$args = array(
+			'post_type' => self::TYPE,
+			'meta_key'  => 'hyprice',
+			'orderby'   => 'meta_value_num',
+			'order'     => 'DESC',
+			'fields'    => 'ids',
+		);
+		$q    = new WP_Query();
+		$q->parse_query( $args );
 		$this->hy_pending( $q );
-		$fired = 0;
-		$count = static function () use ( &$fired ): void {
-			++$fired;
-		};
-		add_action( 'nf/hybrid/failed', $count );
-		$out = $this->hook->guardHandBack( null, $q );
-		remove_action( 'nf/hybrid/failed', $count );
-		$this->assertSame( array(), $out );
-		$this->assertSame( 'hybrid-failed', $q->get( 'nf_mode' ) );
-		$this->assertSame( 0, $q->found_posts );
-		$this->assertSame( 1, $fired );
+		$this->assertSame( array_reverse( $this->ids ), array_map( 'intval', $this->hook->guardHandBack( null, $q ) ) );
+		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 7, $q->found_posts );
 	}
 
 	/**
@@ -387,10 +386,9 @@ class HybridTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * OR between an NF clause and a core clause cannot be split: fail closed.
+	 * OR between an NF clause and a core clause.
 	 */
-	public function test_or_with_core_clause_fails_closed(): void {
-		$this->setExpectedIncorrectUsage( Hybrid::class );
+	public function test_or_with_core_clause(): void {
 		$q = $this->hy_run(
 			array(
 				'meta_query' => array(
@@ -408,15 +406,14 @@ class HybridTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		$this->assertSame( array(), $q->posts );
-		$this->assertSame( 'hybrid-failed', $q->get( 'nf_mode' ) );
+		$this->assertSame( array_reverse( $this->ids ), wp_list_pluck( $q->posts, 'ID' ) );
+		$this->assertSame( 'exact', $q->get( 'nf_mode' ) );
 	}
 
 	/**
 	 * OR across NF clauses only is not read as AND.
 	 */
-	public function test_or_across_nf_clauses_fails_closed(): void {
-		$this->setExpectedIncorrectUsage( Hybrid::class );
+	public function test_or_across_nf_clauses(): void {
 		$q = $this->hy_run(
 			array(
 				'meta_query' => array(
@@ -436,8 +433,8 @@ class HybridTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		$this->assertSame( array(), $q->posts );
-		$this->assertSame( 'hybrid-failed', $q->get( 'nf_mode' ) );
+		$this->assertSame( array( $this->ids[1], $this->ids[0] ), wp_list_pluck( $q->posts, 'ID' ) );
+		$this->assertSame( 'exact', $q->get( 'nf_mode' ) );
 	}
 
 	/**
@@ -455,18 +452,17 @@ class HybridTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A meta_value_num filter on an NF key is not silently dropped.
+	 * A meta_value_num argument filters on the key's existence, as in core.
 	 */
-	public function test_meta_value_num_fails_closed(): void {
-		$this->setExpectedIncorrectUsage( Hybrid::class );
+	public function test_meta_value_num(): void {
 		$q = $this->hy_run(
 			array(
 				'meta_key'       => 'hyprice',
 				'meta_value_num' => 30,
 			)
 		);
-		$this->assertSame( array(), $q->posts );
-		$this->assertSame( 'hybrid-failed', $q->get( 'nf_mode' ) );
+		$this->assertSame( array_reverse( $this->ids ), wp_list_pluck( $q->posts, 'ID' ) ); // Core filters on the key only.
+		$this->assertSame( 'exact', $q->get( 'nf_mode' ) );
 	}
 
 	/**

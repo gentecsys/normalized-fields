@@ -72,6 +72,22 @@ final class PivotSync {
 		add_action( 'profile_update', array( $this, 'onUserSaved' ), 20, 1 );
 		add_action( 'nf/query/before', array( $this, 'flush' ), 10, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_action( 'shutdown', array( $this, 'flush' ), 1, 0 );
+		add_action( 'nf/upgraded', array( $this, 'onUpgraded' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	}
+
+	/**
+	 * After an upgrade from before schema 10: rebuild the post sets once, which lists the same-name fields in use
+	 * (Pivot::isBorrowed()).
+	 *
+	 * @param mixed $from Schema version before the upgrade.
+	 * @return void
+	 */
+	public function onUpgraded( mixed $from ): void {
+		if ( (int) $from < 10 ) {
+			foreach ( $this->pivot->postSets() as $set ) {
+				$this->queueRebuild( $set );
+			}
+		}
 	}
 
 	/**

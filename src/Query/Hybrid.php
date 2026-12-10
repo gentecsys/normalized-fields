@@ -77,12 +77,20 @@ final class Hybrid {
 	private ?\WeakMap $pending = null;
 
 	/**
+	 * Set while a query the short-circuit handed back is run again: the next query skips the short-circuit.
+	 *
+	 * @var bool
+	 */
+	private bool $handedBack = false;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param QueryContext $context Query context.
-	 * @param PreQuery     $pre     Full short-circuit, asked first.
+	 * @param QueryContext  $context     Query context.
+	 * @param PreQuery      $pre         Full short-circuit, asked first.
+	 * @param \Closure|null $coreCurrent Whether core's meta rows of a field key are kept current (write-both), so core may answer what NF can't.
 	 */
-	public function __construct( private QueryContext $context, private PreQuery $pre ) {}
+	public function __construct( private QueryContext $context, private PreQuery $pre, private ?\Closure $coreCurrent = null ) {}
 
 	/**
 	 * Add hooks.
@@ -97,7 +105,7 @@ final class Hybrid {
 	}
 
 	/**
-	 * Fail closed when the full short-circuit handed back a query that names NF fields (no pivot set, backend error).
+	 * Answer a query that names NF fields when the full short-circuit handed it back (no pivot set, unsupported shape).
 	 *
 	 * @param mixed     $posts Posts from earlier filters.
 	 * @param \WP_Query $query Query.
@@ -111,15 +119,17 @@ final class Hybrid {
 		if ( null !== $posts ) {
 			return $posts; // Answered by the short-circuit or another plugin.
 		}
-		$query->set( 'nf_mode', 'hybrid-failed' );
-		// Same hook and arguments as failClosed(); the reason is 'short-circuit handed back'.
-		do_action( 'nf/hybrid/failed', 'short-circuit handed back', $query ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-			_doing_it_wrong( __CLASS__, esc_html( 'NF could not answer a query on its fields (short-circuit handed back); it returned no rows.' ), '0.1.0' );
+		// No pivot set, or a shape the pivot cannot answer: run it again without the short-circuit.
+		$this->handedBack = true;
+		try {
+			$again = new \WP_Query( $query->query_vars );
+		} finally {
+			$this->handedBack = false;
 		}
-		$query->found_posts   = 0;
-		$query->max_num_pages = 0;
-		return array();
+		$query->set( 'nf_mode', $again->get( 'nf_mode' ) );
+		$query->found_posts   = $again->found_posts;
+		$query->max_num_pages = $again->max_num_pages;
+		return $again->posts;
 	}
 
 	/**
@@ -177,10 +187,13 @@ final class Hybrid {
 		if ( null !== $query->get( 'nf_mode' ) && '' !== $query->get( 'nf_mode' ) ) {
 			return;
 		}
-		$vars = $query->query_vars;
-		$type = $this->postType( $vars );
+		$skip             = $this->handedBack;
+		$this->handedBack = false;
+		$vars             = $query->query_vars;
+		$type             = $this->postType( $vars );
+		$types            = $this->candidateTypes( $vars, $type );
 		try {
-			$split = $this->split( $vars, $type, $this->candidateTypes( $vars, $type ) );
+			$split = $this->split( $vars, $type, $types );
 		} catch ( \Throwable $e ) {
 			$this->failClosed( $query, 'backend: ' . $e->getMessage() );
 			return;
@@ -188,41 +201,39 @@ final class Hybrid {
 		if ( null === $split ) {
 			return; // No NF field in the query: core as usual.
 		}
-		if ( $this->pre->translatable( $query ) ) {
-			// The full short-circuit answers it; if it hands back anyway, guardHandBack() fails closed.
+		if ( ! $skip && $this->pre->translatable( $query ) ) {
+			// The full short-circuit answers it; if it hands back anyway, guardHandBack() runs it again.
 			$this->pending         ??= new \WeakMap();
 			$this->pending[ $query ] = true;
 			return;
 		}
-		$this->strip( $query, $split );
-		if ( null === $split['args'] || null === $type ) {
-			$this->failClosed( $query, 'unsupported NF condition' );
-			return;
-		}
 		if ( ! Upgrader::isCurrent() ) {
+			$this->strip( $query, $split );
 			$this->failClosed( $query, 'schema not current' );
 			return;
 		}
 		$cap = max( 1, (int) apply_filters( 'nf/hybrid/id_cap', self::ID_CAP ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		try {
-			$spec = ( new ArgsTranslator( array( $this->context, 'fieldKind' ), false ) )->translate( $split['args'] );
-			if ( null === $spec ) {
-				$this->failClosed( $query, 'unsupported NF condition' );
-				return;
+			$spec = null === $split['args'] || null === $type ? null : $this->translator( false )->translate( $split['args'] );
+			$ids  = null;
+			if ( null !== $spec ) {
+				$full = new QuerySpec( $spec->type, $spec->subtype, Status::cases(), $spec->conditions, $spec->orders, 0, 0, $spec->masks, $spec->rows );
+				$ids  = $this->context->idsOrNull( $this->limited( $full, array(), $cap + 1, 0 ) );
 			}
-			$full = new QuerySpec( $spec->type, $spec->subtype, Status::cases(), $spec->conditions, $spec->orders, 0, 0, $spec->masks, $spec->rows );
-			$spec = $this->limited( $full, array(), $cap + 1, 0 );
-			$ids  = $this->context->idsOrNull( $spec );
-			if ( null === $ids ) {
-				$this->failClosed( $query, 'no pivot set for the post type' );
-				return;
-			}
+		} catch ( UnsupportedQueryException $e ) {
+			$ids = null;
 		} catch ( \Throwable $e ) {
+			$this->strip( $query, $split );
 			$this->failClosed( $query, 'backend: ' . $e->getMessage() );
 			return;
 		}
+		if ( null === $ids || ! isset( $full ) ) {
+			$this->exact( $query, $split, $types, $cap, isset( $full ) ? 'no pivot set for the post type' : 'unsupported NF condition' );
+			return;
+		}
+		$this->strip( $query, $split );
 		if ( count( $ids ) > $cap ) {
-			$this->large( $query, $split, $full, $cap );
+			$this->large( $query, $split, $full, $cap, $types, $vars );
 			return;
 		}
 		$existing = array_map( 'intval', (array) $query->get( 'post__in' ) );
@@ -234,6 +245,212 @@ final class Hybrid {
 			$query->set( 'orderby', 'post__in' );
 		}
 		$query->set( 'nf_mode', 'hybrid' );
+	}
+
+	/**
+	 * Argument translator over this context's fields.
+	 *
+	 * @param bool $loggedIn Whether a user is logged in.
+	 * @return ArgsTranslator
+	 */
+	private function translator( bool $loggedIn ): ArgsTranslator {
+		return new ArgsTranslator( array( $this->context, 'fieldKind' ), $loggedIn, null, $this->context->mayBeEmpty( ... ) );
+	}
+
+	/**
+	 * Answer any meta_query on NF fields: the whole meta part becomes a set of IDs (see MetaSet), sorted by meta value
+	 * when the query asks for it; core applies the rest of the query.
+	 *
+	 * @param \WP_Query           $query  Query.
+	 * @param array<string,mixed> $split  Split.
+	 * @param string[]            $types  Post types the query can reach.
+	 * @param int                 $cap    ID cap.
+	 * @param string              $reason Why the faster paths could not answer, reported if this one cannot either.
+	 * @return void
+	 * @throws UnsupportedQueryException Never: caught here.
+	 */
+	private function exact( \WP_Query $query, array $split, array $types, int $cap, string $reason ): void {
+		$vars = $query->query_vars;
+		$tree = new \WP_Meta_Query();
+		$tree->parse_query_vars( $vars );
+		try {
+			if ( ! empty( $vars['nf'] ) ) {
+				throw new UnsupportedQueryException( 'The nf argument.' );
+			}
+			$sets   = $this->context->metaSet();
+			$set    = $sets->evaluate( (array) $tree->queries, $types );
+			$orders = $this->metaOrders( $vars, $tree );
+			$this->strip( $query, array_merge( $split, array( 'meta_query' => array(), 'strip_key' => true ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+			$ids = array_keys( $set['ids'] );
+			$own = array_map( 'intval', (array) $query->get( 'post__in' ) );
+			if ( array() !== $own && ! $set['not'] ) {
+				$ids = array_values( array_intersect( $own, $ids ) );
+			} elseif ( array() !== $own ) {
+				$ids        = array_values( array_diff( $own, $ids ) );
+				$set['not'] = false;
+			}
+			if ( null === $orders && count( $ids ) <= $cap ) {
+				if ( $set['not'] ) {
+					$query->set( 'post__not_in', array_merge( array_map( 'intval', (array) $query->get( 'post__not_in' ) ), $ids ) );
+				} else {
+					$query->set( 'post__in', array() === $ids ? array( 0 ) : $ids );
+				}
+				$query->set( 'nf_mode', 'exact' );
+				return;
+			}
+			if ( null !== $orders && ! $set['not'] && count( $ids ) <= $cap ) {
+				$this->finish( $query, $sets->sort( $ids, $orders, $types ), true );
+				$query->set( 'nf_mode', 'exact' );
+				return;
+			}
+			// Too many IDs to name in one statement, or every object but some in meta order: page the list here.
+			$max  = max( 1, (int) apply_filters( 'nf/hybrid/set_max', self::SET_MAX ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$core = $this->coreIds( $query, array(), $max + 1, null === $orders );
+			if ( count( $core ) > $max ) {
+				$this->failClosed( $query, 'core side over ' . $max . ' ids' );
+				return;
+			}
+			$keep = array_flip( $ids );
+			$not  = $set['not'];
+			$all  = array_values( array_filter( $core, static fn( int $id ): bool => isset( $keep[ $id ] ) !== $not ) );
+			if ( null !== $orders ) {
+				$all = $sets->sort( $all, $orders, $types );
+			}
+			$this->totals         ??= new \WeakMap();
+			$this->totals[ $query ] = count( $all );
+			$per                    = empty( $vars['nopaging'] ) ? (int) ( $vars['posts_per_page'] ?? get_option( 'posts_per_page', 10 ) ) : -1;
+			if ( $per > 0 ) {
+				$offset = isset( $vars['offset'] ) && is_numeric( $vars['offset'] ) && (int) $vars['offset'] > 0 ? (int) $vars['offset'] : ( max( 1, (int) ( $vars['paged'] ?? 1 ) ) - 1 ) * $per;
+				$all    = array_slice( $all, $offset, $per );
+			}
+			$this->finish( $query, $all, true, true );
+			$query->set( 'nf_mode', 'exact' );
+		} catch ( UnsupportedQueryException $e ) {
+			$query->query_vars = $vars;
+			if ( $this->coreAnswers( (array) $tree->queries, $types ) ) {
+				return; // Write-both keeps core's meta rows current, so core's own answer is right.
+			}
+			$this->strip( $query, $split );
+			$this->failClosed( $query, $reason );
+		} catch ( \Throwable $e ) {
+			$this->strip( $query, $split );
+			$this->failClosed( $query, 'backend: ' . $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Whether core's meta rows are current for every NF field a tree names.
+	 *
+	 * @param array<mixed> $tree  Tree.
+	 * @param string[]     $types Post types.
+	 * @return bool
+	 */
+	private function coreAnswers( array $tree, array $types ): bool {
+		if ( null === $this->coreCurrent ) {
+			return false;
+		}
+		foreach ( $tree as $part ) {
+			if ( ! is_array( $part ) ) {
+				continue;
+			}
+			foreach ( isset( $part['key'] ) ? (array) $part['key'] : array() as $key ) {
+				foreach ( $types as $type ) {
+					foreach ( $this->context->fieldsNamed( (string) $key, $type ) as $field ) {
+						if ( ! ( $this->coreCurrent )( (string) $field['field_key'] ) ) {
+							return false;
+						}
+					}
+				}
+			}
+			if ( ! isset( $part['key'] ) && ! $this->coreAnswers( $part, $types ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Sort keys of a query that sorts by a meta value, as WP_Query reads `orderby`; null when it does not.
+	 *
+	 * @param array<string,mixed> $vars Query vars.
+	 * @param \WP_Meta_Query      $tree Its meta query.
+	 * @return array<int,array{kind:string,key:string,cast:string,dir:string}>|null
+	 * @throws UnsupportedQueryException When a meta sort is mixed with a sort NF cannot reproduce.
+	 */
+	private function metaOrders( array $vars, \WP_Meta_Query $tree ): ?array {
+		global $wpdb;
+		$orderby = $vars['orderby'] ?? '';
+		if ( empty( $orderby ) || ( ! is_string( $orderby ) && ! is_array( $orderby ) ) ) {
+			return null;
+		}
+		$tree->get_sql( 'post', $wpdb->posts, 'ID' ); // Builds the clause list; nothing runs.
+		$clauses = $tree->get_clauses();
+		$first   = reset( $clauses );
+		$dir     = static fn( $d ): string => is_string( $d ) && 'ASC' === strtoupper( $d ) ? 'ASC' : 'DESC';
+		$pairs   = array();
+		if ( is_array( $orderby ) ) {
+			foreach ( $orderby as $k => $d ) {
+				$pairs[] = array( (string) $k, $dir( $d ) );
+			}
+		} else {
+			foreach ( explode( ' ', urldecode( $orderby ) ) as $k ) {
+				$pairs[] = array( $k, $dir( $vars['order'] ?? '' ) );
+			}
+		}
+		$columns = array(
+			'ID'            => 'ID',
+			'name'          => 'post_name',
+			'title'         => 'post_title',
+			'date'          => 'post_date',
+			'modified'      => 'post_modified',
+			'author'        => 'post_author',
+			'parent'        => 'post_parent',
+			'type'          => 'post_type',
+			'menu_order'    => 'menu_order',
+			'comment_count' => 'comment_count',
+		);
+		$out     = array();
+		$meta    = false;
+		$other   = false;
+		foreach ( $pairs as list( $k, $d ) ) {
+			$col = $columns[ $k ] ?? $columns[ (string) preg_replace( '/^post_/', '', $k ) ] ?? null;
+			if ( null !== $col ) {
+				$out[] = array(
+					'kind' => 'post',
+					'key'  => $col,
+					'cast' => '',
+					'dir'  => $d,
+				);
+				continue;
+			}
+			$clause = null;
+			$cast   = 'CHAR';
+			if ( is_array( $first ) && is_string( $first['key'] ?? null ) && in_array( $k, array( 'meta_value', 'meta_value_num', $first['key'] ), true ) ) {
+				$clause = $first;
+				$cast   = 'meta_value_num' === $k ? '+0' : ( empty( $first['type'] ) ? 'CHAR' : (string) $first['cast'] );
+			} elseif ( isset( $clauses[ $k ] ) && is_string( $clauses[ $k ]['key'] ?? null ) ) {
+				$clause = $clauses[ $k ];
+				$cast   = (string) $clause['cast'];
+			}
+			if ( null !== $clause ) {
+				$meta  = true;
+				$out[] = array(
+					'kind' => 'meta',
+					'key'  => (string) $clause['key'],
+					'cast' => $cast,
+					'dir'  => $d,
+				);
+			} elseif ( 'rand' === strtolower( $k ) || str_starts_with( strtolower( $k ), 'rand(' ) || in_array( $k, array( 'relevance', 'post__in', 'post_name__in', 'post_parent__in' ), true ) ) {
+				$other = true;
+			} // Anything else core ignores too.
+		}
+		if ( ! $meta ) {
+			return null;
+		}
+		if ( $other ) {
+			throw new UnsupportedQueryException( 'A meta sort mixed with another special sort.' );
+		}
+		return $out;
 	}
 
 	/**
@@ -257,13 +474,16 @@ final class Hybrid {
 	 * @param array<string,mixed> $split Split.
 	 * @param QuerySpec           $full  NF conditions over every status, no limit.
 	 * @param int                 $cap   ID cap.
+	 * @param string[]            $types Post types the query can reach.
+	 * @param array<string,mixed> $whole Query vars before the NF clauses were stripped.
 	 * @return void
 	 */
-	private function large( \WP_Query $query, array $split, QuerySpec $full, int $cap ): void {
+	private function large( \WP_Query $query, array $split, QuerySpec $full, int $cap, array $types, array $whole ): void {
 		$vars = $query->query_vars;
 		$per  = (int) ( $vars['posts_per_page'] ?? get_option( 'posts_per_page', 10 ) );
 		if ( ! empty( $vars['nopaging'] ) || $per < 1 ) {
-			$this->failClosed( $query, 'more than ' . $cap . ' ids and no page size' );
+			$query->query_vars = $whole;
+			$this->exact( $query, $split, $types, $cap, 'more than ' . $cap . ' ids and no page size' );
 			return;
 		}
 		$offset = isset( $vars['offset'] ) && is_numeric( $vars['offset'] ) && (int) $vars['offset'] > 0 ? (int) $vars['offset'] : ( max( 1, (int) ( $vars['paged'] ?? 1 ) ) - 1 ) * $per;
@@ -288,6 +508,9 @@ final class Hybrid {
 				return;
 			}
 			$this->intersect( $query, $full, $split, $offset, $per );
+		} catch ( UnsupportedQueryException $e ) {
+			$query->query_vars = $whole;
+			$this->exact( $query, $split, $types, $cap, 'unsupported NF condition' );
 		} catch ( \Throwable $e ) {
 			$this->failClosed( $query, 'backend: ' . $e->getMessage() );
 		}
@@ -316,7 +539,7 @@ final class Hybrid {
 			$args['orderby'] = $vars['orderby'];
 			$args['order']   = $vars['order'] ?? 'DESC';
 		}
-		$s = ( new ArgsTranslator( array( $this->context, 'fieldKind' ), is_user_logged_in() ) )->translate( $args );
+		$s = $this->translator( is_user_logged_in() )->translate( $args );
 		return null === $s ? null : new QuerySpec( $s->type, $s->subtype, $statuses, $s->conditions, $s->orders, $s->limit, $s->offset, $s->masks, $s->rows, $s->after );
 	}
 
@@ -896,6 +1119,8 @@ final class Hybrid {
 			$query->set( 'meta_key', '' );
 			$query->set( 'meta_value', '' );
 			$query->set( 'meta_value_num', '' );
+			$query->set( 'meta_compare', '' );
+			$query->set( 'meta_type', '' );
 		}
 		$query->set( 'nf', null );
 	}

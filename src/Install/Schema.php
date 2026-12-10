@@ -67,7 +67,7 @@ final class Schema {
 			'json' => array( 'LONGTEXT NOT NULL', false ),
 		);
 		foreach ( $typed as $name => list( $col, $indexed ) ) {
-			$key   = $indexed ? ",\n  KEY by_value (field_id, value, object_type, object_id)" : '';
+			$key   = $indexed ? ",\n  KEY by_value (field_id, value, object_type, object_id)" : ",\n  KEY by_field (field_id, object_type, object_id)";
 			$sql[] = "CREATE TABLE {$p}nf_{$name} (
   {$pk}
   value {$col},
