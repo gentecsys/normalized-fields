@@ -182,6 +182,27 @@ class BackFillTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Lists that hold nothing but differ in shape are written back; '' and null in them are the same.
+	 */
+	public function test_blank_lists_of_another_shape_are_written(): void {
+		$this->nf  = array(
+			'5' => array(
+				'a' => array( true, array( array() ) ),
+				'b' => array( true, array( array( 'x' => null ) ) ),
+			),
+		);
+		$this->acf = array(
+			'5' => array(
+				'a' => array( true, array( array( 'x' => '' ) ) ),
+				'b' => array( true, array( array( 'x' => '' ) ) ),
+			),
+		);
+		$report    = $this->backfill()->run( 'group_bf', Stage::Shadow );
+		$this->assertSame( 1, $report['written'] );
+		$this->assertSame( array( '5 a' ), $this->writes );
+	}
+
+	/**
 	 * An empty value in ACF's rows with none in NF reads the same: not missing, nothing written.
 	 */
 	public function test_blank_acf_value_is_not_missing(): void {

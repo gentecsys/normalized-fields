@@ -161,7 +161,7 @@ final class ComplexFormatters {
 	 */
 	public function relationship( mixed $value, mixed $post_id, array $field ): mixed {
 		if ( empty( $value ) ) {
-			return array();
+			return $value;
 		}
 		$ids = array_map( 'intval', (array) $value );
 		return 'object' === ( $field['return_format'] ?? 'object' ) ? self::posts( $ids ) : $ids;

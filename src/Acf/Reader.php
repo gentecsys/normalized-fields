@@ -470,6 +470,11 @@ final class Reader {
 		} catch ( \InvalidArgumentException ) {
 			return null;
 		}
+		if ( array() === $stored && ! $this->store->hasEmptyRows( $object[0], $object[1], $key ) ) {
+			// The rows may be held by another Series of the same name; ACF reads them by sub-field name.
+			$other  = $this->names->seriesKey( '', (string) ( $field['name'] ?? '' ), $object[0], $object[1] );
+			$stored = null === $other || $other === $key ? array() : $this->store->getRows( $object[0], $object[1], $other );
+		}
 		$subs = $this->names->subFields( $key );
 		$out  = array();
 		foreach ( $stored as $row ) {
@@ -646,14 +651,15 @@ final class Reader {
 	 * @param array{type:string,id:int|string} $decoded Decoded post ID.
 	 * @param string                           $key     Field key, '' when unknown.
 	 * @param string                           $name    Field name.
+	 * @param bool                             $exact   The key's own field (a write), not the field the value is read from.
 	 * @return array{key:string,table:DataTable,multi:bool,type:ObjectType,id:int,child:bool}|null
 	 */
-	public function owned( array $decoded, string $key, string $name ): ?array {
+	public function owned( array $decoded, string $key, string $name, bool $exact = false ): ?array {
 		$object = PostId::object( $decoded );
 		if ( null === $object || ! Upgrader::isCurrent() ) {
 			return null;
 		}
-		$def   = '' !== $key ? $this->names->byKey( $key ) : null;
+		$def   = '' === $key ? null : ( $exact ? $this->names->byKey( $key ) : $this->names->readFrom( $key, $name, $object[0], $object[1] ) );
 		$def   = $def ?? $this->names->byName( $name, $object[0], $object[1] );
 		$child = false;
 		if ( null === $def && '' !== $name ) {
@@ -680,7 +686,8 @@ final class Reader {
 	 */
 	private function read( array $owned, string $acf_type ): mixed {
 		if ( DataTable::None === $owned['table'] ) {
-			return $this->readComposite( $owned );
+			// A link or Google Map saved empty reads as ACF's ''.
+			return $this->readComposite( $owned ) ?? ( $this->store->isSavedEmpty( $owned['type'], $owned['id'], $owned['key'] ) ? '' : null );
 		}
 		if ( ObjectType::Post === $owned['type'] && empty( $owned['child'] ) ) {
 			$stored = $this->loader->get( $owned['id'], $owned['key'], '' !== $acf_type ? $acf_type : null );
@@ -696,9 +703,9 @@ final class Reader {
 			$stored = $this->stored[ $memo ];
 		}
 		if ( null === $stored || array() === $stored ) {
-			// A field saved empty keeps its reference and ACF's empty raw value: '' (array() for a multi-valued field).
+			// A field saved empty keeps its reference and the empty raw value it was given (a taxonomy field loads a list).
 			if ( $this->store->isSavedEmpty( $owned['type'], $owned['id'], $owned['key'] ) ) {
-				return $owned['multi'] ? array() : '';
+				return 'taxonomy' === $acf_type || $this->store->isSavedEmptyList( $owned['type'], $owned['id'], $owned['key'] ) ? array() : '';
 			}
 			return null;
 		}

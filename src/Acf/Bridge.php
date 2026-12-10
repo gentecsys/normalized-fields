@@ -80,11 +80,28 @@ final class Bridge {
 	}
 
 	/**
-	 * Add hooks. Series run first (priority 1) because ACF's own Series handler replaces the rows with a count.
+	 * Add hooks.
 	 *
 	 * @return void
 	 */
 	public function register(): void {
+		add_action( 'nf/upgraded', array( $this, 'resyncAfterUpgrade' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
+			\WP_CLI::add_command( 'nf resync', array( $this, 'cliResync' ) );
+		}
+		if ( ! \NF\Plugin::standalone() ) {
+			$this->mirror();
+		}
+	}
+
+	/**
+	 * Mirror ACF's saves. Not without ACF: NF's own ACF functions fire the same hooks and save to NF themselves, so
+	 * mirroring them would save twice and make every save look unchanged (`update_field()` returns false).
+	 * Series run first (priority 1) because ACF's own Series handler replaces the rows with a count.
+	 *
+	 * @return void
+	 */
+	public function mirror(): void {
 		add_action( 'acf/save_post', array( $this, 'reset' ), 1 );
 		add_action( 'acf/save_post', array( $this, 'flush' ), 99 );
 		add_action( 'shutdown', array( $this, 'flush' ), 5 );
@@ -99,10 +116,6 @@ final class Bridge {
 		add_filter( 'acf/update_value/type=clone', array( $this, 'groupEnd' ), 99, 1 );
 		add_filter( 'acf/update_value', array( $this, 'onUpdate' ), 99, 3 );
 		add_action( 'acf/delete_value', array( $this, 'onDelete' ), 10, 3 );
-		add_action( 'nf/upgraded', array( $this, 'resyncAfterUpgrade' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
-			\WP_CLI::add_command( 'nf resync', array( $this, 'cliResync' ) );
-		}
 	}
 
 	/**
@@ -227,6 +240,7 @@ final class Bridge {
 			$def  = $this->registrar->ensure( $field );
 			$rows = $this->normalizeRows( $def, $value );
 			$this->store->setRows( $target[0], $target[1], (string) $field['key'], $rows );
+			$this->store->dropSameName( $target[0], $target[1], (string) $field['key'] );
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
@@ -263,6 +277,7 @@ final class Bridge {
 		try {
 			$def = $this->registrar->ensure( $field );
 			$this->store->set( $target[0], $target[1], $def->key, TypeMap::normalizeComposite( $field, $value ) );
+			$this->store->dropSameName( $target[0], $target[1], $def->key );
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
@@ -314,12 +329,13 @@ final class Bridge {
 		try {
 			$def    = $this->registrar->ensure( $field );
 			$normal = DataTable::None === $def->table ? TypeMap::normalizeComposite( $field, $value ) : TypeMap::normalize( $value, $def->table, $def->multi );
-			if ( null === $normal && ( '' === $value || array() === $value ) && DataTable::None !== $def->table ) {
+			if ( null === $normal && ( '' === $value || array() === $value ) ) {
 				// ACF saved the field empty: keep a marker so a standalone read returns ACF's empty value, not null.
-				$this->store->setEmpty( $target[0], $target[1], $def->key );
+				$this->store->setEmpty( $target[0], $target[1], $def->key, array() === $value );
 			} else {
 				$this->store->set( $target[0], $target[1], $def->key, $normal );
 			}
+			$this->store->dropSameName( $target[0], $target[1], $def->key );
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
@@ -354,6 +370,7 @@ final class Bridge {
 			$def = $this->fields->byKey( (string) $field['key'] );
 			if ( null !== $def && 0 === $def->parentId ) {
 				$this->store->delete( $target[0], $target[1], $def->key );
+				$this->store->dropSameName( $target[0], $target[1], $def->key );
 			}
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores

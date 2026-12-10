@@ -58,9 +58,10 @@ final class Store {
 	private ?array $emptyRows = null;
 
 	/**
-	 * Saved-empty memo from reads: "type|object|field" => whether a saved-empty marker exists.
+	 * Saved-empty memo from reads: "type|object|field" => whether a saved-empty marker exists, `list` for one of an
+	 * empty array.
 	 *
-	 * @var array<string,bool>
+	 * @var array<string,bool|string>
 	 */
 	private array $savedEmpty = array();
 
@@ -154,8 +155,8 @@ final class Store {
 				}
 				foreach ( $json as $r ) {
 					$value = DataTable::Json->fromDb( $r['value'] );
-					if ( null === $value ) {
-						$this->savedEmpty[ self::memoKey( $type, (int) $r['object_id'], $def ) ] = true;
+					if ( null === $value || array() === $value ) {
+						$this->savedEmpty[ self::memoKey( $type, (int) $r['object_id'], $def ) ] = null === $value ? true : 'list';
 						continue;
 					}
 					$by[ (int) $r['object_id'] ] = array( $value );
@@ -214,7 +215,7 @@ final class Store {
 		$this->db->transaction(
 			function () use ( $def, $type, $id, $value ): void {
 				if ( DataTable::None === $def->table ) {
-					$this->writeGroup( $def, $type, $id, $value );
+					$this->writeComposite( $def, $type, $id, $value );
 					return;
 				}
 				$this->writeValues( $def, $type, $id, 0, $value );
@@ -225,27 +226,33 @@ final class Store {
 
 	/**
 	 * Record that a field was saved empty (ACF keeps `''` or `array()` and its reference): no typed value, but the
-	 * field counts as saved. The marker is a JSON `null` row in nf_json, so it needs no table of its own; reads
-	 * through get() and getMany() still return null or an empty list. Series and group fields have no marker.
+	 * field counts as saved. The marker is a JSON `null` (or `[]` for `array()`) row in nf_json, so it needs no
+	 * table of its own; reads through get() and getMany() still return null or an empty list. A composite (link,
+	 * Google Map) has one too; a Series keeps its own.
 	 *
-	 * @param ObjectType $type Object type.
-	 * @param int        $id   Object ID.
-	 * @param string     $key  Field key.
+	 * @param ObjectType $type    Object type.
+	 * @param int        $id      Object ID.
+	 * @param string     $key     Field key.
+	 * @param bool       $asArray Saved as `array()`, not `''`: ACF reads back the one it was given.
 	 * @return void
 	 */
-	public function setEmpty( ObjectType $type, int $id, string $key ): void {
+	public function setEmpty( ObjectType $type, int $id, string $key, bool $asArray = false ): void {
 		$def = $this->valueField( $key );
-		if ( ! $def->table->hasValues() || DataTable::Json === $def->table ) {
+		if ( DataTable::Json === $def->table ) {
 			$this->set( $type, $id, $key, null );
 			return;
 		}
 		$this->db->transaction(
-			function () use ( $def, $type, $id ): void {
+			function () use ( $def, $type, $id, $asArray ): void {
 				$this->markOffType( $def );
-				$this->deleteValues( $def, $type, $id, 0 );
+				if ( DataTable::None === $def->table ) {
+					$this->writeComposite( $def, $type, $id, null );
+				} else {
+					$this->deleteValues( $def, $type, $id, 0 );
+				}
 				$this->db->execute(
 					'INSERT INTO ' . $this->db->table( 'nf_json' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)',
-					array( $type->value, $id, $def->id, DataTable::Json->toDb( null ) )
+					array( $type->value, $id, $def->id, DataTable::Json->toDb( $asArray ? array() : null ) )
 				);
 				unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
 			}
@@ -264,14 +271,31 @@ final class Store {
 	 */
 	public function isSavedEmpty( ObjectType $type, int $id, string $key ): bool {
 		$def = $this->fields->byKey( $key );
-		if ( null === $def || ! $def->table->hasValues() || DataTable::Json === $def->table || ! $this->hasOffType( $def ) ) {
+		if ( null === $def || DataTable::Rows === $def->table || DataTable::Json === $def->table || ! $this->hasOffType( $def ) ) {
 			return false;
 		}
 		$memo = self::memoKey( $type, $id, $def );
 		if ( ! isset( $this->savedEmpty[ $memo ] ) ) {
-			$this->get( $type, $id, $key );
+			if ( DataTable::None === $def->table ) {
+				$this->savedEmpty[ $memo ] = array() !== $this->valueRows( 'nf_json', $type, $def->id, array( $id ), 0 );
+			} else {
+				$this->get( $type, $id, $key );
+			}
 		}
-		return $this->savedEmpty[ $memo ] ?? false;
+		return false !== ( $this->savedEmpty[ $memo ] ?? false );
+	}
+
+	/**
+	 * Whether a field was saved empty on an object as `array()`, not `''`.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @param string     $key  Field key.
+	 * @return bool
+	 */
+	public function isSavedEmptyList( ObjectType $type, int $id, string $key ): bool {
+		$def = $this->fields->byKey( $key );
+		return null !== $def && $this->isSavedEmpty( $type, $id, $key ) && 'list' === ( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] ?? false );
 	}
 
 	/**
@@ -292,7 +316,7 @@ final class Store {
 		if ( ! isset( $this->savedEmpty[ $memo ] ) ) {
 			$this->savedEmpty[ $memo ] = array() !== $this->valueRows( 'nf_json', $type, $def->id, array( $id ), 0 );
 		}
-		return $this->savedEmpty[ $memo ];
+		return false !== $this->savedEmpty[ $memo ];
 	}
 
 	/**
@@ -339,13 +363,44 @@ final class Store {
 				if ( DataTable::Rows === $def->table ) {
 					$this->deleteRows( $def, $type, $id );
 				} elseif ( DataTable::None === $def->table ) {
-					$this->writeGroup( $def, $type, $id, null );
+					$this->writeComposite( $def, $type, $id, null );
 				} else {
 					$this->deleteValues( $def, $type, $id, 0 );
 				}
 			}
 		);
 		$this->changed( $type, $id );
+	}
+
+	/**
+	 * Delete what an object holds in other top-level fields of the same name: ACF keeps one meta row per name, so a
+	 * write or a delete through one field's key replaces them all.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @param string     $key  Key of the field just written or deleted.
+	 * @return void
+	 */
+	public function dropSameName( ObjectType $type, int $id, string $key ): void {
+		$def = $this->fields->byKey( $key );
+		if ( null === $def || 0 !== $def->parentId || '' === $def->name ) {
+			return;
+		}
+		$others = array();
+		foreach ( $this->fields->children( 0 ) as $other ) {
+			if ( $other->name === $def->name && $other->id !== $def->id ) {
+				$others[] = $other;
+			}
+		}
+		if ( array() === $others ) {
+			return;
+		}
+		$held = $this->topLevelWithValues( $type, $id );
+		foreach ( $others as $other ) {
+			if ( isset( $held[ $other->id ] ) ) {
+				$this->delete( $type, $id, $other->key );
+			}
+		}
 	}
 
 	/**
@@ -1039,6 +1094,26 @@ final class Store {
 	}
 
 	/**
+	 * Write a top-level composite (group, link, Google Map) and drop its saved-empty marker.
+	 *
+	 * @param FieldDef   $def   Composite field.
+	 * @param ObjectType $type  Object type.
+	 * @param int        $id    Object ID.
+	 * @param mixed      $value Children by name, or null to clear.
+	 * @return void
+	 */
+	private function writeComposite( FieldDef $def, ObjectType $type, int $id, mixed $value ): void {
+		unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
+		if ( $this->hasOffType( $def ) ) {
+			$this->db->execute(
+				'DELETE FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = 0',
+				array( $type->value, $id, $def->id )
+			);
+		}
+		$this->writeGroup( $def, $type, $id, $value );
+	}
+
+	/**
 	 * Replace a group-like field. Children missing from $value (or a null value) are removed.
 	 *
 	 * @param FieldDef   $def   Parent field (data table `none`).
@@ -1080,8 +1155,8 @@ final class Store {
 				return array();
 			}
 			$value = DataTable::Json->fromDb( $json[0]['value'] );
-			if ( null === $value ) {
-				$this->savedEmpty[ self::memoKey( $type, $id, $def ) ] = true;
+			if ( null === $value || ( array() === $value && 0 === $row_id ) ) {
+				$this->savedEmpty[ self::memoKey( $type, $id, $def ) ] = null === $value ? true : 'list';
 				return array();
 			}
 			return array( $value );

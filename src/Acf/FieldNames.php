@@ -167,6 +167,25 @@ final class FieldNames {
 	}
 
 	/**
+	 * The top-level field an object's value is read from when asked by key. ACF reads the meta row named after the
+	 * field, so where the object holds its value in another field of the same name (and shape), that one answers.
+	 *
+	 * @param string     $key  Field key.
+	 * @param string     $name Field name asked for.
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return array{key:string,table:DataTable,multi:bool}|null
+	 */
+	public function readFrom( string $key, string $name, ObjectType $type, int $id ): ?array {
+		$def = $this->byKey( $key );
+		if ( null === $def || '' === $name || $name !== $this->fields->byKey( $key )?->name ) {
+			return $def;
+		}
+		$here = $this->byName( $name, $type, $id );
+		return null !== $here && $here['table'] === $def['table'] && $here['multi'] === $def['multi'] ? $here : $def;
+	}
+
+	/**
 	 * The child of a group an ACF meta name stands for: `<group>_<child>`, nested as `<group>_<inner>_<child>`.
 	 *
 	 * @param string     $name Meta name.

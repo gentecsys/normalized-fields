@@ -49,7 +49,8 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 		$list = $this->fmt->relationship( array( (string) $b, (string) $a ), 0, array( 'return_format' => 'object' ) );
 		$this->assertSame( array( $b, $a ), wp_list_pluck( $list, 'ID' ) );
 		$this->assertSame( array( $b, $a ), $this->fmt->relationship( array( (string) $b, (string) $a ), 0, array( 'return_format' => 'id' ) ) );
-		$this->assertSame( array(), $this->fmt->relationship( '', 0, array() ) );
+		$this->assertSame( '', $this->fmt->relationship( '', 0, array() ) );
+		$this->assertSame( array(), $this->fmt->relationship( array(), 0, array() ) );
 
 		$this->assertSame( get_permalink( $a ), $this->fmt->pageLink( (string) $a, 0, array() ) );
 		$this->assertSame( array( get_permalink( $a ) ), $this->fmt->pageLink( array( $a ), 0, array( 'multiple' => 1 ) ) );

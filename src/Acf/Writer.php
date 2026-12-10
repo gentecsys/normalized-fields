@@ -68,6 +68,9 @@ final class Writer {
 		foreach ( array( 'type', 'name', 'key' ) as $variation ) {
 			$value = apply_filters( "acf/update_value/{$variation}=" . (string) ( $field[ $variation ] ?? '' ), $value, $post_id, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
+		if ( 'link' === ( $field['type'] ?? '' ) && ( ! is_array( $value ) || empty( $value['url'] ) ) ) {
+			$value = ''; // ACF saves a link without a URL, or null, as empty.
+		}
 		if ( null === $value ) {
 			return $this->deleteValue( $post_id, $field );
 		}
@@ -125,6 +128,7 @@ final class Writer {
 		if ( null !== $nf ) {
 			try {
 				$this->store->delete( $nf['type'], $nf['id'], $nf['key'] );
+				$this->store->dropSameName( $nf['type'], $nf['id'], $nf['key'] );
 			} catch ( \Throwable $e ) {
 				do_action( 'nf/meta/error', $e, $name, $nf['id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				$ok = false;
@@ -328,31 +332,55 @@ final class Writer {
 				}
 				$before = $this->rowCount( $nf );
 				$this->store->setRows( $nf['type'], $nf['id'], $nf['key'], array_map( fn( $r ) => $this->toStoreRow( $nf['key'], (array) $r ), $rows ) );
+				$this->store->dropSameName( $nf['type'], $nf['id'], $nf['key'] );
 				// ACF stores the row count as the Series' meta value and reports whether that value changed.
 				return count( $rows ) !== $before;
 			}
 			$before = $this->reader->metadata( $post_id, $field );
+			$value  = self::unslash( $value );
+			$list   = array() === $value;
 			if ( $nf['multi'] && ! is_array( $value ) ) {
 				$value = '' === $value ? array() : array( $value );
 			}
 			if ( DataTable::None === $nf['table'] ) {
 				// Group, link or Google Map: the store writes each child.
-				$def = empty( $field['type'] ) ? $this->reader->definition( $nf['key'] ) : $field;
-				$def = false === $def ? $field : $def;
-				$this->store->set( $nf['type'], $nf['id'], $nf['key'], $this->mergeComposite( $def, $value, $this->store->get( $nf['type'], $nf['id'], $nf['key'] ) ) );
+				$def   = empty( $field['type'] ) ? $this->reader->definition( $nf['key'] ) : $field;
+				$def   = false === $def ? $field : $def;
+				$parts = $this->mergeComposite( $def, $value, $this->store->get( $nf['type'], $nf['id'], $nf['key'] ) );
+				if ( null === $parts && in_array( $def['type'] ?? '', array( 'link', 'google_map' ), true ) ) {
+					$this->store->setEmpty( $nf['type'], $nf['id'], $nf['key'] );
+				} else {
+					$this->store->set( $nf['type'], $nf['id'], $nf['key'], $parts );
+				}
+				$this->store->dropSameName( $nf['type'], $nf['id'], $nf['key'] );
 				return $this->changed( $before, $post_id, $field );
 			}
 			$normal = TypeMap::normalize( is_bool( $value ) ? (int) $value : $value, $nf['table'], $nf['multi'] );
 			if ( ( null === $normal || array() === $normal ) && ( '' === $value || array() === $value ) ) {
-				$this->store->setEmpty( $nf['type'], $nf['id'], $nf['key'] ); // Saved empty, as ACF keeps '' and its reference.
+				$this->store->setEmpty( $nf['type'], $nf['id'], $nf['key'], $list ); // Saved empty, as ACF keeps '' (or an empty array) and its reference.
 			} else {
 				$this->store->set( $nf['type'], $nf['id'], $nf['key'], $normal );
 			}
+			$this->store->dropSameName( $nf['type'], $nf['id'], $nf['key'] );
 		} catch ( \Throwable $e ) {
 			do_action( 'nf/meta/error', $e, $name, $nf['id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
 		return $this->changed( $before, $post_id, $field );
+	}
+
+	/**
+	 * A value without slashes: ACF saves through update_metadata(), which unslashes (and unslashes options itself).
+	 * Objects are left alone.
+	 *
+	 * @param mixed $value Value.
+	 * @return mixed
+	 */
+	private static function unslash( mixed $value ): mixed {
+		if ( is_array( $value ) ) {
+			return array_map( self::unslash( ... ), $value );
+		}
+		return is_string( $value ) ? stripslashes( $value ) : $value;
 	}
 
 	/**
@@ -440,7 +468,7 @@ final class Writer {
 		$key  = (string) ( $field['key'] ?? '' );
 		$name = (string) ( $field['name'] ?? '' );
 		$this->register( $key, $field );
-		$own = $this->reader->owned( $decoded, $key, $name );
+		$own = $this->reader->owned( $decoded, $key, $name, true );
 		if ( null !== $own ) {
 			return $own + array( 'series' => false );
 		}
@@ -529,6 +557,7 @@ final class Writer {
 			if ( $sub['multi'] && ! is_array( $value ) ) {
 				$value = '' === $value || null === $value ? array() : array( $value );
 			}
+			$value        = self::unslash( $value );
 			$out[ $name ] = TypeMap::normalize( is_bool( $value ) ? (int) $value : $value, $sub['table'], $sub['multi'] );
 		}
 		return $out;
@@ -546,7 +575,7 @@ final class Writer {
 	private function coreUpdate( array $decoded, string $name, mixed $value, string $key ): bool {
 		if ( 'option' === $decoded['type'] ) {
 			$prefix = $decoded['id'] . '_';
-			$ok     = update_option( $prefix . $name, $value );
+			$ok     = update_option( $prefix . $name, self::unslash( $value ) );
 			if ( '' !== $key ) {
 				update_option( '_' . $prefix . $name, $key );
 			}

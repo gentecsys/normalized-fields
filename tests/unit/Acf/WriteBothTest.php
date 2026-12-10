@@ -107,6 +107,17 @@ class WriteBothTest extends WP_UnitTestCase {
 		update_post_meta( $this->post, 'wb_tags', wp_slash( array( 'a\\b', 'c' ) ) );
 		$this->assertSame( array( 'a\\b', 'c' ), $this->store->get( ObjectType::Post, $this->post, 'field_wb_tags' ) );
 		$this->assertSame( array( 'a\\b', 'c' ), maybe_unserialize( $this->core( 'wb_tags' )[0] ) );
+		// A list saved empty as '' is '' in core's row too.
+		update_post_meta( $this->post, 'wb_tags', '' );
+		$this->assertSame( array(), $this->store->get( ObjectType::Post, $this->post, 'field_wb_tags' ) );
+		$this->assertNull( $this->core( 'wb_tags' )[0], 'wpdb gives an empty string as null.' );
+		$this->assertSame( '', get_post_meta( $this->post, 'wb_tags', true ) );
+		// Saved empty as array(), it reads back as that.
+		update_post_meta( $this->post, 'wb_tags', array() );
+		$this->assertSame( array( 'a:0:{}' ), $this->core( 'wb_tags' ) );
+		$this->assertSame( array(), get_post_meta( $this->post, 'wb_tags', true ) );
+		$this->assertSame( array( array() ), get_post_meta( $this->post, 'wb_tags', false ) );
+		$this->assertSame( array( 'a:0:{}' ), get_post_meta( $this->post )['wb_tags'] );
 		delete_post_meta( $this->post, 'wb_price' );
 		delete_post_meta( $this->post, '_wb_price' );
 		$this->assertNull( $this->store->get( ObjectType::Post, $this->post, 'field_wb_price' ) );
@@ -187,5 +198,37 @@ class WriteBothTest extends WP_UnitTestCase {
 		$this->assertSame( 9, $this->store->get( ObjectType::Post, $this->post, 'field_wb_price' ), 'NF not written when not owned.' );
 		$this->assertSame( array( 'group_wb' => Stage::ReadNf->value ), get_option( Ownership::STAGES_OPTION ), 'Not stored.' );
 		$this->assertSame( array( 'group_wb' ), array_keys( $this->owner->stages() ) );
+	}
+
+	/**
+	 * With write-both off a delete still removes core's old row, which would be read again.
+	 */
+	public function test_delete_removes_the_core_row_without_write_both(): void {
+		update_post_meta( $this->post, 'wb_price', '7' );
+		update_post_meta( $this->post, '_wb_price', 'field_wb_price' );
+		update_post_meta( $this->post, 'wb_series_0_label', 'first' );
+		update_post_meta( $this->post, 'wb_series', '1' );
+		update_option( Ownership::WRITE_BOTH_OPTION, Ownership::WRITE_BOTH_OFF );
+		$this->owner->setStage( 'group_wb', Stage::ReadNf, false ); // Drops the interceptor's memo.
+		foreach ( array( 'wb_price', '_wb_price', 'wb_series_0_label', 'wb_series' ) as $key ) {
+			$this->assertTrue( delete_post_meta( $this->post, $key ) );
+			$this->assertSame( array(), $this->core( $key ), $key );
+		}
+		$this->assertSame( array(), preg_grep( '/wb_/', array_keys( get_post_meta( $this->post ) ) ) );
+	}
+
+	/**
+	 * Raw Series meta: '' when saved empty, no row when never saved, '' for an empty cell.
+	 */
+	public function test_series_raw_meta_tells_empty_from_absent(): void {
+		$this->assertSame( array(), get_post_meta( $this->post, 'wb_series', false ) );
+		$this->store->setRows( ObjectType::Post, $this->post, 'field_wb_series', array( array( 'label' => null ) ) );
+		$this->assertSame( array( '1' ), get_post_meta( $this->post, 'wb_series', false ) );
+		$this->assertSame( array( '' ), get_post_meta( $this->post, 'wb_series_0_label', false ) );
+		$this->assertSame( array( 'field_wb_label' ), get_post_meta( $this->post, '_wb_series_0_label', false ) );
+		$this->assertSame( array(), get_post_meta( $this->post, 'wb_series_1_label', false ) );
+		$this->store->setRows( ObjectType::Post, $this->post, 'field_wb_series', array() );
+		$this->assertSame( array( '' ), get_post_meta( $this->post, 'wb_series', false ) );
+		$this->assertSame( array( '' ), get_post_meta( $this->post )['wb_series'] );
 	}
 }

@@ -160,7 +160,7 @@ class BridgeTest extends WP_UnitTestCase {
 	 * and a nested Series save does not write a top-level field.
 	 */
 	public function test_series_through_filters_and_nested(): void {
-		$this->bridge->register();
+		$this->bridge->mirror();
 		$handler = static fn( $value ) => is_array( $value ) ? count( $value ) : $value;
 		add_filter( 'acf/update_value/type=repeater', $handler, 10 );
 		$series  = array(
