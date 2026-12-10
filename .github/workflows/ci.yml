@@ -228,6 +228,43 @@ jobs:
           path: ${{ runner.temp }}/spike.md.json
           if-no-files-found: ignore
 
+  bench-perf:
+    name: ACF vs NF (10k posts, whole queries, field reads and a save)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      db:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wp_test
+        ports: [ '3306:3306' ]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli
+          tools: composer, wp-cli
+          ini-values: memory_limit=2G
+      - run: composer install --no-interaction --prefer-dist
+      - run: bin/install-wp-tests.sh wp_test root root 127.0.0.1 7.0
+      - run: bin/install-scf.sh
+      - name: Compare
+        env:
+          NF_PERF_RUNS: '5'
+          NF_PERF_LEAST: ${{ github.workspace }}/bench/perf-least-10k.json
+        # Fails when NF returns anything else than ACF, or is slower than bench/perf-least-10k.json allows.
+        run: |
+          rc=0
+          bin/perf.sh 10000 > "$RUNNER_TEMP/perf.txt" 2>&1 || rc=$?
+          cat "$RUNNER_TEMP/perf.txt"
+          grep '^|' "$RUNNER_TEMP/perf.txt" >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$rc"
+
   bench-100k:
     name: Spike benchmark (100k posts, ACF meta vs NF pivot)
     # Heavy: only when a person ticks the input; pull requests and the dispatch after a merge skip it.

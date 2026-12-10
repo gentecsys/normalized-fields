@@ -124,6 +124,114 @@ final class DatasetCommand {
 	}
 
 	/**
+	 * Create the posts the dataset's relationship field points at.
+	 *
+	 * @param string[]              $args  Positional args.
+	 * @param array<string, string> $assoc Named args.
+	 */
+	public function artists( array $args, array $assoc ): void {
+		unset( $args, $assoc );
+		global $wpdb;
+		$rows = array();
+		for ( $id = 1; $id <= Dataset::ARTIST_POOL_SIZE; $id++ ) {
+			$rows[] = sprintf( "(%d,1,'2024-01-01','2024-01-01','','Artist %d','','publish','artist-%d','','','2024-01-01','2024-01-01','','post')", $id, $id, $id );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL -- Integers and constants only.
+		$wpdb->query( "INSERT IGNORE INTO {$wpdb->posts} (ID,post_author,post_date,post_date_gmt,post_content,post_title,post_excerpt,post_status,post_name,to_ping,pinged,post_modified,post_modified_gmt,post_content_filtered,post_type) VALUES " . implode( ',', $rows ) );
+		\WP_CLI::success( sprintf( '%d artists.', Dataset::ARTIST_POOL_SIZE ) );
+	}
+
+	/**
+	 * Build NF's query table for the dataset (after `generate --store=nf`).
+	 *
+	 * @subcommand build-pivot
+	 *
+	 * @param string[]              $args  Positional args.
+	 * @param array<string, string> $assoc Named args.
+	 */
+	public function build_pivot( array $args, array $assoc ): void {
+		unset( $args, $assoc );
+		$pivot = new \NF\Pivot\Pivot( \NF\Plugin::db(), \NF\Plugin::fields(), \NF\Plugin::store() );
+		$set   = $pivot->findSetId( \NF\Storage\ObjectType::Post, Dataset::POST_TYPE );
+		if ( null === $set ) {
+			\WP_CLI::error( 'NF has no pivot set for the dataset: is the collection registered, and ACF off?' );
+		}
+		$start = microtime( true );
+		$rows  = $pivot->rebuildFromCore( $set );
+		\WP_CLI::success( sprintf( '%d rows in %.1fs, %d slots.', $rows, microtime( true ) - $start, count( $pivot->slots( $set ) ) ) );
+	}
+
+	/**
+	 * Time the workloads of a site (queries, field reads, a save) with whichever plugin is active.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --out=<file>
+	 * : File the results go to (JSON).
+	 *
+	 * [--posts=<n>]
+	 * : Number of events in the dataset.
+	 *
+	 * [--seed=<n>]
+	 * : Seed.
+	 *
+	 * [--start-id=<id>]
+	 * : Post ID of the first event.
+	 *
+	 * [--runs=<n>]
+	 * : Most timed runs per workload.
+	 *
+	 * @param string[]              $args  Positional args.
+	 * @param array<string, string> $assoc Named args.
+	 */
+	public function perf( array $args, array $assoc ): void {
+		unset( $args );
+		global $wpdb;
+		$dataset = self::dataset( $assoc );
+		$bench   = new PerfBenchmark( $wpdb, $dataset, max( 1, absint( $assoc['runs'] ?? PerfBenchmark::RUNS ) ) );
+		$result  = array(
+			'posts'   => $dataset->posts,
+			'side'    => defined( 'ACF_VERSION' ) ? 'acf' : 'nf',
+			'results' => $bench->run( static fn( string $label ) => \WP_CLI::log( $label ) ),
+		);
+		file_put_contents( $assoc['out'], wp_json_encode( $result, JSON_PRETTY_PRINT ) . "\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		\WP_CLI::success( sprintf( '%s results in %s.', strtoupper( $result['side'] ), $assoc['out'] ) );
+	}
+
+	/**
+	 * Compare two `perf` result files.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <acf>
+	 * : ACF results.
+	 *
+	 * <nf>
+	 * : NF results.
+	 *
+	 * [--least=<file>]
+	 * : JSON file with the least speed-up by workload; fails when NF is below one.
+	 *
+	 * @subcommand perf-report
+	 *
+	 * @param string[]              $args  Positional args.
+	 * @param array<string, string> $assoc Named args.
+	 */
+	public function perf_report( array $args, array $assoc ): void {
+		$read   = static fn( string $file ): array => (array) json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$report = new PerfReport( $read( $args[0] ), $read( $args[1] ) );
+		\WP_CLI::line( $report->markdown() );
+		$bad = $report->differences();
+		if ( ! empty( $assoc['least'] ) ) {
+			$bad = array_merge( $bad, $report->slow( $read( $assoc['least'] ) ) );
+		}
+		if ( array() !== $bad ) {
+			\WP_CLI::error( implode( "\n", $bad ) );
+		}
+		\WP_CLI::success( 'NF returns what ACF returns on every workload.' );
+	}
+
+	/**
 	 * Print the dataset fingerprint (sha256 of the logical records).
 	 *
 	 * ## OPTIONS

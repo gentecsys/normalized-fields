@@ -18,6 +18,8 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once __DIR__ . '/src/NfLayout.php';
 	require_once __DIR__ . '/src/NfStore.php';
 	require_once __DIR__ . '/src/SpikeBenchmark.php';
+	require_once __DIR__ . '/src/PerfBenchmark.php';
+	require_once __DIR__ . '/src/PerfReport.php';
 	require_once __DIR__ . '/src/DatasetCommand.php';
 	WP_CLI::add_command( 'nf-bench', NF\Bench\DatasetCommand::class );
 
@@ -33,6 +35,15 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 					'public' => true,
 				)
 			);
+		}
+	);
+	// NF without ACF: a theme registers the collection from PHP.
+	WP_CLI::add_wp_hook(
+		'init',
+		static function (): void {
+			if ( ! defined( 'ACF_VERSION' ) && function_exists( 'acf_add_local_field_group' ) ) {
+				acf_add_local_field_group( NF\Bench\AcfSchema::group() );
+			}
 		}
 	);
 	WP_CLI::add_wp_hook(
