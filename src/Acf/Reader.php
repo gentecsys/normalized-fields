@@ -703,9 +703,9 @@ final class Reader {
 			$stored = $this->stored[ $memo ];
 		}
 		if ( null === $stored || array() === $stored ) {
-			// A field saved empty keeps its reference and ACF's empty raw value: '' (a taxonomy field loads a list).
+			// A field saved empty keeps its reference and the empty raw value it was given (a taxonomy field loads a list).
 			if ( $this->store->isSavedEmpty( $owned['type'], $owned['id'], $owned['key'] ) ) {
-				return 'taxonomy' === $acf_type ? array() : '';
+				return 'taxonomy' === $acf_type || $this->store->isSavedEmptyList( $owned['type'], $owned['id'], $owned['key'] ) ? array() : '';
 			}
 			return null;
 		}

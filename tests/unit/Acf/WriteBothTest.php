@@ -110,7 +110,14 @@ class WriteBothTest extends WP_UnitTestCase {
 		// A list saved empty as '' is '' in core's row too.
 		update_post_meta( $this->post, 'wb_tags', '' );
 		$this->assertSame( array(), $this->store->get( ObjectType::Post, $this->post, 'field_wb_tags' ) );
-		$this->assertSame( array( null ), $this->core( 'wb_tags' ) ); // get_col() gives '' as null.
+		$this->assertNull( $this->core( 'wb_tags' )[0], 'wpdb gives an empty string as null.' );
+		$this->assertSame( '', get_post_meta( $this->post, 'wb_tags', true ) );
+		// Saved empty as array(), it reads back as that.
+		update_post_meta( $this->post, 'wb_tags', array() );
+		$this->assertSame( array( 'a:0:{}' ), $this->core( 'wb_tags' ) );
+		$this->assertSame( array(), get_post_meta( $this->post, 'wb_tags', true ) );
+		$this->assertSame( array( array() ), get_post_meta( $this->post, 'wb_tags', false ) );
+		$this->assertSame( array( 'a:0:{}' ), get_post_meta( $this->post )['wb_tags'] );
 		delete_post_meta( $this->post, 'wb_price' );
 		delete_post_meta( $this->post, '_wb_price' );
 		$this->assertNull( $this->store->get( ObjectType::Post, $this->post, 'field_wb_price' ) );

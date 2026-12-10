@@ -76,6 +76,17 @@ class StoreSavedEmptyTest extends WP_UnitTestCase {
 		$this->assertFalse( $this->store->isSavedEmpty( ObjectType::Post, $other, 'field_t36b2_tags' ) );
 		$this->assertSame( $before, get_num_queries(), 'No query after a batch read' );
 
+		// An empty array is told from '', read alone or in a batch; reading values is the same for both.
+		$this->assertFalse( $this->store->isSavedEmptyList( ObjectType::Post, $id, 'field_t36b2_tags' ) );
+		$this->store->setEmpty( ObjectType::Post, $id, 'field_t36b2_tags', true );
+		$this->assertTrue( $this->store->isSavedEmpty( ObjectType::Post, $id, 'field_t36b2_tags' ) );
+		$this->assertTrue( $this->store->isSavedEmptyList( ObjectType::Post, $id, 'field_t36b2_tags' ) );
+		$this->assertSame( array(), $this->store->get( ObjectType::Post, $id, 'field_t36b2_tags' ) );
+		$this->store->forgetSavedEmpty();
+		$this->store->getMany( ObjectType::Post, array( $id, $other ), 'field_t36b2_tags' );
+		$this->assertTrue( $this->store->isSavedEmptyList( ObjectType::Post, $id, 'field_t36b2_tags' ) );
+		$this->assertFalse( $this->store->isSavedEmptyList( ObjectType::Post, $other, 'field_t36b2_tags' ) );
+
 		// Deleting the object removes its markers.
 		$this->store->deleteObject( ObjectType::Post, $id );
 		$this->assertFalse( $this->store->isSavedEmpty( ObjectType::Post, $id, 'field_t36b2_tags' ) );

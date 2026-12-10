@@ -486,6 +486,9 @@ final class MetaInterceptor {
 					$value = '';
 				}
 			}
+			if ( '' === $value && ( null === $stored || array() === $stored ) && $this->store->isSavedEmptyList( $type, $id, $def['key'] ) ) {
+				$value = array();
+			}
 			if ( '' === $value && ! $single && ( ( null !== $stored && array() !== $stored ) || $this->store->isSavedEmpty( $type, $id, $def['key'] ) ) ) {
 				// Saved empty: core has a row holding '' (ACF then skips the field's default value).
 				return array( '' );
@@ -917,7 +920,7 @@ final class MetaInterceptor {
 				if ( ( null === $stored || array() === $stored ) && ! $this->store->isSavedEmpty( $type, $id, (string) $row['field_key'] ) ) {
 					continue;
 				}
-				$value = '';
+				$value = $this->store->isSavedEmptyList( $type, $id, (string) $row['field_key'] ) ? array() : '';
 			}
 			// The full-array read gives raw rows, as core does: multi-valued fields are serialized strings.
 			$over[ (string) $row['field_name'] ]       = array( is_array( $value ) ? maybe_serialize( $value ) : $value );
@@ -1020,7 +1023,7 @@ final class MetaInterceptor {
 		try {
 			$normal = TypeMap::normalize( $list, $def['table'], $def['multi'] );
 			if ( ( null === $normal || array() === $normal ) && ( '' === $list || array() === $list ) && DataTable::Rows !== $def['table'] ) {
-				$this->store->setEmpty( $type, $id, $def['key'] ); // Saved empty, as core keeps '' for the meta row.
+				$this->store->setEmpty( $type, $id, $def['key'], array() === $value ); // Saved empty, as core keeps '' (or an empty array) in the meta row.
 			} else {
 				$this->store->set( $type, $id, $def['key'], $normal );
 			}

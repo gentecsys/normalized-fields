@@ -335,6 +335,7 @@ final class Writer {
 			}
 			$before = $this->reader->metadata( $post_id, $field );
 			$value  = self::unslash( $value );
+			$list   = array() === $value;
 			if ( $nf['multi'] && ! is_array( $value ) ) {
 				$value = '' === $value ? array() : array( $value );
 			}
@@ -353,7 +354,7 @@ final class Writer {
 			}
 			$normal = TypeMap::normalize( is_bool( $value ) ? (int) $value : $value, $nf['table'], $nf['multi'] );
 			if ( ( null === $normal || array() === $normal ) && ( '' === $value || array() === $value ) ) {
-				$this->store->setEmpty( $nf['type'], $nf['id'], $nf['key'] ); // Saved empty, as ACF keeps '' and its reference.
+				$this->store->setEmpty( $nf['type'], $nf['id'], $nf['key'], $list ); // Saved empty, as ACF keeps '' (or an empty array) and its reference.
 			} else {
 				$this->store->set( $nf['type'], $nf['id'], $nf['key'], $normal );
 			}

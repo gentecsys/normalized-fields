@@ -318,7 +318,7 @@ final class Bridge {
 			$normal = DataTable::None === $def->table ? TypeMap::normalizeComposite( $field, $value ) : TypeMap::normalize( $value, $def->table, $def->multi );
 			if ( null === $normal && ( '' === $value || array() === $value ) ) {
 				// ACF saved the field empty: keep a marker so a standalone read returns ACF's empty value, not null.
-				$this->store->setEmpty( $target[0], $target[1], $def->key );
+				$this->store->setEmpty( $target[0], $target[1], $def->key, array() === $value );
 			} else {
 				$this->store->set( $target[0], $target[1], $def->key, $normal );
 			}
