@@ -114,7 +114,7 @@ final class CompilerTest extends TestCase {
 		);
 		$q    = $this->compiler()->compile( $spec, 7, self::SLOTS );
 		$this->assertSame(
-			'SELECT `object_id` FROM wp_nf_pivot WHERE `pivot_id` = ? AND `status` IN (?) AND `i1` = ? AND `n1` < ? AND `t1` >= ? ORDER BY `t1` IS NULL DESC, `t1` ASC, `object_id` ASC LIMIT 20 OFFSET 40',
+			'SELECT `object_id` FROM wp_nf_pivot WHERE `pivot_id` = ? AND `status` IN (?) AND `i1` = ? AND `n1` < ? AND `t1` >= ? ORDER BY `t1` ASC, `object_id` ASC LIMIT 20 OFFSET 40',
 			$q->sql
 		);
 		$this->assertSame( array( 7, 1, 1, '50', '2026-11-01 00:00:00' ), $q->params );
@@ -129,7 +129,7 @@ final class CompilerTest extends TestCase {
 	 */
 	public function test_default_order(): void {
 		$q = $this->compiler()->compile( new QuerySpec( ObjectType::Post, 'event' ), 1, self::SLOTS );
-		$this->assertStringContainsString( 'ORDER BY `published` IS NULL ASC, `published` DESC, `object_id` DESC', $q->sql );
+		$this->assertStringContainsString( 'ORDER BY `published` DESC, `object_id` DESC', $q->sql );
 		$this->assertSame( array( 1, 1 ), $q->params );
 	}
 

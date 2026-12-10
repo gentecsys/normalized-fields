@@ -257,6 +257,10 @@ class PreQueryTest extends WP_UnitTestCase {
 						'key'   => 'preprice',
 						'value' => 10,
 					),
+					array(
+						'key'   => 'unmanaged_key',
+						'value' => 10,
+					),
 				),
 			),
 		) as $extra ) {

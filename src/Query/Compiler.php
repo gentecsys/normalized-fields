@@ -104,33 +104,21 @@ final class Compiler {
 		$clauses    = array();
 		$conditions = array();
 		$probes     = array();
-		foreach ( $spec->conditions as $c ) {
-			$conditions[] = $c->field;
-			$p            = array();
-			if ( ! isset( self::CORE[ $c->field ] ) && ( ! isset( $byName[ $c->field ] ) || DataTable::Str === $byName[ $c->field ][1] ) && isset( $fields[ $c->field ] ) ) {
-				$sql      = $this->probe( $c, $fields[ $c->field ], $spec->type, $p );
-				$probes[] = $c->field;
-				$col      = null;
-			} else {
-				[ $column, $kind ] = $this->resolve( $c->field, $byName );
-				$sql               = $this->chunked( $d->quoteIdentifier( $column ), $c, $kind, $p );
-				$col               = $column;
-			}
-			if ( null !== $sql ) {
-				$clauses[] = array( $sql, $p, $this->share( $c->op, $c->value, $stats[ $c->field ] ?? null ), $col, $c->field );
-			}
-		}
-
-		$from = $this->db->table( 'nf_pivot' );
-		foreach ( $spec->masks as $m ) {
-			$conditions[] = $m->field;
-			$p            = array();
-			$sql          = $this->mask( $m, $masked, $fields, $spec->type, $p );
-			if ( null !== $sql ) {
-				$clauses[] = array( $sql, $p, 0.2, null, $m->field );
-			}
-			if ( ! isset( $masked[ $m->field ] ) ) {
-				$probes[] = $m->field;
+		$in         = array(
+			'slots'  => $byName,
+			'masked' => $masked,
+			'fields' => $fields,
+			'stats'  => $stats,
+			'type'   => $spec->type,
+		);
+		$from       = $this->db->table( 'nf_pivot' );
+		foreach ( array_merge( $spec->conditions, $spec->masks, $spec->groups ) as $part ) {
+			$names      = $part instanceof ConditionGroup ? $part->fields() : array( $part->field );
+			$conditions = array_merge( $conditions, $names );
+			$one        = $this->part( $part, $in, $probes );
+			if ( null !== $one ) {
+				$one[]     = implode( '|', $names );
+				$clauses[] = $one;
 			}
 		}
 		foreach ( $spec->rows as $r ) {
@@ -225,7 +213,7 @@ final class Compiler {
 				break;
 			}
 		}
-		if ( '' === $hint && $spec->limit > 0 && 1 === count( $orders ) ) {
+		if ( '' === $hint && $spec->limit > 0 && ( 1 === count( $orders ) || ( 2 === count( $orders ) && 'ID' === $orders[1][0] && strtoupper( $orders[0][1] ) === strtoupper( $orders[1][1] ) ) ) ) {
 			$sortCol = 'title' === $orders[0][0] && ! isset( $byName['title'] ) ? 'title' : $this->resolve( $orders[0][0], $byName )[0];
 			$index   = self::CORE_INDEX[ $sortCol ] ?? ( 1 === preg_match( '/^[intsn]\d$/', $sortCol ) ? $sortCol : null );
 			if ( null !== $index && $share > self::DRIVER_SHARE ) {
@@ -340,6 +328,75 @@ final class Compiler {
 	}
 
 	/**
+	 * One condition, mask or group, with its estimated share of the set and the pivot column it tests.
+	 *
+	 * @param Condition|MaskCondition|ConditionGroup                                                                                                                                                           $part   Part.
+	 * @param array{slots:array<string,array{0:string,1:DataTable}>,masked:array<string,array{0:string,1:int}>,fields:array<string,FieldDef>,stats:array<string,array{rows:int,distinct:int}>,type:ObjectType} $in     What the parts resolve against.
+	 * @param string[]                                                                                                                                                                                         $probes Fields read from their typed tables, appended to.
+	 * @return array{0:string,1:array<int,scalar>,2:float,3:string|null}|null SQL, parameters, share and column; null when the part restricts nothing.
+	 * @throws UnsupportedQueryException When it cannot be answered.
+	 */
+	private function part( Condition|MaskCondition|ConditionGroup $part, array $in, array &$probes ): ?array {
+		$p = array();
+		if ( $part instanceof ConditionGroup ) {
+			$or    = 'OR' === $part->relation;
+			$sql   = array();
+			$share = $or ? 0.0 : 1.0;
+			foreach ( $part->parts as $one ) {
+				$one = $this->part( $one, $in, $probes );
+				if ( null === $one ) {
+					if ( $or ) {
+						return null; // One part matches everything.
+					}
+					continue;
+				}
+				$sql[] = $one[0];
+				$p     = array_merge( $p, $one[1] );
+				$share = $or ? $share + $one[2] : $share * $one[2];
+			}
+			return array() === $sql ? null : array( '(' . implode( $or ? ' OR ' : ' AND ', $sql ) . ')', $p, min( 1.0, $share ), null );
+		}
+		$name = $part->field;
+		if ( $part instanceof MaskCondition ) {
+			if ( ! isset( $in['masked'][ $name ] ) ) {
+				$probes[] = $name;
+			}
+			$sql = $this->mask( $part, $in['masked'], $in['fields'], $in['type'], $p );
+			return null === $sql ? null : array( $sql, $p, 0.2, null );
+		}
+		$share = $this->share( $part->op, $part->value, $in['stats'][ $name ] ?? null );
+		if ( in_array( $part->op, array( 'empty', 'not_empty' ), true ) ) {
+			$probes[] = $name;
+			return array( $this->savedEmpty( $part, $in['fields'], $in['type'], $p ), $p, $share, null );
+		}
+		if ( ! isset( self::CORE[ $name ] ) && ( ! isset( $in['slots'][ $name ] ) || DataTable::Str === $in['slots'][ $name ][1] ) && isset( $in['fields'][ $name ] ) ) {
+			$probes[] = $name;
+			return array( $this->probe( $part, $in['fields'][ $name ], $in['type'], $p ), $p, $share, null );
+		}
+		[ $column, $kind ] = $this->resolve( $name, $in['slots'] );
+		$sql               = $this->chunked( $this->db->dialect()->quoteIdentifier( $column ), $part, $kind, $p );
+		return null === $sql ? null : array( $sql, $p, $share, $column );
+	}
+
+	/**
+	 * Whether an object holds a field saved empty: a marker in nf_json.
+	 *
+	 * @param Condition              $c      Condition.
+	 * @param array<string,FieldDef> $fields Fields by name.
+	 * @param ObjectType             $type   Object type.
+	 * @param array<int,scalar>      $params Parameters, appended to.
+	 * @return string
+	 * @throws UnsupportedQueryException For an unknown field.
+	 */
+	private function savedEmpty( Condition $c, array $fields, ObjectType $type, array &$params ): string {
+		if ( ! isset( $fields[ $c->field ] ) || DataTable::Json === $fields[ $c->field ]->table ) {
+			throw new UnsupportedQueryException( 'Field ' . esc_html( $c->field ) . ' has no empty marker.' );
+		}
+		$params = array_merge( $params, array( $type->value, $fields[ $c->field ]->id ) );
+		return 'object_id ' . ( 'empty' === $c->op ? 'IN' : 'NOT IN' ) . ' (SELECT object_id FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND field_id = ? AND row_id = 0)';
+	}
+
+	/**
 	 * Estimated share of the pivot set a condition keeps (0-1), from the field's statistics.
 	 *
 	 * @param string                            $op    Operator.
@@ -355,9 +412,9 @@ final class Compiler {
 			'in'       => min( 1.0, $count / $distinct ),
 			'between'  => 0.25,
 			'<', '<=', '>', '>=' => 0.33,
-			'null'     => 0.1,
+			'null', 'empty' => 0.1,
 			'prefix'   => 0.2,
-			'not_in', '!=', 'not_null' => 0.9,
+			'not_in', '!=', 'not_null', 'not_empty' => 0.9,
 			default    => 0.5,
 		};
 	}

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Query;
 
+use NF\Acf\TypeMap;
 use NF\Backend\BackendInterface;
 use NF\Pivot\Dictionary;
 use NF\Pivot\FieldScope;
@@ -88,7 +89,7 @@ final class QueryContext {
 	 * @param string $key Field key.
 	 * @return string
 	 */
-	private function acfType( string $key ): string {
+	public function acfType( string $key ): string {
 		if ( ! isset( $this->acfTypes[ $key ] ) ) {
 			if ( null !== $this->typeOf ) {
 				$type = (string) ( $this->typeOf )( $key );
@@ -370,7 +371,7 @@ final class QueryContext {
 	 * @return bool
 	 */
 	private function unfiltered( QuerySpec $spec ): bool {
-		return array() === $spec->conditions && array() === $spec->masks && array() === $spec->rows;
+		return array() === $spec->conditions && array() === $spec->masks && array() === $spec->rows && array() === $spec->groups;
 	}
 
 	/**
@@ -437,7 +438,7 @@ final class QueryContext {
 			if ( $ready ) {
 				$counts = $facets->fromRollup( $in['pivot'], $codes, $slot );
 			} else {
-				$ids  ??= $this->ids( new QuerySpec( $spec->type, $spec->subtype, $spec->statuses, $spec->conditions, array(), 0, 0, $spec->masks, $spec->rows ) );
+				$ids  ??= $this->ids( new QuerySpec( $spec->type, $spec->subtype, $spec->statuses, $spec->conditions, array(), 0, 0, $spec->masks, $spec->rows, null, $spec->groups ) );
 				$counts = $facets->fromIds( $in['pivot'], $ids, $slot );
 			}
 			$out[ $name ] = $facets->decode( $fid, $slot, $counts );
@@ -576,8 +577,8 @@ final class QueryContext {
 	 * @param string $key  Meta key (the field name).
 	 * @param string $type Post type.
 	 * @return string|null `text`, `number` (integer fields), `decimal`, `date` (date_picker: meta `Ymd`), `datetime` (date_time_picker:
-	 *                     meta `Y-m-d H:i:s`), `datemixed` (other date fields: meta format varies by value) or `related` (multi-valued
-	 *                     integer ids); null for unmanaged, unowned, multi-valued or serialized fields and for time_picker (meta `H:i:s`).
+	 *                     meta `Y-m-d H:i:s`), `datemixed` (other date fields: meta format varies by value), `related` (multi-valued
+	 *                     integer ids) or `choices` (multi-valued strings); null for unmanaged, unowned or serialized fields and for time_picker (meta `H:i:s`).
 	 */
 	public function fieldKind( string $key, string $type ): ?string {
 		$rows = $this->topRows( $key );
@@ -600,7 +601,11 @@ final class QueryContext {
 	 */
 	public function kindOf( array $r ): ?string {
 		if ( 1 === (int) $r['multi'] ) {
-			return 'int' === (string) $r['data_table'] ? 'related' : null; // Relationship-like: a set of ids.
+			return match ( (string) $r['data_table'] ) {
+				'int'   => 'related', // Relationship-like: a set of ids.
+				'str'   => 'choices', // Checkbox-like: a set of strings.
+				default => null,
+			};
 		}
 		return match ( (string) $r['data_table'] ) {
 			'str', 'text' => 'text',
@@ -665,6 +670,48 @@ final class QueryContext {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Whether a field saved empty (`''` in core) matches a meta_query clause.
+	 *
+	 * @param string              $key    Field name.
+	 * @param string              $type   Post type.
+	 * @param array<string,mixed> $clause Clause.
+	 * @return bool|null Null when the field may hold something else than `''` outside its typed table, so only MetaSet can tell.
+	 */
+	public function matchesEmpty( string $key, string $type, array $clause ): ?bool {
+		if ( Pivot::isBorrowed( $type, $key ) ) {
+			return null;
+		}
+		foreach ( $this->fieldsNamed( $key, $type, false ) as $r ) {
+			if ( Store::holdsArrays( $this->db, (int) $r['field_id'] ) ) {
+				return null;
+			}
+		}
+		return $this->metaSet()->matchesEmpty( $clause );
+	}
+
+	/**
+	 * Meta strings of a field for many objects, as the meta API returns them.
+	 *
+	 * @param int[]               $ids   Object IDs.
+	 * @param array<string,mixed> $field Field row, with a value table.
+	 * @return array<int,string>
+	 */
+	public function metaStrings( array $ids, array $field ): array {
+		$store = $this->pivot->store();
+		$key   = (string) $field['field_key'];
+		$out   = array();
+		foreach ( $store->getMany( ObjectType::Post, $ids, $key ) as $id => $v ) {
+			if ( null === $v || array() === $v ) {
+				$v = $store->isSavedEmptyList( ObjectType::Post, (int) $id, $key ) ? array() : '';
+			} else {
+				$v = TypeMap::fieldMeta( $v, $this->acfType( $key ), DataTable::from( (string) $field['data_table'] ), 1 === (int) $field['multi'] );
+			}
+			$out[ (int) $id ] = is_scalar( $v ) ? (string) $v : (string) maybe_serialize( $v );
+		}
+		return $out;
 	}
 
 	/**
@@ -768,6 +815,9 @@ final class QueryContext {
 		}
 		foreach ( $spec->masks as $m ) {
 			$used[ $m->field ] = true;
+		}
+		foreach ( $spec->groups as $g ) {
+			$used += array_fill_keys( $g->fields(), true );
 		}
 		foreach ( $spec->orders as $o ) {
 			$used[ $o[0] ] = true;

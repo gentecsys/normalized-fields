@@ -83,7 +83,7 @@ final class PreQuery {
 		if ( null === $args || ! Upgrader::isCurrent() ) {
 			return false;
 		}
-		return null !== ( new ArgsTranslator( array( $this->context, 'fieldKind' ), is_user_logged_in(), null, $this->context->mayBeEmpty( ... ) ) )->translate( $args );
+		return null !== ( new ArgsTranslator( array( $this->context, 'fieldKind' ), is_user_logged_in(), null, $this->context->mayBeEmpty( ... ), $this->context->matchesEmpty( ... ) ) )->translate( $args );
 	}
 
 	/**
@@ -98,7 +98,7 @@ final class PreQuery {
 			return null;
 		}
 		$logged = is_user_logged_in();
-		$spec   = ( new ArgsTranslator( array( $this->context, 'fieldKind' ), $logged, null, $this->context->mayBeEmpty( ... ) ) )->translate( $args );
+		$spec   = ( new ArgsTranslator( array( $this->context, 'fieldKind' ), $logged, null, $this->context->mayBeEmpty( ... ), $this->context->matchesEmpty( ... ) ) )->translate( $args );
 		if ( null === $spec ) {
 			return null;
 		}

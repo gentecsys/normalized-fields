@@ -38,6 +38,7 @@ final class MetaSetTest extends WP_UnitTestCase {
 		'msd'    => array( DataTable::Date, 'date_picker' ),
 		'msdec'  => array( DataTable::Dec, 'number' ),
 		'msarea' => array( DataTable::Text, 'textarea' ),
+		'mslist' => array( DataTable::Str, 'checkbox' ),
 	);
 
 	/** @var Store */
@@ -66,6 +67,7 @@ final class MetaSetTest extends WP_UnitTestCase {
 			'msd'    => array( '20261208', '20261209', null, '', '20261231', '20240229', '20270101', '20260109', '20251209', '20250101', '', null, '20250102', '20250103' ),
 			'msdec'  => array( '1.5', '2', '2.25', '', null, '-0.5', '10', '10.75', '0.1', '100', '99.99', '3', '4', '5' ),
 			'msarea' => array( 'one', "two\nlines", '', null, 'Three', 'ONE', 'zebra', 'Zoë', 'zoe', 'mid', 'a%b', 'a_b', 'axb', '' ),
+			'mslist' => array( array( 'red', 'blue' ), array( 'Red' ), '', null, array( 'redder' ), array(), array( 'blue', '10' ), array( 'a_b' ), array( 'axb' ), array( 'grün' ), array( '1', '2', '3' ), '', null, array( 'blue' ) ),
 		);
 	}
 
@@ -82,7 +84,7 @@ final class MetaSetTest extends WP_UnitTestCase {
 		$fields->flush();
 		$types = array();
 		foreach ( self::FIELDS as $name => list( $table, $acf ) ) {
-			$fields->register( 'field_t324_' . $name, $name, $table );
+			$fields->register( 'field_t324_' . $name, $name, $table, 'mslist' === $name );
 			$types[ 'field_t324_' . $name ] = $acf;
 		}
 		$type_of     = static fn( string $k ): string => $types[ $k ] ?? '';
@@ -92,6 +94,9 @@ final class MetaSetTest extends WP_UnitTestCase {
 		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
 		$pivot->assignSlot( $pid, 'field_t324_msdt', 't1' );
 		$pivot->assignSlot( $pid, 'field_t324_msflag', 'i1' );
+		$pivot->assignSlot( $pid, 'field_t324_msint', 'i2' );
+		$pivot->assignSlot( $pid, 'field_t324_msd', 't2' );
+		$pivot->assignSlot( $pid, 'field_t324_msdec', 'n1' );
 		$values = self::values();
 		for ( $i = 0; $i < 28; $i++ ) {
 			$type        = self::TYPES[ intdiv( $i, 14 ) ];
@@ -104,8 +109,8 @@ final class MetaSetTest extends WP_UnitTestCase {
 				}
 				add_post_meta( $id, $name . 'core', wp_slash( $v ) );
 				$key = 'field_t324_' . $name;
-				if ( '' === $v ) {
-					$this->store->setEmpty( ObjectType::Post, $id, $key );
+				if ( '' === $v || array() === $v ) {
+					$this->store->setEmpty( ObjectType::Post, $id, $key, array() === $v );
 				} else {
 					$this->store->set( ObjectType::Post, $id, $key, 'msd' === $name ? substr( $v, 0, 4 ) . '-' . substr( $v, 4, 2 ) . '-' . substr( $v, 6 ) . ' 00:00:00' : $v );
 				}
@@ -142,6 +147,7 @@ final class MetaSetTest extends WP_UnitTestCase {
 			wp_delete_post( $id, true );
 		}
 		delete_option( Store::OFF_TYPE_OPTION );
+		delete_option( Store::ARRAYS_OPTION );
 		delete_option( Pivot::BORROWED_OPTION );
 		remove_all_filters( 'nf/hybrid/id_cap' );
 		parent::tear_down();
@@ -180,6 +186,7 @@ final class MetaSetTest extends WP_UnitTestCase {
 			'@msd'    => array( '20261209', '2026-12-09', '' ),
 			'@msdec'  => array( '2', '2.25', '0.1', '-1', '' ),
 			'@msarea' => array( 'one', 'ZOE', '', 'a_b' ),
+			'@mslist' => array( '"red"', '"RED"', '"blue"', 'red', '"a_b"', '"10"', '"1"', '"grun"', '"none"', '"', 'a:0:{}', '' ),
 		);
 		foreach ( $values as $key => $list ) {
 			foreach ( $list as $v ) {
@@ -228,6 +235,9 @@ final class MetaSetTest extends WP_UnitTestCase {
 				array( 'key' => '@msdt', 'value' => '2026-12-09', 'compare' => '>=', 'type' => 'DATE' ),
 				array( 'key' => '@msdt', 'compare' => 'NOT EXISTS' ),
 				array( 'key' => '@msdec', 'value' => array( 1, 10 ), 'compare' => 'BETWEEN', 'type' => 'DECIMAL(10,2)' ),
+				array( 'key' => '@msdec', 'value' => 2, 'compare' => '<', 'type' => 'NUMERIC' ),
+				array( 'key' => '@msd', 'value' => '20260101', 'compare' => '<=' ),
+				array( 'key' => '@mslist', 'value' => '"blue"', 'compare' => 'LIKE' ),
 				array( 'key' => 'colour', 'value' => 'red' ),
 				array( 'key' => 'colour', 'value' => 'blue' ),
 			);
@@ -245,6 +255,34 @@ final class MetaSetTest extends WP_UnitTestCase {
 			$this->assert_same_answer( array( 'meta_query' => $tree, 'posts_per_page' => 3, 'paged' => 2, 'orderby' => array( 'title' => 'DESC', 'ID' => 'ASC' ) ) );
 			$this->assert_same_answer( array( 'meta_query' => $tree, 'post__in' => array_slice( $this->ids, 3, 18 ) ) );
 		}
+	}
+
+	public function test_common_shapes_are_one_statement(): void {
+		$list   = array( 'key' => 'mslist', 'value' => '"blue"', 'compare' => 'LIKE' );
+		$range  = array( 'key' => 'msdec', 'value' => array( 1, 50 ), 'compare' => 'BETWEEN', 'type' => 'NUMERIC' );
+		$shapes = array(
+			array( 'meta_query' => array( $list ) ),
+			array( 'meta_query' => array( 'relation' => 'OR', $list, $range, array( 'key' => 'msint', 'compare' => 'NOT EXISTS' ) ) ),
+			array( 'meta_query' => array( $range, array( 'key' => 'msd', 'value' => '2026-01-01', 'compare' => '>=', 'type' => 'DATE' ) ) ),
+			array( 'meta_key' => 'msd', 'orderby' => array( 'meta_value' => 'ASC', 'ID' => 'ASC' ), 'posts_per_page' => 3 ),
+		);
+		foreach ( $shapes as $args ) {
+			$q = new WP_Query( $args + array( 'post_type' => self::TYPES[0], 'fields' => 'ids', 'no_found_rows' => true ) );
+			$this->assertSame( 'short-circuit', $q->get( 'nf_mode' ), wp_json_encode( $args ) );
+			$this->assertNotEmpty( $q->posts );
+		}
+	}
+
+	public function test_the_fallback_does_not_read_post_by_post(): void {
+		$count = static function ( array $args ): int {
+			global $wpdb;
+			$before = $wpdb->num_queries;
+			new WP_Query( $args + array( 'post_type' => self::TYPES[0], 'fields' => 'ids', 'no_found_rows' => true ) );
+			return $wpdb->num_queries - $before;
+		};
+		$count( array( 'meta_query' => array( array( 'key' => 'mslist', 'value' => 'blue', 'compare' => 'LIKE' ) ) ) );
+		$this->assertLessThan( 12, $count( array( 'meta_query' => array( array( 'key' => 'mslist', 'value' => 'lue', 'compare' => 'LIKE' ) ) ) ) );
+		$this->assertLessThan( 12, $count( array( 'meta_query' => array( array( 'key' => 'msdec', 'value' => '1.5', 'compare' => 'REGEXP' ) ) ) ) );
 	}
 
 	public function test_meta_order_matches_core(): void {

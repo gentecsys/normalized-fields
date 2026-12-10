@@ -10,6 +10,9 @@ declare(strict_types=1);
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid,WordPress.Arrays.ArrayDeclarationSpacing,WordPress.DB.SlowDBQuery,Generic.Commenting.DocComment.MissingShort
 
 use NF\Query\ArgsTranslator;
+use NF\Query\Condition;
+use NF\Query\ConditionGroup;
+use NF\Query\MaskCondition;
 use NF\Storage\Status;
 
 /**
@@ -27,6 +30,7 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 			'legacy_date' => 'datemixed',
 			'is_featured' => 'text',
 			'artists'     => 'related',
+			'genres'      => 'choices',
 		);
 		return ( new ArgsTranslator( static fn( string $k ): ?string => $kinds[ $k ] ?? null ) )->translate( $args );
 	}
@@ -90,6 +94,43 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 		$this->assertSame( 'not_null', $s->conditions[0]->op );
 	}
 
+	public function test_groups_become_condition_groups(): void {
+		$price = static fn( int $v ) => array( 'key' => 'price', 'value' => $v, 'type' => 'NUMERIC' );
+		$s     = $this->t( array( 'post_type' => 'event', 'meta_query' => array( 'relation' => 'OR', 'a' => $price( 1 ), array( 'key' => 'genres', 'value' => '"rock"', 'compare' => 'LIKE' ), array( $price( 2 ), $price( 3 ) ) ) ) );
+		$cond  = static fn( int $v ) => new Condition( 'price', '=', $v );
+		$this->assertSame( array(), $s->conditions );
+		$this->assertEquals(
+			array( new ConditionGroup( 'OR', array( $cond( 1 ), new MaskCondition( 'genres', 'any', array( 'rock' ) ), new ConditionGroup( 'AND', array( $cond( 2 ), $cond( 3 ) ) ) ) ) ),
+			$s->groups
+		);
+		$s = $this->t( array( 'post_type' => 'event', 'meta_query' => array( $price( 1 ), array( 'relation' => 'OR', $price( 2 ) ), array( $price( 3 ) ) ) ) );
+		$this->assertEquals( array( $cond( 1 ), $cond( 2 ), $cond( 3 ) ), $s->conditions, 'Groups that need no brackets are flat.' );
+		$this->assertSame( array(), $s->groups );
+	}
+
+	public function test_order_by_array_and_clause(): void {
+		$s = $this->t( array( 'post_type' => 'event', 'meta_key' => 'start_date', 'orderby' => array( 'meta_value_num' => 'ASC', 'post_date' => 'desc', 'ID' => 'ASC' ) ) );
+		$this->assertSame( array( array( 'start_date', 'ASC' ), array( 'date', 'DESC' ), array( 'ID', 'ASC' ) ), $s->orders );
+		$query = array( 'cost' => array( 'key' => 'price', 'value' => 5, 'type' => 'NUMERIC', 'compare' => '>' ), 'when' => array( 'key' => 'starts_at', 'compare' => 'EXISTS' ) );
+		$s     = $this->t( array( 'post_type' => 'event', 'meta_query' => $query, 'orderby' => array( 'when' => 'DESC', 'cost' => 'ASC' ) ) );
+		$this->assertSame( array( array( 'starts_at', 'DESC' ), array( 'price', 'ASC' ) ), $s->orders );
+		$s = $this->t( array( 'post_type' => 'event', 'meta_query' => $query, 'orderby' => 'meta_value', 'order' => 'ASC' ) );
+		$this->assertSame( array( array( 'price', 'ASC' ) ), $s->orders, 'Without meta_key, the first clause.' );
+	}
+
+	public function test_a_field_saved_empty_counts_where_core_counts_it(): void {
+		$t     = new ArgsTranslator( static fn(): string => 'number', false, null, static fn(): bool => true, static fn( string $k, string $t, array $c ): ?bool => 'odd' === $k ? null : ( $c['value'] ?? 0 ) < 5 );
+		$empty = static fn( string $c, int $v ) => $t->translate( array( 'post_type' => 'event', 'meta_query' => array( array( 'key' => 'price', 'value' => $v, 'compare' => $c, 'type' => 'NUMERIC' ) ), 'orderby' => 'meta_value', 'order' => 'ASC' ) );
+		$s     = $empty( '>', 9 );
+		$this->assertEquals( array( new Condition( 'price', '>', 9 ) ), $s->conditions );
+		$this->assertSame( array( array( 'price', 'ASC' ) ), $s->orders, 'No match is empty, so the pivot sorts as core.' );
+		$this->assertNull( $empty( '<', 1 ), 'Among numbers core sorts an empty one as 0.' );
+		$one = static fn( array $c ) => $t->translate( array( 'post_type' => 'event', 'meta_query' => array( $c ) ) );
+		$this->assertEquals( array( new ConditionGroup( 'OR', array( new Condition( 'price', '<', 1 ), new Condition( 'price', 'empty' ) ) ) ), $one( array( 'key' => 'price', 'value' => 1, 'compare' => '<', 'type' => 'NUMERIC' ) )->groups );
+		$this->assertEquals( array( new Condition( 'price', 'null' ), new Condition( 'price', 'not_empty' ) ), $one( array( 'key' => 'price', 'compare' => 'NOT EXISTS' ) )->conditions );
+		$this->assertNull( $one( array( 'key' => 'odd', 'value' => 9, 'type' => 'NUMERIC' ) ) );
+	}
+
 	/**
 	 * Untranslatable arguments pass through.
 	 *
@@ -101,58 +142,64 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 
 	public static function untranslatable(): array {
 		return array(
-			'or relation'      => array( array( 'meta_query' => array( 'relation' => 'OR', array( 'key' => 'price', 'value' => 1 ) ) ) ),
-			'nested'           => array( array( 'meta_query' => array( array( array( 'key' => 'price', 'value' => 1 ) ) ) ) ),
-			'unmanaged key'    => array( array( 'meta_query' => array( array( 'key' => 'other', 'value' => 1 ) ) ) ),
-			'like'             => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => 1, 'compare' => 'LIKE' ) ) ) ),
-			'search'           => array( array( 's' => 'x' ) ),
-			'tax_query'        => array( array( 'tax_query' => array( array( 'taxonomy' => 'genre', 'terms' => 1 ) ) ) ),
-			'post__in and not' => array( array( 'post__in' => array( 1 ), 'post__not_in' => array( 3 ) ) ),
-			'post__in text'    => array( array( 'post__in' => array( 'abc' ) ) ),
-			'post__in zero'    => array( array( 'post__in' => array( 0 ) ) ),
-			'post__in scalar'  => array( array( 'post__in' => 5 ) ),
-			'author in + not'  => array( array( 'author__in' => array( 1 ), 'author__not_in' => array( 2 ) ) ),
-			'author + in'      => array( array( 'author' => 3, 'author__in' => array( 5 ) ) ),
-			'author + not in'  => array( array( 'author' => 3, 'author__not_in' => array( 2 ) ) ),
-			'date top column'  => array( array( 'date_query' => array( 'column' => 'post_modified', array( 'after' => '2020-01-01 00:00:00' ) ) ) ),
-			'date top incl'    => array( array( 'date_query' => array( 'inclusive' => true, array( 'after' => '2020-01-01 00:00:00' ) ) ) ),
-			'date only'        => array( array( 'date_query' => array( array( 'after' => '2020-01-01' ) ) ) ),
-			'date year'        => array( array( 'date_query' => array( array( 'year' => 2020 ) ) ) ),
-			'date or'          => array( array( 'date_query' => array( 'relation' => 'OR', array( 'after' => '2020-01-01 00:00:00' ) ) ) ),
-			'date gmt column'  => array( array( 'date_query' => array( array( 'after' => '2020-01-01 00:00:00', 'column' => 'post_date_gmt' ) ) ) ),
-			'date impossible'  => array( array( 'date_query' => array( array( 'after' => '2020-02-31 00:00:00' ) ) ) ),
-			'orderby title'    => array( array( 'orderby' => 'title' ) ),
-			'status any'       => array( array( 'post_status' => 'any' ) ),
-			'post_type any'    => array( array( 'post_type' => 'any' ) ),
-			'meta_value 0'     => array( array( 'meta_key' => 'price', 'meta_value' => 0 ) ),
-			'menu_order 0'     => array( array( 'menu_order' => 0 ) ),
-			'meta_type'        => array( array( 'meta_key' => 'price', 'meta_type' => 'NUMERIC' ) ),
-			'untyped number'   => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => 5, 'compare' => '<' ) ) ) ),
-			'untyped padded'   => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => '05' ) ) ) ),
-			'untyped float'    => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => 1.0 ) ) ) ),
-			'exists + value'   => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => 1, 'compare' => 'EXISTS' ) ) ) ),
-			'dt as Ymd text'   => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => '20261209', 'compare' => '>=' ) ) ) ),
-			'mixed date text'  => array( array( 'meta_query' => array( array( 'key' => 'legacy_date', 'value' => '20261209' ) ) ) ),
-			'mixed date sort'  => array( array( 'meta_key' => 'legacy_date', 'orderby' => 'meta_value' ) ),
-			'dt DATE not eq'   => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => '2026-12-09', 'compare' => '!=', 'type' => 'DATE' ) ) ) ),
-			'dt DATE in'       => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => array( '2026-12-09' ), 'compare' => 'IN', 'type' => 'DATE' ) ) ) ),
-			'DATE impossible'  => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => '2026-02-30', 'type' => 'DATE' ) ) ) ),
-			'DATE with time'   => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => '2026-12-09 10:00:00', 'type' => 'DATE' ) ) ) ),
-			'date TIME type'   => array( array( 'meta_query' => array( array( 'key' => 'start_date', 'value' => '20261209', 'type' => 'TIME' ) ) ) ),
-			'date slashes'     => array( array( 'meta_query' => array( array( 'key' => 'start_date', 'value' => '2026/12/09', 'type' => 'DATE' ) ) ) ),
-			'typed text'       => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => 1, 'type' => 'NUMERIC' ) ) ) ),
-			'compare_key'      => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => 1, 'compare_key' => 'LIKE' ) ) ) ),
-			'text less than'   => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => 'b', 'compare' => '<' ) ) ) ),
-			'text between'     => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => array( 'a', 'c' ), 'compare' => 'BETWEEN' ) ) ) ),
-			'text meta_value'  => array( array( 'meta_key' => 'is_featured', 'orderby' => 'meta_value' ) ),
-			'num sort on text' => array( array( 'meta_key' => 'is_featured', 'orderby' => 'meta_value_num' ) ),
-			'archive page'     => array( array( 'posts_per_archive_page' => 5 ) ),
-			'negative paged'   => array( array( 'paged' => -3 ) ),
-			'bad offset'       => array( array( 'offset' => 'abc' ) ),
-			'draft status'     => array( array( 'post_status' => 'draft' ) ),
-			'negative parent'  => array( array( 'post_parent' => -5 ) ),
-			'has_password'     => array( array( 'has_password' => false ) ),
-			'multi post type'  => array( array( 'post_type' => array( 'a', 'b' ) ) ),
+			'or unmanaged'      => array( array( 'meta_query' => array( 'relation' => 'OR', array( 'key' => 'price', 'value' => 1 ), array( 'key' => 'other', 'value' => 1 ) ) ) ),
+			'nested unmanaged'  => array( array( 'meta_query' => array( array( array( 'key' => 'other', 'value' => 1 ) ) ) ) ),
+			'empty group'       => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => 1 ), array() ) ) ),
+			'like on a list'    => array( array( 'meta_query' => array( array( 'key' => 'genres', 'value' => 'rock', 'compare' => 'LIKE' ) ) ) ),
+			'sort by OR part'   => array( array( 'meta_query' => array( 'relation' => 'OR', 'a' => array( 'key' => 'price', 'value' => 1 ), array( 'key' => 'price', 'value' => 2 ) ), 'orderby' => array( 'a' => 'ASC' ) ) ),
+			'sort by no clause' => array( array( 'meta_query' => array( 'a' => array( 'key' => 'price', 'compare' => 'NOT EXISTS' ) ), 'orderby' => array( 'a' => 'ASC' ) ) ),
+			'dt sorted by day'  => array( array( 'meta_query' => array( 'a' => array( 'key' => 'starts_at', 'compare' => 'EXISTS', 'type' => 'DATE' ) ), 'orderby' => 'a' ) ),
+			'number as text'    => array( array( 'meta_query' => array( 'a' => array( 'key' => 'price', 'compare' => 'EXISTS' ) ), 'orderby' => 'a' ) ),
+			'unmanaged key'     => array( array( 'meta_query' => array( array( 'key' => 'other', 'value' => 1 ) ) ) ),
+			'like'              => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => 1, 'compare' => 'LIKE' ) ) ) ),
+			'search'            => array( array( 's' => 'x' ) ),
+			'tax_query'         => array( array( 'tax_query' => array( array( 'taxonomy' => 'genre', 'terms' => 1 ) ) ) ),
+			'post__in and not'  => array( array( 'post__in' => array( 1 ), 'post__not_in' => array( 3 ) ) ),
+			'post__in text'     => array( array( 'post__in' => array( 'abc' ) ) ),
+			'post__in zero'     => array( array( 'post__in' => array( 0 ) ) ),
+			'post__in scalar'   => array( array( 'post__in' => 5 ) ),
+			'author in + not'   => array( array( 'author__in' => array( 1 ), 'author__not_in' => array( 2 ) ) ),
+			'author + in'       => array( array( 'author' => 3, 'author__in' => array( 5 ) ) ),
+			'author + not in'   => array( array( 'author' => 3, 'author__not_in' => array( 2 ) ) ),
+			'date top column'   => array( array( 'date_query' => array( 'column' => 'post_modified', array( 'after' => '2020-01-01 00:00:00' ) ) ) ),
+			'date top incl'     => array( array( 'date_query' => array( 'inclusive' => true, array( 'after' => '2020-01-01 00:00:00' ) ) ) ),
+			'date only'         => array( array( 'date_query' => array( array( 'after' => '2020-01-01' ) ) ) ),
+			'date year'         => array( array( 'date_query' => array( array( 'year' => 2020 ) ) ) ),
+			'date or'           => array( array( 'date_query' => array( 'relation' => 'OR', array( 'after' => '2020-01-01 00:00:00' ) ) ) ),
+			'date gmt column'   => array( array( 'date_query' => array( array( 'after' => '2020-01-01 00:00:00', 'column' => 'post_date_gmt' ) ) ) ),
+			'date impossible'   => array( array( 'date_query' => array( array( 'after' => '2020-02-31 00:00:00' ) ) ) ),
+			'orderby title'     => array( array( 'orderby' => 'title' ) ),
+			'status any'        => array( array( 'post_status' => 'any' ) ),
+			'post_type any'     => array( array( 'post_type' => 'any' ) ),
+			'meta_value 0'      => array( array( 'meta_key' => 'price', 'meta_value' => 0 ) ),
+			'menu_order 0'      => array( array( 'menu_order' => 0 ) ),
+			'meta_type'         => array( array( 'meta_key' => 'price', 'meta_type' => 'NUMERIC' ) ),
+			'untyped number'    => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => 5, 'compare' => '<' ) ) ) ),
+			'untyped padded'    => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => '05' ) ) ) ),
+			'untyped float'     => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => 1.0 ) ) ) ),
+			'exists + value'    => array( array( 'meta_query' => array( array( 'key' => 'price', 'value' => 1, 'compare' => 'EXISTS' ) ) ) ),
+			'dt as Ymd text'    => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => '20261209', 'compare' => '>=' ) ) ) ),
+			'mixed date text'   => array( array( 'meta_query' => array( array( 'key' => 'legacy_date', 'value' => '20261209' ) ) ) ),
+			'mixed date sort'   => array( array( 'meta_key' => 'legacy_date', 'orderby' => 'meta_value' ) ),
+			'dt DATE not eq'    => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => '2026-12-09', 'compare' => '!=', 'type' => 'DATE' ) ) ) ),
+			'dt DATE in'        => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => array( '2026-12-09' ), 'compare' => 'IN', 'type' => 'DATE' ) ) ) ),
+			'DATE impossible'   => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => '2026-02-30', 'type' => 'DATE' ) ) ) ),
+			'DATE with time'    => array( array( 'meta_query' => array( array( 'key' => 'starts_at', 'value' => '2026-12-09 10:00:00', 'type' => 'DATE' ) ) ) ),
+			'date TIME type'    => array( array( 'meta_query' => array( array( 'key' => 'start_date', 'value' => '20261209', 'type' => 'TIME' ) ) ) ),
+			'date slashes'      => array( array( 'meta_query' => array( array( 'key' => 'start_date', 'value' => '2026/12/09', 'type' => 'DATE' ) ) ) ),
+			'typed text'        => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => 1, 'type' => 'NUMERIC' ) ) ) ),
+			'compare_key'       => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => 1, 'compare_key' => 'LIKE' ) ) ) ),
+			'text less than'    => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => 'b', 'compare' => '<' ) ) ) ),
+			'text between'      => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => array( 'a', 'c' ), 'compare' => 'BETWEEN' ) ) ) ),
+			'text meta_value'   => array( array( 'meta_key' => 'is_featured', 'orderby' => 'meta_value' ) ),
+			'num sort on text'  => array( array( 'meta_key' => 'is_featured', 'orderby' => 'meta_value_num' ) ),
+			'archive page'      => array( array( 'posts_per_archive_page' => 5 ) ),
+			'negative paged'    => array( array( 'paged' => -3 ) ),
+			'bad offset'        => array( array( 'offset' => 'abc' ) ),
+			'draft status'      => array( array( 'post_status' => 'draft' ) ),
+			'negative parent'   => array( array( 'post_parent' => -5 ) ),
+			'has_password'      => array( array( 'has_password' => false ) ),
+			'multi post type'   => array( array( 'post_type' => array( 'a', 'b' ) ) ),
 		);
 	}
 
