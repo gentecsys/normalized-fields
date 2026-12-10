@@ -58,8 +58,12 @@ final class MysqlBackend implements BackendInterface {
 	 */
 	public function table( string $logical ): string {
 		global $wpdb;
-		if ( ! preg_match( '/^nf_[a-z_]+$/', $logical ) ) {
-			throw new \InvalidArgumentException( 'Invalid NF table name.' );
+		static $valid = array();
+		if ( ! isset( $valid[ $logical ] ) ) {
+			if ( ! preg_match( '/^nf_[a-z_]+$/', $logical ) ) {
+				throw new \InvalidArgumentException( 'Invalid NF table name.' );
+			}
+			$valid[ $logical ] = true;
 		}
 		return $wpdb->prefix . $logical;
 	}

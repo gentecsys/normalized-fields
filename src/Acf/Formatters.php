@@ -128,6 +128,7 @@ final class Formatters {
 	 * @return mixed
 	 */
 	public function variations( ...$args ): mixed {
+		global $wp_filter;
 		$filter = (string) current_filter();
 		$field  = $args[ self::VARIATIONS[ $filter ] ?? 2 ] ?? null;
 		if ( ! is_array( $field ) ) {
@@ -140,6 +141,9 @@ final class Formatters {
 				$value = $field[ $variation ];
 			} else {
 				continue;
+			}
+			if ( ! isset( $wp_filter[ "$filter/$variation=$value" ] ) && ! isset( $wp_filter['all'] ) ) {
+				continue; // Most have no callback.
 			}
 			$args[0] = apply_filters_ref_array( "$filter/$variation=$value", $args ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- ACF hook names.
 		}
@@ -403,6 +407,13 @@ final class Formatters {
 	}
 
 	/**
+	 * Date formats seen, and whether they are only digits of the date (no time, no month or day names).
+	 *
+	 * @var array<string,bool>
+	 */
+	private static array $plain = array();
+
+	/**
 	 * Format a date as `acf_format_date()` does: an 8-digit `Ymd` or date string through strtotime, other numbers as timestamps.
 	 *
 	 * @param mixed  $value  Value.
@@ -414,6 +425,14 @@ final class Formatters {
 			return $value;
 		}
 		$timestamp = is_numeric( $value ) && 8 !== strlen( (string) $value ) ? (int) $value : strtotime( (string) $value );
+		if ( is_int( $timestamp ) && ! has_filter( 'date_i18n' ) && ! has_filter( 'wp_date' ) ) {
+			if ( ! isset( self::$plain[ $format ] ) ) {
+				self::$plain[ $format ] = 1 === preg_match( '/^[dYmyjnLN\s\/.,:_-]+$/', $format );
+			}
+			if ( self::$plain[ $format ] ) {
+				return gmdate( $format, $timestamp ); // Digits only: the same in every language and time zone.
+			}
+		}
 		// An unparsable string gives false, which date_i18n() reads as "now", as in ACF.
 		return date_i18n( $format, false === $timestamp ? false : $timestamp );
 	}

@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace NF\Install;
 
 use NF\Install\Migrations\MigrationInterface;
+use NF\Pivot\Pivot;
+use NF\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -263,7 +265,10 @@ final class Upgrader {
 	 * @return bool
 	 */
 	public static function isCurrent(): bool {
-		return (int) get_option( self::OPTION, 0 ) >= self::SCHEMA_VERSION;
+		// Asked for every value read: straight from the autoloaded options, where it is.
+		$options = wp_cache_get( 'alloptions', 'options' );
+		$version = is_array( $options ) && isset( $options[ self::OPTION ] ) ? $options[ self::OPTION ] : get_option( self::OPTION, 0 );
+		return (int) $version >= self::SCHEMA_VERSION;
 	}
 
 	/**
@@ -323,6 +328,10 @@ final class Upgrader {
 				if ( ! $migration instanceof Migrations\BeforeSchemaInterface ) {
 					$migration->up();
 				}
+			}
+			// An option that doesn't exist costs a query in every request that asks for it.
+			foreach ( array( Store::OFF_TYPE_OPTION, Store::EMPTY_ROWS_OPTION, Pivot::BORROWED_OPTION ) as $option ) {
+				add_option( $option, array(), '', true );
 			}
 			update_option( self::OPTION, self::SCHEMA_VERSION, true );
 			delete_option( self::FAILED );

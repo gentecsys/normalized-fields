@@ -403,7 +403,7 @@ final class MetaInterceptor {
 	 */
 	public function get( mixed $check, $object_id, $meta_key, $single, $meta_type = '' ): mixed {
 		$type = self::TYPES[ $meta_type ] ?? null;
-		if ( null !== $check || null === $type || $this->reading || $this->passing || ! $this->isActive() || ! Upgrader::isCurrent() ) {
+		if ( null !== $check || null === $type || self::$aside || $this->reading || $this->passing || ! $this->isActive() || ! Upgrader::isCurrent() ) {
 			return $check;
 		}
 		$id = (int) $object_id;
@@ -814,6 +814,31 @@ final class MetaInterceptor {
 			$core[ $key ] = $rows;
 		}
 		return $core;
+	}
+
+	/**
+	 * Whether every full-array read is left to core (while core() runs).
+	 *
+	 * @var bool
+	 */
+	private static bool $aside = false;
+
+	/**
+	 * An object's meta as core has it, without NF's fields.
+	 *
+	 * @param string $meta_type Meta type.
+	 * @param int    $id        Object ID.
+	 * @return array<string,array<int,mixed>>
+	 */
+	public static function core( string $meta_type, int $id ): array {
+		$before      = self::$aside;
+		self::$aside = true;
+		try {
+			$core = get_metadata( $meta_type, $id );
+		} finally {
+			self::$aside = $before;
+		}
+		return is_array( $core ) ? $core : array();
 	}
 
 	/**

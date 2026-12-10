@@ -62,9 +62,10 @@ final class FieldLoader {
 	 * @param int         $post_id Post ID.
 	 * @param string      $key     Field key.
 	 * @param string|null $type    ACF field type; when set, the batch's targets are primed.
+	 * @param bool        $ids     Whether the field returns IDs, so the terms of the posts it points to are not needed.
 	 * @return mixed
 	 */
-	public function get( int $post_id, string $key, ?string $type = null ): mixed {
+	public function get( int $post_id, string $key, ?string $type = null, bool $ids = false ): mixed {
 		if ( ! array_key_exists( $post_id, $this->values[ $key ] ?? array() ) ) {
 			do_action( 'nf/loading/before_read' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$this->primeSet( $post_id );
@@ -82,7 +83,7 @@ final class FieldLoader {
 				$this->values[ $key ][ $id ] = $value;
 			}
 			if ( null !== $type && null !== $this->primer ) {
-				$this->primer->prime( $type, $loaded );
+				$this->primer->prime( $type, $loaded, ! $ids );
 			}
 			$this->registry->markLoaded( $key, $batch );
 		}
