@@ -100,6 +100,7 @@ class HybridTest extends WP_UnitTestCase {
 	 * Remove hooks and data.
 	 */
 	public function tear_down() {
+		remove_filter( 'posts_where', array( $this, 'hy_where' ) );
 		remove_all_filters( 'nf/hybrid/in_core_query' );
 		remove_all_filters( 'nf/hybrid/id_cap' );
 		remove_all_filters( 'nf/hybrid/set_max' );
@@ -474,6 +475,23 @@ class HybridTest extends WP_UnitTestCase {
 		$q = $this->hy_run( array( 'meta_key' => 'color' ) );
 		$this->assertSame( '', (string) $q->get( 'nf_mode' ) );
 		$this->assertSame( 'color', $q->get( 'meta_key' ) );
+	}
+
+	/**
+	 * Attach an SQL filter, as another plugin would: core runs NF's conditions in its own SQL.
+	 */
+	private function hy_other_plugin(): void {
+		add_filter( 'posts_where', array( $this, 'hy_where' ) );
+	}
+
+	/**
+	 * Its filter, which changes nothing.
+	 *
+	 * @param string $where SQL.
+	 * @return string
+	 */
+	public function hy_where( $where ) {
+		return $where;
 	}
 
 	/**
@@ -928,9 +946,52 @@ class HybridTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * NF joins core's query only where another plugin filters its SQL; every other mixed query names IDs.
+	 */
+	public function test_only_a_filtered_query_is_joined(): void {
+		$this->assertStringNotContainsString( 'nf_pivot', $this->hy_run( array( 'meta_key' => 'hyprice' ) )->request );
+		$this->hy_other_plugin();
+		$this->assertStringContainsString( 'nf_pivot', $this->hy_run( array( 'meta_key' => 'hyprice' ) )->request );
+		add_filter( 'nf/hybrid/in_core_query', '__return_false' );
+		$q = $this->hy_run( array( 'meta_key' => 'hyprice' ) );
+		$this->assertStringNotContainsString( 'nf_pivot', $q->request );
+		$this->assertSame( 7, $q->found_posts );
+	}
+
+	/**
+	 * Naming IDs of a large list, rows another plugin's SQL filter hides are in neither the pages nor the total.
+	 */
+	public function test_large_list_leaves_out_what_another_plugin_hides(): void {
+		$this->hy_cap( 3 );
+		$skip  = $this->ids[4];
+		$where = static function ( $w ) use ( &$skip ) {
+			global $wpdb;
+			return $w . " AND {$wpdb->posts}.ID <> {$skip}";
+		};
+		add_filter( 'posts_where', $where );
+		$args = array(
+			'post_type'      => self::TYPE,
+			'meta_key'       => 'hyprice',
+			'orderby'        => 'meta_value_num',
+			'order'          => 'DESC',
+			'posts_per_page' => 2,
+			'paged'          => 2,
+		);
+		$q    = new WP_Query( $args );
+		$skip = $this->ids[0]; // As a language filter does, the same query now hides another post.
+		$next = new WP_Query( $args );
+		remove_filter( 'posts_where', $where );
+		$this->assertSame( array( $this->ids[3], $this->ids[2] ), wp_list_pluck( $q->posts, 'ID' ) );
+		$this->assertSame( 6, $q->found_posts );
+		$this->assertSame( array( $this->ids[4], $this->ids[3] ), wp_list_pluck( $next->posts, 'ID' ) );
+		$this->assertSame( 6, $next->found_posts );
+	}
+
+	/**
 	 * Core caches results by their SQL: a changed value shows in the next query.
 	 */
 	public function test_a_changed_value_is_not_answered_from_cores_query_cache(): void {
+		$this->hy_other_plugin();
 		$args = array(
 			'meta_query' => array(
 				array(
@@ -951,6 +1012,7 @@ class HybridTest extends WP_UnitTestCase {
 	 * With suppress_filters set after NF saw the query, its SQL has no NF conditions: the query runs again.
 	 */
 	public function test_suppress_filters_set_late(): void {
+		$this->hy_other_plugin();
 		$late = static function ( WP_Query $q ): void {
 			$q->set( 'suppress_filters', true );
 		};
