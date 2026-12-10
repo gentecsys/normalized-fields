@@ -355,6 +355,29 @@ final class Pivot {
 	}
 
 	/**
+	 * Write-through for one object, core columns read from core: rewrites its row, or removes it when the object no
+	 * longer belongs to the set (deleted, or moved to another post type or taxonomy).
+	 *
+	 * @param int $pivotId  Pivot set id.
+	 * @param int $objectId Object id.
+	 * @return bool True when a row was written, false when it was removed.
+	 */
+	public function syncObject( int $pivotId, int $objectId ): bool {
+		$set = $this->db->select( 'SELECT object_type, subtype FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
+		$obj = array();
+		if ( $set && $objectId > 0 ) {
+			$type = ObjectType::tryFrom( (int) $set[0]['object_type'] );
+			$obj  = null === $type ? array() : $this->coreObjects( $type, (string) $set[0]['subtype'], $objectId - 1, 1 );
+		}
+		if ( ! isset( $obj[ $objectId ] ) ) {
+			$this->remove( $pivotId, $objectId );
+			return false;
+		}
+		$this->sync( $pivotId, $objectId, $obj[ $objectId ] );
+		return true;
+	}
+
+	/**
 	 * Bitmask of values as an unsigned decimal string. Values with no bit (too long, or the field has more than 64) are left out.
 	 *
 	 * @param int      $fieldId Field id.

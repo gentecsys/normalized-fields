@@ -55,6 +55,7 @@ final class FieldMap {
 	 * @return FieldDef|null
 	 */
 	public function byKey( string $key ): ?FieldDef {
+		$this->sync();
 		$table = $this->db->table( 'nf_fields' );
 		$memo  = $table . '|' . $key;
 		if ( isset( $this->byKey[ $memo ] ) ) {
@@ -107,6 +108,7 @@ final class FieldMap {
 	 * @return FieldDef[]
 	 */
 	public function children( int $parentId ): array {
+		$this->sync();
 		$table = $this->db->table( 'nf_fields' );
 		$memo  = $table . '|' . $parentId;
 		if ( ! isset( $this->children[ $memo ] ) ) {
@@ -132,6 +134,27 @@ final class FieldMap {
 		$this->byKey    = array();
 		$this->children = array();
 		++self::$generation;
+		$this->seen = self::$generation;
+	}
+
+	/**
+	 * Generation this instance's cache was filled at.
+	 *
+	 * @var int
+	 */
+	private int $seen = 0;
+
+	/**
+	 * Drop this instance's cache when another instance flushed (fields deleted or re-registered elsewhere).
+	 *
+	 * @return void
+	 */
+	private function sync(): void {
+		if ( $this->seen !== self::$generation ) {
+			$this->byKey    = array();
+			$this->children = array();
+			$this->seen     = self::$generation;
+		}
 	}
 
 	/**
