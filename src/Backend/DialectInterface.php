@@ -91,12 +91,13 @@ interface DialectInterface {
 	public function mask( string $column, int $mask, string $mode ): string;
 
 	/**
-	 * Statement timeout hint, empty when unsupported.
+	 * A SELECT that the server stops after a time; unchanged where the server can't.
 	 *
-	 * @param int $ms Milliseconds.
+	 * @param string $select SELECT statement.
+	 * @param int    $ms     Milliseconds.
 	 * @return string
 	 */
-	public function statementTimeout( int $ms ): string;
+	public function statementTimeout( string $select, int $ms ): string;
 
 	/**
 	 * Whether comparing a text cast to a date or time, when it is none, compares the zero date (true) or NULL (false).

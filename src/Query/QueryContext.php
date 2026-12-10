@@ -418,10 +418,7 @@ final class QueryContext {
 	private function cold( string $sql, array $params ): array {
 		$ms = ColdWork::timeoutMs();
 		if ( $ms > 0 ) {
-			$hint = $this->db->dialect()->statementTimeout( $ms );
-			if ( '' !== $hint ) {
-				$sql = (string) preg_replace( '/^(\s*SELECT)\b/i', '$1 ' . $hint, $sql, 1 );
-			}
+			$sql = $this->db->dialect()->statementTimeout( $sql, $ms );
 		}
 		try {
 			return $this->db->select( $sql, $params );

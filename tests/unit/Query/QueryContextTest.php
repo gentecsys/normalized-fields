@@ -532,7 +532,7 @@ class QueryContextTest extends WP_UnitTestCase {
 		}
 		$this->assertCount( 2, $seen );
 		$this->assertStringNotContainsString( 'MAX_EXECUTION_TIME', $seen[0] );
-		$this->assertStringContainsString( 'MAX_EXECUTION_TIME(250)', (string) end( $seen ) );
+		$this->assertStringContainsString( nf_db()->dialect() instanceof \NF\Backend\MariaDbDialect ? 'max_statement_time=0.250 ' : 'MAX_EXECUTION_TIME(250)', (string) end( $seen ) );
 	}
 
 	/**
