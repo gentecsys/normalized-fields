@@ -14,6 +14,9 @@ use NF\Admin\AdminPage;
  */
 class AdminPageTest extends WP_UnitTestCase {
 
+	/**
+	 * Register adds hooks.
+	 */
 	public function test_register_adds_hooks(): void {
 		$page = new AdminPage();
 		$page->register();
@@ -21,6 +24,9 @@ class AdminPageTest extends WP_UnitTestCase {
 		$this->assertNotFalse( has_action( 'admin_enqueue_scripts', array( $page, 'enqueue' ) ) );
 	}
 
+	/**
+	 * Menu needs manage options.
+	 */
 	public function test_menu_needs_manage_options(): void {
 		global $menu;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
@@ -35,11 +41,17 @@ class AdminPageTest extends WP_UnitTestCase {
 		$this->assertSame( 'manage_options', $found[1] );
 	}
 
+	/**
+	 * Other screens enqueue nothing.
+	 */
 	public function test_other_screens_enqueue_nothing(): void {
 		( new AdminPage() )->enqueue( 'edit.php' );
 		$this->assertFalse( wp_script_is( AdminPage::HANDLE, 'enqueued' ) );
 	}
 
+	/**
+	 * Render prints mount point for admin.
+	 */
 	public function test_render_prints_mount_point_for_admin(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		ob_start();
@@ -47,6 +59,9 @@ class AdminPageTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'id="nf-admin-root"', (string) ob_get_clean() );
 	}
 
+	/**
+	 * Render prints nothing for subscriber.
+	 */
 	public function test_render_prints_nothing_for_subscriber(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		ob_start();
@@ -54,6 +69,9 @@ class AdminPageTest extends WP_UnitTestCase {
 		$this->assertSame( '', ob_get_clean() );
 	}
 
+	/**
+	 * Enqueue without build hooks notice.
+	 */
 	public function test_enqueue_without_build_hooks_notice(): void {
 		$build = dirname( __DIR__, 3 ) . '/admin/build/index.asset.php';
 		if ( is_readable( $build ) ) {
@@ -65,6 +83,9 @@ class AdminPageTest extends WP_UnitTestCase {
 		$this->assertFalse( wp_script_is( AdminPage::HANDLE, 'enqueued' ) );
 	}
 
+	/**
+	 * Enqueue with build loads script.
+	 */
 	public function test_enqueue_with_build_loads_script(): void {
 		$dir   = dirname( __DIR__, 3 ) . '/admin/build/';
 		$asset = $dir . 'index.asset.php';
