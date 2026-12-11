@@ -412,12 +412,16 @@ final class MetaInterceptor {
 		}
 		$series = $this->seriesGet( (string) $meta_key, $type, $id );
 		if ( null !== $series ) {
-			return array() === $series && $single ? array( '' ) : $series;
+			return array() === $series && $single ? '' : $series;
 		}
 		$empty = false;
-		$group = $this->groupGet( (string) $meta_key, $type, $id, $empty );
+		$held  = false;
+		$group = $this->groupGet( (string) $meta_key, $type, $id, $empty, $held );
 		if ( null !== $group ) {
-			return ( $single || $empty || '' !== $group[0] ) ? $group : array();
+			if ( $empty || '' !== $group[0] ) {
+				return $group;
+			}
+			return $single ? ( $held ? $group : '' ) : array();
 		}
 		$hit = $this->resolve( (string) $meta_key, $type, $id );
 		if ( null === $hit ) {
@@ -442,13 +446,13 @@ final class MetaInterceptor {
 			if ( '' === $value && ( null === $stored || array() === $stored ) && $this->store->isSavedEmptyList( $type, $id, $def['key'] ) ) {
 				$value = array();
 			}
-			if ( '' === $value && ! $single && ( ( null !== $stored && array() !== $stored ) || $this->store->isSavedEmpty( $type, $id, $def['key'] ) ) ) {
+			if ( '' === $value && ( ( null !== $stored && array() !== $stored ) || $this->store->isSavedEmpty( $type, $id, $def['key'] ) ) ) {
 				// Saved empty: core has a row holding '' (ACF then skips the field's default value).
 				return array( '' );
 			}
 		}
-		// Core takes element 0 of the array for single reads.
-		return ( $single || '' !== $value ) ? array( $value ) : array();
+		// Core takes element 0 of an array for single reads, and metadata_exists() any array with an element for a row.
+		return '' !== $value ? array( $value ) : ( $single ? '' : array() );
 	}
 
 	/**
@@ -543,9 +547,10 @@ final class MetaInterceptor {
 	 * @param ObjectType $type Object type.
 	 * @param int        $id   Object ID.
 	 * @param bool       $saved_empty Set to true when the key is a link or Google Map saved empty (core has a '' row).
+	 * @param bool       $held        Set to true when the group holds any value.
 	 * @return array{0:mixed}|null One-element list as core expects, or null when the key is not a Group key.
 	 */
-	private function groupGet( string $key, ObjectType $type, int $id, bool &$saved_empty = false ): ?array {
+	private function groupGet( string $key, ObjectType $type, int $id, bool &$saved_empty = false, bool &$held = false ): ?array {
 		if ( '' === $key ) {
 			return null;
 		}
@@ -569,6 +574,7 @@ final class MetaInterceptor {
 							return array( $ref ? $top['key'] : '' );
 						}
 						$value = $this->store->get( $type, $id, $top['key'] );
+						$held  = self::holdsValue( $value );
 						return array( $this->groupValue( $hit, $value, $ref ) );
 					}
 				}
@@ -578,6 +584,16 @@ final class MetaInterceptor {
 			}
 			$offset = $cut + 1;
 		}
+	}
+
+	/**
+	 * Whether a group's value holds anything: an unsaved group reads as its sub-fields without values.
+	 *
+	 * @param mixed $value Value.
+	 * @return bool
+	 */
+	private static function holdsValue( mixed $value ): bool {
+		return is_array( $value ) ? array() !== array_filter( $value, self::holdsValue( ... ) ) : null !== $value;
 	}
 
 	/**

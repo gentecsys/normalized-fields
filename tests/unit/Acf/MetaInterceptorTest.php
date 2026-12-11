@@ -198,6 +198,7 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 		$store = new Store( $db, $fields );
 		( new MetaInterceptor( $store, $db, static fn(): bool => true ) )->register();
 		$this->assertSame( '', get_post_meta( $this->post, 't24_grp_title', true ), 'Unsaved group.' );
+		$this->assertFalse( metadata_exists( 'post', $this->post, 't24_grp_title' ) );
 		$store->set(
 			ObjectType::Post,
 			$this->post,
@@ -209,6 +210,8 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 		);
 		$store->setRows( ObjectType::Post, $this->post, 'field_t24s', array( array( 'label' => 'a' ) ) );
 		$this->assertSame( 'T', get_post_meta( $this->post, 't24_grp_title', true ) );
+		$this->assertTrue( metadata_exists( 'post', $this->post, 't24_grp_title' ) );
+		$this->assertTrue( metadata_exists( 'post', $this->post, 't24_grp' ) );
 		$this->assertSame( '7', get_post_meta( $this->post, 't24_grp_inner_n', true ) );
 		$this->assertSame( 'field_t24gib', get_post_meta( $this->post, '_t24_grp_inner_n', true ) );
 		$this->assertSame( 'field_t24g', get_post_meta( $this->post, '_t24_grp', true ) );
@@ -230,6 +233,27 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 		delete_post_meta( $this->post, 't24_price' );
 		$this->assertNull( $this->store->get( ObjectType::Post, $this->post, 'field_t24a' ) );
 		$this->assertSame( '', get_post_meta( $this->post, 't24_price', true ) );
+	}
+
+	/**
+	 * A field exists where core would have a row for it: with a value, or saved empty.
+	 */
+	public function test_metadata_exists(): void {
+		$keys   = array( 't24_price', 't24_tags', 't24_note', 't24_series' );
+		$exists = fn(): array => array_map( fn( string $k ): array => array( metadata_exists( 'post', $this->post, $k ), metadata_exists( 'post', $this->post, "_$k" ), isset( get_post( $this->post )->$k ) ), $keys );
+		$this->assertSame( array_fill( 0, 4, array( false, false, false ) ), $exists() );
+		foreach ( $keys as $k ) {
+			$this->assertSame( '', get_post_meta( $this->post, $k, true ) );
+			$this->assertSame( array(), get_post_meta( $this->post, $k ) ); // phpcs:ignore WordPress.WP.GetMetaSingle.Missing -- Non-single read on purpose.
+		}
+		update_post_meta( $this->post, 't24_price', '0' );
+		update_post_meta( $this->post, 't24_tags', array( 'a' ) );
+		$this->store->setEmpty( ObjectType::Post, $this->post, 'field_t24n' );
+		$this->store->setRows( ObjectType::Post, $this->post, 'field_t24s', array( array() ) );
+		$this->assertSame( array_fill( 0, 4, array( true, true, true ) ), $exists() );
+		$this->assertSame( '', get_post_meta( $this->post, 't24_note', true ) );
+		delete_post_meta( $this->post, 't24_price' );
+		$this->assertFalse( metadata_exists( 'post', $this->post, 't24_price' ) );
 	}
 
 	/**
