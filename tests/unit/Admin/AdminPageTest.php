@@ -42,6 +42,20 @@ class AdminPageTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The menu icon is the SVG file, encoded the way WordPress recolours it.
+	 *
+	 * @return void
+	 */
+	public function test_menu_icon_matches_svg_file(): void {
+		$file = dirname( __DIR__, 3 ) . '/admin/menu-icon.svg';
+		$this->assertFileExists( $file );
+		$this->assertSame(
+			'data:image/svg+xml;base64,' . base64_encode( (string) file_get_contents( $file ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			AdminPage::MENU_ICON
+		);
+	}
+
+	/**
 	 * Other screens enqueue nothing.
 	 */
 	public function test_other_screens_enqueue_nothing(): void {
