@@ -107,7 +107,7 @@ final class PreQuery {
 			if ( null === $compiled ) {
 				return null; // No pivot set for the type yet: core answers.
 			}
-			$ids = $this->context->ids( $spec );
+			$ids = $this->context->idsStrict( $spec, true );
 			$no  = ! empty( $args['no_found_rows'] );
 			if ( ! $no && $spec->limit > 0 && array() !== $ids ) {
 				$total                  = $this->total( $spec, $args, $query, count( $ids ) );

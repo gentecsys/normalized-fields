@@ -662,6 +662,91 @@ class HybridTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Core orders by its own column, over several chunks: every page as core gives it, with the exact total. Ties go by ID.
+	 */
+	public function test_core_order_over_several_chunks(): void {
+		$this->hy_cap( 3 );
+		foreach ( array( 'd', 'b', 'a', 'b', 'c', 'a', 'b' ) as $i => $title ) {
+			wp_update_post(
+				array(
+					'ID'         => $this->ids[ $i ],
+					'post_title' => $title,
+				)
+			);
+		}
+		$args = array(
+			'meta_query'     => array(
+				array(
+					'key'     => 'hyprice',
+					'value'   => 20,
+					'compare' => '>=',
+					'type'    => 'NUMERIC',
+				),
+			),
+			'orderby'        => 'title',
+			'order'          => 'ASC',
+			'posts_per_page' => 2,
+		);
+		$want = array_map( fn( int $i ): int => $this->ids[ $i ], array( 2, 5, 1, 3, 6, 4 ) );
+		foreach ( array( 1, 2, 4, 100 ) as $n ) {
+			$chunk = static fn () => $n;
+			add_filter( 'nf/hybrid/chunk', $chunk );
+			foreach ( array( 1, 2, 3 ) as $page ) {
+				wp_cache_flush();
+				$q = $this->hy_run( $args + array( 'paged' => $page ) );
+				$this->assertSame( array_slice( $want, 2 * $page - 2, 2 ), wp_list_pluck( $q->posts, 'ID' ), "Chunk $n, page $page." );
+				$this->assertSame( array( 6, 3 ), array( $q->found_posts, $q->max_num_pages ) );
+			}
+			wp_cache_flush();
+			$q = $this->hy_run(
+				array_merge(
+					$args,
+					array(
+						'orderby'        => 'rand',
+						'posts_per_page' => 4,
+						'paged'          => 2,
+					)
+				)
+			);
+			$this->assertCount( 2, $q->posts );
+			$this->assertSame( 6, $q->found_posts );
+			$this->assertSame( array(), array_diff( wp_list_pluck( $q->posts, 'ID' ), $want ) );
+			remove_filter( 'nf/hybrid/chunk', $chunk );
+		}
+	}
+
+	/**
+	 * A visitor's WP_Query list runs without the statement timeout, which would empty it; nf_query() keeps the timeout.
+	 */
+	public function test_visitor_list_is_not_cut_short(): void {
+		$lists = array();
+		add_filter(
+			'query',
+			static function ( $sql ) use ( &$lists ) {
+				if ( str_contains( (string) $sql, 'nf_pivot' ) && ! str_contains( (string) $sql, 'COUNT(*)' ) && 1 === preg_match( '/^(SET STATEMENT|SELECT)/', (string) $sql ) ) {
+					$lists[] = 1 === preg_match( '/MAX_EXECUTION_TIME|max_statement_time/', (string) $sql );
+				}
+				return $sql;
+			}
+		);
+		$args = array(
+			'meta_key' => 'hyprice',
+			'orderby'  => 'meta_value_num',
+		);
+		NF\Query\ColdWork::forceAnonymous( true );
+		try {
+			$this->hy_run( $args );
+			$this->assertNotContains( true, $lists );
+			new WP_Query( array( 'post_type' => self::TYPE ) + $args );
+			$this->assertNotContains( true, $lists );
+			nf_query( self::TYPE )->ids();
+			$this->assertContains( true, $lists );
+		} finally {
+			NF\Query\ColdWork::forceAnonymous( null );
+		}
+	}
+
+	/**
 	 * NF's side is read in chunks of two: same page, same total as one read.
 	 */
 	public function test_intersection_reads_nf_ids_in_chunks(): void {
@@ -912,7 +997,7 @@ class HybridTest extends WP_UnitTestCase {
 			)
 		);
 		remove_all_actions( 'nf/hybrid/failed' );
-		$this->assertSame( 'NF side over 3 ids', $why );
+		$this->assertSame( 'backend: NF side over 3 ids', $why );
 	}
 
 	/**
