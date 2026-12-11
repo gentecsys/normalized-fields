@@ -4,7 +4,7 @@
  * Description:       ACF-compatible custom fields stored in typed, pivot and lookup tables instead of wp_postmeta.
  * Version:           0.1.0
  * Requires at least: 7.0
- * Requires PHP:      8.1
+ * Requires PHP:      8.2
  * License:           GPL-3.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain:       normalized-fields
@@ -16,12 +16,12 @@ defined( 'ABSPATH' ) || exit;
 
 define( 'NF_VERSION', '0.1.0' );
 define( 'NF_MIN_WP', '7.0' );
-define( 'NF_MIN_PHP', '8.1' );
+define( 'NF_MIN_PHP', '8.2' );
 define( 'NF_FILE', __FILE__ );
 define( 'NF_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NF_URL', plugin_dir_url( __FILE__ ) );
 
-// Requirements is kept free of PHP 8.1 syntax so it loads on old PHP and can report the problem.
+// Requirements is kept free of newer PHP syntax so it loads on old PHP and can report the problem.
 require_once NF_PATH . 'src/Core/Requirements.php';
 
 // Registered before any early return so activation still refuses unsupported environments.
