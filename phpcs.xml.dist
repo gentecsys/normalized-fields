@@ -12,7 +12,7 @@
 	<exclude-pattern>tests/stubs/*</exclude-pattern>
 	<arg name="extensions" value="php"/>
 	<arg value="ps"/>
-	<config name="testVersion" value="8.1-"/>
+	<config name="testVersion" value="8.2-"/>
 	<rule ref="WordPress"/>
 	<rule ref="PHPCompatibilityWP"/>
 	<config name="minimum_wp_version" value="7.0"/>
