@@ -25,10 +25,14 @@ class AdminPageTest extends WP_UnitTestCase {
 		global $menu;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		( new AdminPage() )->addMenu();
-		$slugs = array_column( $menu, 2 );
-		$this->assertContains( AdminPage::SLUG, $slugs );
-		$entry = $menu[ array_search( AdminPage::SLUG, $slugs, true ) ];
-		$this->assertSame( 'manage_options', $entry[1] );
+		$found = null;
+		foreach ( $menu as $entry ) {
+			if ( AdminPage::SLUG === $entry[2] ) {
+				$found = $entry;
+			}
+		}
+		$this->assertNotNull( $found );
+		$this->assertSame( 'manage_options', $found[1] );
 	}
 
 	public function test_other_screens_enqueue_nothing(): void {
