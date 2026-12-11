@@ -2,7 +2,7 @@
 /**
  * Environment requirement checks.
  *
- * Deliberately avoids PHP 8.1 syntax: it loads before the autoloader on any PHP version.
+ * Deliberately avoids newer PHP syntax: it loads before the autoloader on any PHP version.
  *
  * @package NF
  */
