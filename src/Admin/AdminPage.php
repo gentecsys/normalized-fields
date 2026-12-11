@@ -56,7 +56,7 @@ final class AdminPage {
 	}
 
 	/**
-	 * Print the mount point for the app.
+	 * Print the heading with the logo (`admin/logo.svg`, a copy of `.github/logo.svg`) and the mount point for the app.
 	 *
 	 * @return void
 	 */
@@ -64,7 +64,11 @@ final class AdminPage {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
 			return;
 		}
-		echo '<div class="wrap"><h1>' . esc_html__( 'Normalized Fields', 'normalized-fields' ) . '</h1><div id="nf-admin-root"></div></div>';
+		$logo = plugins_url( 'admin/logo.svg', dirname( __DIR__, 2 ) . '/normalized-fields.php' );
+		echo '<div class="wrap"><h1 class="nf-admin-heading">'
+			. '<img class="nf-admin-heading__logo" src="' . esc_url( $logo ) . '" width="32" height="32" alt="" />'
+			. esc_html__( 'Normalized Fields', 'normalized-fields' )
+			. '</h1><div id="nf-admin-root"></div></div>';
 	}
 
 	/**

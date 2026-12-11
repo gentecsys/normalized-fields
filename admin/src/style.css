@@ -12,3 +12,13 @@
 .nf-admin__panel {
 	padding: 16px 0;
 }
+
+.nf-admin-heading {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.nf-admin-heading__logo {
+	flex: none;
+}
