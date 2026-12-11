@@ -57,13 +57,26 @@ final class DecimalCast {
 	 * Rewrite `CAST(value) op clause_value` as conditions on the exact stored value (ANDed).
 	 *
 	 * @param string          $field Field name.
-	 * @param string          $op    Operator: `= < <= > >= between`.
-	 * @param string|string[] $value Decimal string, or two for between.
+	 * @param string          $op    Operator: `= != < <= > >= between in not_in`.
+	 * @param string|string[] $value Decimal string, or a list for between, in and not_in.
 	 * @param string          $mode  `trunc` or `round`.
 	 * @param int             $scale Places kept by the cast.
-	 * @return Condition[]|null Null when not expressible (`!=`, `in`, `not_in`, an `=` off the grid, too many digits).
+	 * @return array<int,Condition|ConditionGroup>|null Null when not expressible (a value off the grid, too many digits).
 	 */
 	public static function conditions( string $field, string $op, string|array $value, string $mode, int $scale ): ?array {
+		if ( in_array( $op, array( 'in', 'not_in', '!=' ), true ) ) {
+			$out = array();
+			foreach ( array_unique( (array) $value ) as $one ) {
+				$g = self::grid( (string) $one, $scale );
+				if ( null === $g || $g[0] !== $g[1] ) {
+					return null;
+				}
+				$out[] = 'in' === $op
+					? new ConditionGroup( 'AND', array( self::ge( $field, $g[0], $mode, $scale ), self::le( $field, $g[0], $mode, $scale ) ) )
+					: new ConditionGroup( 'OR', array( self::le( $field, $g[0] - 1, $mode, $scale ), self::ge( $field, $g[0] + 1, $mode, $scale ) ) );
+			}
+			return 'in' === $op ? array( new ConditionGroup( 'OR', $out ) ) : $out;
+		}
 		if ( 'between' === $op ) {
 			if ( ! is_array( $value ) || 2 !== count( $value ) ) {
 				return null;

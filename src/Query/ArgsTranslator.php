@@ -483,7 +483,7 @@ final class ArgsTranslator {
 	 *
 	 * @param array<mixed> $clause    Clause, with only known entries and a key.
 	 * @param string       $post_type Post type.
-	 * @return array<int,Condition|MaskCondition>|null
+	 * @return array<int,Condition|MaskCondition|ConditionGroup>|null
 	 */
 	private function plainParts( array $clause, string $post_type ): ?array {
 		$key     = (string) $clause['key'];

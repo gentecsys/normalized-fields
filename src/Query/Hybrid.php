@@ -404,15 +404,18 @@ final class Hybrid {
 				return;
 			}
 			// Every object but some, or a meta order: page the list here.
-			$max  = max( 1, (int) apply_filters( 'nf/hybrid/set_max', self::SET_MAX ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-			$core = $this->coreIds( $query, $max + 1, null === $orders );
-			if ( count( $core ) > $max ) {
-				$this->failClosed( $query, 'core side over ' . $max . ' ids' );
-				return;
+			if ( ! $set['not'] ) {
+				$all = $this->walk( $query, array_chunk( $ids, $this->chunk() ), true, 0, 0 )['ids'];
+			} else {
+				$max  = max( 1, (int) apply_filters( 'nf/hybrid/set_max', self::SET_MAX ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				$core = $this->coreIds( $query, $max + 1, null === $orders );
+				if ( count( $core ) > $max ) {
+					$this->failClosed( $query, 'core side over ' . $max . ' ids' );
+					return;
+				}
+				$keep = array_flip( $ids );
+				$all  = array_values( array_filter( $core, static fn( int $id ): bool => ! isset( $keep[ $id ] ) ) );
 			}
-			$keep = array_flip( $ids );
-			$not  = $set['not'];
-			$all  = array_values( array_filter( $core, static fn( int $id ): bool => isset( $keep[ $id ] ) !== $not ) );
 			if ( null !== $orders ) {
 				$all = $sets->sort( $all, $orders, $types );
 			}
