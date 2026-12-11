@@ -74,6 +74,21 @@ class AdminPageTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The heading shows the repository logo, decorative next to the plugin name.
+	 *
+	 * @return void
+	 */
+	public function test_render_prints_logo_in_heading(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		( new AdminPage() )->render();
+		$html = (string) ob_get_clean();
+		$this->assertMatchesRegularExpression( '#<h1 class="nf-admin-heading"><img [^>]*src="[^"]+/admin/logo\.svg"[^>]* alt="" />Normalized Fields</h1>#', $html );
+		$root = dirname( __DIR__, 3 );
+		$this->assertFileEquals( $root . '/.github/logo.svg', $root . '/admin/logo.svg' );
+	}
+
+	/**
 	 * Render prints nothing for subscriber.
 	 */
 	public function test_render_prints_nothing_for_subscriber(): void {
