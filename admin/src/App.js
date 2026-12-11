@@ -28,7 +28,7 @@ export default function App() {
 				tabs={ TABS }
 				orientation="horizontal"
 			>
-				{ ( tab ) => <Placeholder /> }
+				{ () => <Placeholder /> }
 			</TabPanel>
 		</div>
 	);
