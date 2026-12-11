@@ -10,6 +10,7 @@ declare(strict_types=1);
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing,WordPress.DB.SlowDBQuery,Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid,Generic.Commenting.DocComment.MissingShort
 
 use NF\Pivot\Pivot;
+use NF\Query\DecimalCast;
 use NF\Query\PreQuery;
 use NF\Query\QueryContext;
 use NF\Storage\DataTable;
@@ -99,6 +100,13 @@ final class DecimalParityTest extends WP_UnitTestCase {
 				foreach ( array( '=', '<', '<=', '>', '>=' ) as $op ) {
 					$clause = array( 'value' => $c, 'compare' => $op, 'type' => $type );
 					$this->assertSame( $this->run_query( 'dccore', $clause ), $this->run_query( 'dcprice', $clause ), "$type value $op $c" );
+				}
+				list( , $scale ) = DecimalCast::parseType( $type );
+				if ( (string) round( (float) $c, $scale ) === $c ) { // MetaSet's otherwise.
+					foreach ( array( array( '!=', $c ), array( 'IN', array( '1', $c, '-2' ) ), array( 'IN', $c ), array( 'NOT IN', array( '1', $c, '-2' ) ) ) as list( $op, $value ) ) {
+						$clause = array( 'value' => $value, 'compare' => $op, 'type' => $type );
+						$this->assertSame( $this->run_query( 'dccore', $clause ), $this->run_query( 'dcprice', $clause ), "$type value $op $c" );
+					}
 				}
 				$clause = array( 'value' => array( '-1.5', $c ), 'compare' => 'BETWEEN', 'type' => $type );
 				$this->assertSame( $this->run_query( 'dccore', $clause ), $this->run_query( 'dcprice', $clause ), "$type between -1.5 and $c" );

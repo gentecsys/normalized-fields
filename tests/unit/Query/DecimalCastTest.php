@@ -99,8 +99,8 @@ final class DecimalCastTest extends WP_UnitTestCase {
 		$this->assertNull( DecimalCast::parseType( 'UNSIGNED' ) );
 		$this->assertNull( DecimalCast::parseType( 'BINARY' ) );
 		$this->assertSame( array( 'round', 2 ), DecimalCast::parseType( 'DECIMAL(10,2)' ) );
-		$this->assertNull( DecimalCast::conditions( 'p', '!=', '1', 'trunc', 0 ) );
-		$this->assertNull( DecimalCast::conditions( 'p', 'in', array( '1', '2' ), 'trunc', 0 ) );
+		$this->assertNull( DecimalCast::conditions( 'p', '!=', '1.5', 'trunc', 0 ) );
+		$this->assertNull( DecimalCast::conditions( 'p', 'in', array( '1', '2.5' ), 'trunc', 0 ) );
 	}
 
 	private function t( array $args, ?bool $exact = false ): ?\NF\Query\QuerySpec {
@@ -126,7 +126,8 @@ final class DecimalCastTest extends WP_UnitTestCase {
 		$this->assertNull( $this->t( $q( 'UNSIGNED' ) ) );
 		$this->assertNull( $this->t( $q( 'BINARY' ) ) );
 		$this->assertNull( $this->t( $q( '' ) ) );
-		$this->assertNull( $this->t( $q( 'NUMERIC', '!=' ) ) );
+		$this->assertNotNull( $this->t( $q( 'NUMERIC', '!=' ) ) );
+		$this->assertNull( $this->t( $q( 'UNSIGNED', '!=' ) ) );
 		$this->assertNull( $this->t( $q( 'BINARY' ), true ) );
 	}
 
