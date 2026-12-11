@@ -37,6 +37,11 @@ final class Compiler {
 		'ID'         => array( 'object_id', 'int' ),
 	);
 
+	/**
+	 * Names that stand for a post column, not for a field.
+	 */
+	private const COLUMNS = array( 'date', 'modified', 'author', 'parent', 'menu_order', 'ID', 'title', 'post_title' );
+
 	private const MAX_LIST = 1000;
 
 	/**
@@ -100,7 +105,11 @@ final class Compiler {
 			$baseP[] = $st->value;
 		}
 
-		$text = $this->textField( $spec, $fields );
+		$byName = self::named( $byName );
+		$masked = self::named( $masked );
+		$fields = self::named( $fields );
+		$stats  = self::named( $stats );
+		$text   = $this->textField( $spec, $fields );
 
 		// Each clause carries its own parameters and an estimated share of the set, so they can be reordered.
 		$clauses    = array();
@@ -120,7 +129,7 @@ final class Compiler {
 			$one        = $this->part( $part, $in, $probes );
 			if ( null !== $one ) {
 				$one[]     = implode( '|', $names );
-				$one[]     = null !== $text && self::onlyHolds( $part, $text->name );
+				$one[]     = null !== $text && self::onlyHolds( $part, $spec->orders[0][0] );
 				$clauses[] = $one;
 			}
 		}
@@ -273,6 +282,30 @@ final class Compiler {
 			),
 			array_map( static fn( array $k ): array => array( $k[0], $k[1] ), $plan )
 		);
+	}
+
+	/**
+	 * How a query names a field, whatever the field is called: `field:date` for a field named as a post column is.
+	 *
+	 * @param string $name Field name.
+	 * @return string
+	 */
+	public static function field( string $name ): string {
+		return in_array( $name, self::COLUMNS, true ) ? 'field:' . $name : $name;
+	}
+
+	/**
+	 * Entries by field name, also under the names of field().
+	 *
+	 * @template T
+	 * @param array<string,T> $byName Entries.
+	 * @return array<string,T>
+	 */
+	private static function named( array $byName ): array {
+		foreach ( array_intersect( self::COLUMNS, array_keys( $byName ) ) as $name ) {
+			$byName[ self::field( $name ) ] = $byName[ $name ];
+		}
+		return $byName;
 	}
 
 	/**
@@ -461,7 +494,7 @@ final class Compiler {
 			}
 		}
 		$out = array();
-		foreach ( $this->sortPlan( $spec, $byName ) as $p ) {
+		foreach ( $this->sortPlan( $spec, self::named( $byName ) ) as $p ) {
 			$out[ $p[0] ] = $p[2];
 		}
 		return $out;

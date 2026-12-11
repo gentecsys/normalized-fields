@@ -12,6 +12,7 @@ namespace NF\Rest;
 use NF\Acf\LocalRegistry;
 use NF\Install\Upgrader;
 use NF\Query\Builder;
+use NF\Query\Compiler;
 
 /**
  * Parses the public query grammar into an `nf_query()` builder and returns items with the exposed projection.
@@ -650,18 +651,18 @@ final class QueryController {
 						if ( ! in_array( (string) $value, array( '0', '1' ), true ) ) {
 							return $this->invalid( 'null needs 0 or 1.' );
 						}
-						$builder->where( $name, '1' === (string) $value ? 'null' : 'not_null', null );
+						$builder->where( Compiler::field( $name ), '1' === (string) $value ? 'null' : 'not_null', null );
 					} elseif ( 'like' === $op ) {
 						$text = $this->scalar( $value );
 						$stem = rtrim( $text, '%' );
 						if ( ! str_ends_with( $text, '%' ) || '' === $stem || str_contains( $stem, '%' ) || mb_strlen( $stem ) > 191 ) {
 							return $this->invalid( 'like supports a prefix only: "abc%", at most 191 characters.' );
 						}
-						$builder->where( $name, 'prefix', $stem );
+						$builder->where( Compiler::field( $name ), 'prefix', $stem );
 					} elseif ( isset( self::OPS[ $op ] ) ) {
 						$mapped = self::OPS[ $op ];
 						$vals   = in_array( $mapped, array( 'between', 'in', 'not_in' ), true ) ? array_map( 'trim', explode( ',', (string) $value ) ) : $this->scalar( $value );
-						$builder->where( $name, $mapped, $vals );
+						$builder->where( Compiler::field( $name ), $mapped, $vals );
 					} else {
 						return $this->invalid( sprintf( 'Unsupported operator "%s".', $op ) );
 					}
