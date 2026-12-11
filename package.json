@@ -8,9 +8,16 @@
 		"env:start": "wp-env start",
 		"env:stop": "wp-env stop",
 		"lint:php": "composer lint",
-		"test:php": "composer test"
+		"test:php": "composer test",
+		"build": "wp-scripts build --webpack-src-dir=admin/src --output-path=admin/build",
+		"start": "wp-scripts start --webpack-src-dir=admin/src --output-path=admin/build",
+		"lint:js": "wp-scripts lint-js admin/src"
 	},
 	"devDependencies": {
-		"@wordpress/env": "^12.0.0"
+		"@wordpress/components": "^45.1.0",
+		"@wordpress/element": "^10.3.0",
+		"@wordpress/env": "^12.0.0",
+		"@wordpress/i18n": "^7.3.0",
+		"@wordpress/scripts": "^37.3.0"
 	}
 }
