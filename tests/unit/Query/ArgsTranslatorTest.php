@@ -168,7 +168,7 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 			'date or'           => array( array( 'date_query' => array( 'relation' => 'OR', array( 'after' => '2020-01-01 00:00:00' ) ) ) ),
 			'date gmt column'   => array( array( 'date_query' => array( array( 'after' => '2020-01-01 00:00:00', 'column' => 'post_date_gmt' ) ) ) ),
 			'date impossible'   => array( array( 'date_query' => array( array( 'after' => '2020-02-31 00:00:00' ) ) ) ),
-			'orderby title'     => array( array( 'orderby' => 'title' ) ),
+			'orderby name'      => array( array( 'orderby' => 'name' ) ),
 			'status any'        => array( array( 'post_status' => 'any' ) ),
 			'post_type any'     => array( array( 'post_type' => 'any' ) ),
 			'meta_value 0'      => array( array( 'meta_key' => 'price', 'meta_value' => 0 ) ),
@@ -191,7 +191,6 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 			'compare_key'       => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => 1, 'compare_key' => 'LIKE' ) ) ) ),
 			'text less than'    => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => 'b', 'compare' => '<' ) ) ) ),
 			'text between'      => array( array( 'meta_query' => array( array( 'key' => 'is_featured', 'value' => array( 'a', 'c' ), 'compare' => 'BETWEEN' ) ) ) ),
-			'text meta_value'   => array( array( 'meta_key' => 'is_featured', 'orderby' => 'meta_value' ) ),
 			'num sort on text'  => array( array( 'meta_key' => 'is_featured', 'orderby' => 'meta_value_num' ) ),
 			'archive page'      => array( array( 'posts_per_archive_page' => 5 ) ),
 			'negative paged'    => array( array( 'paged' => -3 ) ),
@@ -295,5 +294,14 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 			$this->assertNull( $this->t( array( 'post_type' => 'event', 'nf' => $nf ) ) );
 		}
 		$this->assertNull( $this->t( array( 'post_type' => 'event', 'nf' => 'x' ) ) );
+	}
+
+	/**
+	 * A title or a text field is a sort key; a text sorted as a number is not.
+	 */
+	public function test_title_and_text_sorts(): void {
+		$this->assertSame( array( array( 'post_title', 'ASC' ) ), $this->t( array( 'post_type' => 'event', 'orderby' => 'title', 'order' => 'ASC' ) )->orders );
+		$this->assertSame( array( array( 'is_featured', 'DESC' ) ), $this->t( array( 'post_type' => 'event', 'meta_key' => 'is_featured', 'orderby' => 'meta_value' ) )->orders );
+		$this->assertNull( $this->t( array( 'post_type' => 'event', 'meta_key' => 'is_featured', 'orderby' => 'meta_value_num' ) ) );
 	}
 }

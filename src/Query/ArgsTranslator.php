@@ -771,12 +771,16 @@ final class ArgsTranslator {
 				case 'post_parent':
 					$out[] = array( substr( $part, 5 ), $d );
 					break;
+				case 'title':
+				case 'post_title':
+					$out[] = array( 'post_title', $d );
+					break;
 				default:
 					$meta   = in_array( $part, array( 'meta_value', 'meta_value_num' ), true ) || ( '' !== $part && ( $primary['key'] ?? '' ) === $part ) ? $primary : ( $this->named[ $part ] ?? array() );
 					$key    = $meta['key'] ?? null;
 					$number = 'meta_value_num' === $part;
 					if ( ! is_string( $key ) || ! $this->sortable( $key, $type, $number ? '+0' : strtoupper( (string) ( $meta['type'] ?? '' ) ) ) ) {
-						return null; // title, name, rand, relevance, post__in, none, or a text.
+						return null; // name, rand, relevance, post__in, none, or a field that sorts otherwise.
 					}
 					$out[] = array( $key, $d );
 			}
@@ -785,7 +789,7 @@ final class ArgsTranslator {
 	}
 
 	/**
-	 * Whether the pivot sorts a field as core sorts its meta value under a cast.
+	 * Whether NF sorts a field as core sorts its meta value under a cast.
 	 *
 	 * @param string $key  Field name.
 	 * @param string $type Post type.
@@ -799,7 +803,8 @@ final class ArgsTranslator {
 			'datetime' => array( '', 'CHAR', 'DATETIME' ),
 			'number'   => array( 'NUMERIC', 'SIGNED', '+0' ),
 			'decimal'  => array( '+0' ),
-			default    => array(), // Text sorts by collation; a date field whose meta format varies by value sorts differently as text.
+			'text'     => array( '', 'CHAR' ),
+			default    => array(), // A date field whose meta format varies by value sorts differently as text.
 		};
 		if ( ! in_array( $cast, $fits, true ) ) {
 			return false;
@@ -807,8 +812,8 @@ final class ArgsTranslator {
 		if ( isset( $this->filled[ $key ] ) || ! $this->maybeEmpty( $key, $type ) ) {
 			return true;
 		}
-		// Saved empty: no value in the pivot, which sorts as `''` sorts below every date. Among numbers it would sort as 0.
-		return null !== $this->matchesEmpty && in_array( $kind, array( 'date', 'datetime' ), true );
+		// Saved empty: no value in the pivot, which sorts as `''` sorts below every date and text. Among numbers it would sort as 0.
+		return null !== $this->matchesEmpty && in_array( $kind, array( 'date', 'datetime', 'text' ), true );
 	}
 
 	/**

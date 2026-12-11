@@ -44,9 +44,21 @@ final class Hybrid {
 	public const CHUNK = 20000;
 
 	/**
-	 * Number of cold-intersection slots shared by anonymous web requests (filter `nf/hybrid/cold_slots`).
+	 * Number of large mixed lists anonymous web requests read at a time before the next one waits (filter `nf/hybrid/cold_slots`).
 	 */
 	public const COLD_SLOTS = 2;
+
+	/**
+	 * Default for the seconds one request waits for such a slot in all (filter `nf/hybrid/cold_wait`).
+	 */
+	public const COLD_WAIT = 2;
+
+	/**
+	 * Seconds this request has waited.
+	 *
+	 * @var float
+	 */
+	private float $waited = 0.0;
 
 	/**
 	 * Object cache group of intersected ID lists.
@@ -281,10 +293,7 @@ final class Hybrid {
 			$this->large( $query, $split, $full, $cap, $types, $vars );
 			return;
 		}
-		$existing = array_map( 'intval', (array) $query->get( 'post__in' ) );
-		if ( array() !== $existing ) {
-			$ids = array_values( array_intersect( $ids, $existing ) );
-		}
+		$ids = self::allowed( $query->query_vars, $ids, $split['ordered'] );
 		$query->set( 'post__in', array() === $ids ? array( 0 ) : $ids );
 		if ( $split['ordered'] ) {
 			$query->set( 'orderby', 'post__in' );
@@ -372,8 +381,8 @@ final class Hybrid {
 			$this->strip( $query, array_merge( $split, array( 'meta_query' => array(), 'strip_key' => true ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 			$ids = array_keys( $set['ids'] );
 			$own = array_map( 'intval', (array) $query->get( 'post__in' ) );
-			if ( array() !== $own && ! $set['not'] ) {
-				$ids = array_values( array_intersect( $own, $ids ) );
+			if ( ! $set['not'] ) {
+				$ids = self::allowed( $query->query_vars, $ids, false );
 			} elseif ( array() !== $own ) {
 				$ids        = array_values( array_diff( $own, $ids ) );
 				$set['not'] = false;
@@ -703,6 +712,24 @@ final class Hybrid {
 	}
 
 	/**
+	 * The IDs of a list that the query's own `post__in` or `post__not_in` allows. Core reads the second only without the
+	 * first, which NF is about to set.
+	 *
+	 * @param array<string,mixed> $vars    Query vars.
+	 * @param int[]               $ids     IDs.
+	 * @param bool                $ordered Keep their order; otherwise that of `post__in`.
+	 * @return int[]
+	 */
+	private static function allowed( array $vars, array $ids, bool $ordered ): array {
+		$in  = array_map( 'intval', (array) ( $vars['post__in'] ?? array() ) );
+		$not = array_map( 'intval', (array) ( $vars['post__not_in'] ?? array() ) );
+		if ( array() !== $in ) {
+			return array_values( $ordered ? array_intersect( $ids, $in ) : array_intersect( $in, $ids ) );
+		}
+		return array() === $not ? $ids : array_values( array_diff( $ids, $not ) );
+	}
+
+	/**
 	 * Set the final ID list on the query.
 	 *
 	 * @param \WP_Query $query  Query.
@@ -712,9 +739,8 @@ final class Hybrid {
 	 * @return void
 	 */
 	private function finish( \WP_Query $query, array $ids, bool $ordered, bool $paged = false ): void {
-		$existing = array_map( 'intval', (array) $query->get( 'post__in' ) );
-		if ( array() !== $existing && ! $paged ) {
-			$ids = array_values( array_intersect( $ids, $existing ) );
+		if ( ! $paged ) {
+			$ids = self::allowed( $query->query_vars, $ids, $ordered );
 		}
 		$query->set( 'post__in', array() === $ids ? array( 0 ) : $ids );
 		if ( $ordered ) {
@@ -796,8 +822,7 @@ final class Hybrid {
 	private function coreAmong( \WP_Query $query, array $in, int $limit, bool $ordered ): array {
 		global $wpdb;
 		$vars = $this->coreVars( $query );
-		$own  = array_map( 'intval', (array) ( $vars['post__in'] ?? array() ) );
-		$in   = array() === $own ? $in : array_values( array_intersect( $own, $in ) );
+		$in   = self::allowed( $vars, $in, false );
 		if ( array() === $in ) {
 			return array( array(), 0 );
 		}
@@ -960,14 +985,14 @@ final class Hybrid {
 		$key     = $this->cacheKey( $query, $full, array( $ordered, $max, $offset, $per ) );
 		$page    = null === $key ? false : wp_cache_get( $key, self::CACHE_GROUP );
 		if ( ! is_array( $page ) ) {
-			$slot = $this->takeSlot();
-			if ( false === $slot ) {
-				$this->failClosed( $query, 'no cold slot free' );
-				$this->markBusy( $query );
-				return;
-			}
+			$waited = $this->waited;
+			$slot   = $this->takeSlot( $query );
 			try {
-				$page = $this->walk( $query, $this->nfChunks( $full, $max ), $ordered, $offset, $per );
+				// The request it waited for may have read the same list.
+				$page = null !== $key && $this->waited > $waited ? wp_cache_get( $key, self::CACHE_GROUP, true ) : false;
+				if ( ! is_array( $page ) ) {
+					$page = $this->walk( $query, $this->nfChunks( $full, $max ), $ordered, $offset, $per );
+				}
 			} finally {
 				$this->releaseSlot( $slot );
 			}
@@ -1011,53 +1036,41 @@ final class Hybrid {
 	}
 
 	/**
-	 * Take a cold-intersection slot. Logged-in users and WP-CLI pass; every other request is limited, cron included: wp-cron.php is public, so cron is not a trusted context.
+	 * Take a cold-intersection slot. Logged-in users and WP-CLI pass; every other request waits its turn, cron included:
+	 * wp-cron.php is public, so cron is not a trusted context. One that has waited long enough reads its list without a
+	 * slot: a visitor never gets an empty list because the site is busy.
 	 *
-	 * @return string|null|false Lock name held, null when no slot is needed, false when every slot is busy.
+	 * @param \WP_Query $query Query.
+	 * @return string|null Lock name held, null without a slot.
 	 */
-	private function takeSlot(): string|null|false {
+	private function takeSlot( \WP_Query $query ): ?string {
 		// GET_LOCK is re-entrant within one connection: only a second request (another connection) sees a slot as busy.
 		if ( is_user_logged_in() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 			return null;
 		}
 		$slots = max( 1, min( 16, (int) apply_filters( 'nf/hybrid/cold_slots', self::COLD_SLOTS ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		for ( $i = 0; $i < $slots; $i++ ) {
-			if ( $this->context->tryLock( 'hybrid_cold_' . $i ) ) {
-				return 'hybrid_cold_' . $i;
+		$most  = max( 0.0, min( 10.0, (float) apply_filters( 'nf/hybrid/cold_wait', self::COLD_WAIT ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$start = microtime( true );
+		$past  = $this->waited;
+		for ( ;; ) {
+			for ( $i = 0; $i < $slots; $i++ ) {
+				if ( $this->context->tryLock( 'hybrid_cold_' . $i ) ) {
+					return 'hybrid_cold_' . $i;
+				}
 			}
-		}
-		return false;
-	}
-
-	/**
-	 * Mark a response as not cacheable after a busy slot emptied it, and tell the client when to retry.
-	 * The page stays a normal 200 with no rows: front-end lists never answer 503.
-	 *
-	 * @param \WP_Query $query Query.
-	 * @return void
-	 */
-	private function markBusy( \WP_Query $query ): void {
-		$query->set( 'nf_mode', 'hybrid-busy' );
-		// Retry-After on a 200 is a hint for clients and caches; no-cache keeps a page cache from storing the empty list.
-		$headers = array_merge( wp_get_nocache_headers(), array( 'Retry-After' => '1' ) );
-		/**
-		 * Headers sent with a busy-slot response (any secondary query makes the whole page uncacheable).
-		 *
-		 * @param array<string,string> $headers Header name => value.
-		 * @param \WP_Query            $query   Query.
-		 */
-		$headers = (array) apply_filters( 'nf/hybrid/busy_headers', $headers, $query ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		if ( ! headers_sent() && ! ( defined( 'WP_CLI' ) && WP_CLI ) ) {
-			foreach ( $headers as $name => $value ) {
-				header( $name . ': ' . $value );
+			$this->waited = $past + microtime( true ) - $start;
+			if ( $this->waited >= $most ) {
+				break;
 			}
+			usleep( 50000 );
 		}
 		/**
-		 * Fires when an anonymous hybrid query found every cold slot busy and returned no rows.
+		 * Fires when a visitor's large mixed query found every cold slot busy for as long as it may wait, and runs without one.
 		 *
 		 * @param \WP_Query $query Query.
 		 */
 		do_action( 'nf/hybrid/busy', $query ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return null;
 	}
 
 	/**

@@ -38,6 +38,19 @@ final class QueryContext {
 	private const STR_MAX = 191;
 
 	/**
+	 * Most matches of a query sorted by a text field that are read whole and sorted; tests lower it.
+	 *
+	 * @internal
+	 * @var int
+	 */
+	public static int $few = 1000;
+
+	/**
+	 * Most ids named in one statement.
+	 */
+	private const NAMED = 1000;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param BackendInterface $db         Backend.
@@ -140,6 +153,9 @@ final class QueryContext {
 		if ( null === $c || null === $pivotId ) {
 			return null;
 		}
+		if ( null !== $c->text ) {
+			throw new UnsupportedQueryException( 'A sort by a text field.' );
+		}
 		$d     = $this->db->dialect();
 		$pivot = $this->db->table( 'nf_pivot' );
 		$rows  = $this->db->prepare( self::countedRows( $c->count_sql ), $c->count_params );
@@ -205,7 +221,173 @@ final class QueryContext {
 		if ( null === $c ) {
 			return null;
 		}
-		return array_map( static fn( array $r ): int => (int) $r['object_id'], $wait && ! ColdWork::held() ? $this->db->select( $c->sql, $c->params ) : $this->cold( $c->sql, $c->params ) );
+		if ( in_array( 'post_title', array_column( $spec->orders, 0 ), true ) ) {
+			return $this->byTitle( $spec, $c, $wait );
+		}
+		return null === $c->text ? $this->column( $c->sql, $c->params, $wait ) : $this->byText( $spec, $c->text, ! empty( $c->plan['narrowed'] ), $wait );
+	}
+
+	/**
+	 * Object ids of a statement.
+	 *
+	 * @param string                  $sql    SQL.
+	 * @param array<int|string,mixed> $params Params.
+	 * @param bool                    $wait   See idsStrict().
+	 * @return int[]
+	 */
+	private function column( string $sql, array $params, bool $wait ): array {
+		return array_map( static fn( array $r ): int => (int) $r['object_id'], $wait && ! ColdWork::held() ? $this->db->select( $sql, $params ) : $this->cold( $sql, $params ) );
+	}
+
+	/**
+	 * Copy of a spec with other orders, limit, offset and one more condition, and no cursor.
+	 *
+	 * @param QuerySpec                           $s      Spec.
+	 * @param array<int,array{0:string,1:string}> $orders Orders.
+	 * @param int                                 $limit  Limit.
+	 * @param int                                 $offset Offset.
+	 * @param Condition|null                      $more   Condition.
+	 * @return QuerySpec
+	 */
+	private static function again( QuerySpec $s, array $orders, int $limit, int $offset, ?Condition $more = null ): QuerySpec {
+		return new QuerySpec( $s->type, $s->subtype, $s->statuses, null === $more ? $s->conditions : array_merge( $s->conditions, array( $more ) ), $orders, $limit, $offset, $s->masks, $s->rows, null, $s->groups );
+	}
+
+	/**
+	 * Matching ids of a WP_Query sorted by post title: the pivot's copy is of the first 191 characters, and empty for
+	 * posts with a password.
+	 *
+	 * @param QuerySpec     $spec Query.
+	 * @param CompiledQuery $c    Statement.
+	 * @param bool          $wait See idsStrict().
+	 * @return int[]
+	 * @throws UnsupportedQueryException When core may sort them otherwise.
+	 */
+	private function byTitle( QuerySpec $spec, CompiledQuery $c, bool $wait ): array {
+		$pivot    = $this->db->table( 'nf_pivot' );
+		$set      = (int) $this->setId( $spec );
+		$statuses = array_map( static fn( Status $s ): int => $s->value, array() === $spec->statuses ? array( Status::Publish ) : $spec->statuses );
+		$hidden   = $this->db->select( "SELECT 1 AS x FROM {$pivot} WHERE pivot_id = ? AND status IN (" . implode( ', ', array_fill( 0, count( $statuses ), '?' ) ) . ') AND title IS NULL LIMIT 1', array_merge( array( $set ), $statuses ) );
+		if ( array() !== $hidden || ! $this->titlesCollateAlike() ) {
+			throw new UnsupportedQueryException( 'The pivot does not hold every title as core sorts it.' );
+		}
+		$ids = $this->column( $c->sql, $c->params, $wait );
+		foreach ( array_chunk( $ids, self::NAMED ) as $some ) {
+			if ( array() !== $this->db->select( "SELECT 1 AS x FROM {$pivot} WHERE pivot_id = ? AND object_id IN (" . implode( ', ', array_fill( 0, count( $some ), '?' ) ) . ') AND CHAR_LENGTH(title) >= 191 LIMIT 1', array_merge( array( $set ), $some ) ) ) {
+				throw new UnsupportedQueryException( 'A title is longer than the pivot holds.' );
+			}
+		}
+		return $ids;
+	}
+
+	/**
+	 * Whether the pivot's titles and core's are under one collation.
+	 *
+	 * @return bool
+	 */
+	private function titlesCollateAlike(): bool {
+		global $wpdb;
+		$alike = wp_cache_get( 'titles_alike', 'nf_query' );
+		if ( false === $alike ) {
+			$of    = static fn( string $table, string $column ): string => (string) ( $wpdb->get_row( $wpdb->prepare( 'SHOW FULL COLUMNS FROM %i LIKE %s', $table, $column ) )->Collation ?? '' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			$alike = 'mysql' === $this->db->name() && $of( $wpdb->posts, 'post_title' ) === $of( $this->db->table( 'nf_pivot' ), 'title' ) ? 1 : 0;
+			wp_cache_set( 'titles_alike', $alike, 'nf_query', DAY_IN_SECONDS );
+		}
+		return 1 === (int) $alike;
+	}
+
+	/**
+	 * Matching ids sorted by a text field: objects that have it saved empty sort as `''`, below every value.
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @param FieldDef  $f    Field.
+	 * @param bool      $narrowed Whether the query asks for more than the field: it may then match few objects.
+	 * @param bool      $wait See idsStrict().
+	 * @return int[]
+	 * @throws UnsupportedQueryException When core may sort them otherwise.
+	 */
+	private function byText( QuerySpec $spec, FieldDef $f, bool $narrowed, bool $wait ): array {
+		$type = $spec->type->value;
+		$asc  = 'DESC' !== strtoupper( $spec->orders[0][1] );
+		$dir  = $asc ? 'ASC' : 'DESC';
+		$str  = $this->db->table( 'nf_str' );
+		$ids  = $narrowed ? $this->idsStrict( self::again( $spec, array( array( 'ID', $dir ) ), self::$few + 1, 0 ), $wait ) : null;
+		if ( array() === $ids ) {
+			return array();
+		}
+		if ( null !== $ids && count( $ids ) <= self::$few ) {
+			$sorted = $this->column( "SELECT object_id FROM {$str} WHERE object_type = ? AND object_id IN (" . implode( ', ', array_fill( 0, count( $ids ), '?' ) ) . ") AND field_id = ? AND row_id = 0 AND position = 0 ORDER BY value {$dir}, object_id {$dir}", array_merge( array( $type ), $ids, array( $f->id ) ), $wait );
+			$empty  = array_values( array_diff( $ids, $sorted ) );
+			$ids    = $asc ? array_merge( $empty, $sorted ) : array_merge( $sorted, $empty );
+			if ( null !== $spec->after ) {
+				$at = array_search( (int) $spec->after[ count( $spec->after ) - 1 ], $ids, true );
+				if ( false === $at ) {
+					throw new UnsupportedQueryException( 'The cursor is not in the list.' );
+				}
+				$ids = array_slice( $ids, $at + 1 );
+			}
+			$page = array_slice( $ids, $spec->offset, $spec->limit > 0 ? $spec->limit : null );
+		} else {
+			$page = $this->pageByText( $spec, $f, $asc, $wait );
+		}
+		foreach ( array_chunk( $page, self::NAMED ) as $some ) {
+			// nf_str holds the first 191 characters: texts that only differ later are not in order.
+			$long = $this->db->select(
+				'SELECT 1 AS x FROM ' . $this->db->table( 'nf_text' ) . ' AS t WHERE t.object_type = ? AND t.object_id IN (' . implode( ', ', array_fill( 0, count( $some ), '?' ) ) . ") AND t.field_id = ? AND t.row_id = 0 AND t.position = 0
+				AND (SELECT COUNT(*) FROM {$str} AS s WHERE s.field_id = t.field_id AND s.object_type = t.object_type AND s.row_id = 0 AND s.value = LEFT(t.value, 191)) > 1 LIMIT 1",
+				array_merge( array( $type ), $some, array( $f->id ) )
+			);
+			if ( array() !== $long ) {
+				throw new UnsupportedQueryException( 'Two long texts start alike.' );
+			}
+		}
+		return $page;
+	}
+
+	/**
+	 * Page of a long list sorted by a text field, read from the index of its values.
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @param FieldDef  $f    Field.
+	 * @param bool      $asc  Ascending.
+	 * @param bool      $wait See idsStrict().
+	 * @return int[]
+	 * @throws UnsupportedQueryException When it can't be read.
+	 */
+	private function pageByText( QuerySpec $spec, FieldDef $f, bool $asc, bool $wait ): array {
+		$values = function ( QuerySpec $s ) use ( $wait ): array {
+			$c = $this->compile( $s );
+			return null === $c ? array() : $this->column( $c->sql, $c->params, $wait );
+		};
+		if ( ! self::hasUntyped( $f->id ) ) {
+			return $values( $spec );
+		}
+		if ( null !== $spec->after ) {
+			throw new UnsupportedQueryException( 'No cursor over empty values.' );
+		}
+		$by                     = array( array( 'ID', $asc ? 'ASC' : 'DESC' ) );
+		$empty                  = new Condition( $f->name, 'empty' );
+		$parts                  = array(
+			fn( int $limit, int $offset ): QuerySpec => self::again( $spec, $by, $limit, $offset, $empty ),
+			fn( int $limit, int $offset ): QuerySpec => self::again( $spec, $spec->orders, $limit, $offset ),
+		);
+		list( $first, $second ) = $asc ? $parts : array_reverse( $parts );
+		$page                   = $values( $first( $spec->limit, $spec->offset ) );
+		if ( $spec->limit > 0 && count( $page ) >= $spec->limit ) {
+			return $page;
+		}
+		$skip = 0;
+		if ( $spec->offset > 0 && array() === $page ) {
+			// The page starts in the second part.
+			$one  = self::again( $spec, $by, 0, 0, $asc ? $empty : new Condition( $f->name, 'not_null' ) );
+			$hit  = $this->lookup( $one );
+			$live = $hit[1];
+			if ( null === $hit[0] && null !== $live ) {
+				$hit[0] = (int) ( $wait && ! ColdWork::held() ? $this->db->select( $live['sql'], $live['params'] ) : $this->cold( $live['sql'], $live['params'] ) )[0]['c'];
+			}
+			$skip = $spec->offset - (int) $hit[0];
+		}
+		return array_merge( $page, $values( $second( $spec->limit > 0 ? $spec->limit - count( $page ) : 0, max( 0, $skip ) ) ) );
 	}
 
 	/**
@@ -251,6 +433,11 @@ final class QueryContext {
 		$in = $this->resolve( $spec );
 		if ( null === $in ) {
 			return null;
+		}
+		$text = $this->compile( $spec )?->text;
+		if ( null !== $text ) {
+			$rows = self::hasUntyped( $text->id ) ? array() : $this->db->select( 'SELECT value FROM ' . $this->db->table( 'nf_str' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = 0 AND position = 0', array( $spec->type->value, $id, $text->id ) );
+			return array() === $rows ? null : array( (string) $rows[0]['value'], $id );
 		}
 		$kinds = ( new Compiler( $this->db, $this->dictionary ) )->cursorKinds( $spec, $in['slots'] );
 		$cols  = array_keys( $kinds );

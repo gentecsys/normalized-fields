@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace NF\Query;
 
+use NF\Storage\FieldDef;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -25,6 +27,7 @@ final class CompiledQuery {
 	 * @param array<int,scalar>   $count_params Parameters of the count.
 	 * @param array<string,mixed> $plan         Mode, driver and notes.
 	 * @param array<int,string[]> $sort         Pivot column and direction of each sort key.
+	 * @param FieldDef|null       $text         Text field it sorts by: the statement then leaves out objects without a value.
 	 */
 	public function __construct(
 		public readonly string $sql,
@@ -32,7 +35,8 @@ final class CompiledQuery {
 		public readonly string $count_sql,
 		public readonly array $count_params,
 		public readonly array $plan,
-		public readonly array $sort = array()
+		public readonly array $sort = array(),
+		public readonly ?FieldDef $text = null
 	) {}
 
 	/**

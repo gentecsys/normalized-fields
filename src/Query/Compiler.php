@@ -100,6 +100,8 @@ final class Compiler {
 			$baseP[] = $st->value;
 		}
 
+		$text = $this->textField( $spec, $fields );
+
 		// Each clause carries its own parameters and an estimated share of the set, so they can be reordered.
 		$clauses    = array();
 		$conditions = array();
@@ -118,13 +120,14 @@ final class Compiler {
 			$one        = $this->part( $part, $in, $probes );
 			if ( null !== $one ) {
 				$one[]     = implode( '|', $names );
+				$one[]     = null !== $text && self::onlyHolds( $part, $text->name );
 				$clauses[] = $one;
 			}
 		}
 		foreach ( $spec->rows as $r ) {
 			$conditions[] = $r->series;
 			$p            = array();
-			$clauses[]    = array( $this->rowExists( $r, $rowSlots, $pivotId, $from, $p ), $p, 0.2, null, $r->series );
+			$clauses[]    = array( $this->rowExists( $r, $rowSlots, $pivotId, $from, $p ), $p, 0.2, null, $r->series, false );
 		}
 
 		// With statistics: most selective clause first; ties keep the caller's order. Without: caller's order.
@@ -139,6 +142,18 @@ final class Compiler {
 			$where[] = $clauses[ $i ][0];
 			$params  = array_merge( $params, $clauses[ $i ][1] );
 			$share  *= $clauses[ $i ][2];
+		}
+		if ( null !== $text ) {
+			$left  = array( $base );
+			$leftP = $baseP;
+			foreach ( $indexed as $i ) {
+				if ( ! $clauses[ $i ][5] ) {
+					$left[] = $clauses[ $i ][0];
+					$leftP  = array_merge( $leftP, $clauses[ $i ][1] );
+				}
+			}
+			$every = 1 === count( $left ) && array() === $spec->groups;
+			return $this->byText( $spec, $text, array( $left, $leftP ), array( $where, $params ), $probes, $every );
 		}
 
 		if ( $spec->offset > 0 && $spec->limit <= 0 ) {
@@ -214,7 +229,7 @@ final class Compiler {
 			}
 		}
 		if ( '' === $hint && $spec->limit > 0 && ( 1 === count( $orders ) || ( 2 === count( $orders ) && 'ID' === $orders[1][0] && strtoupper( $orders[0][1] ) === strtoupper( $orders[1][1] ) ) ) ) {
-			$sortCol = 'title' === $orders[0][0] && ! isset( $byName['title'] ) ? 'title' : $this->resolve( $orders[0][0], $byName )[0];
+			$sortCol = self::isTitle( $orders[0][0], $byName ) ? 'title' : $this->resolve( $orders[0][0], $byName )[0];
 			$index   = self::CORE_INDEX[ $sortCol ] ?? ( 1 === preg_match( '/^[intsn]\d$/', $sortCol ) ? $sortCol : null );
 			if ( null !== $index && $share > self::DRIVER_SHARE ) {
 				$hint   = $d->indexHint( $from, $index );
@@ -261,6 +276,130 @@ final class Compiler {
 	}
 
 	/**
+	 * Whether a sort key is the post title and not a field of that name.
+	 *
+	 * @param string                                    $field  Sort key.
+	 * @param array<string,array{0:string,1:DataTable}> $byName Slotted fields.
+	 * @return bool
+	 */
+	private static function isTitle( string $field, array $byName ): bool {
+		return 'post_title' === $field || ( 'title' === $field && ! isset( $byName['title'] ) );
+	}
+
+	/**
+	 * The text field a query sorts by, when every match holds a value of it or has it saved empty.
+	 *
+	 * @param QuerySpec              $spec   Query.
+	 * @param array<string,FieldDef> $fields Fields by name.
+	 * @return FieldDef|null
+	 */
+	private function textField( QuerySpec $spec, array $fields ): ?FieldDef {
+		list( $name, $dir ) = $spec->orders[0] ?? array( '', '' );
+		$f                  = isset( self::CORE[ $name ] ) || in_array( $name, array( 'title', 'post_title' ), true ) ? null : ( $fields[ $name ] ?? null );
+		if ( null === $f || DataTable::Str !== $f->table || $f->multi || 0 !== $f->parentId ) {
+			return null;
+		}
+		$rest = array_slice( $spec->orders, 1 );
+		if ( array() !== $rest && ( 1 !== count( $rest ) || 'ID' !== $rest[0][0] || strtoupper( $rest[0][1] ) !== strtoupper( $dir ) ) ) {
+			return null;
+		}
+		foreach ( array_merge( $spec->conditions, $spec->groups ) as $part ) {
+			if ( self::holds( $part, $name ) ) {
+				return $f;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Whether a part only lets through objects that hold a value of a field or have it saved empty.
+	 *
+	 * @param Condition|MaskCondition|ConditionGroup $part Part.
+	 * @param string                                 $name Field.
+	 * @return bool
+	 */
+	private static function holds( Condition|MaskCondition|ConditionGroup $part, string $name ): bool {
+		if ( $part instanceof ConditionGroup ) {
+			$n = count( array_filter( $part->parts, static fn( $one ): bool => self::holds( $one, $name ) ) );
+			return 'OR' === $part->relation ? count( $part->parts ) === $n : $n > 0;
+		}
+		return $part instanceof Condition && $part->field === $name && ! in_array( $part->op, array( 'null', 'not_empty' ), true )
+			&& ! ( 'not_in' === $part->op && array() === $part->value );
+	}
+
+	/**
+	 * Whether a part says no more than holds(): true of every row a sort by the field reads.
+	 *
+	 * @param Condition|MaskCondition|ConditionGroup $part Part.
+	 * @param string                                 $name Field.
+	 * @return bool
+	 */
+	private static function onlyHolds( Condition|MaskCondition|ConditionGroup $part, string $name ): bool {
+		if ( $part instanceof ConditionGroup ) {
+			return 'OR' === $part->relation && array() !== array_filter( $part->parts, static fn( $one ): bool => self::onlyHolds( $one, $name ) );
+		}
+		return $part instanceof Condition && $part->field === $name && 'not_null' === $part->op;
+	}
+
+	/**
+	 * Statement sorted by a text field: its values in index order, each looked up in the pivot, until the page is full.
+	 *
+	 * @param QuerySpec                             $spec   Query.
+	 * @param FieldDef                              $f      Field.
+	 * @param array{0:string[],1:array<int,scalar>} $left   What to test per value: SQL and parameters.
+	 * @param array{0:string[],1:array<int,scalar>} $all    Every condition of the query.
+	 * @param string[]                              $probes Fields read from their typed tables.
+	 * @param bool                                  $every  Whether the query is for every object with a value.
+	 * @return CompiledQuery
+	 * @throws UnsupportedQueryException When the cursor does not fit.
+	 */
+	private function byText( QuerySpec $spec, FieldDef $f, array $left, array $all, array $probes, bool $every ): CompiledQuery {
+		if ( $spec->offset > 0 && $spec->limit <= 0 ) {
+			throw new UnsupportedQueryException( 'An offset needs a limit.' );
+		}
+		$d      = $this->db->dialect();
+		$dir    = 'DESC' === strtoupper( $spec->orders[0][1] ) ? 'DESC' : 'ASC';
+		$pivot  = $this->db->table( 'nf_pivot' );
+		$oid    = $d->quoteIdentifier( 'object_id' );
+		$value  = $d->quoteIdentifier( 'value' );
+		$from   = $this->db->table( 'nf_str' ) . ' AS s ' . $d->indexHint( 's', 'by_value' );
+		$where  = 's.field_id = ? AND s.object_type = ? AND s.row_id = 0 AND s.position = 0';
+		$params = array( $f->id, $spec->type->value );
+		$whole  = array( $where, $params );
+		if ( null !== $spec->after ) {
+			if ( 2 !== count( $spec->after ) || null === $spec->after[0] || $spec->offset > 0 ) {
+				throw new UnsupportedQueryException( 'The cursor does not match this query\'s sort order, or an offset was also given.' );
+			}
+			$op     = 'ASC' === $dir ? '>' : '<';
+			$where .= " AND (s.{$value} {$op} ? OR (s.{$value} = ? AND s.{$oid} {$op} ?))";
+			array_push( $params, (string) $spec->after[0], (string) $spec->after[0], (int) $spec->after[1] );
+		}
+		// Compared with 1 rather than EXISTS, which the database may turn round and read the whole pivot set for.
+		$in  = '(SELECT 1 FROM ' . $pivot . ' WHERE ' . implode( ' AND ', $left[0] ) . " AND {$oid} = s.{$oid}) = 1";
+		$sql = "SELECT s.{$oid} FROM {$from} WHERE {$where} AND {$in} ORDER BY s.{$value} {$dir}, s.{$oid} {$dir}";
+		if ( $spec->limit > 0 ) {
+			$sql .= ' ' . $d->limit( $spec->limit, $spec->offset );
+		}
+		return new CompiledQuery(
+			$sql,
+			array_merge( $params, $left[1] ),
+			// The index holds the field's values together; reading the pivot would look for one per object.
+			$every ? "SELECT COUNT(*) AS c FROM {$from} WHERE {$whole[0]} AND {$in}" : "SELECT COUNT(*) AS c FROM {$pivot} WHERE " . implode( ' AND ', $all[0] ),
+			$every ? array_merge( $whole[1], $left[1] ) : $all[1],
+			array(
+				'mode'     => 'text sort',
+				'probes'   => $probes,
+				'order'    => array( $f->name ),
+				'driver'   => 'by_value (sort: ' . $f->name . ')',
+				'narrowed' => count( $left[0] ) > 1,
+				'joins'    => 0,
+			),
+			array(),
+			$f
+		);
+	}
+
+	/**
 	 * Effective sort: the requested orders plus the object id tie-break (as core does with ID).
 	 *
 	 * @param QuerySpec                                 $spec   Query.
@@ -274,7 +413,7 @@ final class Compiler {
 		$last   = 'ASC';
 		$names  = array();
 		foreach ( $orders as [ $field, $dir ] ) {
-			if ( 'title' === $field && ! isset( $byName['title'] ) ) {
+			if ( self::isTitle( $field, $byName ) ) {
 				// Post title mirrored on the pivot (schema 9); callers check the schema version first.
 				if ( function_exists( 'get_option' ) && ! Upgrader::isCurrent() ) {
 					throw new UnsupportedQueryException( 'Sorting by title needs the NF database update.' );
