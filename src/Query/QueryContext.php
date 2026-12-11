@@ -366,7 +366,7 @@ final class QueryContext {
 			throw new UnsupportedQueryException( 'No cursor over empty values.' );
 		}
 		$by                     = array( array( 'ID', $asc ? 'ASC' : 'DESC' ) );
-		$empty                  = new Condition( $f->name, 'empty' );
+		$empty                  = new Condition( $spec->orders[0][0], 'empty' );
 		$parts                  = array(
 			fn( int $limit, int $offset ): QuerySpec => self::again( $spec, $by, $limit, $offset, $empty ),
 			fn( int $limit, int $offset ): QuerySpec => self::again( $spec, $spec->orders, $limit, $offset ),
@@ -379,7 +379,7 @@ final class QueryContext {
 		$skip = 0;
 		if ( $spec->offset > 0 && array() === $page ) {
 			// The page starts in the second part.
-			$one  = self::again( $spec, $by, 0, 0, $asc ? $empty : new Condition( $f->name, 'not_null' ) );
+			$one  = self::again( $spec, $by, 0, 0, $asc ? $empty : new Condition( $spec->orders[0][0], 'not_null' ) );
 			$hit  = $this->lookup( $one );
 			$live = $hit[1];
 			if ( null === $hit[0] && null !== $live ) {
@@ -1086,7 +1086,7 @@ final class QueryContext {
 			try {
 				$r = $scope->choose( $cands, $spec->type, $spec->subtype, (string) $name );
 			} catch ( \InvalidArgumentException $e ) {
-				if ( isset( $used[ (string) $name ] ) ) {
+				if ( isset( $used[ (string) $name ] ) || isset( $used[ Compiler::field( (string) $name ) ] ) ) {
 					throw new UnsupportedQueryException( $e->getMessage() ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 				}
 				continue;

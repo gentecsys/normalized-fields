@@ -235,7 +235,7 @@ final class ArgsTranslator {
 		}
 		if ( ! empty( $args['meta_key'] ) ) {
 			// A bare meta_key without orderby only filters on existence in core.
-			$exists = is_string( $args['meta_key'] ) ? $this->clauseParts( array( 'key' => $args['meta_key'] ), $type ) : null; // phpcs:ignore WordPress.DB.SlowDBQuery
+			$exists = is_string( $args['meta_key'] ) ? $this->fieldParts( array( 'key' => $args['meta_key'] ), $type ) : null; // phpcs:ignore WordPress.DB.SlowDBQuery
 			if ( null === $exists ) {
 				return null;
 			}
@@ -426,7 +426,7 @@ final class ArgsTranslator {
 			} elseif ( $top ) {
 				$this->named += array( '' => array() );
 			}
-			$parts = $leaf ? $this->clauseParts( $clause, $post_type, $top && ! $or ) : $this->metaParts( $clause, $post_type, false );
+			$parts = $leaf ? $this->fieldParts( $clause, $post_type, $top && ! $or ) : $this->metaParts( $clause, $post_type, false );
 			if ( null === $parts || array() === $parts ) {
 				return null;
 			}
@@ -437,6 +437,37 @@ final class ArgsTranslator {
 			}
 		}
 		return $or && count( $out ) > 1 ? array( new ConditionGroup( 'OR', $out ) ) : $out;
+	}
+
+	/**
+	 * One clause as parts that must all hold, on its field even when that is named as a post column.
+	 *
+	 * @param array<mixed> $clause    Clause.
+	 * @param string       $post_type Post type.
+	 * @param bool         $required  Whether every match must satisfy it.
+	 * @return array<int,Condition|MaskCondition|ConditionGroup>|null
+	 */
+	private function fieldParts( array $clause, string $post_type, bool $required = false ): ?array {
+		$parts = $this->clauseParts( $clause, $post_type, $required );
+		$key   = $clause['key'] ?? null;
+		return null === $parts || ! is_string( $key ) || Compiler::field( $key ) === $key ? $parts : self::onField( $parts );
+	}
+
+	/**
+	 * Parts that name a field, as Compiler::field() names it.
+	 *
+	 * @param array<int,Condition|MaskCondition|ConditionGroup> $parts Parts.
+	 * @return array<int,Condition|MaskCondition|ConditionGroup>
+	 */
+	private static function onField( array $parts ): array {
+		return array_map(
+			static fn( $p ) => match ( true ) {
+				$p instanceof ConditionGroup => new ConditionGroup( $p->relation, self::onField( $p->parts ) ),
+				$p instanceof MaskCondition  => new MaskCondition( Compiler::field( $p->field ), $p->mode, $p->values ),
+				default                      => new Condition( Compiler::field( $p->field ), $p->op, $p->value ),
+			},
+			$parts
+		);
 	}
 
 	/**
@@ -639,7 +670,7 @@ final class ArgsTranslator {
 				if ( ! in_array( $field, array( 'date', 'modified', 'menu_order', 'parent', 'ID' ), true ) && null === $this->kind( $field, $type ) ) {
 					return false;
 				}
-				$orders[] = array( $field, $dir );
+				$orders[] = array( in_array( $field, array( 'date', 'modified', 'menu_order', 'parent', 'ID' ), true ) ? $field : Compiler::field( $field ), $dir );
 			}
 		}
 		return true;
@@ -782,7 +813,7 @@ final class ArgsTranslator {
 					if ( ! is_string( $key ) || ! $this->sortable( $key, $type, $number ? '+0' : strtoupper( (string) ( $meta['type'] ?? '' ) ) ) ) {
 						return null; // name, rand, relevance, post__in, none, or a field that sorts otherwise.
 					}
-					$out[] = array( $key, $d );
+					$out[] = array( Compiler::field( $key ), $d );
 			}
 		}
 		return $out;
