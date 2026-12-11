@@ -1,0 +1,14 @@
+.nf-admin {
+	max-width: 1200px;
+	margin-top: 16px;
+}
+
+.nf-admin__title {
+	margin: 0 0 16px;
+	font-size: 23px;
+	font-weight: 400;
+}
+
+.nf-admin__panel {
+	padding: 16px 0;
+}
