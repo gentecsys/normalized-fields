@@ -14,7 +14,7 @@ use NF\Backend\BackendInterface;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Deletes rows of `nf_count_cache` that have expired or carry a version older than their pivot set's write_version.
+ * Deletes expired rows of `nf_count_cache`. Rows from before the set's last write stay: they hold the last known total.
  * No arguments. One step.
  */
 final class CountCacheCleanupJob implements JobInterface {
@@ -56,10 +56,8 @@ final class CountCacheCleanupJob implements JobInterface {
 	 */
 	public function step( array $state ): array {
 		$t                = $this->db->table( 'nf_count_cache' );
-		$s                = $this->db->table( 'nf_pivot_sets' );
 		$expired          = $this->db->execute( "DELETE FROM {$t} WHERE expires <= ?", array( gmdate( 'Y-m-d H:i:s' ) ) );
-		$old              = $this->db->execute( "DELETE FROM {$t} WHERE version < COALESCE((SELECT write_version FROM {$s} WHERE {$s}.pivot_id = {$t}.pivot_id), 0)" );
-		$state['deleted'] = absint( $state['deleted'] ) + $expired + $old;
+		$state['deleted'] = absint( $state['deleted'] ) + $expired;
 		$state['done']    = true;
 		return $state;
 	}

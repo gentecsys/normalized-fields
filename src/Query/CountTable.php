@@ -15,9 +15,9 @@ use NF\Install\Upgrader;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * `nf_count_cache`, used only when the site has no persistent object cache (contracts/schema.sql). A row is a hit only
- * when its version equals the pivot set's current write_version and it has not expired. Anonymous requests read but
- * never write, and nothing is read or written while the schema is behind.
+ * `nf_count_cache`, used only when the site has no persistent object cache. One row per filter: a hit only when its
+ * version equals the pivot set's current write_version and it has not expired, else the last known total. Anonymous
+ * requests read but never write, and nothing is read or written while the schema is behind.
  */
 final class CountTable {
 
@@ -55,7 +55,7 @@ final class CountTable {
 	/**
 	 * Cached total, or null.
 	 *
-	 * @param string $key     Key from CountCache::key().
+	 * @param string $key     Key from CountCache::lastKey().
 	 * @param int    $pivotId Pivot set id.
 	 * @param int    $version Current write_version.
 	 * @return int|null
@@ -72,9 +72,27 @@ final class CountTable {
 	}
 
 	/**
+	 * Last known total, whatever version it was computed at, or null.
+	 *
+	 * @param string $key     Key from CountCache::lastKey().
+	 * @param int    $pivotId Pivot set id.
+	 * @return int|null
+	 */
+	public function last( string $key, int $pivotId ): ?int {
+		if ( ! $this->enabled() ) {
+			return null;
+		}
+		$rows = $this->db->select(
+			'SELECT n FROM ' . $this->db->table( 'nf_count_cache' ) . ' WHERE cache_key = ? AND pivot_id = ? AND expires > ?',
+			array( sha1( $key ), $pivotId, gmdate( 'Y-m-d H:i:s' ) )
+		);
+		return isset( $rows[0]['n'] ) ? (int) $rows[0]['n'] : null;
+	}
+
+	/**
 	 * Store a total. Skipped for anonymous requests and while the schema is behind.
 	 *
-	 * @param string $key     Key from CountCache::key().
+	 * @param string $key     Key from CountCache::lastKey().
 	 * @param int    $pivotId Pivot set id.
 	 * @param int    $version write_version the count was computed at.
 	 * @param int    $count   Total.

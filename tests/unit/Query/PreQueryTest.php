@@ -268,4 +268,115 @@ class PreQueryTest extends WP_UnitTestCase {
 			$this->assertNotSame( 'short-circuit', $q->get( 'nf_mode' ) );
 		}
 	}
+
+	/**
+	 * Run a query as an anonymous visitor who may not count: no free slot, nothing cached.
+	 *
+	 * @param array<string,mixed> $extra Extra arguments.
+	 * @return WP_Query
+	 */
+	private function nf_visit( array $extra = array() ): WP_Query {
+		$none = static fn(): array => array( 'count' => 0 );
+		add_filter( 'nf/rest/cold_slots', $none );
+		NF\Query\ColdWork::forceAnonymous( true );
+		try {
+			return $this->nf_run( $extra );
+		} finally {
+			NF\Query\ColdWork::forceAnonymous( null );
+			remove_filter( 'nf/rest/cold_slots', $none );
+		}
+	}
+
+	/**
+	 * Forget every stored total.
+	 */
+	private function nf_forget(): void {
+		wp_cache_flush();
+		$db = nf_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_count_cache' ) );
+	}
+
+	/**
+	 * Arguments that filter, so the total does not come from the rollup.
+	 *
+	 * @param array<string,mixed> $extra Extra arguments.
+	 * @return array<string,mixed>
+	 */
+	private function nf_filtered( array $extra = array() ): array {
+		return $extra + array(
+			'post_status' => 'publish', // Alike for an editor, whose default has private posts too.
+			'meta_query'  => array(
+				array(
+					'key'     => 'preprice',
+					'value'   => 1,
+					'compare' => '>',
+					'type'    => 'NUMERIC',
+				),
+			),
+		);
+	}
+
+	/**
+	 * A visitor who gets no count slot still gets pagination, from a count that stops at the cap.
+	 */
+	public function test_visitor_without_a_count_keeps_pagination(): void {
+		$this->nf_forget();
+		$q = $this->nf_visit( $this->nf_filtered() );
+		$this->assertSame( 'short-circuit', $q->get( 'nf_mode' ) );
+		$this->assertSame( array( 7, 3 ), array( $q->found_posts, $q->max_num_pages ) );
+
+		$cap = static fn(): int => 2;
+		add_filter( 'nf/count/cap', $cap );
+		$q   = $this->nf_visit( $this->nf_filtered() );
+		$this->assertSame( array( 4, 2 ), array( $q->found_posts, $q->max_num_pages ), 'There is at least a next page.' );
+		$q = $this->nf_visit( $this->nf_filtered( array( 'paged' => 2 ) ) );
+		$this->assertSame( array( 7, 3 ), array( $q->found_posts, $q->max_num_pages ) );
+		$q = $this->nf_visit( $this->nf_filtered( array( 'paged' => 3 ) ) );
+		$this->assertSame( array( 7, 3 ), array( $q->found_posts, $q->max_num_pages ), 'A page that is not full is the last.' );
+		remove_filter( 'nf/count/cap', $cap );
+	}
+
+	/**
+	 * A visitor who gets no count slot sees the last known total, from the object cache or the table, after a write.
+	 */
+	public function test_visitor_without_a_count_sees_the_last_total(): void {
+		$cap = static fn(): int => 2; // Only a total known from before can be 7.
+		foreach ( array( false, true ) as $flush ) {
+			$this->nf_forget();
+			wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+			$this->assertSame( 7, $this->nf_run( $this->nf_filtered() )->found_posts );
+			wp_set_current_user( 0 );
+			$this->store->set( ObjectType::Post, $this->ids[0], 'field_t33b_price', 5 + (int) $flush );
+			$this->pivot->sync( $this->pivot->setId( ObjectType::Post, self::TYPE ), $this->ids[0], array( 'status' => 1 ) );
+			if ( $flush ) {
+				wp_cache_flush();
+			}
+			add_filter( 'nf/count/cap', $cap );
+			$this->assertSame( 7, $this->nf_visit( $this->nf_filtered() )->found_posts );
+			remove_filter( 'nf/count/cap', $cap );
+		}
+	}
+
+	/**
+	 * When no count finishes in time, the rows on the page still prove there is one, and a full page a next one.
+	 */
+	public function test_count_timeout_keeps_pagination(): void {
+		global $wpdb;
+		$this->nf_forget();
+		// Both servers' timeouts are told by their message; a missing table of that name carries it.
+		$slow  = static fn( $sql ) => str_contains( (string) $sql, 'COUNT(*) AS c' ) ? 'SELECT 1 FROM `maximum statement execution time`' : $sql;
+		add_filter( 'query', $slow );
+		$quiet = $wpdb->suppress_errors( true );
+		NF\Query\ColdWork::forceAnonymous( true );
+		try {
+			$q = $this->nf_run( $this->nf_filtered( array( 'paged' => 2 ) ) );
+		} finally {
+			NF\Query\ColdWork::forceAnonymous( null );
+			$wpdb->suppress_errors( $quiet );
+			remove_filter( 'query', $slow );
+		}
+		$this->assertSame( 'short-circuit', $q->get( 'nf_mode' ) );
+		$this->assertCount( 3, $q->posts );
+		$this->assertSame( array( 7, 3 ), array( $q->found_posts, $q->max_num_pages ) );
+	}
 }

@@ -620,7 +620,7 @@ final class Builder {
 		}
 		$posts = $this->posts();
 		$none  = 'none' === $this->count;
-		$found = $none ? count( $posts ) : $this->count();
+		$found = $none ? count( $posts ) : $this->context()->count( $this->toSpec(), false, count( $posts ) );
 		$limit = $this->limit;
 		$stati = array();
 		foreach ( $this->statuses as $status ) {

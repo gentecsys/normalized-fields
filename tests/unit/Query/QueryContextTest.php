@@ -464,7 +464,7 @@ class QueryContextTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * An anonymous front-end count with no free count slot degrades to null and fires the action.
+	 * An anonymous front-end count with no free count slot degrades to null, or an estimate, and fires the action.
 	 */
 	public function test_anonymous_count_without_slot_degrades(): void {
 		$this->make( 10, 1 );
@@ -482,7 +482,8 @@ class QueryContextTest extends WP_UnitTestCase {
 		try {
 			$this->assertNull( $q()->countOrNull() );
 			$this->assertSame( 1, $fired );
-			$this->assertSame( 0, $q()->count() );
+			$this->assertSame( 2, $q()->count() );
+			$this->assertSame( 2, $q()->limit( 1 )->wp_query()->max_num_pages );
 			// A caller-held slot (REST) is not slotted twice.
 			$this->assertSame( 2, \NF\Query\ColdWork::scope( fn(): int => $q()->count() ) );
 		} finally {
