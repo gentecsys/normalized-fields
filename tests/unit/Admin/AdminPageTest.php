@@ -27,7 +27,8 @@ class AdminPageTest extends WP_UnitTestCase {
 		( new AdminPage() )->addMenu();
 		$slugs = array_column( $menu, 2 );
 		$this->assertContains( AdminPage::SLUG, $slugs );
-		$this->assertSame( 'manage_options', AdminPage::CAPABILITY );
+		$entry = $menu[ array_search( AdminPage::SLUG, $slugs, true ) ];
+		$this->assertSame( 'manage_options', $entry[1] );
 	}
 
 	public function test_other_screens_enqueue_nothing(): void {
@@ -47,5 +48,32 @@ class AdminPageTest extends WP_UnitTestCase {
 		ob_start();
 		( new AdminPage() )->render();
 		$this->assertSame( '', ob_get_clean() );
+	}
+
+	public function test_enqueue_without_build_hooks_notice(): void {
+		$build = dirname( __DIR__, 3 ) . '/admin/build/index.asset.php';
+		if ( is_readable( $build ) ) {
+			$this->markTestSkipped( 'Build present.' );
+		}
+		$page = new AdminPage();
+		$page->enqueue( 'toplevel_page_' . AdminPage::SLUG );
+		$this->assertNotFalse( has_action( 'admin_notices', array( $page, 'missingBuildNotice' ) ) );
+		$this->assertFalse( wp_script_is( AdminPage::HANDLE, 'enqueued' ) );
+	}
+
+	public function test_enqueue_with_build_loads_script(): void {
+		$dir   = dirname( __DIR__, 3 ) . '/admin/build/';
+		$asset = $dir . 'index.asset.php';
+		if ( is_readable( $asset ) ) {
+			$this->markTestSkipped( 'Real build present.' );
+		}
+		wp_mkdir_p( $dir );
+		file_put_contents( $asset, "<?php return array( 'dependencies' => array(), 'version' => 'test' );" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		try {
+			( new AdminPage() )->enqueue( 'toplevel_page_' . AdminPage::SLUG );
+			$this->assertTrue( wp_script_is( AdminPage::HANDLE, 'enqueued' ) );
+		} finally {
+			unlink( $asset ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
 	}
 }

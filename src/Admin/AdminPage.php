@@ -45,7 +45,7 @@ final class AdminPage {
 			self::SLUG,
 			array( $this, 'render' ),
 			'dashicons-database',
-			80
+			80.5
 		);
 	}
 
@@ -58,7 +58,7 @@ final class AdminPage {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
 			return;
 		}
-		echo '<div class="wrap"><h1 class="screen-reader-text">' . esc_html__( 'Normalized Fields', 'normalized-fields' ) . '</h1><div id="nf-admin-root"></div></div>';
+		echo '<div class="wrap"><h1>' . esc_html__( 'Normalized Fields', 'normalized-fields' ) . '</h1><div id="nf-admin-root"></div></div>';
 	}
 
 	/**
@@ -84,11 +84,6 @@ final class AdminPage {
 		if ( is_readable( $dir . 'style-index.css' ) ) {
 			wp_enqueue_style( self::HANDLE, $url . 'style-index.css', array( 'wp-components' ), (string) $asset['version'] );
 		}
-		wp_add_inline_script(
-			self::HANDLE,
-			'window.nfAdmin = ' . wp_json_encode( array( 'restRoot' => esc_url_raw( rest_url( 'nf/v1/' ) ) ) ) . ';',
-			'before'
-		);
 	}
 
 	/**

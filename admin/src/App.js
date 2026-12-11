@@ -7,10 +7,9 @@ const TABS = [
 	{ name: 'health', title: __( 'Health', 'normalized-fields' ) },
 ];
 
-function Placeholder( { title } ) {
+function Placeholder() {
 	return (
 		<section className="nf-admin__panel">
-			<h2>{ title }</h2>
 			<p>
 				{ __(
 					'This screen is not available yet.',
@@ -24,15 +23,12 @@ function Placeholder( { title } ) {
 export default function App() {
 	return (
 		<div className="nf-admin">
-			<h1 className="nf-admin__title">
-				{ __( 'Normalized Fields', 'normalized-fields' ) }
-			</h1>
 			<TabPanel
 				className="nf-admin__tabs"
 				tabs={ TABS }
 				orientation="horizontal"
 			>
-				{ ( tab ) => <Placeholder title={ tab.title } /> }
+				{ ( tab ) => <Placeholder /> }
 			</TabPanel>
 		</div>
 	);
