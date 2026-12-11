@@ -106,6 +106,7 @@ class HybridTest extends WP_UnitTestCase {
 		remove_all_filters( 'nf/hybrid/set_max' );
 		remove_all_filters( 'nf/hybrid/chunk' );
 		remove_all_filters( 'nf/hybrid/cold_slots' );
+		remove_all_filters( 'nf/hybrid/cold_wait' );
 		remove_action( 'pre_get_posts', array( $this->hook, 'apply' ), 9999 );
 		remove_filter( 'posts_pre_query', array( $this->hook, 'guardHandBack' ), 20 );
 		remove_filter( 'found_posts', array( $this->hook, 'foundPosts' ), 1 );
@@ -768,13 +769,14 @@ class HybridTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * With every cold slot held by another connection, an anonymous cold intersection fails closed;
-	 * a logged-in user is not limited. GET_LOCK is re-entrant inside one session, so the lock is held on a second connection.
+	 * With every cold slot held by another connection, a visitor's cold intersection waits and then runs all the same;
+	 * a logged-in user does not wait. GET_LOCK is re-entrant inside one session, so the lock is held on a second connection.
 	 */
-	public function test_busy_cold_slot_fails_closed_for_anonymous_only(): void {
+	public function test_busy_cold_slot_only_delays_visitors(): void {
 		global $wpdb;
 		$this->hy_cap( 3 );
 		add_filter( 'nf/hybrid/cold_slots', static fn () => 1 );
+		add_filter( 'nf/hybrid/cold_wait', static fn () => 0.2 );
 		$host = $wpdb->parse_db_host( DB_HOST ); // Handles host:port and LocalWP-style host:/path/to/socket values.
 		$this->assertIsArray( $host, 'DB_HOST could not be parsed.' );
 		list( $hostname, $port, $socket, $is_ipv6 ) = $host;
@@ -792,7 +794,6 @@ class HybridTest extends WP_UnitTestCase {
 		);
 		try {
 			wp_set_current_user( 0 );
-			$this->setExpectedIncorrectUsage( Hybrid::class );
 			$busy = 0;
 			add_action(
 				'nf/hybrid/busy',
@@ -800,25 +801,23 @@ class HybridTest extends WP_UnitTestCase {
 					++$busy;
 				}
 			);
-			$sent = array();
-			add_filter(
-				'nf/hybrid/busy_headers',
-				static function ( array $headers ) use ( &$sent ): array {
-					$sent = $headers;
-					return $headers;
-				}
-			);
-			$q = $this->hy_run( $args );
-			$this->assertSame( array(), $q->posts );
-			$this->assertSame( '1', $sent['Retry-After'] ?? null );
-			$this->assertStringContainsString( 'no-store', (string) ( $sent['Cache-Control'] ?? '' ) );
-			$this->assertSame( 'hybrid-busy', $q->get( 'nf_mode' ) );
+			$from = microtime( true );
+			$q    = $this->hy_run( $args );
+			$this->assertGreaterThan( 0.19, microtime( true ) - $from );
+			$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+			$this->assertCount( 2, $q->posts );
+			$this->assertSame( 7, $q->found_posts );
 			$this->assertSame( 1, $busy );
+			wp_cache_flush();
+			$from = microtime( true );
+			$this->assertCount( 2, $this->hy_run( $args + array( 'paged' => 2 ) )->posts );
+			$this->assertLessThan( 0.15, microtime( true ) - $from, 'A request only waits once.' );
+			$this->assertSame( 2, $busy );
 			wp_set_current_user( self::factory()->user->create() );
 			$q = $this->hy_run( $args );
 			$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
 			$this->assertCount( 2, $q->posts );
-			$this->assertSame( 1, $busy, 'A logged-in query is never marked busy.' );
+			$this->assertSame( 2, $busy, 'A logged-in query needs no slot.' );
 		} finally {
 			$other->query( "SELECT RELEASE_LOCK('" . $name . "')" );
 			$other->close();
@@ -1137,5 +1136,33 @@ class HybridTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( array( $this->ids[4], $this->ids[3] ), wp_list_pluck( $q->posts, 'ID' ) );
 		$this->assertSame( 7, $q->found_posts );
+	}
+
+	/**
+	 * `post__not_in` still leaves posts out, and `post__in` still orders, on the short and the long path.
+	 *
+	 * @testWith [5000]
+	 *           [3]
+	 *
+	 * @param int $cap ID cap.
+	 */
+	public function test_the_querys_own_id_lists_are_kept( int $cap ): void {
+		$this->hy_cap( $cap );
+		$args = array(
+			'meta_query'     => array( array( 'key' => 'hyprice', 'value' => 10, 'compare' => '>', 'type' => 'NUMERIC' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing
+			'posts_per_page' => 4,
+		);
+		$q    = $this->hy_run( $args + array( 'post__not_in' => array( $this->ids[6], $this->ids[2] ) ) );
+		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( array( $this->ids[5], $this->ids[4], $this->ids[3], $this->ids[1] ), wp_list_pluck( $q->posts, 'ID' ) );
+		$this->assertSame( 4, $q->found_posts );
+		$list = array( $this->ids[2], $this->ids[0], $this->ids[5], $this->ids[3] );
+		$q    = $this->hy_run(
+			$args + array(
+				'post__in' => $list,
+				'orderby'  => 'post__in',
+			)
+		);
+		$this->assertSame( array( $this->ids[2], $this->ids[5], $this->ids[3] ), wp_list_pluck( $q->posts, 'ID' ) );
 	}
 }
