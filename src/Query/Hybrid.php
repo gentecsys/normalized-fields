@@ -29,9 +29,14 @@ final class Hybrid {
 	public const ID_CAP = 5000;
 
 	/**
-	 * Default for the most IDs either side (NF or core) may contribute to an intersection.
+	 * Default for the most IDs one list in memory may hold.
 	 */
 	public const SET_MAX = 500000;
+
+	/**
+	 * Default for the most IDs NF may hand core chunk by chunk.
+	 */
+	public const WALK_MAX = 5000000;
 
 	/**
 	 * Rows per read when fetching NF's ID list (filter `nf/hybrid/chunk`, clamped to 50,000).
@@ -258,7 +263,7 @@ final class Hybrid {
 						return;
 					}
 				}
-				$ids = $this->context->idsOrNull( $this->limited( $full, array(), $cap + 1, 0 ) );
+				$ids = $this->context->idsOrNull( $this->limited( $full, array(), $cap + 1, 0 ), true );
 			}
 		} catch ( UnsupportedQueryException $e ) {
 			$ids = null;
@@ -387,9 +392,20 @@ final class Hybrid {
 				$query->set( 'nf_mode', 'exact' );
 				return;
 			}
-			// Too many IDs to name in one statement, or every object but some in meta order: page the list here.
+			$per    = empty( $vars['nopaging'] ) ? (int) ( $vars['posts_per_page'] ?? get_option( 'posts_per_page', 10 ) ) : -1;
+			$offset = isset( $vars['offset'] ) && is_numeric( $vars['offset'] ) && (int) $vars['offset'] > 0 ? (int) $vars['offset'] : ( max( 1, (int) ( $vars['paged'] ?? 1 ) ) - 1 ) * max( 0, $per );
+			if ( null === $orders && ! $set['not'] ) {
+				// Too many IDs to name in one statement.
+				$page                   = $this->walk( $query, array_chunk( $ids, $this->chunk() ), false, $offset, $per );
+				$this->totals         ??= new \WeakMap();
+				$this->totals[ $query ] = $page['total'];
+				$this->finish( $query, $page['ids'], true, true );
+				$query->set( 'nf_mode', 'exact' );
+				return;
+			}
+			// Every object but some, or a meta order: page the list here.
 			$max  = max( 1, (int) apply_filters( 'nf/hybrid/set_max', self::SET_MAX ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-			$core = $this->coreIds( $query, array(), $max + 1, null === $orders );
+			$core = $this->coreIds( $query, $max + 1, null === $orders );
 			if ( count( $core ) > $max ) {
 				$this->failClosed( $query, 'core side over ' . $max . ' ids' );
 				return;
@@ -402,10 +418,8 @@ final class Hybrid {
 			}
 			$this->totals         ??= new \WeakMap();
 			$this->totals[ $query ] = count( $all );
-			$per                    = empty( $vars['nopaging'] ) ? (int) ( $vars['posts_per_page'] ?? get_option( 'posts_per_page', 10 ) ) : -1;
 			if ( $per > 0 ) {
-				$offset = isset( $vars['offset'] ) && is_numeric( $vars['offset'] ) && (int) $vars['offset'] > 0 ? (int) $vars['offset'] : ( max( 1, (int) ( $vars['paged'] ?? 1 ) ) - 1 ) * $per;
-				$all    = array_slice( $all, $offset, $per );
+				$all = array_slice( $all, $offset, $per );
 			}
 			$this->finish( $query, $all, true, true );
 			$query->set( 'nf_mode', 'exact' );
@@ -578,7 +592,7 @@ final class Hybrid {
 			$spec     = null === $statuses ? null : $this->pureSpec( $split, $vars, $statuses, $per, $offset );
 			if ( null !== $spec ) {
 				// Nothing on the core side but type, status and paging: NF pages its own list.
-				$ids = $this->context->idsStrict( $spec );
+				$ids = $this->context->idsStrict( $spec, true );
 				if ( empty( $vars['no_found_rows'] ) ) {
 					$this->totals         ??= new \WeakMap();
 					$this->totals[ $query ] = $this->context->count( $spec, false, count( $ids ) );
@@ -586,10 +600,10 @@ final class Hybrid {
 				$this->finish( $query, $ids, true, true );
 				return;
 			}
-			$core = $this->coreIds( $query, array(), $cap + 1 );
+			$core = $this->coreIds( $query, $cap + 1 );
 			if ( count( $core ) <= $cap ) {
 				// Core side is the smaller one: filter it on the NF side.
-				$ids = array() === $core ? array() : $this->context->idsStrict( $this->limited( $full, array( new Condition( 'ID', 'in', $core ) ), $cap + 1, 0 ) );
+				$ids = array() === $core ? array() : $this->context->idsStrict( $this->limited( $full, array( new Condition( 'ID', 'in', $core ) ), $cap + 1, 0 ), true );
 				$this->finish( $query, $ids, (bool) $split['ordered'] );
 				return;
 			}
@@ -717,40 +731,132 @@ final class Hybrid {
 	}
 
 	/**
-	 * IDs of the core side of the query (its non-NF conditions), unordered, at most `$limit` of them.
+	 * Vars of a query for the core side (its non-NF conditions), as IDs.
 	 *
 	 * @param \WP_Query $query Query.
-	 * @param int[]     $in    Restrict to these IDs (empty = no restriction beyond the query's own).
-	 * @param int       $limit Limit.
+	 * @return array<string,mixed>
+	 */
+	private function coreVars( \WP_Query $query ): array {
+		return array_merge(
+			$query->query_vars,
+			array(
+				'fields'              => 'ids',
+				'no_found_rows'       => true,
+				'ignore_sticky_posts' => true,
+				'nf_mode'             => 'core-side',
+				'paged'               => 1,
+				'offset'              => 0,
+				'nopaging'            => false,
+			)
+		);
+	}
+
+	/**
+	 * Rows per read (filter `nf/hybrid/chunk`).
+	 *
+	 * @return int
+	 */
+	private function chunk(): int {
+		return max( 1, min( 50000, (int) apply_filters( 'nf/hybrid/chunk', self::CHUNK ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	}
+
+	/**
+	 * IDs of the core side of the query, unordered, at most `$limit` of them.
+	 *
+	 * @param \WP_Query $query     Query.
+	 * @param int       $limit     Limit.
 	 * @param bool      $keepOrder Keep the query's own order instead of `none`.
 	 * @return int[]
 	 */
-	private function coreIds( \WP_Query $query, array $in, int $limit, bool $keepOrder = false ): array {
-		$vars                        = $query->query_vars;
-		$vars['fields']              = 'ids';
-		$vars['no_found_rows']       = true;
-		$vars['ignore_sticky_posts'] = true;
-		$vars['nf_mode']             = 'core-side';
-		$vars['paged']               = 1;
-		$vars['offset']              = 0;
-		$vars['nopaging']            = false;
-		$vars['posts_per_page']      = $limit;
-		if ( ! $keepOrder || array() !== $in ) {
-			$vars['orderby'] = array() === $in ? 'none' : 'post__in';
+	private function coreIds( \WP_Query $query, int $limit, bool $keepOrder = false ): array {
+		$vars                   = $this->coreVars( $query );
+		$vars['posts_per_page'] = $limit;
+		if ( ! $keepOrder ) {
+			$vars['orderby'] = 'none';
 		}
-		if ( array() !== $in ) {
-			$own              = array_map( 'intval', (array) ( $vars['post__in'] ?? array() ) );
-			$vars['post__in'] = array() === $own ? $in : array_values( array_intersect( $in, $own ) );
-			if ( array() === $vars['post__in'] ) {
-				return array();
-			}
-		}
-		$chunk = max( 1, min( 50000, (int) apply_filters( 'nf/hybrid/chunk', self::CHUNK ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		if ( array() !== $in || $limit <= $chunk || ! empty( $vars['suppress_filters'] ) ) { // Reading in chunks filters the SQL.
-			$sub = new \WP_Query();
-			return array_map( 'intval', (array) $sub->query( $vars ) );
+		$chunk = $this->chunk();
+		if ( $limit <= $chunk || ! empty( $vars['suppress_filters'] ) ) { // Reading in chunks filters the SQL.
+			return array_map( 'intval', (array) ( new \WP_Query() )->query( $vars ) );
 		}
 		return $keepOrder ? $this->coreIdsPaged( $vars, $limit, $chunk ) : $this->coreIdsSeek( $vars, $limit, $chunk );
+	}
+
+	/**
+	 * Which of these IDs the core side of the query matches, in its own order, and how many.
+	 *
+	 * @param \WP_Query $query   Query.
+	 * @param int[]     $in      IDs.
+	 * @param int       $limit   Most IDs to return; all below 1.
+	 * @param bool      $ordered Whether core's order matters.
+	 * @return array{0:int[],1:int} IDs, and the total without the limit.
+	 */
+	private function coreAmong( \WP_Query $query, array $in, int $limit, bool $ordered ): array {
+		global $wpdb;
+		$vars = $this->coreVars( $query );
+		$own  = array_map( 'intval', (array) ( $vars['post__in'] ?? array() ) );
+		$in   = array() === $own ? $in : array_values( array_intersect( $own, $in ) );
+		if ( array() === $in ) {
+			return array( array(), 0 );
+		}
+		$vars['post__in']       = $in;
+		$vars['posts_per_page'] = $limit > 0 ? $limit : -1;
+		$vars['nopaging']       = $limit < 1;
+		$vars['no_found_rows']  = $limit < 1;
+		if ( ! $ordered ) {
+			$vars['orderby'] = 'none';
+		}
+		// Ties in core's order must fall alike in every read.
+		$tie = static fn ( string $o ): string => '' === trim( $o ) ? $o : $o . ", {$wpdb->posts}.ID ASC";
+		$sub = new \WP_Query();
+		add_filter( 'posts_orderby', $tie, 999999 );
+		try {
+			$ids = array_map( 'intval', (array) $sub->query( $vars ) );
+		} finally {
+			remove_filter( 'posts_orderby', $tie, 999999 );
+		}
+		return array( $ids, $limit < 1 ? count( $ids ) : (int) $sub->found_posts );
+	}
+
+	/**
+	 * A page of the objects that NF and core both match. Core sees NF's IDs a chunk at a time, so the work grows with NF's
+	 * matches and not with the site.
+	 *
+	 * @param \WP_Query $query   Query (NF clauses already stripped).
+	 * @param iterable  $chunks  NF's IDs.
+	 * @param bool      $ordered Whether NF's IDs come in the wanted order; otherwise core orders them.
+	 * @param int       $offset  Rows to skip.
+	 * @param int       $per     Page size; everything below 1.
+	 * @phpstan-param iterable<int[]> $chunks
+	 * @return array{ids:int[],total:int}
+	 */
+	private function walk( \WP_Query $query, iterable $chunks, bool $ordered, int $offset, int $per ): array {
+		$need   = $per > 0 ? $offset + $per : 0;
+		$random = is_string( $query->get( 'orderby' ) ) && str_starts_with( strtolower( $query->get( 'orderby' ) ), 'rand' );
+		$ids    = array();
+		$total  = 0;
+		$reads  = 0;
+		foreach ( $chunks as $chunk ) {
+			++$reads;
+			if ( $ordered ) {
+				list( $rows, $found ) = $this->coreAmong( $query, $chunk, 0, false );
+				if ( $need < 1 || count( $ids ) < $need ) {
+					$keep = array_flip( $rows );
+					array_push( $ids, ...array_values( array_filter( $chunk, static fn ( int $id ): bool => isset( $keep[ $id ] ) ) ) );
+				}
+			} else {
+				// The page can only hold what is among the first rows of its own chunk; a random one, anything.
+				list( $rows, $found ) = $this->coreAmong( $query, $chunk, $random ? 0 : $need, true );
+				array_push( $ids, ...$rows );
+			}
+			$total += $found;
+		}
+		if ( ! $ordered && $reads > 1 ) {
+			$ids = $this->coreAmong( $query, $ids, $need, true )[0];
+		}
+		return array(
+			'ids'   => array_slice( $ids, $per > 0 ? $offset : 0, $per > 0 ? $per : null ),
+			'total' => $total,
+		);
 	}
 
 	/**
@@ -835,8 +941,8 @@ final class Hybrid {
 	}
 
 	/**
-	 * Both sides are large: fetch each side's IDs once, intersect them in PHP and page the result, so the total is exact
-	 * for every user and every order. With NF ordering the result keeps NF's order; otherwise core's.
+	 * Both sides are large: core filters NF's IDs, so the page and the total are exact for every user and every order.
+	 * With NF ordering the result keeps NF's order; otherwise core's.
 	 *
 	 * @param \WP_Query           $query  Query (NF clauses already stripped).
 	 * @param QuerySpec           $full   NF spec, no limit.
@@ -846,11 +952,11 @@ final class Hybrid {
 	 * @return void
 	 */
 	private function intersect( \WP_Query $query, QuerySpec $full, array $split, int $offset, int $per ): void {
-		$max     = max( 1, (int) apply_filters( 'nf/hybrid/set_max', self::SET_MAX ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$max     = max( 1, (int) apply_filters( 'nf/hybrid/set_max', self::WALK_MAX ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$ordered = (bool) $split['ordered'];
-		$key     = $this->cacheKey( $query, $full, $ordered, $max );
-		$all     = null === $key ? false : wp_cache_get( $key, self::CACHE_GROUP );
-		if ( ! is_array( $all ) ) {
+		$key     = $this->cacheKey( $query, $full, array( $ordered, $max, $offset, $per ) );
+		$page    = null === $key ? false : wp_cache_get( $key, self::CACHE_GROUP );
+		if ( ! is_array( $page ) ) {
 			$slot = $this->takeSlot();
 			if ( false === $slot ) {
 				$this->failClosed( $query, 'no cold slot free' );
@@ -858,74 +964,47 @@ final class Hybrid {
 				return;
 			}
 			try {
-				$nf = $this->nfIds( $full, $max );
-				if ( count( $nf ) > $max ) {
-					$this->failClosed( $query, 'NF side over ' . $max . ' ids' );
-					return;
-				}
-				$core = $this->coreIds( $query, array(), $max + 1, ! $ordered );
-				if ( count( $core ) > $max ) {
-					$this->failClosed( $query, 'core side over ' . $max . ' ids (' . count( $core ) . ' read)' );
-					return;
-				}
+				$page = $this->walk( $query, $this->nfChunks( $full, $max ), $ordered, $offset, $per );
 			} finally {
 				$this->releaseSlot( $slot );
 			}
-			if ( $ordered ) {
-				$keep = array_flip( $core );
-				$all  = array_values( array_filter( $nf, static fn ( int $id ): bool => isset( $keep[ $id ] ) ) );
-			} else {
-				$keep = array_flip( $nf );
-				$all  = array_values( array_filter( $core, static fn ( int $id ): bool => isset( $keep[ $id ] ) ) );
-			}
 			if ( null !== $key ) {
-				wp_cache_set( $key, $all, self::CACHE_GROUP, 300 );
+				wp_cache_set( $key, $page, self::CACHE_GROUP, 300 );
 			}
 		}
 		if ( empty( $query->query_vars['no_found_rows'] ) ) {
 			$this->totals         ??= new \WeakMap();
-			$this->totals[ $query ] = count( $all );
+			$this->totals[ $query ] = $page['total'];
 		}
-		$this->finish( $query, array_slice( $all, $offset, $per ), true, true );
+		$this->finish( $query, $page['ids'], true, true );
 	}
 
 	/**
-	 * NF's matching IDs in query order, read in chunks so no single result set holds the whole list. Stops one past `$max`.
+	 * NF's matching IDs in query order, in chunks, so no single result set holds the whole list.
 	 *
 	 * @param QuerySpec $full NF spec, no limit.
 	 * @param int       $max  Ceiling.
-	 * @return int[]
-	 * @throws \RuntimeException When the list changes during the read.
+	 * @return \Generator<int,int[]>
+	 * @throws \RuntimeException When there are more than `$max`, or the list changes during the read.
 	 */
-	private function nfIds( QuerySpec $full, int $max ): array {
-		$chunk = max( 1, min( $max + 1, 50000, (int) apply_filters( 'nf/hybrid/chunk', self::CHUNK ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		$out   = array();
+	private function nfChunks( QuerySpec $full, int $max ): \Generator {
+		$chunk = $this->chunk();
 		$have  = 0;
 		$after = null;
-		while ( $have <= $max ) {
-			$rows = $this->context->idsStrict( $this->limited( $full, array(), min( $chunk, $max + 1 - $have ), 0, $after ) );
-			array_push( $out, ...$rows );
-			$have += count( $rows );
-			if ( count( $rows ) < $chunk || $have > $max ) {
-				break;
+		do {
+			$rows = $this->context->idsStrict( $this->limited( $full, array(), $chunk, null === $after ? $have : 0, $after ), true );
+			if ( array() === $rows ) {
+				return;
 			}
-			// Seek on the last row's sort key and ID: no OFFSET rescan.
+			$read  = count( $rows );
+			$have += $read;
+			if ( $have > $max ) {
+				throw new \RuntimeException( 'NF side over ' . $max . ' ids' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			}
+			yield $rows;
+			// Seek on the last row's sort key and ID: no OFFSET rescan. Null when the row vanished mid-read: then the offset, rather than a short list.
 			$after = $this->context->cursor( $full, (int) end( $rows ) );
-			if ( null === $after ) {
-				// The last row vanished mid-read: fall back to an offset rather than return a short list.
-				$rows = $this->context->idsStrict( $this->limited( $full, array(), min( $chunk, $max + 1 - $have ), $have ) );
-				array_push( $out, ...$rows );
-				$have += count( $rows );
-				if ( count( $rows ) < $chunk || $have > $max ) {
-					break;
-				}
-				$after = $this->context->cursor( $full, (int) end( $rows ) );
-				if ( null === $after ) {
-					throw new \RuntimeException( 'NF ID list changed during the read.' );
-				}
-			}
-		}
-		return $out;
+		} while ( $read === $chunk );
 	}
 
 	/**
@@ -994,13 +1073,12 @@ final class Hybrid {
 	 * Cache key of an intersection: the query, the NF side's version and the bounds. Null when the version is unknown,
 	 * or another plugin filters the SQL: what its filters do (a language, say) is not in the key.
 	 *
-	 * @param \WP_Query $query   Query.
-	 * @param QuerySpec $full    NF spec.
-	 * @param bool      $ordered Whether NF orders the result.
-	 * @param int       $max     Per-side ceiling.
+	 * @param \WP_Query           $query Query.
+	 * @param QuerySpec           $full  NF spec.
+	 * @param array<int,int|bool> $page  What else the result depends on.
 	 * @return string|null
 	 */
-	private function cacheKey( \WP_Query $query, QuerySpec $full, bool $ordered, int $max ): ?string {
+	private function cacheKey( \WP_Query $query, QuerySpec $full, array $page ): ?string {
 		$version = $this->context->version( $full );
 		if ( null === $version || ( empty( $query->query_vars['suppress_filters'] ) && PreQuery::sqlIsFiltered() ) ) {
 			return null;
@@ -1012,7 +1090,7 @@ final class Hybrid {
 		if ( ! empty( $vars['meta_query'] ) ) {
 			return null; // Meta writes on core-side keys do not bump any cache version.
 		}
-		$json = wp_json_encode( array( $vars, $full, $ordered, $max, $version, wp_cache_get_last_changed( 'posts' ), wp_cache_get_last_changed( 'terms' ), is_user_logged_in() ? get_current_user_id() : 0 ) );
+		$json = wp_json_encode( array( $vars, $full, $page, $version, wp_cache_get_last_changed( 'posts' ), wp_cache_get_last_changed( 'terms' ), is_user_logged_in() ? get_current_user_id() : 0 ) );
 		return false === $json ? null : 'x:' . md5( $json );
 	}
 

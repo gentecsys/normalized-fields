@@ -184,26 +184,28 @@ final class QueryContext {
 	 * Matching object ids in query order; a statement timeout always throws, so callers that cache the result never store a short list.
 	 *
 	 * @param QuerySpec $spec Query.
+	 * @param bool      $wait True for a WP_Query: a visitor's list is never cut short, only work in a caller-held slot (REST).
 	 * @return int[]
 	 * @throws QueryTimeoutException When the statement timeout fired.
 	 */
-	public function idsStrict( QuerySpec $spec ): array {
-		return $this->idsOrNull( $spec ) ?? array();
+	public function idsStrict( QuerySpec $spec, bool $wait = false ): array {
+		return $this->idsOrNull( $spec, $wait ) ?? array();
 	}
 
 	/**
 	 * Like idsStrict(), but null when the type has no pivot set: one compile for callers that must tell the two apart.
 	 *
 	 * @param QuerySpec $spec Query.
+	 * @param bool      $wait See idsStrict().
 	 * @return int[]|null
 	 * @throws QueryTimeoutException When the statement timeout fired.
 	 */
-	public function idsOrNull( QuerySpec $spec ): ?array {
+	public function idsOrNull( QuerySpec $spec, bool $wait = false ): ?array {
 		$c = $this->compile( $spec );
 		if ( null === $c ) {
 			return null;
 		}
-		return array_map( static fn( array $r ): int => (int) $r['object_id'], $this->cold( $c->sql, $c->params ) );
+		return array_map( static fn( array $r ): int => (int) $r['object_id'], $wait && ! ColdWork::held() ? $this->db->select( $c->sql, $c->params ) : $this->cold( $c->sql, $c->params ) );
 	}
 
 	/**
@@ -785,7 +787,7 @@ final class QueryContext {
 	}
 
 	/**
-	 * Read from NF's tables, under the statement timeout when one applies to this request.
+	 * Read from NF's tables for a WP_Query: under the statement timeout only in a caller-held slot (REST), see idsStrict().
 	 *
 	 * @param string                  $sql    SELECT.
 	 * @param array<int|string,mixed> $params Params.
@@ -793,7 +795,7 @@ final class QueryContext {
 	 * @throws QueryTimeoutException When the database cancelled the statement.
 	 */
 	public function read( string $sql, array $params ): array {
-		return $this->cold( $sql, $params );
+		return ColdWork::held() ? $this->cold( $sql, $params ) : $this->db->select( $sql, $params );
 	}
 
 	/**
