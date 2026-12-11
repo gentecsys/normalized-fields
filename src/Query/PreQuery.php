@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
 final class PreQuery {
 
 	/**
-	 * Default cap for `nf_count => capped`: found_posts is the cap plus one.
+	 * Default cap for `nf_count => capped` (found_posts is the cap plus one), and for a count that stops early.
 	 */
 	public const CAP = 1000;
 
@@ -109,15 +109,13 @@ final class PreQuery {
 			}
 			$ids = $this->context->ids( $spec );
 			$no  = ! empty( $args['no_found_rows'] );
-			if ( ! $no && $spec->limit > 0 ) {
-				$total = $this->total( $spec, $args, $query, count( $ids ) );
-				if ( count( $ids ) > 0 ) {
-					$this->totals         ??= new \WeakMap();
-					$this->totals[ $query ] = $total;
-					// Core does not count after a posts_pre_query answer, so set the total here, through the usual filter.
-					$query->found_posts   = (int) apply_filters( 'found_posts', $total, $query );
-					$query->max_num_pages = (int) ceil( $query->found_posts / $spec->limit );
-				}
+			if ( ! $no && $spec->limit > 0 && array() !== $ids ) {
+				$total                  = $this->total( $spec, $args, $query, count( $ids ) );
+				$this->totals         ??= new \WeakMap();
+				$this->totals[ $query ] = $total;
+				// Core does not count after a posts_pre_query answer, so set the total here, through the usual filter.
+				$query->found_posts   = (int) apply_filters( 'found_posts', $total, $query );
+				$query->max_num_pages = (int) ceil( $query->found_posts / $spec->limit );
 			}
 		} catch ( \Throwable $e ) {
 			return null; // Unsupported or a backend error: core answers.
@@ -167,22 +165,31 @@ final class PreQuery {
 	 * @param QuerySpec           $spec  Spec.
 	 * @param array<string,mixed> $args  Arguments.
 	 * @param \WP_Query           $query Query.
-	 * @param int                 $page  Rows on this page.
+	 * @param int                 $page  Rows on this page, at least one.
 	 * @return int
 	 */
 	private function total( QuerySpec $spec, array $args, \WP_Query $query, int $page ): int {
-		if ( $page > 0 && $page < $spec->limit && 0 === $spec->offset ) {
+		if ( $page < $spec->limit && 0 === $spec->offset ) {
 			return $page; // First page not full: that is the whole set.
 		}
-		$total = $this->context->count( $spec );
+		$total = $page < $spec->limit ? $spec->offset + $page : $this->context->count( $spec, false, $page ); // A page that is not full is the last.
 		if ( 'capped' === ( $args['nf_count'] ?? '' ) ) {
-			$cap = max( 1, (int) apply_filters( 'nf/count/cap', self::CAP ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$cap = self::cap();
 			if ( $total > $cap && $spec->offset < $cap ) {
 				$query->set( 'nf_count_capped', true );
 				return $cap + 1;
 			}
 		}
 		return $total;
+	}
+
+	/**
+	 * Where a capped count stops (filter `nf/count/cap`).
+	 *
+	 * @return int
+	 */
+	public static function cap(): int {
+		return max( 1, (int) apply_filters( 'nf/count/cap', self::CAP ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**

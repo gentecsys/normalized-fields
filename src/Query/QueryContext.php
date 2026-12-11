@@ -142,7 +142,7 @@ final class QueryContext {
 		}
 		$d     = $this->db->dialect();
 		$pivot = $this->db->table( 'nf_pivot' );
-		$rows  = $this->db->prepare( (string) preg_replace( '/^SELECT COUNT\(\*\) AS c /', 'SELECT object_id ', $c->count_sql ), $c->count_params );
+		$rows  = $this->db->prepare( self::countedRows( $c->count_sql ), $c->count_params );
 		$sort  = array();
 		foreach ( $c->sort as list( $column, $dir ) ) {
 			$sort[] = 'nf_sort.' . $d->quoteIdentifier( $column ) . ' ' . $dir;
@@ -272,14 +272,52 @@ final class QueryContext {
 	}
 
 	/**
-	 * Live count of matching objects, ignoring limit and offset.
+	 * Count of matching objects, ignoring limit and offset; an estimate when an anonymous front-end request may not count.
 	 *
-	 * @param QuerySpec $spec Query.
-	 * @param bool      $warm True from the recompute job: also store the total in the table tier.
+	 * @param QuerySpec $spec  Query.
+	 * @param bool      $warm  True from the recompute job: also store the total in the table tier.
+	 * @param int       $shown Rows the query's own page returned, when known: the estimate is never below what is on screen.
 	 * @return int
 	 */
-	public function count( QuerySpec $spec, bool $warm = false ): int {
-		return $this->countOrNull( $spec, $warm ) ?? 0;
+	public function count( QuerySpec $spec, bool $warm = false, int $shown = 0 ): int {
+		return $this->countOrNull( $spec, $warm ) ?? $this->estimate( $spec, $shown );
+	}
+
+	/**
+	 * Total without the full count: the last known one, else a count that stops early, else what the page itself proves.
+	 * Never 0 under a page that has rows, which would hide the pagination.
+	 *
+	 * @param QuerySpec $spec  Query.
+	 * @param int       $shown Rows on the query's page.
+	 * @return int
+	 */
+	private function estimate( QuerySpec $spec, int $shown ): int {
+		list( $hit, $live ) = $this->lookup( $spec );
+		if ( null !== $hit || null === $live ) {
+			return $hit ?? 0;
+		}
+		$least = $shown > 0 ? $spec->offset + $shown : 0;
+		$last  = CountCache::get( $live['last'] ) ?? ( new CountTable( $this->db ) )->last( $live['last'], $live['pivot'] );
+		if ( null !== $last ) {
+			return max( $least, $last );
+		}
+		$most = max( PreQuery::cap(), $spec->offset + $spec->limit + 1 );
+		try {
+			$rows = $this->cold( 'SELECT COUNT(*) AS c FROM (' . self::countedRows( $live['sql'] ) . ' LIMIT ' . $most . ') AS nf_counted', $live['params'] );
+			return max( $least, (int) ( $rows[0]['c'] ?? 0 ) );
+		} catch ( QueryTimeoutException $e ) {
+			return $shown > 0 && $shown >= $spec->limit ? $least + 1 : $least; // A full page: assume there is a next one.
+		}
+	}
+
+	/**
+	 * The rows a count statement counts.
+	 *
+	 * @param string $sql Count statement.
+	 * @return string
+	 */
+	private static function countedRows( string $sql ): string {
+		return (string) preg_replace( '/^SELECT COUNT\(\*\) AS c /', 'SELECT object_id ', $sql );
 	}
 
 	/**
@@ -350,7 +388,8 @@ final class QueryContext {
 		}
 		$total = (int) ( $rows[0]['c'] ?? 0 );
 		CountCache::set( $live['key'], $total );
-		( new CountTable( $this->db ) )->put( $live['key'], $live['pivot'], $live['version'], $total, $warm );
+		CountCache::remember( $live['last'], $total );
+		( new CountTable( $this->db ) )->put( $live['last'], $live['pivot'], $live['version'], $total, $warm );
 		return $total;
 	}
 
@@ -358,7 +397,7 @@ final class QueryContext {
 	 * Answer a count from the rollup, object cache or table tier when possible.
 	 *
 	 * @param QuerySpec $spec Query.
-	 * @return array{0:int|null,1:array{sql:string,params:array<int,mixed>,key:string,pivot:int,version:int}|null} Total (or null) and the live statement when one is needed.
+	 * @return array{0:int|null,1:array{sql:string,params:array<int,mixed>,key:string,last:string,pivot:int,version:int}|null} Total (or null) and the live statement when one is needed.
 	 */
 	private function lookup( QuerySpec $spec ): array {
 		$c = $this->compile( $spec );
@@ -379,7 +418,8 @@ final class QueryContext {
 		if ( null !== $cached ) {
 			return array( $cached, null );
 		}
-		$stored = ( new CountTable( $this->db ) )->get( $key, $pivotId, $version );
+		$last   = CountCache::lastKey( $pivotId, $c->count_sql, $c->count_params );
+		$stored = ( new CountTable( $this->db ) )->get( $last, $pivotId, $version );
 		if ( null !== $stored ) {
 			CountCache::set( $key, $stored );
 			return array( $stored, null );
@@ -390,6 +430,7 @@ final class QueryContext {
 				'sql'     => $c->count_sql,
 				'params'  => $c->count_params,
 				'key'     => $key,
+				'last'    => $last,
 				'pivot'   => $pivotId,
 				'version' => $version,
 			),

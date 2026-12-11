@@ -47,13 +47,15 @@ class CountTableTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A logged-in write is read back at the same version only.
+	 * A logged-in write is read back at the same version only; as the last known total, at any.
 	 */
 	public function test_hit_requires_same_version(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->table->put( '9:3:abc', 9, 3, 42 );
 		$this->assertSame( 42, $this->table->get( '9:3:abc', 9, 3 ) );
 		$this->assertNull( $this->table->get( '9:3:abc', 9, 4 ), 'A newer write_version is a miss.' );
+		$this->assertSame( 42, $this->table->last( '9:3:abc', 9 ) );
+		$this->assertNull( $this->table->last( '9:3:abd', 9 ) );
 	}
 
 	/**
@@ -89,7 +91,7 @@ class CountTableTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The cleanup job removes expired rows and rows older than the set's write_version.
+	 * The cleanup job removes expired rows, and keeps the last known totals.
 	 */
 	public function test_cleanup_job_deletes_stale_rows(): void {
 		$db = nf_db();
@@ -105,7 +107,7 @@ class CountTableTest extends WP_UnitTestCase {
 		$job   = new CountCacheCleanupJob( $db );
 		$state = $job->step( $job->init( array() ) );
 		$this->assertTrue( $state['done'] );
-		$this->assertSame( 1, $this->rows() );
+		$this->assertSame( 2, $this->rows() );
 		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( 901 ) );
 	}
 }

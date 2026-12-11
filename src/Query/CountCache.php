@@ -26,6 +26,11 @@ final class CountCache {
 	private const TTL = 300;
 
 	/**
+	 * Seconds the last known total lives.
+	 */
+	private const LAST_TTL = 86400;
+
+	/**
 	 * Cache key for a statement.
 	 *
 	 * @param int               $pivotId Pivot set id.
@@ -39,9 +44,32 @@ final class CountCache {
 	}
 
 	/**
+	 * Key of a statement's last known total, whatever the version.
+	 *
+	 * @param int               $pivotId Pivot set id.
+	 * @param string            $sql     Count statement.
+	 * @param array<int,scalar> $params  Bound parameters.
+	 * @return string
+	 */
+	public static function lastKey( int $pivotId, string $sql, array $params ): string {
+		return $pivotId . ':last:' . sha1( $sql . "\0" . wp_json_encode( $params ) );
+	}
+
+	/**
+	 * Store the last known total.
+	 *
+	 * @param string $key   Key from {@see self::lastKey()}.
+	 * @param int    $count Total.
+	 * @return void
+	 */
+	public static function remember( string $key, int $count ): void {
+		wp_cache_set( $key, $count, self::GROUP, self::LAST_TTL );
+	}
+
+	/**
 	 * Cached total, or null on a miss.
 	 *
-	 * @param string $key Key from {@see self::key()}.
+	 * @param string $key Key from {@see self::key()} or {@see self::lastKey()}.
 	 * @return int|null
 	 */
 	public static function get( string $key ): ?int {

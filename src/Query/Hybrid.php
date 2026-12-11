@@ -581,7 +581,7 @@ final class Hybrid {
 				$ids = $this->context->idsStrict( $spec );
 				if ( empty( $vars['no_found_rows'] ) ) {
 					$this->totals         ??= new \WeakMap();
-					$this->totals[ $query ] = $this->context->count( $spec );
+					$this->totals[ $query ] = $this->context->count( $spec, false, count( $ids ) );
 				}
 				$this->finish( $query, $ids, true, true );
 				return;
