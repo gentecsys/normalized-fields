@@ -277,6 +277,19 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Full-array reads return serialized-looking text as core does: serialized again, so unserializing gives the string.
+	 */
+	public function test_full_array_serialized_looking_text_matches_core(): void {
+		$raw = 'O:8:"stdClass":1:{s:1:"a";i:1;}';
+		update_post_meta( $this->post, 't24_note', wp_slash( $raw ) );
+		$all = get_post_meta( $this->post );
+		$this->assertSame( array( maybe_serialize( $raw ) ), $all['t24_note'] );
+		$this->assertSame( $raw, maybe_unserialize( $all['t24_note'][0] ) );
+		$this->assertSame( $raw, get_post_meta( $this->post, 't24_note', true ) );
+		$this->assertSame( array( $raw ), get_post_meta( $this->post, 't24_note', false ) );
+	}
+
+	/**
 	 * Unmanaged keys fall through to core.
 	 */
 	public function test_unmanaged_key_passes_through(): void {

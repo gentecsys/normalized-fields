@@ -718,7 +718,7 @@ final class MetaInterceptor {
 				'multi' => $sub['multi'],
 				'path'  => array(),
 			);
-			$core[ $raw ]       = array( $this->groupValue( $leaf, $part, false ) );
+			$core[ $raw ]       = array( maybe_serialize( $this->groupValue( $leaf, $part, false ) ) );
 			$core[ '_' . $raw ] = array( $sub['key'] );
 		}
 	}
@@ -748,7 +748,7 @@ final class MetaInterceptor {
 				}
 				$raw                = $name . '_' . $i . '_' . $def['name'];
 				$value              = $this->toMeta( $part, $def );
-				$core[ $raw ]       = array( null === $value ? '' : $value );
+				$core[ $raw ]       = array( maybe_serialize( null === $value ? '' : $value ) );
 				$core[ '_' . $raw ] = array( $def['key'] );
 			}
 		}
@@ -919,8 +919,8 @@ final class MetaInterceptor {
 				}
 				$value = $this->store->isSavedEmptyList( $type, $id, (string) $row['field_key'] ) ? array() : '';
 			}
-			// The full-array read gives raw rows, as core does: multi-valued fields are serialized strings.
-			$over[ (string) $row['field_name'] ]       = array( is_array( $value ) ? maybe_serialize( $value ) : $value );
+			// The full-array read gives raw rows, as core does: arrays and serialized-looking text are serialized strings.
+			$over[ (string) $row['field_name'] ]       = array( maybe_serialize( $value ) );
 			$over[ '_' . (string) $row['field_name'] ] = array( (string) $row['field_key'] );
 		}
 		if ( count( $this->overlays ) >= 5000 ) {
