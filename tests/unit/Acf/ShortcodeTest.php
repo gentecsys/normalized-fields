@@ -167,7 +167,7 @@ class ShortcodeTest extends WP_UnitTestCase {
 			ObjectType::Post,
 			$id,
 			array(
-				'field_t72_text'   => 'Hello <b>there</b><script>x</script>',
+				'field_t72_text'   => 'Hello <b>there</b>',
 				'field_t72_pass'   => 'secret',
 				'field_t72_hidden' => 'hidden value',
 			)
@@ -181,6 +181,8 @@ class ShortcodeTest extends WP_UnitTestCase {
 	public function test_published_use_unchanged(): void {
 		$id = $this->post();
 		$sc = $this->shortcode();
+		$this->put( ObjectType::Post, $id, array( 'field_t72_other' => 'a<script>alert(1)</script>b' ) );
+		$this->assertStringNotContainsString( '<script', $sc->render( array( 'field' => 't72_other', 'post_id' => $id ) ) );
 		$this->assertSame(
 			'Hello <b>there</b>',
 			$sc->render(
