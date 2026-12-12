@@ -182,7 +182,15 @@ class ShortcodeTest extends WP_UnitTestCase {
 		$id = $this->post();
 		$sc = $this->shortcode();
 		$this->put( ObjectType::Post, $id, array( 'field_t72_other' => 'a<script>alert(1)</script>b' ) );
-		$this->assertStringNotContainsString( '<script', $sc->render( array( 'field' => 't72_other', 'post_id' => $id ) ) );
+		$this->assertStringNotContainsString(
+			'<script',
+			$sc->render(
+				array(
+					'field'   => 't72_other',
+					'post_id' => $id,
+				)
+			)
+		);
 		$this->assertSame(
 			'Hello <b>there</b>',
 			$sc->render(
