@@ -34,6 +34,7 @@ final class Server {
 	 */
 	public function register(): void {
 		add_action( 'rest_api_init', array( $this, 'registerRoutes' ) );
+		( new UrlOnlyReads() )->register();
 		( new AnonymousPolicy( $this->query ) )->register();
 		( new CoreExtension( $this->objects, $this->query ) )->register();
 	}
