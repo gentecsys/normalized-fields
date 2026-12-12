@@ -42,6 +42,26 @@ class AdminPageTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The menu shows the short name; the page title keeps the full one.
+	 *
+	 * @return void
+	 */
+	public function test_menu_uses_short_label(): void {
+		global $menu;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		( new AdminPage() )->addMenu();
+		$found = null;
+		foreach ( $menu as $entry ) {
+			if ( AdminPage::SLUG === $entry[2] ) {
+				$found = $entry;
+			}
+		}
+		$this->assertNotNull( $found );
+		$this->assertSame( 'N Fields', $found[0] );
+		$this->assertSame( 'Normalized Fields', $found[3] );
+	}
+
+	/**
 	 * The menu icon is the SVG file, encoded the way WordPress recolours it.
 	 *
 	 * @return void
