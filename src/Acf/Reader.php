@@ -980,7 +980,7 @@ final class Reader {
 	 * @param mixed $id Selector.
 	 * @return bool
 	 */
-	private static function isFieldKey( mixed $id ): bool {
+	public static function isFieldKey( mixed $id ): bool {
 		if ( is_string( $id ) && str_starts_with( $id, 'field_' ) ) {
 			return true;
 		}

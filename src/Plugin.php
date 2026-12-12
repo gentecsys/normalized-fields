@@ -433,7 +433,7 @@ final class Plugin {
 		$services = array( new Install\Upgrader(), new Core\ModeNotice(), new Admin\AdminPage(), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Pivot\PivotSync( new Pivot\Pivot( self::db(), self::fields(), self::store() ) ), new Pivot\LocalSync( self::localRegistry() ), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), new Loading\MenuItems( self::store() ), self::loader(), self::with() );
 		if ( self::standalone() ) {
 			$services[] = self::fieldTypes();
-			$services[] = new Acf\Shortcode( self::reader(), self::settings() );
+			$services[] = new Acf\Shortcode( self::reader(), self::settings(), self::fieldTypes() );
 			$services[] = self::localRegistry();
 			$services[] = new Acf\Formatters();
 			$services[] = new Acf\ComplexFormatters();
