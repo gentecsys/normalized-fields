@@ -420,6 +420,7 @@ final class Plugin {
 			$services[] = self::reader();
 			$services[] = new Timber\Registrar();
 			$exposure   = new Rest\Exposure();
+			$services[] = new Rest\AdminCollectionsController( self::localRegistry() );
 			$services[] = new Rest\Server(
 				new Rest\CollectionsController( self::localRegistry(), $exposure ),
 				new Rest\ObjectFieldsController( self::localRegistry(), $exposure, new Rest\Headers() ),

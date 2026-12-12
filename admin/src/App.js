@@ -1,5 +1,6 @@
 import { TabPanel } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
+import CollectionsList from './CollectionsList';
 
 const TABS = [
 	{ name: 'collections', title: __( 'Collections', 'normalized-fields' ) },
@@ -28,7 +29,13 @@ export default function App() {
 				tabs={ TABS }
 				orientation="horizontal"
 			>
-				{ () => <Placeholder /> }
+				{ ( tab ) =>
+					tab.name === 'collections' ? (
+						<CollectionsList />
+					) : (
+						<Placeholder />
+					)
+				}
 			</TabPanel>
 		</div>
 	);
