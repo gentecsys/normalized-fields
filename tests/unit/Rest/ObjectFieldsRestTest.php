@@ -220,6 +220,33 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Users without `unfiltered_html` get post-content filtering on saved values; users with it keep their markup.
+	 */
+	public function test_patch_filters_html_without_unfiltered_html(): void {
+		$this->boot();
+		$id   = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
+		$html = '<b>x</b><script>alert(1)</script>';
+
+		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
+		get_userdata( $editor )->add_cap( 'unfiltered_html', false );
+		wp_set_current_user( $editor );
+		$this->assertFalse( current_user_can( 'unfiltered_html' ) );
+		$res = $this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'a' => $html, 'req' => 'r' ) ) );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertStringStartsWith( '<b>x</b>', $this->values[ $id . '|field_a' ] );
+		$this->assertStringNotContainsString( '<script', $this->values[ $id . '|field_a' ] );
+
+		$this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'rows' => array( array( 's1' => $html ) ), 'req' => 'r' ) ) );
+		$row = $this->values[ $id . '|field_rows' ][0];
+		$this->assertStringNotContainsString( '<script', (string) ( $row['s1'] ?? $row['field_s1'] ?? '<script' ) );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertTrue( current_user_can( 'unfiltered_html' ) );
+		$this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'a' => $html, 'req' => 'r' ) ) );
+		$this->assertSame( $html, $this->values[ $id . '|field_a' ] );
+	}
+
+	/**
 	 * All-or-nothing validation with 422 and per-field messages; hidden fields are 400.
 	 */
 	public function test_patch_validation_is_all_or_nothing(): void {

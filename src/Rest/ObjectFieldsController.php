@@ -207,11 +207,25 @@ final class ObjectFieldsController {
 		$values = array();
 		foreach ( $in as $name => $value ) {
 			$field = $exposed[ (string) $name ];
+			$value = $this->filterHtml( $value );
 			// The writer returns false for an unchanged value, so its result is not an error.
 			( $this->write )( (string) $field['key'], $value, $target['acf_id'] );
 			$values[ (string) $name ] = $this->project( $field, ( $this->read )( (string) $field['key'], $target['acf_id'] ), array() );
 		}
 		return $values;
+	}
+
+	/**
+	 * Strip markup a user without `unfiltered_html` may not save, as core does for post content.
+	 *
+	 * @param mixed $value Submitted value (string, number or nested array).
+	 * @return mixed
+	 */
+	private function filterHtml( mixed $value ): mixed {
+		if ( current_user_can( 'unfiltered_html' ) ) {
+			return $value;
+		}
+		return map_deep( $value, static fn( $leaf ) => is_string( $leaf ) ? wp_kses_post( $leaf ) : $leaf );
 	}
 
 	/**
