@@ -74,6 +74,9 @@ export default function CollectionsList() {
 							{ __( 'Location', 'normalized-fields' ) }
 						</th>
 						<th scope="col">
+							{ __( 'Source', 'normalized-fields' ) }
+						</th>
+						<th scope="col">
 							{ __( 'Status', 'normalized-fields' ) }
 						</th>
 					</tr>
@@ -102,6 +105,7 @@ export default function CollectionsList() {
 									? c.location.join( '; ' )
 									: __( 'None', 'normalized-fields' ) }
 							</td>
+							<td>{ c.source }</td>
 							<td>
 								{ c.active
 									? __( 'Active', 'normalized-fields' )

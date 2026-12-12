@@ -75,6 +75,7 @@ final class AdminCollectionsController {
 			$out[] = array(
 				'key'         => $key,
 				'title'       => sanitize_text_field( (string) ( $group['title'] ?? '' ) ),
+				'source'      => sanitize_key( (string) ( $group['nf_source'] ?? 'code' ) ),
 				'active'      => ! isset( $group['active'] ) || (bool) $group['active'],
 				'field_count' => count( $this->registry->fields( $key ) ),
 				'location'    => $this->locationSummary( $group['location'] ?? array() ),
@@ -100,7 +101,8 @@ final class AdminCollectionsController {
 			$parts = array();
 			foreach ( is_array( $and ) ? $and : array() as $rule ) {
 				if ( is_array( $rule ) && isset( $rule['param'] ) ) {
-					$parts[] = sanitize_text_field( $rule['param'] . ' ' . ( $rule['operator'] ?? '==' ) . ' ' . ( is_scalar( $rule['value'] ?? '' ) ? (string) ( $rule['value'] ?? '' ) : '' ) );
+					$bits    = array( $rule['param'], $rule['operator'] ?? '==', $rule['value'] ?? '' );
+					$parts[] = implode( ' ', array_map( static fn( $b ): string => is_scalar( $b ) ? sanitize_text_field( (string) $b ) : '', $bits ) );
 				}
 			}
 			if ( array() !== $parts ) {

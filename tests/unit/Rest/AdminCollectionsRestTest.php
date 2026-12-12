@@ -47,10 +47,28 @@ class AdminCollectionsRestTest extends WP_UnitTestCase {
 				'fields' => array(),
 			)
 		);
+		$this->dropPluginRoutes();
+		( new AdminCollectionsController( $r ) )->register();
 		$GLOBALS['wp_rest_server'] = null;
-		$server                    = rest_get_server();
-		( new AdminCollectionsController( $r ) )->registerRoutes();
-		return $server;
+		return rest_get_server();
+	}
+
+	/**
+	 * Remove the plugin's own admin route (empty registry) so only this test's route exists.
+	 */
+	private function dropPluginRoutes(): void {
+		global $wp_filter;
+		if ( ! isset( $wp_filter['rest_api_init'] ) ) {
+			return;
+		}
+		foreach ( $wp_filter['rest_api_init']->callbacks as $priority => $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				$fn = $callback['function'];
+				if ( is_array( $fn ) && $fn[0] instanceof AdminCollectionsController ) {
+					remove_action( 'rest_api_init', $fn, $priority );
+				}
+			}
+		}
 	}
 
 	/**
@@ -79,6 +97,7 @@ class AdminCollectionsRestTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $by['group_one']['field_count'] );
 		$this->assertSame( array( 'post_type == page' ), $by['group_one']['location'] );
 		$this->assertFalse( $by['group_off']['active'] );
+		$this->assertSame( 'code', $by['group_one']['source'] );
 		$this->assertStringContainsString( 'no-store', $res->get_headers()['Cache-Control'] );
 	}
 }
