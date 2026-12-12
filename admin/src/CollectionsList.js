@@ -1,32 +1,352 @@
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useMemo, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
-import { Notice, Spinner } from '@wordpress/components';
+import { Button, Notice } from '@wordpress/components';
+import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
-function sourceLabel( source ) {
-	switch ( source ) {
-		case 'database':
-			return __( 'Database', 'normalized-fields' );
-		case 'json':
-			return __( 'JSON file', 'normalized-fields' );
-		case 'php':
-			return __( 'PHP code', 'normalized-fields' );
-		case 'code':
-			return __( 'Registered', 'normalized-fields' );
-		default:
-			return source;
-	}
+const SOURCES = [
+	{ value: 'database', label: __( 'Database', 'normalized-fields' ) },
+	{ value: 'json', label: __( 'JSON file', 'normalized-fields' ) },
+	{ value: 'php', label: __( 'PHP code', 'normalized-fields' ) },
+	{ value: 'code', label: __( 'Registered', 'normalized-fields' ) },
+];
+
+const OWNERS = [
+	{ value: 'nf', label: __( 'Normalized Fields', 'normalized-fields' ) },
+	{ value: 'acf', label: __( 'ACF', 'normalized-fields' ) },
+];
+
+const STATUSES = [
+	{ value: 'active', label: __( 'Active', 'normalized-fields' ) },
+	{ value: 'inactive', label: __( 'Inactive', 'normalized-fields' ) },
+];
+
+const RULE_PARAMS = {
+	post_type: __( 'Post type', 'normalized-fields' ),
+	post: __( 'Post', 'normalized-fields' ),
+	post_template: __( 'Template', 'normalized-fields' ),
+	page_template: __( 'Template', 'normalized-fields' ),
+	post_status: __( 'Post status', 'normalized-fields' ),
+	post_format: __( 'Post format', 'normalized-fields' ),
+	post_category: __( 'Category', 'normalized-fields' ),
+	post_taxonomy: __( 'Term', 'normalized-fields' ),
+	page: __( 'Page', 'normalized-fields' ),
+	page_type: __( 'Page type', 'normalized-fields' ),
+	page_parent: __( 'Parent page', 'normalized-fields' ),
+	current_user: __( 'Current user', 'normalized-fields' ),
+	current_user_role: __( 'Current user role', 'normalized-fields' ),
+	user_form: __( 'User form', 'normalized-fields' ),
+	user_role: __( 'User role', 'normalized-fields' ),
+	taxonomy: __( 'Taxonomy', 'normalized-fields' ),
+	attachment: __( 'Attachment', 'normalized-fields' ),
+	comment: __( 'Comment', 'normalized-fields' ),
+	widget: __( 'Widget', 'normalized-fields' ),
+	nav_menu: __( 'Menu', 'normalized-fields' ),
+	nav_menu_item: __( 'Menu item', 'normalized-fields' ),
+	block: __( 'Block', 'normalized-fields' ),
+	options_page: __( 'Options page', 'normalized-fields' ),
+};
+
+/**
+ * Turn one summary such as `post_type == page && post_status != draft` into
+ * readable text: `Post type: page + Post status is not draft`.
+ *
+ * @param {string} summary Location summary from the REST route.
+ * @return {string} Readable text.
+ */
+const readableRule = ( summary ) =>
+	summary
+		.split( ' && ' )
+		.map( ( rule ) => {
+			const [ param, operator, ...rest ] = rule.split( ' ' );
+			const value = rest.join( ' ' );
+			const label =
+				RULE_PARAMS[ param ] ?? ( param || '' ).replace( /_/g, ' ' );
+			return operator === '!='
+				? sprintf(
+						/* translators: 1: location rule name, 2: value */
+						__( '%1$s is not %2$s', 'normalized-fields' ),
+						label,
+						value
+					)
+				: sprintf(
+						/* translators: 1: location rule name, 2: value */
+						__( '%1$s: %2$s', 'normalized-fields' ),
+						label,
+						value
+					);
+		} )
+		.join( ' + ' );
+
+const labelOf = ( list, value ) =>
+	list.find( ( item ) => item.value === value )?.label ?? value;
+
+function Badge( { tone, children } ) {
+	return (
+		<span className={ `nf-badge nf-badge--${ tone }` }>{ children }</span>
+	);
+}
+
+function Preview( { item } ) {
+	const initials = item.title
+		.split( /\s+/ )
+		.filter( Boolean )
+		.slice( 0, 2 )
+		.map( ( word ) => word[ 0 ] )
+		.join( '' )
+		.toUpperCase();
+	return (
+		<span
+			className={ `nf-preview nf-preview--${
+				item.owner === 'acf' ? 'acf' : 'nf'
+			}` }
+			aria-hidden="true"
+		>
+			<span className="nf-preview__initials">{ initials }</span>
+		</span>
+	);
+}
+
+const FIELDS = [
+	{
+		id: 'preview',
+		type: 'media',
+		label: __( 'Preview', 'normalized-fields' ),
+		enableHiding: false,
+		enableSorting: false,
+		filterBy: false,
+		render: Preview,
+	},
+	{
+		id: 'title',
+		type: 'text',
+		label: __( 'Title', 'normalized-fields' ),
+		enableHiding: false,
+		enableGlobalSearch: true,
+		render: ( { item } ) => (
+			<span className="nf-collection-title">{ item.title }</span>
+		),
+	},
+	{
+		id: 'key',
+		type: 'text',
+		label: __( 'Key', 'normalized-fields' ),
+		enableGlobalSearch: true,
+		enableSorting: false,
+		render: ( { item } ) => (
+			<code className="nf-collection-key">{ item.key }</code>
+		),
+	},
+	{
+		id: 'field_count',
+		type: 'integer',
+		label: __( 'Fields', 'normalized-fields' ),
+		filterBy: false,
+		render: ( { item } ) =>
+			sprintf(
+				/* translators: %d: number of fields */
+				_n(
+					'%d field',
+					'%d fields',
+					item.field_count,
+					'normalized-fields'
+				),
+				item.field_count
+			),
+	},
+	{
+		id: 'location',
+		type: 'text',
+		label: __( 'Shown on', 'normalized-fields' ),
+		enableSorting: false,
+		enableGlobalSearch: true,
+		filterBy: false,
+		getValue: ( { item } ) =>
+			item.location.map( readableRule ).join( '; ' ),
+		render: ( { item } ) =>
+			item.location.length ? (
+				<span className="nf-chips">
+					{ item.location.map( ( rule ) => (
+						<span className="nf-chip" key={ rule } title={ rule }>
+							{ readableRule( rule ) }
+						</span>
+					) ) }
+				</span>
+			) : (
+				<span className="nf-muted">
+					{ __( 'Nowhere yet', 'normalized-fields' ) }
+				</span>
+			),
+	},
+	{
+		id: 'source',
+		type: 'text',
+		label: __( 'Defined in', 'normalized-fields' ),
+		elements: SOURCES,
+		filterBy: { operators: [ 'isAny' ] },
+		render: ( { item } ) => (
+			<Badge tone="neutral">{ labelOf( SOURCES, item.source ) }</Badge>
+		),
+	},
+	{
+		id: 'owner',
+		type: 'text',
+		label: __( 'Values held by', 'normalized-fields' ),
+		elements: OWNERS,
+		filterBy: { operators: [ 'isAny' ] },
+		render: ( { item } ) => (
+			<Badge tone={ item.owner === 'acf' ? 'acf' : 'nf' }>
+				{ labelOf( OWNERS, item.owner ) }
+			</Badge>
+		),
+	},
+	{
+		id: 'status',
+		type: 'text',
+		label: __( 'Status', 'normalized-fields' ),
+		elements: STATUSES,
+		filterBy: { operators: [ 'isAny' ] },
+		render: ( { item } ) => (
+			<Badge tone={ item.status === 'active' ? 'success' : 'muted' }>
+				{ labelOf( STATUSES, item.status ) }
+			</Badge>
+		),
+	},
+];
+
+const DEFAULT_VIEW = {
+	type: 'table',
+	search: '',
+	filters: [],
+	page: 1,
+	perPage: 20,
+	sort: { field: 'title', direction: 'asc' },
+	titleField: 'title',
+	descriptionField: 'key',
+	mediaField: 'preview',
+	showMedia: false,
+	fields: [ 'field_count', 'location', 'source', 'owner', 'status' ],
+	layout: {
+		density: 'balanced',
+		styles: { field_count: { align: 'end' } },
+	},
+};
+
+const DEFAULT_LAYOUTS = {
+	table: {
+		showMedia: false,
+		layout: DEFAULT_VIEW.layout,
+	},
+	grid: {
+		showMedia: true,
+		fields: [ 'field_count', 'location', 'source', 'owner', 'status' ],
+		layout: {
+			badgeFields: [ 'owner', 'status' ],
+			density: 'balanced',
+			aspectRatio: '16/9',
+		},
+	},
+	list: {
+		showMedia: false,
+		fields: [ 'field_count', 'owner', 'status' ],
+	},
+};
+
+// Narrow screens start in the list layout; the table needs room for its columns.
+const initialView = () =>
+	typeof window !== 'undefined' &&
+	window.matchMedia &&
+	window.matchMedia( '(max-width: 782px)' ).matches
+		? { ...DEFAULT_VIEW, ...DEFAULT_LAYOUTS.list, type: 'list', layout: {} }
+		: DEFAULT_VIEW;
+
+function Stat( { value, label } ) {
+	return (
+		<div className="nf-stat">
+			<span className="nf-stat__value">{ value }</span>
+			<span className="nf-stat__label">{ label }</span>
+		</div>
+	);
+}
+
+function Summary( { items } ) {
+	const fields = items.reduce( ( sum, c ) => sum + c.field_count, 0 );
+	const byAcf = items.filter( ( c ) => c.owner === 'acf' ).length;
+	const inactive = items.filter( ( c ) => c.status !== 'active' ).length;
+	return (
+		<div className="nf-stats">
+			<Stat
+				value={ items.length }
+				label={
+					1 === items.length
+						? __( 'Collection', 'normalized-fields' )
+						: __( 'Collections', 'normalized-fields' )
+				}
+			/>
+			<Stat
+				value={ fields }
+				label={
+					1 === fields
+						? __( 'Field', 'normalized-fields' )
+						: __( 'Fields', 'normalized-fields' )
+				}
+			/>
+			<Stat
+				value={ items.length - byAcf }
+				label={ __(
+					'Values held by Normalized Fields',
+					'normalized-fields'
+				) }
+			/>
+			{ byAcf > 0 ? (
+				<Stat
+					value={ byAcf }
+					label={ __( 'Values held by ACF', 'normalized-fields' ) }
+				/>
+			) : (
+				<Stat
+					value={ inactive }
+					label={ __( 'Inactive', 'normalized-fields' ) }
+				/>
+			) }
+		</div>
+	);
+}
+
+function EmptyState() {
+	return (
+		<div className="nf-empty">
+			<p className="nf-empty__title">
+				{ __( 'No collections yet', 'normalized-fields' ) }
+			</p>
+			<p className="nf-empty__text">
+				{ __(
+					'Collections registered in code, JSON or ACF appear here.',
+					'normalized-fields'
+				) }
+			</p>
+		</div>
+	);
 }
 
 export default function CollectionsList() {
 	const [ state, setState ] = useState( { status: 'loading', items: [] } );
+	const [ view, setView ] = useState( initialView );
+	const [ attempt, setAttempt ] = useState( 0 );
 
 	useEffect( () => {
 		let live = true;
+		setState( { status: 'loading', items: [] } );
 		apiFetch( { path: '/nf/v1/admin/collections' } )
 			.then( ( res ) => {
 				if ( live ) {
-					setState( { status: 'ready', items: res.collections } );
+					setState( {
+						status: 'ready',
+						items: res.collections.map( ( c ) => ( {
+							...c,
+							status: c.active ? 'active' : 'inactive',
+						} ) ),
+					} );
 				}
 			} )
 			.catch( () => {
@@ -37,22 +357,26 @@ export default function CollectionsList() {
 		return () => {
 			live = false;
 		};
-	}, [] );
+	}, [ attempt ] );
 
-	if ( state.status === 'loading' ) {
-		return (
-			<section className="nf-admin__panel">
-				<Spinner />
-				<span className="screen-reader-text" role="status">
-					{ __( 'Loading collections…', 'normalized-fields' ) }
-				</span>
-			</section>
-		);
-	}
+	const { data, paginationInfo } = useMemo(
+		() => filterSortAndPaginate( state.items, view, FIELDS ),
+		[ state.items, view ]
+	);
+
 	if ( state.status === 'error' ) {
 		return (
 			<section className="nf-admin__panel">
-				<Notice status="error" isDismissible={ false }>
+				<Notice
+					status="error"
+					isDismissible={ false }
+					actions={ [
+						{
+							label: __( 'Try again', 'normalized-fields' ),
+							onClick: () => setAttempt( attempt + 1 ),
+						},
+					] }
+				>
 					{ __(
 						'The collections could not be loaded.',
 						'normalized-fields'
@@ -61,86 +385,55 @@ export default function CollectionsList() {
 			</section>
 		);
 	}
-	if ( state.items.length === 0 ) {
-		return (
-			<section className="nf-admin__panel">
-				<p>{ __( 'No collections yet.', 'normalized-fields' ) }</p>
-			</section>
-		);
-	}
+
+	const start = initialView();
+	const modified = JSON.stringify( view ) !== JSON.stringify( start );
+
 	return (
 		<section className="nf-admin__panel">
-			<table className="wp-list-table widefat striped">
-				<caption className="screen-reader-text">
-					{ __( 'Collections', 'normalized-fields' ) }
-				</caption>
-				<thead>
-					<tr>
-						<th scope="col">
-							{ __( 'Title', 'normalized-fields' ) }
-						</th>
-						<th scope="col">
-							{ __( 'Key', 'normalized-fields' ) }
-						</th>
-						<th scope="col">
-							{ __( 'Fields', 'normalized-fields' ) }
-						</th>
-						<th scope="col">
-							{ __( 'Location', 'normalized-fields' ) }
-						</th>
-						<th scope="col">
-							{ __( 'Source', 'normalized-fields' ) }
-						</th>
-						<th scope="col">
-							{ __( 'Values held by', 'normalized-fields' ) }
-						</th>
-						<th scope="col">
-							{ __( 'Status', 'normalized-fields' ) }
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					{ state.items.map( ( c ) => (
-						<tr key={ c.key }>
-							<th scope="row">{ c.title }</th>
-							<td>
-								<code>{ c.key }</code>
-							</td>
-							<td>
-								{ sprintf(
-									/* translators: %d: number of fields */
-									_n(
-										'%d field',
-										'%d fields',
-										c.field_count,
+			{ state.status === 'ready' && state.items.length > 0 && (
+				<Summary items={ state.items } />
+			) }
+			<div className="nf-card">
+				<DataViews
+					data={ data }
+					fields={ FIELDS }
+					view={ view }
+					onChangeView={ setView }
+					defaultLayouts={ DEFAULT_LAYOUTS }
+					paginationInfo={ paginationInfo }
+					getItemId={ ( item ) => item.key }
+					isLoading={ state.status === 'loading' }
+					searchLabel={ __(
+						'Search collections',
+						'normalized-fields'
+					) }
+					empty={
+						state.items.length === 0 ? (
+							<EmptyState />
+						) : (
+							<div className="nf-empty">
+								<p className="nf-empty__title">
+									{ __(
+										'No collections match',
 										'normalized-fields'
-									),
-									c.field_count
-								) }
-							</td>
-							<td>
-								{ c.location.length
-									? c.location.join( '; ' )
-									: __( 'None', 'normalized-fields' ) }
-							</td>
-							<td>{ sourceLabel( c.source ) }</td>
-							<td>
-								{ c.owner === 'acf'
-									? __( 'ACF', 'normalized-fields' )
-									: __(
-											'Normalized Fields',
-											'normalized-fields'
-										) }
-							</td>
-							<td>
-								{ c.active
-									? __( 'Active', 'normalized-fields' )
-									: __( 'Inactive', 'normalized-fields' ) }
-							</td>
-						</tr>
-					) ) }
-				</tbody>
-			</table>
+									) }
+								</p>
+								<Button
+									variant="secondary"
+									onClick={ () => setView( start ) }
+								>
+									{ __(
+										'Clear search and filters',
+										'normalized-fields'
+									) }
+								</Button>
+							</div>
+						)
+					}
+					onReset={ modified ? () => setView( start ) : false }
+				/>
+			</div>
 		</section>
 	);
 }
