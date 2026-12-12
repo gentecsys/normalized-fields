@@ -46,7 +46,8 @@ final class AdminPage {
 	public function addMenu(): void {
 		add_menu_page(
 			__( 'Normalized Fields', 'normalized-fields' ),
-			__( 'Normalized Fields', 'normalized-fields' ),
+			/* translators: Short plugin name for the admin menu. */
+			__( 'N Fields', 'normalized-fields' ),
 			self::CAPABILITY,
 			self::SLUG,
 			array( $this, 'render' ),
