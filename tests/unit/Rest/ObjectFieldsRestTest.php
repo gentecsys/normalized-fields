@@ -235,6 +235,9 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertSame( '<b>x</b>alert(1)', $this->values[ $id . '|field_a' ] );
 
+		$this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'rows' => array( array( 's1' => $html ) ), 'req' => 'r' ) ) );
+		$this->assertSame( '<b>x</b>alert(1)', $this->values[ $id . '|field_rows' ][0]['s1'] ?? $this->values[ $id . '|field_rows' ][0]['field_s1'] ?? null );
+
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->assertTrue( current_user_can( 'unfiltered_html' ) );
 		$this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'a' => $html, 'req' => 'r' ) ) );

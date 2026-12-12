@@ -225,7 +225,7 @@ final class ObjectFieldsController {
 		if ( current_user_can( 'unfiltered_html' ) ) {
 			return $value;
 		}
-		return wp_kses_post_deep( $value );
+		return map_deep( $value, static fn( $leaf ) => is_string( $leaf ) ? wp_kses_post( $leaf ) : $leaf );
 	}
 
 	/**
