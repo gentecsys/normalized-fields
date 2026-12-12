@@ -70,7 +70,10 @@ class AdminPageTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		ob_start();
 		( new AdminPage() )->render();
-		$this->assertStringContainsString( 'id="nf-admin-root"', (string) ob_get_clean() );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'id="nf-admin-root"', $html );
+		$this->assertStringContainsString( 'id="nf-admin-nav"', $html );
+		$this->assertMatchesRegularExpression( '#</div><hr class="wp-header-end" /><div id="nf-admin-root">#', $html );
 	}
 
 	/**
