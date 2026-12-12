@@ -286,6 +286,37 @@ class QueryRestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A JSON body on a GET cannot change filters, paging, search, id or post type; a visitor's body is a 400.
+	 */
+	public function test_get_reads_the_url_only(): void {
+		$this->boot();
+		$this->total = 3;
+		foreach ( array( '/nf/v1/query/page', '/nf/v1/post/1/fields' ) as $route ) {
+			$request = new WP_REST_Request( 'GET', $route );
+			$request->add_header( 'Content-Type', 'application/json' );
+			$request->set_body( (string) wp_json_encode( array( 'per_page' => 50, 'search' => 'x', 'id' => 2, 'post_type' => 'post' ) ) );
+			$res = rest_get_server()->dispatch( $request );
+			$this->assertSame( 400, $res->get_status(), $route );
+			$this->assertSame( 'nf_rest_body_not_allowed', $res->get_data()['code'] );
+		}
+
+		$core = new WP_REST_Request( 'GET', '/wp/v2/pages' );
+		$core->add_header( 'Content-Type', 'application/json' );
+		$core->set_body( (string) wp_json_encode( array( 'nf' => array( 'where' => array( 'pub' => 'x' ) ) ) ) );
+		$this->assertSame( 400, rest_get_server()->dispatch( $core )->get_status() );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$request = new WP_REST_Request( 'GET', '/nf/v1/query/page' );
+		$request->add_header( 'Content-Type', 'application/json' );
+		$request->set_body( (string) wp_json_encode( array( 'per_page' => 50, 'search' => 'x', 'post_type' => 'post' ) ) );
+		$res = rest_get_server()->dispatch( $request );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertNull( $request->get_param( 'search' ) );
+		$this->assertNull( $request->get_json_params() );
+		$this->assertSame( 'page', $request->get_url_params()['post_type'] ?? 'page' );
+	}
+
+	/**
 	 * Filters, sort and pagination reach the builder as a spec.
 	 */
 	public function test_grammar_builds_the_spec(): void {
