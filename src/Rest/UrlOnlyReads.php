@@ -2,8 +2,7 @@
 /**
  * GET and HEAD requests on NF routes (and the `nf` parameter on core routes) read the URL only.
  *
- * WP_REST_Request::get_param() lets a JSON body beat the URL and the route parameters, which would void the
- * query profiles, the value limits and the URL-keyed cache. A visitor's body is refused; a signed-in user's is dropped.
+ * A visitor's body is refused; a signed-in user's body is dropped.
  *
  * @package NF
  */

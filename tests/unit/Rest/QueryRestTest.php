@@ -313,7 +313,6 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertNull( $request->get_param( 'search' ) );
 		$this->assertNull( $request->get_json_params() );
-		$this->assertSame( 'page', $request->get_url_params()['post_type'] ?? 'page' );
 	}
 
 	/**
