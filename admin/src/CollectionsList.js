@@ -3,6 +3,21 @@ import apiFetch from '@wordpress/api-fetch';
 import { Notice, Spinner } from '@wordpress/components';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
+function sourceLabel( source ) {
+	switch ( source ) {
+		case 'database':
+			return __( 'Database', 'normalized-fields' );
+		case 'json':
+			return __( 'JSON file', 'normalized-fields' );
+		case 'php':
+			return __( 'PHP code', 'normalized-fields' );
+		case 'code':
+			return __( 'Registered', 'normalized-fields' );
+		default:
+			return source;
+	}
+}
+
 export default function CollectionsList() {
 	const [ state, setState ] = useState( { status: 'loading', items: [] } );
 
@@ -77,6 +92,9 @@ export default function CollectionsList() {
 							{ __( 'Source', 'normalized-fields' ) }
 						</th>
 						<th scope="col">
+							{ __( 'Values held by', 'normalized-fields' ) }
+						</th>
+						<th scope="col">
 							{ __( 'Status', 'normalized-fields' ) }
 						</th>
 					</tr>
@@ -105,7 +123,15 @@ export default function CollectionsList() {
 									? c.location.join( '; ' )
 									: __( 'None', 'normalized-fields' ) }
 							</td>
-							<td>{ c.source }</td>
+							<td>{ sourceLabel( c.source ) }</td>
+							<td>
+								{ c.owner === 'acf'
+									? __( 'ACF', 'normalized-fields' )
+									: __(
+											'Normalized Fields',
+											'normalized-fields'
+										) }
+							</td>
 							<td>
 								{ c.active
 									? __( 'Active', 'normalized-fields' )

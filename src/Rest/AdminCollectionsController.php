@@ -12,7 +12,11 @@ namespace NF\Rest;
 use NF\Acf\LocalRegistry;
 
 /**
- * Lists collections for the admin screen. Administrators only; reads the registry, never SQL.
+ * Lists collections for the admin screen. Administrators only.
+ *
+ * Registered in every site mode (owner 2026-12-12: NF shows what ACF holds, it never hides it). With ACF off the
+ * list is NF's registry; with ACF active it is ACF's own field groups (database, JSON and PHP), each marked with
+ * the plugin that owns its values.
  */
 final class AdminCollectionsController {
 
@@ -24,9 +28,15 @@ final class AdminCollectionsController {
 	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry $registry Collection registry.
+	 * @param LocalRegistry $registry       Collection registry (ACF off).
+	 * @param \Closure|null $acfGroups      With ACF active: returns ACF's field groups, each with `nf_field_count` and `nf_source`.
+	 * @param \Closure|null $ownsCollection With ACF active: whether NF owns a collection's values, by key.
 	 */
-	public function __construct( private readonly LocalRegistry $registry ) {}
+	public function __construct(
+		private readonly LocalRegistry $registry,
+		private readonly ?\Closure $acfGroups = null,
+		private readonly ?\Closure $ownsCollection = null
+	) {}
 
 	/**
 	 * Hook route registration.
@@ -69,15 +79,25 @@ final class AdminCollectionsController {
 	 * @return \WP_REST_Response
 	 */
 	public function index(): \WP_REST_Response {
-		$out = array();
-		foreach ( $this->registry->groups() as $group ) {
+		$acf    = null !== $this->acfGroups;
+		$groups = $acf ? (array) ( $this->acfGroups )() : $this->registry->groups();
+		$out    = array();
+		foreach ( $groups as $group ) {
+			if ( ! is_array( $group ) || ! isset( $group['key'] ) ) {
+				continue;
+			}
 			$key   = (string) $group['key'];
+			$owner = 'nf';
+			if ( $acf ) {
+				$owner = null !== $this->ownsCollection && ( $this->ownsCollection )( $key ) ? 'nf' : 'acf';
+			}
 			$out[] = array(
 				'key'         => $key,
 				'title'       => sanitize_text_field( (string) ( $group['title'] ?? '' ) ),
 				'source'      => sanitize_key( (string) ( $group['nf_source'] ?? 'code' ) ),
+				'owner'       => $owner,
 				'active'      => ! isset( $group['active'] ) || (bool) $group['active'],
-				'field_count' => count( $this->registry->fields( $key ) ),
+				'field_count' => isset( $group['nf_field_count'] ) ? (int) $group['nf_field_count'] : count( $this->registry->fields( $key ) ),
 				'location'    => $this->locationSummary( $group['location'] ?? array() ),
 			);
 		}
