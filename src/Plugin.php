@@ -403,6 +403,28 @@ final class Plugin {
 	}
 
 	/**
+	 * ACF's field groups with their field count and where each is defined, for the admin list while ACF is active.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function acfFieldGroups(): array {
+		if ( ! function_exists( 'acf_get_field_groups' ) || ! function_exists( 'acf_get_fields' ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( (array) acf_get_field_groups() as $group ) {
+			if ( ! is_array( $group ) ) {
+				continue;
+			}
+			$local                   = (string) ( $group['local'] ?? '' );
+			$group['nf_source']      = '' !== $local ? $local : ( ! empty( $group['ID'] ) ? 'database' : 'code' );
+			$group['nf_field_count'] = count( (array) acf_get_fields( $group ) );
+			$out[]                   = $group;
+		}
+		return $out;
+	}
+
+	/**
 	 * Services to register. Each exposes a register() method that adds its hooks.
 	 *
 	 * @return object[]
@@ -426,7 +448,12 @@ final class Plugin {
 				new Rest\QueryController( self::localRegistry(), $exposure, new Rest\Headers(), null, null, null, null, null, Rest\LoadControl::fromEnvironment() )
 			);
 		}
-		$owner = self::ownership();
+		$services[] = new Rest\AdminCollectionsController(
+			self::localRegistry(),
+			self::standalone() ? null : static fn(): array => self::acfFieldGroups(),
+			static fn( string $key ): bool => self::ownership()->ownsCollection( $key )
+		);
+		$owner      = self::ownership();
 		/**
 		 * Whether NF answers the core meta API for its fields (Layer 1). Defaults to on when the stored site mode says NF owns a field.
 		 *
