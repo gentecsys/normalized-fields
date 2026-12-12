@@ -65,10 +65,13 @@ final class AdminPage {
 			return;
 		}
 		$logo = plugins_url( 'admin/logo.svg', dirname( __DIR__, 2 ) . '/normalized-fields.php' );
-		echo '<div class="wrap"><h1 class="nf-admin-heading">'
+		// One header bar: logo and title, then the section nav the script mounts in #nf-admin-nav.
+		// WordPress places admin notices after .wp-header-end, so they show below the bar.
+		echo '<div class="wrap nf-wrap"><div class="nf-header"><h1 class="nf-admin-heading">'
 			. '<img class="nf-admin-heading__logo" src="' . esc_url( $logo ) . '" width="32" height="32" alt="" />'
 			. esc_html__( 'Normalized Fields', 'normalized-fields' )
-			. '</h1><div id="nf-admin-root"></div></div>';
+			. '</h1><div id="nf-admin-nav" class="nf-header__nav"></div></div>'
+			. '<hr class="wp-header-end" /><div id="nf-admin-root"></div></div>';
 	}
 
 	/**

@@ -1,13 +1,50 @@
 @import "@wordpress/dataviews/build-style/style.css";
 
+/*
+ * NF brand tokens. Ink, signal orange and stone come from the logo.
+ * Signal orange (500) is for accents, icons and large text only (3.4:1 on
+ * white); text in orange uses 700 or darker. Buttons, links and focus rings
+ * keep the WordPress admin colour scheme.
+ */
+.nf-wrap,
 .nf-admin {
-	--nf-radius: 12px;
-	--nf-border: #e0e0e0;
+	--nf-ink-900: #15171b;
+	--nf-ink-700: #3d4048;
+	--nf-orange-50: #fdf1e9;
+	--nf-orange-100: #fbe1d0;
+	--nf-orange-500: #ed5f18;
+	--nf-orange-600: #d4510f;
+	--nf-orange-700: #b5440b;
+	--nf-orange-800: #8c340a;
+	--nf-stone-25: #fbfaf7;
+	--nf-stone-50: #f6f4ef;
+	--nf-stone-100: #ece9e1;
+	--nf-stone-200: #ddd9ce;
+	--nf-stone-300: #c9c4b5;
+	--nf-stone-700: #6b665a;
+	--nf-slate-50: #eef1f5;
+	--nf-slate-700: #3f4a5a;
+	--nf-green-50: #e7f5ec;
+	--nf-green-700: #17703a;
+	--nf-amber-50: #fdf3dc;
+	--nf-amber-800: #7a4f00;
+	--nf-red-50: #fdeceb;
+	--nf-red-700: #b42318;
+	--nf-blue-50: #ebf1fd;
+	--nf-blue-700: #1f56c4;
+
 	--nf-surface: #fff;
-	--nf-muted: #646970;
-	--nf-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
+	--nf-border: var(--nf-stone-100);
+	--nf-text: var(--nf-ink-900);
+	--nf-muted: var(--nf-stone-700);
+	--nf-accent: var(--nf-orange-500);
+	--nf-radius: 12px;
+	--nf-radius-sm: 6px;
+	--nf-shadow: 0 1px 2px rgba(21, 23, 27, 0.04), 0 4px 16px rgba(21, 23, 27, 0.05);
+}
+
+.nf-admin {
 	max-width: 1280px;
-	margin-top: 16px;
 }
 
 .nf-admin__title {
@@ -17,17 +54,145 @@
 }
 
 .nf-admin__panel {
-	padding: 20px 0;
+	padding: 24px 0;
 }
 
-.nf-admin-heading {
+/* Header bar: full width under the admin bar, logo and title, then the nav */
+.nf-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: stretch;
+	column-gap: 40px;
+	margin: -10px -20px 0 -22px;
+	padding: 0 24px;
+	background: var(--nf-surface);
+	border-bottom: 1px solid var(--nf-border);
+	box-shadow: 0 1px 2px rgba(21, 23, 27, 0.03);
+}
+
+.nf-wrap .nf-admin-heading {
 	display: flex;
 	align-items: center;
 	gap: 12px;
+	margin: 0;
+	padding: 14px 0;
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 32px;
+	color: var(--nf-text);
 }
 
 .nf-admin-heading__logo {
 	flex: none;
+}
+
+.nf-header__nav {
+	display: flex;
+	align-items: stretch;
+	min-width: 0;
+}
+
+.nf-nav {
+	display: flex;
+}
+
+.nf-nav__list {
+	display: flex;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nf-nav__list li {
+	display: flex;
+	margin: 0;
+}
+
+.nf-nav__item {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 0 14px;
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--nf-ink-700);
+	text-decoration: none;
+	border-radius: var(--nf-radius-sm) var(--nf-radius-sm) 0 0;
+	transition: color 0.12s ease, background-color 0.12s ease;
+}
+
+.nf-nav__item::after {
+	content: "";
+	position: absolute;
+	right: 10px;
+	bottom: 0;
+	left: 10px;
+	height: 3px;
+	border-radius: 3px 3px 0 0;
+	background: transparent;
+}
+
+.nf-nav__icon {
+	flex: none;
+	fill: currentColor;
+}
+
+.nf-nav__item:hover {
+	color: var(--nf-text);
+	background: var(--nf-stone-50);
+}
+
+.nf-nav__item:focus {
+	box-shadow: none;
+	outline: none;
+}
+
+.nf-nav__item:focus-visible {
+	color: var(--nf-text);
+	outline: 2px solid var(--wp-admin-theme-color, #3858e9);
+	outline-offset: -2px;
+}
+
+.nf-nav__item[aria-current="page"] {
+	color: var(--nf-text);
+	font-weight: 600;
+}
+
+.nf-nav__item[aria-current="page"] .nf-nav__icon {
+	fill: var(--nf-orange-600);
+	color: var(--nf-orange-600);
+}
+
+.nf-nav__item[aria-current="page"]::after {
+	background: var(--nf-accent);
+}
+
+/* WordPress places notices after .wp-header-end; give them room below the bar */
+.nf-wrap > .notice,
+.nf-wrap > .error,
+.nf-wrap > .updated {
+	margin: 16px 0 0;
+}
+
+@media (max-width: 782px) {
+	.nf-header {
+		margin: -10px -12px 0 -10px;
+		padding: 0 12px;
+	}
+
+	.nf-header__nav {
+		flex-basis: calc(100% + 24px);
+		margin: 0 -12px;
+		padding: 0 4px;
+		overflow-x: auto;
+		border-top: 1px solid var(--nf-border);
+	}
+
+	.nf-nav__item {
+		min-height: 48px;
+	}
 }
 
 /* Summary tiles */
@@ -49,11 +214,15 @@
 	box-shadow: var(--nf-shadow);
 }
 
+.nf-stat:first-child {
+	border-top: 3px solid var(--nf-accent);
+}
+
 .nf-stat__value {
 	font-size: 28px;
 	font-weight: 600;
 	line-height: 1.2;
-	color: #1e1e1e;
+	color: var(--nf-text);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -71,7 +240,11 @@
 		padding: 12px 16px;
 	}
 
-	.nf-stat__value {
+	.nf-stat:first-child {
+	border-top: 3px solid var(--nf-accent);
+}
+
+.nf-stat__value {
 		font-size: 22px;
 	}
 }
@@ -91,7 +264,7 @@
 
 .nf-collection-title {
 	font-weight: 600;
-	color: #1e1e1e;
+	color: var(--nf-text);
 }
 
 .nf-collection-key {
@@ -121,9 +294,10 @@
 	line-height: 20px;
 	white-space: nowrap;
 	text-overflow: ellipsis;
-	background: #f0f0f1;
-	border-radius: 4px;
-	color: #2c3338;
+	background: var(--nf-stone-50);
+	border: 1px solid var(--nf-stone-100);
+	border-radius: var(--nf-radius-sm);
+	color: var(--nf-ink-700);
 }
 
 /* Badges: text colours keep 4.5:1 or better on their backgrounds */
@@ -148,8 +322,8 @@
 }
 
 .nf-badge--neutral {
-	background: #f0f0f1;
-	color: #3c434a;
+	background: var(--nf-stone-100);
+	color: var(--nf-stone-700);
 }
 
 .nf-badge--neutral::before {
@@ -157,23 +331,27 @@
 }
 
 .nf-badge--nf {
-	background: #e9f0fd;
-	color: #1d4ed8;
+	background: var(--nf-orange-50);
+	color: var(--nf-orange-700);
+}
+
+.nf-badge--nf::before {
+	background: var(--nf-orange-500);
 }
 
 .nf-badge--acf {
-	background: #f3ecfd;
-	color: #6b21a8;
+	background: var(--nf-slate-50);
+	color: var(--nf-slate-700);
 }
 
 .nf-badge--success {
-	background: #e7f6ec;
-	color: #166534;
+	background: var(--nf-green-50);
+	color: var(--nf-green-700);
 }
 
 .nf-badge--muted {
-	background: #f0f0f1;
-	color: #50575e;
+	background: var(--nf-stone-100);
+	color: var(--nf-stone-700);
 }
 
 /* Empty states */
@@ -182,11 +360,17 @@
 	text-align: center;
 }
 
+.nf-empty__icon {
+	margin-bottom: 8px;
+	fill: var(--nf-orange-600);
+	color: var(--nf-orange-600);
+}
+
 .nf-empty__title {
 	margin: 0 0 4px;
 	font-size: 15px;
 	font-weight: 600;
-	color: #1e1e1e;
+	color: var(--nf-text);
 }
 
 .nf-empty__text {
@@ -194,15 +378,15 @@
 	color: var(--nf-muted);
 }
 
-/* Grid card preview */
+/* Grid card preview: NF-held collections in brand orange, ACF-held in slate */
 .nf-preview {
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	width: 100%;
 	height: 100%;
-	background-color: #eef3fe;
-	background-image: radial-gradient(rgba(29, 78, 216, 0.12) 1px, transparent 1px);
+	background-color: var(--nf-orange-50);
+	background-image: radial-gradient(rgba(237, 95, 24, 0.16) 1px, transparent 1px);
 	background-size: 12px 12px;
 }
 
@@ -215,18 +399,18 @@
 	font-size: 20px;
 	font-weight: 600;
 	letter-spacing: 0.02em;
-	color: #1d4ed8;
-	background: #fff;
+	color: var(--nf-orange-700);
+	background: var(--nf-surface);
 	border-radius: 14px;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 16px rgba(29, 78, 216, 0.12);
+	box-shadow: 0 1px 2px rgba(21, 23, 27, 0.06), 0 6px 16px rgba(237, 95, 24, 0.14);
 }
 
 .nf-preview--acf {
-	background-color: #f5effd;
-	background-image: radial-gradient(rgba(107, 33, 168, 0.12) 1px, transparent 1px);
+	background-color: var(--nf-slate-50);
+	background-image: radial-gradient(rgba(63, 74, 90, 0.14) 1px, transparent 1px);
 }
 
 .nf-preview--acf .nf-preview__initials {
-	color: #6b21a8;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 16px rgba(107, 33, 168, 0.12);
+	color: var(--nf-slate-700);
+	box-shadow: 0 1px 2px rgba(21, 23, 27, 0.06), 0 6px 16px rgba(63, 74, 90, 0.12);
 }
