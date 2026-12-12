@@ -414,3 +414,30 @@
 	color: var(--nf-slate-700);
 	box-shadow: 0 1px 2px rgba(21, 23, 27, 0.06), 0 6px 16px rgba(63, 74, 90, 0.12);
 }
+
+/*
+ * Column headers open a menu (sort, filter, move, hide). A chevron after each
+ * label shows that; it is decorative, since the button already announces a menu.
+ */
+.nf-card .dataviews-view-table-header-button::after {
+	content: "";
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin-inline-start: -2px;
+	background-color: currentColor;
+	opacity: 0.6;
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17.5 11.6 12 16l-5.5-4.4.9-1.2L12 14l4.6-3.6 1 1.2z'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17.5 11.6 12 16l-5.5-4.4.9-1.2L12 14l4.6-3.6 1 1.2z'/%3E%3C/svg%3E") center / contain no-repeat;
+	transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.nf-card .dataviews-view-table-header-button:hover::after,
+.nf-card .dataviews-view-table-header-button:focus-visible::after {
+	opacity: 1;
+}
+
+.nf-card .dataviews-view-table-header-button[aria-expanded="true"]::after {
+	opacity: 1;
+	transform: rotate(180deg);
+}
