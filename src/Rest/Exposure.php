@@ -115,7 +115,7 @@ final class Exposure {
 		}
 		$subs = array();
 		foreach ( $field['sub_fields'] as $sub ) {
-			if ( is_array( $sub ) && $this->exposure->isExposed( $sub ) && ( array() === $only || in_array( (string) $sub['name'], $only, true ) ) ) {
+			if ( is_array( $sub ) && $this->isExposed( $sub ) && ( array() === $only || in_array( (string) $sub['name'], $only, true ) ) ) {
 				$subs[ (string) $sub['name'] ] = $sub;
 			}
 		}

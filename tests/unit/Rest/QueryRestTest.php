@@ -221,6 +221,7 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->total = 1;
 		$data        = $this->get( '/nf/v1/query/page', array( 'fields' => 'ser' ) )->get_data();
 		$this->assertSame( array( array( 'a' => 'x', 'b' => 'y' ) ), $data['items'][0]['ser'] );
+		$this->assertStringNotContainsString( 'secret', wp_json_encode( $data ) );
 	}
 
 	/**
