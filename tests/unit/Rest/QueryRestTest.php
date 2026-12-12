@@ -77,6 +77,13 @@ class QueryRestTest extends WP_UnitTestCase {
 	private ?\Throwable $fail_count = null;
 
 	/**
+	 * Raw Series value the reader returns for `ser`.
+	 *
+	 * @var array<int,array<string,mixed>>
+	 */
+	private array $series = array();
+
+	/**
 	 * Reset state.
 	 */
 	public function set_up(): void {
@@ -120,6 +127,7 @@ class QueryRestTest extends WP_UnitTestCase {
 						'sub_fields'   => array(
 							array( 'key' => 'field_ser_a', 'name' => 'a', 'type' => 'text', 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => 1 ) ),
 							array( 'key' => 'field_ser_b', 'name' => 'b', 'type' => 'text', 'show_in_rest' => 1 ),
+							array( 'key' => 'field_ser_secret', 'name' => 'secret', 'type' => 'text' ),
 						),
 					),
 				),
@@ -145,7 +153,11 @@ class QueryRestTest extends WP_UnitTestCase {
 			$this->seen = $b;
 			return $this->groups;
 		};
-		$read     = fn( string $name, int $id ): mixed => 'rel' === $name ? $this->related : "v-$name-$id";
+		$read     = fn( string $name, int $id ): mixed => match ( $name ) {
+			'rel'   => $this->related,
+			'ser'   => $this->series,
+			default => "v-$name-$id",
+		};
 
 		global $wp_filter;
 		foreach ( $wp_filter['rest_api_init']->callbacks ?? array() as $priority => $callbacks ) {
@@ -196,6 +208,19 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->assertNull( $data['next'] );
 		$this->assertSame( '1', $res->get_headers()['X-WP-Total'] );
 		$this->assertStringContainsString( 'public', (string) $res->get_headers()['Cache-Control'] );
+	}
+
+	/**
+	 * A Series in `/query` carries only its exposed sub-fields; hidden ones never leave.
+	 */
+	public function test_hidden_sub_fields_are_stripped(): void {
+		$this->series = array( array( 'a' => 'x', 'b' => 'y', 'secret' => 'z' ) );
+		$this->boot();
+		$id          = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
+		$this->ids   = array( $id );
+		$this->total = 1;
+		$data        = $this->get( '/nf/v1/query/page', array( 'fields' => 'ser' ) )->get_data();
+		$this->assertSame( array( array( 'a' => 'x', 'b' => 'y' ) ), $data['items'][0]['ser'] );
 	}
 
 	/**

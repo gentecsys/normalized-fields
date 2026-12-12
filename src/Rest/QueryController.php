@@ -506,7 +506,9 @@ final class QueryController {
 				'link'  => get_permalink( $post ),
 			);
 			foreach ( $projection as $name ) {
-				$item[ $name ] = ( $this->read )( $name, (int) $post->ID );
+				$item[ $name ] = isset( $fields[ $name ] )
+					? $this->exposure->project( $fields[ $name ], ( $this->read )( $name, (int) $post->ID ), array() )
+					: ( $this->read )( $name, (int) $post->ID );
 			}
 			if ( array() !== $embed ) {
 				$embedded = array();

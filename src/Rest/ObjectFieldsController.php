@@ -633,7 +633,7 @@ final class ObjectFieldsController {
 	}
 
 	/**
-	 * Strip hidden sub-fields from a container's value, keeping only the requested ones when a projection is given.
+	 * Strip hidden sub-fields from a container's value (shared with `/query`).
 	 *
 	 * @param array<string,mixed> $field Field definition.
 	 * @param mixed               $value Raw value.
@@ -641,28 +641,7 @@ final class ObjectFieldsController {
 	 * @return mixed
 	 */
 	private function project( array $field, mixed $value, array $only ): mixed {
-		if ( ! is_array( $value ) || ! is_array( $field['sub_fields'] ?? null ) ) {
-			return $value;
-		}
-		$subs = array();
-		foreach ( $field['sub_fields'] as $sub ) {
-			if ( is_array( $sub ) && $this->exposure->isExposed( $sub ) && ( array() === $only || in_array( (string) $sub['name'], $only, true ) ) ) {
-				$subs[ (string) $sub['name'] ] = $sub;
-			}
-		}
-		$clean = function ( array $row ) use ( $subs ): array {
-			$out = array();
-			foreach ( $subs as $name => $sub ) {
-				if ( array_key_exists( $name, $row ) ) {
-					$out[ $name ] = $this->project( $sub, $row[ $name ], array() );
-				}
-			}
-			return $out;
-		};
-		if ( 'repeater' === ( $field['type'] ?? '' ) ) {
-			return array_map( $clean, array_values( array_filter( $value, 'is_array' ) ) );
-		}
-		return (object) $clean( $value );
+		return $this->exposure->project( $field, $value, $only );
 	}
 
 	/**
