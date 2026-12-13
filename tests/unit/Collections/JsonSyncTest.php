@@ -33,7 +33,8 @@ class JsonSyncTest extends WP_UnitTestCase {
 	 * Clean up.
 	 */
 	public function tear_down(): void {
-		foreach ( glob( $this->dir . '/*' ) ?: array() as $f ) {
+		$files = glob( $this->dir . '/*' );
+		foreach ( is_array( $files ) ? $files : array() as $f ) {
 			wp_delete_file( $f );
 		}
 		if ( is_dir( $this->dir ) ) {

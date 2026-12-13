@@ -233,7 +233,7 @@ final class JsonSync {
 					$this->remember( $key, $hash );
 					continue;
 				}
-				if ( $db !== ( $hashes[ $key ] ?? null ) ) {
+				if ( ( $hashes[ $key ] ?? null ) !== $db ) {
 					$result['errors'][] = $name; // Conflict: the database changed too.
 					continue;
 				}
