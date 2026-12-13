@@ -56,7 +56,7 @@ final class CollectionSanitizer {
 		$group['key']      = $key;
 		$group['title']    = $title;
 		$group['fields']   = $fields;
-		$group['active']   = ! isset( $input['active'] ) || rest_sanitize_boolean( $input['active'] );
+		$group['active']   = ! isset( $input['active'] ) || filter_var( $input['active'], FILTER_VALIDATE_BOOLEAN );
 		$group['location'] = is_array( $group['location'] ?? null ) ? $group['location'] : array();
 		return $group;
 	}
