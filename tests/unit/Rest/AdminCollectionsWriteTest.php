@@ -186,6 +186,77 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Field keys are kept on update, bad keys, duplicate keys and unknown types are refused.
+	 */
+	public function test_field_keys_and_types(): void {
+		$server = $this->server();
+		$route  = '/nf/v1/admin/collections';
+		$first  = $this->send( $server, 'POST', $route, $this->body() )->get_data();
+		$key    = $first['key'];
+		$fkey   = $first['fields'][0]['key'];
+		$upd    = $this->send( $server, 'PUT', $route . '/' . $key, array( 'title' => 'Kept', 'fields' => $first['fields'] ) );
+		$this->assertSame( 200, $upd->get_status() );
+		$this->assertSame( $fkey, $upd->get_data()['fields'][0]['key'] );
+
+		$bad = $this->send( $server, 'PUT', $route . '/' . $key, array( 'title' => 'x', 'fields' => array( array( 'key' => 'Bad Key', 'name' => 'a', 'type' => 'text' ) ) ) );
+		$this->assertSame( 400, $bad->get_status() );
+		$this->assertSame( 'nf_field_key', $bad->get_data()['code'] );
+
+		$dup = $this->send(
+			$server,
+			'PUT',
+			$route . '/' . $key,
+			array(
+				'title'  => 'x',
+				'fields' => array(
+					array( 'key' => 'field_same', 'name' => 'a', 'type' => 'text' ),
+					array( 'key' => 'field_x', 'name' => 'g', 'type' => 'group', 'sub_fields' => array( array( 'key' => 'field_same', 'name' => 'b', 'type' => 'text' ) ) ),
+				),
+			)
+		);
+		$this->assertSame( 'nf_field_key_duplicate', $dup->get_data()['code'] );
+
+		$type = $this->send( $server, 'PUT', $route . '/' . $key, array( 'title' => 'x', 'fields' => array( array( 'name' => 'a', 'type' => 'nope' ) ) ) );
+		$this->assertSame( 400, $type->get_status() );
+		$this->assertSame( 'nf_field_type_unknown', $type->get_data()['code'] );
+	}
+
+	/**
+	 * A field key held by another collection gives 409, on create and on update.
+	 */
+	public function test_field_key_in_another_collection(): void {
+		$server = $this->server();
+		$route  = '/nf/v1/admin/collections';
+		$first  = $this->send( $server, 'POST', $route, $this->body() )->get_data();
+		$clash  = array( array( 'key' => $first['fields'][0]['key'], 'name' => 'a', 'type' => 'text' ) );
+		$this->assertSame( 409, $this->send( $server, 'POST', $route, array( 'title' => 'Other', 'fields' => $clash ) )->get_status() );
+		$other = $this->send( $server, 'POST', $route, array( 'title' => 'Other', 'fields' => array() ) )->get_data()['key'];
+		$res   = $this->send( $server, 'PUT', $route . '/' . $other, array( 'title' => 'Other', 'fields' => $clash ) );
+		$this->assertSame( 409, $res->get_status() );
+		$this->assertSame( 'nf_field_key_taken', $res->get_data()['code'] );
+	}
+
+	/**
+	 * Imports and duplicates repair bad keys and accept any type; only admin saves are strict.
+	 */
+	public function test_lenient_sanitizing_repairs_keys(): void {
+		$input = array(
+			'title'  => 'Imported',
+			'fields' => array(
+				array( 'key' => 'field_Bad-Key', 'name' => 'a', 'type' => 'icon_picker' ),
+				array( 'key' => 'field_same', 'name' => 'b', 'type' => 'text' ),
+				array( 'key' => 'field_same', 'name' => 'c', 'type' => 'text' ),
+			),
+		);
+		$group = ( new \NF\Collections\CollectionSanitizer() )->sanitize( $input );
+		$this->assertIsArray( $group );
+		$keys = \NF\Collections\CollectionSanitizer::fieldKeys( $group );
+		$this->assertCount( 3, array_unique( $keys ) );
+		$this->assertSame( 'icon_picker', $group['fields'][0]['type'] );
+		$this->assertInstanceOf( \WP_Error::class, ( new \NF\Collections\CollectionSanitizer() )->sanitize( $input, null, true ) );
+	}
+
+	/**
 	 * The field cap is enforced.
 	 */
 	public function test_field_cap(): void {

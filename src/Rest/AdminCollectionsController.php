@@ -148,12 +148,16 @@ final class AdminCollectionsController {
 		if ( null === $this->repository ) {
 			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
-		$group = ( new CollectionSanitizer() )->sanitize( (array) $request->get_json_params() );
+		$group = ( new CollectionSanitizer() )->sanitize( (array) $request->get_json_params(), null, true );
 		if ( $group instanceof \WP_Error ) {
 			return $group;
 		}
 		if ( null !== $this->repository->get( (string) $group['key'] ) || false !== $this->registry->group( (string) $group['key'] ) ) {
 			return new \WP_Error( 'nf_collection_exists', __( 'A collection with that key already exists.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
+		$conflict = $this->keyConflict( $group );
+		if ( null !== $conflict ) {
+			return $conflict;
 		}
 		$this->repository->save( $group );
 		return $this->respond( $group, 201 );
@@ -184,9 +188,13 @@ final class AdminCollectionsController {
 		if ( $existing instanceof \WP_Error ) {
 			return $existing;
 		}
-		$group = ( new CollectionSanitizer() )->sanitize( (array) $request->get_json_params(), (string) $request['key'] );
+		$group = ( new CollectionSanitizer() )->sanitize( (array) $request->get_json_params(), (string) $request['key'], true );
 		if ( $group instanceof \WP_Error ) {
 			return $group;
+		}
+		$conflict = $this->keyConflict( $group );
+		if ( null !== $conflict ) {
+			return $conflict;
 		}
 		$this->repository->save( $group );
 		return $this->respond( $group );
@@ -243,6 +251,22 @@ final class AdminCollectionsController {
 		}
 		$this->repository->save( $group );
 		return $this->respond( $group, 201 );
+	}
+
+	/**
+	 * A 409 when a field key of the collection is already used by another stored collection.
+	 *
+	 * @param array<string,mixed> $group Sanitised collection.
+	 * @return \WP_Error|null
+	 */
+	private function keyConflict( array $group ): ?\WP_Error {
+		$mine = CollectionSanitizer::fieldKeys( $group );
+		foreach ( $this->repository?->all() ?? array() as $key => $other ) {
+			if ( $key !== $group['key'] && array() !== array_intersect( $mine, CollectionSanitizer::fieldKeys( $other ) ) ) {
+				return new \WP_Error( 'nf_field_key_taken', __( 'A field key is already used by another collection.', 'normalized-fields' ), array( 'status' => 409 ) );
+			}
+		}
+		return null;
 	}
 
 	/**
