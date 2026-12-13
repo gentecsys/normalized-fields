@@ -22,6 +22,8 @@ import {
 	updateField,
 	validateTree,
 } from './builder/fieldTree';
+import FieldSettings from './builder/FieldSettingsPanel';
+import { settingsForType, validateSettings } from './builder/fieldSettings';
 
 const TYPE_OPTIONS = [
 	[ 'text', __( 'Text', 'normalized-fields' ) ],
@@ -61,6 +63,8 @@ const PROBLEMS = {
 	type: __( 'needs a type', 'normalized-fields' ),
 	key: __( 'has an invalid or repeated key', 'normalized-fields' ),
 	name: __( 'needs a name', 'normalized-fields' ),
+	min_max: __( 'has a minimum above its maximum', 'normalized-fields' ),
+	choices_empty: __( 'needs at least one choice', 'normalized-fields' ),
 	name_duplicate: __(
 		'has the same name as another field at its level',
 		'normalized-fields'
@@ -83,7 +87,10 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 	const id = pathId( path );
 	const isContainer = CONTAINER_TYPES.includes( field.type );
 	const label = field.label || __( '(no label)', 'normalized-fields' );
-	const problems = ctx.problemsAt( path );
+	const problems = [
+		...ctx.problemsAt( path ),
+		...validateSettings( field ),
+	];
 	const typeLabel =
 		TYPE_OPTIONS.find( ( t ) => t.value === field.type )?.label ??
 		field.type;
@@ -217,6 +224,22 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 					) }
 				</p>
 			) ) }
+			<details className="nf-field__more">
+				<summary>
+					{ sprintf(
+						/* translators: %s: field label. */
+						__( 'Settings for %s', 'normalized-fields' ),
+						label
+					) }
+				</summary>
+				<FieldSettings
+					field={ field }
+					id={ id }
+					onChange={ ( changes ) =>
+						ctx.change( updateField( ctx.fields, path, changes ) )
+					}
+				/>
+			</details>
 			{ isContainer && (
 				<div className="nf-field__children">
 					<FieldList
@@ -398,6 +421,7 @@ export default function CollectionBuilder( {
 			setFields(
 				updateField( draft.fields, path, {
 					type,
+					...settingsForType( field, type ),
 					...( CONTAINER_TYPES.includes( type ) && ! field.sub_fields
 						? { sub_fields: [] }
 						: {} ),
@@ -501,7 +525,7 @@ export default function CollectionBuilder( {
 			);
 			return;
 		}
-		if ( problems.length > 0 ) {
+		if ( problems.length > 0 || settingsProblems( draft.fields ) ) {
 			setError(
 				__(
 					'Fix the problems marked on the fields before saving.',
@@ -658,6 +682,14 @@ export default function CollectionBuilder( {
 				/>
 			</div>
 		</section>
+	);
+}
+
+function settingsProblems( fields ) {
+	return fields.some(
+		( f ) =>
+			validateSettings( f ).length > 0 ||
+			settingsProblems( f.sub_fields ?? [] )
 	);
 }
 

@@ -1,0 +1,312 @@
+import {
+	CheckboxControl,
+	SelectControl,
+	TextControl,
+	TextareaControl,
+} from '@wordpress/components';
+import { __ } from '@wordpress/i18n';
+import {
+	BOOLEAN_TYPES,
+	CHOICE_TYPES,
+	NUMBER_TYPES,
+	TEXT_TYPES,
+	choicesToText,
+	hasTypeSettings,
+	isMultiple,
+	repeatedChoices,
+	textToChoices,
+} from './fieldSettings';
+
+const flag = ( value ) => ( value ? 1 : 0 );
+
+// Settings panel of one field: label, name and type stay in the row; this holds the rest.
+export default function FieldSettings( { field, id, onChange } ) {
+	const set = ( key ) => ( value ) => onChange( { [ key ]: value } );
+	const text = ( key, label, extra = {} ) => (
+		<TextControl
+			__nextHasNoMarginBottom
+			__next40pxDefaultSize
+			label={ label }
+			value={ field[ key ] ?? '' }
+			onChange={ set( key ) }
+			{ ...extra }
+		/>
+	);
+	const isChoice = CHOICE_TYPES.includes( field.type );
+	const isNumber = NUMBER_TYPES.includes( field.type );
+	const isText = TEXT_TYPES.includes( field.type );
+	const isBool = BOOLEAN_TYPES.includes( field.type );
+	const choicesText = choicesToText( field.choices );
+	const repeated = repeatedChoices( choicesText );
+	const choicesId = `nf-choices-${ id }`;
+
+	return (
+		<div className="nf-field__settings">
+			<CheckboxControl
+				__nextHasNoMarginBottom
+				label={ __( 'Required', 'normalized-fields' ) }
+				checked={ Number( field.required ) === 1 }
+				onChange={ ( v ) => onChange( { required: flag( v ) } ) }
+			/>
+			<TextareaControl
+				__nextHasNoMarginBottom
+				label={ __( 'Instructions', 'normalized-fields' ) }
+				help={ __(
+					'Shown to editors under the field label.',
+					'normalized-fields'
+				) }
+				rows={ 2 }
+				value={ field.instructions ?? '' }
+				onChange={ set( 'instructions' ) }
+			/>
+			{ hasTypeSettings( field.type ) && (
+				<>
+					{ isText &&
+						text(
+							'default_value',
+							__( 'Default value', 'normalized-fields' )
+						) }
+					{ isText &&
+						field.type !== 'password' &&
+						text(
+							'placeholder',
+							__( 'Placeholder', 'normalized-fields' )
+						) }
+					{ isText &&
+						[ 'text', 'textarea' ].includes( field.type ) &&
+						text(
+							'maxlength',
+							__( 'Character limit', 'normalized-fields' ),
+							{
+								type: 'number',
+								min: 0,
+								help: __(
+									'Leave empty for no limit.',
+									'normalized-fields'
+								),
+							}
+						) }
+					{ field.type === 'textarea' &&
+						text( 'rows', __( 'Rows', 'normalized-fields' ), {
+							type: 'number',
+							min: 1,
+						} ) }
+					{ isNumber && (
+						<>
+							{ text(
+								'default_value',
+								__( 'Default value', 'normalized-fields' ),
+								{
+									type: 'number',
+								}
+							) }
+							{ text(
+								'min',
+								__( 'Minimum', 'normalized-fields' ),
+								{
+									type: 'number',
+								}
+							) }
+							{ text(
+								'max',
+								__( 'Maximum', 'normalized-fields' ),
+								{
+									type: 'number',
+								}
+							) }
+							{ text( 'step', __( 'Step', 'normalized-fields' ), {
+								type: 'number',
+								min: 0,
+							} ) }
+							{ text(
+								'prepend',
+								__(
+									'Text before the value',
+									'normalized-fields'
+								)
+							) }
+							{ text(
+								'append',
+								__(
+									'Text after the value',
+									'normalized-fields'
+								)
+							) }
+						</>
+					) }
+					{ isChoice && (
+						<>
+							<TextareaControl
+								__nextHasNoMarginBottom
+								id={ choicesId }
+								label={ __( 'Choices', 'normalized-fields' ) }
+								help={ __(
+									'One choice per line, as "value : label". With no label, the value is shown.',
+									'normalized-fields'
+								) }
+								rows={ 5 }
+								value={ choicesText }
+								onChange={ ( v ) =>
+									onChange( { choices: textToChoices( v ) } )
+								}
+							/>
+							{ repeated.length > 0 && (
+								<p className="nf-field__problem" role="note">
+									{ __(
+										'A value is repeated; only its last label is kept.',
+										'normalized-fields'
+									) }
+								</p>
+							) }
+							{ isMultiple( field ) ? (
+								<TextareaControl
+									__nextHasNoMarginBottom
+									label={ __(
+										'Default values',
+										'normalized-fields'
+									) }
+									help={ __(
+										'One value per line.',
+										'normalized-fields'
+									) }
+									rows={ 3 }
+									value={ field.default_value ?? '' }
+									onChange={ set( 'default_value' ) }
+								/>
+							) : (
+								text(
+									'default_value',
+									__( 'Default value', 'normalized-fields' )
+								)
+							) }
+							{ [ 'select', 'radio', 'button_group' ].includes(
+								field.type
+							) && (
+								<CheckboxControl
+									__nextHasNoMarginBottom
+									label={ __(
+										'Allow an empty choice',
+										'normalized-fields'
+									) }
+									checked={ Number( field.allow_null ) === 1 }
+									onChange={ ( v ) =>
+										onChange( { allow_null: flag( v ) } )
+									}
+								/>
+							) }
+							{ field.type === 'select' && (
+								<CheckboxControl
+									__nextHasNoMarginBottom
+									label={ __(
+										'Allow several choices',
+										'normalized-fields'
+									) }
+									checked={ Number( field.multiple ) === 1 }
+									onChange={ ( v ) =>
+										onChange( { multiple: flag( v ) } )
+									}
+								/>
+							) }
+							{ [ 'checkbox', 'radio', 'button_group' ].includes(
+								field.type
+							) && (
+								<SelectControl
+									__nextHasNoMarginBottom
+									__next40pxDefaultSize
+									label={ __(
+										'Layout',
+										'normalized-fields'
+									) }
+									value={ field.layout ?? 'vertical' }
+									options={ [
+										{
+											value: 'vertical',
+											label: __(
+												'Vertical',
+												'normalized-fields'
+											),
+										},
+										{
+											value: 'horizontal',
+											label: __(
+												'Horizontal',
+												'normalized-fields'
+											),
+										},
+									] }
+									onChange={ set( 'layout' ) }
+								/>
+							) }
+							<SelectControl
+								__nextHasNoMarginBottom
+								__next40pxDefaultSize
+								label={ __(
+									'Return format',
+									'normalized-fields'
+								) }
+								value={ field.return_format ?? 'value' }
+								options={ [
+									{
+										value: 'value',
+										label: __(
+											'Value',
+											'normalized-fields'
+										),
+									},
+									{
+										value: 'label',
+										label: __(
+											'Label',
+											'normalized-fields'
+										),
+									},
+									{
+										value: 'array',
+										label: __(
+											'Both (array)',
+											'normalized-fields'
+										),
+									},
+								] }
+								onChange={ set( 'return_format' ) }
+							/>
+						</>
+					) }
+					{ isBool && (
+						<>
+							{ text(
+								'message',
+								__(
+									'Text next to the checkbox',
+									'normalized-fields'
+								)
+							) }
+							<CheckboxControl
+								__nextHasNoMarginBottom
+								label={ __(
+									'On by default',
+									'normalized-fields'
+								) }
+								checked={ Number( field.default_value ) === 1 }
+								onChange={ ( v ) =>
+									onChange( { default_value: flag( v ) } )
+								}
+							/>
+							<CheckboxControl
+								__nextHasNoMarginBottom
+								label={ __(
+									'Show as a switch',
+									'normalized-fields'
+								) }
+								checked={ Number( field.ui ) === 1 }
+								onChange={ ( v ) =>
+									onChange( { ui: flag( v ) } )
+								}
+							/>
+						</>
+					) }
+				</>
+			) }
+		</div>
+	);
+}
