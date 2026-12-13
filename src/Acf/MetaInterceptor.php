@@ -1086,7 +1086,7 @@ final class MetaInterceptor {
 	private function assertWithinCeiling( int $rows, string $seriesKey ): void {
 		$ceiling = max( 1, (int) apply_filters( 'nf/meta/series_row_ceiling', self::SERIES_ROW_CEILING, $seriesKey ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		if ( $rows > $ceiling ) {
-			throw new \RuntimeException( sprintf( 'Series write of %d rows is over the ceiling of %d.', $rows, $ceiling ) );
+			throw new \RuntimeException( esc_html( sprintf( 'Series write of %d rows is over the ceiling of %d.', $rows, $ceiling ) ) );
 		}
 	}
 

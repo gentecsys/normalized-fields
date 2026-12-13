@@ -166,14 +166,17 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 				++$errors;
 			}
 		);
-		$this->addCleanup( static fn() => remove_all_filters( 'nf/meta/series_row_ceiling' ) );
 		add_filter( 'nf/meta/series_row_ceiling', static fn(): int => 5 );
-		$this->assertFalse( update_post_meta( $this->post, 't24_series', '6' ) );
-		$this->assertFalse( update_post_meta( $this->post, 't24_series_9_label', 'x' ) );
-		$this->assertSame( 2, $errors );
-		$this->assertSame( array(), $store->getRows( ObjectType::Post, $this->post, 'field_t24s' ) );
-		update_post_meta( $this->post, 't24_series', '5' );
-		$this->assertCount( 5, $store->getRows( ObjectType::Post, $this->post, 'field_t24s' ) );
+		try {
+			$this->assertFalse( update_post_meta( $this->post, 't24_series', '6' ) );
+			$this->assertFalse( update_post_meta( $this->post, 't24_series_9_label', 'x' ) );
+			$this->assertSame( 2, $errors );
+			$this->assertSame( array(), $store->getRows( ObjectType::Post, $this->post, 'field_t24s' ) );
+			update_post_meta( $this->post, 't24_series', '5' );
+			$this->assertCount( 5, $store->getRows( ObjectType::Post, $this->post, 'field_t24s' ) );
+		} finally {
+			remove_all_filters( 'nf/meta/series_row_ceiling' );
+		}
 	}
 
 	/**
