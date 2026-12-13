@@ -203,6 +203,9 @@ final class JsonSync {
 			'imported' => array(),
 			'errors'   => array(),
 		);
+		if ( ! is_dir( $this->dir() ) ) {
+			return $result;
+		}
 		$hashes = $this->hashes();
 		$names  = scandir( $this->dir() );
 		foreach ( is_array( $names ) ? $names : array() as $name ) {

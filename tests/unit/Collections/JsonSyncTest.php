@@ -187,7 +187,7 @@ class JsonSyncTest extends WP_UnitTestCase {
 		$repo->save( $this->group( 'One' ) );
 		$file = $this->dir . '/group_events.json';
 
-		// The database moves on but the write fails (file made unwritable by replacing it with a directory is not portable, so skip the hook).
+		// The database moves on but the file write fails (simulated by dropping the save hook).
 		remove_all_actions( 'nf/collections/saved' );
 		$repo->save( $this->group( 'Two' ) );
 		$this->assertSame( array(), $sync->import()['imported'] );
@@ -221,5 +221,34 @@ class JsonSyncTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'group_new' ), $sync->import()['imported'] );
 		$this->assertSame( 0, $fired );
 		$this->assertSame( array(), $sync->import()['imported'] ); // Without an export in between.
+	}
+
+	/**
+	 * No folder yet: import does nothing and raises no warning.
+	 */
+	public function test_import_without_folder_is_empty(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync ) = $this->sync();
+		$this->assertSame(
+			array(
+				'imported' => array(),
+				'errors'   => array(),
+			),
+			$sync->import()
+		);
+	}
+
+	/**
+	 * A never-synced file for an existing, different collection is a conflict.
+	 */
+	public function test_unsynced_file_for_existing_collection_is_conflict(): void {
+		list( $sync, $repo ) = $this->sync();
+		$repo->save( $this->group( 'Db' ) ); // Sync off: no file, no hash.
+		update_option( JsonSync::OPTION, '1' );
+		wp_mkdir_p( $this->dir );
+		file_put_contents( $this->dir . '/group_events.json', wp_json_encode( JsonSync::document( $this->group( 'File' ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$result = $sync->import();
+		$this->assertSame( array( 'group_events.json' ), $result['errors'] );
+		$this->assertSame( 'Db', $repo->get( 'group_events' )['title'] );
 	}
 }
