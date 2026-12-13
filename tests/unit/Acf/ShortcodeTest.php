@@ -627,6 +627,30 @@ class ShortcodeTest extends WP_UnitTestCase {
 		$block = array( 'blockName' => 'core/latest-posts' );
 		$sc->pushBlockAuthor( null, $block );
 		$sc->popBlockAuthor( '', $block );
-		$this->assertStringStartsWith( 'Hello', $sc->render( array( 'field' => 't72_text', 'post_id' => $id ) ) );
+		$this->assertStringStartsWith(
+			'Hello',
+			$sc->render(
+				array(
+					'field'   => 't72_text',
+					'post_id' => $id,
+				)
+			)
+		);
+
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$this->put( ObjectType::User, $admin, array( 'field_t72_text' => 'admin value' ) );
+		$cross = array(
+			'field'   => 't72_text',
+			'post_id' => 'user_' . $admin,
+		);
+		$sc->pushBlockAuthor( null, $block );
+		$this->assertSame( '', $sc->render( $cross ), 'no cross-object rights inside Latest Posts' );
+		$sc->popBlockAuthor( '', $block );
+		$this->assertSame( 'admin value', $sc->render( $cross ), 'theme code trusted after the block' );
+		$sc->pushBlockAuthor( '<p>cached</p>', $block );
+		$this->assertSame( 'admin value', $sc->render( $cross ), 'a short-circuited block pushes nothing' );
+
+		$this->assertSame( '&#91;acf x]', $sc->encodeBlockLeftover( '[acf x]', array( 'blockName' => 'core/post-excerpt' ) ) );
+		$this->assertSame( '[acf x]', $sc->encodeBlockLeftover( '[acf x]', array( 'blockName' => 'core/paragraph' ) ) );
 	}
 }

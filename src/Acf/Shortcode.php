@@ -101,7 +101,7 @@ final class Shortcode {
 	 * @return mixed
 	 */
 	public function pushBlockAuthor( mixed $pre, mixed $block ): mixed {
-		if ( is_array( $block ) && 'core/latest-posts' === ( $block['blockName'] ?? '' ) ) {
+		if ( null === $pre && is_array( $block ) && 'core/latest-posts' === ( $block['blockName'] ?? '' ) ) {
 			$this->authors[] = 0;
 		}
 		return $pre;
