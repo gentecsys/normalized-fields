@@ -417,6 +417,10 @@ export default function CollectionsList( { onOpen } ) {
 	}
 
 	const editable = Boolean( window.nfAdmin?.collectionsEditable );
+	// The bar under the nav that says why (see App.js).
+	const noteId = window.nfAdmin?.bridge
+		? 'nf-notice-bridge'
+		: 'nf-notice-collections-read-only';
 	const start = initialView();
 	const modified = JSON.stringify( view ) !== JSON.stringify( start );
 
@@ -429,11 +433,7 @@ export default function CollectionsList( { onOpen } ) {
 						onClick={ () => onOpen( 'new' ) }
 						disabled={ ! editable }
 						accessibleWhenDisabled
-						aria-describedby={
-							editable
-								? undefined
-								: 'nf-notice-collections-read-only'
-						}
+						aria-describedby={ editable ? undefined : noteId }
 					>
 						{ __( 'Add collection', 'normalized-fields' ) }
 					</Button>

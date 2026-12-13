@@ -208,15 +208,38 @@ export default function App() {
 
 	// Screen-level messages, shown as bars under the nav.
 	const notices = [];
-	if ( current === 'collections' && ! window.nfAdmin?.collectionsEditable ) {
+	const readOnly =
+		current === 'collections' && ! window.nfAdmin?.collectionsEditable;
+	const fieldGroups = {
+		label: __( 'Go to field groups', 'normalized-fields' ),
+		href: 'edit.php?post_type=acf-field-group',
+	};
+	if ( window.nfAdmin?.bridge ) {
+		notices.push(
+			<NoticeBar
+				key="bridge"
+				id="nf-notice-bridge"
+				action={ readOnly ? fieldGroups : undefined }
+			>
+				<strong>{ __( 'Bridge mode.', 'normalized-fields' ) }</strong>{ ' ' }
+				{ __(
+					'ACF or Secure Custom Fields is active, so Normalized Fields runs beside it to port your existing field groups and their values. Bridge mode is for porting, not a performance mode: run Normalized Fields on its own for full speed.',
+					'normalized-fields'
+				) }
+				{ readOnly &&
+					' ' +
+						__(
+							'Until then, collections are created and edited in ACF or Secure Custom Fields.',
+							'normalized-fields'
+						) }
+			</NoticeBar>
+		);
+	} else if ( readOnly ) {
 		notices.push(
 			<NoticeBar
 				key="read-only"
 				id="nf-notice-collections-read-only"
-				action={ {
-					label: __( 'Go to field groups', 'normalized-fields' ),
-					href: 'edit.php?post_type=acf-field-group',
-				} }
+				action={ fieldGroups }
 			>
 				{ __(
 					'Collections cannot be added here while ACF or Secure Custom Fields is active: create and edit field groups there, and Normalized Fields picks them up.',

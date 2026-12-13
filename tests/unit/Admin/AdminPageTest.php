@@ -112,6 +112,22 @@ class AdminPageTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * In bridge mode (ACF or SCF loaded) the heading carries a "Bridge mode" badge; otherwise it does not.
+	 *
+	 * @return void
+	 */
+	public function test_render_shows_bridge_badge_only_in_bridge_mode(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		( new AdminPage( static fn(): bool => false ) )->render();
+		$bridge = (string) ob_get_clean();
+		$this->assertMatchesRegularExpression( '#Normalized Fields <span class="nf-mode-badge">Bridge mode</span></h1>#', $bridge );
+		ob_start();
+		( new AdminPage( static fn(): bool => true ) )->render();
+		$this->assertStringNotContainsString( 'nf-mode-badge', (string) ob_get_clean() );
+	}
+
+	/**
 	 * Render prints nothing for subscriber.
 	 */
 	public function test_render_prints_nothing_for_subscriber(): void {
@@ -168,6 +184,7 @@ class AdminPageTest extends WP_UnitTestCase {
 		try {
 			( new AdminPage( static fn(): bool => true ) )->enqueue( 'toplevel_page_' . AdminPage::SLUG );
 			$this->assertStringContainsString( '"collectionsEditable":true', implode( '', (array) wp_scripts()->get_data( AdminPage::HANDLE, 'before' ) ) );
+			$this->assertStringContainsString( '"bridge":false', implode( '', (array) wp_scripts()->get_data( AdminPage::HANDLE, 'before' ) ) );
 			$before = implode( '', (array) wp_scripts()->get_data( AdminPage::HANDLE, 'before' ) );
 			$this->assertStringContainsString( '"postTypes":[', $before );
 			$this->assertStringContainsString( '"value":"post"', $before );
@@ -177,6 +194,12 @@ class AdminPageTest extends WP_UnitTestCase {
 			wp_deregister_script( AdminPage::HANDLE );
 			( new AdminPage() )->enqueue( 'toplevel_page_' . AdminPage::SLUG );
 			$this->assertStringContainsString( '"collectionsEditable":false', implode( '', (array) wp_scripts()->get_data( AdminPage::HANDLE, 'before' ) ) );
+			$this->assertStringContainsString( '"bridge":false', implode( '', (array) wp_scripts()->get_data( AdminPage::HANDLE, 'before' ) ) );
+			wp_dequeue_script( AdminPage::HANDLE );
+			wp_scripts()->registered[ AdminPage::HANDLE ]->extra = array();
+			wp_deregister_script( AdminPage::HANDLE );
+			( new AdminPage( static fn(): bool => false ) )->enqueue( 'toplevel_page_' . AdminPage::SLUG );
+			$this->assertStringContainsString( '"bridge":true', implode( '', (array) wp_scripts()->get_data( AdminPage::HANDLE, 'before' ) ) );
 		} finally {
 			unlink( $asset ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		}
