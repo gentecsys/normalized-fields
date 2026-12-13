@@ -29,6 +29,13 @@ final class AdminPage {
 	public const MENU_ICON = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0zIC0zIDM2IDM2Ij48ZyBmaWxsPSJibGFjayI+PHJlY3QgeD0iMCIgeT0iMCIgd2lkdGg9IjYiIGhlaWdodD0iNiIgcng9IjEuMiIvPjxyZWN0IHg9IjI0IiB5PSIwIiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS4yIi8+PHJlY3QgeD0iMCIgeT0iOCIgd2lkdGg9IjYiIGhlaWdodD0iNiIgcng9IjEuMiIvPjxyZWN0IHg9IjgiIHk9IjgiIHdpZHRoPSI2IiBoZWlnaHQ9IjYiIHJ4PSIxLjIiLz48cmVjdCB4PSIyNCIgeT0iOCIgd2lkdGg9IjYiIGhlaWdodD0iNiIgcng9IjEuMiIvPjxyZWN0IHg9IjAiIHk9IjE2IiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS4yIi8+PHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS4yIi8+PHJlY3QgeD0iMjQiIHk9IjE2IiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS4yIi8+PHJlY3QgeD0iMCIgeT0iMjQiIHdpZHRoPSI2IiBoZWlnaHQ9IjYiIHJ4PSIxLjIiLz48cmVjdCB4PSIyNCIgeT0iMjQiIHdpZHRoPSI2IiBoZWlnaHQ9IjYiIHJ4PSIxLjIiLz48L2c+PGcgZmlsbD0iYmxhY2siIGZpbGwtb3BhY2l0eT0iMC4yMiI+PHJlY3QgeD0iOCIgeT0iMCIgd2lkdGg9IjYiIGhlaWdodD0iNiIgcng9IjEuMiIvPjxyZWN0IHg9IjE2IiB5PSIwIiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS4yIi8+PHJlY3QgeD0iMTYiIHk9IjgiIHdpZHRoPSI2IiBoZWlnaHQ9IjYiIHJ4PSIxLjIiLz48cmVjdCB4PSI4IiB5PSIxNiIgd2lkdGg9IjYiIGhlaWdodD0iNiIgcng9IjEuMiIvPjxyZWN0IHg9IjgiIHk9IjI0IiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS4yIi8+PHJlY3QgeD0iMTYiIHk9IjI0IiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS4yIi8+PC9nPjwvc3ZnPgo=';
 
 	/**
+	 * Constructor.
+	 *
+	 * @param \Closure|null $editable Returns whether collections can be created and edited here; null means they cannot.
+	 */
+	public function __construct( private readonly ?\Closure $editable = null ) {}
+
+	/**
 	 * Add the hooks.
 	 *
 	 * @return void
@@ -94,6 +101,11 @@ final class AdminPage {
 		$asset = require $assetFile;
 		$url   = plugins_url( 'admin/build/', dirname( __DIR__, 2 ) . '/normalized-fields.php' );
 		wp_enqueue_script( self::HANDLE, $url . 'index.js', $asset['dependencies'], (string) $asset['version'], true );
+		wp_add_inline_script(
+			self::HANDLE,
+			'window.nfAdmin = ' . wp_json_encode( array( 'collectionsEditable' => null !== $this->editable && (bool) ( $this->editable )() ) ) . ';',
+			'before'
+		);
 		wp_set_script_translations( self::HANDLE, 'normalized-fields' );
 		if ( is_readable( $dir . 'style-index.css' ) ) {
 			wp_enqueue_style( self::HANDLE, $url . 'style-index.css', array( 'wp-components' ), (string) $asset['version'] );

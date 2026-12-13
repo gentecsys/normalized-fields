@@ -423,9 +423,14 @@ export default function CollectionsList( { onOpen } ) {
 		<OpenContext.Provider value={ onOpen }>
 			<section className="nf-admin__panel">
 				<div className="nf-list-bar">
-					<Button variant="primary" onClick={ () => onOpen( 'new' ) }>
-						{ __( 'Add collection', 'normalized-fields' ) }
-					</Button>
+					{ window.nfAdmin?.collectionsEditable && (
+						<Button
+							variant="primary"
+							onClick={ () => onOpen( 'new' ) }
+						>
+							{ __( 'Add collection', 'normalized-fields' ) }
+						</Button>
+					) }
 				</div>
 				{ state.status === 'ready' && state.items.length > 0 && (
 					<Summary items={ state.items } />

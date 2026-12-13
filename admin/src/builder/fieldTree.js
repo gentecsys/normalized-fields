@@ -96,6 +96,23 @@ export function uniqueName( base, siblings ) {
 }
 
 /**
+ * Name for a field that follows its label, unique among its siblings (the field itself is ignored).
+ *
+ * @param {Object[]} fields Tree.
+ * @param {number[]} path   Path of the field.
+ * @param {string}   label  New label.
+ * @return {string} Name.
+ */
+export function nameFollowingLabel( fields, path, label ) {
+	const list = listAt( fields, path.slice( 0, -1 ) ) ?? [];
+	const self = path[ path.length - 1 ];
+	return uniqueName(
+		nameFromLabel( label ),
+		list.filter( ( f, i ) => i !== self ).map( ( f ) => f.name )
+	);
+}
+
+/**
  * The list at a path (`[]` is the root list).
  *
  * @param {Object[]} fields Tree.

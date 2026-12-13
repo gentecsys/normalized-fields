@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { plus } from '@wordpress/icons';
 import apiFetch from '@wordpress/api-fetch';
 import {
 	Button,
@@ -15,7 +16,8 @@ import {
 	duplicateField,
 	indentField,
 	moveField,
-	nameFromLabel,
+	collectKeys,
+	nameFollowingLabel,
 	outdentField,
 	pathToField,
 	removeField,
@@ -77,6 +79,11 @@ const PROBLEMS = {
 	),
 };
 
+const NOT_EDITABLE = __(
+	'Collections cannot be created or edited here while another field plugin is active.',
+	'normalized-fields'
+);
+
 const blank = () => ( {
 	key: '',
 	title: '',
@@ -117,11 +124,12 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 					className="nf-field__name"
 					label={ __( 'Name', 'normalized-fields' ) }
 					value={ field.name ?? '' }
-					onChange={ ( value ) =>
+					onChange={ ( value ) => {
+						ctx.manualNames.add( field.key );
 						ctx.change(
 							updateField( ctx.fields, path, { name: value } )
-						)
-					}
+						);
+					} }
 				/>
 				<SelectControl
 					__nextHasNoMarginBottom
@@ -260,6 +268,24 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 	);
 }
 
+// Small, right-aligned button that adds a field (or a sub-field) at the end of a list.
+function AddButton( { ctx, parent, head = false } ) {
+	const button = (
+		<Button
+			variant="secondary"
+			size="compact"
+			icon={ plus }
+			className="nf-fields__add"
+			onClick={ () => ctx.add( parent ) }
+		>
+			{ parent.length === 0
+				? __( 'Add field', 'normalized-fields' )
+				: __( 'Add sub-field', 'normalized-fields' ) }
+		</Button>
+	);
+	return head ? button : <div className="nf-fields__addrow">{ button }</div>;
+}
+
 function FieldList( { fields, parent, depth, ctx } ) {
 	const canNest = depth <= MAX_DEPTH;
 	return (
@@ -278,17 +304,8 @@ function FieldList( { fields, parent, depth, ctx } ) {
 					) ) }
 				</ol>
 			) }
-			{ canNest && (
-				<Button
-					variant="secondary"
-					size="compact"
-					className="nf-fields__add"
-					onClick={ () => ctx.add( parent ) }
-				>
-					{ parent.length === 0
-						? __( 'Add field', 'normalized-fields' )
-						: __( 'Add sub-field', 'normalized-fields' ) }
-				</Button>
+			{ canNest && ( fields.length > 0 || parent.length > 0 ) && (
+				<AddButton ctx={ ctx } parent={ parent } />
 			) }
 		</>
 	);
@@ -313,6 +330,8 @@ export default function CollectionBuilder( {
 	const [ attempt, setAttempt ] = useState( 0 );
 	const [ announcement, setAnnouncement ] = useState( '' );
 	const focusPath = useRef( null );
+	// Keys of fields whose name was typed by hand or came from the server: those stop following the label.
+	const manualNames = useRef( new Set() );
 	const speak = setAnnouncement;
 
 	useEffect( () => {
@@ -328,6 +347,7 @@ export default function CollectionBuilder( {
 		} )
 			.then( ( res ) => {
 				if ( live ) {
+					manualNames.current = new Set( collectKeys( res.fields ) );
 					setState( { status: 'ready', saved: res } );
 					setDraft( res );
 				}
@@ -392,6 +412,7 @@ export default function CollectionBuilder( {
 
 	const ctx = {
 		fields: draft.fields,
+		manualNames: manualNames.current,
 		change: setFields,
 		problemsAt: ( path ) =>
 			problems
@@ -399,13 +420,19 @@ export default function CollectionBuilder( {
 				.map( ( p ) => p.code ),
 		onLabel: ( path, value ) => {
 			const field = pathToField( draft.fields, path );
-			const autoName =
-				! field.name ||
-				field.name === nameFromLabel( field.label ?? '' );
+			const follows = ! manualNames.current.has( field.key );
 			setFields(
 				updateField( draft.fields, path, {
 					label: value,
-					...( autoName ? { name: nameFromLabel( value ) } : {} ),
+					...( follows
+						? {
+								name: nameFollowingLabel(
+									draft.fields,
+									path,
+									value
+								),
+							}
+						: {} ),
 				} )
 			);
 		},
@@ -562,16 +589,31 @@ export default function CollectionBuilder( {
 			}
 		} catch ( err ) {
 			setError(
-				err?.message ||
-					__(
-						'The collection could not be saved.',
-						'normalized-fields'
-					)
+				err?.code === 'rest_no_route'
+					? NOT_EDITABLE
+					: ( String( err?.code ?? '' ).startsWith( 'nf_' ) &&
+							err?.message ) ||
+							__(
+								'The collection could not be saved.',
+								'normalized-fields'
+							)
 			);
 		}
 		setSaving( false );
 	};
 
+	if ( ! window.nfAdmin?.collectionsEditable ) {
+		return (
+			<section className="nf-admin__panel">
+				<Notice status="info" isDismissible={ false }>
+					{ NOT_EDITABLE }
+				</Notice>
+				<Button variant="tertiary" onClick={ onBack }>
+					{ __( '← Collections', 'normalized-fields' ) }
+				</Button>
+			</section>
+		);
+	}
 	if ( state.status === 'loading' ) {
 		return (
 			<section className="nf-admin__panel">
@@ -669,9 +711,12 @@ export default function CollectionBuilder( {
 				/>
 			</div>
 			<div className="nf-card nf-builder__card">
-				<h3 className="nf-builder__subheading">
-					{ __( 'Fields', 'normalized-fields' ) }
-				</h3>
+				<div className="nf-builder__cardhead">
+					<h3 className="nf-builder__subheading">
+						{ __( 'Fields', 'normalized-fields' ) }
+					</h3>
+					<AddButton ctx={ ctx } parent={ [] } head />
+				</div>
 				{ draft.fields.length === 0 && (
 					<p className="nf-muted">
 						{ __(
