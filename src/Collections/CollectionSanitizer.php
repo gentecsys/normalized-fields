@@ -194,9 +194,9 @@ final class CollectionSanitizer {
 				} while ( isset( $this->seen[ $fkey ] ) );
 			}
 			$this->seen[ $fkey ] = true;
-			$clean['key']  = $fkey;
-			$clean['name'] = sanitize_key( (string) ( $clean['name'] ?? '' ) );
-			$clean['type'] = $type;
+			$clean['key']        = $fkey;
+			$clean['name']       = sanitize_key( (string) ( $clean['name'] ?? '' ) );
+			$clean['type']       = $type;
 			if ( array() !== $subs ) {
 				$clean['sub_fields'] = $subs;
 			} else {
