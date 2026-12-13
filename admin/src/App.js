@@ -9,6 +9,7 @@ import { __ } from '@wordpress/i18n';
 import { Icon, category, tool } from '@wordpress/icons';
 import CollectionsList from './CollectionsList';
 import CollectionBuilder from './CollectionBuilder';
+import NoticeBar from './NoticeBar';
 
 const pulse = (
 	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -205,6 +206,26 @@ export default function App() {
 	const navMount = document.getElementById( 'nf-admin-nav' );
 	const nav = <Nav current={ current } onNavigate={ navigate } />;
 
+	// Screen-level messages, shown as bars under the nav.
+	const notices = [];
+	if ( current === 'collections' && ! window.nfAdmin?.collectionsEditable ) {
+		notices.push(
+			<NoticeBar
+				key="read-only"
+				id="nf-notice-collections-read-only"
+				action={ {
+					label: __( 'Go to field groups', 'normalized-fields' ),
+					href: 'edit.php?post_type=acf-field-group',
+				} }
+			>
+				{ __(
+					'Collections cannot be added here while ACF or Secure Custom Fields is active: create and edit field groups there, and Normalized Fields picks them up.',
+					'normalized-fields'
+				) }
+			</NoticeBar>
+		);
+	}
+
 	let screen = <Placeholder section={ section } />;
 	if ( current === 'collections' ) {
 		screen = collection ? (
@@ -223,9 +244,14 @@ export default function App() {
 	}
 
 	return (
-		<div className="nf-admin">
-			{ navMount ? createPortal( nav, navMount ) : nav }
-			{ screen }
-		</div>
+		<>
+			{ notices.length > 0 && (
+				<div className="nf-notice-bars">{ notices }</div>
+			) }
+			<div className="nf-admin">
+				{ navMount ? createPortal( nav, navMount ) : nav }
+				{ screen }
+			</div>
+		</>
 	);
 }

@@ -613,9 +613,6 @@ export default function CollectionBuilder( {
 	if ( ! window.nfAdmin?.collectionsEditable ) {
 		return (
 			<section className="nf-admin__panel">
-				<Notice status="info" isDismissible={ false }>
-					{ NOT_EDITABLE }
-				</Notice>
 				<Button variant="tertiary" onClick={ onBack }>
 					{ __( '← Collections', 'normalized-fields' ) }
 				</Button>
