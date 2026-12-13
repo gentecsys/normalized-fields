@@ -142,15 +142,8 @@ export default function App() {
 	const [ current, setCurrent ] = useState( sectionFromUrl );
 	const [ collection, setCollection ] = useState( collectionFromUrl );
 	const dirty = useRef( false );
-
-	useEffect( () => {
-		const onPop = () => {
-			setCurrent( sectionFromUrl() );
-			setCollection( collectionFromUrl() );
-		};
-		window.addEventListener( 'popstate', onPop );
-		return () => window.removeEventListener( 'popstate', onPop );
-	}, [] );
+	const shown = useRef( { section: current, collection } );
+	shown.current = { section: current, collection };
 
 	const leave = useCallback(
 		() =>
@@ -164,6 +157,25 @@ export default function App() {
 			),
 		[]
 	);
+
+	useEffect( () => {
+		const onPop = () => {
+			if ( dirty.current && ! leave() ) {
+				// Stay on the builder: put the address back.
+				window.history.pushState(
+					null,
+					'',
+					urlFor( shown.current.section, shown.current.collection )
+				);
+				return;
+			}
+			dirty.current = false;
+			setCurrent( sectionFromUrl() );
+			setCollection( collectionFromUrl() );
+		};
+		window.addEventListener( 'popstate', onPop );
+		return () => window.removeEventListener( 'popstate', onPop );
+	}, [ leave ] );
 
 	const navigate = useCallback(
 		( name, key = '', replace = false ) => {
