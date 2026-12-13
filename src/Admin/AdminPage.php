@@ -103,13 +103,50 @@ final class AdminPage {
 		wp_enqueue_script( self::HANDLE, $url . 'index.js', $asset['dependencies'], (string) $asset['version'], true );
 		wp_add_inline_script(
 			self::HANDLE,
-			'window.nfAdmin = ' . wp_json_encode( array( 'collectionsEditable' => null !== $this->editable && (bool) ( $this->editable )() ) ) . ';',
+			'window.nfAdmin = ' . wp_json_encode(
+				array(
+					'collectionsEditable' => null !== $this->editable && (bool) ( $this->editable )(),
+					'site'                => $this->siteChoices(),
+				)
+			) . ';',
 			'before'
 		);
 		wp_set_script_translations( self::HANDLE, 'normalized-fields' );
 		if ( is_readable( $dir . 'style-index.css' ) ) {
 			wp_enqueue_style( self::HANDLE, $url . 'style-index.css', array( 'wp-components' ), (string) $asset['version'] );
 		}
+	}
+
+	/**
+	 * Post types, taxonomies and roles of this site, as suggestions for the builder's settings.
+	 *
+	 * @return array<string, array<int, array{value: string, label: string}>>
+	 */
+	private function siteChoices(): array {
+		$out = array(
+			'postTypes'  => array(),
+			'taxonomies' => array(),
+			'roles'      => array(),
+		);
+		foreach ( get_post_types( array( 'show_ui' => true ), 'objects' ) as $slug => $type ) {
+			$out['postTypes'][] = array(
+				'value' => (string) $slug,
+				'label' => (string) $type->labels->singular_name,
+			);
+		}
+		foreach ( get_taxonomies( array( 'show_ui' => true ), 'objects' ) as $slug => $tax ) {
+			$out['taxonomies'][] = array(
+				'value' => (string) $slug,
+				'label' => (string) $tax->labels->singular_name,
+			);
+		}
+		foreach ( wp_roles()->get_names() as $slug => $name ) {
+			$out['roles'][] = array(
+				'value' => (string) $slug,
+				'label' => translate_user_role( (string) $name ),
+			);
+		}
+		return $out;
 	}
 
 	/**

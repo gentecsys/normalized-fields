@@ -168,6 +168,10 @@ class AdminPageTest extends WP_UnitTestCase {
 		try {
 			( new AdminPage( static fn(): bool => true ) )->enqueue( 'toplevel_page_' . AdminPage::SLUG );
 			$this->assertStringContainsString( '"collectionsEditable":true', implode( '', (array) wp_scripts()->get_data( AdminPage::HANDLE, 'before' ) ) );
+			$before = implode( '', (array) wp_scripts()->get_data( AdminPage::HANDLE, 'before' ) );
+			$this->assertStringContainsString( '"postTypes":[', $before );
+			$this->assertStringContainsString( '"value":"post"', $before );
+			$this->assertStringContainsString( '"value":"administrator"', $before );
 			wp_dequeue_script( AdminPage::HANDLE );
 			wp_scripts()->registered[ AdminPage::HANDLE ]->extra = array();
 			wp_deregister_script( AdminPage::HANDLE );

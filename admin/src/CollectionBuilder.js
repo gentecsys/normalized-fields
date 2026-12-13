@@ -69,6 +69,14 @@ const PROBLEMS = {
 		'has a minimum above its maximum (see its settings)',
 		'normalized-fields'
 	),
+	size_min_max: __(
+		'has a minimum file size above its maximum (see its settings)',
+		'normalized-fields'
+	),
+	taxonomy_empty: __(
+		'needs a taxonomy (see its settings)',
+		'normalized-fields'
+	),
 	choices_empty: __(
 		'needs at least one choice (see its settings)',
 		'normalized-fields'
