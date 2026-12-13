@@ -61,13 +61,33 @@ final class ColdSlots {
 	}
 
 	/**
-	 * Take a free slot without waiting.
+	 * How many slots one client may use (filter `nf/rest/slot_share`): half of them, at least one.
 	 *
 	 * @param string $kind Slot kind.
-	 * @return string|null The held lock name, or null when every slot is busy.
+	 * @return int
 	 */
-	public function take( string $kind ): ?string {
-		for ( $i = 0, $n = $this->size( $kind ); $i < $n; $i++ ) {
+	public function share( string $kind ): int {
+		$size  = $this->size( $kind );
+		$share = (int) apply_filters( 'nf/rest/slot_share', max( 1, intdiv( $size, 2 ) ), $kind ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return min( $size, max( 1, $share ) );
+	}
+
+	/**
+	 * Take a free slot without waiting.
+	 *
+	 * With a client key the client only tries its own window of slots (a start taken from the key, wrapping), so one client
+	 * cannot hold every slot. This needs no shared counter.
+	 *
+	 * @param string      $kind   Slot kind.
+	 * @param string|null $client Client key (address); null tries every slot.
+	 * @return string|null The held lock name, or null when every usable slot is busy.
+	 */
+	public function take( string $kind, ?string $client = null ): ?string {
+		$n     = $this->size( $kind );
+		$count = null === $client || '' === $client ? $n : $this->share( $kind );
+		$start = null === $client || '' === $client || $n < 1 ? 0 : (int) ( hexdec( substr( md5( $client ), 0, 6 ) ) % $n );
+		for ( $j = 0; $j < $count; $j++ ) {
+			$i    = ( $start + $j ) % $n;
 			$name = 'rest_' . $kind . '_' . $i;
 			if ( ( $this->lock )( $name ) ) {
 				return $name;

@@ -63,6 +63,21 @@ class LoadControlTest extends WP_UnitTestCase {
 		$this->assertSame( 4, $slots->size( ColdSlots::LIST ) );
 	}
 
+	public function test_one_client_cannot_hold_every_slot(): void {
+		$slots = $this->slots();
+		$this->assertSame( 2, $slots->share( ColdSlots::LIST ) );
+		$this->assertNotNull( $slots->take( ColdSlots::LIST, '203.0.113.9' ) );
+		$this->assertNotNull( $slots->take( ColdSlots::LIST, '203.0.113.9' ) );
+		$this->assertNull( $slots->take( ColdSlots::LIST, '203.0.113.9' ), 'the third request of one client is refused' );
+		$this->assertCount( 2, $this->held );
+		$this->assertNotNull( $slots->take( ColdSlots::LIST ), 'a caller without a client key tries every slot' );
+		add_filter( 'nf/rest/slot_share', static fn(): int => 4 );
+		$this->held = array();
+		for ( $i = 0; $i < 4; $i++ ) {
+			$this->assertNotNull( $slots->take( ColdSlots::LIST, '203.0.113.9' ) );
+		}
+	}
+
 	public function test_slots_run_release_and_saturate(): void {
 		$load = new LoadControl( $this->slots(), $this->limiter(), static fn(): string => '203.0.113.9' );
 		$seen = null;

@@ -41,7 +41,7 @@ final class AnonymousPolicy {
 	 */
 	public function preDispatch( mixed $result, $server, $request ): mixed {
 		unset( $server );
-		if ( null !== $result || ! $request instanceof \WP_REST_Request || is_user_logged_in() ) {
+		if ( null !== $result || ! $request instanceof \WP_REST_Request || ! LimitScope::limited() ) {
 			return $result;
 		}
 		if ( 1 !== preg_match( '#^/+nf/v1/(query|facets)/([^/]+)/*$#', strtolower( rawurldecode( $request->get_route() ) ), $m ) ) {

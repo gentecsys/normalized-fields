@@ -452,6 +452,42 @@ class QueryRestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A visitor's query leaves out password-protected posts, so filters cannot be used to guess their values.
+	 */
+	public function test_visitor_query_excludes_protected_posts(): void {
+		$this->boot();
+		$locked      = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'pw' ) );
+		$open        = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
+		$this->ids   = array( $open );
+		$this->total = 1;
+		$this->get( '/nf/v1/query/page', array( 'fields' => 'pub' ) );
+		$hit = array_values( array_filter( $this->seen->toSpec()->conditions, static fn( $c ): bool => 'ID' === $c->field && 'not_in' === $c->op ) );
+		$this->assertCount( 1, $hit );
+		$this->assertContains( (string) $locked, array_map( 'strval', $hit[0]->value ) );
+		$this->assertNotContains( (string) $open, array_map( 'strval', $hit[0]->value ) );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->get( '/nf/v1/query/page', array( 'fields' => 'pub' ) );
+		$none = array_filter( $this->seen->toSpec()->conditions, static fn( $c ): bool => 'ID' === $c->field );
+		$this->assertCount( 0, $none, 'an account with edit_posts keeps the full view' );
+	}
+
+	/**
+	 * A subscriber is limited like a visitor; the exemption capability is filterable.
+	 */
+	public function test_limits_need_the_exempt_capability(): void {
+		wp_set_current_user( 0 );
+		$this->assertTrue( \NF\Rest\LimitScope::limited() );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertTrue( \NF\Rest\LimitScope::limited() );
+		add_filter( 'nf/rest/exempt_capability', static fn(): string => 'read' );
+		$this->assertFalse( \NF\Rest\LimitScope::limited() );
+		remove_all_filters( 'nf/rest/exempt_capability' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'author' ) ) );
+		$this->assertFalse( \NF\Rest\LimitScope::limited() );
+	}
+
+	/**
 	 * Password-protected posts expose neither title, link nor values to visitors.
 	 */
 	public function test_protected_posts_are_redacted(): void {

@@ -157,7 +157,7 @@ final class QueryController {
 	 */
 	public function facets( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$post_type = (string) $request['post_type'];
-		$anon      = ! is_user_logged_in();
+		$anon      = LimitScope::limited();
 		$fields    = $this->fieldsFor( $post_type );
 
 		$param = $request->get_param( 'facets' );
@@ -361,7 +361,7 @@ final class QueryController {
 	 */
 	public function query( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$post_type = (string) $request['post_type'];
-		$anon      = ! is_user_logged_in();
+		$anon      = LimitScope::limited();
 		$fields    = $this->fieldsFor( $post_type );
 
 		$embed = $this->embeds( $request->get_param( 'embed' ), $fields );
@@ -562,7 +562,7 @@ final class QueryController {
 	 * @return int[]|\WP_Error|\WP_REST_Response IDs, or the refusal.
 	 */
 	public function matchingIds( array $spec, string $post_type, string $status = '' ): array|\WP_Error|\WP_REST_Response {
-		$anon   = ! is_user_logged_in();
+		$anon   = LimitScope::limited();
 		$fields = $this->fieldsFor( $post_type );
 		$params = array_intersect_key( $spec, array_flip( array( 'where', 'any', 'all', 'related', 'tax', 'row', 'search' ) ) );
 		if ( $anon ) {
@@ -757,6 +757,13 @@ final class QueryController {
 			$max = (int) apply_filters( 'nf/rest/max_conditions', 8 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			if ( $anon && $count > $max ) {
 				return $this->limit( 'conditions', $max );
+			}
+
+			if ( $anon ) {
+				$hidden = LimitScope::protectedIds( $post_type );
+				if ( array() !== $hidden ) {
+					$builder->where( 'ID', 'not_in', $hidden );
+				}
 			}
 
 			$order = $this->orders( $request, $fields, $anon );

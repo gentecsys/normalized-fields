@@ -76,7 +76,7 @@ final class ColdWork {
 		if ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) {
 			return false;
 		}
-		return function_exists( 'is_user_logged_in' ) && ! is_user_logged_in();
+		return function_exists( 'is_user_logged_in' ) && \NF\Rest\LimitScope::limited();
 	}
 
 	/**
