@@ -57,6 +57,11 @@
 	padding: 24px 0;
 }
 
+/* Notices keep space below, clear of the card or button after them */
+.nf-admin .components-notice {
+	margin: 0 0 16px;
+}
+
 /* Header bar: full width under the admin bar, logo and title, then the nav */
 .nf-header {
 	display: flex;
