@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState } from '@wordpress/element';
+import {
+	createContext,
+	useContext,
+	useEffect,
+	useMemo,
+	useState,
+} from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import { Button, Notice } from '@wordpress/components';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
@@ -107,6 +113,32 @@ function Preview( { item } ) {
 	);
 }
 
+const OpenContext = createContext( () => {} );
+
+function TitleCell( { item } ) {
+	const onOpen = useContext( OpenContext );
+	if ( item.source !== 'database' || item.owner !== 'nf' ) {
+		return <span className="nf-collection-title">{ item.title }</span>;
+	}
+	return (
+		<a
+			className="nf-collection-title"
+			href={ `?page=nf&collection=${ encodeURIComponent( item.key ) }` }
+			onClick={ ( event ) => {
+				if (
+					event.button === 0 &&
+					! ( event.metaKey || event.ctrlKey || event.shiftKey )
+				) {
+					event.preventDefault();
+					onOpen( item.key );
+				}
+			} }
+		>
+			{ item.title }
+		</a>
+	);
+}
+
 const FIELDS = [
 	{
 		id: 'preview',
@@ -123,9 +155,7 @@ const FIELDS = [
 		label: __( 'Title', 'normalized-fields' ),
 		enableHiding: false,
 		enableGlobalSearch: true,
-		render: ( { item } ) => (
-			<span className="nf-collection-title">{ item.title }</span>
-		),
+		render: ( { item } ) => <TitleCell item={ item } />,
 	},
 	{
 		id: 'key',
@@ -329,7 +359,7 @@ function EmptyState() {
 	);
 }
 
-export default function CollectionsList() {
+export default function CollectionsList( { onOpen } ) {
 	const [ state, setState ] = useState( { status: 'loading', items: [] } );
 	const [ view, setView ] = useState( initialView );
 	const [ attempt, setAttempt ] = useState( 0 );
@@ -390,50 +420,57 @@ export default function CollectionsList() {
 	const modified = JSON.stringify( view ) !== JSON.stringify( start );
 
 	return (
-		<section className="nf-admin__panel">
-			{ state.status === 'ready' && state.items.length > 0 && (
-				<Summary items={ state.items } />
-			) }
-			<div className="nf-card">
-				<DataViews
-					data={ data }
-					fields={ FIELDS }
-					view={ view }
-					onChangeView={ setView }
-					defaultLayouts={ DEFAULT_LAYOUTS }
-					paginationInfo={ paginationInfo }
-					getItemId={ ( item ) => item.key }
-					isLoading={ state.status === 'loading' }
-					searchLabel={ __(
-						'Search collections',
-						'normalized-fields'
-					) }
-					empty={
-						state.items.length === 0 ? (
-							<EmptyState />
-						) : (
-							<div className="nf-empty">
-								<p className="nf-empty__title">
-									{ __(
-										'No collections match',
-										'normalized-fields'
-									) }
-								</p>
-								<Button
-									variant="secondary"
-									onClick={ () => setView( start ) }
-								>
-									{ __(
-										'Clear search and filters',
-										'normalized-fields'
-									) }
-								</Button>
-							</div>
-						)
-					}
-					onReset={ modified ? () => setView( start ) : false }
-				/>
-			</div>
-		</section>
+		<OpenContext.Provider value={ onOpen }>
+			<section className="nf-admin__panel">
+				<div className="nf-list-bar">
+					<Button variant="primary" onClick={ () => onOpen( 'new' ) }>
+						{ __( 'Add collection', 'normalized-fields' ) }
+					</Button>
+				</div>
+				{ state.status === 'ready' && state.items.length > 0 && (
+					<Summary items={ state.items } />
+				) }
+				<div className="nf-card">
+					<DataViews
+						data={ data }
+						fields={ FIELDS }
+						view={ view }
+						onChangeView={ setView }
+						defaultLayouts={ DEFAULT_LAYOUTS }
+						paginationInfo={ paginationInfo }
+						getItemId={ ( item ) => item.key }
+						isLoading={ state.status === 'loading' }
+						searchLabel={ __(
+							'Search collections',
+							'normalized-fields'
+						) }
+						empty={
+							state.items.length === 0 ? (
+								<EmptyState />
+							) : (
+								<div className="nf-empty">
+									<p className="nf-empty__title">
+										{ __(
+											'No collections match',
+											'normalized-fields'
+										) }
+									</p>
+									<Button
+										variant="secondary"
+										onClick={ () => setView( start ) }
+									>
+										{ __(
+											'Clear search and filters',
+											'normalized-fields'
+										) }
+									</Button>
+								</div>
+							)
+						}
+						onReset={ modified ? () => setView( start ) : false }
+					/>
+				</div>
+			</section>
+		</OpenContext.Provider>
 	);
 }

@@ -2,11 +2,13 @@ import {
 	createPortal,
 	useCallback,
 	useEffect,
+	useRef,
 	useState,
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Icon, category, tool } from '@wordpress/icons';
 import CollectionsList from './CollectionsList';
+import CollectionBuilder from './CollectionBuilder';
 
 const pulse = (
 	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -43,12 +45,29 @@ function sectionFromUrl() {
 	return SECTIONS.some( ( s ) => s.name === tab ) ? tab : DEFAULT_SECTION;
 }
 
-function urlFor( name ) {
+/**
+ * The collection open in the builder (`?collection=group_x`, or `new`), or an empty string.
+ *
+ * @return {string} Collection key.
+ */
+function collectionFromUrl() {
+	const key = new URLSearchParams( window.location.search ).get(
+		'collection'
+	);
+	return key && /^(new|group_[a-z0-9_]+)$/.test( key ) ? key : '';
+}
+
+function urlFor( name, collection = '' ) {
 	const url = new URL( window.location.href );
 	if ( name === DEFAULT_SECTION ) {
 		url.searchParams.delete( 'tab' );
 	} else {
 		url.searchParams.set( 'tab', name );
+	}
+	if ( collection && name === 'collections' ) {
+		url.searchParams.set( 'collection', collection );
+	} else {
+		url.searchParams.delete( 'collection' );
 	}
 	return url.pathname + url.search;
 }
@@ -121,35 +140,80 @@ function Placeholder( { section } ) {
 
 export default function App() {
 	const [ current, setCurrent ] = useState( sectionFromUrl );
+	const [ collection, setCollection ] = useState( collectionFromUrl );
+	const dirty = useRef( false );
 
 	useEffect( () => {
-		const onPop = () => setCurrent( sectionFromUrl() );
+		const onPop = () => {
+			setCurrent( sectionFromUrl() );
+			setCollection( collectionFromUrl() );
+		};
 		window.addEventListener( 'popstate', onPop );
 		return () => window.removeEventListener( 'popstate', onPop );
 	}, [] );
 
-	const navigate = useCallback(
-		( name ) => {
-			if ( name !== current ) {
-				window.history.pushState( null, '', urlFor( name ) );
-				setCurrent( name );
-			}
-		},
-		[ current ]
+	const leave = useCallback(
+		() =>
+			! dirty.current ||
+			// eslint-disable-next-line no-alert
+			window.confirm(
+				__(
+					'You have unsaved changes. Leave without saving?',
+					'normalized-fields'
+				)
+			),
+		[]
 	);
+
+	const navigate = useCallback(
+		( name, key = '', replace = false ) => {
+			if ( name === current && key === collection ) {
+				return;
+			}
+			if ( ! replace && ! leave() ) {
+				return;
+			}
+			dirty.current = false;
+			window.history[ replace ? 'replaceState' : 'pushState' ](
+				null,
+				'',
+				urlFor( name, key )
+			);
+			setCurrent( name );
+			setCollection( key );
+		},
+		[ current, collection, leave ]
+	);
+
+	const setDirty = useCallback( ( value ) => {
+		dirty.current = value;
+	}, [] );
 
 	const section = SECTIONS.find( ( s ) => s.name === current );
 	const navMount = document.getElementById( 'nf-admin-nav' );
 	const nav = <Nav current={ current } onNavigate={ navigate } />;
 
+	let screen = <Placeholder section={ section } />;
+	if ( current === 'collections' ) {
+		screen = collection ? (
+			<CollectionBuilder
+				key={ collection }
+				collection={ collection }
+				onBack={ () => navigate( 'collections' ) }
+				onSaved={ ( key ) => navigate( 'collections', key, true ) }
+				onDirty={ setDirty }
+			/>
+		) : (
+			<CollectionsList
+				onOpen={ ( key ) => navigate( 'collections', key ) }
+			/>
+		);
+	}
+
 	return (
 		<div className="nf-admin">
 			{ navMount ? createPortal( nav, navMount ) : nav }
-			{ current === 'collections' ? (
-				<CollectionsList />
-			) : (
-				<Placeholder section={ section } />
-			) }
+			{ screen }
 		</div>
 	);
 }

@@ -1,0 +1,666 @@
+import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import apiFetch from '@wordpress/api-fetch';
+import {
+	Button,
+	CheckboxControl,
+	Notice,
+	SelectControl,
+	TextControl,
+} from '@wordpress/components';
+import { __, sprintf } from '@wordpress/i18n';
+import {
+	CONTAINER_TYPES,
+	MAX_DEPTH,
+	addField,
+	duplicateField,
+	indentField,
+	moveField,
+	nameFromLabel,
+	outdentField,
+	pathToField,
+	removeField,
+	updateField,
+	validateTree,
+} from './builder/fieldTree';
+
+const TYPE_OPTIONS = [
+	[ 'text', __( 'Text', 'normalized-fields' ) ],
+	[ 'textarea', __( 'Text area', 'normalized-fields' ) ],
+	[ 'number', __( 'Number', 'normalized-fields' ) ],
+	[ 'range', __( 'Range', 'normalized-fields' ) ],
+	[ 'email', __( 'Email', 'normalized-fields' ) ],
+	[ 'url', __( 'URL', 'normalized-fields' ) ],
+	[ 'password', __( 'Password', 'normalized-fields' ) ],
+	[ 'image', __( 'Image', 'normalized-fields' ) ],
+	[ 'file', __( 'File', 'normalized-fields' ) ],
+	[ 'wysiwyg', __( 'Rich text', 'normalized-fields' ) ],
+	[ 'oembed', __( 'oEmbed', 'normalized-fields' ) ],
+	[ 'gallery', __( 'Gallery', 'normalized-fields' ) ],
+	[ 'select', __( 'Select', 'normalized-fields' ) ],
+	[ 'checkbox', __( 'Checkbox', 'normalized-fields' ) ],
+	[ 'radio', __( 'Radio', 'normalized-fields' ) ],
+	[ 'button_group', __( 'Button group', 'normalized-fields' ) ],
+	[ 'true_false', __( 'True / false', 'normalized-fields' ) ],
+	[ 'link', __( 'Link', 'normalized-fields' ) ],
+	[ 'post_object', __( 'Post object', 'normalized-fields' ) ],
+	[ 'page_link', __( 'Page link', 'normalized-fields' ) ],
+	[ 'relationship', __( 'Relationship', 'normalized-fields' ) ],
+	[ 'taxonomy', __( 'Taxonomy', 'normalized-fields' ) ],
+	[ 'user', __( 'User', 'normalized-fields' ) ],
+	[ 'google_map', __( 'Google Map', 'normalized-fields' ) ],
+	[ 'date_picker', __( 'Date picker', 'normalized-fields' ) ],
+	[ 'date_time_picker', __( 'Date time picker', 'normalized-fields' ) ],
+	[ 'time_picker', __( 'Time picker', 'normalized-fields' ) ],
+	[ 'color_picker', __( 'Colour picker', 'normalized-fields' ) ],
+	[ 'message', __( 'Message', 'normalized-fields' ) ],
+	[ 'group', __( 'Group', 'normalized-fields' ) ],
+	[ 'repeater', __( 'Series', 'normalized-fields' ) ],
+].map( ( [ value, label ] ) => ( { value, label } ) );
+
+const PROBLEMS = {
+	type: __( 'needs a type', 'normalized-fields' ),
+	key: __( 'has an invalid or repeated key', 'normalized-fields' ),
+	name: __( 'needs a name', 'normalized-fields' ),
+	name_duplicate: __(
+		'has the same name as another field at its level',
+		'normalized-fields'
+	),
+};
+
+const blank = () => ( {
+	key: '',
+	title: '',
+	active: true,
+	fields: [],
+	location: [],
+} );
+
+const pathId = ( path ) => path.join( '-' );
+
+// One field row and, for Group and Series, its sub-fields.
+function FieldRow( { field, path, siblings, depth, ctx } ) {
+	const index = path[ path.length - 1 ];
+	const id = pathId( path );
+	const isContainer = CONTAINER_TYPES.includes( field.type );
+	const label = field.label || __( '(no label)', 'normalized-fields' );
+	const problems = ctx.problemsAt( path );
+	const typeLabel =
+		TYPE_OPTIONS.find( ( t ) => t.value === field.type )?.label ??
+		field.type;
+	return (
+		<li className="nf-field" data-path={ id }>
+			<div className="nf-field__row">
+				<TextControl
+					__nextHasNoMarginBottom
+					__next40pxDefaultSize
+					className="nf-field__label"
+					label={ __( 'Label', 'normalized-fields' ) }
+					value={ field.label ?? '' }
+					onChange={ ( value ) => ctx.onLabel( path, value ) }
+				/>
+				<TextControl
+					__nextHasNoMarginBottom
+					__next40pxDefaultSize
+					className="nf-field__name"
+					label={ __( 'Name', 'normalized-fields' ) }
+					value={ field.name ?? '' }
+					onChange={ ( value ) =>
+						ctx.change(
+							updateField( ctx.fields, path, { name: value } )
+						)
+					}
+				/>
+				<SelectControl
+					__nextHasNoMarginBottom
+					__next40pxDefaultSize
+					className="nf-field__type"
+					label={ __( 'Type', 'normalized-fields' ) }
+					value={ field.type }
+					options={ TYPE_OPTIONS }
+					onChange={ ( value ) => ctx.onType( path, value ) }
+				/>
+				<div
+					className="nf-field__actions"
+					role="group"
+					aria-label={ sprintf(
+						/* translators: %s: field label. */
+						__( 'Actions for %s', 'normalized-fields' ),
+						label
+					) }
+				>
+					<Button
+						size="small"
+						icon="arrow-up-alt2"
+						label={ sprintf(
+							/* translators: %s: field label. */
+							__( 'Move %s up', 'normalized-fields' ),
+							label
+						) }
+						disabled={ index === 0 }
+						accessibleWhenDisabled
+						onClick={ () => ctx.move( path, -1 ) }
+					/>
+					<Button
+						size="small"
+						icon="arrow-down-alt2"
+						label={ sprintf(
+							/* translators: %s: field label. */
+							__( 'Move %s down', 'normalized-fields' ),
+							label
+						) }
+						disabled={ index === siblings - 1 }
+						accessibleWhenDisabled
+						onClick={ () => ctx.move( path, 1 ) }
+					/>
+					<Button
+						size="small"
+						icon="arrow-right-alt2"
+						label={ sprintf(
+							/* translators: %s: field label. */
+							__(
+								'Nest %s into the field above',
+								'normalized-fields'
+							),
+							label
+						) }
+						onClick={ () => ctx.indent( path ) }
+					/>
+					<Button
+						size="small"
+						icon="arrow-left-alt2"
+						label={ sprintf(
+							/* translators: %s: field label. */
+							__(
+								'Move %s out of its parent',
+								'normalized-fields'
+							),
+							label
+						) }
+						disabled={ depth === 0 }
+						accessibleWhenDisabled
+						onClick={ () => ctx.outdent( path ) }
+					/>
+					<Button
+						size="small"
+						icon="admin-page"
+						label={ sprintf(
+							/* translators: %s: field label. */
+							__( 'Duplicate %s', 'normalized-fields' ),
+							label
+						) }
+						onClick={ () => ctx.duplicate( path ) }
+					/>
+					<Button
+						size="small"
+						icon="trash"
+						isDestructive
+						label={ sprintf(
+							/* translators: %s: field label. */
+							__( 'Delete %s', 'normalized-fields' ),
+							label
+						) }
+						onClick={ () => ctx.remove( path ) }
+					/>
+				</div>
+			</div>
+			<p className="nf-field__meta">
+				<span className="nf-chip">{ typeLabel }</span>{ ' ' }
+				<code className="nf-collection-key">{ field.key }</code>
+			</p>
+			{ problems.map( ( code ) => (
+				<p key={ code } className="nf-field__problem" role="note">
+					{ sprintf(
+						/* translators: 1: field label, 2: problem. */
+						__( '%1$s %2$s.', 'normalized-fields' ),
+						label,
+						PROBLEMS[ code ] ?? code
+					) }
+				</p>
+			) ) }
+			{ isContainer && (
+				<div className="nf-field__children">
+					<FieldList
+						fields={ field.sub_fields ?? [] }
+						parent={ path }
+						depth={ depth + 1 }
+						ctx={ ctx }
+					/>
+				</div>
+			) }
+		</li>
+	);
+}
+
+function FieldList( { fields, parent, depth, ctx } ) {
+	const canNest = depth <= MAX_DEPTH;
+	return (
+		<>
+			{ fields.length > 0 && (
+				<ol className="nf-fields">
+					{ fields.map( ( f, i ) => (
+						<FieldRow
+							key={ f.key }
+							field={ f }
+							path={ [ ...parent, i ] }
+							siblings={ fields.length }
+							depth={ depth }
+							ctx={ ctx }
+						/>
+					) ) }
+				</ol>
+			) }
+			{ canNest && (
+				<Button
+					variant="secondary"
+					size="compact"
+					className="nf-fields__add"
+					onClick={ () => ctx.add( parent ) }
+				>
+					{ parent.length === 0
+						? __( 'Add field', 'normalized-fields' )
+						: __( 'Add sub-field', 'normalized-fields' ) }
+				</Button>
+			) }
+		</>
+	);
+}
+
+// Collection builder: `collection` is a key or `new`; `onBack`, `onSaved( key )`
+// and `onDirty( boolean )` connect it to the screen router.
+export default function CollectionBuilder( {
+	collection,
+	onBack,
+	onSaved,
+	onDirty,
+} ) {
+	const isNew = collection === 'new';
+	const [ state, setState ] = useState( {
+		status: isNew ? 'ready' : 'loading',
+		saved: blank(),
+	} );
+	const [ draft, setDraft ] = useState( blank );
+	const [ saving, setSaving ] = useState( false );
+	const [ error, setError ] = useState( '' );
+	const [ attempt, setAttempt ] = useState( 0 );
+	const [ announcement, setAnnouncement ] = useState( '' );
+	const focusPath = useRef( null );
+	const speak = setAnnouncement;
+
+	useEffect( () => {
+		if ( isNew ) {
+			setState( { status: 'ready', saved: blank() } );
+			setDraft( blank() );
+			return undefined;
+		}
+		let live = true;
+		setState( { status: 'loading', saved: blank() } );
+		apiFetch( {
+			path: `/nf/v1/admin/collections/${ encodeURIComponent( collection ) }`,
+		} )
+			.then( ( res ) => {
+				if ( live ) {
+					setState( { status: 'ready', saved: res } );
+					setDraft( res );
+				}
+			} )
+			.catch( ( err ) => {
+				if ( live ) {
+					setState( {
+						status: 'error',
+						saved: blank(),
+						message:
+							err?.code === 'nf_collection_not_found'
+								? __(
+										'This collection is not stored in the database, so it cannot be edited here.',
+										'normalized-fields'
+									)
+								: __(
+										'The collection could not be loaded.',
+										'normalized-fields'
+									),
+					} );
+				}
+			} );
+		return () => {
+			live = false;
+		};
+	}, [ collection, isNew, attempt ] );
+
+	const dirty = useMemo(
+		() => JSON.stringify( draft ) !== JSON.stringify( state.saved ),
+		[ draft, state.saved ]
+	);
+
+	useEffect( () => {
+		onDirty( dirty );
+		if ( ! dirty ) {
+			return undefined;
+		}
+		const guard = ( event ) => {
+			event.preventDefault();
+			event.returnValue = '';
+		};
+		window.addEventListener( 'beforeunload', guard );
+		return () => window.removeEventListener( 'beforeunload', guard );
+	}, [ dirty, onDirty ] );
+
+	useEffect( () => {
+		if ( focusPath.current ) {
+			const row = document.querySelector(
+				`[data-path="${ focusPath.current }"] input`
+			);
+			focusPath.current = null;
+			row?.focus();
+		}
+	}, [ draft.fields ] );
+
+	const problems = useMemo( () => validateTree( draft.fields ), [ draft ] );
+
+	const setFields = ( fields ) => setDraft( ( d ) => ( { ...d, fields } ) );
+
+	const ctx = {
+		fields: draft.fields,
+		change: setFields,
+		problemsAt: ( path ) =>
+			problems
+				.filter( ( p ) => pathId( p.path ) === pathId( path ) )
+				.map( ( p ) => p.code ),
+		onLabel: ( path, value ) => {
+			const field = pathToField( draft.fields, path );
+			const autoName =
+				! field.name ||
+				field.name === nameFromLabel( field.label ?? '' );
+			setFields(
+				updateField( draft.fields, path, {
+					label: value,
+					...( autoName ? { name: nameFromLabel( value ) } : {} ),
+				} )
+			);
+		},
+		onType: ( path, type ) => {
+			const field = pathToField( draft.fields, path );
+			if (
+				! CONTAINER_TYPES.includes( type ) &&
+				( field.sub_fields ?? [] ).length > 0
+			) {
+				setError(
+					__(
+						'Delete or move the sub-fields first: only Group and Series can hold fields.',
+						'normalized-fields'
+					)
+				);
+				return;
+			}
+			setError( '' );
+			setFields(
+				updateField( draft.fields, path, {
+					type,
+					...( CONTAINER_TYPES.includes( type ) && ! field.sub_fields
+						? { sub_fields: [] }
+						: {} ),
+				} )
+			);
+		},
+		add: ( parent ) => {
+			const out = addField(
+				draft.fields,
+				{ type: 'text', label: '' },
+				parent
+			);
+			if ( ! out ) {
+				setError(
+					__(
+						'No more fields can be added here.',
+						'normalized-fields'
+					)
+				);
+				return;
+			}
+			setError( '' );
+			focusPath.current = pathId( out.path );
+			setFields( out.fields );
+			speak( __( 'Field added.', 'normalized-fields' ) );
+		},
+		move: ( path, direction ) => {
+			const out = moveField( draft.fields, path, direction );
+			focusPath.current = pathId( out.path );
+			setFields( out.fields );
+			speak(
+				direction < 0
+					? __( 'Field moved up.', 'normalized-fields' )
+					: __( 'Field moved down.', 'normalized-fields' )
+			);
+		},
+		indent: ( path ) => {
+			const out = indentField( draft.fields, path );
+			if ( ! out ) {
+				setError(
+					__(
+						'A field can be nested only into a Group or Series just above it.',
+						'normalized-fields'
+					)
+				);
+				return;
+			}
+			setError( '' );
+			focusPath.current = pathId( out.path );
+			setFields( out.fields );
+			speak( __( 'Field nested.', 'normalized-fields' ) );
+		},
+		outdent: ( path ) => {
+			const out = outdentField( draft.fields, path );
+			if ( ! out ) {
+				return;
+			}
+			setError( '' );
+			focusPath.current = pathId( out.path );
+			setFields( out.fields );
+			speak( __( 'Field moved out.', 'normalized-fields' ) );
+		},
+		duplicate: ( path ) => {
+			const out = duplicateField( draft.fields, path );
+			if ( ! out ) {
+				return;
+			}
+			focusPath.current = pathId( out.path );
+			setFields( out.fields );
+			speak( __( 'Field duplicated.', 'normalized-fields' ) );
+		},
+		remove: ( path ) => {
+			const field = pathToField( draft.fields, path );
+			const count = 1 + countSubs( field );
+			if (
+				count > 1 &&
+				// eslint-disable-next-line no-alert
+				! window.confirm(
+					sprintf(
+						/* translators: %d: number of fields. */
+						__(
+							'Delete this field and its sub-fields (%d fields)?',
+							'normalized-fields'
+						),
+						count
+					)
+				)
+			) {
+				return;
+			}
+			setFields( removeField( draft.fields, path ) );
+			speak( __( 'Field deleted.', 'normalized-fields' ) );
+		},
+	};
+
+	const save = async () => {
+		setError( '' );
+		if ( draft.title.trim() === '' ) {
+			setError(
+				__( 'A collection needs a title.', 'normalized-fields' )
+			);
+			return;
+		}
+		if ( problems.length > 0 ) {
+			setError(
+				__(
+					'Fix the problems marked on the fields before saving.',
+					'normalized-fields'
+				)
+			);
+			return;
+		}
+		setSaving( true );
+		try {
+			const body = { ...draft };
+			if ( isNew ) {
+				delete body.key;
+			}
+			const res = await apiFetch( {
+				path: isNew
+					? '/nf/v1/admin/collections'
+					: `/nf/v1/admin/collections/${ encodeURIComponent( collection ) }`,
+				method: isNew ? 'POST' : 'PUT',
+				data: body,
+			} );
+			setState( { status: 'ready', saved: res } );
+			setDraft( res );
+			speak( __( 'Collection saved.', 'normalized-fields' ) );
+			if ( isNew ) {
+				onDirty( false );
+				onSaved( res.key );
+			}
+		} catch ( err ) {
+			setError(
+				err?.message ||
+					__(
+						'The collection could not be saved.',
+						'normalized-fields'
+					)
+			);
+		}
+		setSaving( false );
+	};
+
+	if ( state.status === 'loading' ) {
+		return (
+			<section className="nf-admin__panel">
+				<p className="nf-muted">
+					{ __( 'Loading the collection…', 'normalized-fields' ) }
+				</p>
+			</section>
+		);
+	}
+
+	if ( state.status === 'error' ) {
+		return (
+			<section className="nf-admin__panel">
+				<Notice
+					status="error"
+					isDismissible={ false }
+					actions={ [
+						{
+							label: __(
+								'Back to collections',
+								'normalized-fields'
+							),
+							onClick: onBack,
+						},
+						{
+							label: __( 'Try again', 'normalized-fields' ),
+							onClick: () => setAttempt( attempt + 1 ),
+						},
+					] }
+				>
+					{ state.message }
+				</Notice>
+			</section>
+		);
+	}
+
+	return (
+		<section className="nf-admin__panel nf-builder">
+			<div className="nf-builder__bar">
+				<Button variant="tertiary" onClick={ onBack }>
+					{ __( '← Collections', 'normalized-fields' ) }
+				</Button>
+				<h2 className="nf-builder__heading">
+					{ isNew
+						? __( 'New collection', 'normalized-fields' )
+						: __( 'Edit collection', 'normalized-fields' ) }
+				</h2>
+				<span className="nf-builder__status" role="status">
+					{ dirty
+						? __( 'Unsaved changes', 'normalized-fields' )
+						: __( 'All changes saved', 'normalized-fields' ) }
+				</span>
+				<Button
+					variant="primary"
+					onClick={ save }
+					isBusy={ saving }
+					disabled={ saving || ( ! dirty && ! isNew ) }
+					accessibleWhenDisabled
+				>
+					{ __( 'Save collection', 'normalized-fields' ) }
+				</Button>
+			</div>
+			{ error && (
+				<Notice
+					status="error"
+					isDismissible={ false }
+					onRemove={ () => setError( '' ) }
+				>
+					{ error }
+				</Notice>
+			) }
+			<p className="screen-reader-text" role="status" aria-live="polite">
+				{ announcement }
+			</p>
+			<div className="nf-card nf-builder__card">
+				<TextControl
+					__nextHasNoMarginBottom
+					__next40pxDefaultSize
+					label={ __( 'Collection title', 'normalized-fields' ) }
+					value={ draft.title }
+					required
+					onChange={ ( title ) => setDraft( { ...draft, title } ) }
+				/>
+				{ ! isNew && (
+					<p className="nf-muted">
+						{ __( 'Key:', 'normalized-fields' ) }{ ' ' }
+						<code className="nf-collection-key">{ draft.key }</code>
+					</p>
+				) }
+				<CheckboxControl
+					__nextHasNoMarginBottom
+					label={ __( 'Active', 'normalized-fields' ) }
+					checked={ draft.active !== false }
+					onChange={ ( active ) => setDraft( { ...draft, active } ) }
+				/>
+			</div>
+			<div className="nf-card nf-builder__card">
+				<h3 className="nf-builder__subheading">
+					{ __( 'Fields', 'normalized-fields' ) }
+				</h3>
+				{ draft.fields.length === 0 && (
+					<p className="nf-muted">
+						{ __(
+							'No fields yet. Add the first one.',
+							'normalized-fields'
+						) }
+					</p>
+				) }
+				<FieldList
+					fields={ draft.fields }
+					parent={ [] }
+					depth={ 0 }
+					ctx={ ctx }
+				/>
+			</div>
+		</section>
+	);
+}
+
+function countSubs( field ) {
+	return ( field.sub_fields ?? [] ).reduce(
+		( n, f ) => n + 1 + countSubs( f ),
+		0
+	);
+}
