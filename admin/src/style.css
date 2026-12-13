@@ -476,6 +476,26 @@
 	overflow: visible;
 }
 
+.nf-builder__cardhead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.nf-fields__addrow {
+	display: flex;
+	justify-content: flex-end;
+}
+
+.nf-fields__add {
+	width: auto;
+}
+
+.nf-builder__card > .nf-fields__addrow {
+	margin-top: 0;
+}
+
 .nf-builder__subheading {
 	margin: 0;
 	font-size: 15px;

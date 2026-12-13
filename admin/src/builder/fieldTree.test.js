@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	addField,
+	nameFollowingLabel,
 	countFields,
 	collectKeys,
 	duplicateField,
@@ -247,5 +248,22 @@ describe( 'validateTree', () => {
 			'key',
 			'name',
 		] );
+	} );
+} );
+
+describe( 'nameFollowingLabel', () => {
+	it( 'derives the name from the label', () => {
+		const t = addField( [], { type: 'text', label: '' }, [] ).fields;
+		assert.equal( t[ 0 ].name, 'field' );
+		assert.equal(
+			nameFollowingLabel( t, [ 0 ], 'Hero title' ),
+			'hero_title'
+		);
+	} );
+	it( 'keeps names unique among siblings, ignoring the field itself', () => {
+		let t = addField( [], { type: 'text', label: 'Title' }, [] ).fields;
+		t = addField( t, { type: 'text', label: '' }, [] ).fields;
+		assert.equal( nameFollowingLabel( t, [ 1 ], 'Title' ), 'title_2' );
+		assert.equal( nameFollowingLabel( t, [ 0 ], 'Title' ), 'title' );
 	} );
 } );

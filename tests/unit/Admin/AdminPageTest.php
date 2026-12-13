@@ -153,4 +153,28 @@ class AdminPageTest extends WP_UnitTestCase {
 			unlink( $asset ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		}
 	}
+
+	/**
+	 * The script learns whether collections can be edited.
+	 */
+	public function test_enqueue_tells_script_whether_collections_are_editable(): void {
+		$dir   = dirname( __DIR__, 3 ) . '/admin/build/';
+		$asset = $dir . 'index.asset.php';
+		if ( is_readable( $asset ) ) {
+			$this->markTestSkipped( 'Real build present.' );
+		}
+		wp_mkdir_p( $dir );
+		file_put_contents( $asset, "<?php return array( 'dependencies' => array(), 'version' => 'test' );" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		try {
+			( new AdminPage( static fn(): bool => true ) )->enqueue( 'toplevel_page_' . AdminPage::SLUG );
+			$this->assertStringContainsString( '"collectionsEditable":true', implode( '', (array) wp_scripts()->get_data( AdminPage::HANDLE, 'before' ) ) );
+			wp_dequeue_script( AdminPage::HANDLE );
+			wp_scripts()->registered[ AdminPage::HANDLE ]->extra = array();
+			wp_deregister_script( AdminPage::HANDLE );
+			( new AdminPage() )->enqueue( 'toplevel_page_' . AdminPage::SLUG );
+			$this->assertStringContainsString( '"collectionsEditable":false', implode( '', (array) wp_scripts()->get_data( AdminPage::HANDLE, 'before' ) ) );
+		} finally {
+			unlink( $asset ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+	}
 }
