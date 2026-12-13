@@ -106,6 +106,11 @@ final class MetaInterceptor {
 	private bool $passing = false;
 
 	/**
+	 * Default ceiling on the rows one raw meta write may create in a Series.
+	 */
+	private const SERIES_ROW_CEILING = 10000;
+
+	/**
 	 * Memo of Ownership::writesBoth() per field key.
 	 *
 	 * @var array<string,bool>
@@ -1072,6 +1077,20 @@ final class MetaInterceptor {
 	}
 
 	/**
+	 * Refuse a Series write above the ceiling (filter nf/meta/series_row_ceiling); reported on nf/meta/error by the caller.
+	 *
+	 * @param int    $rows      Rows the write would create.
+	 * @param string $seriesKey Series field key.
+	 * @throws \RuntimeException When over the ceiling.
+	 */
+	private function assertWithinCeiling( int $rows, string $seriesKey ): void {
+		$ceiling = max( 1, (int) apply_filters( 'nf/meta/series_row_ceiling', self::SERIES_ROW_CEILING, $seriesKey ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( $rows > $ceiling ) {
+			throw new \RuntimeException( esc_html( sprintf( 'Series write of %d rows is over the ceiling of %d.', $rows, $ceiling ) ) );
+		}
+	}
+
+	/**
 	 * Raw write of a top-level Series key: the row count (`name`), a scalar sub-field (`name_0_sub`) or one of
 	 * their `_` reference rows (discarded; field keys live in nf_fields). Writes go to NF rows only.
 	 *
@@ -1102,8 +1121,9 @@ final class MetaInterceptor {
 					return true;
 				}
 				$count = max( 0, (int) ( is_scalar( $value ) ? $value : 0 ) );
-				$rows  = array_slice( array_values( $this->store->getRows( $type, $id, $series['key'] ) ), 0, $count );
-				$rows  = array_pad( $rows, $count, array() );
+				$this->assertWithinCeiling( $count, $series['key'] );
+				$rows = array_slice( array_values( $this->store->getRows( $type, $id, $series['key'] ) ), 0, $count );
+				$rows = array_pad( $rows, $count, array() );
 				$this->store->setRows( $type, $id, $series['key'], $rows );
 				return true;
 			}
@@ -1124,7 +1144,10 @@ final class MetaInterceptor {
 					return true;
 				}
 				$index = (int) $m[1][ $i ][0];
-				$rows  = array_values( $this->store->getRows( $type, $id, $series['key'] ) );
+				if ( ! $delete ) {
+					$this->assertWithinCeiling( min( $index, PHP_INT_MAX - 1 ) + 1, $series['key'] );
+				}
+				$rows = array_values( $this->store->getRows( $type, $id, $series['key'] ) );
 				if ( $delete ) {
 					if ( ! isset( $rows[ $index ][ $sub['name'] ] ) ) {
 						return true;
