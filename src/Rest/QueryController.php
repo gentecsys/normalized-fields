@@ -584,7 +584,7 @@ final class QueryController {
 			}
 		}
 		$inner = new \WP_REST_Request( 'GET' );
-		$inner->set_query_params( $params + ( ! $anon && '' !== $status ? array( 'status' => $status ) : array() ) );
+		$inner->set_query_params( $params + ( ( ! $anon || is_user_logged_in() ) && '' !== $status ? array( 'status' => $status ) : array() ) );
 		$builder = $this->build( $inner, $post_type, $fields, $anon );
 		if ( $builder instanceof \WP_Error ) {
 			return $builder;
@@ -631,7 +631,7 @@ final class QueryController {
 
 		try {
 			$builder->status( 'publish' );
-			if ( ! $anon && null !== $request->get_param( 'status' ) ) {
+			if ( ( ! $anon || is_user_logged_in() ) && null !== $request->get_param( 'status' ) ) {
 				$status = $this->statuses( (string) $request->get_param( 'status' ), $post_type );
 				if ( $status instanceof \WP_Error ) {
 					return $status;
