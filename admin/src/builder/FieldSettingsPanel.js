@@ -4,6 +4,7 @@ import {
 	TextControl,
 	TextareaControl,
 } from '@wordpress/components';
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import {
 	BOOLEAN_TYPES,
@@ -18,6 +19,39 @@ import {
 } from './fieldSettings';
 
 const flag = ( value ) => ( value ? 1 : 0 );
+
+// Choices editor: keeps the raw text while typing (a newline or a trailing colon must survive) and parses it on each change.
+function ChoicesEditor( { id, choices, onChange } ) {
+	const [ text, setText ] = useState( () => choicesToText( choices ) );
+	const repeated = repeatedChoices( text );
+	return (
+		<>
+			<TextareaControl
+				__nextHasNoMarginBottom
+				id={ id }
+				label={ __( 'Choices', 'normalized-fields' ) }
+				help={ __(
+					'One choice per line, as "value : label". With no label, the value is shown. A value cannot contain a colon.',
+					'normalized-fields'
+				) }
+				rows={ 5 }
+				value={ text }
+				onChange={ ( v ) => {
+					setText( v );
+					onChange( textToChoices( v ) );
+				} }
+			/>
+			{ repeated.length > 0 && (
+				<p className="nf-field__problem">
+					{ __(
+						'A value is repeated; only its last label is kept.',
+						'normalized-fields'
+					) }
+				</p>
+			) }
+		</>
+	);
+}
 
 // Settings panel of one field: label, name and type stay in the row; this holds the rest.
 export default function FieldSettings( { field, id, onChange } ) {
@@ -36,8 +70,6 @@ export default function FieldSettings( { field, id, onChange } ) {
 	const isNumber = NUMBER_TYPES.includes( field.type );
 	const isText = TEXT_TYPES.includes( field.type );
 	const isBool = BOOLEAN_TYPES.includes( field.type );
-	const choicesText = choicesToText( field.choices );
-	const repeated = repeatedChoices( choicesText );
 	const choicesId = `nf-choices-${ id }`;
 
 	return (
@@ -136,28 +168,14 @@ export default function FieldSettings( { field, id, onChange } ) {
 					) }
 					{ isChoice && (
 						<>
-							<TextareaControl
-								__nextHasNoMarginBottom
+							<ChoicesEditor
+								key={ field.key }
 								id={ choicesId }
-								label={ __( 'Choices', 'normalized-fields' ) }
-								help={ __(
-									'One choice per line, as "value : label". With no label, the value is shown.',
-									'normalized-fields'
-								) }
-								rows={ 5 }
-								value={ choicesText }
-								onChange={ ( v ) =>
-									onChange( { choices: textToChoices( v ) } )
+								choices={ field.choices }
+								onChange={ ( choices ) =>
+									onChange( { choices } )
 								}
 							/>
-							{ repeated.length > 0 && (
-								<p className="nf-field__problem" role="note">
-									{ __(
-										'A value is repeated; only its last label is kept.',
-										'normalized-fields'
-									) }
-								</p>
-							) }
 							{ isMultiple( field ) ? (
 								<TextareaControl
 									__nextHasNoMarginBottom

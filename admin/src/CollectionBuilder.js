@@ -224,7 +224,10 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 					) }
 				</p>
 			) ) }
-			<details className="nf-field__more">
+			<details
+				className="nf-field__more"
+				open={ validateSettings( field ).length > 0 || undefined }
+			>
 				<summary>
 					{ sprintf(
 						/* translators: %s: field label. */

@@ -69,7 +69,7 @@ export function textToChoices( text ) {
 		.forEach( ( line ) => {
 			const at = line.indexOf( ':' );
 			const value = ( at < 0 ? line : line.slice( 0, at ) ).trim();
-			if ( value === '' ) {
+			if ( value === '' || value === '__proto__' ) {
 				return;
 			}
 			const label = at < 0 ? '' : line.slice( at + 1 ).trim();
