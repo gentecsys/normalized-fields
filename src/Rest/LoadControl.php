@@ -67,7 +67,7 @@ final class LoadControl {
 	 * @return array{0:bool,1:mixed} Whether a slot was free, and the work's result.
 	 */
 	public function run( string $kind, \Closure $work ): array {
-		$slot = $this->slots->take( $kind );
+		$slot = $this->slots->take( $kind, ( $this->ip )() );
 		if ( null === $slot ) {
 			return array( false, null );
 		}

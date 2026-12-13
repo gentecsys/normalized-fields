@@ -157,7 +157,7 @@ final class QueryController {
 	 */
 	public function facets( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$post_type = (string) $request['post_type'];
-		$anon      = ! is_user_logged_in();
+		$anon      = LimitScope::limited();
 		$fields    = $this->fieldsFor( $post_type );
 
 		$param = $request->get_param( 'facets' );
@@ -249,7 +249,9 @@ final class QueryController {
 		);
 		if ( $degraded ) {
 			$response->header( 'X-NF-Degraded', 'count' );
-			$response->header( 'Cache-Control', 'public, max-age=15' );
+			if ( ! is_user_logged_in() ) {
+				$response->header( 'Cache-Control', 'public, max-age=15' );
+			}
 		}
 		if ( $capped ) {
 			$response->header( 'X-NF-Total-Capped', '1' );
@@ -361,7 +363,7 @@ final class QueryController {
 	 */
 	public function query( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$post_type = (string) $request['post_type'];
-		$anon      = ! is_user_logged_in();
+		$anon      = LimitScope::limited();
 		$fields    = $this->fieldsFor( $post_type );
 
 		$embed = $this->embeds( $request->get_param( 'embed' ), $fields );
@@ -529,7 +531,9 @@ final class QueryController {
 		);
 		if ( $degraded ) {
 			$response->header( 'X-NF-Degraded', 'count' );
-			$response->header( 'Cache-Control', 'public, max-age=15' );
+			if ( ! is_user_logged_in() ) {
+				$response->header( 'Cache-Control', 'public, max-age=15' );
+			}
 		}
 		if ( null !== $total ) {
 			$response->header( 'X-WP-Total', (string) $total );
@@ -562,7 +566,7 @@ final class QueryController {
 	 * @return int[]|\WP_Error|\WP_REST_Response IDs, or the refusal.
 	 */
 	public function matchingIds( array $spec, string $post_type, string $status = '' ): array|\WP_Error|\WP_REST_Response {
-		$anon   = ! is_user_logged_in();
+		$anon   = LimitScope::limited();
 		$fields = $this->fieldsFor( $post_type );
 		$params = array_intersect_key( $spec, array_flip( array( 'where', 'any', 'all', 'related', 'tax', 'row', 'search' ) ) );
 		if ( $anon ) {
@@ -580,7 +584,7 @@ final class QueryController {
 			}
 		}
 		$inner = new \WP_REST_Request( 'GET' );
-		$inner->set_query_params( $params + ( ! $anon && '' !== $status ? array( 'status' => $status ) : array() ) );
+		$inner->set_query_params( $params + ( ( ! $anon || is_user_logged_in() ) && '' !== $status ? array( 'status' => $status ) : array() ) );
 		$builder = $this->build( $inner, $post_type, $fields, $anon );
 		if ( $builder instanceof \WP_Error ) {
 			return $builder;
@@ -627,7 +631,7 @@ final class QueryController {
 
 		try {
 			$builder->status( 'publish' );
-			if ( ! $anon && null !== $request->get_param( 'status' ) ) {
+			if ( ( ! $anon || is_user_logged_in() ) && null !== $request->get_param( 'status' ) ) {
 				$status = $this->statuses( (string) $request->get_param( 'status' ), $post_type );
 				if ( $status instanceof \WP_Error ) {
 					return $status;
@@ -757,6 +761,16 @@ final class QueryController {
 			$max = (int) apply_filters( 'nf/rest/max_conditions', 8 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			if ( $anon && $count > $max ) {
 				return $this->limit( 'conditions', $max );
+			}
+
+			if ( $anon ) {
+				$hidden = LimitScope::protectedIds( $post_type );
+				if ( null === $hidden ) {
+					return new \WP_Error( 'nf_rest_busy', __( 'This query is not available right now.', 'normalized-fields' ), array( 'status' => 503 ) );
+				}
+				if ( array() !== $hidden ) {
+					$builder->where( 'ID', 'not_in', $hidden );
+				}
 			}
 
 			$order = $this->orders( $request, $fields, $anon );

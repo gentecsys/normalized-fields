@@ -441,6 +441,7 @@ final class Plugin {
 			$services[] = new Acf\FieldDescriber( self::localRegistry(), new Loading\Primer(), self::registry() );
 			$services[] = self::reader();
 			$services[] = new Timber\Registrar();
+			$services[] = new Rest\CacheHealth();
 			$exposure   = new Rest\Exposure();
 			$services[] = new Rest\Server(
 				new Rest\CollectionsController( self::localRegistry(), $exposure ),
