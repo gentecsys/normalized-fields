@@ -562,4 +562,95 @@ class ShortcodeTest extends WP_UnitTestCase {
 		$this->assertStringStartsWith( 'Hello', $out );
 		$this->assertLessThanOrEqual( 3, $depth );
 	}
+
+	/**
+	 * An excerpt counts as its post's author's content: a contributor's excerpt can't show another object's field.
+	 */
+	public function test_excerpt_runs_as_the_listed_posts_author(): void {
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$this->put( ObjectType::User, $admin, array( 'field_t72_text' => 'admin value' ) );
+		$sc = $this->shortcode();
+		$sc->register();
+		$by_them   = $this->post( array( 'post_author' => self::factory()->user->create( array( 'role' => 'contributor' ) ) ) );
+		$by_editor = $this->post( array( 'post_author' => self::factory()->user->create( array( 'role' => 'editor' ) ) ) );
+		$out       = '';
+		$capture   = static function ( $excerpt ) use ( $sc, $admin, &$out ) {
+			$out = $sc->render(
+				array(
+					'field'   => 't72_text',
+					'post_id' => 'user_' . $admin,
+				)
+			);
+			return $excerpt;
+		};
+		add_filter( 'get_the_excerpt', $capture, 10, 2 );
+		get_the_excerpt( $by_them );
+		$this->assertSame( '', $out );
+		get_the_excerpt( $by_editor );
+		$this->assertSame( 'admin value', $out );
+		remove_filter( 'get_the_excerpt', $capture, 10 );
+		$this->assertSame(
+			'admin value',
+			$sc->render(
+				array(
+					'field'   => 't72_text',
+					'post_id' => 'user_' . $admin,
+				)
+			),
+			'theme code is trusted again after the excerpt'
+		);
+		remove_filter( 'get_the_excerpt', array( $sc, 'pushExcerptAuthor' ), 0 );
+		remove_filter( 'get_the_excerpt', array( $sc, 'popAuthor' ), PHP_INT_MAX );
+	}
+
+	/**
+	 * Tags left after the content ran are encoded; text without them is untouched.
+	 */
+	public function test_leftover_tags_are_encoded(): void {
+		$this->assertSame( 'a &#91;acf field="x"] b', Shortcode::encodeLeftover( 'a [acf field="x"] b' ) );
+		$this->assertSame( 'plain [other]', Shortcode::encodeLeftover( 'plain [other]' ) );
+		$this->assertSame( '&#91;acf field="t72_text" post_id="1"]', do_shortcode( Shortcode::encodeLeftover( '[acf field="t72_text" post_id="1"]' ) ) );
+	}
+
+	/**
+	 * Shortcodes inside ordinary blocks still run; the wired filters encode leftovers; the author stack balances.
+	 */
+	public function test_block_content_runs_and_hooks_are_wired(): void {
+		$id = $this->post();
+		$sc = $this->shortcode();
+		$sc->register();
+		$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$out             = apply_filters( 'the_content', '<!-- wp:paragraph --><p>[acf field="t72_text" post_id="' . $id . '"]</p><!-- /wp:paragraph -->' );
+		$this->assertStringContainsString( 'Hello', $out );
+		$this->assertStringNotContainsString( '&#91;acf', $out );
+		$this->assertStringContainsString( '&#91;acf x]', apply_filters( 'comment_text', '[acf x]' ) );
+		$block = array( 'blockName' => 'core/latest-posts' );
+		$sc->pushBlockAuthor( null, $block );
+		$sc->popBlockAuthor( '', $block );
+		$this->assertStringStartsWith(
+			'Hello',
+			$sc->render(
+				array(
+					'field'   => 't72_text',
+					'post_id' => $id,
+				)
+			)
+		);
+
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$this->put( ObjectType::User, $admin, array( 'field_t72_text' => 'admin value' ) );
+		$cross = array(
+			'field'   => 't72_text',
+			'post_id' => 'user_' . $admin,
+		);
+		$sc->pushBlockAuthor( null, $block );
+		$this->assertSame( '', $sc->render( $cross ), 'no cross-object rights inside Latest Posts' );
+		$sc->popBlockAuthor( '', $block );
+		$this->assertSame( 'admin value', $sc->render( $cross ), 'theme code trusted after the block' );
+		$sc->pushBlockAuthor( '<p>cached</p>', $block );
+		$this->assertSame( 'admin value', $sc->render( $cross ), 'a short-circuited block pushes nothing' );
+
+		$this->assertSame( '&#91;acf x]', $sc->encodeBlockLeftover( '[acf x]', array( 'blockName' => 'core/post-excerpt' ) ) );
+		$this->assertSame( '[acf x]', $sc->encodeBlockLeftover( '[acf x]', array( 'blockName' => 'core/paragraph' ) ) );
+	}
 }
