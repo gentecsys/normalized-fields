@@ -25,7 +25,8 @@ export function nameFromLabel( label ) {
 		.toLowerCase()
 		.replace( /[^a-z0-9]+/g, '_' )
 		.replace( /^_+|_+$/g, '' )
-		.slice( 0, 60 );
+		.slice( 0, 60 )
+		.replace( /_+$/, '' );
 }
 
 /**
@@ -177,7 +178,7 @@ export function addField( fields, props, parent = [], at = undefined, random ) {
 			return null;
 		}
 	}
-	const index = Math.min( at ?? list.length, list.length );
+	const index = Math.max( 0, Math.min( at ?? list.length, list.length ) );
 	const label = props.label ?? '';
 	const field = {
 		...props,
@@ -348,7 +349,7 @@ export function indentField( fields, path ) {
 		! field ||
 		! above ||
 		! CONTAINER_TYPES.includes( above.type ) ||
-		depthOf( [ ...parent, index - 1 ] ) + heightOf( field ) > MAX_DEPTH
+		depthOf( parent ) + heightOf( field ) > MAX_DEPTH
 	) {
 		return null;
 	}

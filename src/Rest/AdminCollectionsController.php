@@ -148,7 +148,7 @@ final class AdminCollectionsController {
 		if ( null === $this->repository ) {
 			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
-		$group = ( new CollectionSanitizer() )->sanitize( (array) $request->get_json_params() );
+		$group = ( new CollectionSanitizer() )->sanitize( (array) $request->get_json_params(), null, true );
 		if ( $group instanceof \WP_Error ) {
 			return $group;
 		}
@@ -188,7 +188,7 @@ final class AdminCollectionsController {
 		if ( $existing instanceof \WP_Error ) {
 			return $existing;
 		}
-		$group = ( new CollectionSanitizer() )->sanitize( (array) $request->get_json_params(), (string) $request['key'] );
+		$group = ( new CollectionSanitizer() )->sanitize( (array) $request->get_json_params(), (string) $request['key'], true );
 		if ( $group instanceof \WP_Error ) {
 			return $group;
 		}

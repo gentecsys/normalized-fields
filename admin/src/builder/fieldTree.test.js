@@ -189,6 +189,48 @@ describe( 'move, indent, outdent', () => {
 	} );
 } );
 
+describe( 'limits', () => {
+	it( 'indents up to depth 8 and refuses depth 9', () => {
+		const chain = ( levels ) => {
+			let t = [];
+			let path = [];
+			for ( let i = 0; i < levels; i++ ) {
+				const r = addField( t, { type: 'group', label: 'g' }, path );
+				t = r.fields;
+				path = r.path;
+			}
+			return { t, parent: path.slice( 0, -1 ) };
+		};
+		// 7 nested groups (depth 7) then a text sibling after the deepest group.
+		let { t, parent } = chain( 7 );
+		const deepest = [ ...parent, 0 ].length; // sanity: path length 7.
+		expect( deepest ).toBe( 7 );
+		let r = addField( t, { type: 'text', label: 't' }, parent );
+		t = r.fields;
+		// text now sits at depth 7 beside the last group: indenting it makes depth 8.
+		expect( indentField( t, r.path ) ).not.toBeNull();
+		// A group with a child cannot be indented into depth 8 (child would be 9).
+		r = addField( t, { type: 'group', label: 'x' }, parent );
+		t = addField( r.fields, { type: 'text', label: 'c' }, r.path ).fields;
+		expect( indentField( t, r.path ) ).toBeNull();
+	} );
+	it( 'keeps keys on indent and outdent, and clamps a negative index', () => {
+		let t = build();
+		t = addField( t, { type: 'text', label: 'Capacity' }, [] ).fields;
+		const key = t[ 2 ].key;
+		const inn = indentField( t, [ 2 ] );
+		expect( pathToField( inn.fields, inn.path ).key ).toBe( key );
+		const out = outdentField( inn.fields, inn.path );
+		expect( pathToField( out.fields, out.path ).key ).toBe( key );
+		expect(
+			addField( [], { type: 'text', label: 'a' }, [], -1 ).path
+		).toEqual( [ 0 ] );
+		expect( nameFromLabel( 'abc '.repeat( 20 ) ).endsWith( '_' ) ).toBe(
+			false
+		);
+	} );
+} );
+
 describe( 'validateTree', () => {
 	it( 'passes a good tree and reports the problems the server would refuse', () => {
 		expect( validateTree( build() ) ).toEqual( [] );

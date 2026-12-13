@@ -75,13 +75,22 @@ final class CollectionSanitizer {
 	private int $count = 0;
 
 	/**
+	 * Whether the current run refuses bad keys and unknown types (admin saves) or repairs them (imports, duplicates).
+	 *
+	 * @var bool
+	 */
+	private bool $strict = false;
+
+	/**
 	 * Sanitise a collection.
 	 *
 	 * @param array<string,mixed> $input Raw collection.
 	 * @param string|null         $key   Fixed key (update), or null to take or generate one.
+	 * @param bool                $strict Refuse invalid or duplicate field keys and unknown types; false regenerates keys and accepts any type.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	public function sanitize( array $input, ?string $key = null ): array|\WP_Error {
+	public function sanitize( array $input, ?string $key = null, bool $strict = false ): array|\WP_Error {
+		$this->strict = $strict;
 		$this->count = 0;
 		$this->seen  = array();
 		$title       = sanitize_text_field( (string) ( $input['title'] ?? '' ) );
@@ -162,7 +171,7 @@ final class CollectionSanitizer {
 			 * @param string[] $types Type slugs.
 			 */
 			$types = (array) apply_filters( 'nf/collections/field_types', self::TYPES ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-			if ( ! in_array( $type, $types, true ) ) {
+			if ( $this->strict && ! in_array( $type, $types, true ) ) {
 				return new \WP_Error( 'nf_field_type_unknown', __( 'Unknown field type.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			$subs = $this->fields( $field['sub_fields'] ?? array(), $depth + 1 );
@@ -172,16 +181,20 @@ final class CollectionSanitizer {
 			$clean = $this->clean( $field, 1 );
 			unset( $clean['ID'], $clean['parent'], $clean['menu_order'] );
 			$fkey = (string) ( $clean['key'] ?? '' );
-			if ( '' === $fkey ) {
-				$fkey = 'field_' . strtolower( wp_generate_password( 13, false ) );
-			} elseif ( 1 !== preg_match( '/^field_[a-z0-9_]{1,60}$/', $fkey ) ) {
+			$bad = '' !== $fkey && 1 !== preg_match( '/^field_[a-z0-9_]{1,60}$/', $fkey );
+			if ( $bad && $this->strict ) {
 				return new \WP_Error( 'nf_field_key', __( 'A field key starts with field_ and holds lowercase letters, digits and underscores.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
-			if ( isset( $this->seen[ $fkey ] ) ) {
+			if ( isset( $this->seen[ $fkey ] ) && $this->strict ) {
 				return new \WP_Error( 'nf_field_key_duplicate', __( 'A field key is used twice in this collection.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
+			if ( '' === $fkey || $bad || isset( $this->seen[ $fkey ] ) ) {
+				do {
+					$fkey = 'field_' . strtolower( wp_generate_password( 13, false ) );
+				} while ( isset( $this->seen[ $fkey ] ) );
+			}
 			$this->seen[ $fkey ] = true;
-			$clean['key']        = $fkey;
+			$clean['key'] = $fkey;
 			$clean['name'] = sanitize_key( (string) ( $clean['name'] ?? '' ) );
 			$clean['type'] = $type;
 			if ( array() !== $subs ) {

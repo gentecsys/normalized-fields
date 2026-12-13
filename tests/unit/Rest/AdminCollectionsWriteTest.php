@@ -237,6 +237,26 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Imports and duplicates repair bad keys and accept any type; only admin saves are strict.
+	 */
+	public function test_lenient_sanitizing_repairs_keys(): void {
+		$input = array(
+			'title'  => 'Imported',
+			'fields' => array(
+				array( 'key' => 'field_Bad-Key', 'name' => 'a', 'type' => 'icon_picker' ),
+				array( 'key' => 'field_same', 'name' => 'b', 'type' => 'text' ),
+				array( 'key' => 'field_same', 'name' => 'c', 'type' => 'text' ),
+			),
+		);
+		$group = ( new \NF\Collections\CollectionSanitizer() )->sanitize( $input );
+		$this->assertIsArray( $group );
+		$keys = \NF\Collections\CollectionSanitizer::fieldKeys( $group );
+		$this->assertCount( 3, array_unique( $keys ) );
+		$this->assertSame( 'icon_picker', $group['fields'][0]['type'] );
+		$this->assertInstanceOf( \WP_Error::class, ( new \NF\Collections\CollectionSanitizer() )->sanitize( $input, null, true ) );
+	}
+
+	/**
 	 * The field cap is enforced.
 	 */
 	public function test_field_cap(): void {
