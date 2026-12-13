@@ -56,7 +56,7 @@ final class CollectionSanitizer {
 		$group['key']      = $key;
 		$group['title']    = $title;
 		$group['fields']   = $fields;
-		$group['active']   = ! isset( $input['active'] ) || (bool) $input['active'];
+		$group['active']   = ! isset( $input['active'] ) || rest_sanitize_boolean( $input['active'] );
 		$group['location'] = is_array( $group['location'] ?? null ) ? $group['location'] : array();
 		return $group;
 	}
@@ -113,10 +113,15 @@ final class CollectionSanitizer {
 	 * @param int          $depth Depth.
 	 * @return array<string,mixed>
 	 */
-	private function clean( array $data, int $depth ): array {
+	private function clean( array $data, int $depth, bool $userKeys = false ): array {
 		$out = array();
 		foreach ( $data as $k => $v ) {
-			if ( is_string( $k ) ) {
+			if ( is_string( $k ) && $userKeys ) {
+				$k = sanitize_text_field( $k ); // Choice values are the stored values: keep them, only strip markup.
+				if ( '' === $k ) {
+					continue;
+				}
+			} elseif ( is_string( $k ) ) {
 				if ( 'fields' === $k || 'sub_fields' === $k ) {
 					continue;
 				}
@@ -127,7 +132,7 @@ final class CollectionSanitizer {
 			}
 			if ( is_array( $v ) ) {
 				if ( $depth < self::MAX_DEPTH ) {
-					$out[ $k ] = $this->clean( $v, $depth + 1 );
+					$out[ $k ] = $this->clean( $v, $depth + 1, 'choices' === $k );
 				}
 			} elseif ( is_string( $v ) ) {
 				$out[ $k ] = sanitize_textarea_field( $v );
