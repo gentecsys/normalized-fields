@@ -1,0 +1,153 @@
+/**
+ * Pure helpers for the builder's per-type field settings (text, number, choice and boolean types).
+ *
+ * Settings are stored in ACF's format on the field object: `required` and `allow_null` as 0 or 1, `choices` as
+ * an object of value => label.
+ */
+
+export const TEXT_TYPES = [ 'text', 'textarea', 'email', 'url', 'password' ];
+export const NUMBER_TYPES = [ 'number', 'range' ];
+export const CHOICE_TYPES = [ 'select', 'checkbox', 'radio', 'button_group' ];
+export const BOOLEAN_TYPES = [ 'true_false' ];
+
+/**
+ * Whether the settings panel has type-specific controls for a type.
+ *
+ * @param {string} type Field type.
+ * @return {boolean} True for text, number, choice and boolean types.
+ */
+export function hasTypeSettings( type ) {
+	return [
+		...TEXT_TYPES,
+		...NUMBER_TYPES,
+		...CHOICE_TYPES,
+		...BOOLEAN_TYPES,
+	].includes( type );
+}
+
+/**
+ * Whether a type keeps several values (checkbox, or a select with `multiple`).
+ *
+ * @param {Object} field Field.
+ * @return {boolean} True when the field stores a list.
+ */
+export function isMultiple( field ) {
+	return (
+		field.type === 'checkbox' ||
+		( field.type === 'select' && Number( field.multiple ) === 1 )
+	);
+}
+
+/**
+ * Choices as one line each: `value : label`, or just `value` when the label is the same.
+ *
+ * @param {Object} choices Choices, value => label.
+ * @return {string} Text for the choices editor.
+ */
+export function choicesToText( choices ) {
+	if ( ! choices || typeof choices !== 'object' ) {
+		return '';
+	}
+	return Object.entries( choices )
+		.map( ( [ value, label ] ) =>
+			String( label ) === value ? value : `${ value } : ${ label }`
+		)
+		.join( '\n' );
+}
+
+/**
+ * Parse the choices editor text. A line is `value : label` or `value` (the label is then the value). Blank lines
+ * are skipped; a repeated value keeps its last label.
+ *
+ * @param {string} text Editor text.
+ * @return {Object} Choices, value => label.
+ */
+export function textToChoices( text ) {
+	const choices = {};
+	String( text ?? '' )
+		.split( /\r?\n/ )
+		.forEach( ( line ) => {
+			const at = line.indexOf( ':' );
+			const value = ( at < 0 ? line : line.slice( 0, at ) ).trim();
+			if ( value === '' || value === '__proto__' ) {
+				return;
+			}
+			const label = at < 0 ? '' : line.slice( at + 1 ).trim();
+			choices[ value ] = label === '' ? value : label;
+		} );
+	return choices;
+}
+
+/**
+ * Choice values that appear on more than one line of the editor text.
+ *
+ * @param {string} text Editor text.
+ * @return {string[]} Repeated values.
+ */
+export function repeatedChoices( text ) {
+	const seen = new Set();
+	const repeated = new Set();
+	String( text ?? '' )
+		.split( /\r?\n/ )
+		.forEach( ( line ) => {
+			const at = line.indexOf( ':' );
+			const value = ( at < 0 ? line : line.slice( 0, at ) ).trim();
+			if ( value === '' ) {
+				return;
+			}
+			if ( seen.has( value ) ) {
+				repeated.add( value );
+			}
+			seen.add( value );
+		} );
+	return [ ...repeated ];
+}
+
+/**
+ * Settings to apply when a field changes type: choice types get an empty choices object, a select keeps
+ * `multiple` only on select; the rest are left as they are (ACF ignores unused settings).
+ *
+ * @param {Object} field   Field before the change.
+ * @param {string} newType New type.
+ * @return {Object} Changes to merge into the field.
+ */
+export function settingsForType( field, newType ) {
+	const changes = {};
+	if ( CHOICE_TYPES.includes( newType ) && ! field.choices ) {
+		changes.choices = {};
+	}
+	if ( newType !== 'select' && field.multiple ) {
+		changes.multiple = 0;
+	}
+	return changes;
+}
+
+/**
+ * Validate a field's type settings.
+ *
+ * @param {Object} field Field.
+ * @return {string[]} Problem codes: `min_max` (min above max), `choices_empty` (a choice type with no choices).
+ */
+export function validateSettings( field ) {
+	const problems = [];
+	if ( NUMBER_TYPES.includes( field.type ) ) {
+		const min =
+			field.min === '' || field.min === null || field.min === undefined
+				? NaN
+				: Number( field.min );
+		const max =
+			field.max === '' || field.max === null || field.max === undefined
+				? NaN
+				: Number( field.max );
+		if ( ! Number.isNaN( min ) && ! Number.isNaN( max ) && min > max ) {
+			problems.push( 'min_max' );
+		}
+	}
+	if (
+		CHOICE_TYPES.includes( field.type ) &&
+		Object.keys( field.choices ?? {} ).length === 0
+	) {
+		problems.push( 'choices_empty' );
+	}
+	return problems;
+}
