@@ -55,7 +55,7 @@ final class CollectionRepository {
 	 * @return void
 	 */
 	public function save( array $group ): void {
-		$all                         = $this->all();
+		$all                           = $this->all();
 		$all[ (string) $group['key'] ] = $group;
 		update_option( self::OPTION, $all, false );
 	}

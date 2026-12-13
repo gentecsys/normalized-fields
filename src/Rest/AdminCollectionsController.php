@@ -30,9 +30,9 @@ final class AdminCollectionsController {
 	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry $registry       Collection registry (ACF off).
-	 * @param \Closure|null $acfGroups      With ACF active: returns ACF's field groups, each with `nf_field_count` and `nf_source`.
-	 * @param \Closure|null $ownsCollection With ACF active: whether NF owns a collection's values, by key.
+	 * @param LocalRegistry             $registry       Collection registry (ACF off).
+	 * @param \Closure|null             $acfGroups      With ACF active: returns ACF's field groups, each with `nf_field_count` and `nf_source`.
+	 * @param \Closure|null             $ownsCollection With ACF active: whether NF owns a collection's values, by key.
 	 * @param CollectionRepository|null $repository Database store for admin-built collections; null leaves the write routes off.
 	 */
 	public function __construct(
@@ -207,7 +207,12 @@ final class AdminCollectionsController {
 			return $existing;
 		}
 		$this->repository->delete( (string) $request['key'] );
-		return $this->respond( array( 'deleted' => true, 'key' => (string) $request['key'] ) );
+		return $this->respond(
+			array(
+				'deleted' => true,
+				'key'     => (string) $request['key'],
+			)
+		);
 	}
 
 	/**
@@ -224,8 +229,8 @@ final class AdminCollectionsController {
 		if ( $existing instanceof \WP_Error ) {
 			return $existing;
 		}
-		$existing['key']    = '';
-		$existing['title']  = sprintf(
+		$existing['key']   = '';
+		$existing['title'] = sprintf(
 			/* translators: %s: collection title. */
 			__( '%s (copy)', 'normalized-fields' ),
 			(string) ( $existing['title'] ?? '' )

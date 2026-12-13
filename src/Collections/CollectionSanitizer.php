@@ -109,8 +109,9 @@ final class CollectionSanitizer {
 	/**
 	 * Recursively sanitise a settings array: keys reduced to `[a-z0-9_]`, strings sanitised, `fields` and `sub_fields` dropped.
 	 *
-	 * @param array<mixed> $data  Raw data.
-	 * @param int          $depth Depth.
+	 * @param array<mixed> $data     Raw data.
+	 * @param int          $depth    Depth.
+	 * @param bool         $userKeys Whether the keys are user data (choice values) and are kept.
 	 * @return array<string,mixed>
 	 */
 	private function clean( array $data, int $depth, bool $userKeys = false ): array {

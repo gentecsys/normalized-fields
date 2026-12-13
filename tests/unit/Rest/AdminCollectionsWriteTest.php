@@ -51,10 +51,10 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	/**
 	 * Send a JSON request.
 	 *
-	 * @param WP_REST_Server       $server Server.
-	 * @param string               $method Method.
-	 * @param string               $route  Route.
-	 * @param array<string,mixed>  $body   Body.
+	 * @param WP_REST_Server      $server Server.
+	 * @param string              $method Method.
+	 * @param string              $route  Route.
+	 * @param array<string,mixed> $body   Body.
 	 * @return WP_REST_Response
 	 */
 	private function send( WP_REST_Server $server, string $method, string $route, array $body = array() ): WP_REST_Response {
