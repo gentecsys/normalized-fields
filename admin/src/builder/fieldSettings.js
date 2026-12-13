@@ -51,9 +51,7 @@ export function hasTypeSettings( type ) {
  */
 export function toList( value ) {
 	const list = Array.isArray( value ) ? value : [ value ];
-	return list
-		.filter( ( v ) => typeof v === 'string' && v !== '' )
-		.map( ( v ) => v );
+	return list.filter( ( v ) => typeof v === 'string' && v !== '' );
 }
 
 /**
@@ -251,4 +249,37 @@ export function validateSettings( field ) {
 		problems.push( 'choices_empty' );
 	}
 	return problems;
+}
+
+/**
+ * Token text for a slug in the post type and role fields: "Label (slug)", so two items with the same label stay
+ * apart. A slug the site does not know shows as itself.
+ *
+ * @param {Object[]} choices Site choices, `{ value, label }`.
+ * @param {string}   slug    Stored slug.
+ * @return {string} Token text.
+ */
+export function slugToken( choices, slug ) {
+	const found = choices.find( ( c ) => c.value === slug );
+	return found ? `${ found.label } (${ slug })` : slug;
+}
+
+/**
+ * Stored slugs after the tokens of the field changed. Tokens that match a site choice (by token text) or a slug
+ * already stored are kept, so a slug the site no longer knows (an imported field) survives other edits; any other
+ * typed text is dropped.
+ *
+ * @param {Object[]} choices Site choices, `{ value, label }`.
+ * @param {string[]} stored  Slugs stored before the change.
+ * @param {string[]} tokens  Tokens after the change.
+ * @return {string[]} New slugs.
+ */
+export function tokensToSlugs( choices, stored, tokens ) {
+	const byToken = new Map(
+		choices.map( ( c ) => [ slugToken( choices, c.value ), c.value ] )
+	);
+	const known = new Set( stored );
+	return tokens
+		.map( ( t ) => byToken.get( t ) ?? ( known.has( t ) ? t : '' ) )
+		.filter( ( t, i, all ) => t !== '' && all.indexOf( t ) === i );
 }

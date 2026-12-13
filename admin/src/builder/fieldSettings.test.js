@@ -6,7 +6,9 @@ import {
 	hasTypeSettings,
 	isMultiple,
 	returnFormats,
+	slugToken,
 	toList,
+	tokensToSlugs,
 	repeatedChoices,
 	settingsForType,
 	textToChoices,
@@ -159,6 +161,32 @@ describe( 'field settings', () => {
 		assert.deepEqual(
 			validateSettings( { type: 'taxonomy', taxonomy: 'category' } ),
 			[]
+		);
+	} );
+
+	it( 'post type tokens keep unknown stored slugs and ignore unknown typed text', () => {
+		const choices = [
+			{ value: 'post', label: 'Post' },
+			{ value: 'item_a', label: 'Item' },
+			{ value: 'item_b', label: 'Item' },
+		];
+		assert.equal( slugToken( choices, 'item_b' ), 'Item (item_b)' );
+		assert.equal( slugToken( choices, 'gone' ), 'gone' );
+		assert.deepEqual(
+			tokensToSlugs(
+				choices,
+				[ 'gone', 'post' ],
+				[ 'gone', 'Item (item_b)' ]
+			),
+			[ 'gone', 'item_b' ]
+		);
+		assert.deepEqual(
+			tokensToSlugs(
+				choices,
+				[],
+				[ 'Post (post)', 'typo', 'Post (post)' ]
+			),
+			[ 'post' ]
 		);
 	} );
 } );

@@ -10,7 +10,9 @@ import {
 	POST_TYPES,
 	isMultiple,
 	returnFormats,
+	slugToken,
 	toList,
+	tokensToSlugs,
 } from './fieldSettings';
 
 const flag = ( value ) => ( value ? 1 : 0 );
@@ -39,21 +41,18 @@ const site = () =>
 
 // Token field over a list of site choices (post types, roles). Tokens show labels; the stored value is the slug.
 function SlugTokens( { label, help, choices, value, onChange } ) {
-	const byValue = new Map( choices.map( ( c ) => [ c.value, c.label ] ) );
-	const byLabel = new Map( choices.map( ( c ) => [ c.label, c.value ] ) );
+	const stored = toList( value );
 	return (
 		<FormTokenField
 			__next40pxDefaultSize
 			__nextHasNoMarginBottom
 			label={ label }
-			value={ toList( value ).map( ( v ) => byValue.get( v ) ?? v ) }
-			suggestions={ choices.map( ( c ) => c.label ) }
+			value={ stored.map( ( v ) => slugToken( choices, v ) ) }
+			suggestions={ choices.map( ( c ) =>
+				slugToken( choices, c.value )
+			) }
 			onChange={ ( tokens ) =>
-				onChange(
-					tokens
-						.map( ( t ) => byLabel.get( t ) ?? t )
-						.filter( ( t ) => byValue.has( t ) )
-				)
+				onChange( tokensToSlugs( choices, stored, tokens ) )
 			}
 			__experimentalExpandOnFocus
 			__experimentalShowHowTo={ false }
