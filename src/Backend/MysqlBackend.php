@@ -214,7 +214,11 @@ final class MysqlBackend implements BackendInterface {
 	private function check(): void {
 		global $wpdb;
 		if ( '' !== $wpdb->last_error ) {
-			// The server's text can name tables and columns; keep it in the log, out of the exception.
+			// Statement timeouts carry no schema detail and callers detect them by text.
+			if ( \NF\Query\ColdWork::isTimeout( $wpdb->last_error ) ) {
+				throw new \RuntimeException( 'NF database error: ' . $wpdb->last_error ); // phpcs:ignore WordPress.Security.EscapeOutput
+			}
+			// Other server text can name tables and columns; keep it in the log, out of the exception.
 			error_log( 'NF database error: ' . $wpdb->last_error ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 			throw new \RuntimeException( 'NF database error.' );
 		}
