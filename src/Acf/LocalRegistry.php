@@ -89,7 +89,8 @@ final class LocalRegistry {
 	 * @return void
 	 */
 	public function loadStored(): void {
-		foreach ( ( $this->stored ?? static fn(): array => ( new \NF\Migration\StoredDefinitions() )->groups() )() as $group ) {
+		$default = static fn(): array => array_merge( ( new \NF\Collections\CollectionRepository() )->groups(), ( new \NF\Migration\StoredDefinitions() )->groups() );
+		foreach ( ( $this->stored ?? $default )() as $group ) {
 			if ( is_array( $group ) && ! empty( $group['active'] ) && ! isset( $this->groups[ (string) ( $group['key'] ?? '' ) ] ) ) {
 				$this->addGroup( $group );
 			}

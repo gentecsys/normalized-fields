@@ -452,7 +452,8 @@ final class Plugin {
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),
 			self::standalone() ? null : static fn(): array => self::acfFieldGroups(),
-			static fn( string $key ): bool => self::ownership()->ownsCollection( $key )
+			static fn( string $key ): bool => self::ownership()->ownsCollection( $key ),
+			self::standalone() ? new Collections\CollectionRepository() : null
 		);
 		$owner      = self::ownership();
 		/**

@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace NF\Rest;
 
 use NF\Acf\LocalRegistry;
+use NF\Collections\CollectionRepository;
+use NF\Collections\CollectionSanitizer;
 
 /**
  * Lists collections for the admin screen. Administrators only.
@@ -28,14 +30,16 @@ final class AdminCollectionsController {
 	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry $registry       Collection registry (ACF off).
-	 * @param \Closure|null $acfGroups      With ACF active: returns ACF's field groups, each with `nf_field_count` and `nf_source`.
-	 * @param \Closure|null $ownsCollection With ACF active: whether NF owns a collection's values, by key.
+	 * @param LocalRegistry             $registry       Collection registry (ACF off).
+	 * @param \Closure|null             $acfGroups      With ACF active: returns ACF's field groups, each with `nf_field_count` and `nf_source`.
+	 * @param \Closure|null             $ownsCollection With ACF active: whether NF owns a collection's values, by key.
+	 * @param CollectionRepository|null $repository Database store for admin-built collections; null leaves the write routes off.
 	 */
 	public function __construct(
 		private readonly LocalRegistry $registry,
 		private readonly ?\Closure $acfGroups = null,
-		private readonly ?\Closure $ownsCollection = null
+		private readonly ?\Closure $ownsCollection = null,
+		private readonly ?CollectionRepository $repository = null
 	) {}
 
 	/**
@@ -62,6 +66,202 @@ final class AdminCollectionsController {
 				'permission_callback' => array( $this, 'canManage' ),
 			)
 		);
+		if ( null === $this->repository ) {
+			return;
+		}
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			'/admin/collections',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'create' ),
+				'permission_callback' => array( $this, 'canManage' ),
+			)
+		);
+		$item = '/admin/collections/(?P<key>group_[a-z0-9_]+)';
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			$item,
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'show' ),
+					'permission_callback' => array( $this, 'canManage' ),
+				),
+				array(
+					'methods'             => 'PUT',
+					'callback'            => array( $this, 'update' ),
+					'permission_callback' => array( $this, 'canManage' ),
+				),
+				array(
+					'methods'             => 'DELETE',
+					'callback'            => array( $this, 'delete' ),
+					'permission_callback' => array( $this, 'canManage' ),
+				),
+			)
+		);
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			$item . '/duplicate',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'duplicate' ),
+				'permission_callback' => array( $this, 'canManage' ),
+			)
+		);
+	}
+
+	/**
+	 * Wrap a payload with the private cache header.
+	 *
+	 * @param mixed $data   Payload.
+	 * @param int   $status HTTP status.
+	 * @return \WP_REST_Response
+	 */
+	private function respond( mixed $data, int $status = 200 ): \WP_REST_Response {
+		$response = new \WP_REST_Response( $data, $status );
+		$response->header( 'Cache-Control', 'private, no-store' );
+		return $response;
+	}
+
+	/**
+	 * The stored collection for a request, or an error. Only database-held collections are editable.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	private function stored( \WP_REST_Request $request ): array|\WP_Error {
+		$group = null === $this->repository ? null : $this->repository->get( (string) $request['key'] );
+		if ( null === $group ) {
+			return new \WP_Error( 'nf_collection_not_found', __( 'No collection with that key is stored in the database.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		return $group;
+	}
+
+	/**
+	 * Create a collection.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function create( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( null === $this->repository ) {
+			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$group = ( new CollectionSanitizer() )->sanitize( (array) $request->get_json_params() );
+		if ( $group instanceof \WP_Error ) {
+			return $group;
+		}
+		if ( null !== $this->repository->get( (string) $group['key'] ) || false !== $this->registry->group( (string) $group['key'] ) ) {
+			return new \WP_Error( 'nf_collection_exists', __( 'A collection with that key already exists.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
+		$this->repository->save( $group );
+		return $this->respond( $group, 201 );
+	}
+
+	/**
+	 * One stored collection with its fields.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function show( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$group = $this->stored( $request );
+		return $group instanceof \WP_Error ? $group : $this->respond( $group );
+	}
+
+	/**
+	 * Replace a stored collection.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function update( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( null === $this->repository ) {
+			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$existing = $this->stored( $request );
+		if ( $existing instanceof \WP_Error ) {
+			return $existing;
+		}
+		$group = ( new CollectionSanitizer() )->sanitize( (array) $request->get_json_params(), (string) $request['key'] );
+		if ( $group instanceof \WP_Error ) {
+			return $group;
+		}
+		$this->repository->save( $group );
+		return $this->respond( $group );
+	}
+
+	/**
+	 * Delete a stored collection. Field values already saved stay in the NF tables.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function delete( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( null === $this->repository ) {
+			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$existing = $this->stored( $request );
+		if ( $existing instanceof \WP_Error ) {
+			return $existing;
+		}
+		$this->repository->delete( (string) $request['key'] );
+		return $this->respond(
+			array(
+				'deleted' => true,
+				'key'     => (string) $request['key'],
+			)
+		);
+	}
+
+	/**
+	 * Copy a stored collection under a new key, with new field keys, inactive until the admin turns it on.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function duplicate( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( null === $this->repository ) {
+			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$existing = $this->stored( $request );
+		if ( $existing instanceof \WP_Error ) {
+			return $existing;
+		}
+		$existing['key']   = '';
+		$existing['title'] = sprintf(
+			/* translators: %s: collection title. */
+			__( '%s (copy)', 'normalized-fields' ),
+			(string) ( $existing['title'] ?? '' )
+		);
+		$existing['active'] = false;
+		$existing['fields'] = $this->rekey( (array) ( $existing['fields'] ?? array() ) );
+		$group              = ( new CollectionSanitizer() )->sanitize( $existing );
+		if ( $group instanceof \WP_Error ) {
+			return $group;
+		}
+		$this->repository->save( $group );
+		return $this->respond( $group, 201 );
+	}
+
+	/**
+	 * Drop field keys so the sanitiser generates new ones, through `sub_fields`.
+	 *
+	 * @param array<int,mixed> $fields Fields.
+	 * @return array<int,mixed>
+	 */
+	private function rekey( array $fields ): array {
+		foreach ( $fields as $i => $field ) {
+			if ( is_array( $field ) ) {
+				unset( $field['key'] );
+				if ( isset( $field['sub_fields'] ) && is_array( $field['sub_fields'] ) ) {
+					$field['sub_fields'] = $this->rekey( $field['sub_fields'] );
+				}
+				$fields[ $i ] = $field;
+			}
+		}
+		return $fields;
 	}
 
 	/**

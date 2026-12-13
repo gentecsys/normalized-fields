@@ -1,0 +1,220 @@
+<?php
+/**
+ * Admin collection storage routes and repository (WP 4.2b).
+ *
+ * @package NF
+ */
+
+// phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
+
+use NF\Acf\LocalRegistry;
+use NF\Collections\CollectionRepository;
+use NF\Rest\AdminCollectionsController;
+
+/**
+ * Create, read, update, duplicate and delete database-held collections.
+ */
+class AdminCollectionsWriteTest extends WP_UnitTestCase {
+
+	/**
+	 * Reset state.
+	 */
+	public function tear_down(): void {
+		delete_option( CollectionRepository::OPTION );
+		wp_set_current_user( 0 );
+		$GLOBALS['wp_rest_server'] = null;
+		parent::tear_down();
+	}
+
+	/**
+	 * Server with the write routes, as an administrator.
+	 *
+	 * @param LocalRegistry|null $registry Registry.
+	 * @return WP_REST_Server
+	 */
+	private function server( ?LocalRegistry $registry = null ): WP_REST_Server {
+		global $wp_filter;
+		foreach ( $wp_filter['rest_api_init']->callbacks ?? array() as $priority => $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				$fn = $callback['function'];
+				if ( is_array( $fn ) && $fn[0] instanceof AdminCollectionsController ) {
+					remove_action( 'rest_api_init', $fn, $priority );
+				}
+			}
+		}
+		( new AdminCollectionsController( $registry ?? new LocalRegistry(), null, null, new CollectionRepository() ) )->register();
+		$GLOBALS['wp_rest_server'] = null;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		return rest_get_server();
+	}
+
+	/**
+	 * Send a JSON request.
+	 *
+	 * @param WP_REST_Server      $server Server.
+	 * @param string              $method Method.
+	 * @param string              $route  Route.
+	 * @param array<string,mixed> $body   Body.
+	 * @return WP_REST_Response
+	 */
+	private function send( WP_REST_Server $server, string $method, string $route, array $body = array() ): WP_REST_Response {
+		$req = new WP_REST_Request( $method, $route );
+		$req->set_header( 'Content-Type', 'application/json' );
+		$req->set_body( (string) wp_json_encode( $body ) );
+		return $server->dispatch( $req );
+	}
+
+	/**
+	 * A valid body.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function body(): array {
+		return array(
+			'title'    => 'Event <b>x</b>',
+			'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'event' ) ) ),
+			'fields'   => array(
+				array( 'name' => 'Price', 'label' => 'Price', 'type' => 'number' ),
+				array(
+					'name'       => 'sessions',
+					'type'       => 'repeater',
+					'sub_fields' => array( array( 'name' => 'title', 'type' => 'text' ) ),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Editors cannot write.
+	 */
+	public function test_refuses_non_admins(): void {
+		$server = $this->server();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertSame( 403, $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_status() );
+		wp_set_current_user( 0 );
+		$this->assertContains( $this->send( $server, 'DELETE', '/nf/v1/admin/collections/group_x' )->get_status(), array( 401, 403 ) );
+	}
+
+	/**
+	 * Create sanitises, generates keys and survives a reload into the registry.
+	 */
+	public function test_create_stores_and_loads_into_the_registry(): void {
+		$server = $this->server();
+		$res    = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() );
+		$this->assertSame( 201, $res->get_status() );
+		$data = $res->get_data();
+		$this->assertSame( 'Event x', $data['title'] );
+		$this->assertMatchesRegularExpression( '/^group_[a-z0-9]+$/', $data['key'] );
+		$this->assertSame( 'price', $data['fields'][0]['name'] );
+		$this->assertMatchesRegularExpression( '/^field_[a-z0-9]+$/', $data['fields'][1]['sub_fields'][0]['key'] );
+		$this->assertStringContainsString( 'no-store', $res->get_headers()['Cache-Control'] );
+
+		$registry = new LocalRegistry();
+		$registry->loadStored();
+		$this->assertIsArray( $registry->group( $data['key'] ) );
+		$this->assertSame( 'database', $registry->group( $data['key'] )['nf_source'] );
+		$this->assertCount( 2, $registry->fields( $data['key'] ) );
+	}
+
+	/**
+	 * Bad input is refused.
+	 */
+	public function test_validation(): void {
+		$server = $this->server();
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => '' ) )->get_status() );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'key' => 'bad key' ) )->get_status() );
+		$flex = $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'name' => 'f', 'type' => 'flexible_content' ) ) ) );
+		$this->assertSame( 400, $flex->get_status() );
+		$this->assertSame( 'nf_field_flexible', $flex->get_data()['code'] );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'name' => 'f' ) ) ) )->get_status() );
+		$this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'key' => 'group_dup' ) );
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'B', 'key' => 'group_dup' ) )->get_status() );
+	}
+
+	/**
+	 * Update replaces, show reads, delete removes, and missing keys give 404.
+	 */
+	public function test_update_show_delete(): void {
+		$server = $this->server();
+		$key    = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data()['key'];
+		$upd    = $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $key, array( 'title' => 'Renamed', 'fields' => array() ) );
+		$this->assertSame( 200, $upd->get_status() );
+		$this->assertSame( $key, $upd->get_data()['key'] );
+		$this->assertSame( 'Renamed', $this->send( $server, 'GET', '/nf/v1/admin/collections/' . $key )->get_data()['title'] );
+		$this->assertSame( 200, $this->send( $server, 'DELETE', '/nf/v1/admin/collections/' . $key )->get_status() );
+		$this->assertSame( 404, $this->send( $server, 'GET', '/nf/v1/admin/collections/' . $key )->get_status() );
+		$this->assertSame( 404, $this->send( $server, 'PUT', '/nf/v1/admin/collections/group_none', array( 'title' => 'x' ) )->get_status() );
+	}
+
+	/**
+	 * Duplicate gets a new key, new field keys, a copy title and is inactive.
+	 */
+	public function test_duplicate(): void {
+		$server = $this->server();
+		$orig   = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data();
+		$res    = $this->send( $server, 'POST', '/nf/v1/admin/collections/' . $orig['key'] . '/duplicate' );
+		$this->assertSame( 201, $res->get_status() );
+		$copy = $res->get_data();
+		$this->assertNotSame( $orig['key'], $copy['key'] );
+		$this->assertNotSame( $orig['fields'][0]['key'], $copy['fields'][0]['key'] );
+		$this->assertNotSame( $orig['fields'][1]['sub_fields'][0]['key'], $copy['fields'][1]['sub_fields'][0]['key'] );
+		$this->assertFalse( $copy['active'] );
+		$this->assertStringEndsWith( '(copy)', $copy['title'] );
+	}
+
+	/**
+	 * Choice values keep their keys; markup is stripped from labels and instructions.
+	 */
+	public function test_choices_keep_keys_and_settings_are_sanitised(): void {
+		$server = $this->server();
+		$body   = array(
+			'title'  => 'C',
+			'fields' => array(
+				array(
+					'name'         => 'colour',
+					'type'         => 'select',
+					'instructions' => 'Pick<script>alert(1)</script>',
+					'choices'      => array( 'dark-blue' => 'Dark <b>blue</b>', 'col-md-6' => 'Six' ),
+				),
+			),
+		);
+		$data   = $this->send( $server, 'POST', '/nf/v1/admin/collections', $body )->get_data();
+		$f      = $data['fields'][0];
+		$this->assertSame( array( 'dark-blue', 'col-md-6' ), array_keys( $f['choices'] ) );
+		$this->assertStringNotContainsString( '<', $f['choices']['dark-blue'] );
+		$this->assertStringNotContainsString( '<script', $f['instructions'] );
+	}
+
+	/**
+	 * The field cap is enforced.
+	 */
+	public function test_field_cap(): void {
+		$server = $this->server();
+		$fields = array_fill( 0, 501, array( 'name' => 'f', 'type' => 'text' ) );
+		$res    = $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'Big', 'fields' => $fields ) );
+		$this->assertSame( 400, $res->get_status() );
+		$this->assertSame( 'nf_collection_too_big', $res->get_data()['code'] );
+	}
+
+	/**
+	 * Without a repository the write routes do not exist.
+	 */
+	public function test_no_write_routes_without_repository(): void {
+		global $wp_filter;
+		foreach ( $wp_filter['rest_api_init']->callbacks ?? array() as $priority => $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				$fn = $callback['function'];
+				if ( is_array( $fn ) && $fn[0] instanceof AdminCollectionsController ) {
+					remove_action( 'rest_api_init', $fn, $priority );
+				}
+			}
+		}
+		( new AdminCollectionsController( new LocalRegistry() ) )->register();
+		$GLOBALS['wp_rest_server'] = null;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$res = $this->send( rest_get_server(), 'POST', '/nf/v1/admin/collections', array( 'title' => 'x' ) );
+		$this->assertSame( 404, $res->get_status() );
+		$this->assertNull( ( new CollectionRepository() )->get( 'group_x' ) );
+		$this->assertSame( array(), ( new CollectionRepository() )->all() );
+	}
+}
