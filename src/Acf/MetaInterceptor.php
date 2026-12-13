@@ -1145,7 +1145,7 @@ final class MetaInterceptor {
 				}
 				$index = (int) $m[1][ $i ][0];
 				if ( ! $delete ) {
-					$this->assertWithinCeiling( $index + 1, $series['key'] );
+					$this->assertWithinCeiling( min( $index, PHP_INT_MAX - 1 ) + 1, $series['key'] );
 				}
 				$rows = array_values( $this->store->getRows( $type, $id, $series['key'] ) );
 				if ( $delete ) {
