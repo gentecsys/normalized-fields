@@ -63,8 +63,14 @@ const PROBLEMS = {
 	type: __( 'needs a type', 'normalized-fields' ),
 	key: __( 'has an invalid or repeated key', 'normalized-fields' ),
 	name: __( 'needs a name', 'normalized-fields' ),
-	min_max: __( 'has a minimum above its maximum', 'normalized-fields' ),
-	choices_empty: __( 'needs at least one choice', 'normalized-fields' ),
+	min_max: __(
+		'has a minimum above its maximum (see its settings)',
+		'normalized-fields'
+	),
+	choices_empty: __(
+		'needs at least one choice (see its settings)',
+		'normalized-fields'
+	),
 	name_duplicate: __(
 		'has the same name as another field at its level',
 		'normalized-fields'
@@ -224,10 +230,7 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 					) }
 				</p>
 			) ) }
-			<details
-				className="nf-field__more"
-				open={ validateSettings( field ).length > 0 || undefined }
-			>
+			<details className="nf-field__more">
 				<summary>
 					{ sprintf(
 						/* translators: %s: field label. */
