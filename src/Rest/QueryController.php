@@ -249,7 +249,9 @@ final class QueryController {
 		);
 		if ( $degraded ) {
 			$response->header( 'X-NF-Degraded', 'count' );
-			$response->header( 'Cache-Control', 'public, max-age=15' );
+			if ( ! is_user_logged_in() ) {
+				$response->header( 'Cache-Control', 'public, max-age=15' );
+			}
 		}
 		if ( $capped ) {
 			$response->header( 'X-NF-Total-Capped', '1' );
@@ -529,7 +531,9 @@ final class QueryController {
 		);
 		if ( $degraded ) {
 			$response->header( 'X-NF-Degraded', 'count' );
-			$response->header( 'Cache-Control', 'public, max-age=15' );
+			if ( ! is_user_logged_in() ) {
+				$response->header( 'Cache-Control', 'public, max-age=15' );
+			}
 		}
 		if ( null !== $total ) {
 			$response->header( 'X-WP-Total', (string) $total );
@@ -761,6 +765,9 @@ final class QueryController {
 
 			if ( $anon ) {
 				$hidden = LimitScope::protectedIds( $post_type );
+				if ( null === $hidden ) {
+					return new \WP_Error( 'nf_rest_busy', __( 'This query is not available right now.', 'normalized-fields' ), array( 'status' => 503 ) );
+				}
 				if ( array() !== $hidden ) {
 					$builder->where( 'ID', 'not_in', $hidden );
 				}

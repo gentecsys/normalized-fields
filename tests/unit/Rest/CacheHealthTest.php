@@ -12,6 +12,9 @@ use NF\Rest\CacheHealth;
  */
 class CacheHealthTest extends WP_UnitTestCase {
 
+	/**
+	 * The test is added and reports a status.
+	 */
 	public function test_registered_and_reports(): void {
 		$tests = ( new CacheHealth() )->tests( array( 'direct' => array() ) );
 		$this->assertArrayHasKey( 'nf_rate_limit_store', $tests['direct'] );

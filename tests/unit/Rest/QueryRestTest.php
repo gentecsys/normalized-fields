@@ -467,9 +467,32 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->assertNotContains( (string) $open, array_map( 'strval', $hit[0]->value ) );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->seen = null;
 		$this->get( '/nf/v1/query/page', array( 'fields' => 'pub' ) );
 		$none = array_filter( $this->seen->toSpec()->conditions, static fn( $c ): bool => 'ID' === $c->field );
 		$this->assertCount( 0, $none, 'an account with edit_posts keeps the full view' );
+	}
+
+	/**
+	 * Facets carry the same exclusion; above the cap a limited query fails closed; a subscriber cannot use unfilterable fields.
+	 */
+	public function test_facets_cap_and_subscriber_rules(): void {
+		$this->boot();
+		$locked = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'pw' ) );
+		$this->get( '/nf/v1/facets/page', array( 'facets' => 'cat' ) );
+		$this->assertNotNull( $this->seen );
+		$hit = array_filter( $this->seen->toSpec()->conditions, static fn( $c ): bool => 'ID' === $c->field && 'not_in' === $c->op );
+		$this->assertCount( 1, $hit );
+
+		self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'pw2' ) );
+		add_filter( 'nf/rest/max_protected', static fn(): int => 1 );
+		$this->assertSame( 503, $this->get( '/nf/v1/query/page', array( 'fields' => 'pub' ) )->get_status() );
+		remove_all_filters( 'nf/rest/max_protected' );
+		unset( $locked );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$res = $this->get( '/nf/v1/query/page', array( 'where' => array( 'vis' => 'x' ) ) );
+		$this->assertGreaterThanOrEqual( 400, $res->get_status(), 'vis is not rest_filterable' );
 	}
 
 	/**
