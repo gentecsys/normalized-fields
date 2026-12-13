@@ -93,7 +93,7 @@ final class CollectionSanitizer {
 		$this->strict = $strict;
 		$this->count  = 0;
 		$this->seen   = array();
-		$title       = sanitize_text_field( (string) ( $input['title'] ?? '' ) );
+		$title        = sanitize_text_field( (string) ( $input['title'] ?? '' ) );
 		if ( '' === $title ) {
 			return new \WP_Error( 'nf_collection_title', __( 'A collection needs a title.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
@@ -194,7 +194,7 @@ final class CollectionSanitizer {
 				} while ( isset( $this->seen[ $fkey ] ) );
 			}
 			$this->seen[ $fkey ] = true;
-			$clean['key'] = $fkey;
+			$clean['key']  = $fkey;
 			$clean['name'] = sanitize_key( (string) ( $clean['name'] ?? '' ) );
 			$clean['type'] = $type;
 			if ( array() !== $subs ) {
