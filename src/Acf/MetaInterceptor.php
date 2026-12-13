@@ -1122,8 +1122,8 @@ final class MetaInterceptor {
 				}
 				$count = max( 0, (int) ( is_scalar( $value ) ? $value : 0 ) );
 				$this->assertWithinCeiling( $count, $series['key'] );
-				$rows  = array_slice( array_values( $this->store->getRows( $type, $id, $series['key'] ) ), 0, $count );
-				$rows  = array_pad( $rows, $count, array() );
+				$rows = array_slice( array_values( $this->store->getRows( $type, $id, $series['key'] ) ), 0, $count );
+				$rows = array_pad( $rows, $count, array() );
 				$this->store->setRows( $type, $id, $series['key'], $rows );
 				return true;
 			}
