@@ -609,6 +609,24 @@ class ShortcodeTest extends WP_UnitTestCase {
 	public function test_leftover_tags_are_encoded(): void {
 		$this->assertSame( 'a &#91;acf field="x"] b', Shortcode::encodeLeftover( 'a [acf field="x"] b' ) );
 		$this->assertSame( 'plain [other]', Shortcode::encodeLeftover( 'plain [other]' ) );
-		$this->assertSame( '', do_shortcode( Shortcode::encodeLeftover( '[acf field="t72_text" post_id="1"]' ) ) === '&#91;acf field="t72_text" post_id="1"]' ? '' : 'ran' );
+		$this->assertSame( '&#91;acf field="t72_text" post_id="1"]', do_shortcode( Shortcode::encodeLeftover( '[acf field="t72_text" post_id="1"]' ) ) );
+	}
+
+	/**
+	 * Shortcodes inside ordinary blocks still run; the wired filters encode leftovers; the author stack balances.
+	 */
+	public function test_block_content_runs_and_hooks_are_wired(): void {
+		$id = $this->post();
+		$sc = $this->shortcode();
+		$sc->register();
+		$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$out             = apply_filters( 'the_content', '<!-- wp:paragraph --><p>[acf field="t72_text" post_id="' . $id . '"]</p><!-- /wp:paragraph -->' );
+		$this->assertStringContainsString( 'Hello', $out );
+		$this->assertStringNotContainsString( '&#91;acf', $out );
+		$this->assertSame( '&#91;acf x]', apply_filters( 'comment_text', '[acf x]' ) );
+		$block = array( 'blockName' => 'core/latest-posts' );
+		$sc->pushBlockAuthor( null, $block );
+		$sc->popBlockAuthor( '', $block );
+		$this->assertStringStartsWith( 'Hello', $sc->render( array( 'field' => 't72_text', 'post_id' => $id ) ) );
 	}
 }

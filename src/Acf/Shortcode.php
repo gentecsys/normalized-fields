@@ -52,7 +52,7 @@ final class Shortcode {
 		// An excerpt or a Latest Posts item counts as its post's author's content, as in ACF 6.8.13.
 		add_filter( 'get_the_excerpt', array( $this, 'pushExcerptAuthor' ), 0, 2 );
 		add_filter( 'get_the_excerpt', array( $this, 'popAuthor' ), PHP_INT_MAX );
-		add_filter( 'pre_render_block', array( $this, 'pushBlockAuthor' ), 0, 2 );
+		add_filter( 'pre_render_block', array( $this, 'pushBlockAuthor' ), PHP_INT_MAX, 2 );
 		add_filter( 'render_block', array( $this, 'popBlockAuthor' ), PHP_INT_MAX, 2 );
 		// Tags left after the content ran are made inert, so a later pass can't run them.
 		add_filter( 'the_content', array( self::class, 'encodeLeftover' ), PHP_INT_MAX );
@@ -93,8 +93,8 @@ final class Shortcode {
 	}
 
 	/**
-	 * Start a Latest Posts block: until its items name their own author, it runs as the current post's author,
-	 * or with none when outside a post.
+	 * Start a Latest Posts block: its items run with no cross-object rights, except that an excerpt names its own
+	 * author. Runs last on `pre_render_block` so no later short-circuit can skip the matching pop.
 	 *
 	 * @param mixed $pre   Pre-rendered output, passed through.
 	 * @param mixed $block Parsed block.
@@ -102,8 +102,7 @@ final class Shortcode {
 	 */
 	public function pushBlockAuthor( mixed $pre, mixed $block ): mixed {
 		if ( is_array( $block ) && 'core/latest-posts' === ( $block['blockName'] ?? '' ) ) {
-			$post            = get_post();
-			$this->authors[] = $post instanceof \WP_Post ? $this->postAuthor( $post->ID ) : 0;
+			$this->authors[] = 0;
 		}
 		return $pre;
 	}
@@ -123,14 +122,15 @@ final class Shortcode {
 	}
 
 	/**
-	 * Make leftover `[acf` tags in core blocks' output inert.
+	 * Make leftover `[acf` tags inert in the output of core blocks that show other content (the block's own
+	 * paragraphs are left for the content's shortcode pass).
 	 *
 	 * @param mixed $html  Block HTML.
 	 * @param mixed $block Parsed block.
 	 * @return mixed
 	 */
 	public function encodeBlockLeftover( mixed $html, mixed $block = null ): mixed {
-		if ( is_array( $block ) && str_starts_with( (string) ( $block['blockName'] ?? '' ), 'core/' ) ) {
+		if ( is_array( $block ) && in_array( $block['blockName'] ?? '', array( 'core/post-excerpt', 'core/latest-posts', 'core/comment-content' ), true ) ) {
 			return self::encodeLeftover( $html );
 		}
 		return $html;
