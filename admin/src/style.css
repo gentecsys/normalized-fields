@@ -62,6 +62,64 @@
 	margin: 0 0 16px;
 }
 
+/*
+ * Message bars: full width under the header nav, one per screen-level
+ * message (see NoticeBar.js). Info uses the brand orange tint; success,
+ * warning and error use the status colours.
+ */
+.nf-notice-bars {
+	margin: 0 -20px 0 -22px;
+}
+
+.nf-notice-bar {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 12px 24px;
+	color: var(--nf-orange-700);
+	background: var(--nf-orange-50);
+	border-bottom: 1px solid var(--nf-orange-100);
+	box-shadow: inset 4px 0 0 var(--nf-orange-500);
+}
+
+.nf-notice-bar.is-success {
+	color: var(--nf-green-700);
+	background: var(--nf-green-50);
+	border-bottom-color: var(--nf-border);
+	box-shadow: inset 4px 0 0 var(--nf-green-700);
+}
+
+.nf-notice-bar.is-warning {
+	color: var(--nf-amber-800);
+	background: var(--nf-amber-50);
+	border-bottom-color: var(--nf-border);
+	box-shadow: inset 4px 0 0 var(--nf-amber-800);
+}
+
+.nf-notice-bar.is-error {
+	color: var(--nf-red-700);
+	background: var(--nf-red-50);
+	border-bottom-color: var(--nf-border);
+	box-shadow: inset 4px 0 0 var(--nf-red-700);
+}
+
+.nf-notice-bar__icon {
+	flex: none;
+	fill: currentcolor;
+}
+
+.nf-notice-bar__text {
+	margin: 0;
+	font-size: 13px;
+	line-height: 20px;
+	color: var(--nf-ink-900);
+}
+
+.nf-notice-bar__action {
+	font-weight: 500;
+	white-space: nowrap;
+}
+
 /* Header bar: full width under the admin bar, logo and title, then the nav */
 .nf-header {
 	display: flex;
@@ -185,6 +243,14 @@
 	.nf-header {
 		margin: -10px -12px 0 -10px;
 		padding: 0 12px;
+	}
+
+	.nf-notice-bars {
+		margin: 0 -12px 0 -10px;
+	}
+
+	.nf-notice-bar {
+		padding: 12px;
 	}
 
 	.nf-header__nav {
@@ -450,9 +516,13 @@
 /* Collections list bar and builder */
 .nf-list-bar {
 	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
 	justify-content: flex-end;
+	gap: 8px 16px;
 	margin-bottom: 16px;
 }
+
 
 .nf-builder__bar {
 	display: flex;

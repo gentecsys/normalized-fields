@@ -416,6 +416,7 @@ export default function CollectionsList( { onOpen } ) {
 		);
 	}
 
+	const editable = Boolean( window.nfAdmin?.collectionsEditable );
 	const start = initialView();
 	const modified = JSON.stringify( view ) !== JSON.stringify( start );
 
@@ -423,14 +424,19 @@ export default function CollectionsList( { onOpen } ) {
 		<OpenContext.Provider value={ onOpen }>
 			<section className="nf-admin__panel">
 				<div className="nf-list-bar">
-					{ window.nfAdmin?.collectionsEditable && (
-						<Button
-							variant="primary"
-							onClick={ () => onOpen( 'new' ) }
-						>
-							{ __( 'Add collection', 'normalized-fields' ) }
-						</Button>
-					) }
+					<Button
+						variant="primary"
+						onClick={ () => onOpen( 'new' ) }
+						disabled={ ! editable }
+						accessibleWhenDisabled
+						aria-describedby={
+							editable
+								? undefined
+								: 'nf-notice-collections-read-only'
+						}
+					>
+						{ __( 'Add collection', 'normalized-fields' ) }
+					</Button>
 				</div>
 				{ state.status === 'ready' && state.items.length > 0 && (
 					<Summary items={ state.items } />
