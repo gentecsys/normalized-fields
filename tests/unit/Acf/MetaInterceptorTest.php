@@ -152,6 +152,30 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	/**
 	 * Series raw writes (count, sub-fields, reference rows, deletes) land in NF rows, not wp_postmeta.
 	 */
+	public function test_series_row_ceiling_refuses_large_writes(): void {
+		$db     = nf_db();
+		$fields = new FieldMap( $db );
+		$series = $fields->byKey( 'field_t24s' );
+		$fields->register( 'field_t24sa', 'label', DataTable::Str, false, $series->id );
+		$store = new Store( $db, $fields );
+		( new MetaInterceptor( $store, $db, static fn(): bool => true ) )->register();
+		$errors = 0;
+		add_action(
+			'nf/meta/error',
+			static function () use ( &$errors ): void {
+				++$errors;
+			}
+		);
+		add_filter( 'nf/meta/series_row_ceiling', static fn(): int => 5 );
+		$this->assertFalse( update_post_meta( $this->post, 't24_series', '6' ) );
+		$this->assertFalse( update_post_meta( $this->post, 't24_series_9_label', 'x' ) );
+		$this->assertSame( 2, $errors );
+		$this->assertSame( array(), $store->getRows( ObjectType::Post, $this->post, 'field_t24s' ) );
+		update_post_meta( $this->post, 't24_series', '5' );
+		$this->assertCount( 5, $store->getRows( ObjectType::Post, $this->post, 'field_t24s' ) );
+		remove_all_filters( 'nf/meta/series_row_ceiling' );
+	}
+
 	public function test_series_raw_meta_writes(): void {
 		global $wpdb;
 		$db     = nf_db();
