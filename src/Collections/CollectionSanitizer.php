@@ -91,8 +91,8 @@ final class CollectionSanitizer {
 	 */
 	public function sanitize( array $input, ?string $key = null, bool $strict = false ): array|\WP_Error {
 		$this->strict = $strict;
-		$this->count = 0;
-		$this->seen  = array();
+		$this->count  = 0;
+		$this->seen   = array();
 		$title       = sanitize_text_field( (string) ( $input['title'] ?? '' ) );
 		if ( '' === $title ) {
 			return new \WP_Error( 'nf_collection_title', __( 'A collection needs a title.', 'normalized-fields' ), array( 'status' => 400 ) );
@@ -181,7 +181,7 @@ final class CollectionSanitizer {
 			$clean = $this->clean( $field, 1 );
 			unset( $clean['ID'], $clean['parent'], $clean['menu_order'] );
 			$fkey = (string) ( $clean['key'] ?? '' );
-			$bad = '' !== $fkey && 1 !== preg_match( '/^field_[a-z0-9_]{1,60}$/', $fkey );
+			$bad  = '' !== $fkey && 1 !== preg_match( '/^field_[a-z0-9_]{1,60}$/', $fkey );
 			if ( $bad && $this->strict ) {
 				return new \WP_Error( 'nf_field_key', __( 'A field key starts with field_ and holds lowercase letters, digits and underscores.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
