@@ -509,7 +509,15 @@ final class ObjectFieldsController {
 				}
 				$comment = $target['comment'];
 				$parent  = get_post( (int) $comment->comment_post_ID );
-				return '1' === (string) $comment->comment_approved && $parent instanceof \WP_Post && 'publish' === $parent->post_status && empty( $parent->post_password );
+				$type    = (string) $comment->comment_type;
+				if ( ! $parent instanceof \WP_Post || 'publish' !== $parent->post_status || ! empty( $parent->post_password ) ) {
+					return false;
+				}
+				$post_type = get_post_type_object( $parent->post_type );
+				// Only approved public comments on public post types; notes and other internal types stay private.
+				return '1' === (string) $comment->comment_approved
+					&& in_array( $type, array( '', 'comment', 'pingback', 'trackback' ), true )
+					&& null !== $post_type && ! empty( $post_type->public );
 			default:
 				return $this->optionsAllowed( 'read' );
 		}

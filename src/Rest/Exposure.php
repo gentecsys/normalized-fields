@@ -93,12 +93,16 @@ final class Exposure {
 		if ( array() === $out ) {
 			return null;
 		}
-		return array(
-			'key'      => (string) ( $collection['key'] ?? '' ),
-			'title'    => (string) ( $collection['title'] ?? '' ),
-			'location' => is_array( $collection['location'] ?? null ) ? $collection['location'] : array(),
-			'fields'   => $out,
+		$described = array(
+			'key'   => (string) ( $collection['key'] ?? '' ),
+			'title' => (string) ( $collection['title'] ?? '' ),
 		);
+		// Location rules show how the site is built; only people who can edit content see them.
+		if ( current_user_can( 'edit_posts' ) ) {
+			$described['location'] = is_array( $collection['location'] ?? null ) ? $collection['location'] : array();
+		}
+		$described['fields'] = $out;
+		return $described;
 	}
 
 	/**
