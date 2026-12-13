@@ -449,6 +449,9 @@ final class Plugin {
 				new Rest\QueryController( self::localRegistry(), $exposure, new Rest\Headers(), null, null, null, null, null, Rest\LoadControl::fromEnvironment() )
 			);
 		}
+		if ( self::standalone() ) {
+			$services[] = new Collections\JsonSync( new Collections\CollectionRepository() );
+		}
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),
 			self::standalone() ? null : static fn(): array => self::acfFieldGroups(),

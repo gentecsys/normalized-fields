@@ -51,13 +51,22 @@ final class CollectionRepository {
 	/**
 	 * Create or replace a collection.
 	 *
-	 * @param array<string,mixed> $group Sanitised collection, with a `key`.
+	 * @param array<string,mixed> $group  Sanitised collection, with a `key`.
+	 * @param bool                $notify Fire `nf/collections/saved` (the JSON sync listens); false when reading a file back.
 	 * @return void
 	 */
-	public function save( array $group ): void {
+	public function save( array $group, bool $notify = true ): void {
 		$all                           = $this->all();
 		$all[ (string) $group['key'] ] = $group;
 		update_option( self::OPTION, $all, false );
+		if ( $notify ) {
+			/**
+			 * Fires after a collection is stored in the database.
+			 *
+			 * @param array<string,mixed> $group Stored collection.
+			 */
+			do_action( 'nf/collections/saved', $group ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		}
 	}
 
 	/**
@@ -73,6 +82,12 @@ final class CollectionRepository {
 		}
 		unset( $all[ $key ] );
 		update_option( self::OPTION, $all, false );
+		/**
+		 * Fires after a collection is deleted from the database.
+		 *
+		 * @param string $key Collection key.
+		 */
+		do_action( 'nf/collections/deleted', $key ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return true;
 	}
 

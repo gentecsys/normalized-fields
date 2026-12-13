@@ -1,0 +1,255 @@
+<?php
+/**
+ * Optional JSON sync for database-held collections (WP 4.2b2).
+ *
+ * @package NF
+ */
+
+use NF\Collections\CollectionRepository;
+use NF\Collections\JsonSync;
+
+/**
+ * Files are written when the sync is on, read back when changed, and never touched when it is off.
+ */
+class JsonSyncTest extends WP_UnitTestCase {
+
+	/**
+	 * Temporary folder.
+	 *
+	 * @var string
+	 */
+	private string $dir;
+
+	/**
+	 * Point the sync at a fresh folder.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		$this->dir = get_temp_dir() . 'nf-json-' . wp_generate_password( 8, false );
+		add_filter( 'nf/collections/json_dir', fn() => $this->dir );
+	}
+
+	/**
+	 * Clean up.
+	 */
+	public function tear_down(): void {
+		$files = glob( $this->dir . '/*' );
+		foreach ( is_array( $files ) ? $files : array() as $f ) {
+			wp_delete_file( $f );
+		}
+		if ( is_dir( $this->dir ) ) {
+			rmdir( $this->dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+		}
+		delete_option( CollectionRepository::OPTION );
+		delete_option( JsonSync::OPTION );
+		delete_option( JsonSync::HASHES );
+		remove_all_actions( 'nf/collections/saved' );
+		remove_all_actions( 'nf/collections/deleted' );
+		parent::tear_down();
+	}
+
+	/**
+	 * A sync wired to the repository hooks.
+	 *
+	 * @return array{0:JsonSync,1:CollectionRepository}
+	 */
+	private function sync(): array {
+		$repo = new CollectionRepository();
+		$sync = new JsonSync( $repo );
+		add_action( 'nf/collections/saved', array( $sync, 'onSaved' ) );
+		add_action( 'nf/collections/deleted', array( $sync, 'onDeleted' ) );
+		return array( $sync, $repo );
+	}
+
+	/**
+	 * A collection.
+	 *
+	 * @param string $title Title.
+	 * @return array<string,mixed>
+	 */
+	private function group( string $title = 'Events' ): array {
+		return array(
+			'key'      => 'group_events',
+			'title'    => $title,
+			'active'   => true,
+			'location' => array(),
+			'fields'   => array(
+				array(
+					'key'  => 'field_title2',
+					'name' => 'venue',
+					'type' => 'text',
+				),
+			),
+		);
+	}
+
+	/**
+	 * Off by default: saving writes no file.
+	 */
+	public function test_off_by_default_writes_nothing(): void {
+		list( , $repo ) = $this->sync();
+		$repo->save( $this->group() );
+		$this->assertFalse( is_dir( $this->dir ) );
+	}
+
+	/**
+	 * On: save writes NF JSON; delete removes it.
+	 */
+	public function test_save_writes_and_delete_removes_file(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( , $repo ) = $this->sync();
+		$repo->save( $this->group() );
+		$file = $this->dir . '/group_events.json';
+		$this->assertFileExists( $file );
+		$doc = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertSame( JsonSync::SCHEMA_VERSION, $doc['nf_schema_version'] );
+		$this->assertSame( 'group_events', $doc['collections'][0]['key'] );
+		$repo->delete( 'group_events' );
+		$this->assertFileDoesNotExist( $file );
+	}
+
+	/**
+	 * A file edited on disk is read back; an unchanged one is not.
+	 */
+	public function test_import_reads_changed_file_only(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync, $repo ) = $this->sync();
+		$repo->save( $this->group() );
+		$this->assertSame( array(), $sync->import()['imported'] );
+
+		$file                           = $this->dir . '/group_events.json';
+		$doc                            = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$doc['collections'][0]['title'] = 'Shows';
+		file_put_contents( $file, wp_json_encode( $doc ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->assertSame( array( 'group_events' ), $sync->import()['imported'] );
+		$this->assertSame( 'Shows', $repo->get( 'group_events' )['title'] );
+	}
+
+	/**
+	 * A new file becomes a collection, and the round trip keeps the fields.
+	 */
+	public function test_import_adds_new_file_and_round_trips(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync, $repo ) = $this->sync();
+		wp_mkdir_p( $this->dir );
+		file_put_contents( $this->dir . '/group_new.json', wp_json_encode( JsonSync::document( array_merge( $this->group( 'New' ), array( 'key' => 'group_new' ) ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->assertSame( array( 'group_new' ), $sync->import()['imported'] );
+		$stored = $repo->get( 'group_new' );
+		$this->assertSame( 'venue', $stored['fields'][0]['name'] );
+		$this->assertSame( array(), $sync->import()['imported'] );
+	}
+
+	/**
+	 * Bad files are reported, not stored: invalid JSON, key not matching the file name, flexible content.
+	 */
+	public function test_invalid_files_are_skipped(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync, $repo ) = $this->sync();
+		wp_mkdir_p( $this->dir );
+		file_put_contents( $this->dir . '/group_a.json', '{not json' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $this->dir . '/group_b.json', wp_json_encode( JsonSync::document( $this->group() ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$bad            = array(
+			'key'  => 'field_x1',
+			'name' => 'x',
+			'type' => 'flexible_content',
+		);
+		$flex           = $this->group();
+		$flex['key']    = 'group_c';
+		$flex['fields'] = array( $bad );
+		file_put_contents( $this->dir . '/group_c.json', wp_json_encode( JsonSync::document( $flex ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$result = $sync->import();
+		$this->assertSame( array(), $result['imported'] );
+		$this->assertCount( 3, $result['errors'] );
+		$this->assertSame( array(), $repo->all() );
+	}
+
+	/**
+	 * Importing never writes the file back, and the import hook does nothing for a visitor.
+	 */
+	public function test_visitor_request_imports_nothing(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync, $repo ) = $this->sync();
+		wp_mkdir_p( $this->dir );
+		file_put_contents( $this->dir . '/group_new.json', wp_json_encode( JsonSync::document( array_merge( $this->group(), array( 'key' => 'group_new' ) ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		wp_set_current_user( 0 );
+		$sync->maybeImport();
+		$this->assertSame( array(), $repo->all() );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$sync->maybeImport();
+		$this->assertArrayHasKey( 'group_new', $repo->all() );
+	}
+
+	/**
+	 * A stale file never overwrites a newer database state, and a conflict is reported.
+	 */
+	public function test_stale_file_does_not_overwrite_database(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync, $repo ) = $this->sync();
+		$repo->save( $this->group( 'One' ) );
+		$file = $this->dir . '/group_events.json';
+
+		// The database moves on but the file write fails (simulated by dropping the save hook).
+		remove_all_actions( 'nf/collections/saved' );
+		$repo->save( $this->group( 'Two' ) );
+		$this->assertSame( array(), $sync->import()['imported'] );
+		$this->assertSame( 'Two', $repo->get( 'group_events' )['title'] );
+
+		// File edited while the database also changed: conflict, nothing imported.
+		$doc                            = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$doc['collections'][0]['title'] = 'Three';
+		file_put_contents( $file, wp_json_encode( $doc ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$result = $sync->import();
+		$this->assertSame( array(), $result['imported'] );
+		$this->assertSame( array( 'group_events.json' ), $result['errors'] );
+		$this->assertSame( 'Two', $repo->get( 'group_events' )['title'] );
+	}
+
+	/**
+	 * Importing rewrites the file in sanitised form and fires no save action.
+	 */
+	public function test_import_does_not_loop_and_normalises_file(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync ) = $this->sync();
+		$fired        = 0;
+		add_action(
+			'nf/collections/saved',
+			function () use ( &$fired ) {
+				++$fired;
+			}
+		);
+		wp_mkdir_p( $this->dir );
+		file_put_contents( $this->dir . '/group_new.json', wp_json_encode( JsonSync::document( array_merge( $this->group(), array( 'key' => 'group_new' ) ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->assertSame( array( 'group_new' ), $sync->import()['imported'] );
+		$this->assertSame( 0, $fired );
+		$this->assertSame( array(), $sync->import()['imported'] ); // Without an export in between.
+	}
+
+	/**
+	 * No folder yet: import does nothing and raises no warning.
+	 */
+	public function test_import_without_folder_is_empty(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync ) = $this->sync();
+		$this->assertSame(
+			array(
+				'imported' => array(),
+				'errors'   => array(),
+			),
+			$sync->import()
+		);
+	}
+
+	/**
+	 * A never-synced file for an existing, different collection is a conflict.
+	 */
+	public function test_unsynced_file_for_existing_collection_is_conflict(): void {
+		list( $sync, $repo ) = $this->sync();
+		$repo->save( $this->group( 'Db' ) ); // Sync off: no file, no hash.
+		update_option( JsonSync::OPTION, '1' );
+		wp_mkdir_p( $this->dir );
+		file_put_contents( $this->dir . '/group_events.json', wp_json_encode( JsonSync::document( $this->group( 'File' ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$result = $sync->import();
+		$this->assertSame( array( 'group_events.json' ), $result['errors'] );
+		$this->assertSame( 'Db', $repo->get( 'group_events' )['title'] );
+	}
+}
