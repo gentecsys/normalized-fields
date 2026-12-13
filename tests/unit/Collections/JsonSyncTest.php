@@ -41,6 +41,7 @@ class JsonSyncTest extends WP_UnitTestCase {
 		}
 		delete_option( CollectionRepository::OPTION );
 		delete_option( JsonSync::OPTION );
+		delete_option( JsonSync::HASHES );
 		remove_all_actions( 'nf/collections/saved' );
 		remove_all_actions( 'nf/collections/deleted' );
 		parent::tear_down();
@@ -115,8 +116,8 @@ class JsonSyncTest extends WP_UnitTestCase {
 		$repo->save( $this->group() );
 		$this->assertSame( array(), $sync->import()['imported'] );
 
-		$file = $this->dir . '/group_events.json';
-		$doc  = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$file                           = $this->dir . '/group_events.json';
+		$doc                            = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$doc['collections'][0]['title'] = 'Shows';
 		file_put_contents( $file, wp_json_encode( $doc ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$this->assertSame( array( 'group_events' ), $sync->import()['imported'] );
@@ -134,7 +135,6 @@ class JsonSyncTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'group_new' ), $sync->import()['imported'] );
 		$stored = $repo->get( 'group_new' );
 		$this->assertSame( 'venue', $stored['fields'][0]['name'] );
-		$sync->exportAll(); // Files now hold the sanitised form.
 		$this->assertSame( array(), $sync->import()['imported'] );
 	}
 
@@ -147,7 +147,14 @@ class JsonSyncTest extends WP_UnitTestCase {
 		wp_mkdir_p( $this->dir );
 		file_put_contents( $this->dir . '/group_a.json', '{not json' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		file_put_contents( $this->dir . '/group_b.json', wp_json_encode( JsonSync::document( $this->group() ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		$flex = array_merge( $this->group(), array( 'key' => 'group_c', 'fields' => array( array( 'key' => 'field_x1', 'name' => 'x', 'type' => 'flexible_content' ) ) ) );
+		$bad            = array(
+			'key'  => 'field_x1',
+			'name' => 'x',
+			'type' => 'flexible_content',
+		);
+		$flex           = $this->group();
+		$flex['key']    = 'group_c';
+		$flex['fields'] = array( $bad );
 		file_put_contents( $this->dir . '/group_c.json', wp_json_encode( JsonSync::document( $flex ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$result = $sync->import();
 		$this->assertSame( array(), $result['imported'] );
@@ -169,5 +176,50 @@ class JsonSyncTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$sync->maybeImport();
 		$this->assertArrayHasKey( 'group_new', $repo->all() );
+	}
+
+	/**
+	 * A stale file never overwrites a newer database state, and a conflict is reported.
+	 */
+	public function test_stale_file_does_not_overwrite_database(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync, $repo ) = $this->sync();
+		$repo->save( $this->group( 'One' ) );
+		$file = $this->dir . '/group_events.json';
+
+		// The database moves on but the write fails (file made unwritable by replacing it with a directory is not portable, so skip the hook).
+		remove_all_actions( 'nf/collections/saved' );
+		$repo->save( $this->group( 'Two' ) );
+		$this->assertSame( array(), $sync->import()['imported'] );
+		$this->assertSame( 'Two', $repo->get( 'group_events' )['title'] );
+
+		// File edited while the database also changed: conflict, nothing imported.
+		$doc                            = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$doc['collections'][0]['title'] = 'Three';
+		file_put_contents( $file, wp_json_encode( $doc ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$result = $sync->import();
+		$this->assertSame( array(), $result['imported'] );
+		$this->assertSame( array( 'group_events.json' ), $result['errors'] );
+		$this->assertSame( 'Two', $repo->get( 'group_events' )['title'] );
+	}
+
+	/**
+	 * Importing rewrites the file in sanitised form and fires no save action.
+	 */
+	public function test_import_does_not_loop_and_normalises_file(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync ) = $this->sync();
+		$fired        = 0;
+		add_action(
+			'nf/collections/saved',
+			function () use ( &$fired ) {
+				++$fired;
+			}
+		);
+		wp_mkdir_p( $this->dir );
+		file_put_contents( $this->dir . '/group_new.json', wp_json_encode( JsonSync::document( array_merge( $this->group(), array( 'key' => 'group_new' ) ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->assertSame( array( 'group_new' ), $sync->import()['imported'] );
+		$this->assertSame( 0, $fired );
+		$this->assertSame( array(), $sync->import()['imported'] ); // Without an export in between.
 	}
 }
