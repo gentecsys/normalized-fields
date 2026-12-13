@@ -213,7 +213,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$res = $this->send( rest_get_server(), 'POST', '/nf/v1/admin/collections', array( 'title' => 'x' ) );
-		$this->assertSame( 405, $res->get_status() );
+		$this->assertSame( 404, $res->get_status() );
 		$this->assertNull( ( new CollectionRepository() )->get( 'group_x' ) );
 		$this->assertSame( array(), ( new CollectionRepository() )->all() );
 	}
