@@ -49,6 +49,104 @@ final class Shortcode {
 	 */
 	public function register(): void {
 		add_shortcode( 'acf', array( $this, 'render' ) );
+		// An excerpt or a Latest Posts item counts as its post's author's content, as in ACF 6.8.13.
+		add_filter( 'get_the_excerpt', array( $this, 'pushExcerptAuthor' ), 0, 2 );
+		add_filter( 'get_the_excerpt', array( $this, 'popAuthor' ), PHP_INT_MAX );
+		add_filter( 'pre_render_block', array( $this, 'pushBlockAuthor' ), 0, 2 );
+		add_filter( 'render_block', array( $this, 'popBlockAuthor' ), PHP_INT_MAX, 2 );
+		// Tags left after the content ran are made inert, so a later pass can't run them.
+		add_filter( 'the_content', array( self::class, 'encodeLeftover' ), PHP_INT_MAX );
+		add_filter( 'comment_text', array( self::class, 'encodeLeftover' ), 0 );
+		add_filter( 'embed_oembed_html', array( self::class, 'encodeLeftover' ), PHP_INT_MAX );
+		add_filter( 'render_block', array( $this, 'encodeBlockLeftover' ), PHP_INT_MAX - 1, 2 );
+	}
+
+	/**
+	 * Authors of the excerpts and blocks being rendered, innermost last (0 = no capabilities).
+	 *
+	 * @var int[]
+	 */
+	private array $authors = array();
+
+	/**
+	 * Start an excerpt: its post's author becomes the content author.
+	 *
+	 * @param mixed $excerpt Excerpt.
+	 * @param mixed $post    Post.
+	 * @return mixed
+	 */
+	public function pushExcerptAuthor( mixed $excerpt, mixed $post = null ): mixed {
+		$post            = $post instanceof \WP_Post ? $post : get_post();
+		$this->authors[] = $post instanceof \WP_Post ? $this->postAuthor( $post->ID ) : 0;
+		return $excerpt;
+	}
+
+	/**
+	 * End an excerpt or block.
+	 *
+	 * @param mixed $value Filtered value, passed through.
+	 * @return mixed
+	 */
+	public function popAuthor( mixed $value ): mixed {
+		array_pop( $this->authors );
+		return $value;
+	}
+
+	/**
+	 * Start a Latest Posts block: until its items name their own author, it runs as the current post's author,
+	 * or with none when outside a post.
+	 *
+	 * @param mixed $pre   Pre-rendered output, passed through.
+	 * @param mixed $block Parsed block.
+	 * @return mixed
+	 */
+	public function pushBlockAuthor( mixed $pre, mixed $block ): mixed {
+		if ( is_array( $block ) && 'core/latest-posts' === ( $block['blockName'] ?? '' ) ) {
+			$post            = get_post();
+			$this->authors[] = $post instanceof \WP_Post ? $this->postAuthor( $post->ID ) : 0;
+		}
+		return $pre;
+	}
+
+	/**
+	 * End a Latest Posts block.
+	 *
+	 * @param mixed $html  Block HTML, passed through.
+	 * @param mixed $block Parsed block.
+	 * @return mixed
+	 */
+	public function popBlockAuthor( mixed $html, mixed $block = null ): mixed {
+		if ( is_array( $block ) && 'core/latest-posts' === ( $block['blockName'] ?? '' ) ) {
+			array_pop( $this->authors );
+		}
+		return $html;
+	}
+
+	/**
+	 * Make leftover `[acf` tags in core blocks' output inert.
+	 *
+	 * @param mixed $html  Block HTML.
+	 * @param mixed $block Parsed block.
+	 * @return mixed
+	 */
+	public function encodeBlockLeftover( mixed $html, mixed $block = null ): mixed {
+		if ( is_array( $block ) && str_starts_with( (string) ( $block['blockName'] ?? '' ), 'core/' ) ) {
+			return self::encodeLeftover( $html );
+		}
+		return $html;
+	}
+
+	/**
+	 * Replace the opening bracket of any `[acf` tag with its character reference.
+	 *
+	 * @param mixed $text Text or HTML.
+	 * @return mixed
+	 */
+	public static function encodeLeftover( mixed $text ): mixed {
+		if ( is_string( $text ) && str_contains( $text, '[acf' ) ) {
+			return str_replace( '[acf', '&#91;acf', $text );
+		}
+		return $text;
 	}
 
 	/**
@@ -289,6 +387,9 @@ final class Shortcode {
 	 * @return int|null
 	 */
 	private function contentAuthor(): ?int {
+		if ( array() !== $this->authors ) {
+			return (int) end( $this->authors );
+		}
 		if ( ! doing_filter( 'the_content' ) ) {
 			return wp_doing_ajax() ? get_current_user_id() : null;
 		}
