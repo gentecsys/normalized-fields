@@ -6,8 +6,11 @@ import {
 } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import RelationMediaSettings from './RelationMediaSettings';
 import {
 	BOOLEAN_TYPES,
+	MEDIA_TYPES,
+	RELATION_TYPES,
 	CHOICE_TYPES,
 	NUMBER_TYPES,
 	TEXT_TYPES,
@@ -289,6 +292,13 @@ export default function FieldSettings( { field, id, onChange } ) {
 								onChange={ set( 'return_format' ) }
 							/>
 						</>
+					) }
+					{ ( RELATION_TYPES.includes( field.type ) ||
+						MEDIA_TYPES.includes( field.type ) ) && (
+						<RelationMediaSettings
+							field={ field }
+							onChange={ onChange }
+						/>
 					) }
 					{ isBool && (
 						<>

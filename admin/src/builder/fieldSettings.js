@@ -9,6 +9,21 @@ export const TEXT_TYPES = [ 'text', 'textarea', 'email', 'url', 'password' ];
 export const NUMBER_TYPES = [ 'number', 'range' ];
 export const CHOICE_TYPES = [ 'select', 'checkbox', 'radio', 'button_group' ];
 export const BOOLEAN_TYPES = [ 'true_false' ];
+export const POST_TYPES = [ 'post_object', 'page_link', 'relationship' ];
+export const MEDIA_TYPES = [ 'image', 'file', 'gallery' ];
+export const RELATION_TYPES = [ ...POST_TYPES, 'taxonomy', 'user' ];
+
+// Defaults ACF applies when a setting is absent; used when a field changes to one of these types.
+const RETURN_DEFAULTS = {
+	post_object: 'object',
+	relationship: 'object',
+	page_link: 'permalink',
+	taxonomy: 'id',
+	user: 'array',
+	image: 'array',
+	file: 'array',
+	gallery: 'array',
+};
 
 /**
  * Whether the settings panel has type-specific controls for a type.
@@ -22,7 +37,49 @@ export function hasTypeSettings( type ) {
 		...NUMBER_TYPES,
 		...CHOICE_TYPES,
 		...BOOLEAN_TYPES,
+		...RELATION_TYPES,
+		...MEDIA_TYPES,
 	].includes( type );
+}
+
+/**
+ * A setting as a list of strings: ACF stores post types, taxonomies and roles as arrays, but a single string or
+ * an empty value can come from older JSON.
+ *
+ * @param {unknown} value Stored value.
+ * @return {string[]} List of non-empty strings.
+ */
+export function toList( value ) {
+	const list = Array.isArray( value ) ? value : [ value ];
+	return list
+		.filter( ( v ) => typeof v === 'string' && v !== '' )
+		.map( ( v ) => v );
+}
+
+/**
+ * The return formats a relation or media type offers, as value => label key pairs for the panel.
+ *
+ * @param {string} type Field type.
+ * @return {string[]} Return format values; empty when the type has none.
+ */
+export function returnFormats( type ) {
+	switch ( type ) {
+		case 'post_object':
+		case 'relationship':
+			return [ 'object', 'id' ];
+		case 'page_link':
+			return [ 'permalink', 'id' ];
+		case 'taxonomy':
+			return [ 'id', 'object' ];
+		case 'user':
+			return [ 'array', 'object', 'id' ];
+		case 'image':
+		case 'file':
+		case 'gallery':
+			return [ 'array', 'url', 'id' ];
+		default:
+			return [];
+	}
 }
 
 /**
@@ -32,6 +89,15 @@ export function hasTypeSettings( type ) {
  * @return {boolean} True when the field stores a list.
  */
 export function isMultiple( field ) {
+	if ( [ 'post_object', 'page_link', 'user' ].includes( field.type ) ) {
+		return Number( field.multiple ) === 1;
+	}
+	if ( field.type === 'relationship' || field.type === 'gallery' ) {
+		return true;
+	}
+	if ( field.type === 'taxonomy' ) {
+		return [ 'checkbox', 'multi_select' ].includes( field.field_type );
+	}
 	return (
 		field.type === 'checkbox' ||
 		( field.type === 'select' && Number( field.multiple ) === 1 )
@@ -116,8 +182,26 @@ export function settingsForType( field, newType ) {
 	if ( CHOICE_TYPES.includes( newType ) && ! field.choices ) {
 		changes.choices = {};
 	}
-	if ( newType !== 'select' && field.multiple ) {
+	if (
+		! [ 'select', 'post_object', 'page_link', 'user' ].includes(
+			newType
+		) &&
+		field.multiple
+	) {
 		changes.multiple = 0;
+	}
+	if ( newType === 'taxonomy' ) {
+		if ( ! field.taxonomy ) {
+			changes.taxonomy = 'category';
+		}
+		if ( ! field.field_type ) {
+			changes.field_type = 'checkbox';
+		}
+	}
+	// A return format that the new type does not offer is replaced by that type's default.
+	const formats = returnFormats( newType );
+	if ( formats.length > 0 && ! formats.includes( field.return_format ) ) {
+		changes.return_format = RETURN_DEFAULTS[ newType ];
 	}
 	return changes;
 }
@@ -126,7 +210,7 @@ export function settingsForType( field, newType ) {
  * Validate a field's type settings.
  *
  * @param {Object} field Field.
- * @return {string[]} Problem codes: `min_max` (min above max), `choices_empty` (a choice type with no choices).
+ * @return {string[]} Problem codes: `min_max` (min above max), `size_min_max` (media size limits reversed), `taxonomy_empty` (a taxonomy field with no taxonomy), `choices_empty` (a choice type with no choices).
  */
 export function validateSettings( field ) {
 	const problems = [];
@@ -142,6 +226,23 @@ export function validateSettings( field ) {
 		if ( ! Number.isNaN( min ) && ! Number.isNaN( max ) && min > max ) {
 			problems.push( 'min_max' );
 		}
+	}
+	if ( [ 'relationship', 'gallery' ].includes( field.type ) ) {
+		const min = Number( field.min );
+		const max = Number( field.max );
+		if ( min > 0 && max > 0 && min > max ) {
+			problems.push( 'min_max' );
+		}
+	}
+	if ( MEDIA_TYPES.includes( field.type ) ) {
+		const min = Number( field.min_size );
+		const max = Number( field.max_size );
+		if ( min > 0 && max > 0 && min > max ) {
+			problems.push( 'size_min_max' );
+		}
+	}
+	if ( field.type === 'taxonomy' && ! field.taxonomy ) {
+		problems.push( 'taxonomy_empty' );
 	}
 	if (
 		CHOICE_TYPES.includes( field.type ) &&
