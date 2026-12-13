@@ -93,7 +93,12 @@ class CollectionsRestTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'a', 'rows' ), $names );
 		$this->assertTrue( $pub['fields'][0]['filterable'] );
 		$this->assertFalse( $pub['fields'][0]['required'] );
-		$this->assertArrayHasKey( 'location', $pub );
+		wp_set_current_user( 0 );
+		$this->assertArrayNotHasKey( 'location', $pub );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$staff = $e->describeCollection( $r->group( 'group_pub' ), $r->fields( 'group_pub' ) );
+		$this->assertArrayHasKey( 'location', $staff );
+		wp_set_current_user( 0 );
 		$this->assertSame( array( 's1' ), array_column( $pub['fields'][1]['sub_fields'], 'name' ) );
 		$this->assertNull( $e->describeCollection( $r->group( 'group_hidden' ), $r->fields( 'group_hidden' ) ) );
 	}

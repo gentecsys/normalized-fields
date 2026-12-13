@@ -312,6 +312,25 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Visitors read an approved ordinary comment on a public post, never an internal comment type.
+	 */
+	public function test_comment_visibility_checks_type_and_post_type(): void {
+		$this->boot();
+		$page   = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
+		$normal = self::factory()->comment->create( array( 'comment_post_ID' => $page, 'comment_approved' => '1' ) );
+		$note   = self::factory()->comment->create( array( 'comment_post_ID' => $page, 'comment_approved' => '1', 'comment_type' => 'note' ) );
+
+		$this->assertSame( 200, $this->call( 'GET', "/nf/v1/comment/$normal/fields" )->get_status() );
+		$this->assertSame( 401, $this->call( 'GET', "/nf/v1/comment/$note/fields" )->get_status() );
+
+		register_post_type( 'nf_private_pt', array( 'public' => false ) );
+		$hidden = self::factory()->post->create( array( 'post_type' => 'nf_private_pt', 'post_status' => 'publish' ) );
+		$onhid  = self::factory()->comment->create( array( 'comment_post_ID' => $hidden, 'comment_approved' => '1' ) );
+		$this->assertSame( 401, $this->call( 'GET', "/nf/v1/comment/$onhid/fields" )->get_status() );
+		unregister_post_type( 'nf_private_pt' );
+	}
+
+	/**
 	 * A PATCH while the schema is behind is refused and saves nothing.
 	 */
 	public function test_patch_refused_while_schema_is_behind(): void {
