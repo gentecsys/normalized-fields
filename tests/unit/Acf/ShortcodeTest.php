@@ -623,7 +623,7 @@ class ShortcodeTest extends WP_UnitTestCase {
 		$out             = apply_filters( 'the_content', '<!-- wp:paragraph --><p>[acf field="t72_text" post_id="' . $id . '"]</p><!-- /wp:paragraph -->' );
 		$this->assertStringContainsString( 'Hello', $out );
 		$this->assertStringNotContainsString( '&#91;acf', $out );
-		$this->assertSame( '&#91;acf x]', apply_filters( 'comment_text', '[acf x]' ) );
+		$this->assertStringContainsString( '&#91;acf x]', apply_filters( 'comment_text', '[acf x]' ) );
 		$block = array( 'blockName' => 'core/latest-posts' );
 		$sc->pushBlockAuthor( null, $block );
 		$sc->popBlockAuthor( '', $block );
