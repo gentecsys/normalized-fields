@@ -9,12 +9,13 @@ import apiFetch from '@wordpress/api-fetch';
 import { Button, Notice } from '@wordpress/components';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { copy, pencil, trash } from '@wordpress/icons';
+import { arrowRight, copy, pencil, trash } from '@wordpress/icons';
 
 const SOURCES = [
 	{ value: 'database', label: __( 'Database', 'normalized-fields' ) },
 	{ value: 'json', label: __( 'JSON file', 'normalized-fields' ) },
 	{ value: 'php', label: __( 'PHP code', 'normalized-fields' ) },
+	{ value: 'acf', label: __( 'ACF', 'normalized-fields' ) },
 	{ value: 'code', label: __( 'Registered', 'normalized-fields' ) },
 ];
 
@@ -350,6 +351,79 @@ const canEdit = ( item ) =>
 	item.source === 'database' &&
 	item.owner === 'nf';
 
+// Groups ACF keeps in the database, read-only while ACF is off, can be moved into NF.
+const canAdopt = ( item ) =>
+	Boolean( window.nfAdmin?.collectionsEditable ) &&
+	item.source === 'acf' &&
+	item.owner === 'nf';
+
+function AdoptModal( { items, closeModal, onAdopted } ) {
+	const [ busy, setBusy ] = useState( false );
+	const [ error, setError ] = useState( '' );
+	const item = items[ 0 ];
+	const move = async () => {
+		setBusy( true );
+		setError( '' );
+		try {
+			await apiFetch( {
+				path: `/nf/v1/admin/collections/${ encodeURIComponent(
+					item.key
+				) }/adopt`,
+				method: 'POST',
+			} );
+			closeModal();
+			onAdopted( item );
+		} catch ( e ) {
+			setBusy( false );
+			setError(
+				e?.message ||
+					__(
+						'The collection could not be moved.',
+						'normalized-fields'
+					)
+			);
+		}
+	};
+	return (
+		<div className="nf-confirm">
+			<p className="nf-confirm__text">
+				{ sprintf(
+					/* translators: %s: collection title. */
+					__(
+						'Move “%s” to Normalized Fields? You can then edit it here. Saved values stay attached. The ACF field group goes to the trash, so ACF can restore it.',
+						'normalized-fields'
+					),
+					item.title
+				) }
+			</p>
+			{ error && (
+				<Notice status="error" isDismissible={ false }>
+					{ error }
+				</Notice>
+			) }
+			<div className="nf-confirm__actions">
+				<Button
+					variant="tertiary"
+					onClick={ closeModal }
+					disabled={ busy }
+					accessibleWhenDisabled
+				>
+					{ __( 'Cancel', 'normalized-fields' ) }
+				</Button>
+				<Button
+					variant="primary"
+					onClick={ move }
+					isBusy={ busy }
+					disabled={ busy }
+					accessibleWhenDisabled
+				>
+					{ __( 'Move to NF', 'normalized-fields' ) }
+				</Button>
+			</div>
+		</div>
+	);
+}
+
 function DeleteModal( { items, closeModal, onDeleted } ) {
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( '' );
@@ -449,6 +523,37 @@ export default function CollectionsList( { onOpen } ) {
 				isPrimary: true,
 				isEligible: canEdit,
 				callback: ( items ) => onOpen( items[ 0 ].key ),
+			},
+			{
+				id: 'adopt',
+				label: __( 'Move to NF', 'normalized-fields' ),
+				icon: arrowRight,
+				isPrimary: true,
+				isEligible: canAdopt,
+				modalHeader: __(
+					'Move to Normalized Fields',
+					'normalized-fields'
+				),
+				RenderModal: ( { items, closeModal } ) => (
+					<AdoptModal
+						items={ items }
+						closeModal={ closeModal }
+						onAdopted={ ( item ) => {
+							setMessage( {
+								status: 'success',
+								text: sprintf(
+									/* translators: %s: collection title. */
+									__(
+										'“%s” now lives in Normalized Fields.',
+										'normalized-fields'
+									),
+									item.title
+								),
+							} );
+							setAttempt( ( a ) => a + 1 );
+						} }
+					/>
+				),
 			},
 			{
 				id: 'duplicate',

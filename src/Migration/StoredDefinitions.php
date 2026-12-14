@@ -170,7 +170,11 @@ class StoredDefinitions {
 		$cols   = 'ID, post_name, post_title, post_excerpt, post_content, post_status, post_parent, menu_order';
 		$groups = (array) $wpdb->get_results( "SELECT {$cols} FROM {$wpdb->posts} WHERE post_type = 'acf-field-group' AND post_status IN ('publish','acf-disabled') ORDER BY menu_order ASC, ID ASC", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$fields = (array) $wpdb->get_results( "SELECT {$cols} FROM {$wpdb->posts} WHERE post_type = 'acf-field' AND post_status = 'publish' ORDER BY menu_order ASC, ID ASC", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return self::assemble( $groups, $fields );
+		$out    = self::assemble( $groups, $fields );
+		foreach ( $out as $i => $group ) {
+			$out[ $i ]['nf_source'] = 'acf'; // Held by ACF's posts: listed as such, and can be moved to NF.
+		}
+		return $out;
 	}
 
 	/**
