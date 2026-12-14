@@ -15,6 +15,7 @@
 		"test:js": "node --test admin/src/builder/fieldTree.test.js admin/src/builder/fieldSettings.test.js admin/src/builder/locationHelpers.test.js admin/src/builder/seriesSortHelpers.test.js admin/src/builder/conditionalHelpers.test.js admin/src/builder/restProfileHelpers.test.js"
 	},
 	"devDependencies": {
+		"@playwright/test": "^1.49.1",
 		"@wordpress/api-fetch": "^8.3.0",
 		"@wordpress/components": "^45.1.0",
 		"@wordpress/dataviews": "22.2.0",

@@ -130,7 +130,7 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 	const settingsIssues = validateSettings( field ).length > 0;
 	return (
 		<li className="nf-field" data-path={ id }>
-			<div className="nf-field__row">
+			<div className="nf-field__row" role="group" aria-label={ label }>
 				<TextControl
 					__nextHasNoMarginBottom
 					__next40pxDefaultSize
