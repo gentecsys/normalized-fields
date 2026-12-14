@@ -12,6 +12,29 @@ export const BOOLEAN_TYPES = [ 'true_false' ];
 export const POST_TYPES = [ 'post_object', 'page_link', 'relationship' ];
 export const MEDIA_TYPES = [ 'image', 'file', 'gallery' ];
 export const RELATION_TYPES = [ ...POST_TYPES, 'taxonomy', 'user' ];
+export const DATE_TYPES = [ 'date_picker', 'date_time_picker', 'time_picker' ];
+// Types handled by `OtherTypeSettings`: dates, rich text, colour, oEmbed, link, map, message, group and Series.
+export const OTHER_TYPES = [
+	...DATE_TYPES,
+	'wysiwyg',
+	'color_picker',
+	'oembed',
+	'link',
+	'google_map',
+	'message',
+	'group',
+	'repeater',
+];
+
+// ACF's default display and return formats for the date types (PHP date() syntax).
+export const DATE_DEFAULTS = {
+	date_picker: { display_format: 'd/m/Y', return_format: 'd/m/Y' },
+	date_time_picker: {
+		display_format: 'd/m/Y g:i a',
+		return_format: 'd/m/Y g:i a',
+	},
+	time_picker: { display_format: 'g:i a', return_format: 'g:i a' },
+};
 
 // Defaults ACF applies when a setting is absent; used when a field changes to one of these types.
 const RETURN_DEFAULTS = {
@@ -23,6 +46,8 @@ const RETURN_DEFAULTS = {
 	image: 'array',
 	file: 'array',
 	gallery: 'array',
+	link: 'array',
+	color_picker: 'string',
 };
 
 /**
@@ -39,6 +64,7 @@ export function hasTypeSettings( type ) {
 		...BOOLEAN_TYPES,
 		...RELATION_TYPES,
 		...MEDIA_TYPES,
+		...OTHER_TYPES,
 	].includes( type );
 }
 
@@ -75,6 +101,10 @@ export function returnFormats( type ) {
 		case 'file':
 		case 'gallery':
 			return [ 'array', 'url', 'id' ];
+		case 'link':
+			return [ 'array', 'url' ];
+		case 'color_picker':
+			return [ 'string', 'array' ];
 		default:
 			return [];
 	}
@@ -196,6 +226,21 @@ export function settingsForType( field, newType ) {
 			changes.field_type = 'checkbox';
 		}
 	}
+	// Date types start with ACF's formats when the field has none.
+	const dates = DATE_DEFAULTS[ newType ];
+	if ( dates ) {
+		for ( const key of Object.keys( dates ) ) {
+			if ( ! field[ key ] ) {
+				changes[ key ] = dates[ key ];
+			}
+		}
+	}
+	if ( newType === 'repeater' && ! field.layout ) {
+		changes.layout = 'table';
+	}
+	if ( newType === 'group' && ! field.layout ) {
+		changes.layout = 'block';
+	}
 	// A return format that the new type does not offer is replaced by that type's default.
 	const formats = returnFormats( newType );
 	if ( formats.length > 0 && ! formats.includes( field.return_format ) ) {
@@ -205,10 +250,40 @@ export function settingsForType( field, newType ) {
 }
 
 /**
+ * Whether a setting is empty or a number within -limit..limit (a map centre coordinate).
+ *
+ * @param {unknown} value Stored value.
+ * @param {number}  limit Largest absolute value.
+ * @return {boolean} True when empty or in range.
+ */
+export function isCoordinate( value, limit ) {
+	if ( value === '' || value === null || value === undefined ) {
+		return true;
+	}
+	const n = Number( value );
+	return Number.isFinite( n ) && Math.abs( n ) <= limit;
+}
+
+/**
+ * The sub-fields of a Series a "collapsed" setting can point to, as select options (ACF stores the sub-field key).
+ *
+ * @param {Object} field Series field.
+ * @return {{value: string, label: string}[]} Options, led by "none".
+ */
+export function collapsedChoices( field ) {
+	return ( field.sub_fields ?? [] )
+		.filter( ( f ) => f.key )
+		.map( ( f ) => ( {
+			value: f.key,
+			label: f.label || f.name || f.key,
+		} ) );
+}
+
+/**
  * Validate a field's type settings.
  *
  * @param {Object} field Field.
- * @return {string[]} Problem codes: `min_max` (min above max), `size_min_max` (media size limits reversed), `taxonomy_empty` (a taxonomy field with no taxonomy), `choices_empty` (a choice type with no choices).
+ * @return {string[]} Problem codes: `min_max` (min above max), `size_min_max` (media size limits reversed), `map_center` (a map centre outside the latitude or longitude range), `taxonomy_empty` (a taxonomy field with no taxonomy), `choices_empty` (a choice type with no choices).
  */
 export function validateSettings( field ) {
 	const problems = [];
@@ -225,7 +300,14 @@ export function validateSettings( field ) {
 			problems.push( 'min_max' );
 		}
 	}
-	if ( [ 'relationship', 'gallery' ].includes( field.type ) ) {
+	if ( field.type === 'google_map' ) {
+		const lat = field.center_lat;
+		const lng = field.center_lng;
+		if ( ! isCoordinate( lat, 90 ) || ! isCoordinate( lng, 180 ) ) {
+			problems.push( 'map_center' );
+		}
+	}
+	if ( [ 'relationship', 'gallery', 'repeater' ].includes( field.type ) ) {
 		const min = Number( field.min );
 		const max = Number( field.max );
 		if ( min > 0 && max > 0 && min > max ) {

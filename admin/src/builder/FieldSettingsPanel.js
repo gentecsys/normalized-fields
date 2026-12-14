@@ -6,10 +6,12 @@ import {
 } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import OtherTypeSettings from './OtherTypeSettings';
 import RelationMediaSettings from './RelationMediaSettings';
 import {
 	BOOLEAN_TYPES,
 	MEDIA_TYPES,
+	OTHER_TYPES,
 	RELATION_TYPES,
 	CHOICE_TYPES,
 	NUMBER_TYPES,
@@ -296,6 +298,12 @@ export default function FieldSettings( { field, id, onChange } ) {
 					{ ( RELATION_TYPES.includes( field.type ) ||
 						MEDIA_TYPES.includes( field.type ) ) && (
 						<RelationMediaSettings
+							field={ field }
+							onChange={ onChange }
+						/>
+					) }
+					{ OTHER_TYPES.includes( field.type ) && (
+						<OtherTypeSettings
 							field={ field }
 							onChange={ onChange }
 						/>
