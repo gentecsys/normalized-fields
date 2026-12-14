@@ -1,6 +1,6 @@
 const { test, expect } = require( '@playwright/test' );
 
-const ADMIN = '/wp-admin/admin.php?page=normalized-fields';
+const ADMIN = '/wp-admin/admin.php?page=nf';
 
 test.beforeEach( async ( { page } ) => {
 	await page.goto( '/wp-login.php' );
@@ -10,7 +10,7 @@ test.beforeEach( async ( { page } ) => {
 	await page.waitForURL( /wp-admin/ );
 } );
 
-test( 'builds a collection with a field, REST profile and location, and saves it', async ( {
+test( 'builds a collection with a field and REST profile, and saves it', async ( {
 	page,
 } ) => {
 	const errors = [];
@@ -25,9 +25,9 @@ test( 'builds a collection with a field, REST profile and location, and saves it
 	await page.getByLabel( 'Collection title' ).fill( 'E2E collection' );
 	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
 
-	const row = page.getByRole( 'group' ).first();
-	await row.getByLabel( 'Label' ).fill( 'Subtitle' );
-	await expect( row.getByLabel( 'Name' ) ).toHaveValue( 'subtitle' );
+	const row = page.locator( '.nf-field__row' ).first();
+	await row.getByLabel( 'Label', { exact: true } ).fill( 'Subtitle' );
+	await expect( row.getByLabel( 'Name', { exact: true } ) ).toHaveValue( 'subtitle' );
 
 	await page.getByText( /Settings for Subtitle/ ).click();
 	const show = page.getByLabel( 'Show in REST' );
@@ -39,14 +39,23 @@ test( 'builds a collection with a field, REST profile and location, and saves it
 	await show.uncheck();
 	await expect( filterable ).not.toBeChecked();
 
+	await show.check();
+	await filterable.check();
+	const saved = page.waitForResponse(
+		( r ) =>
+			/nf\/v1\/admin\/collections/.test( r.url() ) &&
+			r.request().method() !== 'GET' &&
+			r.ok()
+	);
 	await page.getByRole( 'button', { name: 'Save collection' } ).click();
+	await saved;
 	await expect( page.getByRole( 'status' ).first() ).toContainText(
 		'All changes saved'
 	);
 	expect( errors ).toEqual( [] );
 } );
 
-test( 'keyboard: every control in the builder is reachable and labelled', async ( {
+test( 'every control in the builder has an accessible name', async ( {
 	page,
 } ) => {
 	await page.goto( ADMIN );
