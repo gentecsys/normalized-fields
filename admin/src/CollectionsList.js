@@ -530,7 +530,10 @@ export default function CollectionsList( { onOpen } ) {
 				icon: arrowRight,
 				isPrimary: true,
 				isEligible: canAdopt,
-				modalHeader: __( 'Move to Normalized Fields', 'normalized-fields' ),
+				modalHeader: __(
+					'Move to Normalized Fields',
+					'normalized-fields'
+				),
 				RenderModal: ( { items, closeModal } ) => (
 					<AdoptModal
 						items={ items }
