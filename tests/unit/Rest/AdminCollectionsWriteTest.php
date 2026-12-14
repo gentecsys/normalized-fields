@@ -5,7 +5,7 @@
  * @package NF
  */
 
-// phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
+// phpcs:disable WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize, WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
 use NF\Acf\LocalRegistry;
 use NF\Collections\CollectionRepository;
