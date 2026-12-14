@@ -87,9 +87,9 @@ export default function RestCard( { fields, onChange } ) {
 									<span className="nf-rest__label">
 										{ label }
 									</span>
-									{ field.name && (
+									{ field.key && (
 										<code className="nf-rest__name">
-											{ field.name }
+											{ field.key }
 										</code>
 									) }
 								</th>
