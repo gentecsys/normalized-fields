@@ -1,5 +1,7 @@
 import { Button, ComboboxControl, SelectControl } from '@wordpress/components';
+import { useEffect, useRef } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { plus } from '@wordpress/icons';
 import {
 	OPERATORS,
 	PARAMS,
@@ -37,8 +39,33 @@ const OPERATOR_LABELS = {
 export default function LocationRules( { groups, onChange } ) {
 	const choices = site();
 	const problems = locationProblems( groups );
+	const root = useRef( null );
+	// After an add or remove, keyboard focus goes to this selector (never lost to the page).
+	const focusNext = useRef( null );
+	useEffect( () => {
+		if ( focusNext.current && root.current ) {
+			root.current.querySelector( focusNext.current )?.focus();
+			focusNext.current = null;
+		}
+	} );
+	const change = ( next, selector ) => {
+		focusNext.current = selector;
+		onChange( next );
+	};
+	const ruleSelector = ( g, r ) => `[data-nf-rule="${ g }-${ r }"] select`;
+	const afterRemove = ( g, r ) => {
+		if ( groups[ g ].length > 1 ) {
+			return ruleSelector( g, Math.min( r, groups[ g ].length - 2 ) );
+		}
+		return groups.length > 1
+			? ruleSelector( Math.min( g, groups.length - 2 ), 0 )
+			: '.nf-location__addgroup';
+	};
+	const position = ( text ) => (
+		<span className="screen-reader-text"> ({ text })</span>
+	);
 	return (
-		<div className="nf-location">
+		<div className="nf-location" ref={ root }>
 			{ groups.length === 0 && (
 				<p className="nf-muted">
 					{ __(
@@ -112,18 +139,23 @@ export default function LocationRules( { groups, onChange } ) {
 							r + 1
 						);
 						return (
-							<div className="nf-location__rule" key={ r }>
+							<div
+								className="nf-location__rule"
+								key={ r }
+								data-nf-rule={ `${ g }-${ r }` }
+							>
 								<SelectControl
 									__nextHasNoMarginBottom
 									__next40pxDefaultSize
-									label={ sprintf(
-										/* translators: %s: rule position. */
-										__(
-											'Parameter (%s)',
-											'normalized-fields'
-										),
-										where
-									) }
+									label={
+										<>
+											{ __(
+												'Parameter',
+												'normalized-fields'
+											) }
+											{ position( where ) }
+										</>
+									}
 									value={ rule.param }
 									options={ [
 										...( param
@@ -150,14 +182,15 @@ export default function LocationRules( { groups, onChange } ) {
 								<SelectControl
 									__nextHasNoMarginBottom
 									__next40pxDefaultSize
-									label={ sprintf(
-										/* translators: %s: rule position. */
-										__(
-											'Operator (%s)',
-											'normalized-fields'
-										),
-										where
-									) }
+									label={
+										<>
+											{ __(
+												'Operator',
+												'normalized-fields'
+											) }
+											{ position( where ) }
+										</>
+									}
 									value={ rule.operator }
 									options={ OPERATORS.map( ( o ) => ( {
 										value: o.value,
@@ -174,11 +207,15 @@ export default function LocationRules( { groups, onChange } ) {
 								<ComboboxControl
 									__nextHasNoMarginBottom
 									__next40pxDefaultSize
-									label={ sprintf(
-										/* translators: %s: rule position. */
-										__( 'Value (%s)', 'normalized-fields' ),
-										where
-									) }
+									label={
+										<>
+											{ __(
+												'Value',
+												'normalized-fields'
+											) }
+											{ position( where ) }
+										</>
+									}
 									value={ rule.value || null }
 									options={ options }
 									onChange={ ( v ) =>
@@ -190,13 +227,11 @@ export default function LocationRules( { groups, onChange } ) {
 									}
 								/>
 								<Button
-									variant="tertiary"
+									size="compact"
+									icon="trash"
 									isDestructive
-									onClick={ () =>
-										onChange( removeRule( groups, g, r ) )
-									}
-								>
-									{ sprintf(
+									className="nf-location__remove"
+									label={ sprintf(
 										/* translators: %s: rule position. */
 										__(
 											'Remove rule (%s)',
@@ -204,21 +239,35 @@ export default function LocationRules( { groups, onChange } ) {
 										),
 										where
 									) }
-								</Button>
+									onClick={ () =>
+										change(
+											removeRule( groups, g, r ),
+											afterRemove( g, r )
+										)
+									}
+								/>
 							</div>
 						);
 					} ) }
 					<Button
 						variant="secondary"
-						onClick={ () => onChange( addRule( groups, g ) ) }
+						size="compact"
+						icon={ plus }
+						className="nf-location__add"
+						onClick={ () =>
+							change(
+								addRule( groups, g ),
+								ruleSelector( g, group.length )
+							)
+						}
 					>
-						{ sprintf(
-							/* translators: %d: rule group number. */
-							__(
-								'Add rule to group %d (and)',
-								'normalized-fields'
-							),
-							g + 1
+						{ __( 'Add rule', 'normalized-fields' ) }
+						{ position(
+							sprintf(
+								/* translators: %d: rule group number. */
+								__( 'and, group %d', 'normalized-fields' ),
+								g + 1
+							)
 						) }
 					</Button>
 				</fieldset>
@@ -233,7 +282,15 @@ export default function LocationRules( { groups, onChange } ) {
 			) }
 			<Button
 				variant="secondary"
-				onClick={ () => onChange( addGroup( groups ) ) }
+				size="compact"
+				icon={ plus }
+				className="nf-location__add nf-location__addgroup"
+				onClick={ () =>
+					change(
+						addGroup( groups ),
+						ruleSelector( groups.length, 0 )
+					)
+				}
 			>
 				{ groups.length === 0
 					? __( 'Add a rule group', 'normalized-fields' )

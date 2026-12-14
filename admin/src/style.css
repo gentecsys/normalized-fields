@@ -658,7 +658,7 @@
 }
 
 .nf-location__group {
-	border: 1px solid var(--nf-border, #dcdcde);
+	border: 1px solid var(--nf-border);
 	border-radius: 6px;
 	margin: 0 0 12px;
 	padding: 12px;
@@ -677,8 +677,17 @@
 	margin-bottom: 8px;
 }
 
+/* Trash button sits level with the 40px inputs */
+.nf-location__remove {
+	margin-bottom: 4px;
+}
+
+.nf-location__add {
+	width: auto;
+}
+
 .nf-location__problem {
-	color: #8a4600;
+	color: var(--nf-amber-800);
 	margin: 0 0 12px;
 }
 
