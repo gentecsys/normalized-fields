@@ -163,6 +163,23 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The list shows inactive stored collections (a fresh copy is inactive), marked inactive.
+	 */
+	public function test_index_lists_inactive_stored_collections(): void {
+		$server = $this->server();
+		$orig   = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data();
+		$copy   = $this->send( $server, 'POST', '/nf/v1/admin/collections/' . $orig['key'] . '/duplicate' )->get_data();
+		$list   = $this->send( $server, 'GET', '/nf/v1/admin/collections' )->get_data()['collections'];
+		$byKey  = array_column( $list, null, 'key' );
+		$this->assertArrayHasKey( $copy['key'], $byKey );
+		$this->assertFalse( $byKey[ $copy['key'] ]['active'] );
+		$this->assertSame( 'database', $byKey[ $copy['key'] ]['source'] );
+		$this->assertSame( 'nf', $byKey[ $copy['key'] ]['owner'] );
+		$this->assertSame( count( $copy['fields'] ), $byKey[ $copy['key'] ]['field_count'] );
+		$this->assertCount( 1, array_filter( $list, static fn( $c ) => $c['key'] === $orig['key'] ) );
+	}
+
+	/**
 	 * Choice values keep their keys; markup is stripped from labels and instructions.
 	 */
 	public function test_choices_keep_keys_and_settings_are_sanitised(): void {
