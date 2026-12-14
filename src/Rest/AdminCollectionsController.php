@@ -11,6 +11,7 @@ namespace NF\Rest;
 
 use NF\Acf\FieldRegistrar;
 use NF\Acf\LocalRegistry;
+use NF\Collections\AcfAdopter;
 use NF\Collections\CollectionRepository;
 use NF\Collections\CollectionSanitizer;
 use NF\Plugin;
@@ -100,6 +101,15 @@ final class AdminCollectionsController {
 					'callback'            => array( $this, 'delete' ),
 					'permission_callback' => array( $this, 'canManage' ),
 				),
+			)
+		);
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			$item . '/adopt',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'adopt' ),
+				'permission_callback' => array( $this, 'canManage' ),
 			)
 		);
 		register_rest_route(
@@ -255,6 +265,20 @@ final class AdminCollectionsController {
 		}
 		$this->repository->save( $group );
 		return $this->respond( $group, 201 );
+	}
+
+	/**
+	 * Move a field group ACF keeps in the database into NF's storage (the ACF posts go to the trash).
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function adopt( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( null === $this->repository ) {
+			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$group = ( new AcfAdopter( $this->repository ) )->adopt( (string) $request['key'] );
+		return $group instanceof \WP_Error ? $group : $this->respond( $group );
 	}
 
 	/**

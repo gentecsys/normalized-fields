@@ -381,4 +381,100 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$this->assertNull( ( new CollectionRepository() )->get( 'group_x' ) );
 		$this->assertSame( array(), ( new CollectionRepository() )->all() );
 	}
+
+	/**
+	 * Create an ACF field group with fields as ACF's database posts.
+	 *
+	 * @param string $key Group key.
+	 * @return int[] Post IDs: group, field, sub-field.
+	 */
+	private function acfGroup( string $key ): array {
+		$group  = self::factory()->post->create(
+			array(
+				'post_type'    => 'acf-field-group',
+				'post_status'  => 'publish',
+				'post_title'   => 'Books',
+				'post_name'    => $key,
+				'post_content' => serialize( array( 'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'book' ) ) ) ) ),
+			)
+		);
+		$series = self::factory()->post->create(
+			array(
+				'post_type'    => 'acf-field',
+				'post_status'  => 'publish',
+				'post_title'   => 'Chapters',
+				'post_name'    => 'field_adopt_series',
+				'post_excerpt' => 'chapters',
+				'post_parent'  => $group,
+				'post_content' => serialize( array( 'type' => 'repeater', 'label' => 'Chapters' ) ),
+			)
+		);
+		$sub    = self::factory()->post->create(
+			array(
+				'post_type'    => 'acf-field',
+				'post_status'  => 'publish',
+				'post_title'   => 'Heading',
+				'post_name'    => 'field_adopt_heading',
+				'post_excerpt' => 'heading',
+				'post_parent'  => $series,
+				'post_content' => serialize( array( 'type' => 'text', 'label' => 'Heading' ) ),
+			)
+		);
+		return array( $group, $series, $sub );
+	}
+
+	/**
+	 * Adopting copies the group with the same keys and trashes the ACF posts.
+	 */
+	public function test_adopt_copies_keys_and_trashes_the_posts(): void {
+		$ids    = $this->acfGroup( 'group_adopt' );
+		$server = $this->server();
+		$res    = $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt/adopt' );
+		$this->assertSame( 200, $res->get_status() );
+		$data = $res->get_data();
+		$this->assertSame( 'group_adopt', $data['key'] );
+		$this->assertSame( 'field_adopt_series', $data['fields'][0]['key'] );
+		$this->assertSame( 'chapters', $data['fields'][0]['name'] );
+		$this->assertSame( 'field_adopt_heading', $data['fields'][0]['sub_fields'][0]['key'] );
+		$this->assertNotNull( ( new CollectionRepository() )->get( 'group_adopt' ) );
+		foreach ( $ids as $id ) {
+			$this->assertSame( 'trash', get_post_status( $id ) );
+		}
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt/adopt' )->get_status() );
+	}
+
+	/**
+	 * Groups ACF does not hold in the database, or held by someone else, are refused; so are non-admins.
+	 */
+	public function test_adopt_refuses_other_groups_and_editors(): void {
+		$server = $this->server();
+		$this->assertSame( 404, $this->send( $server, 'POST', '/nf/v1/admin/collections/group_code_only/adopt' )->get_status() );
+		$this->assertNull( ( new CollectionRepository() )->get( 'group_code_only' ) );
+		$this->acfGroup( 'group_adopt2' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertSame( 403, $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt2/adopt' )->get_status() );
+		$this->assertNull( ( new CollectionRepository() )->get( 'group_adopt2' ) );
+	}
+
+	/**
+	 * A field key used by another stored collection stops the move and leaves the posts alone.
+	 */
+	public function test_adopt_refuses_a_taken_field_key(): void {
+		$ids    = $this->acfGroup( 'group_adopt3' );
+		$server = $this->server();
+		( new CollectionRepository() )->save( array( 'key' => 'group_other', 'title' => 'Other', 'fields' => array( array( 'key' => 'field_adopt_heading', 'name' => 'x', 'type' => 'text' ) ) ) );
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt3/adopt' )->get_status() );
+		$this->assertSame( 'publish', get_post_status( $ids[0] ) );
+		$this->assertNull( ( new CollectionRepository() )->get( 'group_adopt3' ) );
+	}
+
+	/**
+	 * Stored ACF groups are labelled as held by ACF.
+	 */
+	public function test_stored_acf_groups_are_labelled_acf(): void {
+		$this->acfGroup( 'group_adopt4' );
+		$groups = ( new \NF\Migration\StoredDefinitions() )->groups();
+		$by     = array_column( $groups, null, 'key' );
+		$this->assertSame( 'acf', $by['group_adopt4']['nf_source'] );
+	}
 }
