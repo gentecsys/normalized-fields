@@ -47,6 +47,11 @@
 	max-width: 1280px;
 }
 
+/* The collection builder uses more of a wide screen */
+.nf-admin:has(.nf-builder) {
+	max-width: 1760px;
+}
+
 .nf-admin__title {
 	margin: 0 0 16px;
 	font-size: 23px;
@@ -621,7 +626,7 @@
 .nf-field__actions {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 2px;
+	gap: 6px;
 }
 
 .nf-field__meta {
@@ -640,28 +645,190 @@
 	border-left: 2px solid var(--nf-stone-200);
 }
 
-.nf-field__more {
-	margin-top: 8px;
+/* Settings button in the field row, and the panel it opens */
+.nf-field__settings-toggle.components-button {
+	gap: 6px;
+	padding-inline: 10px;
 }
 
-.nf-field__more > summary {
-	cursor: pointer;
-	color: var(--nf-primary, #1d4ed8);
-	padding: 4px 0;
+.nf-field__settings-toggle[aria-expanded="true"] {
+	background: var(--nf-slate-50);
+}
+
+.nf-field__dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--nf-red-700);
+}
+
+.nf-field__panel {
+	margin-top: 12px;
+	padding: 20px;
+	background: #fff;
+	border: 1px solid var(--nf-border);
+	border-radius: var(--nf-radius-sm);
+	box-shadow: inset 3px 0 0 var(--nf-orange-500);
 }
 
 .nf-field__settings {
 	display: grid;
-	gap: 12px;
-	max-width: 520px;
-	padding: 12px 0 4px;
+	gap: 24px;
+}
+
+.nf-settings__section + .nf-settings__section {
+	padding-top: 20px;
+	border-top: 1px solid var(--nf-border);
+}
+
+.nf-settings__title {
+	margin: 0 0 16px;
+	color: var(--nf-ink-700);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.nf-settings__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: 20px 24px;
+	align-items: start;
+}
+
+.nf-settings__grid > .nf-settings__wide,
+.nf-settings__grid > .components-base-control:has(textarea) {
+	grid-column: 1 / -1;
+}
+
+/* Two columns: fields on the left, location and REST on the right */
+.nf-builder__layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 360px;
+	gap: 20px;
+	align-items: start;
+}
+
+.nf-builder__main,
+.nf-builder__side {
+	min-width: 0;
+}
+
+@media (max-width: 1180px) {
+	.nf-builder__layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Location rules stack in the narrow side column */
+.nf-builder__side .nf-location__rule {
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 12px 8px;
+}
+
+.nf-builder__side .nf-location__rule > * {
+	grid-column: 1;
+}
+
+.nf-builder__side .nf-location__rule > .nf-location__remove {
+	grid-column: 2;
+	grid-row: 1;
+}
+
+.nf-builder__side .nf-location__rule + .nf-location__rule {
+	padding-top: 12px;
+	border-top: 1px dashed var(--nf-border);
+}
+
+/* REST card */
+.nf-rest__intro {
+	margin: 0;
+}
+
+.nf-rest {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+}
+
+.nf-rest th,
+.nf-rest td {
+	padding: 10px 4px;
+	border-bottom: 1px solid var(--nf-border);
+	text-align: left;
+	vertical-align: middle;
+}
+
+.nf-rest thead th {
+	padding-top: 0;
+	color: var(--nf-ink-700);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.nf-rest tbody tr:last-child > * {
+	border-bottom: 0;
+}
+
+.nf-rest__flag {
+	width: 76px;
+	text-align: center !important;
+}
+
+.nf-rest__field {
+	font-weight: 400;
+}
+
+.nf-rest__label {
+	display: block;
+	color: var(--nf-ink-900);
+	font-weight: 500;
+}
+
+.nf-rest__name {
+	display: inline-block;
+	margin-top: 2px;
+	padding: 0;
+	background: none;
+	color: var(--nf-muted);
+	font-size: 12px;
+}
+
+/* Breathing space: labels clear of their inputs, controls clear of each other */
+.nf-builder .components-base-control__label {
+	margin-bottom: 8px;
+}
+
+/* Checkboxes in the settings grid sit level with the inputs beside them */
+.nf-settings__grid > .components-checkbox-control {
+	align-self: end;
+	padding-bottom: 10px;
+}
+
+.nf-builder .components-base-control__help {
+	margin-top: 6px;
+}
+
+.nf-builder__card {
+	gap: 20px;
+}
+
+.nf-field__row {
+	gap: 16px;
+}
+
+.nf-field__meta {
+	margin-top: 12px;
 }
 
 .nf-location__group {
 	border: 1px solid var(--nf-border);
 	border-radius: 6px;
-	margin: 0 0 12px;
-	padding: 12px;
+	margin: 0 0 16px;
+	padding: 16px;
 }
 
 .nf-location__legend {
@@ -672,9 +839,9 @@
 .nf-location__rule {
 	align-items: end;
 	display: grid;
-	gap: 8px;
+	gap: 12px;
 	grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-	margin-bottom: 8px;
+	margin-bottom: 12px;
 }
 
 /* Trash button sits level with the 40px inputs */
@@ -706,8 +873,8 @@
 .nf-cond__group {
 	border: 1px solid var(--nf-border);
 	border-radius: 6px;
-	margin: 0 0 12px;
-	padding: 12px;
+	margin: 0 0 16px;
+	padding: 16px;
 }
 
 .nf-cond__legend {
@@ -718,9 +885,9 @@
 .nf-cond__rule {
 	align-items: end;
 	display: grid;
-	gap: 8px;
+	gap: 12px;
 	grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-	margin-bottom: 8px;
+	margin-bottom: 12px;
 }
 
 .nf-cond__remove {

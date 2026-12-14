@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
-import { plus } from '@wordpress/icons';
+import { chevronDown, chevronUp, cog, Icon, plus } from '@wordpress/icons';
 import apiFetch from '@wordpress/api-fetch';
 import {
 	Button,
@@ -26,6 +26,7 @@ import {
 	validateTree,
 } from './builder/fieldTree';
 import FieldSettings from './builder/FieldSettingsPanel';
+import RestCard from './builder/RestCard';
 import LocationRules from './builder/LocationRules';
 import { cleanConditions } from './builder/conditionalHelpers';
 import { cleanLocation, toGroups } from './builder/locationHelpers';
@@ -123,6 +124,9 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 	const typeLabel =
 		TYPE_OPTIONS.find( ( t ) => t.value === field.type )?.label ??
 		field.type;
+	const [ open, setOpen ] = useState( false );
+	const panelId = `nf-settings-${ id }`;
+	const settingsIssues = validateSettings( field ).length > 0;
 	return (
 		<li className="nf-field" data-path={ id }>
 			<div className="nf-field__row">
@@ -156,6 +160,28 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 					options={ TYPE_OPTIONS }
 					onChange={ ( value ) => ctx.onType( path, value ) }
 				/>
+				<Button
+					variant="secondary"
+					size="compact"
+					className="nf-field__settings-toggle"
+					aria-expanded={ open }
+					aria-controls={ panelId }
+					onClick={ () => setOpen( ! open ) }
+				>
+					<Icon icon={ cog } size={ 18 } />
+					{ __( 'Settings', 'normalized-fields' ) }
+					<span className="screen-reader-text">
+						{ sprintf(
+							/* translators: %s: field label. */
+							__( 'for %s', 'normalized-fields' ),
+							label
+						) }
+					</span>
+					{ settingsIssues && (
+						<span className="nf-field__dot" aria-hidden="true" />
+					) }
+					<Icon icon={ open ? chevronUp : chevronDown } size={ 18 } />
+				</Button>
 				<div
 					className="nf-field__actions"
 					role="group"
@@ -254,23 +280,21 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 					) }
 				</p>
 			) ) }
-			<details className="nf-field__more">
-				<summary>
-					{ sprintf(
-						/* translators: %s: field label. */
-						__( 'Settings for %s', 'normalized-fields' ),
-						label
-					) }
-				</summary>
-				<FieldSettings
-					field={ field }
-					id={ id }
-					siblings={ listAt( ctx.fields, path.slice( 0, -1 ) ) ?? [] }
-					onChange={ ( changes ) =>
-						ctx.change( updateField( ctx.fields, path, changes ) )
-					}
-				/>
-			</details>
+			{ open && (
+				<div className="nf-field__panel" id={ panelId }>
+					<FieldSettings
+						field={ field }
+						siblings={
+							listAt( ctx.fields, path.slice( 0, -1 ) ) ?? []
+						}
+						onChange={ ( changes ) =>
+							ctx.change(
+								updateField( ctx.fields, path, changes )
+							)
+						}
+					/>
+				</div>
+			) }
 			{ isContainer && (
 				<div className="nf-field__children">
 					<FieldList
@@ -706,60 +730,94 @@ export default function CollectionBuilder( {
 			<p className="screen-reader-text" role="status" aria-live="polite">
 				{ announcement }
 			</p>
-			<div className="nf-card nf-builder__card">
-				<TextControl
-					__nextHasNoMarginBottom
-					__next40pxDefaultSize
-					label={ __( 'Collection title', 'normalized-fields' ) }
-					value={ draft.title }
-					required
-					onChange={ ( title ) => setDraft( { ...draft, title } ) }
-				/>
-				{ ! isNew && (
-					<p className="nf-muted">
-						{ __( 'Key:', 'normalized-fields' ) }{ ' ' }
-						<code className="nf-collection-key">{ draft.key }</code>
-					</p>
-				) }
-				<CheckboxControl
-					__nextHasNoMarginBottom
-					label={ __( 'Active', 'normalized-fields' ) }
-					checked={ draft.active !== false }
-					onChange={ ( active ) => setDraft( { ...draft, active } ) }
-				/>
-			</div>
-			<div className="nf-card nf-builder__card">
-				<h3 className="nf-builder__subheading">
-					{ __( 'Location', 'normalized-fields' ) }
-				</h3>
-				<LocationRules
-					groups={ toGroups( draft.location ) }
-					onChange={ ( location ) =>
-						setDraft( { ...draft, location } )
-					}
-				/>
-			</div>
-			<div className="nf-card nf-builder__card">
-				<div className="nf-builder__cardhead">
-					<h3 className="nf-builder__subheading">
-						{ __( 'Fields', 'normalized-fields' ) }
-					</h3>
-					<AddButton ctx={ ctx } parent={ [] } head />
-				</div>
-				{ draft.fields.length === 0 && (
-					<p className="nf-muted">
-						{ __(
-							'No fields yet. Add the first one.',
-							'normalized-fields'
+			<div className="nf-builder__layout">
+				<div className="nf-builder__main">
+					<div className="nf-card nf-builder__card">
+						<TextControl
+							__nextHasNoMarginBottom
+							__next40pxDefaultSize
+							label={ __(
+								'Collection title',
+								'normalized-fields'
+							) }
+							value={ draft.title }
+							required
+							onChange={ ( title ) =>
+								setDraft( { ...draft, title } )
+							}
+						/>
+						{ ! isNew && (
+							<p className="nf-muted">
+								{ __( 'Key:', 'normalized-fields' ) }{ ' ' }
+								<code className="nf-collection-key">
+									{ draft.key }
+								</code>
+							</p>
 						) }
-					</p>
-				) }
-				<FieldList
-					fields={ draft.fields }
-					parent={ [] }
-					depth={ 0 }
-					ctx={ ctx }
-				/>
+						<CheckboxControl
+							__nextHasNoMarginBottom
+							label={ __( 'Active', 'normalized-fields' ) }
+							checked={ draft.active !== false }
+							onChange={ ( active ) =>
+								setDraft( { ...draft, active } )
+							}
+						/>
+					</div>
+					<div className="nf-card nf-builder__card">
+						<div className="nf-builder__cardhead">
+							<h3 className="nf-builder__subheading">
+								{ __( 'Fields', 'normalized-fields' ) }
+							</h3>
+							<AddButton ctx={ ctx } parent={ [] } head />
+						</div>
+						{ draft.fields.length === 0 && (
+							<p className="nf-muted">
+								{ __(
+									'No fields yet. Add the first one.',
+									'normalized-fields'
+								) }
+							</p>
+						) }
+						<FieldList
+							fields={ draft.fields }
+							parent={ [] }
+							depth={ 0 }
+							ctx={ ctx }
+						/>
+					</div>
+				</div>
+				<aside
+					className="nf-builder__side"
+					aria-label={ __(
+						'Collection settings',
+						'normalized-fields'
+					) }
+				>
+					<div className="nf-card nf-builder__card">
+						<h3 className="nf-builder__subheading">
+							{ __( 'Location', 'normalized-fields' ) }
+						</h3>
+						<LocationRules
+							groups={ toGroups( draft.location ) }
+							onChange={ ( location ) =>
+								setDraft( { ...draft, location } )
+							}
+						/>
+					</div>
+					<div className="nf-card nf-builder__card">
+						<h3 className="nf-builder__subheading">
+							{ __( 'REST', 'normalized-fields' ) }
+						</h3>
+						<RestCard
+							fields={ draft.fields }
+							onChange={ ( path, changes ) =>
+								ctx.change(
+									updateField( draft.fields, path, changes )
+								)
+							}
+						/>
+					</div>
+				</aside>
 			</div>
 		</section>
 	);
