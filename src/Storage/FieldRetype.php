@@ -15,8 +15,9 @@ use NF\Pivot\Pivot;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Editors may change a field's type at any time. When the new type is stored in another table, the values saved
- * under the old type no longer belong to the field (they cannot be read as the new type), so they are removed:
+ * Editors may change a field's type at any time, and a field whose type changes loses its values (owner,
+ * 2026-12-14): nothing saved under the old type stays behind. When the new type is stored in another table the
+ * field also moves to it. What is removed:
  * the field's and its sub-fields' values, Series rows, dictionary entries, row pivot entries, and its query slots
  * with their counts (the slot sync assigns a slot that fits the new type). Small fields are cleared at once, larger
  * ones by the `field_purge` job.
@@ -92,6 +93,28 @@ final class FieldRetype {
 		if ( $def->table === $table && $def->multi === $multi ) {
 			return $def;
 		}
+		$this->clear( $def );
+		$new = $this->fields->retype( $def->key, $table, $multi ) ?? $def;
+		/**
+		 * Fires after a field moved to new storage and its old values were cleared (or queued for clearing).
+		 *
+		 * @param string    $key   Field key.
+		 * @param DataTable $from  Old data table.
+		 * @param DataTable $to    New data table.
+		 */
+		do_action( 'nf/field/retyped', $def->key, $def->table, $table ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return $new;
+	}
+
+	/**
+	 * Remove everything a field and its sub-fields hold, keeping the field registered as it is: values, Series rows,
+	 * dictionary and row pivot entries, and its query slots with their counts. Used for every type change (owner:
+	 * a field whose type changes loses its values), with or without a storage change.
+	 *
+	 * @param FieldDef $def Field.
+	 * @return void
+	 */
+	public function clear( FieldDef $def ): void {
 		$ids = $this->family( $def );
 		$this->releaseSlots( $ids );
 		$this->clearSide( $ids );
@@ -105,16 +128,6 @@ final class FieldRetype {
 				} while ( ! $done );
 			}
 		}
-		$new = $this->fields->retype( $def->key, $table, $multi ) ?? $def;
-		/**
-		 * Fires after a field moved to new storage and its old values were cleared (or queued for clearing).
-		 *
-		 * @param string    $key   Field key.
-		 * @param DataTable $from  Old data table.
-		 * @param DataTable $to    New data table.
-		 */
-		do_action( 'nf/field/retyped', $def->key, $def->table, $table ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		return $new;
 	}
 
 	/**

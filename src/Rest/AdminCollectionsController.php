@@ -195,12 +195,12 @@ final class AdminCollectionsController {
 		if ( $group instanceof \WP_Error ) {
 			return $group;
 		}
-		$conflict = $this->keyConflict( $group ) ?? $this->typeChangeConfirm( $group, $request );
+		$conflict = $this->keyConflict( $group ) ?? $this->typeChangeConfirm( $group, $request, $existing );
 		if ( null !== $conflict ) {
 			return $conflict;
 		}
 		$this->repository->save( $group );
-		$this->applyTypeChanges( $group );
+		$this->applyTypeChanges( $group, $existing );
 		return $this->respond( $group );
 	}
 
@@ -274,43 +274,76 @@ final class AdminCollectionsController {
 	}
 
 	/**
-	 * Fields whose type change moves them to other storage, with the values they hold now.
+	 * Field types by key, through sub-fields.
 	 *
-	 * @param array<string,mixed> $group Sanitised collection.
-	 * @return array<string,array{label:string,values:int}> Field key => label and saved values.
+	 * @param array<int,mixed> $fields Fields.
+	 * @return array<string,array{type:string,label:string}>
 	 */
-	private function typeChanges( array $group ): array {
-		$registrar = new FieldRegistrar( Plugin::fields() );
-		$retype    = Plugin::retype();
-		$out       = array();
-		foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
-			if ( ! is_array( $field ) ) {
+	private static function typesByKey( array $fields ): array {
+		$out = array();
+		foreach ( $fields as $field ) {
+			if ( ! is_array( $field ) || empty( $field['key'] ) ) {
 				continue;
 			}
-			foreach ( $registrar->conflicts( $field ) as $key => $label ) {
-				$def         = Plugin::fields()->byKey( $key );
-				$out[ $key ] = array(
-					'label'  => $label,
-					'values' => null === $def ? 0 : $retype->valueCount( $def ),
-				);
-			}
+			$label                         = (string) ( $field['label'] ?? '' );
+			$out[ (string) $field['key'] ] = array(
+				'type'  => (string) ( $field['type'] ?? '' ),
+				'label' => '' !== $label ? $label : (string) ( $field['name'] ?? $field['key'] ),
+			);
+			$out                          += self::typesByKey( (array) ( $field['sub_fields'] ?? array() ) );
 		}
 		return $out;
 	}
 
 	/**
-	 * Changing a field's type is allowed; when values saved under the old type would be removed, the editor confirms
+	 * Fields whose type changed: against the stored collection, and any whose registered storage no longer fits.
+	 * Each comes with the values it holds now, which the save removes.
+	 *
+	 * @param array<string,mixed>      $group    Sanitised collection.
+	 * @param array<string,mixed>|null $existing Stored collection before the save (null when new).
+	 * @return array<string,array{label:string,values:int}> Field key => label and saved values.
+	 */
+	private function typeChanges( array $group, ?array $existing ): array {
+		$registrar = new FieldRegistrar( Plugin::fields() );
+		$retype    = Plugin::retype();
+		$new       = self::typesByKey( (array) ( $group['fields'] ?? array() ) );
+		$old       = null === $existing ? array() : self::typesByKey( (array) ( $existing['fields'] ?? array() ) );
+		$labels    = array();
+		foreach ( $new as $key => $f ) {
+			if ( isset( $old[ $key ] ) && $old[ $key ]['type'] !== $f['type'] ) {
+				$labels[ $key ] = $f['label'];
+			}
+		}
+		foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
+			if ( is_array( $field ) ) {
+				$labels += $registrar->conflicts( $field );
+			}
+		}
+		$out = array();
+		foreach ( $labels as $key => $label ) {
+			$def         = Plugin::fields()->byKey( (string) $key );
+			$out[ $key ] = array(
+				'label'  => $label,
+				'values' => null === $def ? 0 : $retype->valueCount( $def ),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Changing a field's type is allowed and removes the values it holds; when there are any, the editor confirms
 	 * first (`confirm_type_change`). A 409 lists the fields and how many values each holds.
 	 *
-	 * @param array<string,mixed> $group   Sanitised collection.
-	 * @param \WP_REST_Request    $request Request.
+	 * @param array<string,mixed>      $group    Sanitised collection.
+	 * @param \WP_REST_Request         $request  Request.
+	 * @param array<string,mixed>|null $existing Stored collection before the save.
 	 * @return \WP_Error|null
 	 */
-	private function typeChangeConfirm( array $group, \WP_REST_Request $request ): ?\WP_Error {
+	private function typeChangeConfirm( array $group, \WP_REST_Request $request, ?array $existing = null ): ?\WP_Error {
 		if ( in_array( $request->get_param( 'confirm_type_change' ), array( true, 1, '1', 'true' ), true ) ) {
 			return null;
 		}
-		$lossy = array_filter( $this->typeChanges( $group ), static fn( array $c ): bool => $c['values'] > 0 );
+		$lossy = array_filter( $this->typeChanges( $group, $existing ), static fn( array $c ): bool => $c['values'] > 0 );
 		if ( array() === $lossy ) {
 			return null;
 		}
@@ -324,7 +357,7 @@ final class AdminCollectionsController {
 		}
 		return new \WP_Error(
 			'nf_field_type_change',
-			__( 'Changing these field types removes the values saved under the old types, because they cannot be read as the new ones.', 'normalized-fields' ),
+			__( 'Changing a field type removes the values saved for that field.', 'normalized-fields' ),
 			array(
 				'status' => 409,
 				'fields' => $fields,
@@ -333,13 +366,24 @@ final class AdminCollectionsController {
 	}
 
 	/**
-	 * Move fields whose type changed to their new storage now, clearing the old values, so the next request finds
-	 * them registered as the new type.
+	 * Clear the values of fields whose type changed, and move fields whose storage changed, now.
 	 *
-	 * @param array<string,mixed> $group Saved collection.
+	 * @param array<string,mixed>      $group    Saved collection.
+	 * @param array<string,mixed>|null $existing Stored collection before the save.
 	 * @return void
 	 */
-	private function applyTypeChanges( array $group ): void {
+	private function applyTypeChanges( array $group, ?array $existing = null ): void {
+		$changes = $this->typeChanges( $group, $existing );
+		if ( array() === $changes ) {
+			return;
+		}
+		$retype = Plugin::retype();
+		foreach ( array_keys( $changes ) as $key ) {
+			$def = Plugin::fields()->byKey( (string) $key );
+			if ( null !== $def ) {
+				$retype->clear( $def );
+			}
+		}
 		$registrar = new FieldRegistrar( Plugin::fields() );
 		foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
 			if ( is_array( $field ) && array() !== $registrar->conflicts( $field ) ) {
