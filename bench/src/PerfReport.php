@@ -74,6 +74,47 @@ final class PerfReport {
 	}
 
 	/**
+	 * Workloads below their floor, with the ratio reached.
+	 *
+	 * @param array<string,float> $least Least ratio by workload.
+	 * @return array<string,float>
+	 */
+	public function slowLabels( array $least ): array {
+		$out = array();
+		foreach ( $least as $label => $want ) {
+			if ( isset( $this->nf['results'][ $label ] ) && $this->ratio( $label ) < $want ) {
+				$out[ $label ] = $this->ratio( $label );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Replace the timings of the workloads that were measured again by their median over the rounds.
+	 *
+	 * @param array{posts:int,side:string,results:array<string,array<string,mixed>>}                $run    Run to update.
+	 * @param array<int,array{results:array<string,array<string,mixed>>}> $rounds Runs of some workloads again.
+	 * @return array{posts:int,side:string,results:array<string,array<string,mixed>>}
+	 */
+	public static function mergeRounds( array $run, array $rounds ): array {
+		foreach ( array_keys( $run['results'] ) as $label ) {
+			foreach ( array( 'query_ms', 'field_ms' ) as $part ) {
+				$values = array();
+				foreach ( $rounds as $round ) {
+					if ( isset( $round['results'][ $label ][ $part ] ) ) {
+						$values[] = (float) $round['results'][ $label ][ $part ];
+					}
+				}
+				if ( array() !== $values ) {
+					sort( $values );
+					$run['results'][ $label ][ $part ] = $values[ intdiv( count( $values ), 2 ) ];
+				}
+			}
+		}
+		return $run;
+	}
+
+	/**
 	 * Markdown table.
 	 *
 	 * @return string

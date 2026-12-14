@@ -22,6 +22,11 @@ final class PerfBenchmark {
 	public const RUNS = 11;
 
 	/**
+	 * Least timed runs of the save workload: it takes a few tens of milliseconds, so a median of a few runs moves with the machine.
+	 */
+	public const SAVE_RUNS = 15;
+
+	/**
 	 * Seconds after which a workload is not repeated any more (slow queries on big tables).
 	 */
 	private const BUDGET = 60.0;
@@ -153,11 +158,15 @@ final class PerfBenchmark {
 	 * Run every workload.
 	 *
 	 * @param \Closure|null $progress Called with each label before it runs.
+	 * @param string[]|null $only     Run only these workloads (all when null).
 	 * @return array<string,array{query_ms:float,field_ms:float,sql:int,runs:int,found:int,ids:string,values:string}>
 	 */
-	public function run( ?\Closure $progress = null ): array {
+	public function run( ?\Closure $progress = null, ?array $only = null ): array {
 		$out = array();
 		foreach ( $this->workloads() as $label => $work ) {
+			if ( null !== $only && ! in_array( $label, $only, true ) ) {
+				continue;
+			}
 			if ( null !== $progress ) {
 				$progress( $label );
 			}
@@ -165,8 +174,9 @@ final class PerfBenchmark {
 			$query   = array();
 			$field   = array();
 			$last    = array();
+			$runs = 'save' === $work['read'] ? max( $this->runs, self::SAVE_RUNS ) : $this->runs;
 			$this->once( $work, 0 ); // Warms the database's own cache, the same for both plugins.
-			for ( $i = 1; $i <= $this->runs; $i++ ) {
+			for ( $i = 1; $i <= $runs; $i++ ) {
 				$last    = $this->once( $work, $i );
 				$query[] = $last['query_ms'];
 				$field[] = $last['field_ms'];
