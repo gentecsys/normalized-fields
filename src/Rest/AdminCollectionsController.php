@@ -9,9 +9,11 @@ declare(strict_types=1);
 
 namespace NF\Rest;
 
+use NF\Acf\FieldRegistrar;
 use NF\Acf\LocalRegistry;
 use NF\Collections\CollectionRepository;
 use NF\Collections\CollectionSanitizer;
+use NF\Plugin;
 
 /**
  * Lists collections for the admin screen. Administrators only.
@@ -155,11 +157,12 @@ final class AdminCollectionsController {
 		if ( null !== $this->repository->get( (string) $group['key'] ) || false !== $this->registry->group( (string) $group['key'] ) ) {
 			return new \WP_Error( 'nf_collection_exists', __( 'A collection with that key already exists.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
-		$conflict = $this->keyConflict( $group );
+		$conflict = $this->keyConflict( $group ) ?? $this->typeChangeConfirm( $group, $request );
 		if ( null !== $conflict ) {
 			return $conflict;
 		}
 		$this->repository->save( $group );
+		$this->applyTypeChanges( $group );
 		return $this->respond( $group, 201 );
 	}
 
@@ -192,11 +195,12 @@ final class AdminCollectionsController {
 		if ( $group instanceof \WP_Error ) {
 			return $group;
 		}
-		$conflict = $this->keyConflict( $group );
+		$conflict = $this->keyConflict( $group ) ?? $this->typeChangeConfirm( $group, $request );
 		if ( null !== $conflict ) {
 			return $conflict;
 		}
 		$this->repository->save( $group );
+		$this->applyTypeChanges( $group );
 		return $this->respond( $group );
 	}
 
@@ -267,6 +271,81 @@ final class AdminCollectionsController {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Fields whose type change moves them to other storage, with the values they hold now.
+	 *
+	 * @param array<string,mixed> $group Sanitised collection.
+	 * @return array<string,array{label:string,values:int}> Field key => label and saved values.
+	 */
+	private function typeChanges( array $group ): array {
+		$registrar = new FieldRegistrar( Plugin::fields() );
+		$retype    = Plugin::retype();
+		$out       = array();
+		foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
+			if ( ! is_array( $field ) ) {
+				continue;
+			}
+			foreach ( $registrar->conflicts( $field ) as $key => $label ) {
+				$def         = Plugin::fields()->byKey( $key );
+				$out[ $key ] = array(
+					'label'  => $label,
+					'values' => null === $def ? 0 : $retype->valueCount( $def ),
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Changing a field's type is allowed; when values saved under the old type would be removed, the editor confirms
+	 * first (`confirm_type_change`). A 409 lists the fields and how many values each holds.
+	 *
+	 * @param array<string,mixed> $group   Sanitised collection.
+	 * @param \WP_REST_Request    $request Request.
+	 * @return \WP_Error|null
+	 */
+	private function typeChangeConfirm( array $group, \WP_REST_Request $request ): ?\WP_Error {
+		if ( in_array( $request->get_param( 'confirm_type_change' ), array( true, 1, '1', 'true' ), true ) ) {
+			return null;
+		}
+		$lossy = array_filter( $this->typeChanges( $group ), static fn( array $c ): bool => $c['values'] > 0 );
+		if ( array() === $lossy ) {
+			return null;
+		}
+		$fields = array();
+		foreach ( $lossy as $key => $c ) {
+			$fields[] = array(
+				'key'    => $key,
+				'label'  => $c['label'],
+				'values' => $c['values'],
+			);
+		}
+		return new \WP_Error(
+			'nf_field_type_change',
+			__( 'Changing these field types removes the values saved under the old types, because they cannot be read as the new ones.', 'normalized-fields' ),
+			array(
+				'status' => 409,
+				'fields' => $fields,
+			)
+		);
+	}
+
+	/**
+	 * Move fields whose type changed to their new storage now, clearing the old values, so the next request finds
+	 * them registered as the new type.
+	 *
+	 * @param array<string,mixed> $group Saved collection.
+	 * @return void
+	 */
+	private function applyTypeChanges( array $group ): void {
+		$registrar = new FieldRegistrar( Plugin::fields() );
+		foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
+			if ( is_array( $field ) && array() !== $registrar->conflicts( $field ) ) {
+				$registrar->ensure( $field );
+			}
+		}
 	}
 
 	/**

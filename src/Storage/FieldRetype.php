@@ -1,0 +1,175 @@
+<?php
+/**
+ * Field type changes: move a field to its new storage and clear what it held in the old one.
+ *
+ * @package NormalizedFields
+ */
+
+declare(strict_types=1);
+
+namespace NF\Storage;
+
+use NF\Backend\BackendInterface;
+use NF\Pivot\Pivot;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Editors may change a field's type at any time. When the new type is stored in another table, the values saved
+ * under the old type no longer belong to the field (they cannot be read as the new type), so they are removed:
+ * the field's and its sub-fields' values, Series rows, dictionary entries, row pivot entries, and its query slots
+ * with their counts (the slot sync assigns a slot that fits the new type). Small fields are cleared at once, larger
+ * ones by the `field_purge` job.
+ */
+final class FieldRetype {
+
+	/**
+	 * Tables that hold values by field_id.
+	 */
+	public const VALUE_TABLES = array( 'nf_int', 'nf_dec', 'nf_date', 'nf_str', 'nf_text', 'nf_json' );
+
+	/**
+	 * Rows removed per table per statement.
+	 */
+	public const CHUNK = 5000;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param BackendInterface                 $db     Database.
+	 * @param FieldMap                         $fields Field map.
+	 * @param (\Closure(array<int>):void)|null $queue  Starts the purge job for field ids (null: purge in full now).
+	 */
+	public function __construct( private BackendInterface $db, private FieldMap $fields, private ?\Closure $queue = null ) {}
+
+	/**
+	 * The field and its registered sub-fields, recursively.
+	 *
+	 * @param FieldDef $def Field.
+	 * @return int[] Field ids.
+	 */
+	public function family( FieldDef $def ): array {
+		$ids  = array( $def->id );
+		$todo = array( $def->id );
+		while ( array() !== $todo ) {
+			$id = array_shift( $todo );
+			foreach ( $this->fields->children( $id ) as $child ) {
+				if ( ! in_array( $child->id, $ids, true ) ) {
+					$ids[]  = $child->id;
+					$todo[] = $child->id;
+				}
+			}
+		}
+		return $ids;
+	}
+
+	/**
+	 * Saved values a field and its sub-fields hold (index counts, one per table).
+	 *
+	 * @param FieldDef $def Field.
+	 * @return int Values.
+	 */
+	public function valueCount( FieldDef $def ): int {
+		$ids = $this->family( $def );
+		$in  = implode( ',', array_fill( 0, count( $ids ), '?' ) );
+		$n   = 0;
+		foreach ( self::VALUE_TABLES as $table ) {
+			$row = $this->db->select( 'SELECT COUNT(*) AS n FROM ' . $this->db->table( $table ) . ' WHERE field_id IN (' . $in . ')', $ids );
+			$n  += (int) ( $row[0]['n'] ?? 0 );
+		}
+		return $n;
+	}
+
+	/**
+	 * Move a field to new storage and clear what it held in the old one.
+	 *
+	 * @param FieldDef  $def   Field as registered now.
+	 * @param DataTable $table New data table.
+	 * @param bool      $multi New multi flag.
+	 * @return FieldDef The field as registered after the change.
+	 */
+	public function retype( FieldDef $def, DataTable $table, bool $multi ): FieldDef {
+		if ( $def->table === $table && $def->multi === $multi ) {
+			return $def;
+		}
+		$ids = $this->family( $def );
+		$this->releaseSlots( $ids );
+		$this->clearSide( $ids );
+		$done = $this->purgeChunk( $ids );
+		if ( ! $done ) {
+			if ( null !== $this->queue ) {
+				( $this->queue )( $ids );
+			} else {
+				do {
+					$done = $this->purgeChunk( $ids );
+				} while ( ! $done );
+			}
+		}
+		$new = $this->fields->retype( $def->key, $table, $multi ) ?? $def;
+		/**
+		 * Fires after a field moved to new storage and its old values were cleared (or queued for clearing).
+		 *
+		 * @param string    $key   Field key.
+		 * @param DataTable $from  Old data table.
+		 * @param DataTable $to    New data table.
+		 */
+		do_action( 'nf/field/retyped', $def->key, $def->table, $table ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return $new;
+	}
+
+	/**
+	 * Remove up to CHUNK rows per table for the fields.
+	 *
+	 * @param int[] $ids Field ids.
+	 * @return bool True when nothing is left.
+	 */
+	public function purgeChunk( array $ids ): bool {
+		if ( array() === $ids ) {
+			return true;
+		}
+		$in   = implode( ',', array_fill( 0, count( $ids ), '?' ) );
+		$done = true;
+		foreach ( array_merge( self::VALUE_TABLES, array( 'nf_rows' ) ) as $table ) {
+			$gone = $this->db->execute( 'DELETE FROM ' . $this->db->table( $table ) . ' WHERE field_id IN (' . $in . ') LIMIT ' . self::CHUNK, $ids );
+			if ( $gone >= self::CHUNK ) {
+				$done = false;
+			}
+		}
+		return $done;
+	}
+
+	/**
+	 * Take the fields out of their query slots and drop the slots' counts; the pivot rebuild after the next slot
+	 * assignment rewrites the columns.
+	 *
+	 * @param int[] $ids Field ids.
+	 * @return void
+	 */
+	private function releaseSlots( array $ids ): void {
+		$in    = implode( ',', array_fill( 0, count( $ids ), '?' ) );
+		$slots = $this->db->table( 'nf_pivot_slots' );
+		$held  = $this->db->select( 'SELECT pivot_id, repeater_id, slot FROM ' . $slots . ' WHERE field_id IN (' . $in . ') OR repeater_id IN (' . $in . ')', array_merge( $ids, $ids ) );
+		if ( array() === $held ) {
+			return;
+		}
+		foreach ( $held as $row ) {
+			$this->db->execute( 'DELETE FROM ' . $slots . ' WHERE pivot_id = ? AND repeater_id = ? AND slot = ?', array( (int) $row['pivot_id'], (int) $row['repeater_id'], (string) $row['slot'] ) );
+			if ( 0 === (int) $row['repeater_id'] ) {
+				$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_count' ) . ' WHERE pivot_id = ? AND dim = ?', array( (int) $row['pivot_id'], (string) $row['slot'] ) );
+			}
+		}
+		Pivot::definitionsChanged();
+	}
+
+	/**
+	 * Dictionary and row pivot entries of the fields.
+	 *
+	 * @param int[] $ids Field ids.
+	 * @return void
+	 */
+	private function clearSide( array $ids ): void {
+		$in = implode( ',', array_fill( 0, count( $ids ), '?' ) );
+		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_dict' ) . ' WHERE field_id IN (' . $in . ')', $ids );
+		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_row_pivot' ) . ' WHERE field_id IN (' . $in . ')', $ids );
+	}
+}

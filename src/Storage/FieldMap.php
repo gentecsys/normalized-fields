@@ -240,6 +240,31 @@ final class FieldMap {
 	}
 
 	/**
+	 * Change the storage of a registered field (its type changed). Only the registration changes: values in the old
+	 * table no longer belong to the field, so callers remove them (FieldRetype). Statistics restart from zero.
+	 *
+	 * @param string    $key   Field key.
+	 * @param DataTable $table New data table.
+	 * @param bool      $multi New multi flag.
+	 * @return FieldDef|null The field as now registered; null when the key is not registered.
+	 */
+	public function retype( string $key, DataTable $table, bool $multi ): ?FieldDef {
+		$def = $this->byKey( $key ) ?? $this->fetchOne( $key );
+		if ( null === $def ) {
+			return null;
+		}
+		if ( $def->table === $table && $def->multi === $multi ) {
+			return $def;
+		}
+		$this->db->execute(
+			'UPDATE ' . $this->db->table( 'nf_fields' ) . ' SET data_table = ?, multi = ?, row_count = 0, distinct_count = 0 WHERE field_id = ?',
+			array( $table->value, $multi ? 1 : 0, $def->id )
+		);
+		++self::$generation; // Every map and the shared copy read the fields again.
+		return $this->byKey( $key );
+	}
+
+	/**
 	 * Sub-fields of a field (Series columns), in registration order.
 	 *
 	 * @param int $parentId Parent field_id.

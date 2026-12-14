@@ -83,6 +83,36 @@ class LocalSyncTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A field whose type changed to another storage table is moved to it (it used to throw on every request).
+	 */
+	public function test_storage_change_is_applied_not_fatal(): void {
+		NF\Plugin::fields()->register( 'field_t312a_moved', 't312a_moved', NF\Storage\DataTable::Int );
+		$groups = array(
+			array(
+				'key'      => 'group_t312a',
+				'location' => array(),
+				'fields'   => array(
+					array(
+						'key'        => 'field_t312a_moved',
+						'name'       => 't312a_moved',
+						'type'       => 'repeater',
+						'sub_fields' => array(),
+					),
+					array(
+						'key'  => 'field_t312a_other',
+						'name' => 't312a_other',
+						'type' => 'text',
+					),
+				),
+			),
+		);
+		( new LocalSync( $this->registry() ) )->sync( $groups );
+		$this->assertSame( array(), get_option( LocalSync::CONFLICTS ) );
+		$this->assertNotNull( NF\Plugin::fields()->byKey( 'field_t312a_other' ) );
+		$this->assertSame( NF\Storage\DataTable::Rows, NF\Plugin::fields()->byKey( 'field_t312a_moved' )->table );
+	}
+
+	/**
 	 * While the schema is behind nothing is written and no hash is stored.
 	 */
 	public function test_schema_behind_skips_sync(): void {

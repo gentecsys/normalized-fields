@@ -30,6 +30,11 @@ final class LocalSync {
 	public const OPTION = 'nf_local_sync_hash';
 
 	/**
+	 * Option listing fields the last sync skipped because their storage type changed (key => name).
+	 */
+	public const CONFLICTS = 'nf_storage_conflicts';
+
+	/**
 	 * Constructor.
 	 *
 	 * @param LocalRegistry $registry Local field registry.
@@ -99,12 +104,28 @@ final class LocalSync {
 	 */
 	public function sync( array $groups ): array {
 		$registrar = new FieldRegistrar( Plugin::fields() );
+		$conflicts = array();
 		foreach ( $groups as $group ) {
 			foreach ( (array) $group['fields'] as $field ) {
-				if ( is_array( $field ) && ! empty( $field['key'] ) ) {
+				if ( ! is_array( $field ) || empty( $field['key'] ) ) {
+					continue;
+				}
+				try {
 					$registrar->ensure( $field );
+				} catch ( \InvalidArgumentException $e ) {
+					// Type changes are applied by the registrar; anything it still cannot register is skipped, not fatal.
+					$conflicts[ (string) $field['key'] ] = (string) ( $field['name'] ?? '' );
 				}
 			}
+		}
+		update_option( self::CONFLICTS, $conflicts, false );
+		if ( array() !== $conflicts ) {
+			/**
+			 * Fires when fields could not be registered because their storage type changed.
+			 *
+			 * @param array<string,string> $conflicts Field key => name.
+			 */
+			do_action( 'nf/pivot/storage_conflicts', $conflicts ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		return ( new SlotSync() )->syncGroups( $groups );
 	}
