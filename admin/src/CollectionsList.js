@@ -9,6 +9,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { Button, Notice } from '@wordpress/components';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { copy, pencil, trash } from '@wordpress/icons';
 
 const SOURCES = [
 	{ value: 'database', label: __( 'Database', 'normalized-fields' ) },
@@ -343,6 +344,80 @@ function Summary( { items } ) {
 	);
 }
 
+// Only collections stored in the database and held by NF can be edited here.
+const canEdit = ( item ) =>
+	Boolean( window.nfAdmin?.collectionsEditable ) &&
+	item.source === 'database' &&
+	item.owner === 'nf';
+
+function DeleteModal( { items, closeModal, onDeleted } ) {
+	const [ busy, setBusy ] = useState( false );
+	const [ error, setError ] = useState( '' );
+	const item = items[ 0 ];
+	const remove = async () => {
+		setBusy( true );
+		setError( '' );
+		try {
+			await apiFetch( {
+				path: `/nf/v1/admin/collections/${ encodeURIComponent(
+					item.key
+				) }`,
+				method: 'DELETE',
+			} );
+			closeModal();
+			onDeleted( item );
+		} catch ( e ) {
+			setBusy( false );
+			setError(
+				e?.message ||
+					__(
+						'The collection could not be deleted.',
+						'normalized-fields'
+					)
+			);
+		}
+	};
+	return (
+		<div className="nf-confirm">
+			<p className="nf-confirm__text">
+				{ sprintf(
+					/* translators: %s: collection title. */
+					__(
+						'Delete “%s”? Its fields leave every edit screen. Values already saved stay in the database and come back if you add the fields again with the same keys.',
+						'normalized-fields'
+					),
+					item.title
+				) }
+			</p>
+			{ error && (
+				<Notice status="error" isDismissible={ false }>
+					{ error }
+				</Notice>
+			) }
+			<div className="nf-confirm__actions">
+				<Button
+					variant="tertiary"
+					onClick={ closeModal }
+					disabled={ busy }
+					accessibleWhenDisabled
+				>
+					{ __( 'Cancel', 'normalized-fields' ) }
+				</Button>
+				<Button
+					variant="primary"
+					isDestructive
+					onClick={ remove }
+					isBusy={ busy }
+					disabled={ busy }
+					accessibleWhenDisabled
+				>
+					{ __( 'Delete', 'normalized-fields' ) }
+				</Button>
+			</div>
+		</div>
+	);
+}
+
 function EmptyState() {
 	return (
 		<div className="nf-empty">
@@ -363,6 +438,91 @@ export default function CollectionsList( { onOpen } ) {
 	const [ state, setState ] = useState( { status: 'loading', items: [] } );
 	const [ view, setView ] = useState( initialView );
 	const [ attempt, setAttempt ] = useState( 0 );
+	const [ message, setMessage ] = useState( null );
+
+	const actions = useMemo(
+		() => [
+			{
+				id: 'edit',
+				label: __( 'Edit', 'normalized-fields' ),
+				icon: pencil,
+				isPrimary: true,
+				isEligible: canEdit,
+				callback: ( items ) => onOpen( items[ 0 ].key ),
+			},
+			{
+				id: 'duplicate',
+				label: __( 'Duplicate', 'normalized-fields' ),
+				icon: copy,
+				isEligible: canEdit,
+				callback: async ( items ) => {
+					setMessage( null );
+					try {
+						const res = await apiFetch( {
+							path: `/nf/v1/admin/collections/${ encodeURIComponent(
+								items[ 0 ].key
+							) }/duplicate`,
+							method: 'POST',
+						} );
+						setMessage( {
+							status: 'success',
+							text: sprintf(
+								/* translators: %s: new collection title. */
+								__(
+									'Duplicated as “%s”, inactive until you turn it on.',
+									'normalized-fields'
+								),
+								res?.collection?.title ?? res?.title ?? ''
+							),
+						} );
+						setAttempt( ( a ) => a + 1 );
+					} catch ( e ) {
+						setMessage( {
+							status: 'error',
+							text:
+								e?.message ||
+								__(
+									'The collection could not be duplicated.',
+									'normalized-fields'
+								),
+						} );
+					}
+				},
+			},
+			{
+				id: 'delete',
+				label: __( 'Delete', 'normalized-fields' ),
+				icon: trash,
+				isDestructive: true,
+				isPrimary: true,
+				isEligible: canEdit,
+				modalHeader: __( 'Delete collection', 'normalized-fields' ),
+				RenderModal: ( { items, closeModal } ) => (
+					<DeleteModal
+						items={ items }
+						closeModal={ closeModal }
+						onDeleted={ ( item ) => {
+							setMessage( {
+								status: 'success',
+								text: sprintf(
+									/* translators: %s: collection title. */
+									__( 'Deleted “%s”.', 'normalized-fields' ),
+									item.title
+								),
+							} );
+							setState( ( s ) => ( {
+								...s,
+								items: s.items.filter(
+									( i ) => i.key !== item.key
+								),
+							} ) );
+						} }
+					/>
+				),
+			},
+		],
+		[ onOpen ]
+	);
 
 	useEffect( () => {
 		let live = true;
@@ -438,6 +598,14 @@ export default function CollectionsList( { onOpen } ) {
 						{ __( 'Add collection', 'normalized-fields' ) }
 					</Button>
 				</div>
+				{ message && (
+					<Notice
+						status={ message.status }
+						onRemove={ () => setMessage( null ) }
+					>
+						{ message.text }
+					</Notice>
+				) }
 				{ state.status === 'ready' && state.items.length > 0 && (
 					<Summary items={ state.items } />
 				) }
@@ -445,6 +613,7 @@ export default function CollectionsList( { onOpen } ) {
 					<DataViews
 						data={ data }
 						fields={ FIELDS }
+						actions={ actions }
 						view={ view }
 						onChangeView={ setView }
 						defaultLayouts={ DEFAULT_LAYOUTS }

@@ -736,3 +736,38 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+/* Confirm dialogs (delete and similar) */
+.nf-confirm {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	max-width: 480px;
+}
+
+.nf-confirm__text {
+	margin: 0;
+	color: var(--nf-ink-900);
+	font-size: 13px;
+	line-height: 20px;
+}
+
+.nf-confirm__actions {
+	display: flex;
+	gap: 8px;
+	justify-content: flex-end;
+}
+
+/* Row actions (Edit, Delete) stay visible, not only on hover */
+.nf-admin .dataviews-view-table tr .dataviews-item-actions .components-button:not(.dataviews-all-actions-button) {
+	opacity: 1;
+}
+
+/* Edit reads as a link, Delete as destructive (both share eligibility, so the order is fixed) */
+.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):first-child {
+	color: var(--wp-admin-theme-color, #3858e9);
+}
+
+.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):nth-child(2) {
+	color: var(--nf-red-700);
+}

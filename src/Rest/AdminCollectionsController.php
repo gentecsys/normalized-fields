@@ -325,6 +325,24 @@ final class AdminCollectionsController {
 				'location'    => $this->locationSummary( $group['location'] ?? array() ),
 			);
 		}
+		// The registry holds active collections only; list stored inactive ones too, so a copy or a switched-off collection stays reachable.
+		if ( ! $acf && null !== $this->repository ) {
+			$seen = array_column( $out, 'key' );
+			foreach ( $this->repository->all() as $key => $group ) {
+				if ( in_array( (string) $key, $seen, true ) || ! is_array( $group ) ) {
+					continue;
+				}
+				$out[] = array(
+					'key'         => (string) $key,
+					'title'       => sanitize_text_field( (string) ( $group['title'] ?? '' ) ),
+					'source'      => 'database',
+					'owner'       => 'nf',
+					'active'      => ! isset( $group['active'] ) || (bool) $group['active'],
+					'field_count' => count( (array) ( $group['fields'] ?? array() ) ),
+					'location'    => $this->locationSummary( $group['location'] ?? array() ),
+				);
+			}
+		}
 		$response = new \WP_REST_Response( array( 'collections' => $out ) );
 		$response->header( 'Cache-Control', 'private, no-store' );
 		return $response;
