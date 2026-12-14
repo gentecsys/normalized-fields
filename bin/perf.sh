@@ -87,4 +87,27 @@ if [ -n "${NF_PERF_KEYS:-}" ]; then
 	side nf nf-bench perf-report "$OUT/acf-keys-$POSTS.json" "$OUT/nf-$POSTS.json" || true
 	echo "== ACF with WordPress's own keys"
 fi
-side nf nf-bench perf-report "$OUT/acf-$POSTS.json" "$OUT/nf-$POSTS.json" ${NF_PERF_LEAST:+--least="$NF_PERF_LEAST"}
+echo "== First measurement"
+rc=0
+side nf nf-bench perf-report "$OUT/acf-$POSTS.json" "$OUT/nf-$POSTS.json" ${NF_PERF_LEAST:+--least="$NF_PERF_LEAST"} || rc=$?
+if [ "$rc" -ne 0 ] && [ -n "${NF_PERF_LEAST:-}" ]; then
+	# A runner shares its machine, so a workload that misses its floor is measured once more for both plugins,
+	# the plugins one after the other, three rounds; the median of the rounds counts. Wrong results still fail the second report.
+	SLOW="$(side nf nf-bench perf-slow "$OUT/acf-$POSTS.json" "$OUT/nf-$POSTS.json" --least="$NF_PERF_LEAST")"
+	if [ -n "$SLOW" ]; then
+		echo "== Measuring again: ${SLOW//$'\n'/; }"
+		ONLY="${SLOW//$'\n'/|}"
+		for r in 1 2 3; do
+			for s in acf nf; do
+				side "$s" nf-bench perf --posts="$POSTS" --only="$ONLY" --out="$OUT/again-$s-$POSTS-$r.json" ${NF_PERF_RUNS:+--runs="$NF_PERF_RUNS"}
+			done
+		done
+		for s in acf nf; do
+			side "$s" nf-bench perf-merge "$OUT/$s-$POSTS.json" "$OUT/again-$s-$POSTS-1.json" "$OUT/again-$s-$POSTS-2.json" "$OUT/again-$s-$POSTS-3.json"
+		done
+		echo "== Second measurement"
+		rc=0
+		side nf nf-bench perf-report "$OUT/acf-$POSTS.json" "$OUT/nf-$POSTS.json" --least="$NF_PERF_LEAST" || rc=$?
+	fi
+fi
+exit "$rc"

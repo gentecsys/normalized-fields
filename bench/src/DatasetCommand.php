@@ -181,6 +181,9 @@ final class DatasetCommand {
 	 * [--runs=<n>]
 	 * : Most timed runs per workload.
 	 *
+	 * [--only=<labels>]
+	 * : Run only these workloads (labels separated by "|").
+	 *
 	 * @param string[]              $args  Positional args.
 	 * @param array<string, string> $assoc Named args.
 	 */
@@ -192,7 +195,7 @@ final class DatasetCommand {
 		$result  = array(
 			'posts'   => $dataset->posts,
 			'side'    => defined( 'ACF_VERSION' ) ? 'acf' : 'nf',
-			'results' => $bench->run( static fn( string $label ) => \WP_CLI::log( $label ) ),
+			'results' => $bench->run( static fn( string $label ) => \WP_CLI::log( $label ), isset( $assoc['only'] ) ? explode( '|', (string) $assoc['only'] ) : null ),
 		);
 		file_put_contents( $assoc['out'], wp_json_encode( $result, JSON_PRETTY_PRINT ) . "\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		\WP_CLI::success( sprintf( '%s results in %s.', strtoupper( $result['side'] ), $assoc['out'] ) );
@@ -229,6 +232,58 @@ final class DatasetCommand {
 			\WP_CLI::error( implode( "\n", $bad ) );
 		}
 		\WP_CLI::success( 'NF returns what ACF returns on every workload.' );
+	}
+
+	/**
+	 * Print the workloads on which NF is slower than a file allows, one per line (nothing when none).
+	 *
+	 * ## OPTIONS
+	 *
+	 * <acf>
+	 * : ACF results.
+	 *
+	 * <nf>
+	 * : NF results.
+	 *
+	 * --least=<file>
+	 * : JSON file with the least speed-up by workload.
+	 *
+	 * @subcommand perf-slow
+	 *
+	 * @param string[]              $args  Positional args.
+	 * @param array<string, string> $assoc Named args.
+	 */
+	public function perf_slow( array $args, array $assoc ): void {
+		$read   = static fn( string $file ): array => (array) json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$report = new PerfReport( $read( $args[0] ), $read( $args[1] ) );
+		foreach ( array_keys( $report->slowLabels( $read( $assoc['least'] ) ) ) as $label ) {
+			\WP_CLI::line( (string) $label );
+		}
+	}
+
+	/**
+	 * Put the median timings of re-measured workloads into a result file.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <file>
+	 * : Result file to update.
+	 *
+	 * <rounds>...
+	 * : Result files of the re-measurement (one per round).
+	 *
+	 * @subcommand perf-merge
+	 *
+	 * @param string[]              $args  Positional args.
+	 * @param array<string, string> $assoc Named args.
+	 */
+	public function perf_merge( array $args, array $assoc ): void {
+		unset( $assoc );
+		$read = static fn( string $file ): array => (array) json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$file = array_shift( $args );
+		$out  = PerfReport::mergeRounds( $read( $file ), array_map( $read, $args ) );
+		file_put_contents( $file, wp_json_encode( $out, JSON_PRETTY_PRINT ) . "\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		\WP_CLI::success( sprintf( 'Merged %d rounds into %s.', count( $args ), $file ) );
 	}
 
 	/**
