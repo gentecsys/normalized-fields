@@ -147,6 +147,30 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A type change that would move a registered field's values to another table is refused with the field named;
+	 * keeping the type saves.
+	 */
+	public function test_type_change_across_storage_is_refused(): void {
+		$server = $this->server();
+		$group  = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data();
+		$price  = $group['fields'][0];
+		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $price );
+
+		$moved                       = $group;
+		$moved['fields'][0]['type']  = 'repeater';
+		$moved['fields'][0]['label'] = 'Price';
+		$res                         = $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $moved );
+		$this->assertSame( 409, $res->get_status() );
+		$this->assertSame( 'nf_field_storage_changed', $res->get_data()['code'] );
+		$this->assertStringContainsString( 'Price', $res->get_data()['message'] );
+		$this->assertSame( 'number', $this->send( $server, 'GET', '/nf/v1/admin/collections/' . $group['key'] )->get_data()['fields'][0]['type'] );
+
+		$kept                       = $group;
+		$kept['fields'][0]['label'] = 'Price (EUR)';
+		$this->assertSame( 200, $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $kept )->get_status() );
+	}
+
+	/**
 	 * Duplicate gets a new key, new field keys, a copy title and is inactive.
 	 */
 	public function test_duplicate(): void {

@@ -9,9 +9,11 @@ declare(strict_types=1);
 
 namespace NF\Rest;
 
+use NF\Acf\FieldRegistrar;
 use NF\Acf\LocalRegistry;
 use NF\Collections\CollectionRepository;
 use NF\Collections\CollectionSanitizer;
+use NF\Plugin;
 
 /**
  * Lists collections for the admin screen. Administrators only.
@@ -155,7 +157,7 @@ final class AdminCollectionsController {
 		if ( null !== $this->repository->get( (string) $group['key'] ) || false !== $this->registry->group( (string) $group['key'] ) ) {
 			return new \WP_Error( 'nf_collection_exists', __( 'A collection with that key already exists.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
-		$conflict = $this->keyConflict( $group );
+		$conflict = $this->keyConflict( $group ) ?? $this->storageConflict( $group );
 		if ( null !== $conflict ) {
 			return $conflict;
 		}
@@ -192,7 +194,7 @@ final class AdminCollectionsController {
 		if ( $group instanceof \WP_Error ) {
 			return $group;
 		}
-		$conflict = $this->keyConflict( $group );
+		$conflict = $this->keyConflict( $group ) ?? $this->storageConflict( $group );
 		if ( null !== $conflict ) {
 			return $conflict;
 		}
@@ -267,6 +269,38 @@ final class AdminCollectionsController {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * A 409 when the collection changes a field's type so its values would move to another storage table; saving it
+	 * would leave the field unregistered (no migration moves values between tables yet).
+	 *
+	 * @param array<string,mixed> $group Sanitised collection.
+	 * @return \WP_Error|null
+	 */
+	private function storageConflict( array $group ): ?\WP_Error {
+		$registrar = new FieldRegistrar( Plugin::fields() );
+		$names     = array();
+		foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
+			if ( is_array( $field ) ) {
+				$names += $registrar->conflicts( $field );
+			}
+		}
+		if ( array() === $names ) {
+			return null;
+		}
+		return new \WP_Error(
+			'nf_field_storage_changed',
+			sprintf(
+				/* translators: %s: field labels, comma separated. */
+				__( 'These fields cannot change to the chosen type, because their values are stored differently: %s. Keep the type, or add a new field with the type you need.', 'normalized-fields' ),
+				implode( ', ', $names )
+			),
+			array(
+				'status' => 409,
+				'fields' => array_keys( $names ),
+			)
+		);
 	}
 
 	/**

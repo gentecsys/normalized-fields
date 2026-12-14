@@ -58,6 +58,69 @@ final class FieldRegistrar {
 	}
 
 	/**
+	 * Fields of a definition already registered with a different storage than the definition now needs (a type
+	 * change that would move their values to another table). Walks the same fields ensure() registers.
+	 *
+	 * @param array<string,mixed> $field ACF field array.
+	 * @return array<string,string> Field key => field label or name.
+	 */
+	public function conflicts( array $field ): array {
+		$out               = array();
+		[ $table, $multi ] = TypeMap::storage( $field );
+		$this->check( $field, $table, $multi, $out );
+		if ( DataTable::Rows === $table ) {
+			foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
+				if ( ! is_array( $sub ) || empty( $sub['key'] ) || 'repeater' === ( $sub['type'] ?? '' ) ) {
+					continue;
+				}
+				[ $sub_table, $sub_multi ] = TypeMap::storage( $sub );
+				$this->check( $sub, DataTable::None === $sub_table ? DataTable::Json : $sub_table, $sub_multi, $out );
+			}
+		}
+		if ( DataTable::None === $table ) {
+			$this->checkParts( $field, $out );
+		}
+		foreach ( TypeMap::seamlessFields( $field ) as $cloned ) {
+			$out += $this->conflicts( $cloned );
+		}
+		return $out;
+	}
+
+	/**
+	 * Composite parts (Group sub-fields, link and map parts) of a field stored as parts, checked recursively.
+	 *
+	 * @param array<string,mixed>  $field Field.
+	 * @param array<string,string> $out   Conflicts so far.
+	 * @return void
+	 */
+	private function checkParts( array $field, array &$out ): void {
+		foreach ( TypeMap::composite( $field ) ?? array() as $part ) {
+			$sub = is_array( $part['field'] ) ? $part['field'] : array( 'name' => $part['name'] );
+			$this->check( array( 'key' => $part['key'] ) + $sub, $part['table'], $part['multi'], $out );
+			if ( DataTable::None === $part['table'] && is_array( $part['field'] ) ) {
+				$this->checkParts( $part['field'], $out );
+			}
+		}
+	}
+
+	/**
+	 * Record a field whose registered storage differs from the wanted one.
+	 *
+	 * @param array<string,mixed>  $field Field (key, label, name).
+	 * @param DataTable            $table Wanted table.
+	 * @param bool                 $multi Wanted multi flag.
+	 * @param array<string,string> $out   Conflicts so far.
+	 * @return void
+	 */
+	private function check( array $field, DataTable $table, bool $multi, array &$out ): void {
+		$key = (string) ( $field['key'] ?? '' );
+		$def = '' === $key ? null : $this->fields->byKey( $key );
+		if ( null !== $def && ( $def->table !== $table || $def->multi !== $multi ) ) {
+			$out[ $key ] = (string) ( $field['label'] ?? '' ) !== '' ? (string) $field['label'] : (string) ( $field['name'] ?? $key );
+		}
+	}
+
+	/**
 	 * Register the children of a group, link or Google Map field (recursively for nested groups).
 	 *
 	 * @param FieldDef            $owner Parent definition.
