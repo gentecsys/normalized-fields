@@ -12,7 +12,7 @@
 		"build": "wp-scripts build --webpack-src-dir=admin/src --output-path=admin/build",
 		"start": "wp-scripts start --webpack-src-dir=admin/src --output-path=admin/build",
 		"lint:js": "wp-scripts lint-js admin/src",
-		"test:js": "node --test admin/src/builder/fieldTree.test.js admin/src/builder/fieldSettings.test.js admin/src/builder/locationHelpers.test.js admin/src/builder/conditionalHelpers.test.js"
+		"test:js": "node --test admin/src/builder/fieldTree.test.js admin/src/builder/fieldSettings.test.js admin/src/builder/locationHelpers.test.js admin/src/builder/conditionalHelpers.test.js admin/src/builder/restProfileHelpers.test.js"
 	},
 	"devDependencies": {
 		"@wordpress/api-fetch": "^8.3.0",

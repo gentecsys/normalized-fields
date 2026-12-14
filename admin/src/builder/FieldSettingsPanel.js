@@ -9,6 +9,8 @@ import { __ } from '@wordpress/i18n';
 import ConditionalLogic from './ConditionalLogic';
 import OtherTypeSettings from './OtherTypeSettings';
 import RelationMediaSettings from './RelationMediaSettings';
+import RestProfile from './RestProfile';
+import { hasRestProfile } from './restProfileHelpers';
 import {
 	BOOLEAN_TYPES,
 	MEDIA_TYPES,
@@ -342,6 +344,18 @@ export default function FieldSettings( { field, id, siblings, onChange } ) {
 							/>
 						</>
 					) }
+				</>
+			) }
+			{ hasRestProfile( field.type ) && (
+				<>
+					<h4 className="nf-field__subheading">
+						{ __( 'REST', 'normalized-fields' ) }
+					</h4>
+					<RestProfile
+						field={ field }
+						id={ id }
+						onChange={ onChange }
+					/>
 				</>
 			) }
 			<h4 className="nf-field__subheading">
