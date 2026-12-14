@@ -692,6 +692,18 @@ export default function CollectionBuilder( {
 		);
 	}
 
+	const saveButton = (
+		<Button
+			variant="primary"
+			onClick={ save }
+			isBusy={ saving }
+			disabled={ saving || ( ! dirty && ! isNew ) }
+			accessibleWhenDisabled
+		>
+			{ __( 'Save collection', 'normalized-fields' ) }
+		</Button>
+	);
+
 	return (
 		<section className="nf-admin__panel nf-builder">
 			<div className="nf-builder__bar">
@@ -708,15 +720,7 @@ export default function CollectionBuilder( {
 						? __( 'Unsaved changes', 'normalized-fields' )
 						: __( 'All changes saved', 'normalized-fields' ) }
 				</span>
-				<Button
-					variant="primary"
-					onClick={ save }
-					isBusy={ saving }
-					disabled={ saving || ( ! dirty && ! isNew ) }
-					accessibleWhenDisabled
-				>
-					{ __( 'Save collection', 'normalized-fields' ) }
-				</Button>
+				{ saveButton }
 			</div>
 			{ error && (
 				<Notice
@@ -818,6 +822,14 @@ export default function CollectionBuilder( {
 						/>
 					</div>
 				</aside>
+			</div>
+			<div className="nf-builder__footer">
+				<span className="nf-builder__status">
+					{ dirty
+						? __( 'Unsaved changes', 'normalized-fields' )
+						: __( 'All changes saved', 'normalized-fields' ) }
+				</span>
+				{ saveButton }
 			</div>
 		</section>
 	);
