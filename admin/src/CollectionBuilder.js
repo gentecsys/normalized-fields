@@ -15,6 +15,7 @@ import {
 	addField,
 	duplicateField,
 	indentField,
+	listAt,
 	moveField,
 	collectKeys,
 	nameFollowingLabel,
@@ -26,6 +27,7 @@ import {
 } from './builder/fieldTree';
 import FieldSettings from './builder/FieldSettingsPanel';
 import LocationRules from './builder/LocationRules';
+import { cleanConditions } from './builder/conditionalHelpers';
 import { cleanLocation, toGroups } from './builder/locationHelpers';
 import { settingsForType, validateSettings } from './builder/fieldSettings';
 
@@ -263,6 +265,7 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 				<FieldSettings
 					field={ field }
 					id={ id }
+					siblings={ listAt( ctx.fields, path.slice( 0, -1 ) ) ?? [] }
 					onChange={ ( changes ) =>
 						ctx.change( updateField( ctx.fields, path, changes ) )
 					}
@@ -585,6 +588,7 @@ export default function CollectionBuilder( {
 		try {
 			const body = {
 				...draft,
+				fields: cleanConditions( draft.fields ),
 				location: cleanLocation( toGroups( draft.location ) ),
 			};
 			if ( isNew ) {
