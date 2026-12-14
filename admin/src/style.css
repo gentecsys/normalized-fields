@@ -696,3 +696,43 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+/* Conditional logic editor in the field settings panel */
+.nf-field__subheading {
+	font-size: 13px;
+	margin: 16px 0 8px;
+}
+
+.nf-cond__group {
+	border: 1px solid var(--nf-border);
+	border-radius: 6px;
+	margin: 0 0 12px;
+	padding: 12px;
+}
+
+.nf-cond__legend {
+	font-weight: 600;
+	padding: 0 6px;
+}
+
+.nf-cond__rule {
+	align-items: end;
+	display: grid;
+	gap: 8px;
+	grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+	margin-bottom: 8px;
+}
+
+.nf-cond__remove {
+	margin-bottom: 4px;
+}
+
+.nf-cond__add {
+	width: auto;
+}
+
+@media (max-width: 782px) {
+	.nf-cond__rule {
+		grid-template-columns: 1fr;
+	}
+}

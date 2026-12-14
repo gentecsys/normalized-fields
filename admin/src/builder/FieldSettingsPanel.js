@@ -6,6 +6,7 @@ import {
 } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import ConditionalLogic from './ConditionalLogic';
 import OtherTypeSettings from './OtherTypeSettings';
 import RelationMediaSettings from './RelationMediaSettings';
 import {
@@ -59,7 +60,7 @@ function ChoicesEditor( { id, choices, onChange } ) {
 }
 
 // Settings panel of one field: label, name and type stay in the row; this holds the rest.
-export default function FieldSettings( { field, id, onChange } ) {
+export default function FieldSettings( { field, id, siblings, onChange } ) {
 	const set = ( key ) => ( value ) => onChange( { [ key ]: value } );
 	const text = ( key, label, extra = {} ) => (
 		<TextControl
@@ -343,6 +344,16 @@ export default function FieldSettings( { field, id, onChange } ) {
 					) }
 				</>
 			) }
+			<h4 className="nf-field__subheading">
+				{ __( 'Conditional logic', 'normalized-fields' ) }
+			</h4>
+			<ConditionalLogic
+				field={ field }
+				siblings={ siblings }
+				onChange={ ( groups ) =>
+					onChange( { conditional_logic: groups } )
+				}
+			/>
 		</div>
 	);
 }
