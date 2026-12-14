@@ -72,7 +72,13 @@ final class Plugin {
 	 * @return Storage\RowSorter
 	 */
 	public static function sorter(): Storage\RowSorter {
-		return self::$sorter ??= new Storage\RowSorter();
+		return self::$sorter ??= new Storage\RowSorter(
+			null,
+			static function ( string $key ): ?Storage\RowSortRule {
+				$field = function_exists( 'acf_get_field' ) ? acf_get_field( $key ) : null;
+				return is_array( $field ) && is_array( $field['nf_sort'] ?? null ) ? Storage\RowSortRule::fromArray( $field['nf_sort'] ) : null;
+			}
+		);
 	}
 
 	/**

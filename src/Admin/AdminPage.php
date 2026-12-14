@@ -133,9 +133,10 @@ final class AdminPage {
 	}
 
 	/**
-	 * Post types, taxonomies and roles of this site, as suggestions for the builder's settings.
+	 * Post types, taxonomies and roles of this site, as suggestions for the builder's settings, and the registered
+	 * Series row sorters (name => label).
 	 *
-	 * @return array<string, array<int, array{value: string, label: string}>>
+	 * @return array<string, array<int|string, mixed>>
 	 */
 	private function siteChoices(): array {
 		$out = array(
@@ -175,6 +176,7 @@ final class AdminPage {
 				'label' => translate_user_role( (string) $name ),
 			);
 		}
+		$out['sorters'] = \NF\Plugin::sorter()->sorters();
 		return $out;
 	}
 

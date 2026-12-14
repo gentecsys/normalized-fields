@@ -1,0 +1,74 @@
+const { test } = require( 'node:test' );
+const assert = require( 'node:assert/strict' );
+
+test( 'series sort helpers', async ( t ) => {
+	const { sortKeys, sortSetting, applySort, sortKeyMissing } =
+		await import( './seriesSortHelpers.js' );
+
+	const subs = [
+		{ name: 'title', label: 'Title', type: 'text' },
+		{ name: 'price', label: 'Price', type: 'number' },
+		{ name: 'when', label: 'When', type: 'date_picker' },
+		{ name: 'speaker', label: 'Speaker', type: 'post_object' },
+		{ name: 'photo', label: 'Photo', type: 'image' },
+		{ name: '', label: 'Unnamed', type: 'text' },
+	];
+
+	await t.test( 'keys by sub-field type, then registered sorters', () => {
+		const keys = sortKeys( subs, { price_title: 'Price, then title' } );
+		assert.deepEqual(
+			keys.map( ( k ) => [ k.value, k.kind ] ),
+			[
+				[ 'sub_field:title', 'text' ],
+				[ 'sub_field:price', 'number' ],
+				[ 'sub_field:when', 'date' ],
+				[ 'post_date:speaker', 'date' ],
+				[ 'callback:price_title', 'custom' ],
+			]
+		);
+	} );
+
+	await t.test( 'setting defaults and validation', () => {
+		assert.equal( sortSetting( {} ), null );
+		assert.equal( sortSetting( { nf_sort: { by: '' } } ), null );
+		assert.deepEqual(
+			sortSetting( { nf_sort: { by: 'sub_field:title', order: 'x' } } ),
+			{
+				mode: 'manual',
+				by: 'sub_field:title',
+				order: 'asc',
+				compare: 'locale',
+				empty: 'last',
+			}
+		);
+	} );
+
+	await t.test( 'choosing a key starts on save; clearing removes it', () => {
+		const set = applySort( {}, { by: 'sub_field:title' } );
+		assert.equal( set.nf_sort.mode, 'on_save' );
+		assert.equal( set.nf_sort.by, 'sub_field:title' );
+		const field = { nf_sort: set.nf_sort };
+		assert.equal(
+			applySort( field, { order: 'desc' } ).nf_sort.order,
+			'desc'
+		);
+		assert.deepEqual( applySort( field, { by: '' } ), {
+			nf_sort: undefined,
+		} );
+	} );
+
+	await t.test( 'a renamed sub-field is reported missing', () => {
+		const field = {
+			sub_fields: subs,
+			nf_sort: { by: 'sub_field:gone' },
+		};
+		assert.equal( sortKeyMissing( field ), true );
+		assert.equal(
+			sortKeyMissing( {
+				sub_fields: subs,
+				nf_sort: { by: 'sub_field:title' },
+			} ),
+			false
+		);
+	} );
+} );
