@@ -47,11 +47,12 @@ export default function OtherTypeSettings( { field, onChange } ) {
 	);
 	const number = ( key, label, extra = {} ) =>
 		text( key, label, { type: 'number', ...extra } );
-	const check = ( key, label ) => (
+	// `fallback` is ACF's value when the setting is absent (the Add Media button is on by default).
+	const check = ( key, label, fallback = 0 ) => (
 		<CheckboxControl
 			__nextHasNoMarginBottom
 			label={ label }
-			checked={ Number( field[ key ] ) === 1 }
+			checked={ Number( field[ key ] ?? fallback ) === 1 }
 			onChange={ ( v ) => onChange( { [ key ]: flag( v ) } ) }
 		/>
 	);
@@ -129,7 +130,8 @@ export default function OtherTypeSettings( { field, onChange } ) {
 					) }
 					{ check(
 						'media_upload',
-						__( 'Show the Add Media button', 'normalized-fields' )
+						__( 'Show the Add Media button', 'normalized-fields' ),
+						1
 					) }
 					{ check(
 						'delay',
