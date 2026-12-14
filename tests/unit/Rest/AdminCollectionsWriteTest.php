@@ -483,6 +483,15 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_no_adopt_route_without_repository(): void {
 		$ids = $this->acfGroup( 'group_adopt5' );
+		global $wp_filter;
+		foreach ( $wp_filter['rest_api_init']->callbacks ?? array() as $priority => $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				$fn = $callback['function'];
+				if ( is_array( $fn ) && $fn[0] instanceof AdminCollectionsController ) {
+					remove_action( 'rest_api_init', $fn, $priority );
+				}
+			}
+		}
 		( new AdminCollectionsController( new LocalRegistry(), null, null, null ) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
