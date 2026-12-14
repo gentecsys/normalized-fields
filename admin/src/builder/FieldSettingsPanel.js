@@ -351,11 +351,7 @@ export default function FieldSettings( { field, id, siblings, onChange } ) {
 					<h4 className="nf-field__subheading">
 						{ __( 'REST', 'normalized-fields' ) }
 					</h4>
-					<RestProfile
-						field={ field }
-						id={ id }
-						onChange={ onChange }
-					/>
+					<RestProfile field={ field } onChange={ onChange } />
 				</>
 			) }
 			<h4 className="nf-field__subheading">

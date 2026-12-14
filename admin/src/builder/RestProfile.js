@@ -8,16 +8,14 @@ import { applyRestProfile, restProfile } from './restProfileHelpers';
  *
  * @param {Object}                    props          Props.
  * @param {Object}                    props.field    Field object.
- * @param {string}                    props.id       Unique id prefix for the controls.
  * @param {(changes: Object) => void} props.onChange Receives a partial field.
  */
-export default function RestProfile( { field, id, onChange } ) {
+export default function RestProfile( { field, onChange } ) {
 	const { exposed, filterable } = restProfile( field );
 	return (
 		<>
 			<ToggleControl
 				__nextHasNoMarginBottom
-				id={ `${ id }-show-in-rest` }
 				label={ __( 'Show in REST', 'normalized-fields' ) }
 				help={ __(
 					'Include this field in REST responses. Off by default.',
@@ -30,7 +28,6 @@ export default function RestProfile( { field, id, onChange } ) {
 			/>
 			<ToggleControl
 				__nextHasNoMarginBottom
-				id={ `${ id }-rest-filterable` }
 				label={ __( 'Filterable in REST', 'normalized-fields' ) }
 				help={
 					exposed
