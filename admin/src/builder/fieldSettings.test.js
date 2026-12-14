@@ -2,7 +2,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	DATE_DEFAULTS,
 	choicesToText,
+	collapsedChoices,
+	isCoordinate,
 	hasTypeSettings,
 	isMultiple,
 	returnFormats,
@@ -44,7 +47,7 @@ describe( 'field settings', () => {
 		[ 'text', 'number', 'select', 'true_false', 'radio' ].forEach( ( t ) =>
 			assert.equal( hasTypeSettings( t ), true )
 		);
-		[ 'group', 'repeater', 'link' ].forEach( ( t ) =>
+		[ 'user_unknown', 'tab', 'clone' ].forEach( ( t ) =>
 			assert.equal( hasTypeSettings( t ), false )
 		);
 	} );
@@ -188,5 +191,83 @@ describe( 'field settings', () => {
 			),
 			[ 'post' ]
 		);
+	} );
+
+	it( 'covers the date, rich text, map and Series types', () => {
+		for ( const t of [
+			'date_picker',
+			'wysiwyg',
+			'google_map',
+			'repeater',
+			'message',
+			'link',
+		] ) {
+			assert.equal( hasTypeSettings( t ), true );
+		}
+		assert.deepEqual( returnFormats( 'link' ), [ 'array', 'url' ] );
+		assert.deepEqual( returnFormats( 'color_picker' ), [
+			'string',
+			'array',
+		] );
+	} );
+
+	it( 'a new date or Series field gets ACF defaults and keeps its own', () => {
+		assert.deepEqual( settingsForType( {}, 'date_picker' ), {
+			...DATE_DEFAULTS.date_picker,
+		} );
+		assert.equal(
+			settingsForType( { display_format: 'Y' }, 'date_picker' )
+				.display_format,
+			undefined
+		);
+		assert.equal( settingsForType( {}, 'repeater' ).layout, 'table' );
+		assert.equal( settingsForType( {}, 'group' ).layout, 'block' );
+		assert.equal(
+			settingsForType( { layout: 'row' }, 'group' ).layout,
+			undefined
+		);
+		assert.equal( settingsForType( {}, 'link' ).return_format, 'array' );
+	} );
+
+	it( 'validates Series row limits and the map centre', () => {
+		assert.deepEqual(
+			validateSettings( { type: 'repeater', min: '5', max: '2' } ),
+			[ 'min_max' ]
+		);
+		assert.deepEqual(
+			validateSettings( { type: 'repeater', min: '2', max: '0' } ),
+			[]
+		);
+		assert.deepEqual(
+			validateSettings( { type: 'google_map', center_lat: '91' } ),
+			[ 'map_center' ]
+		);
+		assert.deepEqual(
+			validateSettings( {
+				type: 'google_map',
+				center_lat: '51.5',
+				center_lng: '-0.1',
+			} ),
+			[]
+		);
+		assert.equal( isCoordinate( 'abc', 90 ), false );
+		assert.equal( isCoordinate( '', 90 ), true );
+	} );
+
+	it( 'collapsed choices list sub-fields by key', () => {
+		assert.deepEqual(
+			collapsedChoices( {
+				sub_fields: [
+					{ key: 'field_a', label: 'A' },
+					{ key: 'field_b', name: 'b' },
+					{},
+				],
+			} ),
+			[
+				{ value: 'field_a', label: 'A' },
+				{ value: 'field_b', label: 'b' },
+			]
+		);
+		assert.deepEqual( collapsedChoices( {} ), [] );
 	} );
 } );

@@ -73,6 +73,10 @@ const PROBLEMS = {
 		'has a minimum file size above its maximum (see its settings)',
 		'normalized-fields'
 	),
+	map_center: __(
+		'has a map centre outside the latitude or longitude range (see its settings)',
+		'normalized-fields'
+	),
 	taxonomy_empty: __(
 		'needs a taxonomy (see its settings)',
 		'normalized-fields'
