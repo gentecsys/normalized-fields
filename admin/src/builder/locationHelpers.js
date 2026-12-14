@@ -21,6 +21,7 @@ export const blankRule = ( param = 'post_type' ) => ( {
 	value: '',
 } );
 
+// ACF location rules only use == and !=; anything else is read as ==.
 const normalize = ( rule ) => ( {
 	...rule,
 	param: String( rule?.param ?? '' ),

@@ -69,9 +69,32 @@ export default function LocationRules( { groups, onChange } ) {
 						const param = PARAMS.find(
 							( p ) => p.value === rule.param
 						);
-						const options = ( choices[ param?.source ] ?? [] ).map(
-							( c ) => ( { value: c.value, label: c.label } )
-						);
+						const options = (
+							param?.source === 'templates'
+								? [
+										{
+											value: 'default',
+											label: __(
+												'Default template',
+												'normalized-fields'
+											),
+										},
+										...( choices.templates ?? [] ),
+									]
+								: ( choices[ param?.source ] ?? [] )
+						).map( ( c ) => ( {
+							value: c.value,
+							label: c.label,
+						} ) );
+						if (
+							param?.source === 'roles' ||
+							param?.source === 'taxonomies'
+						) {
+							options.unshift( {
+								value: 'all',
+								label: __( 'All', 'normalized-fields' ),
+							} );
+						}
 						// Keep a stored value that is not in the site's list selectable.
 						if (
 							rule.value !== '' &&
@@ -102,10 +125,20 @@ export default function LocationRules( { groups, onChange } ) {
 										where
 									) }
 									value={ rule.param }
-									options={ PARAMS.map( ( p ) => ( {
-										value: p.value,
-										label: PARAM_LABELS[ p.value ],
-									} ) ) }
+									options={ [
+										...( param
+											? []
+											: [
+													{
+														value: rule.param,
+														label: rule.param,
+													},
+												] ),
+										...PARAMS.map( ( p ) => ( {
+											value: p.value,
+											label: PARAM_LABELS[ p.value ],
+										} ) ),
+									] }
 									onChange={ ( v ) =>
 										onChange(
 											updateRule( groups, g, r, {
@@ -191,7 +224,7 @@ export default function LocationRules( { groups, onChange } ) {
 				</fieldset>
 			) ) }
 			{ problems.length > 0 && (
-				<p className="nf-location__problem" role="alert">
+				<p className="nf-location__problem" role="status">
 					{ __(
 						'Some rules have no value and are left out when you save.',
 						'normalized-fields'
