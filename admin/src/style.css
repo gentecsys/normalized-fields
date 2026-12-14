@@ -656,3 +656,43 @@
 	max-width: 520px;
 	padding: 12px 0 4px;
 }
+
+.nf-location__group {
+	border: 1px solid var(--nf-border);
+	border-radius: 6px;
+	margin: 0 0 12px;
+	padding: 12px;
+}
+
+.nf-location__legend {
+	font-weight: 600;
+	padding: 0 6px;
+}
+
+.nf-location__rule {
+	align-items: end;
+	display: grid;
+	gap: 8px;
+	grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+	margin-bottom: 8px;
+}
+
+/* Trash button sits level with the 40px inputs */
+.nf-location__remove {
+	margin-bottom: 4px;
+}
+
+.nf-location__add {
+	width: auto;
+}
+
+.nf-location__problem {
+	color: var(--nf-amber-800);
+	margin: 0 0 12px;
+}
+
+@media (max-width: 782px) {
+	.nf-location__rule {
+		grid-template-columns: 1fr;
+	}
+}

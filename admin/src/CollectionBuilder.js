@@ -25,6 +25,8 @@ import {
 	validateTree,
 } from './builder/fieldTree';
 import FieldSettings from './builder/FieldSettingsPanel';
+import LocationRules from './builder/LocationRules';
+import { cleanLocation, toGroups } from './builder/locationHelpers';
 import { settingsForType, validateSettings } from './builder/fieldSettings';
 
 const TYPE_OPTIONS = [
@@ -581,7 +583,10 @@ export default function CollectionBuilder( {
 		}
 		setSaving( true );
 		try {
-			const body = { ...draft };
+			const body = {
+				...draft,
+				location: cleanLocation( toGroups( draft.location ) ),
+			};
 			if ( isNew ) {
 				delete body.key;
 			}
@@ -717,6 +722,17 @@ export default function CollectionBuilder( {
 					label={ __( 'Active', 'normalized-fields' ) }
 					checked={ draft.active !== false }
 					onChange={ ( active ) => setDraft( { ...draft, active } ) }
+				/>
+			</div>
+			<div className="nf-card nf-builder__card">
+				<h3 className="nf-builder__subheading">
+					{ __( 'Location', 'normalized-fields' ) }
+				</h3>
+				<LocationRules
+					groups={ toGroups( draft.location ) }
+					onChange={ ( location ) =>
+						setDraft( { ...draft, location } )
+					}
 				/>
 			</div>
 			<div className="nf-card nf-builder__card">
