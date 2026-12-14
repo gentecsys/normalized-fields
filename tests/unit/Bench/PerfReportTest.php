@@ -83,15 +83,37 @@ class PerfReportTest extends WP_UnitTestCase {
 	 * Workloads below their floor are listed with the ratio reached.
 	 */
 	public function test_slow_labels(): void {
-		$report = new PerfReport( $this->measured( array( 'a' => array( 8.0, 2.0 ), 'b' => array( 1.0, 1.0 ) ) ), $this->measured( array( 'a' => array( 1.0, 1.0 ), 'b' => array( 2.0, 2.0 ) ) ) );
-		$this->assertSame( array( 'b' => 0.5 ), $report->slowLabels( array( 'a' => 1.0, 'b' => 0.8, 'c' => 1.0 ) ) );
+		$acf    = $this->measured(
+			array(
+				'a' => array( 8.0, 2.0 ),
+				'b' => array( 1.0, 1.0 ),
+			)
+		);
+		$nf     = $this->measured(
+			array(
+				'a' => array( 1.0, 1.0 ),
+				'b' => array( 2.0, 2.0 ),
+			)
+		);
+		$report = new PerfReport( $acf, $nf );
+		$least  = array(
+			'a' => 1.0,
+			'b' => 0.8,
+			'c' => 1.0,
+		);
+		$this->assertSame( array( 'b' => 0.5 ), $report->slowLabels( $least ) );
 	}
 
 	/**
 	 * Measuring again replaces the timings by the median of the rounds and leaves the other workloads and the results alone.
 	 */
 	public function test_merge_rounds(): void {
-		$run    = $this->measured( array( 'a' => array( 9.0, 9.0 ), 'b' => array( 4.0, 4.0 ) ) );
+		$run    = $this->measured(
+			array(
+				'a' => array( 9.0, 9.0 ),
+				'b' => array( 4.0, 4.0 ),
+			)
+		);
 		$rounds = array(
 			$this->measured( array( 'a' => array( 10.0, 1.0 ) ) ),
 			$this->measured( array( 'a' => array( 30.0, 3.0 ) ) ),

@@ -92,8 +92,8 @@ final class PerfReport {
 	/**
 	 * Replace the timings of the workloads that were measured again by their median over the rounds.
 	 *
-	 * @param array{posts:int,side:string,results:array<string,array<string,mixed>>}                $run    Run to update.
-	 * @param array<int,array{results:array<string,array<string,mixed>>}> $rounds Runs of some workloads again.
+	 * @param array{posts:int,side:string,results:array<string,array<string,mixed>>} $run    Run to update.
+	 * @param array<int,array{results:array<string,array<string,mixed>>}>            $rounds Runs of some workloads again.
 	 * @return array{posts:int,side:string,results:array<string,array<string,mixed>>}
 	 */
 	public static function mergeRounds( array $run, array $rounds ): array {

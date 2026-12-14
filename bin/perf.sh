@@ -92,10 +92,10 @@ rc=0
 side nf nf-bench perf-report "$OUT/acf-$POSTS.json" "$OUT/nf-$POSTS.json" ${NF_PERF_LEAST:+--least="$NF_PERF_LEAST"} || rc=$?
 if [ "$rc" -ne 0 ] && [ -n "${NF_PERF_LEAST:-}" ]; then
 	# A runner shares its machine, so a workload that misses its floor is measured once more for both plugins,
-	# the plugins one after the other, three rounds; the median of the rounds counts. Wrong results are not measured again.
+	# the plugins one after the other, three rounds; the median of the rounds counts. Wrong results still fail the second report.
 	SLOW="$(side nf nf-bench perf-slow "$OUT/acf-$POSTS.json" "$OUT/nf-$POSTS.json" --least="$NF_PERF_LEAST")"
 	if [ -n "$SLOW" ]; then
-		echo "== Measuring again: ${SLOW//$'\n'/, }"
+		echo "== Measuring again: ${SLOW//$'\n'/; }"
 		ONLY="${SLOW//$'\n'/|}"
 		for r in 1 2 3; do
 			for s in acf nf; do

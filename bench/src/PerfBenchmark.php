@@ -174,7 +174,7 @@ final class PerfBenchmark {
 			$query   = array();
 			$field   = array();
 			$last    = array();
-			$runs = 'save' === $work['read'] ? max( $this->runs, self::SAVE_RUNS ) : $this->runs;
+			$runs    = 'save' === $work['read'] ? max( $this->runs, self::SAVE_RUNS ) : $this->runs;
 			$this->once( $work, 0 ); // Warms the database's own cache, the same for both plugins.
 			for ( $i = 1; $i <= $runs; $i++ ) {
 				$last    = $this->once( $work, $i );
