@@ -189,6 +189,40 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A type change within the same storage (number to range) also removes the values (owner: a field whose type
+	 * changes loses its values); the field stays registered as it was.
+	 */
+	public function test_type_change_in_same_storage_clears_values(): void {
+		$server = $this->server();
+		$group  = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data();
+		$price  = $group['fields'][0];
+		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $price );
+		$def  = \NF\Plugin::fields()->byKey( $price['key'] );
+		$post = self::factory()->post->create();
+		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '7' ) );
+
+		$ranged                      = $group;
+		$ranged['fields'][0]['type'] = 'range';
+		$res                         = $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $ranged );
+		$this->assertSame( 409, $res->get_status() );
+		$this->assertSame( 1, $res->get_data()['data']['fields'][0]['values'] );
+
+		$req = new WP_REST_Request( 'PUT', '/nf/v1/admin/collections/' . $group['key'] );
+		$req->set_header( 'Content-Type', 'application/json' );
+		$req->set_query_params( array( 'confirm_type_change' => '1' ) );
+		$req->set_body( (string) wp_json_encode( $ranged ) );
+		$this->assertSame( 200, $server->dispatch( $req )->get_status() );
+		$this->assertSame( 0, \NF\Plugin::retype()->valueCount( $def ) );
+		$this->assertSame( \NF\Storage\DataTable::Dec, \NF\Plugin::fields()->byKey( $price['key'] )->table );
+
+		// Same type, new label: values stay.
+		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '8' ) );
+		$ranged['fields'][0]['label'] = 'Price (EUR)';
+		$this->assertSame( 200, $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $ranged )->get_status() );
+		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $def ) );
+	}
+
+	/**
 	 * Duplicate gets a new key, new field keys, a copy title and is inactive.
 	 */
 	public function test_duplicate(): void {

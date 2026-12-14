@@ -844,7 +844,7 @@ export default function CollectionBuilder( {
 					<div className="nf-confirm">
 						<p className="nf-confirm__text">
 							{ __(
-								'Values saved under the old types cannot be read as the new ones, so they are removed when you save. This cannot be undone.',
+								'Changing a field’s type removes the values saved for it when you save. This cannot be undone.',
 								'normalized-fields'
 							) }
 						</p>
