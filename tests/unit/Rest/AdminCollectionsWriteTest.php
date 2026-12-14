@@ -477,4 +477,41 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$by     = array_column( $groups, null, 'key' );
 		$this->assertSame( 'acf', $by['group_adopt4']['nf_source'] );
 	}
+
+	/**
+	 * With ACF active the controller has no repository: no adopt route.
+	 */
+	public function test_no_adopt_route_without_repository(): void {
+		$ids = $this->acfGroup( 'group_adopt5' );
+		( new AdminCollectionsController( new LocalRegistry(), null, null, null ) )->register();
+		$GLOBALS['wp_rest_server'] = null;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( 404, $this->send( rest_get_server(), 'POST', '/nf/v1/admin/collections/group_adopt5/adopt' )->get_status() );
+		$this->assertSame( 'publish', get_post_status( $ids[0] ) );
+	}
+
+	/**
+	 * A group registered in code (no ACF posts) is refused and nothing is stored.
+	 */
+	public function test_adopt_refuses_code_registered_group(): void {
+		$registry = new LocalRegistry();
+		$registry->addGroup( array( 'key' => 'group_in_code', 'title' => 'Code', 'fields' => array( array( 'key' => 'field_in_code', 'name' => 'c', 'type' => 'text' ) ) ) );
+		$server = $this->server( $registry );
+		$this->assertSame( 404, $this->send( $server, 'POST', '/nf/v1/admin/collections/group_in_code/adopt' )->get_status() );
+		$this->assertNull( ( new CollectionRepository() )->get( 'group_in_code' ) );
+	}
+
+	/**
+	 * The list reports a stored ACF group with source "acf", and the adopted copy keeps the field keys, so saved values stay attached.
+	 */
+	public function test_list_source_and_keys_stay_after_adopt(): void {
+		$this->acfGroup( 'group_adopt6' );
+		$registry = new LocalRegistry();
+		$registry->addGroup( ( new \NF\Migration\StoredDefinitions() )->groups()[0] );
+		$server = $this->server( $registry );
+		$by     = array_column( $this->send( $server, 'GET', '/nf/v1/admin/collections' )->get_data()['collections'], null, 'key' );
+		$this->assertSame( 'acf', $by['group_adopt6']['source'] );
+		$data = $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt6/adopt' )->get_data();
+		$this->assertEqualsCanonicalizing( array( 'field_adopt_series', 'field_adopt_heading' ), \NF\Collections\CollectionSanitizer::fieldKeys( $data ) );
+	}
 }

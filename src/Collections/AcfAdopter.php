@@ -41,6 +41,9 @@ final class AcfAdopter {
 		if ( array() === $ids ) {
 			return new \WP_Error( 'nf_collection_not_adoptable', __( 'Only field groups ACF keeps in the database can be moved.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
+		if ( defined( 'EMPTY_TRASH_DAYS' ) && ! EMPTY_TRASH_DAYS ) {
+			return new \WP_Error( 'nf_adopt_no_trash', __( 'The trash is switched off on this site, so the ACF field group could not be kept. Nothing was changed.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
 		$source = null;
 		foreach ( ( new StoredDefinitions() )->groups() as $group ) {
 			if ( ( $group['key'] ?? '' ) === $key ) {
@@ -63,14 +66,21 @@ final class AcfAdopter {
 		$this->repository->save( $group );
 		$trashed = array();
 		foreach ( $ids as $id ) {
-			if ( false === wp_trash_post( $id ) ) {
-				foreach ( $trashed as $done ) {
+			$status = (string) get_post_status( $id );
+			if ( ! wp_trash_post( $id ) instanceof \WP_Post ) {
+				foreach ( $trashed as $done => $was ) {
 					wp_untrash_post( $done );
+					wp_update_post(
+						array(
+							'ID'          => $done,
+							'post_status' => $was,
+						)
+					); // Untrash restores to draft; put the original status back.
 				}
 				$this->repository->delete( $key );
 				return new \WP_Error( 'nf_adopt_failed', __( 'The field group could not be moved. Nothing was changed.', 'normalized-fields' ), array( 'status' => 500 ) );
 			}
-			$trashed[] = $id;
+			$trashed[ $id ] = $status;
 		}
 		return $group;
 	}
