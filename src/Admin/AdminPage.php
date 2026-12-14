@@ -142,7 +142,21 @@ final class AdminPage {
 			'postTypes'  => array(),
 			'taxonomies' => array(),
 			'roles'      => array(),
+			'templates'  => array(),
+			'statuses'   => array(),
 		);
+		foreach ( wp_get_theme()->get_page_templates() as $file => $name ) {
+			$out['templates'][] = array(
+				'value' => (string) $file,
+				'label' => (string) $name,
+			);
+		}
+		foreach ( get_post_stati( array( 'show_in_admin_status_list' => true ), 'objects' ) as $slug => $status ) {
+			$out['statuses'][] = array(
+				'value' => (string) $slug,
+				'label' => (string) $status->label,
+			);
+		}
 		foreach ( get_post_types( array( 'show_ui' => true ), 'objects' ) as $slug => $type ) {
 			$out['postTypes'][] = array(
 				'value' => (string) $slug,
