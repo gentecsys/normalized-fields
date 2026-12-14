@@ -60,6 +60,21 @@ final class Plugin {
 	private static ?Storage\FieldMap $fieldMap = null;
 
 	/**
+	 * Field type changes: new storage, old values cleared (large fields by the field_purge job).
+	 *
+	 * @return Storage\FieldRetype
+	 */
+	public static function retype(): Storage\FieldRetype {
+		return new Storage\FieldRetype(
+			self::db(),
+			self::fields(),
+			static function ( array $ids ): void {
+				self::jobs()->start( 'field_purge', array( 'ids' => $ids ) );
+			}
+		);
+	}
+
+	/**
 	 * Row sorter, created on first use.
 	 *
 	 * @var Storage\RowSorter|null
@@ -159,6 +174,7 @@ final class Plugin {
 			array(
 				new Core\Jobs\PivotRebuildJob( new Pivot\Pivot( self::db(), self::fields(), self::store() ) ),
 				new Core\Jobs\CountCacheCleanupJob( self::db() ),
+				new Core\Jobs\FieldPurgeJob( self::retype() ),
 				self::countRecomputeJob(),
 				new Migration\PostPortJob( new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ) ),
 				new Migration\ObjectPortJob( new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ) ),

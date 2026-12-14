@@ -4,11 +4,12 @@ import apiFetch from '@wordpress/api-fetch';
 import {
 	Button,
 	CheckboxControl,
+	Modal,
 	Notice,
 	SelectControl,
 	TextControl,
 } from '@wordpress/components';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import {
 	CONTAINER_TYPES,
 	MAX_DEPTH,
@@ -368,6 +369,8 @@ export default function CollectionBuilder( {
 	const [ draft, setDraft ] = useState( blank );
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( '' );
+	// Fields whose type change would remove saved values, waiting for the editor's confirmation.
+	const [ typeChanges, setTypeChanges ] = useState( null );
 	const [ attempt, setAttempt ] = useState( 0 );
 	const [ announcement, setAnnouncement ] = useState( '' );
 	const focusPath = useRef( null );
@@ -591,8 +594,9 @@ export default function CollectionBuilder( {
 		},
 	};
 
-	const save = async () => {
+	const save = async ( confirmTypeChange = false ) => {
 		setError( '' );
+		setTypeChanges( null );
 		if ( draft.title.trim() === '' ) {
 			setError(
 				__( 'A collection needs a title.', 'normalized-fields' )
@@ -618,10 +622,13 @@ export default function CollectionBuilder( {
 			if ( isNew ) {
 				delete body.key;
 			}
+			const base = isNew
+				? '/nf/v1/admin/collections'
+				: `/nf/v1/admin/collections/${ encodeURIComponent( collection ) }`;
 			const res = await apiFetch( {
-				path: isNew
-					? '/nf/v1/admin/collections'
-					: `/nf/v1/admin/collections/${ encodeURIComponent( collection ) }`,
+				path: confirmTypeChange
+					? `${ base }?confirm_type_change=1`
+					: base,
 				method: isNew ? 'POST' : 'PUT',
 				data: body,
 			} );
@@ -633,6 +640,11 @@ export default function CollectionBuilder( {
 				onSaved( res.key );
 			}
 		} catch ( err ) {
+			if ( err?.code === 'nf_field_type_change' ) {
+				setTypeChanges( err?.data?.fields ?? [] );
+				setSaving( false );
+				return;
+			}
 			setError(
 				err?.code === 'rest_no_route'
 					? NOT_EDITABLE
@@ -695,7 +707,7 @@ export default function CollectionBuilder( {
 	const saveButton = (
 		<Button
 			variant="primary"
-			onClick={ save }
+			onClick={ () => save() }
 			isBusy={ saving }
 			disabled={ saving || ( ! dirty && ! isNew ) }
 			accessibleWhenDisabled
@@ -823,6 +835,58 @@ export default function CollectionBuilder( {
 					</div>
 				</aside>
 			</div>
+			{ typeChanges && (
+				<Modal
+					title={ __( 'Change field types?', 'normalized-fields' ) }
+					onRequestClose={ () => setTypeChanges( null ) }
+					size="medium"
+				>
+					<div className="nf-confirm">
+						<p className="nf-confirm__text">
+							{ __(
+								'Values saved under the old types cannot be read as the new ones, so they are removed when you save. This cannot be undone.',
+								'normalized-fields'
+							) }
+						</p>
+						<ul className="nf-confirm__list">
+							{ typeChanges.map( ( f ) => (
+								<li key={ f.key }>
+									<strong>{ f.label }</strong>
+									{ ': ' }
+									{ sprintf(
+										/* translators: %d: number of saved values. */
+										_n(
+											'%d saved value',
+											'%d saved values',
+											f.values,
+											'normalized-fields'
+										),
+										f.values
+									) }
+								</li>
+							) ) }
+						</ul>
+						<div className="nf-confirm__actions">
+							<Button
+								variant="tertiary"
+								onClick={ () => setTypeChanges( null ) }
+							>
+								{ __( 'Cancel', 'normalized-fields' ) }
+							</Button>
+							<Button
+								variant="primary"
+								isDestructive
+								onClick={ () => save( true ) }
+							>
+								{ __(
+									'Remove the values and save',
+									'normalized-fields'
+								) }
+							</Button>
+						</div>
+					</div>
+				</Modal>
+			) }
 			<div className="nf-builder__footer">
 				<span className="nf-builder__status">
 					{ dirty

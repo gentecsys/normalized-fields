@@ -147,27 +147,45 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A type change that would move a registered field's values to another table is refused with the field named;
-	 * keeping the type saves.
+	 * Changing a field's type is allowed. When values saved under the old type would go, the save asks for a
+	 * confirmation (409 with the counts); confirmed, the field moves to its new storage and the old values are gone.
+	 * A field with no values changes without asking.
 	 */
-	public function test_type_change_across_storage_is_refused(): void {
+	public function test_type_change_confirms_then_clears_old_values(): void {
 		$server = $this->server();
 		$group  = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data();
 		$price  = $group['fields'][0];
 		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $price );
+		$def = \NF\Plugin::fields()->byKey( $price['key'] );
+		$this->assertSame( \NF\Storage\DataTable::Dec, $def->table );
+		$post = self::factory()->post->create();
+		// A plain insert, not Store::set(), which commits the test transaction.
+		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '12.5' ) );
+		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $def ) );
 
-		$moved                       = $group;
-		$moved['fields'][0]['type']  = 'repeater';
-		$moved['fields'][0]['label'] = 'Price';
-		$res                         = $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $moved );
+		$moved                      = $group;
+		$moved['fields'][0]['type'] = 'text';
+		$res                        = $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $moved );
 		$this->assertSame( 409, $res->get_status() );
-		$this->assertSame( 'nf_field_storage_changed', $res->get_data()['code'] );
-		$this->assertStringContainsString( 'Price', $res->get_data()['message'] );
+		$this->assertSame( 'nf_field_type_change', $res->get_data()['code'] );
+		$this->assertSame( 1, $res->get_data()['data']['fields'][0]['values'] );
 		$this->assertSame( 'number', $this->send( $server, 'GET', '/nf/v1/admin/collections/' . $group['key'] )->get_data()['fields'][0]['type'] );
 
-		$kept                       = $group;
-		$kept['fields'][0]['label'] = 'Price (EUR)';
-		$this->assertSame( 200, $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $kept )->get_status() );
+		$req = new WP_REST_Request( 'PUT', '/nf/v1/admin/collections/' . $group['key'] );
+		$req->set_header( 'Content-Type', 'application/json' );
+		$req->set_query_params( array( 'confirm_type_change' => '1' ) );
+		$req->set_body( (string) wp_json_encode( $moved ) );
+		$res = $server->dispatch( $req );
+		$this->assertSame( 200, $res->get_status() );
+		$after = \NF\Plugin::fields()->byKey( $price['key'] );
+		$this->assertSame( \NF\Storage\DataTable::Str, $after->table );
+		$this->assertSame( $def->id, $after->id, 'The field keeps its id.' );
+		$this->assertSame( 0, (int) nf_db()->select( 'SELECT COUNT(*) AS n FROM ' . nf_db()->table( 'nf_dec' ) . ' WHERE field_id = ?', array( $def->id ) )[0]['n'] );
+
+		// No values: changes straight away.
+		$moved['fields'][0]['type'] = 'number';
+		$this->assertSame( 200, $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $moved )->get_status() );
+		$this->assertSame( \NF\Storage\DataTable::Dec, \NF\Plugin::fields()->byKey( $price['key'] )->table );
 	}
 
 	/**

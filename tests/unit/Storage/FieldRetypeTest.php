@@ -1,0 +1,139 @@
+<?php
+/**
+ * Field type changes (WP 4.2f6).
+ *
+ * @package NF
+ */
+
+use NF\Acf\FieldRegistrar;
+use NF\Plugin;
+use NF\Storage\DataTable;
+use NF\Storage\FieldRetype;
+use NF\Storage\ObjectType;
+
+/**
+ * A field moved to other storage loses what it held in the old one: values, Series rows, sub-field values,
+ * dictionary and slots; the field keeps its id.
+ */
+class FieldRetypeTest extends WP_UnitTestCase {
+
+	/**
+	 * Tables.
+	 */
+	public function set_up() {
+		parent::set_up();
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		NF\Install\Schema::install();
+		$this->clear();
+	}
+
+	/**
+	 * Clean up.
+	 */
+	public function tear_down() {
+		$this->clear();
+		parent::tear_down();
+	}
+
+	/**
+	 * Delete this test's fields and values behind the field map's back.
+	 *
+	 * @return void
+	 */
+	private function clear(): void {
+		$db  = nf_db();
+		$ids = array_map( 'intval', array_column( $db->select( 'SELECT field_id FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t42f6%' ) ), 'field_id' ) );
+		if ( array() !== $ids ) {
+			( new FieldRetype( $db, Plugin::fields() ) )->purgeChunk( $ids );
+			$in = implode( ',', $ids );
+			$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_slots' ) . ' WHERE field_id IN (' . $in . ')' );
+			$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_id IN (' . $in . ')' );
+		}
+		Plugin::fields()->flush();
+	}
+
+	/**
+	 * Count rows of a table for field ids.
+	 *
+	 * @param string $table Logical table.
+	 * @param int[]  $ids   Field ids.
+	 * @return int
+	 */
+	private function rowsOf( string $table, array $ids ): int {
+		$db = nf_db();
+		return (int) $db->select( 'SELECT COUNT(*) AS n FROM ' . $db->table( $table ) . ' WHERE field_id IN (' . implode( ',', $ids ) . ')' )[0]['n'];
+	}
+
+	/**
+	 * A Series that becomes a text field: its rows and sub-field values go, the field keeps its id.
+	 */
+	public function test_series_to_text_clears_rows_and_sub_values(): void {
+		$series    = array(
+			'key'        => 'field_t42f6_sessions',
+			'name'       => 't42f6_sessions',
+			'type'       => 'repeater',
+			'sub_fields' => array(
+				array(
+					'key'  => 'field_t42f6_title',
+					'name' => 'title',
+					'type' => 'text',
+				),
+			),
+		);
+		$registrar = new FieldRegistrar( Plugin::fields() );
+		$def       = $registrar->ensure( $series );
+		$post      = self::factory()->post->create();
+		Plugin::store()->setRows( ObjectType::Post, $post, $series['key'], array( array( 'title' => 'A' ), array( 'title' => 'B' ) ) );
+		$retype = Plugin::retype();
+		$family = $retype->family( $def );
+		$this->assertCount( 2, $family );
+		$this->assertSame( 2, $retype->valueCount( $def ) );
+		$this->assertSame( 2, $this->rowsOf( 'nf_rows', array( $def->id ) ) );
+
+		$after = $registrar->ensure(
+			array(
+				'key'  => $series['key'],
+				'name' => $series['name'],
+				'type' => 'text',
+			)
+		);
+		$this->assertSame( $def->id, $after->id );
+		$this->assertSame( DataTable::Str, $after->table );
+		$this->assertSame( 0, $this->rowsOf( 'nf_rows', array( $def->id ) ) );
+		$this->assertSame( 0, $this->rowsOf( 'nf_str', $family ) );
+		$this->assertSame( 0, $retype->valueCount( $after ) );
+
+		Plugin::store()->set( ObjectType::Post, $post, $series['key'], 'now text' );
+		Plugin::store()->refresh( ObjectType::Post, $post );
+		$this->assertSame( 'now text', Plugin::store()->get( ObjectType::Post, $post, $series['key'] ) );
+	}
+
+	/**
+	 * A field in a query slot leaves it when its storage changes (the slot letter fits one table only).
+	 */
+	public function test_slot_is_released(): void {
+		$def   = Plugin::fields()->register( 'field_t42f6_price', 't42f6_price', DataTable::Int );
+		$pivot = new NF\Pivot\Pivot( nf_db(), Plugin::fields(), Plugin::store() );
+		$pid   = $pivot->setId( ObjectType::Post, 'post' );
+		$taken = array_column( nf_db()->select( 'SELECT slot FROM ' . nf_db()->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $pid ) ), 'slot' );
+		$slot  = current( array_diff( array( 'i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8' ), $taken ) );
+		$pivot->assignSlot( $pid, $def->key, $slot );
+		$this->assertSame( 1, $this->rowsOf( 'nf_pivot_slots', array( $def->id ) ) );
+
+		Plugin::retype()->retype( $def, DataTable::Str, false );
+		$this->assertSame( 0, $this->rowsOf( 'nf_pivot_slots', array( $def->id ) ) );
+		$this->assertSame( DataTable::Str, Plugin::fields()->byKey( $def->key )->table );
+	}
+
+	/**
+	 * The same storage changes nothing.
+	 */
+	public function test_same_storage_is_a_no_op(): void {
+		$def  = Plugin::fields()->register( 'field_t42f6_same', 't42f6_same', DataTable::Str );
+		$post = self::factory()->post->create();
+		Plugin::store()->set( ObjectType::Post, $post, $def->key, 'kept' );
+		Plugin::retype()->retype( $def, DataTable::Str, false );
+		$this->assertSame( 1, $this->rowsOf( 'nf_str', array( $def->id ) ) );
+	}
+}

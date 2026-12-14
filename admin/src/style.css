@@ -560,6 +560,16 @@
 	font-size: 13px;
 }
 
+.nf-confirm__list {
+	margin: 0 0 20px;
+	padding-left: 20px;
+	list-style: disc;
+}
+
+.nf-confirm__list li {
+	margin-bottom: 6px;
+}
+
 .nf-builder__footer {
 	display: flex;
 	flex-wrap: wrap;

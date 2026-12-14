@@ -113,7 +113,7 @@ final class LocalSync {
 				try {
 					$registrar->ensure( $field );
 				} catch ( \InvalidArgumentException $e ) {
-					// A type change that moves the field's storage needs a migration; skip it rather than stop every request.
+					// Type changes are applied by the registrar; anything it still cannot register is skipped, not fatal.
 					$conflicts[ (string) $field['key'] ] = (string) ( $field['name'] ?? '' );
 				}
 			}

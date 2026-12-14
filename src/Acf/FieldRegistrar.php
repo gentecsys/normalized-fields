@@ -12,6 +12,7 @@ namespace NF\Acf;
 use NF\Storage\DataTable;
 use NF\Storage\FieldDef;
 use NF\Storage\FieldMap;
+use NF\Storage\FieldRetype;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -26,7 +27,32 @@ final class FieldRegistrar {
 	 *
 	 * @param FieldMap $fields Field map.
 	 */
-	public function __construct( private FieldMap $fields ) {}
+	/**
+	 * Constructor.
+	 *
+	 * @param FieldMap         $fields Field map.
+	 * @param FieldRetype|null $retype Type changes (null: the plugin's).
+	 */
+	public function __construct( private FieldMap $fields, private ?FieldRetype $retype = null ) {}
+
+	/**
+	 * Register a field; when it is registered with other storage (its type changed), move it first.
+	 *
+	 * @param string    $key      Field key.
+	 * @param string    $name     Field name.
+	 * @param DataTable $table    Data table.
+	 * @param bool      $multi    Multi-valued.
+	 * @param int       $parentId Parent field_id.
+	 * @return FieldDef
+	 */
+	private function put( string $key, string $name, DataTable $table, bool $multi, int $parentId = 0 ): FieldDef {
+		$existing = $this->fields->byKey( $key );
+		if ( null !== $existing && ( $existing->table !== $table || $existing->multi !== $multi ) ) {
+			$this->retype ??= \NF\Plugin::retype();
+			$this->retype->retype( $existing, $table, $multi );
+		}
+		return $this->fields->register( $key, $name, $table, $multi, $parentId );
+	}
 
 	/**
 	 * Register a field (and a Series' sub-fields) in the field map.
@@ -36,7 +62,7 @@ final class FieldRegistrar {
 	 */
 	public function ensure( array $field ): FieldDef {
 		[ $table, $multi ] = TypeMap::storage( $field );
-		$def               = $this->fields->register( (string) $field['key'], (string) ( $field['name'] ?? '' ), $table, $multi );
+		$def               = $this->put( (string) $field['key'], (string) ( $field['name'] ?? '' ), $table, $multi );
 		if ( DataTable::Rows === $table ) {
 			foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
 				if ( ! is_array( $sub ) || empty( $sub['key'] ) || 'repeater' === ( $sub['type'] ?? '' ) ) {
@@ -47,7 +73,7 @@ final class FieldRegistrar {
 					// Link, Google Map and Group inside a Series are kept as JSON until Series rows recurse into children.
 					$sub_table = DataTable::Json;
 				}
-				$this->fields->register( (string) $sub['key'], (string) ( $sub['name'] ?? '' ), $sub_table, $sub_multi, $def->id );
+				$this->put( (string) $sub['key'], (string) ( $sub['name'] ?? '' ), $sub_table, $sub_multi, $def->id );
 			}
 		}
 		$this->registerParts( $def, $field );
@@ -132,7 +158,7 @@ final class FieldRegistrar {
 			return;
 		}
 		foreach ( TypeMap::composite( $field ) ?? array() as $part ) {
-			$child = $this->fields->register( $part['key'], $part['name'], $part['table'], $part['multi'], $owner->id );
+			$child = $this->put( $part['key'], $part['name'], $part['table'], $part['multi'], $owner->id );
 			if ( is_array( $part['field'] ) ) {
 				$this->registerParts( $child, $part['field'] );
 			}
