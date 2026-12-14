@@ -1,0 +1,121 @@
+/**
+ * Pure helpers for a Series field's default sorting, stored as the field's `nf_sort` setting:
+ * `{ mode, by, order, compare, empty }` (see the server's RowSortRule).
+ */
+
+// Sub-field types sorted by their own value.
+export const TEXT_SORT_TYPES = [
+	'text',
+	'textarea',
+	'email',
+	'url',
+	'select',
+	'radio',
+	'button_group',
+];
+export const NUMBER_SORT_TYPES = [ 'number', 'range' ];
+export const DATE_SORT_TYPES = [ 'date_picker', 'date_time_picker' ];
+// Sub-field types sorted by the linked post's publish date.
+export const POST_SORT_TYPES = [ 'post_object', 'relationship' ];
+
+export const MODES = [ 'manual', 'on_save', 'on_read' ];
+
+/**
+ * The sort keys a Series offers: its sub-fields that can be sorted, then registered sorters.
+ *
+ * @param {Array}  subFields Series sub-fields.
+ * @param {Object} sorters   Registered sorters, name => label.
+ * @return {Array<{value: string, kind: string, label: string}>} Keys; kind is text, number, date or custom.
+ */
+export function sortKeys( subFields = [], sorters = {} ) {
+	const out = [];
+	for ( const f of subFields ) {
+		if ( ! f?.name ) {
+			continue;
+		}
+		const label = f.label || f.name;
+		if ( TEXT_SORT_TYPES.includes( f.type ) ) {
+			out.push( { value: `sub_field:${ f.name }`, kind: 'text', label } );
+		} else if ( NUMBER_SORT_TYPES.includes( f.type ) ) {
+			out.push( {
+				value: `sub_field:${ f.name }`,
+				kind: 'number',
+				label,
+			} );
+		} else if ( DATE_SORT_TYPES.includes( f.type ) ) {
+			out.push( { value: `sub_field:${ f.name }`, kind: 'date', label } );
+		} else if ( POST_SORT_TYPES.includes( f.type ) ) {
+			out.push( {
+				value: `post_date:${ f.name }`,
+				kind: 'date',
+				label,
+				linked: true,
+			} );
+		}
+	}
+	for ( const [ name, label ] of Object.entries( sorters ?? {} ) ) {
+		out.push( { value: `callback:${ name }`, kind: 'custom', label } );
+	}
+	return out;
+}
+
+/**
+ * The field's sort setting with defaults filled in, or null when the Series keeps the editor's order.
+ *
+ * @param {Object} field Series field.
+ * @return {{mode: string, by: string, order: string, compare: string, empty: string}|null} Setting.
+ */
+export function sortSetting( field ) {
+	const s = field?.nf_sort;
+	if ( ! s || typeof s !== 'object' || ! s.by ) {
+		return null;
+	}
+	return {
+		mode: MODES.includes( s.mode ) ? s.mode : 'manual',
+		by: String( s.by ),
+		order: s.order === 'desc' ? 'desc' : 'asc',
+		compare: [ 'locale', 'natural', 'binary' ].includes( s.compare )
+			? s.compare
+			: 'locale',
+		empty: s.empty === 'first' ? 'first' : 'last',
+	};
+}
+
+/**
+ * The field change for a new sort setting: `{ nf_sort }`, or `{ nf_sort: undefined }` to keep the editor's order.
+ *
+ * @param {Object} field  Series field.
+ * @param {Object} change Keys to change; `by: ''` clears the setting.
+ * @return {Object} Partial field.
+ */
+export function applySort( field, change ) {
+	const current = sortSetting( field ) ?? {
+		mode: 'on_save',
+		by: '',
+		order: 'asc',
+		compare: 'locale',
+		empty: 'last',
+	};
+	const next = { ...current, ...change };
+	if ( ! next.by ) {
+		return { nf_sort: undefined };
+	}
+	return { nf_sort: next };
+}
+
+/**
+ * Sort settings that point at a sub-field the Series no longer has (renamed or removed).
+ *
+ * @param {Object} field   Series field.
+ * @param {Object} sorters Registered sorters, name => label.
+ * @return {boolean} True when the key is missing.
+ */
+export function sortKeyMissing( field, sorters = {} ) {
+	const s = sortSetting( field );
+	if ( ! s ) {
+		return false;
+	}
+	return ! sortKeys( field.sub_fields ?? [], sorters ).some(
+		( k ) => k.value === s.by
+	);
+}

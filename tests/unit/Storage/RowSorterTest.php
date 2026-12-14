@@ -52,6 +52,38 @@ class RowSorterTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * With no rule set in code, the rule comes from the field's definition, once per field; a code rule wins.
+	 */
+	public function test_rule_from_definition() {
+		$calls  = 0;
+		$sorter = new RowSorter(
+			null,
+			static function ( string $key ) use ( &$calls ): ?RowSortRule {
+				++$calls;
+				return 'field_sorted' === $key ? RowSortRule::fromArray(
+					array(
+						'mode'  => 'on_read',
+						'by'    => 'sub_field:title',
+						'order' => 'desc',
+					)
+				) : null;
+			}
+		);
+		$rule   = $sorter->rule( 'field_sorted' );
+		$this->assertNotNull( $rule );
+		$this->assertSame( 'on_read', $rule->mode );
+		$this->assertSame( 'desc', $rule->order );
+		$this->assertNull( $sorter->rule( 'field_plain' ) );
+		$sorter->rule( 'field_sorted' );
+		$sorter->rule( 'field_plain' );
+		$this->assertSame( 2, $calls );
+		$sorter->setRule( 'field_sorted', new RowSortRule( 'manual', 'sub_field:name' ) );
+		$this->assertSame( 'sub_field:name', $sorter->rule( 'field_sorted' )->by );
+		$sorter->setRule( 'field_sorted', null );
+		$this->assertSame( 'desc', $sorter->rule( 'field_sorted' )->order );
+	}
+
+	/**
 	 * Setting array is validated; no key means no rule.
 	 */
 	public function test_rule_from_array() {

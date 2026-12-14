@@ -9,6 +9,7 @@ import { __ } from '@wordpress/i18n';
 import ConditionalLogic from './ConditionalLogic';
 import OtherTypeSettings from './OtherTypeSettings';
 import RelationMediaSettings from './RelationMediaSettings';
+import SeriesSorting from './SeriesSorting';
 import {
 	BOOLEAN_TYPES,
 	MEDIA_TYPES,
@@ -383,6 +384,14 @@ export default function FieldSettings( { field, siblings, onChange } ) {
 					) }
 				</div>
 			</section>
+			{ field.type === 'repeater' && (
+				<section className="nf-settings__section">
+					<h4 className="nf-settings__title">
+						{ __( 'Default sorting', 'normalized-fields' ) }
+					</h4>
+					<SeriesSorting field={ field } onChange={ onChange } />
+				</section>
+			) }
 			<section className="nf-settings__section">
 				<h4 className="nf-settings__title">
 					{ __( 'Conditional logic', 'normalized-fields' ) }

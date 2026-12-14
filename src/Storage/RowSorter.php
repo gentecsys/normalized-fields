@@ -41,12 +41,28 @@ final class RowSorter {
 	private $dates;
 
 	/**
+	 * Rule lookup from a Series' definition (its `nf_sort` setting), for fields with no rule set in code.
+	 *
+	 * @var (\Closure(string):(RowSortRule|null))|null
+	 */
+	private ?\Closure $definition;
+
+	/**
+	 * Rules read from definitions, by field key (false: the field has none).
+	 *
+	 * @var array<string,RowSortRule|false>
+	 */
+	private array $fromDefinition = array();
+
+	/**
 	 * Constructor.
 	 *
-	 * @param (callable(int[]):array<int,string>)|null $dates Post date lookup.
+	 * @param (callable(int[]):array<int,string>)|null   $dates      Post date lookup.
+	 * @param (\Closure(string):(RowSortRule|null))|null $definition Rule of a field key from its definition.
 	 */
-	public function __construct( ?callable $dates = null ) {
-		$this->dates = $dates;
+	public function __construct( ?callable $dates = null, ?\Closure $definition = null ) {
+		$this->dates      = $dates;
+		$this->definition = $definition;
 	}
 
 	/**
@@ -57,6 +73,7 @@ final class RowSorter {
 	 * @return void
 	 */
 	public function setRule( string $fieldKey, ?RowSortRule $rule ): void {
+		unset( $this->fromDefinition[ $fieldKey ] );
 		if ( null === $rule ) {
 			unset( $this->rules[ $fieldKey ] );
 			return;
@@ -71,7 +88,17 @@ final class RowSorter {
 	 * @return RowSortRule|null
 	 */
 	public function rule( string $fieldKey ): ?RowSortRule {
-		return $this->rules[ $fieldKey ] ?? null;
+		if ( isset( $this->rules[ $fieldKey ] ) ) {
+			return $this->rules[ $fieldKey ];
+		}
+		if ( null === $this->definition ) {
+			return null;
+		}
+		if ( ! isset( $this->fromDefinition[ $fieldKey ] ) ) {
+			$this->fromDefinition[ $fieldKey ] = ( $this->definition )( $fieldKey ) ?? false;
+		}
+		$rule = $this->fromDefinition[ $fieldKey ];
+		return false === $rule ? null : $rule;
 	}
 
 	/**
