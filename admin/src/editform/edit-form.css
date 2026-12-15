@@ -1,0 +1,34 @@
+.nf-edit-form .nf-edit-collection {
+	border: 0;
+	margin: 0 0 16px;
+	padding: 0;
+}
+
+.nf-edit-form .nf-edit-collection > legend {
+	font-size: 14px;
+	font-weight: 600;
+	margin-bottom: 8px;
+	padding: 0;
+}
+
+.nf-edit-field {
+	margin-bottom: 16px;
+}
+
+.nf-edit-field__label {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 4px;
+}
+
+.nf-edit-field__set {
+	border: 0;
+	margin: 0;
+	padding: 0;
+}
+
+.nf-edit-field__error {
+	color: #b42318;
+	font-weight: 600;
+	margin: 4px 0 0;
+}

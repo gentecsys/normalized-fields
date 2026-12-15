@@ -7,8 +7,17 @@ const defaultConfig = require( '@wordpress/scripts/config/webpack.config' );
 
 const MIB = 1024 * 1024;
 
+/*
+ * Two entries: the admin page app (index) and the edit form mounted on the post edit screen (edit-form).
+ */
+const path = require( 'path' );
+
 module.exports = {
 	...defaultConfig,
+	entry: {
+		index: path.resolve( __dirname, 'admin/src/index.js' ),
+		'edit-form': path.resolve( __dirname, 'admin/src/edit-form.js' ),
+	},
 	performance: {
 		...defaultConfig.performance,
 		hints: 'warning',

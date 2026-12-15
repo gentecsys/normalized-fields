@@ -476,6 +476,7 @@ final class Plugin {
 		}
 		if ( self::standalone() ) {
 			$services[] = new Rest\AdminObjectFormController( self::localRegistry(), new Rest\Headers() );
+			$services[] = new Admin\EditFormBox( self::localRegistry() );
 		}
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),
