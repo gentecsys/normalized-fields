@@ -88,9 +88,11 @@ final class EditFormBox {
 				)
 			);
 			if ( 'seamless' === $look['style'] ) {
+				// In the sidebar a seamless box keeps its inner spacing, so fields do not touch the edges.
+				$extra = 'side' === $context ? array( 'nf-seamless', 'nf-seamless--side' ) : array( 'nf-seamless' );
 				add_filter(
 					'postbox_classes_' . $post_type . '_' . $id,
-					static fn( array $classes ): array => array_merge( $classes, array( 'nf-seamless' ) )
+					static fn( array $classes ): array => array_merge( $classes, $extra )
 				);
 			}
 			$this->hide = array_values( array_unique( array_merge( $this->hide, $look['hide_on_screen'] ) ) );

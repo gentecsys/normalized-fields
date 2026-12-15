@@ -251,6 +251,10 @@
 	padding: 0;
 }
 
+.postbox.nf-seamless.nf-seamless--side > .inside {
+	padding: 12px 16px 16px;
+}
+
 .nf-after-title {
 	margin-top: 20px;
 }
