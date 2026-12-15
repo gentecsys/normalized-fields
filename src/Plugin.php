@@ -478,6 +478,7 @@ final class Plugin {
 			$services[] = new Rest\AdminObjectFormController( self::localRegistry(), new Rest\Headers() );
 			$services[] = new Admin\EditFormBox( self::localRegistry() );
 		}
+		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),
 			self::standalone() ? null : static fn(): array => self::acfFieldGroups(),

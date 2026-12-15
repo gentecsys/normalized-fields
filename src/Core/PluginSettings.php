@@ -1,0 +1,112 @@
+<?php
+/**
+ * NF's own plugin settings, kept in the `nf_settings` option.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Core;
+
+/**
+ * Global date and time formats. A field's own format wins, then the global one, then the ACF default.
+ */
+final class PluginSettings {
+
+	/**
+	 * Option key.
+	 */
+	public const OPTION = 'nf_settings';
+
+	/**
+	 * Format settings by kind and use. An empty global value means "ACF default".
+	 */
+	public const FORMAT_KEYS = array(
+		'date'      => array( 'date_display_format', 'date_return_format' ),
+		'date_time' => array( 'date_time_display_format', 'date_time_return_format' ),
+		'time'      => array( 'time_display_format', 'time_return_format' ),
+	);
+
+	/**
+	 * ACF's defaults, used when neither the field nor the global setting has a format.
+	 */
+	public const DEFAULTS = array(
+		'date'      => 'd/m/Y',
+		'date_time' => 'd/m/Y g:i a',
+		'time'      => 'g:i a',
+	);
+
+	/**
+	 * Longest accepted format string.
+	 */
+	private const MAX_LENGTH = 40;
+
+	/**
+	 * Field type to format kind.
+	 */
+	private const KIND = array(
+		'date_picker'      => 'date',
+		'date_time_picker' => 'date_time',
+		'time_picker'      => 'time',
+	);
+
+	/**
+	 * Stored settings, every key present.
+	 *
+	 * @return array<string,string>
+	 */
+	public function all(): array {
+		$stored = get_option( self::OPTION, array() );
+		return $this->sanitize( is_array( $stored ) ? $stored : array() );
+	}
+
+	/**
+	 * Merge and store settings; unknown keys are dropped.
+	 *
+	 * @param array<string,mixed> $changes Changes by key.
+	 * @return array<string,string> The stored settings.
+	 */
+	public function update( array $changes ): array {
+		$merged = $this->sanitize( array_merge( $this->all(), $changes ) );
+		update_option( self::OPTION, $merged, false );
+		return $merged;
+	}
+
+	/**
+	 * Keep only the known keys as short single-line strings. PHP date format characters only need escaping on output.
+	 *
+	 * @param array<string,mixed> $input Raw settings.
+	 * @return array<string,string>
+	 */
+	public function sanitize( array $input ): array {
+		$clean = array();
+		foreach ( self::FORMAT_KEYS as $keys ) {
+			foreach ( $keys as $key ) {
+				$value         = isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ? sanitize_text_field( (string) $input[ $key ] ) : '';
+				$clean[ $key ] = substr( $value, 0, self::MAX_LENGTH );
+			}
+		}
+		return $clean;
+	}
+
+	/**
+	 * Effective format for a date, date-time or time picker field: field override, then global, then ACF default.
+	 *
+	 * @param array<string,mixed> $field Field settings.
+	 * @param string              $use   `return` or `display`.
+	 * @return string Empty for a type that is not a date type.
+	 */
+	public function format( array $field, string $use = 'return' ): string {
+		$kind = self::KIND[ (string) ( $field['type'] ?? '' ) ] ?? '';
+		if ( '' === $kind ) {
+			return '';
+		}
+		$own = $field[ $use . '_format' ] ?? '';
+		if ( is_string( $own ) && '' !== $own ) {
+			return $own;
+		}
+		$global = $this->all()[ $kind . '_' . $use . '_format' ];
+		return '' !== $global ? $global : self::DEFAULTS[ $kind ];
+	}
+}

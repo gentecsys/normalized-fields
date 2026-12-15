@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace NF\Acf;
 
+use NF\Core\PluginSettings;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -262,7 +264,7 @@ final class Formatters {
 		if ( ! empty( $field['save_format'] ) ) {
 			return $value;
 		}
-		return self::formatDate( $value, (string) ( $field['return_format'] ?? 'd/m/Y' ) );
+		return self::formatDate( $value, ( new PluginSettings() )->format( $field + array( 'type' => 'date_picker' ) ) );
 	}
 
 	/**
@@ -274,8 +276,8 @@ final class Formatters {
 	 * @return mixed
 	 */
 	public function date( mixed $value, mixed $post_id, array $field ): mixed {
-		$default = 'time_picker' === ( $field['type'] ?? '' ) ? 'g:i a' : 'd/m/Y g:i a';
-		return self::formatDate( $value, (string) ( $field['return_format'] ?? $default ) );
+		$field['type'] = 'time_picker' === ( $field['type'] ?? '' ) ? 'time_picker' : 'date_time_picker';
+		return self::formatDate( $value, ( new PluginSettings() )->format( $field ) );
 	}
 
 	/**
