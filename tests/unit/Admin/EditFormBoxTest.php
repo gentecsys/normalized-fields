@@ -28,7 +28,15 @@ class EditFormBoxTest extends WP_UnitTestCase {
 				'key'      => 'group_page',
 				'title'    => 'Page',
 				'active'   => $active,
-				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'page' ) ) ),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'post_type',
+							'operator' => '==',
+							'value'    => 'page',
+						),
+					),
+				),
 			)
 		);
 		return $r;
