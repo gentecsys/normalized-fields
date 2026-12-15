@@ -1,0 +1,223 @@
+/**
+ * Pure helpers for the edit form renderer (no React), so they can be tested with node:test.
+ *
+ * Values are the raw values the form route returns by field key: text as strings, a multi-select or checkbox as
+ * an array of choice values, a true/false as 0 or 1, dates in ACF's storage formats.
+ */
+
+/** Field types this renderer draws; other types are shown read-only and never sent back. */
+export const SUPPORTED_TYPES = [
+	'text',
+	'textarea',
+	'email',
+	'url',
+	'password',
+	'number',
+	'range',
+	'select',
+	'checkbox',
+	'radio',
+	'button_group',
+	'true_false',
+	'date_picker',
+	'date_time_picker',
+	'time_picker',
+];
+
+/**
+ * Whether the renderer can edit a field type.
+ *
+ * @param {string} type Field type.
+ * @return {boolean} True when drawn as a control.
+ */
+export function isSupported( type ) {
+	return SUPPORTED_TYPES.includes( type );
+}
+
+/**
+ * Whether a field holds several values (array).
+ *
+ * @param {Object} field Field definition.
+ * @return {boolean} True for a checkbox or a multiple select.
+ */
+export function isMultiple( field ) {
+	return (
+		field.type === 'checkbox' ||
+		( field.type === 'select' && Number( field.multiple ) === 1 )
+	);
+}
+
+/**
+ * Choices as `{ value, label }` options. ACF stores them as an object, value => label.
+ *
+ * @param {Object} field Field definition.
+ * @return {{value: string, label: string}[]} Options in stored order.
+ */
+export function choiceOptions( field ) {
+	const choices = field.choices;
+	if ( ! choices || typeof choices !== 'object' ) {
+		return [];
+	}
+	return Object.entries( choices ).map( ( [ value, label ] ) => ( {
+		value: String( value ),
+		label: String( label ),
+	} ) );
+}
+
+/**
+ * Value a control starts with: the stored value, or an empty value of the right shape.
+ *
+ * @param {Object}  field Field definition.
+ * @param {unknown} value Raw stored value (may be undefined, null or '').
+ * @return {unknown} Value for the control.
+ */
+export function initialValue( field, value ) {
+	if ( isMultiple( field ) ) {
+		if ( Array.isArray( value ) ) {
+			return value.map( String );
+		}
+		return value === null || value === undefined || value === ''
+			? []
+			: [ String( value ) ];
+	}
+	if ( field.type === 'true_false' ) {
+		return Number( value ) === 1 || value === true ? 1 : 0;
+	}
+	if ( value === null || value === undefined || Array.isArray( value ) ) {
+		return '';
+	}
+	return typeof value === 'object' ? '' : value;
+}
+
+/**
+ * ACF stores a date as `Ymd`; the date input wants `Y-m-d`.
+ *
+ * @param {string} stored Stored date (`20261215`) or ''.
+ * @return {string} Input value (`2026-12-15`) or ''.
+ */
+export function dateToInput( stored ) {
+	const s = String( stored ?? '' );
+	return /^\d{8}$/.test( s )
+		? `${ s.slice( 0, 4 ) }-${ s.slice( 4, 6 ) }-${ s.slice( 6, 8 ) }`
+		: '';
+}
+
+/**
+ * Inverse of {@link dateToInput}.
+ *
+ * @param {string} input Input value (`2026-12-15`) or ''.
+ * @return {string} Stored date (`20261215`) or ''.
+ */
+export function inputToDate( input ) {
+	return /^\d{4}-\d{2}-\d{2}$/.test( String( input ) )
+		? String( input ).replace( /-/g, '' )
+		: '';
+}
+
+/**
+ * A stored date-time (`Y-m-d H:i:s`) as a `datetime-local` input value.
+ *
+ * @param {string} stored Stored value or ''.
+ * @return {string} `Y-m-dTH:i` or ''.
+ */
+export function dateTimeToInput( stored ) {
+	const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/.exec(
+		String( stored ?? '' )
+	);
+	return m ? `${ m[ 1 ] }T${ m[ 2 ] }` : '';
+}
+
+/**
+ * Inverse of {@link dateTimeToInput}.
+ *
+ * @param {string} input `datetime-local` value or ''.
+ * @return {string} Stored value `Y-m-d H:i:s` or ''.
+ */
+export function inputToDateTime( input ) {
+	const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec( String( input ) );
+	return m ? `${ m[ 1 ] } ${ m[ 2 ] }:00` : '';
+}
+
+/**
+ * A stored time (`H:i:s`) as a `time` input value.
+ *
+ * @param {string} stored Stored value or ''.
+ * @return {string} `H:i` or ''.
+ */
+export function timeToInput( stored ) {
+	const m = /^(\d{2}:\d{2})/.exec( String( stored ?? '' ) );
+	return m ? m[ 1 ] : '';
+}
+
+/**
+ * Inverse of {@link timeToInput}.
+ *
+ * @param {string} input `H:i` or ''.
+ * @return {string} `H:i:s` or ''.
+ */
+export function inputToTime( input ) {
+	return /^\d{2}:\d{2}$/.test( String( input ) ) ? `${ input }:00` : '';
+}
+
+/**
+ * Whether two values are the same for dirty tracking (arrays compared in order).
+ *
+ * @param {unknown} a Value.
+ * @param {unknown} b Value.
+ * @return {boolean} True when equal.
+ */
+export function sameValue( a, b ) {
+	if ( Array.isArray( a ) || Array.isArray( b ) ) {
+		return (
+			Array.isArray( a ) &&
+			Array.isArray( b ) &&
+			a.length === b.length &&
+			a.every( ( v, i ) => String( v ) === String( b[ i ] ) )
+		);
+	}
+	return String( a ?? '' ) === String( b ?? '' );
+}
+
+/**
+ * Values to send: supported fields whose value differs from the loaded one. Unsupported types are never sent, so
+ * saving cannot overwrite what this renderer cannot show.
+ *
+ * @param {Object[]} fields  Field definitions of every collection.
+ * @param {Object}   initial Values as loaded, by field key.
+ * @param {Object}   current Values as edited, by field key.
+ * @return {Object} Changed values by field key.
+ */
+export function dirtyValues( fields, initial, current ) {
+	const out = {};
+	for ( const field of fields ) {
+		if ( ! isSupported( field.type ) || ! ( field.key in current ) ) {
+			continue;
+		}
+		if ( ! sameValue( initial[ field.key ], current[ field.key ] ) ) {
+			out[ field.key ] = current[ field.key ];
+		}
+	}
+	return out;
+}
+
+/**
+ * Turn a 422 response's `errors` (key => message) into a lookup for one field.
+ *
+ * @param {Object} errors Error messages by field key or dotted path.
+ * @param {string} key    Field key.
+ * @return {string} Message for the field, or ''.
+ */
+export function errorFor( errors, key ) {
+	return errors && typeof errors[ key ] === 'string' ? errors[ key ] : '';
+}
+
+/**
+ * Whether the block editor has just finished saving the post: it was saving and now is not, without an error.
+ *
+ * @param {{saving: boolean}}                     prev State before.
+ * @param {{saving: boolean, succeeded: boolean}} curr State now.
+ * @return {boolean} True once, when a save completes.
+ */
+export function saveJustFinished( prev, curr ) {
+	return Boolean( prev.saving ) && ! curr.saving && Boolean( curr.succeeded );
+}

@@ -1,0 +1,273 @@
+import { __ } from '@wordpress/i18n';
+import {
+	CheckboxControl,
+	RadioControl,
+	RangeControl,
+	SelectControl,
+	TextControl,
+	TextareaControl,
+	ToggleControl,
+} from '@wordpress/components';
+import {
+	choiceOptions,
+	dateTimeToInput,
+	dateToInput,
+	initialValue,
+	inputToDate,
+	inputToDateTime,
+	inputToTime,
+	isMultiple,
+	isSupported,
+	timeToInput,
+} from './formHelpers';
+
+const INPUT_TYPES = {
+	text: 'text',
+	email: 'email',
+	url: 'url',
+	password: 'password',
+	number: 'number',
+};
+
+/**
+ * One field control. Unsupported types render a read-only note and are never sent back on save.
+ *
+ * @param {Object}                   props          Props.
+ * @param {Object}                   props.field    ACF-format field definition.
+ * @param {unknown}                  props.value    Current raw value.
+ * @param {(value: unknown) => void} props.onChange Called with the new raw value.
+ * @param {string}                   props.error    Validation message for this field, or ''.
+ * @param {string}                   props.idBase   Prefix that makes element ids unique on the page.
+ * @return {Element} The control.
+ */
+export default function FieldControl( {
+	field,
+	value,
+	onChange,
+	error,
+	idBase,
+} ) {
+	const label = field.required
+		? `${ field.label } ${ __( '(required)', 'normalized-fields' ) }`
+		: field.label;
+	const help = [ field.instructions ].filter( Boolean ).join( ' ' );
+	const current = initialValue( field, value );
+	const id = `${ idBase }-${ field.key }`;
+	const errorId = `${ id }-error`;
+	const describedBy = error ? errorId : undefined;
+	let control;
+
+	if ( ! isSupported( field.type ) ) {
+		return (
+			<div className="nf-edit-field nf-edit-field--readonly">
+				<span className="nf-edit-field__label">{ field.label }</span>
+				<p className="description">
+					{ __(
+						'This field type cannot be edited here yet; its value is kept as it is.',
+						'normalized-fields'
+					) }
+				</p>
+			</div>
+		);
+	}
+
+	const common = {
+		__nextHasNoMarginBottom: true,
+		label,
+		help,
+	};
+
+	switch ( field.type ) {
+		case 'textarea':
+			control = (
+				<TextareaControl
+					{ ...common }
+					id={ id }
+					value={ String( current ) }
+					rows={ Number( field.rows ) || 4 }
+					onChange={ onChange }
+					aria-describedby={ describedBy }
+				/>
+			);
+			break;
+		case 'select': {
+			const options = choiceOptions( field );
+			control = isMultiple( field ) ? (
+				<SelectControl
+					{ ...common }
+					id={ id }
+					multiple
+					value={ current }
+					options={ options }
+					onChange={ onChange }
+					aria-describedby={ describedBy }
+				/>
+			) : (
+				<SelectControl
+					{ ...common }
+					id={ id }
+					value={ String( current ) }
+					options={
+						Number( field.allow_null ) === 1 ||
+						! options.some( ( o ) => o.value === String( current ) )
+							? [
+									{
+										value: '',
+										label: __(
+											'- Select -',
+											'normalized-fields'
+										),
+									},
+									...options,
+								]
+							: options
+					}
+					onChange={ onChange }
+					aria-describedby={ describedBy }
+				/>
+			);
+			break;
+		}
+		case 'checkbox':
+			control = (
+				<fieldset className="nf-edit-field__set">
+					<legend className="nf-edit-field__label">{ label }</legend>
+					{ choiceOptions( field ).map( ( option ) => (
+						<CheckboxControl
+							key={ option.value }
+							__nextHasNoMarginBottom
+							label={ option.label }
+							checked={ current.includes( option.value ) }
+							onChange={ ( on ) =>
+								onChange(
+									on
+										? [ ...current, option.value ]
+										: current.filter(
+												( v ) => v !== option.value
+											)
+								)
+							}
+						/>
+					) ) }
+					{ help && <p className="description">{ help }</p> }
+				</fieldset>
+			);
+			break;
+		case 'radio':
+		case 'button_group':
+			control = (
+				<RadioControl
+					label={ label }
+					help={ help }
+					selected={ String( current ) }
+					options={ choiceOptions( field ) }
+					onChange={ onChange }
+				/>
+			);
+			break;
+		case 'true_false':
+			control = (
+				<ToggleControl
+					__nextHasNoMarginBottom
+					label={ field.message ? field.message : label }
+					help={ help }
+					checked={ current === 1 }
+					onChange={ ( on ) => onChange( on ? 1 : 0 ) }
+				/>
+			);
+			break;
+		case 'range':
+			control = (
+				<RangeControl
+					__nextHasNoMarginBottom
+					__next40pxDefaultSize
+					label={ label }
+					help={ help }
+					value={ current === '' ? undefined : Number( current ) }
+					min={ field.min === '' ? 0 : Number( field.min ?? 0 ) }
+					max={ field.max === '' ? 100 : Number( field.max ?? 100 ) }
+					step={ Number( field.step ) || 1 }
+					allowReset
+					onChange={ ( n ) => onChange( n === undefined ? '' : n ) }
+				/>
+			);
+			break;
+		case 'date_picker':
+			control = (
+				<TextControl
+					{ ...common }
+					id={ id }
+					type="date"
+					value={ dateToInput( current ) }
+					onChange={ ( v ) => onChange( inputToDate( v ) ) }
+					aria-describedby={ describedBy }
+				/>
+			);
+			break;
+		case 'date_time_picker':
+			control = (
+				<TextControl
+					{ ...common }
+					id={ id }
+					type="datetime-local"
+					value={ dateTimeToInput( current ) }
+					onChange={ ( v ) => onChange( inputToDateTime( v ) ) }
+					aria-describedby={ describedBy }
+				/>
+			);
+			break;
+		case 'time_picker':
+			control = (
+				<TextControl
+					{ ...common }
+					id={ id }
+					type="time"
+					value={ timeToInput( current ) }
+					onChange={ ( v ) => onChange( inputToTime( v ) ) }
+					aria-describedby={ describedBy }
+				/>
+			);
+			break;
+		default:
+			control = (
+				<TextControl
+					{ ...common }
+					id={ id }
+					type={ INPUT_TYPES[ field.type ] ?? 'text' }
+					value={ String( current ) }
+					placeholder={ field.placeholder || undefined }
+					min={
+						field.type === 'number'
+							? field.min || undefined
+							: undefined
+					}
+					max={
+						field.type === 'number'
+							? field.max || undefined
+							: undefined
+					}
+					step={
+						field.type === 'number'
+							? field.step || undefined
+							: undefined
+					}
+					maxLength={ Number( field.maxlength ) || undefined }
+					prefix={ field.prepend || undefined }
+					suffix={ field.append || undefined }
+					onChange={ onChange }
+					aria-describedby={ describedBy }
+				/>
+			);
+	}
+
+	return (
+		<div className="nf-edit-field">
+			{ control }
+			{ error && (
+				<p id={ errorId } className="nf-edit-field__error" role="alert">
+					{ error }
+				</p>
+			) }
+		</div>
+	);
+}

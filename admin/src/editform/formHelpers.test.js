@@ -1,0 +1,141 @@
+/* eslint-disable vitest/no-import-node-test -- plain node:test, no extra dev dependency. */
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+	choiceOptions,
+	dateTimeToInput,
+	dateToInput,
+	dirtyValues,
+	errorFor,
+	initialValue,
+	inputToDate,
+	inputToDateTime,
+	inputToTime,
+	isMultiple,
+	isSupported,
+	sameValue,
+	saveJustFinished,
+	timeToInput,
+} from './formHelpers.js';
+
+describe( 'field kinds', () => {
+	it( 'knows the supported types', () => {
+		assert.equal( isSupported( 'text' ), true );
+		assert.equal( isSupported( 'repeater' ), false );
+		assert.equal( isSupported( 'image' ), false );
+	} );
+	it( 'detects multi-valued fields', () => {
+		assert.equal( isMultiple( { type: 'checkbox' } ), true );
+		assert.equal( isMultiple( { type: 'select', multiple: 1 } ), true );
+		assert.equal( isMultiple( { type: 'select', multiple: 0 } ), false );
+		assert.equal( isMultiple( { type: 'radio' } ), false );
+	} );
+	it( 'lists choices in order', () => {
+		assert.deepEqual(
+			choiceOptions( { choices: { a: 'Alpha', 2: 'Two' } } ),
+			[
+				{ value: '2', label: 'Two' },
+				{ value: 'a', label: 'Alpha' },
+			]
+		);
+		assert.deepEqual( choiceOptions( {} ), [] );
+	} );
+} );
+
+describe( 'initialValue', () => {
+	it( 'gives an empty value of the right shape', () => {
+		assert.deepEqual( initialValue( { type: 'checkbox' }, null ), [] );
+		assert.deepEqual( initialValue( { type: 'checkbox' }, [ 1, 'b' ] ), [
+			'1',
+			'b',
+		] );
+		assert.equal( initialValue( { type: 'text' }, null ), '' );
+		assert.equal( initialValue( { type: 'text' }, 'hi' ), 'hi' );
+	} );
+	it( 'normalises true/false to 0 or 1', () => {
+		assert.equal( initialValue( { type: 'true_false' }, '1' ), 1 );
+		assert.equal( initialValue( { type: 'true_false' }, 1 ), 1 );
+		assert.equal( initialValue( { type: 'true_false' }, '' ), 0 );
+	} );
+} );
+
+describe( 'date conversions', () => {
+	it( 'round-trips a date', () => {
+		assert.equal( dateToInput( '20261215' ), '2026-12-15' );
+		assert.equal( inputToDate( '2026-12-15' ), '20261215' );
+		assert.equal( dateToInput( '' ), '' );
+		assert.equal( inputToDate( '' ), '' );
+	} );
+	it( 'round-trips a date-time', () => {
+		assert.equal(
+			dateTimeToInput( '2026-12-15 08:30:00' ),
+			'2026-12-15T08:30'
+		);
+		assert.equal(
+			inputToDateTime( '2026-12-15T08:30' ),
+			'2026-12-15 08:30:00'
+		);
+		assert.equal( inputToDateTime( '' ), '' );
+	} );
+	it( 'round-trips a time', () => {
+		assert.equal( timeToInput( '08:30:00' ), '08:30' );
+		assert.equal( inputToTime( '08:30' ), '08:30:00' );
+		assert.equal( inputToTime( '' ), '' );
+	} );
+} );
+
+describe( 'dirty tracking', () => {
+	const fields = [
+		{ key: 'f_a', type: 'text' },
+		{ key: 'f_b', type: 'checkbox' },
+		{ key: 'f_c', type: 'repeater' },
+	];
+	it( 'compares arrays in order and scalars as strings', () => {
+		assert.equal( sameValue( [ '1', '2' ], [ 1, 2 ] ), true );
+		assert.equal( sameValue( [ '1', '2' ], [ '2', '1' ] ), false );
+		assert.equal( sameValue( 5, '5' ), true );
+		assert.equal( sameValue( null, '' ), true );
+	} );
+	it( 'sends only changed supported fields', () => {
+		const initial = { f_a: 'x', f_b: [ 'a' ], f_c: [ { s: 1 } ] };
+		const current = { f_a: 'y', f_b: [ 'a' ], f_c: [] };
+		assert.deepEqual( dirtyValues( fields, initial, current ), {
+			f_a: 'y',
+		} );
+	} );
+	it( 'sends nothing when nothing changed', () => {
+		const v = { f_a: 'x', f_b: [] };
+		assert.deepEqual( dirtyValues( fields, v, { ...v } ), {} );
+	} );
+} );
+
+describe( 'errors and save detection', () => {
+	it( 'reads a field message', () => {
+		assert.equal( errorFor( { f_a: 'Too short' }, 'f_a' ), 'Too short' );
+		assert.equal( errorFor( { f_a: 'Too short' }, 'f_b' ), '' );
+		assert.equal( errorFor( undefined, 'f_a' ), '' );
+	} );
+	it( 'fires once when a post save completes', () => {
+		assert.equal(
+			saveJustFinished(
+				{ saving: true },
+				{ saving: false, succeeded: true }
+			),
+			true
+		);
+		assert.equal(
+			saveJustFinished(
+				{ saving: true },
+				{ saving: false, succeeded: false }
+			),
+			false
+		);
+		assert.equal(
+			saveJustFinished(
+				{ saving: false },
+				{ saving: false, succeeded: true }
+			),
+			false
+		);
+	} );
+} );
