@@ -330,3 +330,71 @@
 		flex-direction: column;
 	}
 }
+
+/* Narrow boxes (the editor sidebar): measured on the form, not the viewport */
+.nf-edit-form {
+	container-type: inline-size;
+}
+
+.nf-series__row-menu .components-button {
+	width: 32px;
+	min-width: 32px;
+	height: 32px;
+	padding: 0;
+}
+
+.nf-series.is-compact .nf-series__bulk {
+	flex-basis: 100%;
+	margin-left: 0;
+	gap: 8px;
+}
+
+.nf-series.is-compact .nf-series__body {
+	padding: 8px;
+}
+
+.nf-series.is-compact .nf-series__foot > .components-button {
+	flex: 1 1 100%;
+	justify-content: center;
+}
+
+@container (max-width: 360px) {
+
+	.nf-subfields--table {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
+	}
+
+	.nf-subfields--row .components-base-control__field,
+	.nf-labels--left .nf-edit-field > .components-base-control {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.nf-labels--left .nf-edit-field > .components-base-control > .components-base-control__field > .components-base-control__label,
+	.nf-labels--left .nf-edit-field > .components-select-control > .components-base-control__field > * > :first-child {
+		margin: 0 0 4px;
+	}
+
+	.nf-group {
+		padding: 8px 8px 12px;
+		min-width: 0;
+	}
+
+	.nf-series__rows,
+	.nf-series__row,
+	.nf-series__body,
+	.nf-subfields,
+	.nf-edit-field {
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	.nf-edit-form .components-base-control,
+	.nf-edit-form input,
+	.nf-edit-form select,
+	.nf-edit-form textarea {
+		max-width: 100%;
+		box-sizing: border-box;
+	}
+}
