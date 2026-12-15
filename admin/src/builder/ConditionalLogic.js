@@ -209,8 +209,8 @@ export default function ConditionalLogic( { field, siblings, onChange } ) {
 					} ) }
 					<Button
 						className="nf-cond__add"
-						size="small"
-						variant="tertiary"
+						size="compact"
+						variant="secondary"
 						icon={ plus }
 						disabled={ targets.length === 0 }
 						accessibleWhenDisabled
@@ -235,7 +235,7 @@ export default function ConditionalLogic( { field, siblings, onChange } ) {
 			) }
 			<Button
 				className="nf-cond__addgroup"
-				size="small"
+				size="compact"
 				variant="secondary"
 				icon={ plus }
 				disabled={ targets.length === 0 }

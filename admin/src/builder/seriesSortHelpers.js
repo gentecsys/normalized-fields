@@ -119,3 +119,45 @@ export function sortKeyMissing( field, sorters = {} ) {
 		( k ) => k.value === s.by
 	);
 }
+
+/**
+ * Keep Series sort keys pointing at the same sub-fields when those are renamed: a `sub_field:<name>` or
+ * `post_date:<name>` key follows the sub-field (matched by key) from the previous tree to its new name.
+ *
+ * @param {Object[]} prev Fields before the change.
+ * @param {Object[]} next Fields after the change.
+ * @return {Object[]} `next`, with sort keys updated where a sub-field was renamed (unchanged branches kept).
+ */
+export function followRenames( prev = [], next = [] ) {
+	const before = new Map( ( prev ?? [] ).map( ( f ) => [ f?.key, f ] ) );
+	let changed = false;
+	const out = ( next ?? [] ).map( ( field ) => {
+		const old = before.get( field?.key );
+		let f = field;
+		const subs = followRenames( old?.sub_fields, field?.sub_fields );
+		if ( subs !== field?.sub_fields && field?.sub_fields ) {
+			f = { ...f, sub_fields: subs };
+		}
+		const by = String( f?.nf_sort?.by ?? '' );
+		const m = by.match( /^(sub_field|post_date):(.+)$/ );
+		if ( m && old ) {
+			const was = ( old.sub_fields ?? [] ).find(
+				( s ) => s.name === m[ 2 ]
+			);
+			const now = was
+				? ( f.sub_fields ?? [] ).find( ( s ) => s.key === was.key )
+				: null;
+			if ( now && now.name && now.name !== m[ 2 ] ) {
+				f = {
+					...f,
+					nf_sort: { ...f.nf_sort, by: `${ m[ 1 ] }:${ now.name }` },
+				};
+			}
+		}
+		if ( f !== field ) {
+			changed = true;
+		}
+		return f;
+	} );
+	return changed ? out : next;
+}
