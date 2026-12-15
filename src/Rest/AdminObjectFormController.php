@@ -297,6 +297,10 @@ final class AdminObjectFormController {
 			/* translators: %s: field label. */
 			return sprintf( __( '%s value is required', 'normalized-fields' ), (string) ( $field['label'] ?? $field['name'] ) );
 		}
+		$rows = $this->rowLimit( $field, $value );
+		if ( null !== $rows ) {
+			return $rows;
+		}
 		$input = 'nf[' . (string) $field['key'] . ']';
 		$valid = true;
 		foreach ( array( 'acf/validate_value', 'acf/validate_value/type=' . (string) $field['type'], 'acf/validate_value/key=' . (string) $field['key'], 'acf/validate_value/name=' . (string) $field['name'] ) as $hook ) {
@@ -306,6 +310,33 @@ final class AdminObjectFormController {
 			return null;
 		}
 		return is_string( $valid ) && '' !== $valid ? wp_strip_all_tags( $valid ) : __( 'Invalid value.', 'normalized-fields' );
+	}
+
+	/**
+	 * Minimum and maximum rows of a Series. The minimum applies once a row exists or the Series is required, so an
+	 * empty optional Series never blocks saving a post.
+	 *
+	 * @param array<string,mixed> $field Field definition.
+	 * @param mixed               $value Submitted value.
+	 * @return string|null Error message, or null when within the limits (or not a Series).
+	 */
+	private function rowLimit( array $field, mixed $value ): ?string {
+		if ( 'repeater' !== ( $field['type'] ?? '' ) ) {
+			return null;
+		}
+		$count = is_array( $value ) ? count( $value ) : 0;
+		$min   = max( 0, (int) ( $field['min'] ?? 0 ) );
+		$max   = max( 0, (int) ( $field['max'] ?? 0 ) );
+		$label = (string) ( $field['label'] ?? $field['name'] ?? '' );
+		if ( $max > 0 && $count > $max ) {
+			/* translators: 1: field label, 2: maximum rows. */
+			return sprintf( _n( '%1$s allows at most %2$d row.', '%1$s allows at most %2$d rows.', $max, 'normalized-fields' ), $label, $max );
+		}
+		if ( $min > 0 && $count < $min && ( $count > 0 || ! empty( $field['required'] ) ) ) {
+			/* translators: 1: field label, 2: minimum rows. */
+			return sprintf( _n( '%1$s needs at least %2$d row.', '%1$s needs at least %2$d rows.', $min, 'normalized-fields' ), $label, $min );
+		}
+		return null;
 	}
 
 	/**

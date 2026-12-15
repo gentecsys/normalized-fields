@@ -52,6 +52,15 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 						'type'       => 'repeater',
 						'sub_fields' => array( array( 'key' => 'field_s1', 'name' => 's1', 'type' => 'text', 'required' => 1 ) ),
 					),
+					array(
+						'key'        => 'field_limited',
+						'name'       => 'limited',
+						'label'      => 'Limited',
+						'type'       => 'repeater',
+						'min'        => 2,
+						'max'        => 3,
+						'sub_fields' => array( array( 'key' => 'field_l1', 'name' => 'l1', 'type' => 'text' ) ),
+					),
 				),
 			)
 		);
@@ -180,6 +189,29 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		update_option( \NF\Install\Upgrader::OPTION, 0 );
 		$this->assertSame( 503, $this->call( 'PUT', $url, array( 'values' => array( 'field_req' => 'y' ) ) )->get_status() );
 		$this->assertSame( array(), $this->values );
+	}
+
+	/**
+	 * Series row limits: the maximum always applies; the minimum once a row exists, so an empty optional Series saves.
+	 */
+	public function test_series_row_limits(): void {
+		$this->boot();
+		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$url  = "/nf/v1/admin/objects/post/$page/values";
+		$rows = static fn( int $n ): array => array_fill( 0, $n, array( 'field_l1' => 'x' ) );
+
+		$res = $this->call( 'PUT', $url, array( 'values' => array( 'field_limited' => $rows( 4 ) ) ) );
+		$this->assertSame( 422, $res->get_status() );
+		$this->assertSame( 'Limited allows at most 3 rows.', $res->get_data()['data']['errors']['field_limited'] );
+
+		$res = $this->call( 'PUT', $url, array( 'values' => array( 'field_limited' => $rows( 1 ) ) ) );
+		$this->assertSame( 'Limited needs at least 2 rows.', $res->get_data()['data']['errors']['field_limited'] );
+		$this->assertSame( array(), $this->values );
+
+		$this->assertSame( 200, $this->call( 'PUT', $url, array( 'values' => array( 'field_limited' => array() ) ) )->get_status() );
+		$this->assertSame( 200, $this->call( 'PUT', $url, array( 'values' => array( 'field_limited' => $rows( 2 ) ) ) )->get_status() );
+		$this->assertCount( 2, $this->values[ $page . '|field_limited' ] );
 	}
 
 	/**
