@@ -76,6 +76,40 @@ export function generateKey( fields, random = Math.random ) {
 }
 
 /**
+ * Whether a name is the one the builder makes from the label (or its `field` fallback), with or without a
+ * `_2`-style suffix: such names keep following the label, also on saved fields. A name typed by hand does not.
+ *
+ * @param {string} name  Field name.
+ * @param {string} label Field label.
+ * @return {boolean} True when the name follows the label.
+ */
+export function isAutoName( name, label ) {
+	const n = String( name ?? '' );
+	if ( n === '' ) {
+		return true;
+	}
+	const base = nameFromLabel( label ) || 'field';
+	return new RegExp( `^(${ base }|field)(_[0-9]+)?$` ).test( n );
+}
+
+/**
+ * Keys of fields whose names were typed by hand (they do not follow the label), through sub-fields.
+ *
+ * @param {Object[]} fields Tree.
+ * @return {string[]} Keys.
+ */
+export function manualNameKeys( fields = [] ) {
+	const out = [];
+	for ( const f of fields ) {
+		if ( f?.key && ! isAutoName( f.name, f.label ) ) {
+			out.push( f.key );
+		}
+		out.push( ...manualNameKeys( f?.sub_fields ?? [] ) );
+	}
+	return out;
+}
+
+/**
  * A name unique among the siblings: `price`, `price_2`, `price_3`.
  *
  * @param {string}   base     Wanted name.

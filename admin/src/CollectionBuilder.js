@@ -18,7 +18,7 @@ import {
 	indentField,
 	listAt,
 	moveField,
-	collectKeys,
+	manualNameKeys,
 	nameFollowingLabel,
 	outdentField,
 	pathToField,
@@ -32,6 +32,7 @@ import LocationRules from './builder/LocationRules';
 import { cleanConditions } from './builder/conditionalHelpers';
 import { cleanLocation, toGroups } from './builder/locationHelpers';
 import { settingsForType, validateSettings } from './builder/fieldSettings';
+import { followRenames } from './builder/seriesSortHelpers';
 
 const TYPE_OPTIONS = [
 	[ 'text', __( 'Text', 'normalized-fields' ) ],
@@ -163,7 +164,7 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 				/>
 				<Button
 					variant="secondary"
-					size="compact"
+					__next40pxDefaultSize
 					className="nf-field__settings-toggle"
 					aria-expanded={ open }
 					aria-controls={ panelId }
@@ -391,7 +392,9 @@ export default function CollectionBuilder( {
 		} )
 			.then( ( res ) => {
 				if ( live ) {
-					manualNames.current = new Set( collectKeys( res.fields ) );
+					manualNames.current = new Set(
+						manualNameKeys( res.fields )
+					);
 					setState( { status: 'ready', saved: res } );
 					setDraft( res );
 				}
@@ -452,7 +455,12 @@ export default function CollectionBuilder( {
 
 	const problems = useMemo( () => validateTree( draft.fields ), [ draft ] );
 
-	const setFields = ( fields ) => setDraft( ( d ) => ( { ...d, fields } ) );
+	// Sort keys follow renamed sub-fields, so a Series keeps sorting by the same column.
+	const setFields = ( fields ) =>
+		setDraft( ( d ) => ( {
+			...d,
+			fields: followRenames( d.fields, fields ),
+		} ) );
 
 	const ctx = {
 		fields: draft.fields,

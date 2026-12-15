@@ -173,6 +173,7 @@ final class AdminCollectionsController {
 		}
 		$this->repository->save( $group );
 		$this->applyTypeChanges( $group );
+		$this->applyRenames( (array) ( $group['fields'] ?? array() ) );
 		return $this->respond( $group, 201 );
 	}
 
@@ -211,6 +212,7 @@ final class AdminCollectionsController {
 		}
 		$this->repository->save( $group );
 		$this->applyTypeChanges( $group, $existing );
+		$this->applyRenames( (array) ( $group['fields'] ?? array() ) );
 		return $this->respond( $group );
 	}
 
@@ -387,6 +389,26 @@ final class AdminCollectionsController {
 				'fields' => $fields,
 			)
 		);
+	}
+
+	/**
+	 * Give registered fields their new names now (values stay: they belong to the field id).
+	 *
+	 * @param array<int,mixed> $fields Saved fields, through sub-fields.
+	 * @return void
+	 */
+	private function applyRenames( array $fields ): void {
+		foreach ( $fields as $field ) {
+			if ( ! is_array( $field ) || empty( $field['key'] ) ) {
+				continue;
+			}
+			$name = (string) ( $field['name'] ?? '' );
+			$def  = Plugin::fields()->byKey( (string) $field['key'] );
+			if ( null !== $def && '' !== $name && $def->name !== $name ) {
+				Plugin::fields()->rename( $def->key, $name );
+			}
+			$this->applyRenames( (array) ( $field['sub_fields'] ?? array() ) );
+		}
 	}
 
 	/**

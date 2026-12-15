@@ -559,6 +559,7 @@ export default function CollectionsList( { onOpen } ) {
 				id: 'duplicate',
 				label: __( 'Duplicate', 'normalized-fields' ),
 				icon: copy,
+				isPrimary: true,
 				isEligible: canEdit,
 				callback: async ( items ) => {
 					setMessage( null );

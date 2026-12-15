@@ -51,6 +51,9 @@ final class FieldRegistrar {
 			$this->retype ??= \NF\Plugin::retype();
 			$this->retype->retype( $existing, $table, $multi );
 		}
+		if ( null !== $existing && '' !== $name && $existing->name !== $name ) {
+			$this->fields->rename( $key, $name );
+		}
 		return $this->fields->register( $key, $name, $table, $multi, $parentId );
 	}
 

@@ -9,6 +9,8 @@ import {
 	duplicateField,
 	generateKey,
 	indentField,
+	isAutoName,
+	manualNameKeys,
 	moveField,
 	nameFromLabel,
 	outdentField,
@@ -265,5 +267,30 @@ describe( 'nameFollowingLabel', () => {
 		t = addField( t, { type: 'text', label: '' }, [] ).fields;
 		assert.equal( nameFollowingLabel( t, [ 1 ], 'Title' ), 'title_2' );
 		assert.equal( nameFollowingLabel( t, [ 0 ], 'Title' ), 'title' );
+	} );
+} );
+
+describe( 'isAutoName and manualNameKeys', () => {
+	it( 'treats label-made and fallback names as following the label', () => {
+		assert.equal( isAutoName( 'first', 'First' ), true );
+		assert.equal( isAutoName( 'first_2', 'First' ), true );
+		assert.equal( isAutoName( 'field', 'First' ), true );
+		assert.equal( isAutoName( 'field_2', 'Last' ), true );
+		assert.equal( isAutoName( '', 'Any' ), true );
+		assert.equal( isAutoName( 'surname', 'Last' ), false );
+	} );
+	it( 'lists the keys of typed names, through sub-fields', () => {
+		assert.deepEqual(
+			manualNameKeys( [
+				{ key: 'a', name: 'field', label: 'First' },
+				{
+					key: 'b',
+					name: 'custom',
+					label: 'Group',
+					sub_fields: [ { key: 'c', name: 'x', label: 'Y' } ],
+				},
+			] ),
+			[ 'b', 'c' ]
+		);
 	} );
 } );

@@ -223,6 +223,28 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Renaming a registered field renames it in the field map at once; its values stay.
+	 */
+	public function test_rename_keeps_values(): void {
+		$server = $this->server();
+		$group  = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data();
+		$price  = $group['fields'][0];
+		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $price );
+		$def  = \NF\Plugin::fields()->byKey( $price['key'] );
+		$post = self::factory()->post->create();
+		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '9' ) );
+
+		$renamed                       = $group;
+		$renamed['fields'][0]['label'] = 'Cost';
+		$renamed['fields'][0]['name']  = 'cost';
+		$this->assertSame( 200, $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $renamed )->get_status() );
+		$after = \NF\Plugin::fields()->byKey( $price['key'] );
+		$this->assertSame( 'cost', $after->name );
+		$this->assertSame( $def->id, $after->id );
+		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $after ) );
+	}
+
+	/**
 	 * Duplicate gets a new key, new field keys, a copy title and is inactive.
 	 */
 	public function test_duplicate(): void {
