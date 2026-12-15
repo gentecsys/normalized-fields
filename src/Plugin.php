@@ -474,6 +474,9 @@ final class Plugin {
 		if ( self::standalone() ) {
 			$services[] = new Collections\JsonSync( new Collections\CollectionRepository() );
 		}
+		if ( self::standalone() ) {
+			$services[] = new Rest\AdminObjectFormController( self::localRegistry(), new Rest\Headers() );
+		}
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),
 			self::standalone() ? null : static fn(): array => self::acfFieldGroups(),

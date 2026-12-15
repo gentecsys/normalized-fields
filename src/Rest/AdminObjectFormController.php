@@ -1,0 +1,325 @@
+<?php
+/**
+ * `GET /nf/v1/admin/objects/{type}/{id}/form` and `PUT .../values`: the data behind the React edit form.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Rest;
+
+use NF\Acf\LocalRegistry;
+use NF\Install\Upgrader;
+
+/**
+ * Serves the collections that apply to one object, with their field definitions and raw values, and saves
+ * submitted values by field key. Logged-in editors only; not limited to `show_in_rest` fields.
+ */
+final class AdminObjectFormController {
+
+	/**
+	 * Value reader: (field key, ACF post ID) => raw value.
+	 *
+	 * @var \Closure
+	 */
+	private \Closure $read;
+
+	/**
+	 * Value writer: (field key, value, ACF post ID) => mixed.
+	 *
+	 * @var \Closure
+	 */
+	private \Closure $write;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param LocalRegistry $registry Collection registry.
+	 * @param Headers       $headers  Cache headers.
+	 * @param \Closure|null $read     Value reader override (tests).
+	 * @param \Closure|null $write    Value writer override (tests).
+	 */
+	public function __construct(
+		private readonly LocalRegistry $registry,
+		private readonly Headers $headers,
+		?\Closure $read = null,
+		?\Closure $write = null
+	) {
+		$this->read  = $read ?? static fn( string $key, mixed $id ): mixed => get_field( $key, $id, false );
+		$this->write = $write ?? static fn( string $key, mixed $value, mixed $id ): mixed => update_field( $key, $value, $id );
+	}
+
+	/**
+	 * Hook route registration.
+	 *
+	 * @return void
+	 */
+	public function register(): void {
+		add_action( 'rest_api_init', array( $this, 'registerRoutes' ) );
+	}
+
+	/**
+	 * Register the routes.
+	 *
+	 * @return void
+	 */
+	public function registerRoutes(): void {
+		$base = '/admin/objects/(?P<type>post|term|user|comment|options)/(?P<id>[A-Za-z0-9_\-]+)';
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			$base . '/form',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'form' ),
+				'permission_callback' => array( $this, 'canEdit' ),
+			)
+		);
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			$base . '/values',
+			array(
+				'methods'             => 'PUT',
+				'callback'            => array( $this, 'save' ),
+				'permission_callback' => array( $this, 'canEdit' ),
+			)
+		);
+	}
+
+	/**
+	 * Permission: a logged-in user who may edit the object.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return bool|\WP_Error
+	 */
+	public function canEdit( \WP_REST_Request $request ): bool|\WP_Error {
+		$target = $this->resolve( (string) $request['type'], (string) $request['id'] );
+		if ( null === $target ) {
+			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$ok = is_user_logged_in() && match ( $target['type'] ) {
+			'post'    => current_user_can( 'edit_post', $target['id'] ),
+			'term'    => current_user_can( 'edit_term', $target['id'] ),
+			'user'    => current_user_can( 'edit_user', $target['id'] ),
+			'comment' => current_user_can( 'edit_comment', $target['id'] ),
+			default   => current_user_can( 'manage_options' ),
+		};
+		if ( $ok ) {
+			return true;
+		}
+		return new \WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'normalized-fields' ), array( 'status' => rest_authorization_required_code() ) );
+	}
+
+	/**
+	 * GET handler: matching collections, their fields and the raw values by field key.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function form( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$target = $this->resolve( (string) $request['type'], (string) $request['id'] );
+		if ( null === $target ) {
+			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$collections = array();
+		$values      = array();
+		foreach ( $this->collections( $target ) as $group ) {
+			$fields = $this->registry->fields( (string) $group['key'] );
+			foreach ( $fields as $field ) {
+				$values[ (string) $field['key'] ] = ( $this->read )( (string) $field['key'], $target['acf_id'] );
+			}
+			$collections[] = array(
+				'key'    => (string) $group['key'],
+				'title'  => (string) ( $group['title'] ?? '' ),
+				'fields' => $fields,
+			);
+		}
+		return $this->headers->respond(
+			array(
+				'id'          => $target['id'],
+				'type'        => $target['type'],
+				'collections' => $collections,
+				'values'      => (object) $values,
+			),
+			array(),
+			true
+		);
+	}
+
+	/**
+	 * PUT handler: validate every value, then write; nothing is saved when any value fails.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function save( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$target = $this->resolve( (string) $request['type'], (string) $request['id'] );
+		if ( null === $target ) {
+			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$body = $request->get_json_params();
+		$in   = is_array( $body ) ? ( $body['values'] ?? null ) : null;
+		if ( ! is_array( $in ) || array() === $in || array_is_list( $in ) ) {
+			return new \WP_Error( 'rest_invalid_param', __( 'Send a non-empty "values" object.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		$known = array();
+		foreach ( $this->collections( $target ) as $group ) {
+			foreach ( $this->registry->fields( (string) $group['key'] ) as $field ) {
+				$known[ (string) $field['key'] ] = $field;
+			}
+		}
+		$errors = array();
+		foreach ( $in as $key => $value ) {
+			if ( ! isset( $known[ (string) $key ] ) ) {
+				return new \WP_Error( 'nf_rest_field_not_exposed', __( 'Unknown field.', 'normalized-fields' ), array( 'status' => 400 ) );
+			}
+			$message = $this->validate( $known[ (string) $key ], $value );
+			if ( null !== $message ) {
+				$errors[ (string) $key ] = $message;
+			}
+		}
+		if ( array() !== $errors ) {
+			return new \WP_Error(
+				'nf_rest_validation_failed',
+				__( 'Validation failed.', 'normalized-fields' ),
+				array(
+					'status' => 422,
+					'errors' => $errors,
+				)
+			);
+		}
+		if ( ! Upgrader::isCurrent() ) {
+			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
+		$saved = array();
+		foreach ( $in as $key => $value ) {
+			if ( ! current_user_can( 'unfiltered_html' ) ) {
+				$value = map_deep( $value, static fn( $leaf ) => is_string( $leaf ) ? wp_kses_post( $leaf ) : $leaf );
+			}
+			// The writer returns false for an unchanged value, so its result is not an error.
+			( $this->write )( (string) $key, $value, $target['acf_id'] );
+			$saved[ (string) $key ] = ( $this->read )( (string) $key, $target['acf_id'] );
+		}
+		return $this->headers->respond(
+			array(
+				'id'     => $target['id'],
+				'type'   => $target['type'],
+				'values' => (object) $saved,
+			),
+			array(),
+			true
+		);
+	}
+
+	/**
+	 * Active collections matching the object.
+	 *
+	 * @param array<string,mixed> $target Resolved object.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function collections( array $target ): array {
+		$screens = array( $target['screen'] );
+		if ( 'user' === $target['type'] ) {
+			$screens[] = array(
+				'user_form' => 'all',
+				'user_role' => $target['screen']['user_role'],
+			);
+		}
+		$out = array();
+		foreach ( $screens as $screen ) {
+			foreach ( $this->registry->groups( $screen ) as $group ) {
+				if ( ( isset( $group['active'] ) && ! $group['active'] ) || isset( $out[ (string) $group['key'] ] ) ) {
+					continue;
+				}
+				$out[ (string) $group['key'] ] = $group;
+			}
+		}
+		return array_values( $out );
+	}
+
+	/**
+	 * Required rule and `acf/validate_value` for one value.
+	 *
+	 * @param array<string,mixed> $field Field definition.
+	 * @param mixed               $value Submitted value.
+	 * @return string|null Error message, or null when valid.
+	 */
+	private function validate( array $field, mixed $value ): ?string {
+		if ( ! empty( $field['required'] ) && ( null === $value || '' === $value || array() === $value ) ) {
+			/* translators: %s: field label. */
+			return sprintf( __( '%s value is required', 'normalized-fields' ), (string) ( $field['label'] ?? $field['name'] ) );
+		}
+		$input = 'nf[' . (string) $field['key'] . ']';
+		$valid = true;
+		foreach ( array( 'acf/validate_value', 'acf/validate_value/type=' . (string) $field['type'], 'acf/validate_value/key=' . (string) $field['key'], 'acf/validate_value/name=' . (string) $field['name'] ) as $hook ) {
+			$valid = apply_filters( $hook, $valid, $value, $field, $input ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+		}
+		if ( true === $valid ) {
+			return null;
+		}
+		return is_string( $valid ) && '' !== $valid ? wp_strip_all_tags( $valid ) : __( 'Invalid value.', 'normalized-fields' );
+	}
+
+	/**
+	 * Resolve an object by type and ID.
+	 *
+	 * @param string $type Object type.
+	 * @param string $id   Object ID or options slug.
+	 * @return array<string,mixed>|null
+	 */
+	private function resolve( string $type, string $id ): ?array {
+		if ( 'options' === $type ) {
+			$slug = sanitize_key( $id );
+			return '' === $slug ? null : array(
+				'type'   => 'options',
+				'id'     => $slug,
+				'acf_id' => 'option',
+				'screen' => array( 'options_page' => 'option' === $slug ? 'acf-options' : $slug ),
+			);
+		}
+		$num = absint( $id );
+		if ( $num < 1 || (string) $num !== $id ) {
+			return null;
+		}
+		switch ( $type ) {
+			case 'post':
+				$post = get_post( $num );
+				return $post instanceof \WP_Post ? array(
+					'type'   => 'post',
+					'id'     => $num,
+					'acf_id' => $num,
+					'screen' => array(
+						'post_type'   => $post->post_type,
+						'post'        => (string) $num,
+						'post_status' => $post->post_status,
+					),
+				) : null;
+			case 'term':
+				$term = get_term( $num );
+				return $term instanceof \WP_Term ? array(
+					'type'   => 'term',
+					'id'     => $num,
+					'acf_id' => 'term_' . $num,
+					'screen' => array( 'taxonomy' => $term->taxonomy ),
+				) : null;
+			case 'user':
+				$user = get_userdata( $num );
+				return $user instanceof \WP_User ? array(
+					'type'   => 'user',
+					'id'     => $num,
+					'acf_id' => 'user_' . $num,
+					'screen' => array(
+						'user_form' => 'edit',
+						'user_role' => (string) ( $user->roles[0] ?? '' ),
+					),
+				) : null;
+			default:
+				return get_comment( $num ) instanceof \WP_Comment ? array(
+					'type'   => 'comment',
+					'id'     => $num,
+					'acf_id' => 'comment_' . $num,
+					'screen' => array( 'comment' => 'comment' ),
+				) : null;
+		}
+	}
+}
