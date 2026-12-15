@@ -1,7 +1,12 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
 import { useEffect, useRef, useState } from '@wordpress/element';
-import { Button } from '@wordpress/components';
+import {
+	Button,
+	DropdownMenu,
+	MenuGroup,
+	MenuItem,
+} from '@wordpress/components';
 import {
 	arrowDown,
 	arrowUp,
@@ -9,6 +14,7 @@ import {
 	chevronRight,
 	copy,
 	Icon,
+	moreVertical,
 	plus,
 	trash,
 } from '@wordpress/icons';
@@ -32,6 +38,29 @@ import {
 } from './seriesHelpers';
 
 const LAYOUTS = [ 'block', 'table', 'row' ];
+const COMPACT_WIDTH = 360;
+
+/**
+ * Whether an element is narrow (a sidebar box), measured on the element itself, not the viewport.
+ *
+ * @param {{current: Element|null}} ref Element ref.
+ * @return {boolean} True when narrower than the compact width.
+ */
+function useCompact( ref ) {
+	const [ compact, setCompact ] = useState( false );
+	useEffect( () => {
+		const el = ref.current;
+		if ( ! el || typeof window.ResizeObserver === 'undefined' ) {
+			return undefined;
+		}
+		const watch = new window.ResizeObserver( ( [ entry ] ) =>
+			setCompact( entry.contentRect.width < COMPACT_WIDTH )
+		);
+		watch.observe( el );
+		return () => watch.disconnect();
+	}, [ ref ] );
+	return compact;
+}
 
 /**
  * Label with the required marker.
@@ -154,6 +183,8 @@ export function SeriesControl( {
 	);
 	const toggles = useRef( new Map() );
 	const addButton = useRef( null );
+	const root = useRef( null );
+	const compact = useCompact( root );
 	const focusNext = useRef( null );
 	const bounds = pageBounds( rows.length, page );
 
@@ -307,7 +338,8 @@ export function SeriesControl( {
 
 	return (
 		<div
-			className="nf-series"
+			ref={ root }
+			className={ `nf-series${ compact ? ' is-compact' : '' }` }
 			role="group"
 			aria-labelledby={ `${ base }-label` }
 		>
@@ -414,76 +446,174 @@ export function SeriesControl( {
 												</span>
 											) }
 										</Button>
-										<div
-											className="nf-series__row-actions"
-											role="group"
-											aria-label={ sprintf(
-												/* translators: %d: row number. */
-												__(
-													'Actions for row %d',
-													'normalized-fields'
-												),
-												i + 1
-											) }
-										>
-											<Button
-												size="small"
-												icon={ arrowUp }
-												label={ __(
-													'Move up',
-													'normalized-fields'
+										{ compact ? (
+											<DropdownMenu
+												className="nf-series__row-menu"
+												icon={ moreVertical }
+												label={ sprintf(
+													/* translators: %d: row number. */
+													__(
+														'Actions for row %d',
+														'normalized-fields'
+													),
+													i + 1
 												) }
-												disabled={ i === 0 }
-												accessibleWhenDisabled
-												onClick={ () => move( i, -1 ) }
-											/>
-											<Button
-												size="small"
-												icon={ arrowDown }
-												label={ __(
-													'Move down',
-													'normalized-fields'
+											>
+												{ ( { onClose } ) => (
+													<MenuGroup>
+														<MenuItem
+															icon={ arrowUp }
+															disabled={ i === 0 }
+															accessibleWhenDisabled
+															onClick={ () => {
+																move( i, -1 );
+																onClose();
+															} }
+														>
+															{ __(
+																'Move up',
+																'normalized-fields'
+															) }
+														</MenuItem>
+														<MenuItem
+															icon={ arrowDown }
+															disabled={
+																i ===
+																rows.length - 1
+															}
+															accessibleWhenDisabled
+															onClick={ () => {
+																move( i, 1 );
+																onClose();
+															} }
+														>
+															{ __(
+																'Move down',
+																'normalized-fields'
+															) }
+														</MenuItem>
+														<MenuItem
+															icon={ copy }
+															disabled={
+																! canAdd(
+																	field,
+																	rows.length
+																)
+															}
+															accessibleWhenDisabled
+															onClick={ () => {
+																duplicate( i );
+																onClose();
+															} }
+														>
+															{ __(
+																'Duplicate row',
+																'normalized-fields'
+															) }
+														</MenuItem>
+														<MenuItem
+															icon={ trash }
+															isDestructive
+															disabled={
+																! canRemove(
+																	field,
+																	rows.length
+																)
+															}
+															accessibleWhenDisabled
+															onClick={ () => {
+																remove( i );
+																onClose();
+															} }
+														>
+															{ __(
+																'Remove row',
+																'normalized-fields'
+															) }
+														</MenuItem>
+													</MenuGroup>
 												) }
-												disabled={
-													i === rows.length - 1
-												}
-												accessibleWhenDisabled
-												onClick={ () => move( i, 1 ) }
-											/>
-											<Button
-												size="small"
-												icon={ copy }
-												label={ __(
-													'Duplicate row',
-													'normalized-fields'
+											</DropdownMenu>
+										) : (
+											<div
+												className="nf-series__row-actions"
+												role="group"
+												aria-label={ sprintf(
+													/* translators: %d: row number. */
+													__(
+														'Actions for row %d',
+														'normalized-fields'
+													),
+													i + 1
 												) }
-												disabled={
-													! canAdd(
-														field,
-														rows.length
-													)
-												}
-												accessibleWhenDisabled
-												onClick={ () => duplicate( i ) }
-											/>
-											<Button
-												size="small"
-												icon={ trash }
-												isDestructive
-												label={ __(
-													'Remove row',
-													'normalized-fields'
-												) }
-												disabled={
-													! canRemove(
-														field,
-														rows.length
-													)
-												}
-												accessibleWhenDisabled
-												onClick={ () => remove( i ) }
-											/>
-										</div>
+											>
+												<Button
+													size="small"
+													icon={ arrowUp }
+													label={ __(
+														'Move up',
+														'normalized-fields'
+													) }
+													disabled={ i === 0 }
+													accessibleWhenDisabled
+													onClick={ () =>
+														move( i, -1 )
+													}
+												/>
+												<Button
+													size="small"
+													icon={ arrowDown }
+													label={ __(
+														'Move down',
+														'normalized-fields'
+													) }
+													disabled={
+														i === rows.length - 1
+													}
+													accessibleWhenDisabled
+													onClick={ () =>
+														move( i, 1 )
+													}
+												/>
+												<Button
+													size="small"
+													icon={ copy }
+													label={ __(
+														'Duplicate row',
+														'normalized-fields'
+													) }
+													disabled={
+														! canAdd(
+															field,
+															rows.length
+														)
+													}
+													accessibleWhenDisabled
+													onClick={ () =>
+														duplicate( i )
+													}
+												/>
+												<Button
+													size="small"
+													icon={ trash }
+													isDestructive
+													label={ __(
+														'Remove row',
+														'normalized-fields'
+													) }
+													disabled={
+														! canRemove(
+															field,
+															rows.length
+														)
+													}
+													accessibleWhenDisabled
+													onClick={ () =>
+														remove( i )
+													}
+												/>
+											</div>
+										) }
 									</div>
 									{ isOpen && (
 										<div
