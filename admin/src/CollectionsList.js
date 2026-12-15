@@ -7,6 +7,7 @@ import {
 } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import { Button, Notice } from '@wordpress/components';
+import { notify } from './toasts/store';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { arrowRight, copy, pencil, trash } from '@wordpress/icons';
@@ -512,8 +513,6 @@ export default function CollectionsList( { onOpen } ) {
 	const [ state, setState ] = useState( { status: 'loading', items: [] } );
 	const [ view, setView ] = useState( initialView );
 	const [ attempt, setAttempt ] = useState( 0 );
-	const [ message, setMessage ] = useState( null );
-
 	const actions = useMemo(
 		() => [
 			{
@@ -539,17 +538,17 @@ export default function CollectionsList( { onOpen } ) {
 						items={ items }
 						closeModal={ closeModal }
 						onAdopted={ ( item ) => {
-							setMessage( {
-								status: 'success',
-								text: sprintf(
+							notify(
+								'success',
+								sprintf(
 									/* translators: %s: collection title. */
 									__(
 										'“%s” now lives in Normalized Fields.',
 										'normalized-fields'
 									),
 									item.title
-								),
-							} );
+								)
+							);
 							setAttempt( ( a ) => a + 1 );
 						} }
 					/>
@@ -562,7 +561,6 @@ export default function CollectionsList( { onOpen } ) {
 				isPrimary: true,
 				isEligible: canEdit,
 				callback: async ( items ) => {
-					setMessage( null );
 					try {
 						const res = await apiFetch( {
 							path: `/nf/v1/admin/collections/${ encodeURIComponent(
@@ -570,28 +568,27 @@ export default function CollectionsList( { onOpen } ) {
 							) }/duplicate`,
 							method: 'POST',
 						} );
-						setMessage( {
-							status: 'success',
-							text: sprintf(
+						notify(
+							'success',
+							sprintf(
 								/* translators: %s: new collection title. */
 								__(
 									'Duplicated as “%s”, inactive until you turn it on.',
 									'normalized-fields'
 								),
 								res?.collection?.title ?? res?.title ?? ''
-							),
-						} );
+							)
+						);
 						setAttempt( ( a ) => a + 1 );
 					} catch ( e ) {
-						setMessage( {
-							status: 'error',
-							text:
-								e?.message ||
+						notify(
+							'error',
+							e?.message ||
 								__(
 									'The collection could not be duplicated.',
 									'normalized-fields'
-								),
-						} );
+								)
+						);
 					}
 				},
 			},
@@ -608,14 +605,14 @@ export default function CollectionsList( { onOpen } ) {
 						items={ items }
 						closeModal={ closeModal }
 						onDeleted={ ( item ) => {
-							setMessage( {
-								status: 'success',
-								text: sprintf(
+							notify(
+								'success',
+								sprintf(
 									/* translators: %s: collection title. */
 									__( 'Deleted “%s”.', 'normalized-fields' ),
 									item.title
-								),
-							} );
+								)
+							);
 							setState( ( s ) => ( {
 								...s,
 								items: s.items.filter(
@@ -704,14 +701,6 @@ export default function CollectionsList( { onOpen } ) {
 						{ __( 'Add collection', 'normalized-fields' ) }
 					</Button>
 				</div>
-				{ message && (
-					<Notice
-						status={ message.status }
-						onRemove={ () => setMessage( null ) }
-					>
-						{ message.text }
-					</Notice>
-				) }
 				{ state.status === 'ready' && state.items.length > 0 && (
 					<Summary items={ state.items } />
 				) }

@@ -10,6 +10,7 @@ import { Icon, category, tool } from '@wordpress/icons';
 import CollectionsList from './CollectionsList';
 import CollectionBuilder from './CollectionBuilder';
 import NoticeBar from './NoticeBar';
+import ToastRegion from './toasts/ToastRegion';
 
 const pulse = (
 	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -271,6 +272,7 @@ export default function App() {
 			{ notices.length > 0 && (
 				<div className="nf-notice-bars">{ notices }</div>
 			) }
+			<ToastRegion />
 			<div className="nf-admin">
 				{ navMount ? createPortal( nav, navMount ) : nav }
 				{ screen }

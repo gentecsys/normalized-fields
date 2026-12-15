@@ -1176,3 +1176,119 @@ a.nf-collection-title:focus-visible {
 		transition: none;
 	}
 }
+
+/*
+ * Toasts: top-right stack for the result of an action (see toasts/).
+ * Announced through @wordpress/a11y, so the list has no live region.
+ */
+.nf-toasts {
+	position: fixed;
+	top: 48px;
+	right: 20px;
+	z-index: 100000;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	width: min(380px, calc(100vw - 32px));
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nf-toast {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	margin: 0;
+	padding: 12px 12px 12px 14px;
+	color: var(--nf-text);
+	background: rgb(255 255 255 / 88%);
+	border: 1px solid var(--nf-border);
+	border-radius: 14px;
+	box-shadow: 0 10px 30px rgb(21 23 27 / 16%), 0 2px 6px rgb(21 23 27 / 8%);
+	backdrop-filter: blur(14px) saturate(1.4);
+	animation: nf-toast-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.nf-toast.is-success .nf-toast__icon {
+	color: var(--nf-green-700);
+}
+
+.nf-toast.is-info .nf-toast__icon {
+	color: var(--nf-blue-700);
+}
+
+.nf-toast.is-error {
+	border-color: var(--nf-red-700);
+}
+
+.nf-toast.is-error .nf-toast__icon {
+	color: var(--nf-red-700);
+}
+
+.nf-toast__icon {
+	flex: none;
+	margin-top: 1px;
+	fill: currentcolor;
+}
+
+.nf-toast__text {
+	flex: 1;
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.nf-toast__close {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	color: var(--nf-muted);
+	cursor: pointer;
+	background: transparent;
+	border: 0;
+	border-radius: 8px;
+}
+
+.nf-toast__close:hover {
+	color: var(--nf-text);
+	background: var(--nf-stone-100);
+}
+
+.nf-toast__close:focus-visible {
+	outline: 2px solid var(--nf-accent);
+	outline-offset: 1px;
+}
+
+.nf-toast__close svg {
+	fill: currentcolor;
+}
+
+@keyframes nf-toast-in {
+	from {
+		opacity: 0;
+		transform: translateX(24px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@media (max-width: 782px) {
+	.nf-toasts {
+		top: 56px;
+		right: 16px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.nf-toast {
+		animation: none;
+	}
+}
