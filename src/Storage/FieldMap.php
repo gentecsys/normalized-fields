@@ -265,6 +265,23 @@ final class FieldMap {
 	}
 
 	/**
+	 * Rename a registered field (its name changed in the definition). Values are kept: they belong to the field id.
+	 *
+	 * @param string $key  Field key.
+	 * @param string $name New name.
+	 * @return FieldDef|null The field as now registered; null when the key is not registered.
+	 */
+	public function rename( string $key, string $name ): ?FieldDef {
+		$def = $this->byKey( $key ) ?? $this->fetchOne( $key );
+		if ( null === $def || '' === $name || $def->name === $name ) {
+			return $def;
+		}
+		$this->db->execute( 'UPDATE ' . $this->db->table( 'nf_fields' ) . ' SET field_name = ? WHERE field_id = ?', array( $name, $def->id ) );
+		++self::$generation; // Name lookups read the fields again.
+		return $this->byKey( $key );
+	}
+
+	/**
 	 * Sub-fields of a field (Series columns), in registration order.
 	 *
 	 * @param int $parentId Parent field_id.

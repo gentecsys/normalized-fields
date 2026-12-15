@@ -71,4 +71,27 @@ test( 'series sort helpers', async ( t ) => {
 			false
 		);
 	} );
+
+	await t.test( 'sort keys follow a renamed sub-field', async () => {
+		const { followRenames } = await import( './seriesSortHelpers.js' );
+		const prev = [
+			{
+				key: 's',
+				nf_sort: { by: 'sub_field:field', order: 'asc' },
+				sub_fields: [ { key: 'a', name: 'field' } ],
+			},
+		];
+		const next = [
+			{
+				key: 's',
+				nf_sort: { by: 'sub_field:field', order: 'asc' },
+				sub_fields: [ { key: 'a', name: 'first' } ],
+			},
+		];
+		assert.equal(
+			followRenames( prev, next )[ 0 ].nf_sort.by,
+			'sub_field:first'
+		);
+		assert.equal( followRenames( next, next ), next );
+	} );
 } );

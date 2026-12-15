@@ -919,8 +919,26 @@
 	margin-bottom: 4px;
 }
 
-.nf-cond__add {
+/* "Add a rule" buttons: room for the icon and label, clear of the rules above */
+.nf-cond__add.components-button,
+.nf-cond__addgroup.components-button,
+.nf-location__add.components-button,
+.nf-location__addgroup.components-button {
 	width: auto;
+	gap: 6px;
+	padding-inline: 12px 14px;
+	margin-top: 4px;
+}
+
+/* Settings button and row icons line up with the 40px inputs */
+.nf-field__settings-toggle.components-button {
+	height: 40px;
+}
+
+.nf-field__actions {
+	align-items: center;
+	align-self: flex-end;
+	min-height: 40px;
 }
 
 @media (max-width: 782px) {
@@ -950,16 +968,42 @@
 	justify-content: flex-end;
 }
 
-/* Row actions (Edit, Delete) stay visible, not only on hover */
+/* Row actions stay visible, not only on hover */
 .nf-admin .dataviews-view-table tr .dataviews-item-actions .components-button:not(.dataviews-all-actions-button) {
 	opacity: 1;
 }
 
-/* Edit reads as a link, Delete as destructive (both share eligibility, so the order is fixed) */
-.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):first-child {
+/*
+ * Row actions read as links: Edit, Duplicate, Delete on NF collections (Delete third and red), Move to NF alone
+ * on ACF-held ones. Hover and focus give each a tinted background.
+ */
+.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button) {
+	padding-inline: 8px;
+	border-radius: var(--nf-radius-sm, 4px);
 	color: var(--wp-admin-theme-color, #3858e9);
+	transition: background-color 0.12s ease, color 0.12s ease;
 }
 
-.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):nth-child(2) {
+.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):hover,
+.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):focus-visible {
+	background: rgba(var(--wp-admin-theme-color--rgb, 56, 88, 233), 0.08);
+	color: var(--wp-admin-theme-color-darker-10, #2145e6);
+	text-decoration: underline;
+}
+
+.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):nth-child(3) {
 	color: var(--nf-red-700);
+}
+
+.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):nth-child(3):hover,
+.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):nth-child(3):focus-visible {
+	background: #fef3f2;
+	color: #912018;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.nf-admin .dataviews-item-actions .components-button {
+		transition: none;
+	}
 }
