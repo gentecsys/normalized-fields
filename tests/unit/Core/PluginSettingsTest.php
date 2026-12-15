@@ -21,6 +21,30 @@ class PluginSettingsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A date picker field with a return format.
+	 *
+	 * @param string $format Return format.
+	 * @return array<string,string>
+	 */
+	private function field( string $format ): array {
+		$field                  = array( 'type' => 'date_picker' );
+		$field['return_format'] = $format;
+		return $field;
+	}
+
+	/**
+	 * Changes with an unknown key and a time format.
+	 *
+	 * @param string $format Time return format.
+	 * @return array<string,string>
+	 */
+	private function changes( string $format ): array {
+		$changes                       = array( 'evil' => 'x' );
+		$changes['time_return_format'] = $format;
+		return $changes;
+	}
+
+	/**
 	 * Without any setting the ACF defaults apply.
 	 */
 	public function test_defaults(): void {
@@ -38,8 +62,8 @@ class PluginSettingsTest extends WP_UnitTestCase {
 		$s = new PluginSettings();
 		$s->update( array( 'date_return_format' => 'Y-m-d' ) );
 		$this->assertSame( 'Y-m-d', $s->format( array( 'type' => 'date_picker' ) ) );
-		$this->assertSame( 'F j, Y', $s->format( array( 'type' => 'date_picker', 'return_format' => 'F j, Y' ) ) );
-		$this->assertSame( 'Y-m-d', $s->format( array( 'type' => 'date_picker', 'return_format' => '' ) ) );
+		$this->assertSame( 'F j, Y', $s->format( $this->field( 'F j, Y' ) ) );
+		$this->assertSame( 'Y-m-d', $s->format( $this->field( '' ) ) );
 		$this->assertSame( 'd/m/Y', $s->format( array( 'type' => 'date_picker' ), 'display' ) );
 	}
 
@@ -48,7 +72,7 @@ class PluginSettingsTest extends WP_UnitTestCase {
 	 */
 	public function test_sanitize(): void {
 		$s   = new PluginSettings();
-		$out = $s->update( array( 'evil' => 'x', 'time_return_format' => "<b>H:i</b>\n" . str_repeat( 'a', 100 ) ) );
+		$out = $s->update( $this->changes( "<b>H:i</b>\n" . str_repeat( 'a', 100 ) ) );
 		$this->assertArrayNotHasKey( 'evil', $out );
 		$this->assertLessThanOrEqual( 40, strlen( $out['time_return_format'] ) );
 		$this->assertStringNotContainsString( '<', $out['time_return_format'] );
@@ -61,7 +85,7 @@ class PluginSettingsTest extends WP_UnitTestCase {
 		( new PluginSettings() )->update( array( 'date_return_format' => 'Y-m-d' ) );
 		$fmt = new NF\Acf\Formatters();
 		$this->assertSame( '2026-12-15', $fmt->datePicker( '20261215', 1, array( 'type' => 'date_picker' ) ) );
-		$this->assertSame( '15/12/2026', $fmt->datePicker( '20261215', 1, array( 'type' => 'date_picker', 'return_format' => 'd/m/Y' ) ) );
+		$this->assertSame( '15/12/2026', $fmt->datePicker( '20261215', 1, $this->field( 'd/m/Y' ) ) );
 	}
 
 	/**

@@ -94,22 +94,22 @@ final class PluginSettings {
 	 * Effective format for a date, date-time or time picker field: field override, then global, then ACF default.
 	 *
 	 * @param array<string,mixed> $field Field settings.
-	 * @param string              $use   `return` or `display`.
+	 * @param string              $purpose `return` or `display`.
 	 * @return string Empty for a type that is not a date type.
 	 */
-	public function format( array $field, string $use = 'return' ): string {
+	public function format( array $field, string $purpose = 'return' ): string {
 		$kind = self::KIND[ (string) ( $field['type'] ?? '' ) ] ?? '';
 		if ( '' === $kind ) {
 			return '';
 		}
-		if ( 'display' !== $use ) {
-			$use = 'return';
+		if ( 'display' !== $purpose ) {
+			$purpose = 'return';
 		}
-		$own = $field[ $use . '_format' ] ?? '';
+		$own = $field[ $purpose . '_format' ] ?? '';
 		if ( is_string( $own ) && '' !== $own ) {
 			return $own;
 		}
-		$global = $this->all()[ $kind . '_' . $use . '_format' ];
+		$global = $this->all()[ $kind . '_' . $purpose . '_format' ];
 		return '' !== $global ? $global : self::DEFAULTS[ $kind ];
 	}
 }
