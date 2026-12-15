@@ -140,6 +140,20 @@ class EditFormBoxTest extends WP_UnitTestCase {
 
 		( new EditFormBox( $this->registry( true, array( 'position' => 'side' ) ) ) )->addBox( 'page', $page );
 		$this->assertArrayHasKey( $id, $wp_meta_boxes['page']['side']['default'] );
+		$this->assertSame( array(), apply_filters( 'postbox_classes_page_' . $id, array() ), 'A boxed collection gets no extra classes' );
+
+		$wp_meta_boxes = array();
+		( new EditFormBox(
+			$this->registry(
+				true,
+				array(
+					'position' => 'side',
+					'style'    => 'seamless',
+				)
+			)
+		) )->addBox( 'page', $page );
+		$this->assertSame( array( 'nf-seamless', 'nf-seamless--side' ), apply_filters( 'postbox_classes_page_' . $id, array() ), 'A seamless sidebar box keeps its spacing' );
+		remove_all_filters( 'postbox_classes_page_' . $id );
 
 		$wp_meta_boxes = array();
 		add_filter( 'use_block_editor_for_post', '__return_false' );
