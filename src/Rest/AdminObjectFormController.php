@@ -100,7 +100,7 @@ final class AdminObjectFormController {
 		if ( null === $target ) {
 			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
-		$ok = is_user_logged_in() && match ( $target['type'] ) {
+		$ok = match ( $target['type'] ) {
 			'post'    => current_user_can( 'edit_post', $target['id'] ),
 			'term'    => current_user_can( 'edit_term', $target['id'] ),
 			'user'    => current_user_can( 'edit_user', $target['id'] ),
