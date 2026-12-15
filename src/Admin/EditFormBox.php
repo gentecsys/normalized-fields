@@ -42,12 +42,12 @@ final class EditFormBox {
 	/**
 	 * Add the meta box when an active collection matches the post type.
 	 *
-	 * @param string   $post_type Post type.
-	 * @param \WP_Post $post      Post being edited.
+	 * @param string $post_type Post type (the action also fires for comments and links).
+	 * @param mixed  $post      Object being edited; anything but a post is ignored.
 	 * @return void
 	 */
-	public function addBox( string $post_type, \WP_Post $post ): void {
-		if ( ! $this->hasCollection( $post_type ) || ! current_user_can( 'edit_post', $post->ID ) ) {
+	public function addBox( string $post_type, mixed $post = null ): void {
+		if ( ! $post instanceof \WP_Post || ! $this->hasCollection( $post_type, $post ) || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return;
 		}
 		add_meta_box(
@@ -101,11 +101,17 @@ final class EditFormBox {
 	/**
 	 * Whether an active collection applies to the post type.
 	 *
-	 * @param string $post_type Post type.
+	 * @param string        $post_type Post type.
+	 * @param \WP_Post|null $post      Post being edited, for the post and status rules; null matches on type only.
 	 * @return bool
 	 */
-	private function hasCollection( string $post_type ): bool {
-		foreach ( $this->registry->groups( array( 'post_type' => $post_type ) ) as $group ) {
+	private function hasCollection( string $post_type, ?\WP_Post $post = null ): bool {
+		$screen = array( 'post_type' => $post_type );
+		if ( null !== $post ) {
+			$screen['post']        = (string) $post->ID;
+			$screen['post_status'] = $post->post_status;
+		}
+		foreach ( $this->registry->groups( $screen ) as $group ) {
 			if ( ! isset( $group['active'] ) || $group['active'] ) {
 				return true;
 			}

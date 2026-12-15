@@ -20,7 +20,9 @@ import {
 function saveState( select ) {
 	const editor = select( 'core/editor' );
 	return {
-		saving: Boolean( editor?.isSavingPost?.() ),
+		saving:
+			Boolean( editor?.isSavingPost?.() ) &&
+			! editor?.isAutosavingPost?.(),
 		succeeded: Boolean( editor?.didPostSaveRequestSucceed?.() ),
 	};
 }

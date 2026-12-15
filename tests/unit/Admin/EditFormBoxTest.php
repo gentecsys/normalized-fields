@@ -81,6 +81,19 @@ class EditFormBoxTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The generic action also fires for comments; that must not fatal or add a box.
+	 */
+	public function test_ignores_non_post_objects(): void {
+		global $wp_meta_boxes;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$box = new EditFormBox( $this->registry() );
+		$box->register();
+		$comment = get_comment( self::factory()->comment->create() );
+		do_action( 'add_meta_boxes', 'comment', $comment );
+		$this->assertEmpty( $wp_meta_boxes );
+	}
+
+	/**
 	 * The mount point carries the type and the escaped ID.
 	 */
 	public function test_render_prints_mount_point(): void {
