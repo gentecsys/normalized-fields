@@ -351,11 +351,26 @@
 }
 
 .nf-collection-title {
-	font-weight: 600;
+	display: inline-block;
 	color: var(--nf-text);
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+a.nf-collection-title {
+	text-decoration: none;
+}
+
+a.nf-collection-title:hover,
+a.nf-collection-title:focus-visible {
+	color: var(--wp-admin-theme-color, #3858e9);
+	text-decoration: underline;
 }
 
 .nf-collection-key {
+	display: inline-block;
+	margin-top: 2px;
 	padding: 0;
 	background: none;
 	font-size: 12px;
