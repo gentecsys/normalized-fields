@@ -93,6 +93,9 @@ final class AdminObjectFormController {
 	 * @return bool|\WP_Error
 	 */
 	public function canEdit( \WP_REST_Request $request ): bool|\WP_Error {
+		if ( ! is_user_logged_in() ) {
+			return new \WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'normalized-fields' ), array( 'status' => rest_authorization_required_code() ) );
+		}
 		$target = $this->resolve( (string) $request['type'], (string) $request['id'] );
 		if ( null === $target ) {
 			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
@@ -168,15 +171,18 @@ final class AdminObjectFormController {
 				$known[ (string) $field['key'] ] = $field;
 			}
 		}
+		if ( ! Upgrader::isCurrent() ) {
+			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
 		$errors = array();
 		foreach ( $in as $key => $value ) {
 			if ( ! isset( $known[ (string) $key ] ) ) {
 				return new \WP_Error( 'nf_rest_field_not_exposed', __( 'Unknown field.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
-			$message = $this->validate( $known[ (string) $key ], $value );
-			if ( null !== $message ) {
-				$errors[ (string) $key ] = $message;
-			}
+			$in[ $key ] = $this->filterHtml( $value );
+		}
+		foreach ( $in as $key => $value ) {
+			$this->validateTree( $known[ (string) $key ], $value, (string) $key, $errors );
 		}
 		if ( array() !== $errors ) {
 			return new \WP_Error(
@@ -188,14 +194,8 @@ final class AdminObjectFormController {
 				)
 			);
 		}
-		if ( ! Upgrader::isCurrent() ) {
-			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
-		}
 		$saved = array();
 		foreach ( $in as $key => $value ) {
-			if ( ! current_user_can( 'unfiltered_html' ) ) {
-				$value = map_deep( $value, static fn( $leaf ) => is_string( $leaf ) ? wp_kses_post( $leaf ) : $leaf );
-			}
 			// The writer returns false for an unchanged value, so its result is not an error.
 			( $this->write )( (string) $key, $value, $target['acf_id'] );
 			$saved[ (string) $key ] = ( $this->read )( (string) $key, $target['acf_id'] );
@@ -235,6 +235,54 @@ final class AdminObjectFormController {
 			}
 		}
 		return array_values( $out );
+	}
+
+	/**
+	 * Strip markup a user without `unfiltered_html` may not save.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return mixed
+	 */
+	private function filterHtml( mixed $value ): mixed {
+		if ( current_user_can( 'unfiltered_html' ) ) {
+			return $value;
+		}
+		return map_deep( $value, static fn( $leaf ) => is_string( $leaf ) ? wp_kses_post( $leaf ) : $leaf );
+	}
+
+	/**
+	 * Validate a value and, for Series and groups, every sub-value; errors are keyed by path (`field_rows.0.field_s1`).
+	 *
+	 * @param array<string,mixed>  $field  Field definition.
+	 * @param mixed                $value  Submitted value.
+	 * @param string               $path   Error key.
+	 * @param array<string,string> $errors Collected errors.
+	 * @return void
+	 */
+	private function validateTree( array $field, mixed $value, string $path, array &$errors ): void {
+		$message = $this->validate( $field, $value );
+		if ( null !== $message ) {
+			$errors[ $path ] = $message;
+		}
+		if ( ! is_array( $field['sub_fields'] ?? null ) || ! in_array( $field['type'] ?? '', array( 'repeater', 'group' ), true ) ) {
+			return;
+		}
+		$series = 'repeater' === $field['type'];
+		$rows   = is_array( $value ) ? ( $series ? $value : array( $value ) ) : array();
+		foreach ( $rows as $i => $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$base = $series ? $path . '.' . $i : $path;
+			foreach ( $field['sub_fields'] as $sub ) {
+				if ( ! is_array( $sub ) ) {
+					continue;
+				}
+				$sub_key = (string) $sub['key'];
+				$sub_val = $row[ $sub_key ] ?? ( $row[ (string) $sub['name'] ] ?? null );
+				$this->validateTree( $sub, $sub_val, $base . '.' . $sub_key, $errors );
+			}
+		}
 	}
 
 	/**

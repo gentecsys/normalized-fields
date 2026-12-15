@@ -50,7 +50,7 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 						'key'        => 'field_rows',
 						'name'       => 'rows',
 						'type'       => 'repeater',
-						'sub_fields' => array( array( 'key' => 'field_s1', 'name' => 's1', 'type' => 'text' ) ),
+						'sub_fields' => array( array( 'key' => 'field_s1', 'name' => 's1', 'type' => 'text', 'required' => 1 ) ),
 					),
 				),
 			)
@@ -110,6 +110,7 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		$this->boot();
 		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$this->assertSame( 401, $this->call( 'GET', "/nf/v1/admin/objects/post/$page/form" )->get_status() );
+		$this->assertSame( 401, $this->call( 'GET', '/nf/v1/admin/objects/post/99999999/form' )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$this->assertSame( 403, $this->call( 'GET', "/nf/v1/admin/objects/post/$page/form" )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
@@ -165,6 +166,11 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		add_filter( 'acf/validate_value/key=field_a', static fn() => 'Too short' );
 		$res = $this->call( 'PUT', $url, array( 'values' => array( 'field_a' => 'x', 'field_req' => 'y' ) ) );
 		$this->assertSame( 'Too short', $res->get_data()['data']['errors']['field_a'] );
+		$this->assertSame( array(), $this->values );
+
+		$res = $this->call( 'PUT', $url, array( 'values' => array( 'field_req' => 'y', 'field_rows' => array( array( 'field_s1' => 'ok' ), array( 'field_s1' => '' ) ) ) ) );
+		$this->assertSame( 422, $res->get_status() );
+		$this->assertSame( array( 'field_rows.1.field_s1' ), array_keys( $res->get_data()['data']['errors'] ) );
 		$this->assertSame( array(), $this->values );
 
 		$this->assertSame( 400, $this->call( 'PUT', $url, array( 'values' => array( 'field_p' => 'x' ) ) )->get_status() );
