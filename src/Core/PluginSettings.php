@@ -84,7 +84,7 @@ final class PluginSettings {
 		foreach ( self::FORMAT_KEYS as $keys ) {
 			foreach ( $keys as $key ) {
 				$value         = isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ? sanitize_text_field( (string) $input[ $key ] ) : '';
-				$clean[ $key ] = substr( $value, 0, self::MAX_LENGTH );
+				$clean[ $key ] = mb_substr( $value, 0, self::MAX_LENGTH );
 			}
 		}
 		return $clean;
@@ -101,6 +101,9 @@ final class PluginSettings {
 		$kind = self::KIND[ (string) ( $field['type'] ?? '' ) ] ?? '';
 		if ( '' === $kind ) {
 			return '';
+		}
+		if ( 'display' !== $use ) {
+			$use = 'return';
 		}
 		$own = $field[ $use . '_format' ] ?? '';
 		if ( is_string( $own ) && '' !== $own ) {
