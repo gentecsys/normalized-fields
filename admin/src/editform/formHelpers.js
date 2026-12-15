@@ -2,8 +2,11 @@
  * Pure helpers for the edit form renderer (no React), so they can be tested with node:test.
  *
  * Values are the raw values the form route returns by field key: text as strings, a multi-select or checkbox as
- * an array of choice values, a true/false as 0 or 1, dates in ACF's storage formats.
+ * an array of choice values, a true/false as 0 or 1, dates in ACF's storage formats, a Series as a list of rows and a
+ * Group as one row (rows keyed by sub-field key).
  */
+
+import { isContainer, prepare, stripIds } from './seriesHelpers.js';
 
 /** Field types this renderer draws; other types are shown read-only and never sent back. */
 export const SUPPORTED_TYPES = [
@@ -22,6 +25,8 @@ export const SUPPORTED_TYPES = [
 	'date_picker',
 	'date_time_picker',
 	'time_picker',
+	'repeater',
+	'group',
 ];
 
 /**
@@ -87,6 +92,21 @@ export function initialValue( field, value ) {
 		return '';
 	}
 	return typeof value === 'object' ? '' : value;
+}
+
+/**
+ * Value a field starts with in the form: the control's starting value for types the form edits, Series and Groups
+ * prepared row by row, and the raw value kept as it is for types it cannot edit yet (so a row sent back keeps it).
+ *
+ * @param {Object}  field Field definition.
+ * @param {unknown} value Raw stored value.
+ * @return {unknown} Value to edit.
+ */
+export function startValue( field, value ) {
+	if ( isContainer( field ) ) {
+		return prepare( field, value, startValue );
+	}
+	return isSupported( field.type ) ? initialValue( field, value ) : value;
 }
 
 /**
@@ -167,6 +187,16 @@ export function inputToTime( input ) {
  * @return {boolean} True when equal.
  */
 export function sameValue( a, b ) {
+	const deep = ( v ) =>
+		( v && typeof v === 'object' && ! Array.isArray( v ) ) ||
+		( Array.isArray( v ) &&
+			v.some( ( x ) => x !== null && typeof x === 'object' ) );
+	if ( deep( a ) || deep( b ) ) {
+		return (
+			JSON.stringify( stripIds( a ) ?? null ) ===
+			JSON.stringify( stripIds( b ) ?? null )
+		);
+	}
 	if ( Array.isArray( a ) || Array.isArray( b ) ) {
 		return (
 			Array.isArray( a ) &&
@@ -194,7 +224,7 @@ export function dirtyValues( fields, initial, current ) {
 			continue;
 		}
 		if ( ! sameValue( initial[ field.key ], current[ field.key ] ) ) {
-			out[ field.key ] = current[ field.key ];
+			out[ field.key ] = stripIds( current[ field.key ] );
 		}
 	}
 	return out;

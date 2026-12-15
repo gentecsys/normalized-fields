@@ -21,7 +21,8 @@ import {
 describe( 'field kinds', () => {
 	it( 'knows the supported types', () => {
 		assert.equal( isSupported( 'text' ), true );
-		assert.equal( isSupported( 'repeater' ), false );
+		assert.equal( isSupported( 'repeater' ), true );
+		assert.equal( isSupported( 'gallery' ), false );
 		assert.equal( isSupported( 'image' ), false );
 	} );
 	it( 'detects multi-valued fields', () => {
@@ -88,7 +89,7 @@ describe( 'dirty tracking', () => {
 	const fields = [
 		{ key: 'f_a', type: 'text' },
 		{ key: 'f_b', type: 'checkbox' },
-		{ key: 'f_c', type: 'repeater' },
+		{ key: 'f_c', type: 'gallery' },
 	];
 	it( 'compares arrays in order and scalars as strings', () => {
 		assert.equal( sameValue( [ '1', '2' ], [ 1, 2 ] ), true );
@@ -97,7 +98,7 @@ describe( 'dirty tracking', () => {
 		assert.equal( sameValue( null, '' ), true );
 	} );
 	it( 'sends only changed supported fields', () => {
-		const initial = { f_a: 'x', f_b: [ 'a' ], f_c: [ { s: 1 } ] };
+		const initial = { f_a: 'x', f_b: [ 'a' ], f_c: [ 1, 2 ] };
 		const current = { f_a: 'y', f_b: [ 'a' ], f_c: [] };
 		assert.deepEqual( dirtyValues( fields, initial, current ), {
 			f_a: 'y',

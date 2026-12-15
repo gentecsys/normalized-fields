@@ -4,12 +4,7 @@ import { useSelect } from '@wordpress/data';
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { Notice, Spinner } from '@wordpress/components';
 import FieldControl from './FieldControl';
-import {
-	dirtyValues,
-	errorFor,
-	initialValue,
-	saveJustFinished,
-} from './formHelpers';
+import { dirtyValues, saveJustFinished, startValue } from './formHelpers';
 
 /**
  * Selector for the block editor's save state; both are undefined in the classic editor.
@@ -51,7 +46,7 @@ export default function EditForm( { type, id } ) {
 				const start = {};
 				for ( const collection of res.collections ) {
 					for ( const field of collection.fields ) {
-						start[ field.key ] = initialValue(
+						start[ field.key ] = startValue(
 							field,
 							res.values?.[ field.key ]
 						);
@@ -162,7 +157,8 @@ export default function EditForm( { type, id } ) {
 							idBase="nf-edit"
 							field={ field }
 							value={ values[ field.key ] }
-							error={ errorFor( errors, field.key ) }
+							errors={ errors }
+							path={ field.key }
 							onChange={ ( next ) =>
 								setValues( ( old ) => ( {
 									...old,

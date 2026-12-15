@@ -10,6 +10,7 @@ import {
 } from '@wordpress/components';
 import {
 	choiceOptions,
+	errorFor,
 	dateTimeToInput,
 	dateToInput,
 	initialValue,
@@ -20,6 +21,8 @@ import {
 	isSupported,
 	timeToInput,
 } from './formHelpers';
+import { isContainer } from './seriesHelpers';
+import { GroupControl, SeriesControl } from './ContainerControl';
 
 const INPUT_TYPES = {
 	text: 'text',
@@ -36,7 +39,9 @@ const INPUT_TYPES = {
  * @param {Object}                   props.field    ACF-format field definition.
  * @param {unknown}                  props.value    Current raw value.
  * @param {(value: unknown) => void} props.onChange Called with the new raw value.
- * @param {string}                   props.error    Validation message for this field, or ''.
+ * @param {string}                   props.error    Validation message for this field; read from `errors` when omitted.
+ * @param {Object}                   props.errors   Validation messages by path (Series and Groups pass them down).
+ * @param {string}                   props.path     This field's path in `errors` (`field_s.0.field_a`).
  * @param {string}                   props.idBase   Prefix that makes element ids unique on the page.
  * @return {Element} The control.
  */
@@ -44,15 +49,34 @@ export default function FieldControl( {
 	field,
 	value,
 	onChange,
-	error,
+	error: ownError,
+	errors = {},
+	path,
 	idBase,
 } ) {
+	const at = path ?? field.key;
+	if ( isContainer( field ) ) {
+		const Container = field.type === 'group' ? GroupControl : SeriesControl;
+		return (
+			<div className="nf-edit-field nf-edit-field--container">
+				<Container
+					field={ field }
+					value={ value }
+					onChange={ onChange }
+					errors={ errors }
+					path={ at }
+					idBase={ idBase }
+				/>
+			</div>
+		);
+	}
+	const error = ownError ?? errorFor( errors, at );
 	const label = field.required
 		? `${ field.label } ${ __( '(required)', 'normalized-fields' ) }`
 		: field.label;
 	const help = [ field.instructions ].filter( Boolean ).join( ' ' );
 	const current = initialValue( field, value );
-	const id = `${ idBase }-${ field.key }`;
+	const id = `${ idBase }-${ at.replace( /\./g, '-' ) }`;
 	const errorId = `${ id }-error`;
 	const describedBy = error ? errorId : undefined;
 	let control;
