@@ -27,7 +27,9 @@ test( 'builds a collection with a field and REST profile, and saves it', async (
 
 	const row = page.locator( '.nf-field__row' ).first();
 	await row.getByLabel( 'Label', { exact: true } ).fill( 'Subtitle' );
-	await expect( row.getByLabel( 'Name', { exact: true } ) ).toHaveValue( 'subtitle' );
+	await expect( row.getByLabel( 'Name', { exact: true } ) ).toHaveValue(
+		'subtitle'
+	);
 
 	// The REST switches live in the side card, one pair per field.
 	const show = page.getByLabel( 'Show Subtitle in REST' );
@@ -48,7 +50,10 @@ test( 'builds a collection with a field and REST profile, and saves it', async (
 			r.ok()
 	);
 	// Save sits in the header and again in the footer.
-	await page.getByRole( 'button', { name: 'Save collection' } ).first().click();
+	await page
+		.getByRole( 'button', { name: 'Save collection' } )
+		.first()
+		.click();
 	await saved;
 	await expect( page.getByRole( 'status' ).first() ).toContainText(
 		'All changes saved'
@@ -79,7 +84,10 @@ test( 'field settings open from the Settings button and save from the footer', a
 			r.request().method() !== 'GET' &&
 			r.ok()
 	);
-	await page.getByRole( 'button', { name: 'Save collection' } ).last().click();
+	await page
+		.getByRole( 'button', { name: 'Save collection' } )
+		.last()
+		.click();
 	await saved;
 	await expect( page.getByRole( 'status' ).first() ).toContainText(
 		'All changes saved'
@@ -106,4 +114,32 @@ test( 'every control in the builder has an accessible name', async ( {
 				.map( ( el ) => el.outerHTML.slice( 0, 80 ) )
 		);
 	expect( unlabelled ).toEqual( [] );
+} );
+
+test( 'saving shows a toast that can be closed and dismisses on its own', async ( {
+	page,
+} ) => {
+	await page.goto( ADMIN );
+	await page.getByRole( 'button', { name: 'Add collection' } ).click();
+	await page.getByLabel( 'Collection title' ).fill( 'E2E toast' );
+	await page
+		.getByRole( 'button', { name: 'Save collection' } )
+		.first()
+		.click();
+
+	const toast = page.locator( '.nf-toast.is-success' );
+	await expect( toast ).toContainText( 'Collection saved.' );
+	await expect( page.locator( '#a11y-speak-polite' ) ).toContainText(
+		'Collection saved.'
+	);
+	await toast.getByRole( 'button', { name: 'Dismiss notification' } ).click();
+	await expect( toast ).toHaveCount( 0 );
+
+	await page.getByLabel( 'Collection title' ).fill( 'E2E toast again' );
+	await page
+		.getByRole( 'button', { name: 'Save collection' } )
+		.first()
+		.click();
+	await expect( toast ).toBeVisible();
+	await expect( toast ).toHaveCount( 0, { timeout: 8000 } );
 } );

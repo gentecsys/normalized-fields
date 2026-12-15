@@ -34,6 +34,7 @@ import { cleanConditions } from './builder/conditionalHelpers';
 import { cleanLocation, toGroups } from './builder/locationHelpers';
 import { settingsForType, validateSettings } from './builder/fieldSettings';
 import { followRenames } from './builder/seriesSortHelpers';
+import { notify } from './toasts/store';
 
 const TYPE_OPTIONS = [
 	[ 'text', __( 'Text', 'normalized-fields' ) ],
@@ -643,7 +644,15 @@ export default function CollectionBuilder( {
 			} );
 			setState( { status: 'ready', saved: res } );
 			setDraft( res );
-			speak( __( 'Collection saved.', 'normalized-fields' ) );
+			notify(
+				'success',
+				confirmTypeChange
+					? __(
+							'Collection saved. Field type changes applied.',
+							'normalized-fields'
+						)
+					: __( 'Collection saved.', 'normalized-fields' )
+			);
 			if ( isNew ) {
 				onDirty( false );
 				onSaved( res.key );
@@ -654,7 +663,8 @@ export default function CollectionBuilder( {
 				setSaving( false );
 				return;
 			}
-			setError(
+			notify(
+				'error',
 				err?.code === 'rest_no_route'
 					? NOT_EDITABLE
 					: ( String( err?.code ?? '' ).startsWith( 'nf_' ) &&
