@@ -123,7 +123,7 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 	 */
 	public function test_form_returns_matching_collections_and_values(): void {
 		$this->boot();
-		$page                              = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$page                               = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$this->values[ $page . '|field_a' ] = 'hello';
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$res  = $this->call( 'GET', "/nf/v1/admin/objects/post/$page/form" );
