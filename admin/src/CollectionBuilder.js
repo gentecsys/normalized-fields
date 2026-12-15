@@ -29,6 +29,7 @@ import {
 import FieldSettings from './builder/FieldSettingsPanel';
 import RestCard from './builder/RestCard';
 import LocationRules from './builder/LocationRules';
+import PresentationCard from './builder/PresentationCard';
 import { cleanConditions } from './builder/conditionalHelpers';
 import { cleanLocation, toGroups } from './builder/locationHelpers';
 import { settingsForType, validateSettings } from './builder/fieldSettings';
@@ -817,6 +818,17 @@ export default function CollectionBuilder( {
 							groups={ toGroups( draft.location ) }
 							onChange={ ( location ) =>
 								setDraft( { ...draft, location } )
+							}
+						/>
+					</div>
+					<div className="nf-card nf-builder__card">
+						<h3 className="nf-builder__subheading">
+							{ __( 'Presentation', 'normalized-fields' ) }
+						</h3>
+						<PresentationCard
+							collection={ draft }
+							onChange={ ( changes ) =>
+								setDraft( { ...draft, ...changes } )
 							}
 						/>
 					</div>

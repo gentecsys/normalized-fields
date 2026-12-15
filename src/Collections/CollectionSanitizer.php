@@ -115,7 +115,7 @@ final class CollectionSanitizer {
 		$group['fields']   = $fields;
 		$group['active']   = ! isset( $input['active'] ) || filter_var( $input['active'], FILTER_VALIDATE_BOOLEAN );
 		$group['location'] = is_array( $group['location'] ?? null ) ? $group['location'] : array();
-		return $group;
+		return array_merge( $group, Presentation::of( $group ) );
 	}
 
 	/**

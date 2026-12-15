@@ -18,13 +18,14 @@ class EditFormBoxTest extends WP_UnitTestCase {
 	/**
 	 * Registry with one collection for pages.
 	 *
-	 * @param bool $active Whether the collection is active.
+	 * @param bool                $active Whether the collection is active.
+	 * @param array<string,mixed> $look   Presentation keys.
 	 * @return LocalRegistry
 	 */
-	private function registry( bool $active = true ): LocalRegistry {
+	private function registry( bool $active = true, array $look = array() ): LocalRegistry {
 		$r = new LocalRegistry();
 		$r->addGroup(
-			array(
+			$look + array(
 				'key'      => 'group_page',
 				'title'    => 'Page',
 				'active'   => $active,
@@ -48,6 +49,7 @@ class EditFormBoxTest extends WP_UnitTestCase {
 	public function tear_down(): void {
 		global $wp_meta_boxes;
 		$wp_meta_boxes = array();
+		remove_all_filters( 'use_block_editor_for_post' );
 		wp_set_current_user( 0 );
 		parent::tear_down();
 	}
@@ -70,7 +72,9 @@ class EditFormBoxTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$post = get_post( self::factory()->post->create( array( 'post_type' => 'page' ) ) );
 		( new EditFormBox( $this->registry() ) )->addBox( 'page', $post );
-		$this->assertArrayHasKey( EditFormBox::BOX_ID, $wp_meta_boxes['page']['normal']['high'] );
+		$box = $wp_meta_boxes['page']['normal']['default'][ EditFormBox::boxId( 'group_page' ) ];
+		$this->assertSame( 'Page', $box['title'] );
+		$this->assertSame( 'group_page', $box['args']['collection'] );
 	}
 
 	/**
@@ -107,11 +111,70 @@ class EditFormBoxTest extends WP_UnitTestCase {
 	public function test_render_prints_mount_point(): void {
 		$post = get_post( self::factory()->post->create( array( 'post_type' => 'page' ) ) );
 		ob_start();
-		( new EditFormBox( $this->registry() ) )->render( $post );
+		( new EditFormBox( $this->registry() ) )->render(
+			$post,
+			array(
+				'args' => array(
+					'collection' => 'group_page',
+					'look'       => array( 'label_placement' => 'left' ),
+				),
+			)
+		);
 		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'id="nf-edit-form-root"', $html );
+		$this->assertStringContainsString( 'class="nf-edit-form-mount"', $html );
+		$this->assertStringContainsString( 'data-collection="group_page"', $html );
+		$this->assertStringContainsString( 'data-label="left"', $html );
+		$this->assertStringContainsString( 'data-instructions="label"', $html );
 		$this->assertStringContainsString( 'data-type="post"', $html );
 		$this->assertStringContainsString( 'data-id="' . $post->ID . '"', $html );
+	}
+
+	/**
+	 * Position picks the context: sidebar, after the title (classic) or the top of the main column (block editor).
+	 */
+	public function test_position_and_style(): void {
+		global $wp_meta_boxes;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$page = get_post( self::factory()->post->create( array( 'post_type' => 'page' ) ) );
+		$id   = EditFormBox::boxId( 'group_page' );
+
+		( new EditFormBox( $this->registry( true, array( 'position' => 'side' ) ) ) )->addBox( 'page', $page );
+		$this->assertArrayHasKey( $id, $wp_meta_boxes['page']['side']['default'] );
+
+		$wp_meta_boxes = array();
+		add_filter( 'use_block_editor_for_post', '__return_false' );
+		( new EditFormBox(
+			$this->registry(
+				true,
+				array(
+					'position' => 'acf_after_title',
+					'style'    => 'seamless',
+				)
+			)
+		) )->addBox( 'page', $page );
+		$this->assertArrayHasKey( $id, $wp_meta_boxes['page'][ EditFormBox::AFTER_TITLE ]['high'] );
+		$this->assertContains( 'nf-seamless', apply_filters( 'postbox_classes_page_' . $id, array() ) );
+
+		$wp_meta_boxes = array();
+		remove_all_filters( 'use_block_editor_for_post' );
+		add_filter( 'use_block_editor_for_post', '__return_true' );
+		( new EditFormBox( $this->registry( true, array( 'position' => 'acf_after_title' ) ) ) )->addBox( 'page', $page );
+		$this->assertArrayHasKey( $id, $wp_meta_boxes['page']['normal']['high'] );
+	}
+
+	/**
+	 * Hidden screen elements become a style rule with known selectors only.
+	 */
+	public function test_hide_on_screen_styles(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$page = get_post( self::factory()->post->create( array( 'post_type' => 'page' ) ) );
+		$box  = new EditFormBox( $this->registry( true, array( 'hide_on_screen' => array( 'the_content', 'bogus' ) ) ) );
+		$box->addBox( 'page', $page );
+		ob_start();
+		$box->hideStyles();
+		$css = (string) ob_get_clean();
+		$this->assertStringContainsString( '#postdivrich', $css );
+		$this->assertStringNotContainsString( 'bogus', $css );
 	}
 
 	/**

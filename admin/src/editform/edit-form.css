@@ -234,3 +234,99 @@
 		transition: none;
 	}
 }
+
+/* Collection boxes: seamless style drops the box chrome */
+.postbox.nf-seamless {
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+}
+
+.postbox.nf-seamless > .postbox-header {
+	display: none;
+}
+
+.postbox.nf-seamless > .inside {
+	margin: 0;
+	padding: 0;
+}
+
+.nf-after-title {
+	margin-top: 20px;
+}
+
+/* Instructions under the label (ACF's default) or under the field */
+.nf-edit-field > .components-base-control {
+	display: flex;
+	flex-direction: column;
+}
+
+.nf-edit-field > .components-base-control > .components-base-control__field {
+	display: contents;
+}
+
+.nf-instructions--label .nf-edit-field > .components-base-control > .components-base-control__field > .components-base-control__label {
+	order: -2;
+}
+
+.nf-instructions--label .nf-edit-field > .components-base-control > .components-base-control__help {
+	order: -1;
+	margin: 0 0 8px;
+}
+
+/* Dropdowns wrap their label in one more flex box; flatten it so they follow the same placement rules */
+.nf-edit-field > .components-select-control > .components-base-control__field > * {
+	display: contents;
+}
+
+.nf-edit-field > .components-select-control > .components-base-control__field > * > :first-child {
+	order: -2;
+	margin-bottom: 8px;
+}
+
+/* Labels beside the fields */
+.nf-labels--left .nf-edit-field > .components-base-control {
+	display: grid;
+	grid-template-columns: minmax(120px, 30%) minmax(0, 1fr);
+	column-gap: 16px;
+	align-items: start;
+}
+
+.nf-labels--left .nf-edit-field > .components-base-control > * {
+	grid-column: 2;
+}
+
+.nf-labels--left .nf-edit-field > .components-base-control > .components-base-control__field > * {
+	grid-column: 2;
+}
+
+.nf-labels--left .nf-edit-field > .components-base-control > .components-base-control__field > .components-base-control__label {
+	grid-row: 1;
+	grid-column: 1;
+	margin: 10px 0 0;
+}
+
+.nf-labels--left.nf-instructions--label .nf-edit-field > .components-base-control > .components-base-control__help {
+	grid-row: 2;
+	grid-column: 1;
+	margin: 4px 0 0;
+}
+
+.nf-labels--left .nf-edit-field > .components-select-control > .components-base-control__field > * > :first-child {
+	grid-row: 1;
+	grid-column: 1;
+	margin: 10px 0 0;
+}
+
+.nf-labels--left .nf-edit-field > .components-select-control > .components-base-control__field > * > :last-child {
+	grid-row: 1;
+	grid-column: 2;
+}
+
+@media (max-width: 600px) {
+
+	.nf-labels--left .nf-edit-field > .components-base-control {
+		display: flex;
+		flex-direction: column;
+	}
+}
