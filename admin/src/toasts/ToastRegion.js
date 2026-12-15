@@ -67,7 +67,10 @@ export default function ToastRegion() {
 		return null;
 	}
 	return (
-		<ul className="nf-toasts">
+		<ul
+			className="nf-toasts"
+			aria-label={ __( 'Notifications', 'normalized-fields' ) }
+		>
 			{ toasts.map( ( toast ) => (
 				<Toast
 					key={ toast.id }
