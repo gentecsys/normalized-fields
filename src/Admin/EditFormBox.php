@@ -10,17 +10,30 @@ declare(strict_types=1);
 namespace NF\Admin;
 
 use NF\Acf\LocalRegistry;
+use NF\Collections\Presentation;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Adds one "Fields" meta box to a post type that has a matching collection, and loads the form script there.
- * The form reads and saves through the `nf/v1/admin/objects` routes, so this class does no field work.
+ * Adds a meta box per matching collection, titled by the collection and placed by its presentation settings
+ * (after the title, in the main column or in the sidebar; boxed or seamless; ordered by `menu_order`), and loads the
+ * form script there. One form drives every box; it reads and saves through the `nf/v1/admin/objects` routes, so this
+ * class does no field work.
  */
 final class EditFormBox {
 
 	public const HANDLE = 'nf-edit-form';
 	public const BOX_ID = 'nf-edit-form';
+
+	/** Meta box context printed right after the title in the classic editor. */
+	public const AFTER_TITLE = 'nf_after_title';
+
+	/**
+	 * Hidden screen elements of the collections on this screen (classic editor).
+	 *
+	 * @var string[]
+	 */
+	private array $hide = array();
 
 	/**
 	 * Constructor.
@@ -37,37 +50,105 @@ final class EditFormBox {
 	public function register(): void {
 		add_action( 'add_meta_boxes', array( $this, 'addBox' ), 10, 2 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
+		add_action( 'edit_form_after_title', array( $this, 'afterTitle' ) );
+		add_action( 'admin_head', array( $this, 'hideStyles' ) );
 	}
 
 	/**
-	 * Add the meta box when an active collection matches the post type.
+	 * Add a box per active collection matching the post, in `menu_order`.
 	 *
 	 * @param string $post_type Post type (the action also fires for comments and links).
 	 * @param mixed  $post      Object being edited; anything but a post is ignored.
 	 * @return void
 	 */
 	public function addBox( string $post_type, mixed $post = null ): void {
-		if ( ! $post instanceof \WP_Post || ! $this->hasCollection( $post_type, $post ) || ! current_user_can( 'edit_post', $post->ID ) ) {
+		if ( ! $post instanceof \WP_Post || ! current_user_can( 'edit_post', $post->ID ) ) {
 			return;
 		}
-		add_meta_box(
-			self::BOX_ID,
-			__( 'Fields', 'normalized-fields' ),
-			array( $this, 'render' ),
-			$post_type,
-			'normal',
-			'high'
-		);
+		$block = function_exists( 'use_block_editor_for_post' ) && use_block_editor_for_post( $post );
+		foreach ( Presentation::sort( $this->collections( $post_type, $post ) ) as $group ) {
+			$look = Presentation::of( $group );
+			$id   = self::boxId( (string) $group['key'] );
+			// The block editor shows only its own areas; "after title" becomes the top of the main column there.
+			$context = match ( $look['position'] ) {
+				'side'            => 'side',
+				'acf_after_title' => $block ? 'normal' : self::AFTER_TITLE,
+				default           => 'normal',
+			};
+			add_meta_box(
+				$id,
+				(string) ( $group['title'] ?? '' ),
+				array( $this, 'render' ),
+				$post_type,
+				$context,
+				'acf_after_title' === $look['position'] ? 'high' : 'default',
+				array(
+					'collection' => (string) $group['key'],
+					'look'       => $look,
+				)
+			);
+			if ( 'seamless' === $look['style'] ) {
+				add_filter(
+					'postbox_classes_' . $post_type . '_' . $id,
+					static fn( array $classes ): array => array_merge( $classes, array( 'nf-seamless' ) )
+				);
+			}
+			$this->hide = array_values( array_unique( array_merge( $this->hide, $look['hide_on_screen'] ) ) );
+		}
 	}
 
 	/**
-	 * Print the mount point.
+	 * Meta box id of a collection.
+	 *
+	 * @param string $key Collection key.
+	 * @return string
+	 */
+	public static function boxId( string $key ): string {
+		return self::BOX_ID . '-' . sanitize_key( $key );
+	}
+
+	/**
+	 * Print the boxes placed after the title (classic editor).
 	 *
 	 * @param \WP_Post $post Post being edited.
 	 * @return void
 	 */
-	public function render( \WP_Post $post ): void {
-		echo '<div id="nf-edit-form-root" data-type="post" data-id="' . esc_attr( (string) absint( $post->ID ) ) . '"></div>';
+	public function afterTitle( \WP_Post $post ): void {
+		echo '<div id="nf-after-title" class="nf-after-title">';
+		do_meta_boxes( get_current_screen(), self::AFTER_TITLE, $post );
+		echo '</div>';
+	}
+
+	/**
+	 * Hide the screen elements the collections ask to hide (classic editor; the block editor has no such slots).
+	 *
+	 * @return void
+	 */
+	public function hideStyles(): void {
+		if ( array() === $this->hide ) {
+			return;
+		}
+		$selectors = array_map( static fn( string $item ): string => Presentation::HIDE[ $item ], $this->hide );
+		echo '<style id="nf-hide-on-screen">' . esc_html( implode( ', ', $selectors ) ) . ' { display: none !important; }</style>';
+	}
+
+	/**
+	 * Print a collection's mount point; the form draws the collection's fields into it.
+	 *
+	 * @param \WP_Post            $post Post being edited.
+	 * @param array<string,mixed> $box  Meta box, with the collection key and presentation in `args`.
+	 * @return void
+	 */
+	public function render( \WP_Post $post, array $box = array() ): void {
+		$args = (array) ( $box['args'] ?? array() );
+		$look = (array) ( $args['look'] ?? array() );
+		printf(
+			'<div class="nf-edit-form-mount" data-type="post" data-id="%1$s" data-collection="%2$s" data-label="%3$s" data-instructions="%4$s"></div>',
+			esc_attr( (string) absint( $post->ID ) ),
+			esc_attr( (string) ( $args['collection'] ?? '' ) ),
+			esc_attr( (string) ( $look['label_placement'] ?? 'top' ) ),
+			esc_attr( (string) ( $look['instruction_placement'] ?? 'label' ) )
+		);
 	}
 
 	/**
@@ -106,16 +187,28 @@ final class EditFormBox {
 	 * @return bool
 	 */
 	private function hasCollection( string $post_type, ?\WP_Post $post = null ): bool {
+		return array() !== $this->collections( $post_type, $post );
+	}
+
+	/**
+	 * Active collections matching the post type (and the post, when given).
+	 *
+	 * @param string        $post_type Post type.
+	 * @param \WP_Post|null $post      Post being edited, for the post and status rules; null matches on type only.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function collections( string $post_type, ?\WP_Post $post = null ): array {
 		$screen = array( 'post_type' => $post_type );
 		if ( null !== $post ) {
 			$screen['post']        = (string) $post->ID;
 			$screen['post_status'] = $post->post_status;
 		}
+		$out = array();
 		foreach ( $this->registry->groups( $screen ) as $group ) {
 			if ( ! isset( $group['active'] ) || $group['active'] ) {
-				return true;
+				$out[ (string) $group['key'] ] = $group;
 			}
 		}
-		return false;
+		return array_values( $out );
 	}
 }
