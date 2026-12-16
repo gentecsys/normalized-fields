@@ -159,6 +159,24 @@ describe( 'field settings', () => {
 			[ 'size_min_max' ]
 		);
 		assert.deepEqual(
+			validateSettings( {
+				type: 'gallery',
+				min_width: '800',
+				max_width: '400',
+				min_height: '1',
+				max_height: '2',
+			} ),
+			[ 'width_min_max' ]
+		);
+		assert.deepEqual(
+			validateSettings( {
+				type: 'image',
+				min_height: '9',
+				max_height: '3',
+			} ),
+			[ 'height_min_max' ]
+		);
+		assert.deepEqual(
 			validateSettings( { type: 'taxonomy', taxonomy: '' } ),
 			[ 'taxonomy_empty' ]
 		);

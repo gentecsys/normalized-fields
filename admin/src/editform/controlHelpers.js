@@ -6,6 +6,8 @@
  * text field an HTML string.
  */
 
+import { __, sprintf } from '@wordpress/i18n';
+
 export const MEDIA_TYPES = [ 'image', 'file', 'gallery' ];
 export const RELATION_TYPES = [
 	'post_object',
@@ -209,4 +211,116 @@ export function mapValue( value ) {
  */
 export function isBlank( value ) {
 	return ! ( value.url || value.address || value.lat || value.lng );
+}
+
+/**
+ * First limit a media-library attachment breaks, in the same words as the server's check.
+ *
+ * @param {Object} field Field definition (`min_width`, `max_width`, `min_height`, `max_height`, `min_size`, `max_size` in MB, `mime_types`).
+ * @param {Object} file  Attachment as the media frame returns it (`filename`, `filesizeInBytes`, `width`, `height`).
+ * @return {string} Error message, or an empty string when the file is within the limits.
+ */
+export function mediaLimitError( field, file ) {
+	const name = String( file?.filename || `#${ file?.id ?? '' }` );
+	const types = String( field.mime_types ?? '' )
+		.split( ',' )
+		.map( ( t ) => t.trim().replace( /^\./, '' ).toLowerCase() )
+		.filter( Boolean );
+	const ext = name.includes( '.' )
+		? name.split( '.' ).pop().toLowerCase()
+		: '';
+	if ( types.length && ! types.includes( ext ) ) {
+		return sprintf(
+			/* translators: 1: file name, 2: allowed file types. */
+			__(
+				'%1$s is not an allowed file type (%2$s).',
+				'normalized-fields'
+			),
+			name,
+			types.join( ', ' )
+		);
+	}
+	const bytes = Number( file?.filesizeInBytes ) || 0;
+	const minSize = Number( field.min_size ) || 0;
+	const maxSize = Number( field.max_size ) || 0;
+	if ( minSize > 0 && bytes < minSize * 1048576 ) {
+		return sprintf(
+			/* translators: 1: file name, 2: minimum size in MB. */
+			__(
+				'%1$s is smaller than the minimum file size of %2$s MB.',
+				'normalized-fields'
+			),
+			name,
+			String( minSize )
+		);
+	}
+	if ( maxSize > 0 && bytes > maxSize * 1048576 ) {
+		return sprintf(
+			/* translators: 1: file name, 2: maximum size in MB. */
+			__(
+				'%1$s is larger than the maximum file size of %2$s MB.',
+				'normalized-fields'
+			),
+			name,
+			String( maxSize )
+		);
+	}
+	if ( field.type === 'file' ) {
+		return '';
+	}
+	const width = Number( file?.width ) || 0;
+	const height = Number( file?.height ) || 0;
+	const rules = [
+		[
+			'min_width',
+			width,
+			true,
+			/* translators: 1: file name, 2: minimum width in px. */
+			__(
+				'%1$s is narrower than the minimum width of %2$d px.',
+				'normalized-fields'
+			),
+		],
+		[
+			'max_width',
+			width,
+			false,
+			/* translators: 1: file name, 2: maximum width in px. */
+			__(
+				'%1$s is wider than the maximum width of %2$d px.',
+				'normalized-fields'
+			),
+		],
+		[
+			'min_height',
+			height,
+			true,
+			/* translators: 1: file name, 2: minimum height in px. */
+			__(
+				'%1$s is shorter than the minimum height of %2$d px.',
+				'normalized-fields'
+			),
+		],
+		[
+			'max_height',
+			height,
+			false,
+			/* translators: 1: file name, 2: maximum height in px. */
+			__(
+				'%1$s is taller than the maximum height of %2$d px.',
+				'normalized-fields'
+			),
+		],
+	];
+	for ( const [ key, actual, isMin, text ] of rules ) {
+		const limit = Math.trunc( Number( field[ key ] ) ) || 0;
+		if (
+			limit > 0 &&
+			actual > 0 &&
+			( isMin ? actual < limit : actual > limit )
+		) {
+			return sprintf( text, name, limit );
+		}
+	}
+	return '';
 }
