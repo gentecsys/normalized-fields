@@ -1,0 +1,236 @@
+import { useEffect, useMemo, useState } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
+import apiFetch from '@wordpress/api-fetch';
+import { notify } from '../toasts/store';
+import { formatDate } from './formatDate';
+
+const CUSTOM = '__custom';
+
+const GROUPS = [
+	{
+		kind: 'date',
+		title: __( 'Date', 'normalized-fields' ),
+		presets: [ 'd/m/Y', 'm/d/Y', 'Y-m-d', 'F j, Y', 'j F Y', 'D, M j' ],
+		wpKey: 'date',
+	},
+	{
+		kind: 'time',
+		title: __( 'Time', 'normalized-fields' ),
+		presets: [ 'g:i a', 'H:i', 'h:i A', 'H:i:s' ],
+		wpKey: 'time',
+	},
+	{
+		kind: 'date_time',
+		title: __( 'Date and time', 'normalized-fields' ),
+		presets: [ 'd/m/Y g:i a', 'Y-m-d H:i', 'm/d/Y g:i a', 'F j, Y g:i a' ],
+		wpKey: null,
+	},
+];
+
+const PURPOSES = [
+	{
+		name: 'display',
+		title: __( 'Display format', 'normalized-fields' ),
+		help: __( 'Shown in the edit form.', 'normalized-fields' ),
+	},
+	{
+		name: 'return',
+		title: __( 'Return format', 'normalized-fields' ),
+		help: __( 'Returned by get_field().', 'normalized-fields' ),
+	},
+];
+
+function FormatControl( { group, purpose, value, defaults, wp, onChange } ) {
+	const id = `nf-format-${ group.kind }-${ purpose.name }`;
+	const now = useMemo( () => new Date(), [] );
+	const presets = useMemo( () => {
+		const list = [ ...group.presets ];
+		if ( group.wpKey && wp[ group.wpKey ] ) {
+			list.unshift( wp[ group.wpKey ] );
+		}
+		return [ ...new Set( list ) ];
+	}, [ group, wp ] );
+	const effective = value || defaults;
+	const isPreset = value === '' || presets.includes( value );
+	const [ custom, setCustom ] = useState( ! isPreset );
+	const selected = custom ? CUSTOM : value;
+
+	return (
+		<div className="nf-settings__control">
+			<label htmlFor={ id }>{ purpose.title }</label>
+			<select
+				id={ id }
+				value={ selected }
+				aria-describedby={ `${ id }-help ${ id }-preview` }
+				onChange={ ( event ) => {
+					if ( event.target.value === CUSTOM ) {
+						setCustom( true );
+						return;
+					}
+					setCustom( false );
+					onChange( event.target.value );
+				} }
+			>
+				<option value="">
+					{ __( 'Default', 'normalized-fields' ) }
+					{ ' (' + formatDate( defaults, now ) + ')' }
+				</option>
+				{ presets.map( ( preset ) => (
+					<option key={ preset } value={ preset }>
+						{ formatDate( preset, now ) + '  (' + preset + ')' }
+					</option>
+				) ) }
+				<option value={ CUSTOM }>
+					{ __( 'Custom…', 'normalized-fields' ) }
+				</option>
+			</select>
+			{ custom && (
+				<>
+					<label
+						className="nf-settings__sub"
+						htmlFor={ id + '-custom' }
+					>
+						{ __( 'Custom format', 'normalized-fields' ) }
+					</label>
+					<input
+						id={ id + '-custom' }
+						type="text"
+						className="nf-settings__input"
+						value={ value }
+						maxLength={ 40 }
+						spellCheck={ false }
+						onChange={ ( event ) => onChange( event.target.value ) }
+					/>
+				</>
+			) }
+			<p id={ id + '-help' } className="nf-muted">
+				{ purpose.help }
+			</p>
+			<p id={ id + '-preview' } className="nf-settings__preview">
+				{ __( 'Preview:', 'normalized-fields' ) }{ ' ' }
+				<strong>{ formatDate( effective, now ) }</strong>
+			</p>
+		</div>
+	);
+}
+
+export default function SettingsScreen() {
+	const [ data, setData ] = useState( null );
+	const [ values, setValues ] = useState( {} );
+	const [ saving, setSaving ] = useState( false );
+	const [ failed, setFailed ] = useState( false );
+
+	useEffect( () => {
+		apiFetch( { path: '/nf/v1/admin/settings' } )
+			.then( ( response ) => {
+				setData( response );
+				setValues( response.settings );
+			} )
+			.catch( () => setFailed( true ) );
+	}, [] );
+
+	if ( failed ) {
+		return (
+			<section className="nf-admin__panel">
+				<div className="nf-card nf-empty" role="alert">
+					<p className="nf-empty__text">
+						{ __(
+							'The settings could not be loaded.',
+							'normalized-fields'
+						) }
+					</p>
+				</div>
+			</section>
+		);
+	}
+	if ( ! data ) {
+		return (
+			<section className="nf-admin__panel" aria-busy="true">
+				<div className="nf-card nf-empty">
+					<p className="nf-empty__text">
+						{ __( 'Loading…', 'normalized-fields' ) }
+					</p>
+				</div>
+			</section>
+		);
+	}
+
+	const save = async ( event ) => {
+		event.preventDefault();
+		setSaving( true );
+		try {
+			const response = await apiFetch( {
+				path: '/nf/v1/admin/settings',
+				method: 'PUT',
+				data: values,
+			} );
+			setData( response );
+			setValues( response.settings );
+			notify( 'success', __( 'Settings saved.', 'normalized-fields' ) );
+		} catch ( error ) {
+			notify(
+				'error',
+				error?.message ||
+					__(
+						'The settings could not be saved.',
+						'normalized-fields'
+					)
+			);
+		}
+		setSaving( false );
+	};
+
+	return (
+		<section className="nf-admin__panel">
+			<form className="nf-card nf-settings" onSubmit={ save }>
+				<h2 className="nf-settings__title">
+					{ __( 'Date and time formats', 'normalized-fields' ) }
+				</h2>
+				<p className="nf-muted">
+					{ __(
+						'Date fields use these formats unless a field sets its own. Formats follow the PHP date() syntax.',
+						'normalized-fields'
+					) }
+				</p>
+				{ GROUPS.map( ( group ) => (
+					<fieldset key={ group.kind } className="nf-settings__group">
+						<legend>{ group.title }</legend>
+						<div className="nf-settings__row">
+							{ PURPOSES.map( ( purpose ) => {
+								const key = `${ group.kind }_${ purpose.name }_format`;
+								return (
+									<FormatControl
+										key={ key }
+										group={ group }
+										purpose={ purpose }
+										value={ values[ key ] ?? '' }
+										defaults={ data.defaults[ group.kind ] }
+										wp={ data.wp }
+										onChange={ ( next ) =>
+											setValues( ( prev ) => ( {
+												...prev,
+												[ key ]: next,
+											} ) )
+										}
+									/>
+								);
+							} ) }
+						</div>
+					</fieldset>
+				) ) }
+				<div className="nf-settings__actions">
+					<button
+						type="submit"
+						className="button button-primary"
+						disabled={ saving }
+						aria-disabled={ saving }
+					>
+						{ saving
+							? __( 'Saving…', 'normalized-fields' )
+							: __( 'Save settings', 'normalized-fields' ) }
+					</button>
+				</div>
+			</form>
+		</section>
+	);
+}

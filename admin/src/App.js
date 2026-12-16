@@ -6,10 +6,11 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Icon, category, tool } from '@wordpress/icons';
+import { Icon, category, cog, tool } from '@wordpress/icons';
 import CollectionsList from './CollectionsList';
 import CollectionBuilder from './CollectionBuilder';
 import NoticeBar from './NoticeBar';
+import SettingsScreen from './settings/SettingsScreen';
 import ToastRegion from './toasts/ToastRegion';
 
 const pulse = (
@@ -33,6 +34,11 @@ const SECTIONS = [
 	},
 	{ name: 'tools', title: __( 'Tools', 'normalized-fields' ), icon: tool },
 	{ name: 'health', title: __( 'Health', 'normalized-fields' ), icon: pulse },
+	{
+		name: 'settings',
+		title: __( 'Settings', 'normalized-fields' ),
+		icon: cog,
+	},
 ];
 
 const DEFAULT_SECTION = SECTIONS[ 0 ].name;
@@ -265,6 +271,10 @@ export default function App() {
 				onOpen={ ( key ) => navigate( 'collections', key ) }
 			/>
 		);
+	}
+
+	if ( current === 'settings' ) {
+		screen = <SettingsScreen />;
 	}
 
 	return (
