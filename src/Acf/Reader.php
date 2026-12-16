@@ -805,7 +805,25 @@ final class Reader {
 			return null;
 		}
 		$raw = $this->compositeRaw( is_array( $stored ) ? $stored : array(), $parts );
-		return array() === $raw ? null : $raw;
+		return array() === $raw ? null : self::trimLink( $field, $raw );
+	}
+
+	/**
+	 * A link without an internal target loads as ACF's three parts: the unset `type` and `post_id` are left out.
+	 *
+	 * @param array<string,mixed> $field Field definition.
+	 * @param array<string,mixed> $raw   Raw children.
+	 * @return array<string,mixed>
+	 */
+	private static function trimLink( array $field, array $raw ): array {
+		if ( 'link' === ( $field['type'] ?? '' ) ) {
+			foreach ( array( 'type', 'post_id' ) as $part ) {
+				if ( '' === ( $raw[ $part ] ?? null ) ) {
+					unset( $raw[ $part ] );
+				}
+			}
+		}
+		return $raw;
 	}
 
 	/**
@@ -826,6 +844,7 @@ final class Reader {
 				$value = $this->compositeRaw( is_array( $value ) ? $value : array(), $inner );
 				if ( array() !== $value ) {
 					$found = true;
+					$value = self::trimLink( (array) $part['field'], $value );
 				}
 				$raw[ $slot ] = array() === $value ? '' : $value;
 				continue;

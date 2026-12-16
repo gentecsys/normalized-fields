@@ -93,9 +93,11 @@ final class TypeMap {
 		$key  = (string) ( $field['key'] ?? '' );
 		if ( 'link' === $type ) {
 			$parts = array(
-				'url'    => DataTable::Str,
-				'title'  => DataTable::Str,
-				'target' => DataTable::Str,
+				'url'     => DataTable::Str,
+				'title'   => DataTable::Str,
+				'target'  => DataTable::Str,
+				'type'    => DataTable::Str,
+				'post_id' => DataTable::Int,
 			);
 		} elseif ( 'google_map' === $type ) {
 			$parts = array(
@@ -233,7 +235,7 @@ final class TypeMap {
 	/**
 	 * Normalise a group-like value (see composite()) into an array keyed by child name.
 	 *
-	 * Link: {url,title,target}. Google Map: {lat,lng,address,zoom}; extra keys are dropped.
+	 * Link: {url,title,target,type,post_id}. Google Map: {lat,lng,address,zoom}; extra keys are dropped.
 	 *
 	 * @param array<string,mixed> $field ACF field.
 	 * @param mixed               $value Raw ACF value.

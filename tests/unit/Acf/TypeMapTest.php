@@ -113,7 +113,7 @@ class TypeMapTest extends WP_UnitTestCase {
 	 */
 	public function test_composite_parts() {
 		$link = TypeMap::composite( $this->field( 'field_l', 'link' ) );
-		$this->assertSame( array( 'url', 'title', 'target' ), array_column( $link, 'name' ) );
+		$this->assertSame( array( 'url', 'title', 'target', 'type', 'post_id' ), array_column( $link, 'name' ) );
 		$this->assertSame( 'field_l__url', $link[0]['key'] );
 		$map = TypeMap::composite( $this->field( 'field_m', 'google_map' ) );
 		$this->assertSame( array( 'lat', 'lng', 'address', 'zoom' ), array_column( $map, 'name' ) );

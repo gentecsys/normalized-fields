@@ -36,11 +36,11 @@ const TAXONOMY_FORMAT_LABELS = {
 	object: __( 'Term object', 'normalized-fields' ),
 };
 
-const site = () =>
+export const site = () =>
 	( typeof window !== 'undefined' && window.nfAdmin?.site ) || {};
 
 // Token field over a list of site choices (post types, roles). Tokens show labels; the stored value is the slug.
-function SlugTokens( { label, help, choices, value, onChange } ) {
+export function SlugTokens( { label, help, choices, value, onChange } ) {
 	const stored = toList( value );
 	return (
 		<FormTokenField
