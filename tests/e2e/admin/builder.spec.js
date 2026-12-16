@@ -199,4 +199,17 @@ test( 'nav order, type badge on the key line, and no page overflow at 390px', as
 			document.documentElement.clientWidth
 	);
 	expect( overflow ).toBeLessThanOrEqual( 0 );
+
+	// A sub-field's settings panel is narrower still: its inputs stay inside it.
+	await page.getByRole( 'button', { name: 'Add sub-field' } ).first().click();
+	const sub = page.locator( '.nf-field__children .nf-field__row' ).first();
+	await sub.getByLabel( 'Label', { exact: true } ).fill( 'Inner' );
+	await page.getByRole( 'button', { name: /Settings for Inner/ } ).click();
+	const spill = await page
+		.locator( '.nf-field__settings' )
+		.evaluateAll( ( panels ) =>
+			panels.map( ( p ) => p.scrollWidth - p.clientWidth )
+		);
+	expect( spill.length ).toBeGreaterThan( 1 );
+	expect( Math.max( ...spill ) ).toBeLessThanOrEqual( 0 );
 } );
