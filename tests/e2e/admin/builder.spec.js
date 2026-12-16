@@ -1,182 +1,202 @@
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require( '@playwright/test' );
 
-const ADMIN = "/wp-admin/admin.php?page=nf";
+const ADMIN = '/wp-admin/admin.php?page=nf';
 
-test.beforeEach(async ({ page }) => {
-  await page.goto("/wp-login.php");
-  await page.fill("#user_login", "admin");
-  await page.fill("#user_pass", "password");
-  await page.click("#wp-submit");
-  await page.waitForURL(/wp-admin/);
-});
+test.beforeEach( async ( { page } ) => {
+	await page.goto( '/wp-login.php' );
+	await page.fill( '#user_login', 'admin' );
+	await page.fill( '#user_pass', 'password' );
+	await page.click( '#wp-submit' );
+	await page.waitForURL( /wp-admin/ );
+} );
 
-test("builds a collection with a field and REST profile, and saves it", async ({
-  page,
-}) => {
-  const errors = [];
-  page.on("console", (m) => {
-    if (m.type() === "error") {
-      errors.push(m.text());
-    }
-  });
+test( 'builds a collection with a field and REST profile, and saves it', async ( {
+	page,
+} ) => {
+	const errors = [];
+	page.on( 'console', ( m ) => {
+		if ( m.type() === 'error' ) {
+			errors.push( m.text() );
+		}
+	} );
 
-  await page.goto(ADMIN);
-  await page.getByRole("button", { name: "Add collection" }).click();
-  await page.getByLabel("Collection title").fill("E2E collection");
-  await page.getByRole("button", { name: "Add field" }).first().click();
+	await page.goto( ADMIN );
+	await page.getByRole( 'button', { name: 'Add collection' } ).click();
+	await page.getByLabel( 'Collection title' ).fill( 'E2E collection' );
+	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
 
-  const row = page.locator(".nf-field__row").first();
-  await row.getByLabel("Label", { exact: true }).fill("Subtitle");
-  await expect(row.getByLabel("Name", { exact: true })).toHaveValue("subtitle");
+	const row = page.locator( '.nf-field__row' ).first();
+	await row.getByLabel( 'Label', { exact: true } ).fill( 'Subtitle' );
+	await expect( row.getByLabel( 'Name', { exact: true } ) ).toHaveValue(
+		'subtitle'
+	);
 
-  // The REST switches live in the side card, one pair per field.
-  const show = page.getByLabel("Show Subtitle in REST");
-  const filterable = page.getByLabel("Subtitle filterable in REST");
-  await expect(filterable).toBeDisabled();
-  await show.check();
-  await expect(filterable).toBeEnabled();
-  await filterable.check();
-  await show.uncheck();
-  await expect(filterable).not.toBeChecked();
+	// The REST switches live in the side card, one pair per field.
+	const show = page.getByLabel( 'Show Subtitle in REST' );
+	const filterable = page.getByLabel( 'Subtitle filterable in REST' );
+	await expect( filterable ).toBeDisabled();
+	await show.check();
+	await expect( filterable ).toBeEnabled();
+	await filterable.check();
+	await show.uncheck();
+	await expect( filterable ).not.toBeChecked();
 
-  await show.check();
-  await filterable.check();
-  const saved = page.waitForResponse(
-    (r) =>
-      /nf\/v1\/admin\/collections/.test(r.url()) &&
-      r.request().method() !== "GET" &&
-      r.ok(),
-  );
-  // Save sits in the header and again in the footer.
-  await page.getByRole("button", { name: "Save collection" }).first().click();
-  await saved;
-  await expect(page.getByRole("status").first()).toContainText(
-    "All changes saved",
-  );
-  expect(errors).toEqual([]);
-});
+	await show.check();
+	await filterable.check();
+	const saved = page.waitForResponse(
+		( r ) =>
+			/nf\/v1\/admin\/collections/.test( r.url() ) &&
+			r.request().method() !== 'GET' &&
+			r.ok()
+	);
+	// Save sits in the header and again in the footer.
+	await page
+		.getByRole( 'button', { name: 'Save collection' } )
+		.first()
+		.click();
+	await saved;
+	await expect( page.getByRole( 'status' ).first() ).toContainText(
+		'All changes saved'
+	);
+	expect( errors ).toEqual( [] );
+} );
 
-test("field settings open from the Settings button and save from the footer", async ({
-  page,
-}) => {
-  await page.goto(ADMIN);
-  await page.getByRole("button", { name: "Add collection" }).click();
-  await page.getByLabel("Collection title").fill("E2E footer save");
-  await page.getByRole("button", { name: "Add field" }).first().click();
-  const row = page.locator(".nf-field__row").first();
-  await row.getByLabel("Label", { exact: true }).fill("Notes");
+test( 'field settings open from the Settings button and save from the footer', async ( {
+	page,
+} ) => {
+	await page.goto( ADMIN );
+	await page.getByRole( 'button', { name: 'Add collection' } ).click();
+	await page.getByLabel( 'Collection title' ).fill( 'E2E footer save' );
+	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
+	const row = page.locator( '.nf-field__row' ).first();
+	await row.getByLabel( 'Label', { exact: true } ).fill( 'Notes' );
 
-  const toggle = page.getByRole("button", { name: /Settings for Notes/ });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  const options = page.getByRole("group", { name: "Options" });
-  await expect(options.getByLabel("Required")).toBeVisible();
+	const toggle = page.getByRole( 'button', { name: /Settings for Notes/ } );
+	await expect( toggle ).toHaveAttribute( 'aria-expanded', 'false' );
+	await toggle.click();
+	await expect( toggle ).toHaveAttribute( 'aria-expanded', 'true' );
+	const options = page.getByRole( 'group', { name: 'Options' } );
+	await expect( options.getByLabel( 'Required' ) ).toBeVisible();
 
-  const saved = page.waitForResponse(
-    (r) =>
-      /nf\/v1\/admin\/collections/.test(r.url()) &&
-      r.request().method() !== "GET" &&
-      r.ok(),
-  );
-  await page.getByRole("button", { name: "Save collection" }).last().click();
-  await saved;
-  await expect(page.getByRole("status").first()).toContainText(
-    "All changes saved",
-  );
-});
+	const saved = page.waitForResponse(
+		( r ) =>
+			/nf\/v1\/admin\/collections/.test( r.url() ) &&
+			r.request().method() !== 'GET' &&
+			r.ok()
+	);
+	await page
+		.getByRole( 'button', { name: 'Save collection' } )
+		.last()
+		.click();
+	await saved;
+	await expect( page.getByRole( 'status' ).first() ).toContainText(
+		'All changes saved'
+	);
+} );
 
-test("field settings describe the field type and follow a type change", async ({
-  page,
-}) => {
-  await page.goto(ADMIN);
-  await page.getByRole("button", { name: "Add collection" }).click();
-  await page.getByRole("button", { name: "Add field" }).first().click();
-  const row = page.locator(".nf-field__row").first();
-  await row.getByLabel("Label", { exact: true }).fill("Items");
-  await page.getByRole("button", { name: /Settings for Items/ }).click();
-  const desc = page.locator(".nf-settings__type-desc").first();
-  await expect(desc).toContainText("A single line of text");
-  await row.getByLabel("Type", { exact: true }).selectOption("repeater");
-  await expect(desc).toContainText("A list of rows");
-});
+test( 'field settings describe the field type and follow a type change', async ( {
+	page,
+} ) => {
+	await page.goto( ADMIN );
+	await page.getByRole( 'button', { name: 'Add collection' } ).click();
+	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
+	const row = page.locator( '.nf-field__row' ).first();
+	await row.getByLabel( 'Label', { exact: true } ).fill( 'Items' );
+	await page.getByRole( 'button', { name: /Settings for Items/ } ).click();
+	const desc = page.locator( '.nf-settings__type-desc' ).first();
+	await expect( desc ).toContainText( 'A single line of text' );
+	await row.getByLabel( 'Type', { exact: true } ).selectOption( 'repeater' );
+	await expect( desc ).toContainText( 'A list of rows' );
+} );
 
-test("every control in the builder has an accessible name", async ({
-  page,
-}) => {
-  await page.goto(ADMIN);
-  await page.getByRole("button", { name: "Add collection" }).click();
-  await page.getByRole("button", { name: "Add field" }).first().click();
-  const unlabelled = await page
-    .locator(".nf-builder input, .nf-builder select, .nf-builder button")
-    .evaluateAll((els) =>
-      els
-        .filter(
-          (el) =>
-            !el.getAttribute("aria-label") &&
-            !el.getAttribute("aria-labelledby") &&
-            !el.labels?.length &&
-            !el.textContent.trim(),
-        )
-        .map((el) => el.outerHTML.slice(0, 80)),
-    );
-  expect(unlabelled).toEqual([]);
-});
+test( 'every control in the builder has an accessible name', async ( {
+	page,
+} ) => {
+	await page.goto( ADMIN );
+	await page.getByRole( 'button', { name: 'Add collection' } ).click();
+	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
+	const unlabelled = await page
+		.locator( '.nf-builder input, .nf-builder select, .nf-builder button' )
+		.evaluateAll( ( els ) =>
+			els
+				.filter(
+					( el ) =>
+						! el.getAttribute( 'aria-label' ) &&
+						! el.getAttribute( 'aria-labelledby' ) &&
+						! el.labels?.length &&
+						! el.textContent.trim()
+				)
+				.map( ( el ) => el.outerHTML.slice( 0, 80 ) )
+		);
+	expect( unlabelled ).toEqual( [] );
+} );
 
-test("saving shows a toast that can be closed and dismisses on its own", async ({
-  page,
-}) => {
-  await page.goto(ADMIN);
-  await page.getByRole("button", { name: "Add collection" }).click();
-  await page.getByLabel("Collection title").fill("E2E toast");
-  await page.getByRole("button", { name: "Save collection" }).first().click();
+test( 'saving shows a toast that can be closed and dismisses on its own', async ( {
+	page,
+} ) => {
+	await page.goto( ADMIN );
+	await page.getByRole( 'button', { name: 'Add collection' } ).click();
+	await page.getByLabel( 'Collection title' ).fill( 'E2E toast' );
+	await page
+		.getByRole( 'button', { name: 'Save collection' } )
+		.first()
+		.click();
 
-  const toast = page.locator(".nf-toast.is-success");
-  await expect(toast).toContainText("Collection saved.");
-  await expect(page.locator("#a11y-speak-polite")).toContainText(
-    "Collection saved.",
-  );
-  await toast.getByRole("button", { name: "Dismiss notification" }).click();
-  await expect(toast).toHaveCount(0);
+	const toast = page.locator( '.nf-toast.is-success' );
+	await expect( toast ).toContainText( 'Collection saved.' );
+	await expect( page.locator( '#a11y-speak-polite' ) ).toContainText(
+		'Collection saved.'
+	);
+	await toast.getByRole( 'button', { name: 'Dismiss notification' } ).click();
+	await expect( toast ).toHaveCount( 0 );
 
-  await page.getByLabel("Collection title").fill("E2E toast again");
-  await page.getByRole("button", { name: "Save collection" }).first().click();
-  await expect(toast).toBeVisible();
-  await expect(toast).toHaveCount(0, { timeout: 8000 });
-});
+	await page.getByLabel( 'Collection title' ).fill( 'E2E toast again' );
+	await page
+		.getByRole( 'button', { name: 'Save collection' } )
+		.first()
+		.click();
+	await expect( toast ).toBeVisible();
+	await expect( toast ).toHaveCount( 0, { timeout: 8000 } );
+} );
 
-test("nav order, type badge on the key line, and no page overflow at 390px", async ({
-  page,
-}) => {
-  await page.goto(ADMIN);
-  const nav = await page.locator(".nf-nav__item").allTextContents();
-  const order = nav.map((t) => t.trim());
-  expect(order.indexOf("Settings")).toBeGreaterThan(order.indexOf("Tools"));
-  expect(order.indexOf("Settings")).toBeLessThan(order.indexOf("Health"));
+test( 'nav order, type badge on the key line, and no page overflow at 390px', async ( {
+	page,
+} ) => {
+	await page.goto( ADMIN );
+	const nav = await page.locator( '.nf-nav__item' ).allTextContents();
+	const order = nav.map( ( t ) => t.trim() );
+	expect( order.indexOf( 'Settings' ) ).toBeGreaterThan(
+		order.indexOf( 'Tools' )
+	);
+	expect( order.indexOf( 'Settings' ) ).toBeLessThan(
+		order.indexOf( 'Health' )
+	);
 
-  await page.getByRole("button", { name: "Add collection" }).click();
-  await page.getByRole("button", { name: "Add field" }).first().click();
-  const row = page.locator(".nf-field__row").first();
-  await row.getByLabel("Label", { exact: true }).fill("Items");
-  await row.getByLabel("Type", { exact: true }).selectOption("repeater");
+	await page.getByRole( 'button', { name: 'Add collection' } ).click();
+	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
+	const row = page.locator( '.nf-field__row' ).first();
+	await row.getByLabel( 'Label', { exact: true } ).fill( 'Items' );
+	await row.getByLabel( 'Type', { exact: true } ).selectOption( 'repeater' );
 
-  for (const width of [1600, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    const badge = page.locator(".nf-type-badge--layout").first();
-    await expect(badge).toHaveText("Series");
-    const key = page.locator(".nf-field__meta code").first();
-    const b = await badge.boundingBox();
-    const k = await key.boundingBox();
-    // Same line: vertical centres within a few pixels.
-    expect(Math.abs(b.y + b.height / 2 - (k.y + k.height / 2))).toBeLessThan(6);
-  }
+	for ( const width of [ 1600, 390 ] ) {
+		await page.setViewportSize( { width, height: 900 } );
+		const badge = page.locator( '.nf-type-badge--layout' ).first();
+		await expect( badge ).toHaveText( 'Series' );
+		const key = page.locator( '.nf-field__meta code' ).first();
+		const b = await badge.boundingBox();
+		const k = await key.boundingBox();
+		// Same line: vertical centres within a few pixels.
+		expect(
+			Math.abs( b.y + b.height / 2 - ( k.y + k.height / 2 ) )
+		).toBeLessThan( 6 );
+	}
 
-  await page.setViewportSize({ width: 390, height: 900 });
-  await page.getByRole("button", { name: /Settings for Items/ }).click();
-  const overflow = await page.evaluate(
-    () =>
-      document.documentElement.scrollWidth -
-      document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-});
+	await page.setViewportSize( { width: 390, height: 900 } );
+	await page.getByRole( 'button', { name: /Settings for Items/ } ).click();
+	const overflow = await page.evaluate(
+		() =>
+			document.documentElement.scrollWidth -
+			document.documentElement.clientWidth
+	);
+	expect( overflow ).toBeLessThanOrEqual( 0 );
+} );
