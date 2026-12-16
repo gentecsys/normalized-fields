@@ -781,6 +781,11 @@ a.nf-collection-title:focus-visible {
 	gap: 24px;
 }
 
+/* Sections shrink with a narrow panel (sub-fields on phones). */
+.nf-settings__section {
+	min-width: 0;
+}
+
 .nf-settings__section + .nf-settings__section {
 	padding-top: 20px;
 	border-top: 1px solid var(--nf-border);
@@ -802,9 +807,13 @@ a.nf-collection-title:focus-visible {
 
 .nf-settings__grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
 	gap: 20px 24px;
 	align-items: start;
+}
+
+.nf-settings__grid > * {
+	min-width: 0;
 }
 
 .nf-settings__grid > .nf-settings__wide,
@@ -912,10 +921,15 @@ a.nf-collection-title:focus-visible {
 	margin-bottom: 8px;
 }
 
+/* Token fields keep their border inside a narrow panel. */
+.nf-builder .components-form-token-field__input-container {
+	box-sizing: border-box;
+}
+
 /* On/off options sit together under the inputs, after a divider */
 .nf-settings__options {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
 	gap: 14px 24px;
 	margin-top: 20px;
 	padding-top: 18px;
