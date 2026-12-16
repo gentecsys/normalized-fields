@@ -246,7 +246,7 @@ final class ComplexFormatters {
 	}
 
 	/**
-	 * Link: the URL, or an array with title, url and target.
+	 * Link: the URL, or an array with title, url and target (and `type` and `post_id` for an internal link).
 	 *
 	 * @param mixed               $value   Raw value.
 	 * @param mixed               $post_id ACF post ID.
@@ -260,6 +260,7 @@ final class ComplexFormatters {
 		if ( is_string( $value ) ) {
 			$value = array( 'url' => $value );
 		}
+		$value = LinkValue::resolve( (array) $value );
 		$value = wp_parse_args(
 			(array) $value,
 			array(

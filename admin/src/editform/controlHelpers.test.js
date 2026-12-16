@@ -6,7 +6,10 @@ import {
 	fromIds,
 	holdsList,
 	isBlank,
+	linkKind,
+	linkKinds,
 	linkValue,
+	switchLinkKind,
 	mapValue,
 	mediaLimitError,
 	moveId,
@@ -108,7 +111,13 @@ describe( 'controlHelpers', () => {
 	} );
 
 	it( 'fills missing link and map parts', () => {
-		assert.deepEqual( linkValue( '' ), { url: '', title: '', target: '' } );
+		assert.deepEqual( linkValue( '' ), {
+			url: '',
+			title: '',
+			target: '',
+			type: 'external',
+			post_id: 0,
+		} );
 		assert.equal( linkValue( { target: '_blank' } ).target, '_blank' );
 		assert.equal( mapValue( { lat: 1.5 } ).lat, '1.5' );
 		assert.equal( isBlank( linkValue( { title: 'only' } ) ), true );
@@ -229,5 +238,60 @@ describe( 'mediaLimitError', () => {
 			mediaLimitError( { type: 'file', max_width: '1' }, file ),
 			''
 		);
+	} );
+} );
+
+describe( 'link kinds', () => {
+	it( 'follows the Link to setting', () => {
+		assert.deepEqual( linkKinds( {} ), [ 'internal', 'external' ] );
+		assert.deepEqual( linkKinds( { link_to: 'both' } ), [
+			'internal',
+			'external',
+		] );
+		assert.deepEqual( linkKinds( { link_to: 'internal' } ), [
+			'internal',
+		] );
+		assert.deepEqual( linkKinds( { link_to: 'external' } ), [
+			'external',
+		] );
+	} );
+
+	it( 'shows the saved kind when the field allows it', () => {
+		const internal = { type: 'internal', post_id: 7, url: 'x' };
+		assert.equal( linkKind( {}, internal ), 'internal' );
+		assert.equal( linkKind( {}, { url: 'https://a.test' } ), 'external' );
+		assert.equal(
+			linkKind( { link_to: 'external' }, internal ),
+			'external'
+		);
+		assert.equal( linkKind( { link_to: 'internal' }, {} ), 'internal' );
+		// A switch to internal clears the URL before a post is picked; the editor's pick keeps the kind.
+		const switched = switchLinkKind(
+			{ url: 'https://a.test' },
+			'internal'
+		);
+		assert.equal( linkKind( {}, switched ), 'external' );
+		assert.equal( linkKind( {}, switched, 'internal' ), 'internal' );
+		assert.equal(
+			linkKind( { link_to: 'external' }, {}, 'internal' ),
+			'external'
+		);
+	} );
+
+	it( 'treats an internal type without a post as external', () => {
+		assert.equal( linkValue( { type: 'internal' } ).type, 'external' );
+	} );
+
+	it( 'clears the other kind when switching, keeping text and tab', () => {
+		const out = switchLinkKind(
+			{ url: 'https://a.test', title: 'T', target: '_blank' },
+			'internal'
+		);
+		assert.equal( out.url, '' );
+		assert.equal( out.title, 'T' );
+		assert.equal( out.target, '_blank' );
+		assert.equal( out.type, 'internal' );
+		assert.equal( isBlank( out ), true );
+		assert.equal( isBlank( { ...out, post_id: 5 } ), false );
 	} );
 } );

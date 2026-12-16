@@ -174,15 +174,64 @@ export function toOption( item ) {
  * A link value with every part present.
  *
  * @param {unknown} value Stored value.
- * @return {{url: string, title: string, target: string}} Link.
+ * @return {{url: string, title: string, target: string, type: string, post_id: number}} Link; `type` is `internal` for a link to a post, else `external`.
  */
 export function linkValue( value ) {
 	const v = value && typeof value === 'object' ? value : {};
+	const postId = Number.parseInt( v.post_id, 10 );
+	const internal = v.type === 'internal' && postId > 0;
 	return {
 		...v,
 		url: String( v.url ?? '' ),
 		title: String( v.title ?? '' ),
 		target: v.target === '_blank' ? '_blank' : '',
+		type: internal ? 'internal' : 'external',
+		post_id: internal ? postId : 0,
+	};
+}
+
+/**
+ * Which kinds of link a Link field takes, from its "Link to" setting.
+ *
+ * @param {Object} field Field definition.
+ * @return {string[]} `internal`, `external`, or both.
+ */
+export function linkKinds( field ) {
+	const to = field?.link_to;
+	if ( to === 'internal' || to === 'external' ) {
+		return [ to ];
+	}
+	return [ 'internal', 'external' ];
+}
+
+/**
+ * The kind a link shows: the saved one when the field allows it, else the first allowed kind.
+ *
+ * @param {Object}  field  Field definition.
+ * @param {unknown} link   Link value.
+ * @param {string}  [pick] Kind the editor picked.
+ * @return {string} `internal` or `external`.
+ */
+export function linkKind( field, link, pick = '' ) {
+	const kinds = linkKinds( field );
+	const wanted = pick || linkValue( link ).type;
+	return kinds.includes( wanted ) ? wanted : kinds[ 0 ];
+}
+
+/**
+ * Link value after the editor switches kind: the other kind's parts are cleared, text and tab setting stay.
+ *
+ * @param {unknown} link Link value.
+ * @param {string}  kind `internal` or `external`.
+ * @return {Object} Link.
+ */
+export function switchLinkKind( link, kind ) {
+	const v = linkValue( link );
+	return {
+		...v,
+		url: '',
+		post_id: 0,
+		type: kind === 'internal' ? 'internal' : 'external',
 	};
 }
 
@@ -210,7 +259,13 @@ export function mapValue( value ) {
  * @return {boolean} True when the main parts are blank.
  */
 export function isBlank( value ) {
-	return ! ( value.url || value.address || value.lat || value.lng );
+	return ! (
+		value.url ||
+		value.post_id > 0 ||
+		value.address ||
+		value.lat ||
+		value.lng
+	);
 }
 
 /**

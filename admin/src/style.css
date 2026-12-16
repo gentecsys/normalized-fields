@@ -1441,3 +1441,29 @@ a.nf-collection-title:focus-visible {
 .nf-settings__actions {
 	margin-top: 24px;
 }
+
+/* Link field: Internal / External switch and the picked post. */
+.nf-admin .nf-link-kind,
+.nf-edit-field .nf-link-kind {
+	display: flex;
+	gap: 0;
+	margin-bottom: 12px;
+}
+
+.nf-link-kind .components-button {
+	border-radius: 0;
+	justify-content: center;
+	min-width: 96px;
+}
+
+.nf-link-kind .components-button:first-child {
+	border-radius: 4px 0 0 4px;
+}
+
+.nf-link-kind .components-button:last-child {
+	border-radius: 0 4px 4px 0;
+}
+
+.nf-edit-field__selected {
+	margin: 0 0 8px;
+}

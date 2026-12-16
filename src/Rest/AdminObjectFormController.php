@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Rest;
 
+use NF\Acf\LinkValue;
 use NF\Acf\LocalRegistry;
 use NF\Install\Upgrader;
 
@@ -300,6 +301,12 @@ final class AdminObjectFormController {
 		$rows = $this->rowLimit( $field, $value );
 		if ( null !== $rows ) {
 			return $rows;
+		}
+		if ( 'link' === ( $field['type'] ?? '' ) ) {
+			$link = LinkValue::error( $field, $value );
+			if ( null !== $link ) {
+				return $link;
+			}
 		}
 		$media = ( new MediaLimits() )->check( $field, $value );
 		if ( null !== $media ) {

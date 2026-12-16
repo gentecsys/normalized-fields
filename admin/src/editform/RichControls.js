@@ -10,12 +10,15 @@ import {
 import {
 	canAdd,
 	fromIds,
+	linkKind,
+	linkKinds,
 	linkValue,
 	mapValue,
 	mediaLimitError,
 	moveId,
 	searchPath,
 	startIds,
+	switchLinkKind,
 	toIds,
 	toOption,
 } from './controlHelpers';
@@ -388,9 +391,80 @@ export function RelationControl( {
 }
 
 /**
- * Link: URL, title and "open in a new tab".
+ * Internal link: search a post and pick it; the link stores the post ID.
+ *
+ * @param {Object}               props        Props.
+ * @param {Object}               props.field  Link field definition (`post_type` limits the search).
+ * @param {number}               props.postId Picked post ID, or 0.
+ * @param {(id: number) => void} props.onPick Called with the post ID, or 0 when removed.
+ * @param {string}               props.id     Element id.
+ * @return {Element} The control.
+ */
+function InternalPicker( { field, postId, onPick, id } ) {
+	const search = { type: 'post_object', post_type: field.post_type };
+	const ids = postId > 0 ? [ postId ] : [];
+	const labels = useLabels( search, ids, '' );
+	const [ options, setOptions ] = useState( [] );
+	const seq = useRef( 0 );
+	const find = ( term ) => {
+		const mine = ++seq.current;
+		apiFetch( { path: searchPath( search, term, '' ) } )
+			.then( ( items ) => {
+				if ( mine === seq.current && Array.isArray( items ) ) {
+					setOptions( items.map( toOption ).filter( Boolean ) );
+				}
+			} )
+			.catch( () => {} );
+	};
+	useEffect( () => {
+		find( '' );
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [] );
+
+	return (
+		<>
+			{ postId > 0 && (
+				<p className="nf-edit-field__selected">
+					<strong>
+						{ labels[ postId ]?.label || `#${ postId }` }
+					</strong>{ ' ' }
+					<Button
+						variant="link"
+						isDestructive
+						onClick={ () => onPick( 0 ) }
+					>
+						{ __( 'Remove', 'normalized-fields' ) }
+					</Button>
+				</p>
+			) }
+			<ComboboxControl
+				__nextHasNoMarginBottom
+				__next40pxDefaultSize
+				id={ id }
+				label={ __( 'Page or post', 'normalized-fields' ) }
+				value={ null }
+				options={ options.map( ( o ) => ( {
+					value: o.value,
+					label: o.label,
+				} ) ) }
+				onFilterValueChange={ find }
+				onChange={ ( picked ) => {
+					const n = Number.parseInt( picked, 10 );
+					if ( n > 0 ) {
+						onPick( n );
+					}
+				} }
+			/>
+		</>
+	);
+}
+
+/**
+ * Link: an Internal / External switch (when the field allows both), then a post search or a URL, plus the
+ * link text and "open in a new tab".
  *
  * @param {Object}                   props             Props.
+ * @param {Object}                   props.field       Field definition.
  * @param {unknown}                  props.value       Current value.
  * @param {(value: unknown) => void} props.onChange    Called with the new value.
  * @param {string}                   props.label       Label.
@@ -400,6 +474,7 @@ export function RelationControl( {
  * @return {Element} The control.
  */
 export function LinkControl( {
+	field,
 	value,
 	onChange,
 	label,
@@ -408,21 +483,63 @@ export function LinkControl( {
 	describedBy,
 } ) {
 	const link = linkValue( value );
-	const set = ( part ) => onChange( { ...link, ...part } );
+	const kinds = linkKinds( field );
+	// The kind the editor clicked: an internal link with no post yet is blank, so the value cannot hold it.
+	const [ picked, setPicked ] = useState( '' );
+	const kind = linkKind( field, link, picked );
+	const set = ( part ) => onChange( { ...link, type: kind, ...part } );
+	const names = {
+		internal: __( 'Internal', 'normalized-fields' ),
+		external: __( 'External', 'normalized-fields' ),
+	};
 	return (
 		<fieldset
 			className="nf-edit-field__set"
 			aria-describedby={ describedBy }
 		>
 			<legend className="nf-edit-field__label">{ label }</legend>
-			<TextControl
-				__nextHasNoMarginBottom
-				id={ `${ id }-url` }
-				label={ __( 'URL', 'normalized-fields' ) }
-				type="url"
-				value={ link.url }
-				onChange={ ( url ) => set( { url } ) }
-			/>
+			{ kinds.length > 1 && (
+				<div
+					className="nf-link-kind"
+					role="group"
+					aria-label={ __( 'Link type', 'normalized-fields' ) }
+				>
+					{ kinds.map( ( k ) => (
+						<Button
+							key={ k }
+							variant={ k === kind ? 'primary' : 'secondary' }
+							aria-pressed={ k === kind }
+							onClick={ () => {
+								if ( k !== kind ) {
+									setPicked( k );
+									onChange( switchLinkKind( link, k ) );
+								}
+							} }
+						>
+							{ names[ k ] }
+						</Button>
+					) ) }
+				</div>
+			) }
+			{ kind === 'internal' ? (
+				<InternalPicker
+					field={ field }
+					postId={ link.post_id }
+					id={ `${ id }-post` }
+					onPick={ ( postId ) =>
+						set( { post_id: postId, url: '', type: 'internal' } )
+					}
+				/>
+			) : (
+				<TextControl
+					__nextHasNoMarginBottom
+					id={ `${ id }-url` }
+					label={ __( 'URL', 'normalized-fields' ) }
+					type="url"
+					value={ link.url }
+					onChange={ ( url ) => set( { url, post_id: 0 } ) }
+				/>
+			) }
 			<TextControl
 				__nextHasNoMarginBottom
 				id={ `${ id }-title` }

@@ -6,6 +6,7 @@ import {
 	TextareaControl,
 } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
+import { SlugTokens, site } from './RelationMediaSettings';
 import {
 	DATE_TYPES,
 	collapsedChoices,
@@ -218,14 +219,61 @@ export default function OtherTypeSettings( { field, onChange } ) {
 				</>
 			);
 		case 'link':
-			return select(
-				'return_format',
-				__( 'Return format', 'normalized-fields' ),
-				[
-					[ 'array', __( 'Link array', 'normalized-fields' ) ],
-					[ 'url', __( 'URL', 'normalized-fields' ) ],
-				],
-				'array'
+			return (
+				<>
+					{ select(
+						'link_to',
+						__( 'Link to', 'normalized-fields' ),
+						[
+							[
+								'both',
+								__(
+									'Internal or external (editor chooses)',
+									'normalized-fields'
+								),
+							],
+							[
+								'internal',
+								__(
+									'Internal only (a page or post)',
+									'normalized-fields'
+								),
+							],
+							[
+								'external',
+								__(
+									'External only (a URL)',
+									'normalized-fields'
+								),
+							],
+						],
+						'both'
+					) }
+					{ ( field.link_to ?? 'both' ) !== 'external' && (
+						<SlugTokens
+							label={ __( 'Post types', 'normalized-fields' ) }
+							help={ __(
+								'Post types an internal link can point to. Leave empty to allow every post type.',
+								'normalized-fields'
+							) }
+							choices={ site().postTypes ?? [] }
+							value={ field.post_type }
+							onChange={ ( v ) => onChange( { post_type: v } ) }
+						/>
+					) }
+					{ select(
+						'return_format',
+						__( 'Return format', 'normalized-fields' ),
+						[
+							[
+								'array',
+								__( 'Link array', 'normalized-fields' ),
+							],
+							[ 'url', __( 'URL', 'normalized-fields' ) ],
+						],
+						'array'
+					) }
+				</>
 			);
 		case 'google_map':
 			return (
