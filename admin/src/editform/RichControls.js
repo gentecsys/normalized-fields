@@ -296,7 +296,7 @@ export function RelationControl( {
 		}
 		const tax = [].concat( field.taxonomy || 'category' )[ 0 ];
 		apiFetch( {
-			path: `/wp/v2/taxonomies/${ encodeURIComponent( tax ) }?context=edit`,
+			path: `/wp/v2/taxonomies/${ encodeURIComponent( tax ) }`,
 		} )
 			.then( ( t ) => setBase( t.rest_base || '' ) )
 			.catch( () => {} );
