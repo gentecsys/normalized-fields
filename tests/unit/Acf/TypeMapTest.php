@@ -201,8 +201,8 @@ class TypeMapTest extends WP_UnitTestCase {
 			'junk'   => 1,
 		);
 		$want  = array(
-			'url'    => 'https://a.test',
-			'title'  => 'A',
+			'url'     => 'https://a.test',
+			'title'   => 'A',
 			'target'  => null,
 			'type'    => null,
 			'post_id' => null,
