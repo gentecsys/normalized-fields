@@ -41,6 +41,13 @@ export function formatDate( format, date ) {
 		j: () => String( date.getDate() ),
 		D: () => DAYS[ date.getDay() ].slice( 0, 3 ),
 		l: () => DAYS[ date.getDay() ],
+		S: () => {
+			const d = date.getDate();
+			if ( d % 100 >= 11 && d % 100 <= 13 ) {
+				return 'th';
+			}
+			return { 1: 'st', 2: 'nd', 3: 'rd' }[ d % 10 ] ?? 'th';
+		},
 		N: () => String( date.getDay() === 0 ? 7 : date.getDay() ),
 		w: () => String( date.getDay() ),
 		m: () => pad( date.getMonth() + 1 ),

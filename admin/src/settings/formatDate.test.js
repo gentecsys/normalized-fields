@@ -24,3 +24,10 @@ test( 'honours backslash escapes and leaves unknown letters', () => {
 	assert.equal( formatDate( '\\Y: Y', date ), 'Y: 2026' );
 	assert.equal( formatDate( 'Y-m-d q', date ), '2026-12-05 q' );
 } );
+
+test( 'formats ordinal suffixes', () => {
+	assert.equal( formatDate( 'jS', new Date( 2026, 0, 1 ) ), '1st' );
+	assert.equal( formatDate( 'jS', new Date( 2026, 0, 2 ) ), '2nd' );
+	assert.equal( formatDate( 'jS', new Date( 2026, 0, 11 ) ), '11th' );
+	assert.equal( formatDate( 'jS', new Date( 2026, 0, 23 ) ), '23rd' );
+} );

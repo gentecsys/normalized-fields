@@ -77,7 +77,7 @@ function FormatControl( { group, purpose, value, defaults, wp, onChange } ) {
 				</option>
 				{ presets.map( ( preset ) => (
 					<option key={ preset } value={ preset }>
-						{ formatDate( preset, now ) + '  (' + preset + ')' }
+						{ formatDate( preset, now ) + ' — ' + preset }
 					</option>
 				) ) }
 				<option value={ CUSTOM }>
@@ -106,7 +106,11 @@ function FormatControl( { group, purpose, value, defaults, wp, onChange } ) {
 			<p id={ id + '-help' } className="nf-muted">
 				{ purpose.help }
 			</p>
-			<p id={ id + '-preview' } className="nf-settings__preview">
+			<p
+				id={ id + '-preview' }
+				className="nf-settings__preview"
+				aria-live="polite"
+			>
 				{ __( 'Preview:', 'normalized-fields' ) }{ ' ' }
 				<strong>{ formatDate( effective, now ) }</strong>
 			</p>
@@ -157,6 +161,9 @@ export default function SettingsScreen() {
 
 	const save = async ( event ) => {
 		event.preventDefault();
+		if ( saving ) {
+			return;
+		}
 		setSaving( true );
 		try {
 			const response = await apiFetch( {
@@ -222,7 +229,6 @@ export default function SettingsScreen() {
 					<button
 						type="submit"
 						className="button button-primary"
-						disabled={ saving }
 						aria-disabled={ saving }
 					>
 						{ saving
