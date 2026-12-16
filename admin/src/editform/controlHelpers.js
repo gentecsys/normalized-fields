@@ -121,7 +121,10 @@ export function moveId( ids, index, by ) {
  */
 export function names( setting ) {
 	const list = Array.isArray( setting ) ? setting : [ setting ];
-	return list.map( String ).filter( Boolean );
+	return list
+		.filter( ( name ) => name !== undefined && name !== null )
+		.map( String )
+		.filter( Boolean );
 }
 
 /**

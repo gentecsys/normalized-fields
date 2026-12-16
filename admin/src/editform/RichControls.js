@@ -222,9 +222,10 @@ export function MediaControl( {
 		}
 		const frame = media( {
 			title:
-				field.type === 'gallery'
-					? __( 'Select images', 'normalized-fields' )
-					: __( 'Select a file', 'normalized-fields' ),
+				{
+					gallery: __( 'Select images', 'normalized-fields' ),
+					image: __( 'Select an image', 'normalized-fields' ),
+				}[ field.type ] ?? __( 'Select a file', 'normalized-fields' ),
 			multiple: list ? 'add' : false,
 			library,
 		} );

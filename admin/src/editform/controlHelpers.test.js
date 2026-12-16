@@ -77,6 +77,13 @@ describe( 'controlHelpers', () => {
 			),
 			/subtype=page,post/
 		);
+		// No post type limit (missing or empty): no subtype, which the REST search would reject.
+		for ( const types of [ undefined, null, '', [] ] ) {
+			assert.doesNotMatch(
+				searchPath( { type: 'post_object', post_type: types }, 'x' ),
+				/subtype/
+			);
+		}
 		assert.match(
 			searchPath( { type: 'taxonomy' }, 'x', 'tags' ),
 			/^\/wp\/v2\/tags\?/
