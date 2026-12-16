@@ -15,7 +15,9 @@ import {
 import { __ } from '@wordpress/i18n';
 import ConditionalLogic from './ConditionalLogic';
 import OtherTypeSettings from './OtherTypeSettings';
-import RelationMediaSettings from './RelationMediaSettings';
+import RelationMediaSettings, {
+	MediaRestrictions,
+} from './RelationMediaSettings';
 import SeriesSorting from './SeriesSorting';
 import {
 	BOOLEAN_TYPES,
@@ -469,6 +471,14 @@ export default function FieldSettings( { field, siblings, onChange } ) {
 					</>
 				) }
 			</section>
+			{ MEDIA_TYPES.includes( field.type ) && (
+				<section className="nf-settings__section">
+					<h4 className="nf-settings__title">
+						{ __( 'Restrictions', 'normalized-fields' ) }
+					</h4>
+					<MediaRestrictions field={ field } onChange={ onChange } />
+				</section>
+			) }
 			{ field.type === 'repeater' && (
 				<section className="nf-settings__section">
 					<h4 className="nf-settings__title">
