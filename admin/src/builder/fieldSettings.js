@@ -301,7 +301,7 @@ export function collapsedChoices( field ) {
  * Validate a field's type settings.
  *
  * @param {Object} field Field.
- * @return {string[]} Problem codes: `min_max` (min above max), `size_min_max` (media size limits reversed), `map_center` (a map centre outside the latitude or longitude range), `taxonomy_empty` (a taxonomy field with no taxonomy), `choices_empty` (a choice type with no choices).
+ * @return {string[]} Problem codes: `min_max` (min above max), `size_min_max` (media size limits reversed), `width_min_max` and `height_min_max` (pixel limits reversed), `map_center` (a map centre outside the latitude or longitude range), `taxonomy_empty` (a taxonomy field with no taxonomy), `choices_empty` (a choice type with no choices).
  */
 export function validateSettings( field ) {
 	const problems = [];
@@ -337,6 +337,13 @@ export function validateSettings( field ) {
 		const max = Number( field.max_size );
 		if ( min > 0 && max > 0 && min > max ) {
 			problems.push( 'size_min_max' );
+		}
+		for ( const dim of [ 'width', 'height' ] ) {
+			const lo = Number( field[ `min_${ dim }` ] );
+			const hi = Number( field[ `max_${ dim }` ] );
+			if ( lo > 0 && hi > 0 && lo > hi ) {
+				problems.push( `${ dim }_min_max` );
+			}
 		}
 	}
 	if ( field.type === 'taxonomy' && ! field.taxonomy ) {

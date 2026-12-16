@@ -313,6 +313,26 @@ export default function RelationMediaSettings( { field, onChange } ) {
 						) }
 					</>
 				) }
+				{ field.type !== 'file' && (
+					<>
+						{ number(
+							'min_width',
+							__( 'Minimum width (px)', 'normalized-fields' )
+						) }
+						{ number(
+							'max_width',
+							__( 'Maximum width (px)', 'normalized-fields' )
+						) }
+						{ number(
+							'min_height',
+							__( 'Minimum height (px)', 'normalized-fields' )
+						) }
+						{ number(
+							'max_height',
+							__( 'Maximum height (px)', 'normalized-fields' )
+						) }
+					</>
+				) }
 				{ number(
 					'min_size',
 					__( 'Minimum file size (MB)', 'normalized-fields' ),

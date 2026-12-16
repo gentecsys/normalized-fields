@@ -12,6 +12,7 @@ import {
 	fromIds,
 	linkValue,
 	mapValue,
+	mediaLimitError,
 	moveId,
 	searchPath,
 	startIds,
@@ -211,7 +212,9 @@ export function MediaControl( {
 	const ids = idsOf( field, value );
 	const labels = useLabels( field, ids, '' );
 	const list = field.type === 'gallery';
+	const [ limitErrors, setLimitErrors ] = useState( [] );
 	const open = () => {
+		setLimitErrors( [] );
 		const media = window.wp?.media;
 		if ( ! media ) {
 			return;
@@ -230,10 +233,23 @@ export function MediaControl( {
 			library,
 		} );
 		frame.on( 'select', () => {
-			const picked = frame
+			const problems = [];
+			const picked = [];
+			frame
 				.state()
 				.get( 'selection' )
-				.map( ( a ) => a.id );
+				.forEach( ( a ) => {
+					const problem = mediaLimitError( field, a.toJSON() );
+					if ( problem ) {
+						problems.push( problem );
+					} else {
+						picked.push( a.id );
+					}
+				} );
+			setLimitErrors( problems );
+			if ( ! picked.length ) {
+				return;
+			}
 			onChange(
 				fromIds( field, list ? toIds( [ ...ids, ...picked ] ) : picked )
 			);
@@ -256,6 +272,15 @@ export function MediaControl( {
 				<Button variant="secondary" onClick={ open }>
 					{ addLabel( field.type ) }
 				</Button>
+			) }
+			{ limitErrors.length > 0 && (
+				<div role="alert">
+					{ limitErrors.map( ( text ) => (
+						<p key={ text } className="nf-edit-field__error">
+							{ text }
+						</p>
+					) ) }
+				</div>
 			) }
 			{ help && <p className="description">{ help }</p> }
 		</fieldset>

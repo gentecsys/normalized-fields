@@ -301,6 +301,10 @@ final class AdminObjectFormController {
 		if ( null !== $rows ) {
 			return $rows;
 		}
+		$media = ( new MediaLimits() )->check( $field, $value );
+		if ( null !== $media ) {
+			return $media;
+		}
 		$input = 'nf[' . (string) $field['key'] . ']';
 		$valid = true;
 		foreach ( array( 'acf/validate_value', 'acf/validate_value/type=' . (string) $field['type'], 'acf/validate_value/key=' . (string) $field['key'], 'acf/validate_value/name=' . (string) $field['name'] ) as $hook ) {

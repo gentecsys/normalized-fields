@@ -8,6 +8,7 @@ import {
 	isBlank,
 	linkValue,
 	mapValue,
+	mediaLimitError,
 	moveId,
 	searchPath,
 	startIds,
@@ -163,5 +164,70 @@ describe( 'controlHelpers', () => {
 		} );
 		current.f_img = 8;
 		assert.equal( dirtyValues( fields, initial, current ).f_img, 8 );
+	} );
+} );
+
+describe( 'mediaLimitError', () => {
+	const file = {
+		filename: 'a.jpg',
+		filesizeInBytes: 2 * 1048576,
+		width: 800,
+		height: 600,
+	};
+	it( 'accepts a file inside every limit', () => {
+		assert.equal(
+			mediaLimitError(
+				{
+					type: 'image',
+					min_width: '800',
+					max_width: 800,
+					min_height: '600',
+					max_height: '600',
+					min_size: '2',
+					max_size: '2',
+					mime_types: 'jpg, .png',
+				},
+				file
+			),
+			''
+		);
+		assert.equal( mediaLimitError( { type: 'image' }, file ), '' );
+	} );
+	it( 'names the first broken limit and the file', () => {
+		const image = { type: 'image' };
+		assert.equal(
+			mediaLimitError( { ...image, min_width: '801' }, file ),
+			'a.jpg is narrower than the minimum width of 801 px.'
+		);
+		assert.equal(
+			mediaLimitError( { ...image, max_width: '799' }, file ),
+			'a.jpg is wider than the maximum width of 799 px.'
+		);
+		assert.equal(
+			mediaLimitError( { ...image, min_height: '601' }, file ),
+			'a.jpg is shorter than the minimum height of 601 px.'
+		);
+		assert.equal(
+			mediaLimitError( { ...image, max_height: '599' }, file ),
+			'a.jpg is taller than the maximum height of 599 px.'
+		);
+		assert.equal(
+			mediaLimitError( { ...image, max_size: '1' }, file ),
+			'a.jpg is larger than the maximum file size of 1 MB.'
+		);
+		assert.equal(
+			mediaLimitError( { ...image, min_size: '3' }, file ),
+			'a.jpg is smaller than the minimum file size of 3 MB.'
+		);
+		assert.equal(
+			mediaLimitError( { ...image, mime_types: 'png, gif' }, file ),
+			'a.jpg is not an allowed file type (png, gif).'
+		);
+	} );
+	it( 'ignores pixels for a plain file', () => {
+		assert.equal(
+			mediaLimitError( { type: 'file', max_width: '1' }, file ),
+			''
+		);
 	} );
 } );
