@@ -1292,3 +1292,56 @@ a.nf-collection-title:focus-visible {
 		animation: none;
 	}
 }
+
+/* Settings screen */
+.nf-settings {
+	padding: 24px;
+	max-width: 880px;
+}
+
+.nf-settings__title {
+	margin: 0 0 4px;
+	font-size: 18px;
+}
+
+.nf-settings__group {
+	margin: 20px 0 0;
+	padding: 16px 0 0;
+	border: 0;
+	border-top: 1px solid var(--nf-border);
+}
+
+.nf-settings__group legend {
+	padding: 0 8px 0 0;
+	font-weight: 600;
+}
+
+.nf-settings__row {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 20px;
+}
+
+.nf-settings__control label {
+	display: block;
+	margin-bottom: 4px;
+	font-weight: 500;
+}
+
+.nf-settings__control select,
+.nf-settings__input {
+	width: 100%;
+	max-width: none;
+}
+
+.nf-settings__sub {
+	margin-top: 8px;
+}
+
+.nf-settings__preview {
+	margin: 4px 0 0;
+}
+
+.nf-settings__actions {
+	margin-top: 24px;
+}
