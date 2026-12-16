@@ -38,7 +38,14 @@ class LinkValueTest extends WP_UnitTestCase {
 				'post_id' => $id,
 			)
 		);
-		$this->assertSame( array( 'url' => 'https://example.org' ), $outer );
+		$this->assertSame(
+			array(
+				'url'     => 'https://example.org',
+				'type'    => null,
+				'post_id' => null,
+			),
+			$outer
+		);
 
 		$missing = LinkValue::normalize(
 			array(

@@ -670,7 +670,16 @@ final class MetaInterceptor {
 			if ( ! self::anySet( $value ) ) {
 				return '';
 			}
-			return TypeMap::raw( 'link' === $this->acfType( $leaf['key'] ) ? array_merge( array_fill_keys( array( 'title', 'url', 'target' ), null ), (array) $value ) : (array) $value );
+			if ( 'link' === $this->acfType( $leaf['key'] ) ) {
+				$link = array_merge( array_fill_keys( array( 'title', 'url', 'target' ), null ), (array) $value );
+				foreach ( array( 'type', 'post_id' ) as $part ) {
+					if ( null === ( $link[ $part ] ?? null ) || '' === $link[ $part ] ) {
+						unset( $link[ $part ] ); // An external link mirrors as ACF's three parts.
+					}
+				}
+				return TypeMap::raw( $link );
+			}
+			return TypeMap::raw( (array) $value );
 		}
 		$raw = $this->toMeta( $value, $leaf );
 		return ( null === $raw || ( $leaf['multi'] && array() === $raw ) ) ? '' : $raw;

@@ -25,8 +25,9 @@ final class LinkValue {
 	 * @return array<string,mixed>
 	 */
 	public static function normalize( array $value ): array {
-		$out = $value;
-		unset( $out['type'], $out['post_id'] );
+		$out            = $value;
+		$out['type']    = null; // Given as null, so a save over an internal link clears the stored target.
+		$out['post_id'] = null;
 		$id = absint( $value['post_id'] ?? 0 );
 		if ( 'internal' === ( $value['type'] ?? '' ) && $id > 0 ) {
 			$url = get_permalink( $id );
@@ -51,7 +52,7 @@ final class LinkValue {
 			unset( $value['type'], $value['post_id'] );
 			return $value;
 		}
-		$url = get_permalink( $id );
+		$url = 'publish' === get_post_status( $id ) ? get_permalink( $id ) : false; // Unpublished posts keep the stored URL and show no title.
 		if ( false !== $url ) {
 			$value['url'] = $url;
 			if ( '' === (string) ( $value['title'] ?? '' ) ) {
