@@ -31,6 +31,7 @@ import {
 	repeatedChoices,
 	textToChoices,
 } from './fieldSettings';
+import { typeDescription } from './typeDescriptions';
 
 const flag = ( value ) => ( value ? 1 : 0 );
 
@@ -140,6 +141,11 @@ export default function FieldSettings( { field, siblings, onChange } ) {
 				<h4 className="nf-settings__title">
 					{ __( 'Field settings', 'normalized-fields' ) }
 				</h4>
+				{ typeDescription( field.type ) && (
+					<p className="nf-settings__type-desc">
+						{ typeDescription( field.type ) }
+					</p>
+				) }
 				{ settingsGrid(
 					<>
 						<CheckboxControl
