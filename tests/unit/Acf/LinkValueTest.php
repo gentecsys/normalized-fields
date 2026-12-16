@@ -54,13 +54,15 @@ class LinkValueTest extends WP_UnitTestCase {
 				'post_id' => 999999,
 			)
 		);
-		$this->assertArrayNotHasKey( 'post_id', $missing );
+		$this->assertNull( $missing['post_id'] );
+		$this->assertNull( $missing['type'] );
 	}
 
 	/**
 	 * Reading follows a slug change and fills an empty title from the post.
 	 */
 	public function test_internal_link_follows_slug(): void {
+		$this->set_permalink_structure( '/%postname%/' );
 		$id    = self::factory()->post->create(
 			array(
 				'post_title' => 'Hello',

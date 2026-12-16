@@ -203,7 +203,9 @@ class TypeMapTest extends WP_UnitTestCase {
 		$want  = array(
 			'url'    => 'https://a.test',
 			'title'  => 'A',
-			'target' => null,
+			'target'  => null,
+			'type'    => null,
+			'post_id' => null,
 		);
 		$this->assertSame( $want, TypeMap::normalizeComposite( $field, $value ) );
 		$this->assertNull( TypeMap::normalizeComposite( $field, array( 'url' => '' ) ) );
