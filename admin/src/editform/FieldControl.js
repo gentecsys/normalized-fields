@@ -24,6 +24,13 @@ import {
 import { displayText } from './dateDisplay';
 import { isContainer } from './seriesHelpers';
 import { GroupControl, SeriesControl } from './ContainerControl';
+import {
+	LinkControl,
+	MapControl,
+	MediaControl,
+	RelationControl,
+	RichTextControl,
+} from './RichControls';
 
 const INPUT_TYPES = {
 	text: 'text',
@@ -114,7 +121,37 @@ export default function FieldControl( {
 		help,
 	};
 
+	const rich = {
+		field,
+		value: current,
+		onChange,
+		label,
+		help,
+		id,
+		describedBy,
+	};
 	switch ( field.type ) {
+		case 'image':
+		case 'file':
+		case 'gallery':
+			control = <MediaControl { ...rich } />;
+			break;
+		case 'post_object':
+		case 'page_link':
+		case 'relationship':
+		case 'user':
+		case 'taxonomy':
+			control = <RelationControl { ...rich } />;
+			break;
+		case 'link':
+			control = <LinkControl { ...rich } />;
+			break;
+		case 'google_map':
+			control = <MapControl { ...rich } />;
+			break;
+		case 'wysiwyg':
+			control = <RichTextControl { ...rich } />;
+			break;
 		case 'textarea':
 			control = (
 				<TextareaControl

@@ -1,0 +1,167 @@
+/* eslint-disable vitest/no-import-node-test -- plain node:test, no extra dev dependency. */
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+	canAdd,
+	fromIds,
+	holdsList,
+	isBlank,
+	linkValue,
+	mapValue,
+	moveId,
+	searchPath,
+	startIds,
+	toIds,
+	toOption,
+} from './controlHelpers.js';
+import { dirtyValues, initialValue, isSupported } from './formHelpers.js';
+
+describe( 'controlHelpers', () => {
+	it( 'reads IDs from any stored shape', () => {
+		assert.deepEqual( toIds( '12' ), [ 12 ] );
+		assert.deepEqual(
+			toIds( [ 3, '4', { ID: 5 }, 3, 0, 'x' ] ),
+			[ 3, 4, 5 ]
+		);
+		assert.deepEqual( toIds( '' ), [] );
+		assert.deepEqual( toIds( null ), [] );
+	} );
+
+	it( 'knows which fields hold a list', () => {
+		assert.equal( holdsList( { type: 'gallery' } ), true );
+		assert.equal( holdsList( { type: 'relationship' } ), true );
+		assert.equal( holdsList( { type: 'post_object', multiple: 1 } ), true );
+		assert.equal(
+			holdsList( { type: 'post_object', multiple: 0 } ),
+			false
+		);
+		assert.equal( holdsList( { type: 'image' } ), false );
+	} );
+
+	it( 'starts and stores single and list values', () => {
+		const one = { type: 'image' };
+		assert.equal( startIds( one, '7' ), 7 );
+		assert.equal( startIds( one, '' ), '' );
+		assert.equal( fromIds( one, [] ), '' );
+		assert.equal( fromIds( one, [ 9, 10 ] ), 9 );
+		const gallery = { type: 'gallery', max: 2 };
+		assert.deepEqual( startIds( gallery, [ 1, 2 ] ), [ 1, 2 ] );
+		assert.deepEqual( fromIds( gallery, [ 1, 2, 3 ] ), [ 1, 2 ] );
+	} );
+
+	it( 'stops adding at the maximum', () => {
+		assert.equal( canAdd( { type: 'image' }, [ 1 ] ), false );
+		assert.equal( canAdd( { type: 'image' }, [] ), true );
+		assert.equal( canAdd( { type: 'gallery', max: 2 }, [ 1, 2 ] ), false );
+		assert.equal(
+			canAdd( { type: 'gallery', max: '' }, [ 1, 2, 3 ] ),
+			true
+		);
+	} );
+
+	it( 'moves an ID within range only', () => {
+		assert.deepEqual( moveId( [ 1, 2, 3 ], 0, 1 ), [ 2, 1, 3 ] );
+		const same = [ 1, 2 ];
+		assert.equal( moveId( same, 0, -1 ), same );
+	} );
+
+	it( 'builds search paths per relation type', () => {
+		assert.match(
+			searchPath( { type: 'user' }, 'a b' ),
+			/^\/wp\/v2\/users.*search=a%20b/
+		);
+		assert.match(
+			searchPath(
+				{ type: 'post_object', post_type: [ 'page', 'post' ] },
+				'x'
+			),
+			/subtype=page,post/
+		);
+		// No post type limit (missing or empty): no subtype, which the REST search would reject.
+		for ( const types of [ undefined, null, '', [] ] ) {
+			assert.doesNotMatch(
+				searchPath( { type: 'post_object', post_type: types }, 'x' ),
+				/subtype/
+			);
+		}
+		assert.match(
+			searchPath( { type: 'taxonomy' }, 'x', 'tags' ),
+			/^\/wp\/v2\/tags\?/
+		);
+	} );
+
+	it( 'turns REST items into options', () => {
+		assert.deepEqual( toOption( { id: 4, title: 'Hello' } ), {
+			value: 4,
+			label: 'Hello',
+		} );
+		assert.deepEqual( toOption( { id: 4, title: { rendered: 'T' } } ), {
+			value: 4,
+			label: 'T',
+		} );
+		assert.deepEqual( toOption( { id: 5, name: 'Ann' } ), {
+			value: 5,
+			label: 'Ann',
+		} );
+		assert.equal( toOption( {} ), null );
+	} );
+
+	it( 'fills missing link and map parts', () => {
+		assert.deepEqual( linkValue( '' ), { url: '', title: '', target: '' } );
+		assert.equal( linkValue( { target: '_blank' } ).target, '_blank' );
+		assert.equal( mapValue( { lat: 1.5 } ).lat, '1.5' );
+		assert.equal( isBlank( linkValue( { title: 'only' } ) ), true );
+		assert.equal( isBlank( mapValue( { address: 'x' } ) ), false );
+	} );
+
+	it( 'supports the new types and sends them back as the controls shape them', () => {
+		for ( const type of [
+			'image',
+			'file',
+			'gallery',
+			'post_object',
+			'page_link',
+			'relationship',
+			'user',
+			'taxonomy',
+			'link',
+			'google_map',
+			'wysiwyg',
+		] ) {
+			assert.equal( isSupported( type ), true, type );
+		}
+		assert.equal( initialValue( { type: 'image' }, '5' ), 5 );
+		assert.deepEqual(
+			initialValue( { type: 'gallery' }, [ '1', '2' ] ),
+			[ 1, 2 ]
+		);
+		assert.equal( initialValue( { type: 'link' }, '' ).url, '' );
+		assert.equal(
+			initialValue( { type: 'wysiwyg' }, '<p>x</p>' ),
+			'<p>x</p>'
+		);
+	} );
+
+	it( 'stores an empty link or map as empty and sends only what changed', () => {
+		const fields = [
+			{ key: 'f_link', type: 'link' },
+			{ key: 'f_map', type: 'google_map' },
+			{ key: 'f_img', type: 'image' },
+		];
+		const initial = {
+			f_link: linkValue( { url: 'https://a.test' } ),
+			f_map: mapValue( '' ),
+			f_img: 3,
+		};
+		const current = {
+			f_link: linkValue( { title: 'only title' } ),
+			f_map: mapValue( '' ),
+			f_img: 3,
+		};
+		assert.deepEqual( dirtyValues( fields, initial, current ), {
+			f_link: '',
+		} );
+		current.f_img = 8;
+		assert.equal( dirtyValues( fields, initial, current ).f_img, 8 );
+	} );
+} );
