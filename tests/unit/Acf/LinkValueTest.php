@@ -63,7 +63,7 @@ class LinkValueTest extends WP_UnitTestCase {
 	 */
 	public function test_internal_link_follows_slug(): void {
 		$this->set_permalink_structure( '/%postname%/' );
-		$id    = self::factory()->post->create(
+		$id     = self::factory()->post->create(
 			array(
 				'post_title' => 'Hello',
 				'post_name'  => 'before',

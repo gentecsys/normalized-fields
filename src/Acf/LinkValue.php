@@ -28,6 +28,7 @@ final class LinkValue {
 		$out            = $value;
 		$out['type']    = null; // Given as null, so a save over an internal link clears the stored target.
 		$out['post_id'] = null;
+
 		$id = absint( $value['post_id'] ?? 0 );
 		if ( 'internal' === ( $value['type'] ?? '' ) && $id > 0 ) {
 			$url = get_permalink( $id );
