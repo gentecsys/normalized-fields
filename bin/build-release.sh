@@ -28,6 +28,10 @@ rsync -a --exclude-from=- "$ROOT/" "$STAGE/" <<'LIST'
 /phpcs.xml.dist
 /phpstan.neon.dist
 /phpunit.xml.dist
+/phpunit-acf.xml.dist
+/phpunit-standalone.xml.dist
+/playwright.config.js
+/webpack.config.js
 /package.json
 /package-lock.json
 /vendor

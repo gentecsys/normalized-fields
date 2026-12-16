@@ -4,10 +4,13 @@
 #   - its branch is wp/* in this repository (no forks, no Dependabot)
 #   - it carries the label `nf:ready` (added by the daily agent after a clean review)
 #   - every check run on the head commit has finished with success, skipped or neutral
+#   - every check named in REQUIRED_CHECKS below is among them and succeeded
 #   - the head commit is the one that was checked (no newer push since)
 #
 # After a merge it deletes the wp/* branch and starts CI on main: a merge made with GITHUB_TOKEN
 # triggers no push workflows and no automatic head-branch deletion.
+#
+# A new push to a wp/* branch removes `nf:ready`: the agent approves one head, not the branch.
 #
 # Remove the label to stop a merge. No PR code is checked out or run here.
 #
@@ -22,7 +25,7 @@ on:
     workflows: [ CI ]
     types: [ completed ]
   pull_request:
-    types: [ labeled ]
+    types: [ labeled, synchronize ]
 
 permissions:
   contents: write
@@ -35,6 +38,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  unlabel:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'pull_request'
+        && github.event.action == 'synchronize'
+        && startsWith(github.event.pull_request.head.ref, 'wp/')
+        && github.event.pull_request.head.repo.full_name == github.repository
+        && contains(github.event.pull_request.labels.*.name, 'nf:ready')
+    steps:
+      - name: Remove nf:ready after a new push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/nf:ready" >/dev/null
+          echo "Removed nf:ready from PR #$NUMBER after a new push."
+
   merge:
     runs-on: ubuntu-latest
     if: >-
@@ -44,6 +65,7 @@ jobs:
         && startsWith(github.event.workflow_run.head_branch, 'wp/')
         && github.event.workflow_run.head_repository.full_name == github.repository)
       || (github.event_name == 'pull_request'
+        && github.event.action == 'labeled'
         && github.event.label.name == 'nf:ready'
         && startsWith(github.event.pull_request.head.ref, 'wp/')
         && github.event.pull_request.head.repo.full_name == github.repository)
@@ -54,6 +76,16 @@ jobs:
           REPO: ${{ github.repository }}
           OWNER: ${{ github.repository_owner }}
           BRANCH: ${{ github.event.workflow_run.head_branch || github.event.pull_request.head.ref }}
+          # One check per CI job kind; each must be present and green (a job that never ran blocks).
+          REQUIRED_CHECKS: |-
+            PHPCS + PHPStan
+            Release zip builds
+            PHP 8.2 / WP 7.0 / mysql:8.0
+            PHP 8.4 / WP nightly / mariadb:10.11
+            Timber ^2 / PHP 8.2
+            Differential (PHP 8.2, Timber ^2)
+            ACF vs NF (10k posts, whole queries, field reads and a save)
+            Spike benchmark (10k posts, ACF meta vs NF pivot)
         run: |
           set -euo pipefail
 
@@ -75,6 +107,13 @@ jobs:
           echo "checks: $total total, $pending pending, $failed failed, lint ok: $lint"
 
           if [ "$total" -eq 0 ] || [ "$lint" -eq 0 ]; then echo "CI has not reported on $sha yet."; exit 0; fi
+          missing=""
+          while IFS= read -r name; do
+            [ -z "$name" ] && continue
+            ok=$(jq --arg n "$name" '[.[] | select(.name == $n and .conclusion == "success")] | length' <<<"$checks")
+            if [ "$ok" -eq 0 ]; then missing="$missing; $name"; fi
+          done <<<"$REQUIRED_CHECKS"
+          if [ -n "$missing" ] && [ "$pending" -eq 0 ]; then echo "::warning::PR #$number is missing required checks:${missing#;}; not merging."; exit 0; fi
           if [ "$pending" -gt 0 ]; then echo "Checks still running; the CI completion event will retry."; exit 0; fi
           if [ "$failed" -gt 0 ]; then echo "::warning::PR #$number has failing checks; not merging."; exit 0; fi
 
