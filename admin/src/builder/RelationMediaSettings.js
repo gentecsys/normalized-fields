@@ -79,17 +79,9 @@ function FormatSelect( { field, labels, onChange } ) {
 	);
 }
 
-/**
- * Type settings for relation (post object, page link, relationship, taxonomy, user) and media (image, file,
- * gallery) fields, in ACF's setting format.
- *
- * @param {Object}                    props          Props.
- * @param {Object}                    props.field    Field.
- * @param {(changes: Object) => void} props.onChange Receives the changed settings.
- */
-export default function RelationMediaSettings( { field, onChange } ) {
-	const { postTypes = [], taxonomies = [], roles = [] } = site();
-	const number = ( key, label, extra = {} ) => (
+// Whole-number (or decimal with `step: 'any'`) setting input.
+function numberInput( field, onChange, key, label, extra = {} ) {
+	return (
 		<TextControl
 			__nextHasNoMarginBottom
 			__next40pxDefaultSize
@@ -101,6 +93,81 @@ export default function RelationMediaSettings( { field, onChange } ) {
 			{ ...extra }
 		/>
 	);
+}
+
+/**
+ * Restrictions of an image, file or gallery field: pixel size (not for files), file size and file types.
+ *
+ * @param {Object}                    props          Props.
+ * @param {Object}                    props.field    Field.
+ * @param {(changes: Object) => void} props.onChange Receives the changed settings.
+ */
+export function MediaRestrictions( { field, onChange } ) {
+	const number = ( key, label, extra = {} ) =>
+		numberInput( field, onChange, key, label, extra );
+	return (
+		<div className="nf-settings__grid">
+			{ field.type !== 'file' && (
+				<>
+					{ number(
+						'min_width',
+						__( 'Minimum width (px)', 'normalized-fields' )
+					) }
+					{ number(
+						'max_width',
+						__( 'Maximum width (px)', 'normalized-fields' )
+					) }
+					{ number(
+						'min_height',
+						__( 'Minimum height (px)', 'normalized-fields' )
+					) }
+					{ number(
+						'max_height',
+						__( 'Maximum height (px)', 'normalized-fields' )
+					) }
+				</>
+			) }
+			{ number(
+				'min_size',
+				__( 'Minimum file size (MB)', 'normalized-fields' ),
+				{
+					step: 'any',
+				}
+			) }
+			{ number(
+				'max_size',
+				__( 'Maximum file size (MB)', 'normalized-fields' ),
+				{
+					step: 'any',
+				}
+			) }
+			<TextControl
+				__nextHasNoMarginBottom
+				__next40pxDefaultSize
+				label={ __( 'Allowed file types', 'normalized-fields' ) }
+				help={ __(
+					'Comma-separated extensions, such as "jpg, png". Leave empty to allow all.',
+					'normalized-fields'
+				) }
+				value={ field.mime_types ?? '' }
+				onChange={ ( v ) => onChange( { mime_types: v } ) }
+			/>
+		</div>
+	);
+}
+
+/**
+ * Type settings for relation (post object, page link, relationship, taxonomy, user) and media (image, file,
+ * gallery) fields, in ACF's setting format.
+ *
+ * @param {Object}                    props          Props.
+ * @param {Object}                    props.field    Field.
+ * @param {(changes: Object) => void} props.onChange Receives the changed settings.
+ */
+export default function RelationMediaSettings( { field, onChange } ) {
+	const { postTypes = [], taxonomies = [], roles = [] } = site();
+	const number = ( key, label, extra = {} ) =>
+		numberInput( field, onChange, key, label, extra );
 	const nullable = (
 		<CheckboxControl
 			__nextHasNoMarginBottom
@@ -313,51 +380,6 @@ export default function RelationMediaSettings( { field, onChange } ) {
 						) }
 					</>
 				) }
-				{ field.type !== 'file' && (
-					<>
-						{ number(
-							'min_width',
-							__( 'Minimum width (px)', 'normalized-fields' )
-						) }
-						{ number(
-							'max_width',
-							__( 'Maximum width (px)', 'normalized-fields' )
-						) }
-						{ number(
-							'min_height',
-							__( 'Minimum height (px)', 'normalized-fields' )
-						) }
-						{ number(
-							'max_height',
-							__( 'Maximum height (px)', 'normalized-fields' )
-						) }
-					</>
-				) }
-				{ number(
-					'min_size',
-					__( 'Minimum file size (MB)', 'normalized-fields' ),
-					{
-						step: 'any',
-					}
-				) }
-				{ number(
-					'max_size',
-					__( 'Maximum file size (MB)', 'normalized-fields' ),
-					{
-						step: 'any',
-					}
-				) }
-				<TextControl
-					__nextHasNoMarginBottom
-					__next40pxDefaultSize
-					label={ __( 'Allowed file types', 'normalized-fields' ) }
-					help={ __(
-						'Comma-separated extensions, such as "jpg, png". Leave empty to allow all.',
-						'normalized-fields'
-					) }
-					value={ field.mime_types ?? '' }
-					onChange={ ( v ) => onChange( { mime_types: v } ) }
-				/>
 			</>
 		);
 	}
