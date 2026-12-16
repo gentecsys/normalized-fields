@@ -5,7 +5,6 @@ import {
 	ToggleControl,
 	TextareaControl,
 } from '@wordpress/components';
-import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import {
 	DATE_TYPES,
@@ -42,8 +41,6 @@ const toOptions = ( pairs ) =>
  */
 export default function OtherTypeSettings( { field, onChange } ) {
 	const { type } = field;
-	// Keeps the text input open while its value is cleared during an edit.
-	const [ overriding, setOverriding ] = useState( {} );
 	const text = ( key, label, extra = {} ) => (
 		<TextControl
 			__nextHasNoMarginBottom
@@ -84,7 +81,7 @@ export default function OtherTypeSettings( { field, onChange } ) {
 		// A field with no format of its own inherits the global one (Settings screen).
 		const format = ( key, purpose, label ) => {
 			const inherited = inheritedDateFormat( type, purpose );
-			const inheriting = ! field[ key ] && ! overriding[ key ];
+			const inheriting = ! field[ key ];
 			return (
 				<>
 					<ToggleControl
@@ -99,10 +96,9 @@ export default function OtherTypeSettings( { field, onChange } ) {
 							inherited
 						) }
 						checked={ inheriting }
-						onChange={ ( on ) => {
-							setOverriding( { ...overriding, [ key ]: ! on } );
-							onChange( { [ key ]: on ? '' : inherited } );
-						} }
+						onChange={ ( on ) =>
+							onChange( { [ key ]: on ? '' : inherited } )
+						}
 					/>
 					{ ! inheriting &&
 						text( key, label, {
