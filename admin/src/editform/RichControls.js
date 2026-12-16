@@ -484,7 +484,9 @@ export function LinkControl( {
 } ) {
 	const link = linkValue( value );
 	const kinds = linkKinds( field );
-	const kind = linkKind( field, link );
+	// The kind the editor clicked: an internal link with no post yet is blank, so the value cannot hold it.
+	const [ picked, setPicked ] = useState( '' );
+	const kind = linkKind( field, link, picked );
 	const set = ( part ) => onChange( { ...link, type: kind, ...part } );
 	const names = {
 		internal: __( 'Internal', 'normalized-fields' ),
@@ -507,10 +509,12 @@ export function LinkControl( {
 							key={ k }
 							variant={ k === kind ? 'primary' : 'secondary' }
 							aria-pressed={ k === kind }
-							onClick={ () =>
-								k !== kind &&
-								onChange( switchLinkKind( link, k ) )
-							}
+							onClick={ () => {
+								if ( k !== kind ) {
+									setPicked( k );
+									onChange( switchLinkKind( link, k ) );
+								}
+							} }
 						>
 							{ names[ k ] }
 						</Button>

@@ -265,6 +265,17 @@ describe( 'link kinds', () => {
 			'external'
 		);
 		assert.equal( linkKind( { link_to: 'internal' }, {} ), 'internal' );
+		// A switch to internal clears the URL before a post is picked; the editor's pick keeps the kind.
+		const switched = switchLinkKind(
+			{ url: 'https://a.test' },
+			'internal'
+		);
+		assert.equal( linkKind( {}, switched ), 'external' );
+		assert.equal( linkKind( {}, switched, 'internal' ), 'internal' );
+		assert.equal(
+			linkKind( { link_to: 'external' }, {}, 'internal' ),
+			'external'
+		);
 	} );
 
 	it( 'treats an internal type without a post as external', () => {
