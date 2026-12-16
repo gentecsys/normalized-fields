@@ -33,12 +33,12 @@ const SECTIONS = [
 		icon: category,
 	},
 	{ name: 'tools', title: __( 'Tools', 'normalized-fields' ), icon: tool },
-	{ name: 'health', title: __( 'Health', 'normalized-fields' ), icon: pulse },
 	{
 		name: 'settings',
 		title: __( 'Settings', 'normalized-fields' ),
 		icon: cog,
 	},
+	{ name: 'health', title: __( 'Health', 'normalized-fields' ), icon: pulse },
 ];
 
 const DEFAULT_SECTION = SECTIONS[ 0 ].name;

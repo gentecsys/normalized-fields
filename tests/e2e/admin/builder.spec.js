@@ -158,3 +158,45 @@ test( 'saving shows a toast that can be closed and dismisses on its own', async 
 	await expect( toast ).toBeVisible();
 	await expect( toast ).toHaveCount( 0, { timeout: 8000 } );
 } );
+
+test( 'nav order, type badge on the key line, and no page overflow at 390px', async ( {
+	page,
+} ) => {
+	await page.goto( ADMIN );
+	const nav = await page.locator( '.nf-nav__item' ).allTextContents();
+	const order = nav.map( ( t ) => t.trim() );
+	expect( order.indexOf( 'Settings' ) ).toBeGreaterThan(
+		order.indexOf( 'Tools' )
+	);
+	expect( order.indexOf( 'Settings' ) ).toBeLessThan(
+		order.indexOf( 'Health' )
+	);
+
+	await page.getByRole( 'button', { name: 'Add collection' } ).click();
+	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
+	const row = page.locator( '.nf-field__row' ).first();
+	await row.getByLabel( 'Label', { exact: true } ).fill( 'Items' );
+	await row.getByLabel( 'Type', { exact: true } ).selectOption( 'repeater' );
+
+	for ( const width of [ 1600, 390 ] ) {
+		await page.setViewportSize( { width, height: 900 } );
+		const badge = page.locator( '.nf-type-badge--layout' ).first();
+		await expect( badge ).toHaveText( 'Series' );
+		const key = page.locator( '.nf-field__meta code' ).first();
+		const b = await badge.boundingBox();
+		const k = await key.boundingBox();
+		// Same line: vertical centres within a few pixels.
+		expect(
+			Math.abs( b.y + b.height / 2 - ( k.y + k.height / 2 ) )
+		).toBeLessThan( 6 );
+	}
+
+	await page.setViewportSize( { width: 390, height: 900 } );
+	await page.getByRole( 'button', { name: /Settings for Items/ } ).click();
+	const overflow = await page.evaluate(
+		() =>
+			document.documentElement.scrollWidth -
+			document.documentElement.clientWidth
+	);
+	expect( overflow ).toBeLessThanOrEqual( 0 );
+} );

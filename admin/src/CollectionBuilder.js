@@ -34,6 +34,7 @@ import { cleanConditions } from './builder/conditionalHelpers';
 import { cleanLocation, toGroups } from './builder/locationHelpers';
 import { settingsForType, validateSettings } from './builder/fieldSettings';
 import { followRenames } from './builder/seriesSortHelpers';
+import { typeFamily } from './builder/typeFamilies';
 import { notify } from './toasts/store';
 
 const TYPE_OPTIONS = [
@@ -271,7 +272,13 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 				</div>
 			</div>
 			<p className="nf-field__meta">
-				<span className="nf-chip">{ typeLabel }</span>{ ' ' }
+				<span
+					className={ `nf-type-badge nf-type-badge--${ typeFamily(
+						field.type
+					) }` }
+				>
+					{ typeLabel }
+				</span>
 				<code className="nf-collection-key">{ field.key }</code>
 			</p>
 			{ problems.map( ( code ) => (
