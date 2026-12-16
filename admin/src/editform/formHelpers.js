@@ -7,6 +7,14 @@
  */
 
 import { isContainer, prepare, stripIds } from './seriesHelpers.js';
+import {
+	MEDIA_TYPES,
+	RELATION_TYPES,
+	isBlank,
+	linkValue,
+	mapValue,
+	startIds,
+} from './controlHelpers.js';
 
 /** Field types this renderer draws; other types are shown read-only and never sent back. */
 export const SUPPORTED_TYPES = [
@@ -25,6 +33,17 @@ export const SUPPORTED_TYPES = [
 	'date_picker',
 	'date_time_picker',
 	'time_picker',
+	'image',
+	'file',
+	'gallery',
+	'post_object',
+	'page_link',
+	'relationship',
+	'user',
+	'taxonomy',
+	'link',
+	'google_map',
+	'wysiwyg',
 	'repeater',
 	'group',
 ];
@@ -84,6 +103,18 @@ export function initialValue( field, value ) {
 		return value === null || value === undefined || value === ''
 			? []
 			: [ String( value ) ];
+	}
+	if (
+		MEDIA_TYPES.includes( field.type ) ||
+		RELATION_TYPES.includes( field.type )
+	) {
+		return startIds( field, value );
+	}
+	if ( field.type === 'link' ) {
+		return linkValue( value );
+	}
+	if ( field.type === 'google_map' ) {
+		return mapValue( value );
 	}
 	if ( field.type === 'true_false' ) {
 		return Number( value ) === 1 || value === true ? 1 : 0;
@@ -224,7 +255,14 @@ export function dirtyValues( fields, initial, current ) {
 			continue;
 		}
 		if ( ! sameValue( initial[ field.key ], current[ field.key ] ) ) {
-			out[ field.key ] = stripIds( current[ field.key ] );
+			const next = stripIds( current[ field.key ] );
+			// A link or map with nothing in it is stored as empty.
+			out[ field.key ] =
+				( field.type === 'link' || field.type === 'google_map' ) &&
+				next &&
+				isBlank( next )
+					? ''
+					: next;
 		}
 	}
 	return out;

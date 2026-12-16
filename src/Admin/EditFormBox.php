@@ -174,6 +174,8 @@ final class EditFormBox {
 		}
 		$asset = require $assetFile;
 		$url   = plugins_url( 'admin/build/', dirname( __DIR__, 2 ) . '/normalized-fields.php' );
+		wp_enqueue_media();
+		wp_enqueue_editor();
 		wp_enqueue_script( self::HANDLE, $url . 'edit-form.js', $asset['dependencies'], (string) $asset['version'], true );
 		wp_add_inline_script(
 			self::HANDLE,

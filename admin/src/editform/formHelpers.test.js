@@ -22,8 +22,8 @@ describe( 'field kinds', () => {
 	it( 'knows the supported types', () => {
 		assert.equal( isSupported( 'text' ), true );
 		assert.equal( isSupported( 'repeater' ), true );
-		assert.equal( isSupported( 'gallery' ), false );
-		assert.equal( isSupported( 'image' ), false );
+		assert.equal( isSupported( 'oembed' ), false );
+		assert.equal( isSupported( 'icon_picker' ), false );
 	} );
 	it( 'detects multi-valued fields', () => {
 		assert.equal( isMultiple( { type: 'checkbox' } ), true );
@@ -89,7 +89,7 @@ describe( 'dirty tracking', () => {
 	const fields = [
 		{ key: 'f_a', type: 'text' },
 		{ key: 'f_b', type: 'checkbox' },
-		{ key: 'f_c', type: 'gallery' },
+		{ key: 'f_c', type: 'oembed' },
 	];
 	it( 'compares arrays in order and scalars as strings', () => {
 		assert.equal( sameValue( [ '1', '2' ], [ 1, 2 ] ), true );
