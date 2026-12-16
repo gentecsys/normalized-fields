@@ -314,7 +314,11 @@ export function mediaLimitError( field, file ) {
 	];
 	for ( const [ key, actual, isMin, text ] of rules ) {
 		const limit = Math.trunc( Number( field[ key ] ) ) || 0;
-		if ( limit > 0 && ( isMin ? actual < limit : actual > limit ) ) {
+		if (
+			limit > 0 &&
+			actual > 0 &&
+			( isMin ? actual < limit : actual > limit )
+		) {
 			return sprintf( text, name, limit );
 		}
 	}

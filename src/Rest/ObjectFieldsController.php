@@ -340,6 +340,10 @@ final class ObjectFieldsController {
 			/* translators: %s: field label. */
 			return sprintf( __( '%s value is required', 'normalized-fields' ), (string) ( $field['label'] ?? $field['name'] ) );
 		}
+		$media = ( new MediaLimits() )->check( $field, $value );
+		if ( null !== $media ) {
+			return $media;
+		}
 		$valid = true;
 		foreach ( array( 'acf/validate_value', 'acf/validate_value/type=' . (string) $field['type'], 'acf/validate_value/key=' . (string) $field['key'], 'acf/validate_value/name=' . (string) $field['name'] ) as $hook ) {
 			$valid = apply_filters( $hook, $valid, $value, $field, $input ); // phpcs:ignore WordPress.NamingConventions.ValidHookName

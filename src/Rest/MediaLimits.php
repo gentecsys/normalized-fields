@@ -31,7 +31,7 @@ final class MediaLimits {
 		if ( ! in_array( (string) ( $field['type'] ?? '' ), self::TYPES, true ) ) {
 			return null;
 		}
-		foreach ( array_unique( array_filter( array_map( 'absint', (array) $value ) ) ) as $id ) {
+		foreach ( array_unique( array_filter( array_map( 'absint', array_filter( (array) $value, 'is_scalar' ) ) ) ) as $id ) {
 			$message = $this->checkFile( $field, $id );
 			if ( null !== $message ) {
 				return $message;
@@ -76,14 +76,38 @@ final class MediaLimits {
 		$width  = is_array( $meta ) ? (int) ( $meta['width'] ?? 0 ) : 0;
 		$height = is_array( $meta ) ? (int) ( $meta['height'] ?? 0 ) : 0;
 		$rules  = array(
-			array( 'min_width', $width, true, __( '%1$s is narrower than the minimum width of %2$d px.', 'normalized-fields' ) ),
-			array( 'max_width', $width, false, __( '%1$s is wider than the maximum width of %2$d px.', 'normalized-fields' ) ),
-			array( 'min_height', $height, true, __( '%1$s is shorter than the minimum height of %2$d px.', 'normalized-fields' ) ),
-			array( 'max_height', $height, false, __( '%1$s is taller than the maximum height of %2$d px.', 'normalized-fields' ) ),
+			array(
+				'min_width',
+				$width,
+				true,
+				/* translators: 1: file name, 2: minimum width in px. */
+				__( '%1$s is narrower than the minimum width of %2$d px.', 'normalized-fields' ),
+			),
+			array(
+				'max_width',
+				$width,
+				false,
+				/* translators: 1: file name, 2: maximum width in px. */
+				__( '%1$s is wider than the maximum width of %2$d px.', 'normalized-fields' ),
+			),
+			array(
+				'min_height',
+				$height,
+				true,
+				/* translators: 1: file name, 2: minimum height in px. */
+				__( '%1$s is shorter than the minimum height of %2$d px.', 'normalized-fields' ),
+			),
+			array(
+				'max_height',
+				$height,
+				false,
+				/* translators: 1: file name, 2: maximum height in px. */
+				__( '%1$s is taller than the maximum height of %2$d px.', 'normalized-fields' ),
+			),
 		);
 		foreach ( $rules as list( $key, $actual, $is_min, $text ) ) {
 			$limit = (int) ( $field[ $key ] ?? 0 );
-			if ( $limit > 0 && ( $is_min ? $actual < $limit : $actual > $limit ) ) {
+			if ( $limit > 0 && $actual > 0 && ( $is_min ? $actual < $limit : $actual > $limit ) ) {
 				return sprintf( $text, $name, $limit );
 			}
 		}
