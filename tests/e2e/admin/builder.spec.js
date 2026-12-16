@@ -94,6 +94,21 @@ test( 'field settings open from the Settings button and save from the footer', a
 	);
 } );
 
+test( 'field settings describe the field type and follow a type change', async ( {
+	page,
+} ) => {
+	await page.goto( ADMIN );
+	await page.getByRole( 'button', { name: 'Add collection' } ).click();
+	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
+	const row = page.locator( '.nf-field__row' ).first();
+	await row.getByLabel( 'Label', { exact: true } ).fill( 'Items' );
+	await page.getByRole( 'button', { name: /Settings for Items/ } ).click();
+	const desc = page.locator( '.nf-settings__type-desc' ).first();
+	await expect( desc ).toContainText( 'A single line of text' );
+	await row.getByLabel( 'Type', { exact: true } ).selectOption( 'repeater' );
+	await expect( desc ).toContainText( 'A list of rows' );
+} );
+
 test( 'every control in the builder has an accessible name', async ( {
 	page,
 } ) => {
