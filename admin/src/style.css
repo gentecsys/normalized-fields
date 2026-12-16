@@ -1288,7 +1288,7 @@ a.nf-collection-title:focus-visible {
 	align-items: flex-start;
 	gap: 10px;
 	margin: 0;
-	padding: 12px 12px 12px 14px;
+	padding: 12px 10px 12px 14px;
 	color: var(--nf-text);
 	background: rgb(255 255 255 / 88%);
 	border: 1px solid var(--nf-border);
@@ -1316,15 +1316,23 @@ a.nf-collection-title:focus-visible {
 
 .nf-toast__icon {
 	flex: none;
-	margin-top: 1px;
+
+	/* Centre the 22px icon on the first 28px line (the close button's height). */
+	margin-top: 3px;
 	fill: currentcolor;
 }
 
 .nf-toast__text {
 	flex: 1;
+	min-width: 0;
+
+	/* The first line's 20px box sits in the middle of the 28px close button. */
 	margin: 0;
+	padding-top: 4px;
 	font-size: 13px;
-	line-height: 1.5;
+	font-weight: 500;
+	line-height: 20px;
+	overflow-wrap: anywhere;
 }
 
 .nf-toast__close {

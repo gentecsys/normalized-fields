@@ -147,6 +147,22 @@ test( 'saving shows a toast that can be closed and dismisses on its own', async 
 	await expect( page.locator( '#a11y-speak-polite' ) ).toContainText(
 		'Collection saved.'
 	);
+	// Icon, first line of text and close button share one centre line.
+	const middles = await toast.evaluate( ( el ) => {
+		const mid = ( r ) => r.top + r.height / 2;
+		const range = document.createRange();
+		range.selectNodeContents( el.querySelector( '.nf-toast__text' ) );
+		return [
+			mid(
+				el.querySelector( '.nf-toast__icon' ).getBoundingClientRect()
+			),
+			mid( range.getClientRects()[ 0 ] ),
+			mid(
+				el.querySelector( '.nf-toast__close' ).getBoundingClientRect()
+			),
+		];
+	} );
+	expect( Math.max( ...middles ) - Math.min( ...middles ) ).toBeLessThan( 2 );
 	await toast.getByRole( 'button', { name: 'Dismiss notification' } ).click();
 	await expect( toast ).toHaveCount( 0 );
 
