@@ -70,7 +70,7 @@ export const TYPE_DESCRIPTIONS = {
 		'normalized-fields'
 	),
 	true_false: __(
-		'A single on or off switch; it is stored as yes or no.',
+		'A single on or off switch; its on or off state is stored.',
 		'normalized-fields'
 	),
 	link: __(
@@ -82,7 +82,7 @@ export const TYPE_DESCRIPTIONS = {
 		'normalized-fields'
 	),
 	page_link: __(
-		'A link to one or more posts or pages, or to an archive; the post IDs or URLs are stored.',
+		'A link to one or more posts or pages, or to an archive; the chosen link is stored.',
 		'normalized-fields'
 	),
 	relationship: __(
@@ -98,7 +98,7 @@ export const TYPE_DESCRIPTIONS = {
 		'normalized-fields'
 	),
 	google_map: __(
-		'A place picked on a Google map; its address and coordinates are stored.',
+		'A place picked on a Google map; its address and position are stored.',
 		'normalized-fields'
 	),
 	date_picker: __(
