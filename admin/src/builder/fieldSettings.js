@@ -36,6 +36,32 @@ export const DATE_DEFAULTS = {
 	time_picker: { display_format: 'g:i a', return_format: 'g:i a' },
 };
 
+const DATE_KINDS = {
+	date_picker: 'date',
+	date_time_picker: 'date_time',
+	time_picker: 'time',
+};
+
+/**
+ * The format a date, date-time or time picker uses while it has none of its own: the global setting, else ACF's
+ * default. The server sends the global formats in `window.nfAdmin.site.dateFormats`.
+ *
+ * @param {string} type    Field type.
+ * @param {string} purpose `display` or `return`.
+ * @return {string} PHP date format, or '' for a type that is not a date type.
+ */
+export function inheritedDateFormat( type, purpose ) {
+	const kind = DATE_KINDS[ type ];
+	if ( ! kind ) {
+		return '';
+	}
+	const global =
+		( typeof window !== 'undefined' &&
+			window.nfAdmin?.site?.dateFormats?.[ kind ]?.[ purpose ] ) ||
+		'';
+	return global || DATE_DEFAULTS[ type ][ `${ purpose }_format` ];
+}
+
 // Defaults ACF applies when a setting is absent; used when a field changes to one of these types.
 const RETURN_DEFAULTS = {
 	post_object: 'object',
@@ -226,15 +252,7 @@ export function settingsForType( field, newType ) {
 			changes.field_type = 'checkbox';
 		}
 	}
-	// Date types start with ACF's formats when the field has none.
-	const dates = DATE_DEFAULTS[ newType ];
-	if ( dates ) {
-		for ( const key of Object.keys( dates ) ) {
-			if ( ! field[ key ] ) {
-				changes[ key ] = dates[ key ];
-			}
-		}
-	}
+	// Date types store no format of their own: they inherit the global format until the field overrides it.
 	if ( newType === 'repeater' && ! field.layout ) {
 		changes.layout = 'table';
 	}

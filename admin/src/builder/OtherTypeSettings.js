@@ -2,10 +2,16 @@ import {
 	CheckboxControl,
 	SelectControl,
 	TextControl,
+	ToggleControl,
 	TextareaControl,
 } from '@wordpress/components';
-import { __ } from '@wordpress/i18n';
-import { DATE_TYPES, collapsedChoices, returnFormats } from './fieldSettings';
+import { __, sprintf } from '@wordpress/i18n';
+import {
+	DATE_TYPES,
+	collapsedChoices,
+	inheritedDateFormat,
+	returnFormats,
+} from './fieldSettings';
 
 const flag = ( value ) => ( value ? 1 : 0 );
 
@@ -72,17 +78,46 @@ export default function OtherTypeSettings( { field, onChange } ) {
 			'PHP date format, such as "d/m/Y".',
 			'normalized-fields'
 		);
+		// A field with no format of its own inherits the global one (Settings screen).
+		const format = ( key, purpose, label ) => {
+			const inherited = inheritedDateFormat( type, purpose );
+			const inheriting = ! field[ key ];
+			return (
+				<>
+					<ToggleControl
+						__nextHasNoMarginBottom
+						label={ sprintf(
+							/* translators: 1: field label such as "Display format", 2: the global format, such as "d/m/Y". */
+							__(
+								'%1$s: use global format (%2$s)',
+								'normalized-fields'
+							),
+							label,
+							inherited
+						) }
+						checked={ inheriting }
+						onChange={ ( on ) =>
+							onChange( { [ key ]: on ? '' : inherited } )
+						}
+					/>
+					{ ! inheriting &&
+						text( key, label, {
+							help,
+						} ) }
+				</>
+			);
+		};
 		return (
 			<>
-				{ text(
+				{ format(
 					'display_format',
-					__( 'Display format', 'normalized-fields' ),
-					{ help }
+					'display',
+					__( 'Display format', 'normalized-fields' )
 				) }
-				{ text(
+				{ format(
 					'return_format',
-					__( 'Return format', 'normalized-fields' ),
-					{ help }
+					'return',
+					__( 'Return format', 'normalized-fields' )
 				) }
 				{ type !== 'time_picker' &&
 					select(

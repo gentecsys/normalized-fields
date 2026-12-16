@@ -1,4 +1,4 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import {
 	CheckboxControl,
 	RadioControl,
@@ -21,6 +21,7 @@ import {
 	isSupported,
 	timeToInput,
 } from './formHelpers';
+import { displayText } from './dateDisplay';
 import { isContainer } from './seriesHelpers';
 import { GroupControl, SeriesControl } from './ContainerControl';
 
@@ -74,8 +75,20 @@ export default function FieldControl( {
 	const label = field.required
 		? `${ field.label } ${ __( '(required)', 'normalized-fields' ) }`
 		: field.label;
-	const help = [ field.instructions ].filter( Boolean ).join( ' ' );
 	const current = initialValue( field, value );
+	const shown = displayText( field, current );
+	const help = [
+		field.instructions,
+		shown
+			? sprintf(
+					/* translators: %s: the date or time in the field's display format. */
+					__( 'Shown as %s', 'normalized-fields' ),
+					shown
+				)
+			: '',
+	]
+		.filter( Boolean )
+		.join( ' ' );
 	const id = `${ idBase }-${ at.replace( /\./g, '-' ) }`;
 	const errorId = `${ id }-error`;
 	const describedBy = error ? errorId : undefined;

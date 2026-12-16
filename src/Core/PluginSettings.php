@@ -91,6 +91,23 @@ final class PluginSettings {
 	}
 
 	/**
+	 * The global formats with the ACF default filled in, for the admin screens.
+	 *
+	 * @return array<string,array<string,string>> Kind (`date`, `date_time`, `time`) to `display` and `return` formats.
+	 */
+	public function effective(): array {
+		$all = $this->all();
+		$out = array();
+		foreach ( self::DEFAULTS as $kind => $default ) {
+			foreach ( array( 'display', 'return' ) as $purpose ) {
+				$value                    = $all[ $kind . '_' . $purpose . '_format' ];
+				$out[ $kind ][ $purpose ] = '' !== $value ? $value : $default;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Effective format for a date, date-time or time picker field: field override, then global, then ACF default.
 	 *
 	 * @param array<string,mixed> $field Field settings.
