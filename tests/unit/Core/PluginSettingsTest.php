@@ -68,6 +68,19 @@ class PluginSettingsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The admin screens get the global formats with the ACF default filled in.
+	 */
+	public function test_effective_fills_defaults(): void {
+		$s = new PluginSettings();
+		$s->update( array( 'date_display_format' => 'Y-m-d' ) );
+		$effective = $s->effective();
+		$this->assertSame( 'Y-m-d', $effective['date']['display'] );
+		$this->assertSame( 'd/m/Y', $effective['date']['return'] );
+		$this->assertSame( 'g:i a', $effective['time']['display'] );
+		$this->assertSame( 'd/m/Y g:i a', $effective['date_time']['return'] );
+	}
+
+	/**
 	 * Unknown keys are dropped, values are trimmed and capped.
 	 */
 	public function test_sanitize(): void {

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	DATE_DEFAULTS,
+	inheritedDateFormat,
 	choicesToText,
 	collapsedChoices,
 	isCoordinate,
@@ -211,13 +212,13 @@ describe( 'field settings', () => {
 		] );
 	} );
 
-	it( 'a new date or Series field gets ACF defaults and keeps its own', () => {
-		assert.deepEqual( settingsForType( {}, 'date_picker' ), {
-			...DATE_DEFAULTS.date_picker,
-		} );
+	it( 'a new date field stores no format, a Series gets its layout', () => {
 		assert.equal(
-			settingsForType( { display_format: 'Y' }, 'date_picker' )
-				.display_format,
+			settingsForType( {}, 'date_picker' ).display_format,
+			undefined
+		);
+		assert.equal(
+			settingsForType( {}, 'date_picker' ).return_format,
 			undefined
 		);
 		assert.equal( settingsForType( {}, 'repeater' ).layout, 'table' );
@@ -269,5 +270,36 @@ describe( 'field settings', () => {
 			]
 		);
 		assert.deepEqual( collapsedChoices( {} ), [] );
+	} );
+
+	it( 'an inheriting date field shows the global format, else ACF default', () => {
+		assert.equal(
+			inheritedDateFormat( 'date_picker', 'return' ),
+			DATE_DEFAULTS.date_picker.return_format
+		);
+		assert.equal( inheritedDateFormat( 'text', 'return' ), '' );
+		globalThis.window = {
+			nfAdmin: {
+				site: {
+					dateFormats: { date: { display: 'Y-m-d', return: '' } },
+				},
+			},
+		};
+		try {
+			assert.equal(
+				inheritedDateFormat( 'date_picker', 'display' ),
+				'Y-m-d'
+			);
+			assert.equal(
+				inheritedDateFormat( 'date_picker', 'return' ),
+				'd/m/Y'
+			);
+			assert.equal(
+				inheritedDateFormat( 'time_picker', 'display' ),
+				'g:i a'
+			);
+		} finally {
+			delete globalThis.window;
+		}
 	} );
 } );

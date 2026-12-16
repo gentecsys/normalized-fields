@@ -176,7 +176,8 @@ final class AdminPage {
 				'label' => translate_user_role( (string) $name ),
 			);
 		}
-		$out['sorters'] = \NF\Plugin::sorter()->sorters();
+		$out['sorters']     = \NF\Plugin::sorter()->sorters();
+		$out['dateFormats'] = ( new \NF\Core\PluginSettings() )->effective();
 		return $out;
 	}
 

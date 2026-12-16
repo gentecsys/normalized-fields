@@ -175,6 +175,11 @@ final class EditFormBox {
 		$asset = require $assetFile;
 		$url   = plugins_url( 'admin/build/', dirname( __DIR__, 2 ) . '/normalized-fields.php' );
 		wp_enqueue_script( self::HANDLE, $url . 'edit-form.js', $asset['dependencies'], (string) $asset['version'], true );
+		wp_add_inline_script(
+			self::HANDLE,
+			'window.nfAdmin = window.nfAdmin || {}; window.nfAdmin.site = Object.assign( window.nfAdmin.site || {}, { dateFormats: ' . wp_json_encode( ( new \NF\Core\PluginSettings() )->effective() ) . ' } );',
+			'before'
+		);
 		wp_set_script_translations( self::HANDLE, 'normalized-fields' );
 		if ( is_readable( $dir . 'edit-form.css' ) ) {
 			wp_enqueue_style( self::HANDLE, $url . 'edit-form.css', array( 'wp-components' ), (string) $asset['version'] );
