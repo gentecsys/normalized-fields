@@ -144,7 +144,14 @@ final class NfCompositeDifferentialTest extends TestCase {
 			'target' => '_blank',
 		);
 		update_field( 'nfcomp_link', $link, self::$id );
-		$this->assertSame( $link, $this->nf( 'field_nfcomp_link' ) );
+		// The store lists the internal-link parts too; they are unset for an external link.
+		$this->assertSame(
+			$link + array(
+				'type'    => null,
+				'post_id' => null,
+			),
+			$this->nf( 'field_nfcomp_link' )
+		);
 	}
 
 	public function test_google_map(): void {
