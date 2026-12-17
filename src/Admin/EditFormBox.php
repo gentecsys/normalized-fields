@@ -167,6 +167,15 @@ final class EditFormBox {
 		if ( null === $screen || '' === $screen->post_type || ! $this->hasCollection( $screen->post_type ) ) {
 			return;
 		}
+		self::enqueueAssets();
+	}
+
+	/**
+	 * Enqueue the form script and styles (shared with the term and user screens).
+	 *
+	 * @return void
+	 */
+	public static function enqueueAssets(): void {
 		$dir       = dirname( __DIR__, 2 ) . '/admin/build/';
 		$assetFile = $dir . 'edit-form.asset.php';
 		if ( ! is_readable( $assetFile ) ) {

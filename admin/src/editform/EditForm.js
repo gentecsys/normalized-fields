@@ -110,7 +110,7 @@ export default function EditForm( { type, id, mounts = [] } ) {
 
 	// Classic editor: hold the form submit until the fields are saved.
 	useEffect( () => {
-		const post = document.getElementById( 'post' );
+		const post = mounts[ 0 ]?.el?.closest( 'form' );
 		if (
 			! post ||
 			document.body.classList.contains( 'block-editor-page' )
@@ -135,7 +135,7 @@ export default function EditForm( { type, id, mounts = [] } ) {
 		};
 		post.addEventListener( 'submit', onSubmit );
 		return () => post.removeEventListener( 'submit', onSubmit );
-	}, [ save ] );
+	}, [ save, mounts ] );
 
 	const first = mounts[ 0 ]?.el;
 	const statusNote = (
