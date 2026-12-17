@@ -33,11 +33,11 @@ describe( 'rowLimitSummary', () => {
 	it( 'reads a minimum only and an exact count', () => {
 		assert.equal(
 			rowLimitSummary( { min: 2 } ),
-			'Editors must add at least 2 rows'
+			'Editors can add 2 or more rows'
 		);
 		assert.equal(
 			rowLimitSummary( { min: 2, max: 2 } ),
-			'Editors must add exactly 2 rows'
+			'Editors can add exactly 2 rows'
 		);
 	} );
 } );

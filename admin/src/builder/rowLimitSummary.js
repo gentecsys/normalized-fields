@@ -1,6 +1,7 @@
 /**
  * One-line summary of how many rows editors can add to a Series on a post.
- * Min and max limit rows on the post, never sub-fields in the builder.
+ * Min and max limit rows on the post, never sub-fields in the builder. The minimum applies once a row
+ * exists or the field is required, so the line never says editors must add rows.
  */
 import { __, _n, sprintf } from '@wordpress/i18n';
 
@@ -19,8 +20,8 @@ export function rowLimitSummary( field ) {
 		return sprintf(
 			/* translators: %d: minimum number of rows. */
 			_n(
-				'Editors must add at least %d row',
-				'Editors must add at least %d rows',
+				'Editors can add %d or more row',
+				'Editors can add %d or more rows',
 				min,
 				'normalized-fields'
 			),
@@ -31,8 +32,8 @@ export function rowLimitSummary( field ) {
 		return sprintf(
 			/* translators: %d: exact number of rows. */
 			_n(
-				'Editors must add exactly %d row',
-				'Editors must add exactly %d rows',
+				'Editors can add exactly %d row',
+				'Editors can add exactly %d rows',
 				max,
 				'normalized-fields'
 			),
