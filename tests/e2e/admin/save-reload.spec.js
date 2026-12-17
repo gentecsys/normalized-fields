@@ -6,6 +6,8 @@ const { test, expect } = require( '@playwright/test' );
  * saves it the way an editor does, reloads, and expects the same values back.
  */
 
+const RUN = Date.now();
+
 const FIELDS = [
 	{ type: 'text', label: 'Text field' },
 	{ type: 'textarea', label: 'Textarea field' },
@@ -120,17 +122,21 @@ async function createCollection( page, location ) {
  * @param {import('@playwright/test').Page} page Page showing the form.
  */
 async function fill( page ) {
-	await page.getByLabel( 'Text field', { exact: true } ).fill( 'Hello text' );
+	await page
+		.getByLabel( 'Text field', { exact: true } )
+		.fill( `Hello ${ RUN }` );
 	await page
 		.getByLabel( 'Textarea field', { exact: true } )
 		.fill( 'Line one\nLine two' );
-	await page.getByLabel( 'Number field', { exact: true } ).fill( '42' );
+	await page
+		.getByLabel( 'Number field', { exact: true } )
+		.fill( String( 40 + ( RUN % 50 ) ) );
 	await page
 		.getByLabel( 'Email field', { exact: true } )
 		.fill( 'e2e@example.com' );
 	await page
 		.getByLabel( 'Url field', { exact: true } )
-		.fill( 'https://example.com/e2e' );
+		.fill( `https://example.com/${ RUN }` );
 	await page
 		.getByLabel( 'Select field', { exact: true } )
 		.selectOption( 'two' );
@@ -148,18 +154,18 @@ async function fill( page ) {
 async function expectFilled( page ) {
 	await expect(
 		page.getByLabel( 'Text field', { exact: true } )
-	).toHaveValue( 'Hello text', { timeout: 15000 } );
+	).toHaveValue( `Hello ${ RUN }`, { timeout: 15000 } );
 	await expect(
 		page.getByLabel( 'Textarea field', { exact: true } )
 	).toHaveValue( 'Line one\nLine two' );
 	await expect(
 		page.getByLabel( 'Number field', { exact: true } )
-	).toHaveValue( '42' );
+	).toHaveValue( String( 40 + ( RUN % 50 ) ) );
 	await expect(
 		page.getByLabel( 'Email field', { exact: true } )
 	).toHaveValue( 'e2e@example.com' );
 	await expect( page.getByLabel( 'Url field', { exact: true } ) ).toHaveValue(
-		'https://example.com/e2e'
+		`https://example.com/${ RUN }`
 	);
 	await expect(
 		page.getByLabel( 'Select field', { exact: true } )
@@ -204,18 +210,24 @@ test.describe( 'save and reload on every location', () => {
 		const url = `/wp-admin/post.php?post=${ post.id }&action=edit`;
 		await page.goto( url );
 		// The block editor may greet with the welcome guide.
-		const close = page.getByRole( 'button', { name: 'Close' } );
-		if ( await close.isVisible().catch( () => false ) ) {
-			await close.click();
-		}
+		await page.evaluate( () =>
+			window.wp.data
+				.dispatch( 'core/preferences' )
+				.set( 'core/edit-post', 'welcomeGuide', false )
+		);
 		await fill( page );
+		await page
+			.getByRole( 'textbox', { name: 'Add title' } )
+			.fill( `E2E save reload ${ RUN }` );
 		const saved = page.waitForResponse(
 			( r ) =>
-				/nf\/v1\/admin\/objects\/post\//.test( r.url() ) &&
-				r.request().method() !== 'GET' &&
+				/nf(\/|%2F)v1(\/|%2F)admin(\/|%2F)objects(\/|%2F)post.*values/.test(
+					r.url()
+				) &&
+				r.request().method() === 'PUT' &&
 				r.ok()
 		);
-		await page.getByRole( 'button', { name: 'Save draft' } ).click();
+		await page.keyboard.press( 'Control+S' );
 		await saved;
 		await page.goto( url );
 		await expectFilled( page );
@@ -256,21 +268,25 @@ test.describe( 'save and reload on every location', () => {
 		const url = '/wp-admin/admin.php?page=nf-options-acf-options';
 		await page.goto( url );
 		await fill( page );
+		const saved = page.waitForResponse(
+			( r ) =>
+				/objects(\/|%2F)options.*values/.test( r.url() ) &&
+				r.request().method() === 'PUT' &&
+				r.ok()
+		);
 		await page.getByRole( 'button', { name: 'Save changes' } ).click();
-		await page.waitForLoadState( 'networkidle' );
+		await saved;
 		await page.goto( url );
 		await expectFilled( page );
 	} );
 
 	test( 'comment edit screen', async ( { page } ) => {
 		await page.goto( '/wp-admin/admin.php?page=nf' );
-		const posts = await rest( page, '/wp/v2/posts?per_page=1', 'GET' );
-		const post = posts[ 0 ]
-			? posts[ 0 ]
-			: await rest( page, '/wp/v2/posts', 'POST', {
-					title: 'E2E comment host',
-					status: 'publish',
-				} );
+		const post = await rest( page, '/wp/v2/posts', 'POST', {
+			title: 'E2E comment host',
+			status: 'publish',
+			comment_status: 'open',
+		} );
 		const comment = await rest( page, '/wp/v2/comments', 'POST', {
 			post: post.id,
 			content: 'E2E comment',
@@ -281,8 +297,14 @@ test.describe( 'save and reload on every location', () => {
 		const url = `/wp-admin/comment.php?action=editcomment&c=${ comment.id }`;
 		await page.goto( url );
 		await fill( page );
+		const saved = page.waitForResponse(
+			( r ) =>
+				/objects(\/|%2F)comment.*values/.test( r.url() ) &&
+				r.request().method() === 'PUT' &&
+				r.ok()
+		);
 		await page.getByRole( 'button', { name: 'Update' } ).click();
-		await page.waitForURL( /message=1|comment\.php|edit-comments/ );
+		await saved;
 		await page.goto( url );
 		await expectFilled( page );
 		await rest( page, `/wp/v2/comments/${ comment.id }`, 'DELETE', {
