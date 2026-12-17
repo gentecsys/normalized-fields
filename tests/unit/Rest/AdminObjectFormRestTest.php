@@ -72,6 +72,14 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 				'fields'   => array( array( 'key' => 'field_p', 'name' => 'p', 'type' => 'text' ) ),
 			)
 		);
+		$r->addGroup(
+			array(
+				'key'      => 'group_opts',
+				'title'    => 'Options',
+				'location' => array( array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'acf-options' ) ) ),
+				'fields'   => array( array( 'key' => 'field_o', 'name' => 'o', 'type' => 'text' ) ),
+			)
+		);
 		$this->values = array();
 		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
 		$read  = fn( string $key, mixed $id ): mixed => $this->values[ $id . '|' . $key ] ?? null;
@@ -223,5 +231,14 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		$this->assertSame( 403, $this->call( 'GET', '/nf/v1/admin/objects/options/option/form' )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->assertSame( 200, $this->call( 'GET', '/nf/v1/admin/objects/options/option/form' )->get_status() );
+	}
+
+	/**
+	 * An options slug no collection names is not found.
+	 */
+	public function test_unknown_options_page_is_not_found(): void {
+		$this->boot();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( 404, $this->call( 'GET', '/nf/v1/admin/objects/options/not-a-page/form' )->get_status() );
 	}
 }

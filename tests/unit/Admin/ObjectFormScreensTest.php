@@ -47,6 +47,13 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		);
 		$r->addGroup(
 			array(
+				'key'      => 'group_comment',
+				'title'    => 'Comment fields',
+				'location' => $rule( 'comment', 'comment' ),
+			)
+		);
+		$r->addGroup(
+			array(
 				'key'      => 'group_off',
 				'title'    => 'Inactive',
 				'active'   => false,
@@ -118,5 +125,25 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		$this->assertSame( 'edit', $list[0]['user_form'] );
 		$this->assertSame( 'all', $list[1]['user_form'] );
 		$this->assertSame( 'author', $list[1]['user_role'] );
+	}
+
+	/**
+	 * The comment screen prints the comment collection in a meta box.
+	 */
+	public function test_comment_box_prints_mount(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$comment = self::factory()->comment->create_and_get();
+		$screens = new ObjectFormScreens( $this->registry() );
+		$screens->register();
+		$this->assertNotFalse( has_action( 'add_meta_boxes_comment', array( $screens, 'addCommentBoxes' ) ) );
+		global $wp_meta_boxes;
+		$screens->addCommentBoxes( $comment );
+		$this->assertArrayHasKey( 'nf-comment-group_comment', $wp_meta_boxes['comment']['normal']['default'] );
+		$this->assertArrayNotHasKey( 'nf-comment-group_cat', $wp_meta_boxes['comment']['normal']['default'] );
+		ob_start();
+		$screens->renderCommentBox( $comment, array( 'args' => array( 'collection' => 'group_comment' ) ) );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'data-type="comment"', $html );
+		$this->assertStringContainsString( 'data-id="' . $comment->comment_ID . '"', $html );
 	}
 }
