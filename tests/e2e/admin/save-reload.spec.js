@@ -117,33 +117,68 @@ async function createCollection( page, location ) {
 }
 
 /**
+ * The NF edit form mount holding the e2e fields.
+ *
+ * @param {import('@playwright/test').Page} page Page showing the form.
+ * @return {import('@playwright/test').Locator} The mount.
+ */
+function nfForm( page ) {
+	return page
+		.locator( '.nf-edit-form-mount' )
+		.filter( { hasText: 'Text field' } );
+}
+
+/**
+ * Whether a response is the NF values save for an object type. `apiFetch` sends PUT as POST with
+ * `X-HTTP-Method-Override: PUT`.
+ *
+ * @param {import('@playwright/test').Response} r    Response.
+ * @param {string}                              type Object type in the route.
+ * @return {boolean} Whether it is a successful save.
+ */
+function isSave( r, type ) {
+	const req = r.request();
+	const put =
+		req.method() === 'PUT' ||
+		req.headers()[ 'x-http-method-override' ] === 'PUT';
+	return (
+		put &&
+		r.ok() &&
+		new RegExp(
+			`nf(/|%2F)v1(/|%2F)admin(/|%2F)objects(/|%2F)${ type }.*values`
+		).test( r.url() )
+	);
+}
+
+/**
  * Fill every field of the form with a fixed value.
  *
  * @param {import('@playwright/test').Page} page Page showing the form.
  */
 async function fill( page ) {
-	await page
+	const form = nfForm( page );
+	await form
 		.getByLabel( 'Text field', { exact: true } )
 		.fill( `Hello ${ RUN }` );
-	await page
+	await form
 		.getByLabel( 'Textarea field', { exact: true } )
 		.fill( 'Line one\nLine two' );
-	await page
+	await form
 		.getByLabel( 'Number field', { exact: true } )
 		.fill( String( 40 + ( RUN % 50 ) ) );
-	await page
+	await form
 		.getByLabel( 'Email field', { exact: true } )
 		.fill( 'e2e@example.com' );
-	await page
+	await form
 		.getByLabel( 'Url field', { exact: true } )
 		.fill( `https://example.com/${ RUN }` );
-	await page
+	await form
 		.getByLabel( 'Select field', { exact: true } )
 		.selectOption( 'two' );
-	await page.getByRole( 'radio', { name: 'Blue' } ).check();
-	await page.getByRole( 'checkbox', { name: 'Alpha' } ).check();
-	await page.getByRole( 'checkbox', { name: 'Beta' } ).check();
-	await page.getByLabel( 'Switch field', { exact: true } ).check();
+	await form.getByRole( 'radio', { name: 'Blue' } ).check();
+	await form.getByRole( 'checkbox', { name: 'Alpha' } ).check();
+	await form.getByRole( 'checkbox', { name: 'Beta' } ).check();
+	await form.getByLabel( 'Switch field', { exact: true } ).check();
 }
 
 /**
@@ -152,33 +187,34 @@ async function fill( page ) {
  * @param {import('@playwright/test').Page} page Page showing the form.
  */
 async function expectFilled( page ) {
+	const form = nfForm( page );
 	await expect(
-		page.getByLabel( 'Text field', { exact: true } )
+		form.getByLabel( 'Text field', { exact: true } )
 	).toHaveValue( `Hello ${ RUN }`, { timeout: 15000 } );
 	await expect(
-		page.getByLabel( 'Textarea field', { exact: true } )
+		form.getByLabel( 'Textarea field', { exact: true } )
 	).toHaveValue( 'Line one\nLine two' );
 	await expect(
-		page.getByLabel( 'Number field', { exact: true } )
+		form.getByLabel( 'Number field', { exact: true } )
 	).toHaveValue( String( 40 + ( RUN % 50 ) ) );
 	await expect(
-		page.getByLabel( 'Email field', { exact: true } )
+		form.getByLabel( 'Email field', { exact: true } )
 	).toHaveValue( 'e2e@example.com' );
-	await expect( page.getByLabel( 'Url field', { exact: true } ) ).toHaveValue(
+	await expect( form.getByLabel( 'Url field', { exact: true } ) ).toHaveValue(
 		`https://example.com/${ RUN }`
 	);
 	await expect(
-		page.getByLabel( 'Select field', { exact: true } )
+		form.getByLabel( 'Select field', { exact: true } )
 	).toHaveValue( 'two' );
-	await expect( page.getByRole( 'radio', { name: 'Blue' } ) ).toBeChecked();
+	await expect( form.getByRole( 'radio', { name: 'Blue' } ) ).toBeChecked();
 	await expect(
-		page.getByRole( 'checkbox', { name: 'Alpha' } )
+		form.getByRole( 'checkbox', { name: 'Alpha' } )
 	).toBeChecked();
 	await expect(
-		page.getByRole( 'checkbox', { name: 'Beta' } )
+		form.getByRole( 'checkbox', { name: 'Beta' } )
 	).toBeChecked();
 	await expect(
-		page.getByLabel( 'Switch field', { exact: true } )
+		form.getByLabel( 'Switch field', { exact: true } )
 	).toBeChecked();
 }
 
@@ -216,18 +252,12 @@ test.describe( 'save and reload on every location', () => {
 				.set( 'core/edit-post', 'welcomeGuide', false )
 		);
 		await fill( page );
-		await page
-			.getByRole( 'textbox', { name: 'Add title' } )
-			.fill( `E2E save reload ${ RUN }` );
-		const saved = page.waitForResponse(
-			( r ) =>
-				/nf(\/|%2F)v1(\/|%2F)admin(\/|%2F)objects(\/|%2F)post.*values/.test(
-					r.url()
-				) &&
-				r.request().method() === 'PUT' &&
-				r.ok()
-		);
-		await page.keyboard.press( 'Control+S' );
+		// The title sits in the editor canvas iframe; edit it through the store and save like the Save button.
+		const saved = page.waitForResponse( ( r ) => isSave( r, 'post' ) );
+		await page.evaluate( ( title ) => {
+			window.wp.data.dispatch( 'core/editor' ).editPost( { title } );
+			return window.wp.data.dispatch( 'core/editor' ).savePost();
+		}, `E2E save reload ${ RUN }` );
 		await saved;
 		await page.goto( url );
 		await expectFilled( page );
@@ -268,14 +298,18 @@ test.describe( 'save and reload on every location', () => {
 		const url = '/wp-admin/admin.php?page=nf-options-acf-options';
 		await page.goto( url );
 		await fill( page );
-		const saved = page.waitForResponse(
+		const saved = page.waitForResponse( ( r ) => isSave( r, 'options' ) );
+		// After the fields save, the page's own form submits and reloads the page.
+		const reloaded = page.waitForResponse(
 			( r ) =>
-				/objects(\/|%2F)options.*values/.test( r.url() ) &&
-				r.request().method() === 'PUT' &&
-				r.ok()
+				r.request().resourceType() === 'document' &&
+				r.request().method() === 'POST' &&
+				r.url().includes( 'page=nf-options-acf-options' )
 		);
 		await page.getByRole( 'button', { name: 'Save changes' } ).click();
 		await saved;
+		await reloaded;
+		await page.waitForLoadState( 'load' );
 		await page.goto( url );
 		await expectFilled( page );
 	} );
@@ -297,17 +331,17 @@ test.describe( 'save and reload on every location', () => {
 		const url = `/wp-admin/comment.php?action=editcomment&c=${ comment.id }`;
 		await page.goto( url );
 		await fill( page );
-		const saved = page.waitForResponse(
-			( r ) =>
-				/objects(\/|%2F)comment.*values/.test( r.url() ) &&
-				r.request().method() === 'PUT' &&
-				r.ok()
-		);
+		const saved = page.waitForResponse( ( r ) => isSave( r, 'comment' ) );
 		await page.getByRole( 'button', { name: 'Update' } ).click();
 		await saved;
+		// WordPress then sends the editor to the comments list.
+		await page.waitForURL( /edit-comments\.php/ );
 		await page.goto( url );
 		await expectFilled( page );
 		await rest( page, `/wp/v2/comments/${ comment.id }`, 'DELETE', {
+			force: true,
+		} );
+		await rest( page, `/wp/v2/posts/${ post.id }`, 'DELETE', {
 			force: true,
 		} );
 	} );
