@@ -89,6 +89,31 @@ class PivotFixesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A competing request inserting the same set between the read and the write is tolerated.
+	 */
+	public function test_set_id_tolerates_a_concurrent_insert(): void {
+		$db    = nf_db();
+		$table = $db->table( 'nf_pivot_sets' );
+		$fired = false;
+		$race  = null;
+		$race  = static function ( $sql ) use ( &$fired, &$race, $db, $table ) {
+			if ( ! $fired && false !== strpos( $sql, 'INSERT INTO' ) && false !== strpos( $sql, $table ) ) {
+				$fired = true;
+				remove_filter( 'query', $race );
+				$db->execute( "INSERT INTO {$table} (object_type, subtype) VALUES (?, ?)", array( ObjectType::Post->value, self::TYPE ) );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $race );
+		$id = $this->pivot->setId( ObjectType::Post, self::TYPE );
+		remove_filter( 'query', $race );
+		$this->assertTrue( $fired );
+		$this->assertGreaterThan( 0, $id );
+		$this->assertSame( $id, $this->pivot->findSetId( ObjectType::Post, self::TYPE ) );
+		$this->assertSame( $id, $this->pivot->setId( ObjectType::Post, self::TYPE ) );
+	}
+
+	/**
 	 * Group source with one `number` field per post type.
 	 *
 	 * @param array<string,string|string[]> $map  Post type => field key(s).
