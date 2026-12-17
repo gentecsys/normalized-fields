@@ -42,6 +42,11 @@ const FIELDS = [
 	{ type: 'time_picker', label: 'Time field' },
 	{ type: 'link', label: 'Link field' },
 	{ type: 'google_map', label: 'Map field' },
+	{ type: 'post_object', label: 'Post object field' },
+	{ type: 'relationship', label: 'Relationship field' },
+	{ type: 'page_link', label: 'Page link field' },
+	{ type: 'taxonomy', label: 'Taxonomy field', taxonomy: 'category' },
+	{ type: 'user', label: 'User field' },
 ];
 
 // Values that change on every run, so a re-run on a reused site cannot pass on stale data.
@@ -60,6 +65,14 @@ const digit = ( shift ) => 1 + ( Math.floor( RUN / 2 ** shift ) % 9 );
 const MAP_LAT = `${ 10 + ( RUN % 60 ) }.${ digit( 0 ) }${ digit( 3 ) }${ digit( 5 ) }`;
 const MAP_LNG = `${ 20 + ( RUN % 90 ) }.${ digit( 2 ) }${ digit( 4 ) }${ digit( 6 ) }`;
 const SECRET = `e2e-secret-${ RUN }`;
+// Titles of the posts and the category the relation fields pick; created in beforeAll.
+const TARGETS = {
+	post_object: `E2E object ${ RUN }`,
+	relationship: `E2E related ${ RUN }`,
+	page_link: `E2E page ${ RUN }`,
+	taxonomy: `E2E category ${ RUN }`,
+	user: 'admin',
+};
 
 const LOCATIONS = [
 	{ id: 'post', rule: { param: 'post_type', value: 'post' } },
@@ -120,6 +133,7 @@ async function createCollection( page, location ) {
 		name: `e2e_${ location.id }_${ f.type }`,
 		type: f.type,
 		...( f.choices ? { choices: f.choices } : {} ),
+		...( f.taxonomy ? { taxonomy: f.taxonomy } : {} ),
 		...( f.type === 'range'
 			? { min: f.min, max: f.max, step: f.step }
 			: {} ),
@@ -183,6 +197,23 @@ function isSave( r, type ) {
 }
 
 /**
+ * Search a relation field and pick the first matching option.
+ *
+ * @param {import('@playwright/test').Locator} form   The NF form.
+ * @param {string}                             label  Field label.
+ * @param {string}                             search Text to search for.
+ */
+async function pick( form, label, search ) {
+	const box = form.getByRole( 'combobox', { name: label, exact: true } );
+	await box.fill( search );
+	await form
+		.page()
+		.getByRole( 'option', { name: search } )
+		.first()
+		.click();
+}
+
+/**
  * Fill every field of the form with a fixed value.
  *
  * @param {import('@playwright/test').Page} page Page showing the form.
@@ -230,6 +261,11 @@ async function fill( page ) {
 	await map.getByLabel( 'Address', { exact: true } ).fill( MAP_ADDRESS );
 	await map.getByLabel( 'Latitude', { exact: true } ).fill( MAP_LAT );
 	await map.getByLabel( 'Longitude', { exact: true } ).fill( MAP_LNG );
+	await pick( form, 'Post object field', TARGETS.post_object );
+	await pick( form, 'Relationship field', TARGETS.relationship );
+	await pick( form, 'Page link field', TARGETS.page_link );
+	await pick( form, 'Taxonomy field', TARGETS.taxonomy );
+	await pick( form, 'User field', TARGETS.user );
 }
 
 /**
@@ -301,6 +337,11 @@ async function expectFilled( page ) {
 	await expect( map.getByLabel( 'Longitude', { exact: true } ) ).toHaveValue(
 		MAP_LNG
 	);
+	for ( const name of Object.values( TARGETS ) ) {
+		await expect(
+			form.locator( '.nf-picked__label', { hasText: name } ).first()
+		).toBeVisible();
+	}
 }
 
 test.describe( 'save and reload on every location', () => {
@@ -313,6 +354,16 @@ test.describe( 'save and reload on every location', () => {
 		for ( const location of LOCATIONS ) {
 			keys[ location.id ] = await createCollection( page, location );
 		}
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		for ( const type of [ 'post_object', 'relationship', 'page_link' ] ) {
+			await rest( page, '/wp/v2/posts', 'POST', {
+				title: TARGETS[ type ],
+				status: 'publish',
+			} );
+		}
+		await rest( page, '/wp/v2/categories', 'POST', {
+			name: TARGETS.taxonomy,
+		} );
 		await page.close();
 	} );
 
