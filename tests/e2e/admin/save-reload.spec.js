@@ -321,9 +321,9 @@ async function fill( page ) {
 	await rows.nth( 1 ).getByRole( 'button', { name: 'Move up' } ).click();
 	await rows.nth( 2 ).getByRole( 'button', { name: 'Remove row' } ).click();
 	await expect( rows ).toHaveCount( 2 );
-	await expect( rows.nth( 0 ).getByLabel( 'Item', { exact: true } ) ).toHaveValue(
-		ROW_A
-	);
+	await expect(
+		rows.nth( 0 ).getByLabel( 'Item', { exact: true } )
+	).toHaveValue( ROW_A );
 }
 
 /**
