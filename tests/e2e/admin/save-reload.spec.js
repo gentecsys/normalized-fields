@@ -55,8 +55,10 @@ const TIME = `${ HOUR }:${ MINUTE }`;
 const LINK_URL = `https://example.com/link-${ RUN }`;
 const LINK_TEXT = `Link ${ RUN }`;
 const MAP_ADDRESS = `E2E street ${ RUN }`;
-const MAP_LAT = `${ 10 + ( RUN % 60 ) }.${ 1 + ( RUN % 9 ) }${ 1 + ( ( RUN >> 3 ) % 9 ) }${ 1 + ( ( RUN >> 5 ) % 9 ) }`;
-const MAP_LNG = `${ 20 + ( RUN % 90 ) }.${ 1 + ( ( RUN >> 2 ) % 9 ) }${ 1 + ( ( RUN >> 4 ) % 9 ) }${ 1 + ( ( RUN >> 6 ) % 9 ) }`;
+// Digits 1 to 9 only, so no trailing zero is trimmed on the way back.
+const digit = ( shift ) => 1 + ( Math.floor( RUN / 2 ** shift ) % 9 );
+const MAP_LAT = `${ 10 + ( RUN % 60 ) }.${ digit( 0 ) }${ digit( 3 ) }${ digit( 5 ) }`;
+const MAP_LNG = `${ 20 + ( RUN % 90 ) }.${ digit( 2 ) }${ digit( 4 ) }${ digit( 6 ) }`;
 const SECRET = `e2e-secret-${ RUN }`;
 
 const LOCATIONS = [
