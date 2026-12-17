@@ -30,7 +30,7 @@ final class AdminPage {
 
 	/**
 	 * Constructor.
-	 *
+	 * @param \Closure|null            $editable Returns whether collections can be created and edited here; null means they cannot.
 	 * @param \Closure|null                  $editable Returns whether collections can be created and edited here; null means they cannot.
 	 * @param \NF\Acf\LocalRegistry|null $registry Collection registry, for the options pages the rules name; null lists none.
 	 */
