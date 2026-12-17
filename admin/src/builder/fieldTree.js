@@ -462,6 +462,9 @@ export function validateTree( fields ) {
 			if ( ! f.type ) {
 				problems.push( { path, code: 'type' } );
 			}
+			if ( ! String( f.label ?? '' ).trim() ) {
+				problems.push( { path, code: 'label' } );
+			}
 			if ( ! KEY_PATTERN.test( f.key ?? '' ) || seen.has( f.key ) ) {
 				problems.push( { path, code: 'key' } );
 			}

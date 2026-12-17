@@ -238,15 +238,16 @@ describe( 'validateTree', () => {
 	it( 'passes a good tree and reports the problems the server would refuse', () => {
 		expect( validateTree( build() ) ).toEqual( [] );
 		const bad = [
-			{ key: 'Bad', name: 'a', type: 'text' },
-			{ key: 'field_dup', name: 'a', type: 'text' },
-			{ key: 'field_dup', name: '', type: '' },
+			{ key: 'Bad', name: 'a', type: 'text', label: 'A' },
+			{ key: 'field_dup', name: 'a', type: 'text', label: 'A' },
+			{ key: 'field_dup', name: '', type: '', label: '  ' },
 		];
 		const codes = validateTree( bad ).map( ( p ) => p.code );
 		expect( codes ).toEqual( [
 			'key',
 			'name_duplicate',
 			'type',
+			'label',
 			'key',
 			'name',
 		] );

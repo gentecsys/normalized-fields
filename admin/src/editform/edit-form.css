@@ -15,10 +15,36 @@
 	margin-bottom: 16px;
 }
 
+/* A divider between a collection's fields, so each field's inputs read as one */
+.nf-edit-collection > .nf-edit-field + .nf-edit-field {
+	padding-top: 16px;
+	border-top: 1px solid var(--nf-stone-100);
+}
+
+/* Parts of one field (link, map): lighter labels than the field's own */
+.nf-edit-field__set--parts .components-base-control__label {
+	font-size: 12px;
+	font-weight: 400;
+	text-transform: none;
+}
+
+/* Same look as the components' own labels, so legends and plain labels match */
 .nf-edit-field__label {
 	display: block;
+	padding: 0;
+	margin-bottom: 8px;
+	font-size: 11px;
 	font-weight: 600;
-	margin-bottom: 4px;
+	line-height: 1.4;
+	text-transform: uppercase;
+	color: #1e1e1e;
+}
+
+/* Instructions in the custom controls match the components' help text */
+.nf-edit-field .description {
+	font-size: 12px;
+	line-height: 1.5;
+	color: #707070;
 }
 
 .nf-edit-field__set {
@@ -255,6 +281,12 @@
 	padding: 12px 16px 16px;
 }
 
+/* Block editor main column: the meta box area is a plain white panel,
+   so fields need their own inset. */
+.postbox.nf-seamless.nf-seamless--inset > .inside {
+	padding: 16px 24px 24px;
+}
+
 .nf-after-title {
 	margin-top: 20px;
 }
@@ -274,6 +306,66 @@
 }
 
 .nf-instructions--label .nf-edit-field > .components-base-control > .components-base-control__help {
+	order: -1;
+	margin: 0 0 8px;
+}
+
+/* Controls built from a fieldset (choices, link, map, media) or a plain
+   label (rich text): instructions move up under the legend or label. A
+   rendered legend stays outside the flex flow, so `order` puts them right
+   after it. */
+.nf-instructions--label .nf-edit-field__set,
+.nf-instructions--label .nf-edit-field__rich {
+	display: flex;
+	flex-direction: column;
+}
+
+/* Buttons in those controls keep their own width */
+.nf-edit-field__set > .components-button {
+	align-self: flex-start;
+}
+
+.nf-instructions--label .nf-edit-field__rich > .nf-edit-field__label {
+	order: -2;
+}
+
+.nf-instructions--label .nf-edit-field__set > .description,
+.nf-instructions--label .nf-edit-field__rich > .description {
+	order: -1;
+	margin: 0 0 8px;
+}
+
+/* Relationship and page link pickers: label and instructions first, then
+   the search box, then what is already picked */
+.nf-edit-field__relation {
+	display: flex;
+	flex-direction: column;
+}
+
+.nf-edit-field__relation > .nf-picked {
+	order: 1;
+	margin: 8px 0 0;
+}
+
+.nf-instructions--field .nf-edit-field__relation > .description {
+	order: 2;
+}
+
+/* Relationship and page link pickers: the search box carries the label */
+.nf-edit-field__relation .components-combobox-control {
+	display: flex;
+	flex-direction: column;
+}
+
+.nf-edit-field__relation .components-combobox-control > .components-base-control__field {
+	display: contents;
+}
+
+.nf-instructions--label .nf-edit-field__relation .components-combobox-control > .components-base-control__field > .components-base-control__label {
+	order: -2;
+}
+
+.nf-instructions--label .nf-edit-field__relation .components-combobox-control > .components-base-control__help {
 	order: -1;
 	margin: 0 0 8px;
 }
@@ -440,6 +532,11 @@
 .nf-edit-field__fieldset .components-base-control,
 .nf-edit-field__set .components-base-control {
 	margin-bottom: 8px;
+}
+
+.nf-link-kind {
+	display: flex;
+	margin-bottom: 12px;
 }
 
 .nf-edit-field__textarea {

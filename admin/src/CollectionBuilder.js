@@ -76,6 +76,7 @@ const PROBLEMS = {
 	type: __( 'needs a type', 'normalized-fields' ),
 	key: __( 'has an invalid or repeated key', 'normalized-fields' ),
 	name: __( 'needs a name', 'normalized-fields' ),
+	label: __( 'needs a label', 'normalized-fields' ),
 	min_max: __(
 		'has a minimum above its maximum (see its settings)',
 		'normalized-fields'
