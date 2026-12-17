@@ -1,3 +1,4 @@
+import { rowLimitSummary } from './builder/rowLimitSummary';
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { chevronDown, chevronUp, cog, Icon, plus } from '@wordpress/icons';
 import apiFetch from '@wordpress/api-fetch';
@@ -288,6 +289,11 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 					{ typeLabel }
 				</span>
 				<code className="nf-collection-key">{ field.key }</code>
+				{ field.type === 'repeater' && (
+					<span className="nf-field__rows">
+						{ rowLimitSummary( field ) }
+					</span>
+				) }
 			</p>
 			{ problems.map( ( code ) => (
 				<p key={ code } className="nf-field__problem" role="note">

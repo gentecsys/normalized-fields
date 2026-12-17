@@ -344,18 +344,22 @@ export default function OtherTypeSettings( { field, onChange } ) {
 				<>
 					{ number(
 						'min',
-						__( 'Minimum rows', 'normalized-fields' ),
+						__( 'Minimum rows on a post', 'normalized-fields' ),
 						{
 							min: 0,
+							help: __(
+								'Fewest rows an editor must keep on a post. It does not limit sub-fields here.',
+								'normalized-fields'
+							),
 						}
 					) }
 					{ number(
 						'max',
-						__( 'Maximum rows', 'normalized-fields' ),
+						__( 'Maximum rows on a post', 'normalized-fields' ),
 						{
 							min: 0,
 							help: __(
-								'Leave empty or 0 for no limit.',
+								'Most rows an editor can add on a post; it does not limit sub-fields here. Leave empty or 0 for no limit.',
 								'normalized-fields'
 							),
 						}
