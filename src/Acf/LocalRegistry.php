@@ -24,6 +24,50 @@ final class LocalRegistry {
 	private const CONTAINERS = array( 'repeater', 'group' );
 
 	/**
+	 * The object kind each location param describes. A rule only applies on a screen of its kind; params of the
+	 * `any` kind (the logged-in user) apply on every screen. Params not listed here describe some other screen.
+	 *
+	 * @var array<string,string>
+	 */
+	private const PARAM_KINDS = array(
+		'post_type'         => 'post',
+		'post_status'       => 'post',
+		'post_template'     => 'post',
+		'page_template'     => 'post',
+		'post'              => 'post',
+		'page'              => 'post',
+		'page_type'         => 'post',
+		'page_parent'       => 'post',
+		'post_format'       => 'post',
+		'post_category'     => 'post',
+		'post_taxonomy'     => 'post',
+		'taxonomy'          => 'term',
+		'user_role'         => 'user',
+		'user_form'         => 'user',
+		'comment'           => 'comment',
+		'options_page'      => 'options',
+		'nav_menu'          => 'menu',
+		'nav_menu_item'     => 'menu',
+		'current_user_role' => 'any',
+		'current_user'      => 'any',
+	);
+
+	/**
+	 * The screen param that marks each kind of screen.
+	 *
+	 * @var array<string,string>
+	 */
+	private const SCREEN_KINDS = array(
+		'post_type'     => 'post',
+		'taxonomy'      => 'term',
+		'user_form'     => 'user',
+		'comment'       => 'comment',
+		'options_page'  => 'options',
+		'nav_menu'      => 'menu',
+		'nav_menu_item' => 'menu',
+	);
+
+	/**
 	 * Groups by key.
 	 *
 	 * @var array<string,array<string,mixed>>
@@ -244,6 +288,9 @@ final class LocalRegistry {
 	 */
 	public function groups( array $filter = array() ): array {
 		$out = array();
+		if ( array() !== $filter ) {
+			$filter = self::screen( $filter );
+		}
 		foreach ( $this->groups as $group ) {
 			if ( array() === $filter || $this->matches( $group['location'], $filter ) ) {
 				$out[] = $group;
@@ -267,6 +314,7 @@ final class LocalRegistry {
 		if ( ! is_array( $location ) ) {
 			return false;
 		}
+		$kind = self::screenKind( $screen );
 		foreach ( $location as $rules ) {
 			if ( ! is_array( $rules ) || array() === $rules ) {
 				continue;
@@ -274,8 +322,14 @@ final class LocalRegistry {
 			$all = true;
 			foreach ( $rules as $rule ) {
 				$param = (string) ( $rule['param'] ?? '' );
-				$have  = array_key_exists( $param, $screen ) ? (string) $screen[ $param ] : null;
-				$equal = null !== $have && (string) ( $rule['value'] ?? '' ) === $have;
+				// A rule about another kind of object never matches here, whatever its operator (as in ACF).
+				if ( null !== $kind && ( self::PARAM_KINDS[ $param ] ?? '' ) !== 'any' && ( self::PARAM_KINDS[ $param ] ?? '' ) !== $kind ) {
+					$all = false;
+					break;
+				}
+				$have  = array_key_exists( $param, $screen ) ? array_map( 'strval', (array) $screen[ $param ] ) : null;
+				$value = (string) ( $rule['value'] ?? '' );
+				$equal = null !== $have && ( in_array( $value, $have, true ) || ( 'user_form' === $param && 'all' === $value ) );
 				$ok    = '!=' === ( $rule['operator'] ?? '==' ) ? ! $equal : $equal;
 				if ( ! $ok ) {
 					$all = false;
@@ -287,6 +341,44 @@ final class LocalRegistry {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * The kind of object a screen is for, from the param that marks it; null when no known param marks it.
+	 *
+	 * @param array<string,mixed> $screen Screen params.
+	 * @return string|null
+	 */
+	private static function screenKind( array $screen ): ?string {
+		foreach ( self::SCREEN_KINDS as $param => $kind ) {
+			if ( array_key_exists( $param, $screen ) ) {
+				return $kind;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Screen params with the values every screen can work out filled in: the logged-in user's roles, and the page
+	 * template of a known post (`default` when it has none).
+	 *
+	 * @param array<string,mixed> $screen Screen params.
+	 * @return array<string,mixed>
+	 */
+	private static function screen( array $screen ): array {
+		if ( ! array_key_exists( 'current_user_role', $screen ) && function_exists( 'wp_get_current_user' ) ) {
+			$user  = wp_get_current_user();
+			$roles = $user->exists() ? array_values( (array) $user->roles ) : array();
+			if ( $user->exists() && function_exists( 'is_super_admin' ) && is_super_admin( $user->ID ) ) {
+				$roles[] = 'super_admin';
+			}
+			$screen['current_user_role'] = $roles;
+		}
+		if ( ! array_key_exists( 'page_template', $screen ) && isset( $screen['post'] ) && function_exists( 'get_page_template_slug' ) ) {
+			$template                = get_page_template_slug( (int) $screen['post'] );
+			$screen['page_template'] = is_string( $template ) && '' !== $template ? $template : 'default';
+		}
+		return $screen;
 	}
 
 	/**

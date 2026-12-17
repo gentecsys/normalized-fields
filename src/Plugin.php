@@ -324,7 +324,8 @@ final class Plugin {
 			self::db(),
 			self::fields(),
 			null,
-			static fn( Storage\ObjectType $type, int $id, array $row ): bool => $id > 0 && isset( ( Storage\ObjectType::Post === $type ? self::loader()->present( $id ) : self::store()->topLevelWithValues( $type, $id ) )[ (int) $row['field_id'] ] )
+			// Options are one object with ID 0.
+			static fn( Storage\ObjectType $type, int $id, array $row ): bool => ( $id > 0 || Storage\ObjectType::Option === $type ) && isset( ( Storage\ObjectType::Post === $type ? self::loader()->present( $id ) : self::store()->topLevelWithValues( $type, $id ) )[ (int) $row['field_id'] ] )
 		);
 	}
 

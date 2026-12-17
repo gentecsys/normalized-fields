@@ -121,6 +121,94 @@ class LocalRegistryTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A registry with one group per location rule.
+	 *
+	 * @param array<string,array<int,string>> $rules Group key => array( param, operator, value ).
+	 * @return LocalRegistry
+	 */
+	private function ruled( array $rules ): LocalRegistry {
+		$r = new LocalRegistry();
+		foreach ( $rules as $key => $rule ) {
+			$r->addGroup(
+				array(
+					'key'      => $key,
+					'title'    => $key,
+					'location' => array( array( array( 'param' => $rule[0], 'operator' => $rule[1], 'value' => $rule[2] ) ) ),
+				)
+			);
+		}
+		return $r;
+	}
+
+	/**
+	 * Keys of the groups matching a screen.
+	 *
+	 * @param LocalRegistry       $r      Registry.
+	 * @param array<string,mixed> $screen Screen params.
+	 * @return string[]
+	 */
+	private function keys( LocalRegistry $r, array $screen ): array {
+		$keys = array_column( $r->groups( $screen ), 'key' );
+		sort( $keys );
+		return $keys;
+	}
+
+	/**
+	 * A rule about another kind of object never matches, even with "is not equal to".
+	 */
+	public function test_rules_only_match_their_kind_of_screen() {
+		$r = $this->ruled(
+			array(
+				'g_not_page' => array( 'post_type', '!=', 'page' ),
+				'g_not_cat'  => array( 'taxonomy', '!=', 'category' ),
+				'g_not_tag'  => array( 'taxonomy', '!=', 'post_tag' ),
+				'g_comment'  => array( 'comment', '==', 'comment' ),
+				'g_options'  => array( 'options_page', '==', 'acf-options' ),
+				'g_all_user' => array( 'user_form', '==', 'all' ),
+				'g_editor'   => array( 'user_role', '==', 'editor' ),
+			)
+		);
+		$this->assertSame( array( 'g_not_page' ), $this->keys( $r, array( 'post_type' => 'post' ) ) );
+		$this->assertSame( array(), $this->keys( $r, array( 'post_type' => 'page' ) ) );
+		$this->assertSame( array( 'g_not_tag' ), $this->keys( $r, array( 'taxonomy' => 'category' ) ) );
+		$this->assertSame( array( 'g_comment' ), $this->keys( $r, array( 'comment' => 'comment' ) ) );
+		$this->assertSame( array( 'g_options' ), $this->keys( $r, array( 'options_page' => 'acf-options' ) ) );
+		$this->assertSame( array(), $this->keys( $r, array( 'options_page' => 'other' ) ) );
+		$this->assertSame(
+			array( 'g_all_user', 'g_editor' ),
+			$this->keys( $r, array( 'user_form' => 'edit', 'user_role' => 'editor' ) )
+		);
+		$this->assertSame( array( 'g_all_user' ), $this->keys( $r, array( 'user_form' => 'edit', 'user_role' => 'author' ) ) );
+	}
+
+	/**
+	 * The logged-in user's role is checked on every screen, and a post's page template on post screens.
+	 */
+	public function test_current_user_role_and_page_template() {
+		$r = $this->ruled(
+			array(
+				'g_admin'     => array( 'current_user_role', '==', 'administrator' ),
+				'g_not_admin' => array( 'current_user_role', '!=', 'administrator' ),
+				'g_wide'      => array( 'page_template', '==', 'templates/wide.php' ),
+				'g_default'   => array( 'page_template', '==', 'default' ),
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( array( 'g_admin' ), $this->keys( $r, array( 'taxonomy' => 'category' ) ) );
+		$this->assertSame( array( 'g_admin' ), $this->keys( $r, array( 'comment' => 'comment' ) ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertSame( array( 'g_not_admin' ), $this->keys( $r, array( 'options_page' => 'acf-options' ) ) );
+
+		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$this->assertSame( array( 'g_default', 'g_not_admin' ), $this->keys( $r, array( 'post_type' => 'page', 'post' => (string) $page ) ) );
+		update_post_meta( $page, '_wp_page_template', 'templates/wide.php' );
+		$this->assertSame( array( 'g_not_admin', 'g_wide' ), $this->keys( $r, array( 'post_type' => 'page', 'post' => (string) $page ) ) );
+		// Without a post there is no template to check.
+		$this->assertSame( array( 'g_not_admin' ), $this->keys( $r, array( 'post_type' => 'page' ) ) );
+		wp_set_current_user( 0 );
+	}
+
+	/**
 	 * The global functions delegate to the shared registry.
 	 */
 	public function test_global_functions() {
