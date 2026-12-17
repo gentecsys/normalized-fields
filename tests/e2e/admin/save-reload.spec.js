@@ -30,7 +30,27 @@ const FIELDS = [
 		choices: { a: 'Alpha', b: 'Beta' },
 	},
 	{ type: 'true_false', label: 'Switch field' },
+	{ type: 'range', label: 'Range field', min: 0, max: 100, step: 1 },
+	{
+		type: 'button_group',
+		label: 'Buttons field',
+		choices: { left: 'Left', right: 'Right' },
+	},
+	{ type: 'password', label: 'Password field' },
+	{ type: 'date_picker', label: 'Date field' },
+	{ type: 'date_time_picker', label: 'Date time field' },
+	{ type: 'time_picker', label: 'Time field' },
 ];
+
+// Values that change on every run, so a re-run on a reused site cannot pass on stale data.
+const RANGE = 10 + ( RUN % 80 );
+const DAY = String( 1 + ( RUN % 27 ) ).padStart( 2, '0' );
+const HOUR = String( RUN % 24 ).padStart( 2, '0' );
+const MINUTE = String( RUN % 60 ).padStart( 2, '0' );
+const DATE = `2026-12-${ DAY }`;
+const DATE_TIME = `${ DATE }T${ HOUR }:${ MINUTE }`;
+const TIME = `${ HOUR }:${ MINUTE }`;
+const SECRET = `e2e-secret-${ RUN }`;
 
 const LOCATIONS = [
 	{ id: 'post', rule: { param: 'post_type', value: 'post' } },
@@ -91,6 +111,9 @@ async function createCollection( page, location ) {
 		name: `e2e_${ location.id }_${ f.type }`,
 		type: f.type,
 		...( f.choices ? { choices: f.choices } : {} ),
+		...( f.type === 'range'
+			? { min: f.min, max: f.max, step: f.step }
+			: {} ),
 	} ) );
 	const body = {
 		key,
@@ -179,6 +202,17 @@ async function fill( page ) {
 	await form.getByRole( 'checkbox', { name: 'Alpha' } ).check();
 	await form.getByRole( 'checkbox', { name: 'Beta' } ).check();
 	await form.getByLabel( 'Switch field', { exact: true } ).check();
+	// The range control has a slider and a number box with the same name; use the number box.
+	await form
+		.getByRole( 'spinbutton', { name: 'Range field', exact: true } )
+		.fill( String( RANGE ) );
+	await form.getByRole( 'radio', { name: 'Right' } ).check();
+	await form.getByLabel( 'Password field', { exact: true } ).fill( SECRET );
+	await form.getByLabel( 'Date field', { exact: true } ).fill( DATE );
+	await form
+		.getByLabel( 'Date time field', { exact: true } )
+		.fill( DATE_TIME );
+	await form.getByLabel( 'Time field', { exact: true } ).fill( TIME );
 }
 
 /**
@@ -216,6 +250,22 @@ async function expectFilled( page ) {
 	await expect(
 		form.getByLabel( 'Switch field', { exact: true } )
 	).toBeChecked();
+	await expect(
+		form.getByRole( 'spinbutton', { name: 'Range field', exact: true } )
+	).toHaveValue( String( RANGE ) );
+	await expect( form.getByRole( 'radio', { name: 'Right' } ) ).toBeChecked();
+	await expect(
+		form.getByLabel( 'Password field', { exact: true } )
+	).toHaveValue( SECRET );
+	await expect(
+		form.getByLabel( 'Date field', { exact: true } )
+	).toHaveValue( DATE );
+	await expect(
+		form.getByLabel( 'Date time field', { exact: true } )
+	).toHaveValue( DATE_TIME );
+	await expect(
+		form.getByLabel( 'Time field', { exact: true } )
+	).toHaveValue( TIME );
 }
 
 test.describe( 'save and reload on every location', () => {
