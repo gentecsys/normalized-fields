@@ -260,7 +260,7 @@ test.describe( 'save and reload on every location', () => {
 			.locator( '.nf-edit-form-mount' )
 			.filter( { hasText: 'Text field' } );
 		if ( ! ( await mount.isVisible() ) ) {
-			await pane.click();
+			await pane.dispatchEvent( 'click' );
 		}
 		await fill( page );
 		// The title sits in the editor canvas iframe; edit it through the store and save like the Save button.
