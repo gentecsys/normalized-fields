@@ -46,3 +46,18 @@ test( 'problems and cleaning', () => {
 	assert.strictEqual( h.locationProblems( g ).length, 2 );
 	assert.deepStrictEqual( h.cleanLocation( g ), [ [ g[ 0 ][ 0 ] ] ] );
 } );
+
+test( 'object screen params are offered', () => {
+	const values = h.PARAMS.map( ( p ) => p.value );
+	[ 'comment', 'options_page', 'user_form' ].forEach( ( v ) =>
+		assert.ok( values.includes( v ) )
+	);
+	assert.strictEqual(
+		h.PARAMS.find( ( p ) => p.value === 'options_page' ).source,
+		'optionsPages'
+	);
+	const g = h.updateRule( [ [ h.blankRule( 'options_page' ) ] ], 0, 0, {
+		value: 'acf-options',
+	} );
+	assert.deepStrictEqual( h.cleanLocation( g ), g );
+} );

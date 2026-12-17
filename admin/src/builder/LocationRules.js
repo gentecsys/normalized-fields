@@ -21,6 +21,9 @@ const PARAM_LABELS = {
 	post_status: __( 'Post status', 'normalized-fields' ),
 	taxonomy: __( 'Taxonomy', 'normalized-fields' ),
 	user_role: __( 'User role', 'normalized-fields' ),
+	comment: __( 'Comment', 'normalized-fields' ),
+	options_page: __( 'Options page', 'normalized-fields' ),
+	user_form: __( 'User form', 'normalized-fields' ),
 	current_user_role: __( 'Current user role', 'normalized-fields' ),
 };
 

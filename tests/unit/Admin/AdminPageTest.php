@@ -189,6 +189,9 @@ class AdminPageTest extends WP_UnitTestCase {
 			$this->assertStringContainsString( '"postTypes":[', $before );
 			$this->assertStringContainsString( '"value":"post"', $before );
 			$this->assertStringContainsString( '"value":"administrator"', $before );
+			$this->assertStringContainsString( '"comments":[{"value":"comment"', $before );
+			$this->assertStringContainsString( '"userForms":[{"value":"all"', $before );
+			$this->assertStringContainsString( '"optionsPages":[{"value":"acf-options"', $before );
 			wp_dequeue_script( AdminPage::HANDLE );
 			wp_scripts()->registered[ AdminPage::HANDLE ]->extra = array();
 			wp_deregister_script( AdminPage::HANDLE );

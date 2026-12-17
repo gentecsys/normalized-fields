@@ -31,9 +31,10 @@ final class AdminPage {
 	/**
 	 * Constructor.
 	 *
-	 * @param \Closure|null $editable Returns whether collections can be created and edited here; null means they cannot.
+	 * @param \Closure|null                  $editable Returns whether collections can be created and edited here; null means they cannot.
+	 * @param \NF\Acf\LocalRegistry|null $registry Collection registry, for the options pages the rules name; null lists none.
 	 */
-	public function __construct( private readonly ?\Closure $editable = null ) {}
+	public function __construct( private readonly ?\Closure $editable = null, private readonly ?\NF\Acf\LocalRegistry $registry = null ) {}
 
 	/**
 	 * Bridge mode: ACF or Secure Custom Fields is loaded, so NF runs beside it to port its fields
@@ -140,12 +141,44 @@ final class AdminPage {
 	 */
 	private function siteChoices(): array {
 		$out = array(
-			'postTypes'  => array(),
-			'taxonomies' => array(),
-			'roles'      => array(),
-			'templates'  => array(),
-			'statuses'   => array(),
+			'postTypes'    => array(),
+			'taxonomies'   => array(),
+			'roles'        => array(),
+			'templates'    => array(),
+			'statuses'     => array(),
+			'comments'     => array(
+				array(
+					'value' => 'comment',
+					'label' => __( 'Comment', 'normalized-fields' ),
+				),
+			),
+			'userForms'    => array(
+				array(
+					'value' => 'all',
+					'label' => __( 'All user forms', 'normalized-fields' ),
+				),
+				array(
+					'value' => 'edit',
+					'label' => __( 'Edit user', 'normalized-fields' ),
+				),
+			),
+			'optionsPages' => array(
+				array(
+					'value' => 'acf-options',
+					'label' => __( 'Options (default page)', 'normalized-fields' ),
+				),
+			),
 		);
+		if ( null !== $this->registry ) {
+			foreach ( OptionsPages::slugs( $this->registry ) as $slug ) {
+				if ( 'acf-options' !== $slug ) {
+					$out['optionsPages'][] = array(
+						'value' => $slug,
+						'label' => $slug,
+					);
+				}
+			}
+		}
 		foreach ( wp_get_theme()->get_page_templates() as $file => $name ) {
 			$out['templates'][] = array(
 				'value' => (string) $file,
