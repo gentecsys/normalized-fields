@@ -211,6 +211,7 @@ final class Pivot {
 	 * @param ObjectType $type    Object type.
 	 * @param string     $subtype Post type, taxonomy, etc.
 	 * @return int
+	 * @throws \RuntimeException When the set cannot be created or read back.
 	 */
 	public function setId( ObjectType $type, string $subtype ): int {
 		$found = $this->findSetId( $type, $subtype );
