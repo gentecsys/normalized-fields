@@ -7,6 +7,9 @@ export const PARAMS = [
 	{ value: 'post_status', label: 'Post status', source: 'statuses' },
 	{ value: 'taxonomy', label: 'Taxonomy', source: 'taxonomies' },
 	{ value: 'user_role', label: 'User role', source: 'roles' },
+	{ value: 'comment', label: 'Comment', source: 'comments' },
+	{ value: 'options_page', label: 'Options page', source: 'optionsPages' },
+	{ value: 'user_form', label: 'User form', source: 'userForms' },
 	{ value: 'current_user_role', label: 'Current user role', source: 'roles' },
 ];
 
