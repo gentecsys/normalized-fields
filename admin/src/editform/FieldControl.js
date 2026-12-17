@@ -154,9 +154,10 @@ export default function FieldControl( {
 			break;
 		case 'textarea':
 			control = (
+				// No `id`: TextareaControl labels its own generated id, and a passed id would replace it on the
+				// textarea, leaving the label pointing at nothing.
 				<TextareaControl
 					{ ...common }
-					id={ id }
 					value={ String( current ) }
 					rows={ Number( field.rows ) || 4 }
 					onChange={ onChange }
