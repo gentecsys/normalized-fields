@@ -1,0 +1,292 @@
+const { test, expect } = require( '@playwright/test' );
+
+/**
+ * Save and reload on every location that carries the NF edit form: post, term, user profile, options page
+ * and comment. One collection per location holds the same set of field types; each test fills the form,
+ * saves it the way an editor does, reloads, and expects the same values back.
+ */
+
+const FIELDS = [
+	{ type: 'text', label: 'Text field' },
+	{ type: 'textarea', label: 'Textarea field' },
+	{ type: 'number', label: 'Number field' },
+	{ type: 'email', label: 'Email field' },
+	{ type: 'url', label: 'Url field' },
+	{
+		type: 'select',
+		label: 'Select field',
+		choices: { one: 'One', two: 'Two' },
+	},
+	{
+		type: 'radio',
+		label: 'Radio field',
+		choices: { red: 'Red', blue: 'Blue' },
+	},
+	{
+		type: 'checkbox',
+		label: 'Checkbox field',
+		choices: { a: 'Alpha', b: 'Beta' },
+	},
+	{ type: 'true_false', label: 'Switch field' },
+];
+
+const LOCATIONS = [
+	{ id: 'post', rule: { param: 'post_type', value: 'post' } },
+	{ id: 'term', rule: { param: 'taxonomy', value: 'category' } },
+	{ id: 'user', rule: { param: 'user_form', value: 'all' } },
+	{ id: 'comment', rule: { param: 'comment', value: 'comment' } },
+	{ id: 'options', rule: { param: 'options_page', value: 'acf-options' } },
+];
+
+/**
+ * Log in as the wp-env admin.
+ *
+ * @param {import('@playwright/test').Page} page Page.
+ */
+async function login( page ) {
+	await page.goto( '/wp-login.php' );
+	await page.fill( '#user_login', 'admin' );
+	await page.fill( '#user_pass', 'password' );
+	await page.click( '#wp-submit' );
+	await page.waitForURL( /wp-admin/ );
+}
+
+/**
+ * Call a REST route from the logged-in admin page, with the cookie nonce.
+ *
+ * @param {import('@playwright/test').Page} page   Page on a wp-admin screen.
+ * @param {string}                          path   Route, for example `/wp/v2/posts`.
+ * @param {string}                          method HTTP method.
+ * @param {Object}                          data   JSON body.
+ * @return {Promise<Object>} Decoded response.
+ */
+function rest( page, path, method, data ) {
+	return page.evaluate(
+		async ( [ p, m, d ] ) => {
+			const res = await window.wp.apiFetch( {
+				path: p,
+				method: m,
+				data: d,
+			} );
+			return res;
+		},
+		[ path, method, data ]
+	);
+}
+
+/**
+ * Create the collection for one location through the admin REST route.
+ *
+ * @param {import('@playwright/test').Page} page     Page on the NF admin screen.
+ * @param {Object}                          location One of LOCATIONS.
+ * @return {Promise<string>} The collection key.
+ */
+async function createCollection( page, location ) {
+	const key = `group_e2e_${ location.id }`;
+	const fields = FIELDS.map( ( f, i ) => ( {
+		key: `field_e2e_${ location.id }_${ i }`,
+		label: f.label,
+		name: `e2e_${ location.id }_${ f.type }`,
+		type: f.type,
+		...( f.choices ? { choices: f.choices } : {} ),
+	} ) );
+	const body = {
+		key,
+		title: `E2E ${ location.id }`,
+		fields,
+		location: [
+			[
+				{
+					param: location.rule.param,
+					operator: '==',
+					value: location.rule.value,
+				},
+			],
+		],
+		active: true,
+	};
+	// Re-runs on a used site: update when the collection exists, create otherwise.
+	try {
+		await rest( page, `/nf/v1/admin/collections/${ key }`, 'PUT', body );
+	} catch {
+		await rest( page, '/nf/v1/admin/collections', 'POST', body );
+	}
+	return key;
+}
+
+/**
+ * Fill every field of the form with a fixed value.
+ *
+ * @param {import('@playwright/test').Page} page Page showing the form.
+ */
+async function fill( page ) {
+	await page.getByLabel( 'Text field', { exact: true } ).fill( 'Hello text' );
+	await page
+		.getByLabel( 'Textarea field', { exact: true } )
+		.fill( 'Line one\nLine two' );
+	await page.getByLabel( 'Number field', { exact: true } ).fill( '42' );
+	await page
+		.getByLabel( 'Email field', { exact: true } )
+		.fill( 'e2e@example.com' );
+	await page
+		.getByLabel( 'Url field', { exact: true } )
+		.fill( 'https://example.com/e2e' );
+	await page
+		.getByLabel( 'Select field', { exact: true } )
+		.selectOption( 'two' );
+	await page.getByRole( 'radio', { name: 'Blue' } ).check();
+	await page.getByRole( 'checkbox', { name: 'Alpha' } ).check();
+	await page.getByRole( 'checkbox', { name: 'Beta' } ).check();
+	await page.getByLabel( 'Switch field', { exact: true } ).check();
+}
+
+/**
+ * Expect every field of the form to hold the values `fill()` set.
+ *
+ * @param {import('@playwright/test').Page} page Page showing the form.
+ */
+async function expectFilled( page ) {
+	await expect(
+		page.getByLabel( 'Text field', { exact: true } )
+	).toHaveValue( 'Hello text', { timeout: 15000 } );
+	await expect(
+		page.getByLabel( 'Textarea field', { exact: true } )
+	).toHaveValue( 'Line one\nLine two' );
+	await expect(
+		page.getByLabel( 'Number field', { exact: true } )
+	).toHaveValue( '42' );
+	await expect(
+		page.getByLabel( 'Email field', { exact: true } )
+	).toHaveValue( 'e2e@example.com' );
+	await expect( page.getByLabel( 'Url field', { exact: true } ) ).toHaveValue(
+		'https://example.com/e2e'
+	);
+	await expect(
+		page.getByLabel( 'Select field', { exact: true } )
+	).toHaveValue( 'two' );
+	await expect( page.getByRole( 'radio', { name: 'Blue' } ) ).toBeChecked();
+	await expect(
+		page.getByRole( 'checkbox', { name: 'Alpha' } )
+	).toBeChecked();
+	await expect(
+		page.getByRole( 'checkbox', { name: 'Beta' } )
+	).toBeChecked();
+	await expect(
+		page.getByLabel( 'Switch field', { exact: true } )
+	).toBeChecked();
+}
+
+test.describe( 'save and reload on every location', () => {
+	const keys = {};
+
+	test.beforeAll( async ( { browser } ) => {
+		const page = await browser.newPage();
+		await login( page );
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		for ( const location of LOCATIONS ) {
+			keys[ location.id ] = await createCollection( page, location );
+		}
+		await page.close();
+	} );
+
+	test.beforeEach( async ( { page } ) => {
+		await login( page );
+	} );
+
+	test( 'post edit screen', async ( { page } ) => {
+		const errors = [];
+		page.on( 'pageerror', ( e ) => errors.push( e.message ) );
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		const post = await rest( page, '/wp/v2/posts', 'POST', {
+			title: 'E2E save reload',
+			status: 'draft',
+		} );
+		const url = `/wp-admin/post.php?post=${ post.id }&action=edit`;
+		await page.goto( url );
+		// The block editor may greet with the welcome guide.
+		const close = page.getByRole( 'button', { name: 'Close' } );
+		if ( await close.isVisible().catch( () => false ) ) {
+			await close.click();
+		}
+		await fill( page );
+		const saved = page.waitForResponse(
+			( r ) =>
+				/nf\/v1\/admin\/objects\/post\//.test( r.url() ) &&
+				r.request().method() !== 'GET' &&
+				r.ok()
+		);
+		await page.getByRole( 'button', { name: 'Save draft' } ).click();
+		await saved;
+		await page.goto( url );
+		await expectFilled( page );
+		expect( errors ).toEqual( [] );
+		await rest( page, `/wp/v2/posts/${ post.id }`, 'DELETE', {
+			force: true,
+		} );
+	} );
+
+	test( 'term edit screen', async ( { page } ) => {
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		const term = await rest( page, '/wp/v2/categories', 'POST', {
+			name: `E2E term ${ Date.now() }`,
+		} );
+		const url = `/wp-admin/term.php?taxonomy=category&tag_ID=${ term.id }&post_type=post`;
+		await page.goto( url );
+		await fill( page );
+		await page.getByRole( 'button', { name: 'Update' } ).click();
+		await page.waitForURL( /message=3/ );
+		await page.goto( url );
+		await expectFilled( page );
+		await rest( page, `/wp/v2/categories/${ term.id }`, 'DELETE', {
+			force: true,
+		} );
+	} );
+
+	test( 'user profile screen', async ( { page } ) => {
+		const url = '/wp-admin/profile.php';
+		await page.goto( url );
+		await fill( page );
+		await page.getByRole( 'button', { name: 'Update Profile' } ).click();
+		await page.waitForURL( /updated=1/ );
+		await page.goto( url );
+		await expectFilled( page );
+	} );
+
+	test( 'options page', async ( { page } ) => {
+		const url = '/wp-admin/admin.php?page=nf-options-acf-options';
+		await page.goto( url );
+		await fill( page );
+		await page.getByRole( 'button', { name: 'Save changes' } ).click();
+		await page.waitForLoadState( 'networkidle' );
+		await page.goto( url );
+		await expectFilled( page );
+	} );
+
+	test( 'comment edit screen', async ( { page } ) => {
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		const posts = await rest( page, '/wp/v2/posts?per_page=1', 'GET' );
+		const post = posts[ 0 ]
+			? posts[ 0 ]
+			: await rest( page, '/wp/v2/posts', 'POST', {
+					title: 'E2E comment host',
+					status: 'publish',
+				} );
+		const comment = await rest( page, '/wp/v2/comments', 'POST', {
+			post: post.id,
+			content: 'E2E comment',
+			author_name: 'E2E',
+			author_email: 'e2e@example.com',
+			status: 'approved',
+		} );
+		const url = `/wp-admin/comment.php?action=editcomment&c=${ comment.id }`;
+		await page.goto( url );
+		await fill( page );
+		await page.getByRole( 'button', { name: 'Update' } ).click();
+		await page.waitForURL( /message=1|comment\.php|edit-comments/ );
+		await page.goto( url );
+		await expectFilled( page );
+		await rest( page, `/wp/v2/comments/${ comment.id }`, 'DELETE', {
+			force: true,
+		} );
+	} );
+} );
