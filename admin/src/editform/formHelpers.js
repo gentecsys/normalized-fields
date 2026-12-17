@@ -289,3 +289,18 @@ export function errorFor( errors, key ) {
 export function saveJustFinished( prev, curr ) {
 	return Boolean( prev.saving ) && ! curr.saving && Boolean( curr.succeeded );
 }
+
+/**
+ * The form whose submit the edit form holds until the fields are saved: the form enclosing the first mount.
+ * None in the block editor (it saves through the editor store) or when the mount is not inside a form.
+ *
+ * @param {Object[]} mounts      Mounts, each `{ el }`.
+ * @param {boolean}  blockEditor Whether the block editor screen is active.
+ * @return {?Element} The form, or null.
+ */
+export function hostForm( mounts, blockEditor ) {
+	if ( blockEditor ) {
+		return null;
+	}
+	return mounts?.[ 0 ]?.el?.closest?.( 'form' ) ?? null;
+}

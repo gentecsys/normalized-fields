@@ -46,18 +46,17 @@ final class ObjectFormScreens {
 	 */
 	public function addTermHooks(): void {
 		foreach ( get_taxonomies() as $taxonomy ) {
-			add_action( $taxonomy . '_edit_form', array( $this, 'renderTerm' ), 10, 2 );
+			add_action( $taxonomy . '_edit_form', array( $this, 'renderTerm' ) );
 		}
 	}
 
 	/**
 	 * Print the mount points on the term edit screen.
 	 *
-	 * @param \WP_Term $term     Term being edited.
-	 * @param string   $taxonomy Taxonomy slug.
+	 * @param \WP_Term $term Term being edited.
 	 * @return void
 	 */
-	public function renderTerm( \WP_Term $term, string $taxonomy = '' ): void {
+	public function renderTerm( \WP_Term $term ): void {
 		if ( ! current_user_can( 'edit_term', $term->term_id ) ) {
 			return;
 		}
@@ -146,7 +145,6 @@ final class ObjectFormScreens {
 		if ( ! in_array( $hook, array( 'term.php', 'profile.php', 'user-edit.php' ), true ) ) {
 			return;
 		}
-		$screens = array();
 		if ( 'term.php' === $hook ) {
 			$term_id = isset( $_GET['tag_ID'] ) ? absint( wp_unslash( $_GET['tag_ID'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$term    = $term_id > 0 ? get_term( $term_id ) : null;

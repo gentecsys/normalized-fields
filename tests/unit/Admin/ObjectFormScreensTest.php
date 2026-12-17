@@ -74,7 +74,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$term = self::factory()->category->create_and_get();
 		ob_start();
-		( new ObjectFormScreens( $this->registry() ) )->renderTerm( $term, 'category' );
+		( new ObjectFormScreens( $this->registry() ) )->renderTerm( $term );
 		$html = (string) ob_get_clean();
 		$this->assertStringContainsString( 'data-type="term"', $html );
 		$this->assertStringContainsString( 'data-id="' . $term->term_id . '"', $html );
@@ -91,7 +91,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$term = self::factory()->category->create_and_get();
 		ob_start();
-		( new ObjectFormScreens( $this->registry() ) )->renderTerm( $term, 'category' );
+		( new ObjectFormScreens( $this->registry() ) )->renderTerm( $term );
 		$this->assertSame( '', (string) ob_get_clean() );
 	}
 
