@@ -193,6 +193,16 @@ test( 'nav order, type badge on the key line, and no page overflow at 390px', as
 	const row = page.locator( '.nf-field__row' ).first();
 	await row.getByLabel( 'Label', { exact: true } ).fill( 'Items' );
 	await row.getByLabel( 'Type', { exact: true } ).selectOption( 'repeater' );
+	await expect( row.locator( '.nf-field__rows' ) ).toHaveText(
+		'Editors can add any number of rows'
+	);
+	await page.getByRole( 'button', { name: /Settings for Items/ } ).click();
+	await page.getByLabel( 'Minimum rows on a post' ).fill( '1' );
+	await page.getByLabel( 'Maximum rows on a post' ).fill( '3' );
+	await expect( row.locator( '.nf-field__rows' ) ).toHaveText(
+		'Editors can add 1 to 3 rows'
+	);
+	await page.getByRole( 'button', { name: /Settings for Items/ } ).click();
 
 	for ( const width of [ 1600, 390 ] ) {
 		await page.setViewportSize( { width, height: 900 } );

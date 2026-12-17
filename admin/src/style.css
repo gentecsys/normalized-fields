@@ -1467,3 +1467,8 @@ a.nf-collection-title:focus-visible {
 .nf-edit-field__selected {
 	margin: 0 0 8px;
 }
+
+.nf-field__rows {
+	color: var(--nf-muted, #50575e);
+	font-size: 12px;
+}
