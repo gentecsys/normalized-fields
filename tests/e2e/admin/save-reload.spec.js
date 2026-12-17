@@ -256,7 +256,10 @@ test.describe( 'save and reload on every location', () => {
 			name: 'Meta Boxes',
 			exact: true,
 		} );
-		if ( ( await pane.getAttribute( 'aria-expanded' ) ) === 'false' ) {
+		const mount = page
+			.locator( '.nf-edit-form-mount' )
+			.filter( { hasText: 'Text field' } );
+		if ( ! ( await mount.isVisible() ) ) {
 			await pane.click();
 		}
 		await fill( page );
