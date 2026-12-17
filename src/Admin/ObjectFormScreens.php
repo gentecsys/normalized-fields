@@ -1,6 +1,6 @@
 <?php
 /**
- * The NF edit form on the term edit and user profile screens.
+ * The NF edit form on the term, user profile and comment edit screens.
  *
  * @package NF
  */
@@ -36,6 +36,7 @@ final class ObjectFormScreens {
 		add_action( 'admin_init', array( $this, 'addTermHooks' ) );
 		add_action( 'show_user_profile', array( $this, 'renderUser' ) );
 		add_action( 'edit_user_profile', array( $this, 'renderUser' ) );
+		add_action( 'add_meta_boxes_comment', array( $this, 'addCommentBoxes' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 	}
 
@@ -74,6 +75,53 @@ final class ObjectFormScreens {
 			return;
 		}
 		$this->mounts( 'user', $user->ID, self::userScreens( $user ) );
+	}
+
+	/**
+	 * Add a meta box per active collection matching comments on the comment edit screen.
+	 *
+	 * @param \WP_Comment $comment Comment being edited.
+	 * @return void
+	 */
+	public function addCommentBoxes( \WP_Comment $comment ): void {
+		if ( ! current_user_can( 'edit_comment', (int) $comment->comment_ID ) ) {
+			return;
+		}
+		foreach ( $this->collections( self::commentScreens() ) as $group ) {
+			add_meta_box(
+				'nf-comment-' . sanitize_key( (string) $group['key'] ),
+				(string) ( $group['title'] ?? '' ),
+				array( $this, 'renderCommentBox' ),
+				'comment',
+				'normal',
+				'default',
+				array( 'collection' => (string) $group['key'] )
+			);
+		}
+	}
+
+	/**
+	 * Print the mount point inside a comment meta box.
+	 *
+	 * @param \WP_Comment         $comment Comment being edited.
+	 * @param array<string,mixed> $box     Meta box arguments.
+	 * @return void
+	 */
+	public function renderCommentBox( \WP_Comment $comment, array $box ): void {
+		printf(
+			'<div class="nf-edit-form-mount" data-type="comment" data-id="%1$s" data-collection="%2$s" data-label="top" data-instructions="label"></div>',
+			esc_attr( (string) absint( $comment->comment_ID ) ),
+			esc_attr( (string) ( $box['args']['collection'] ?? '' ) )
+		);
+	}
+
+	/**
+	 * Location params of a comment.
+	 *
+	 * @return array<int,array<string,string>>
+	 */
+	public static function commentScreens(): array {
+		return array( array( 'comment' => 'comment' ) );
 	}
 
 	/**
@@ -136,16 +184,18 @@ final class ObjectFormScreens {
 	}
 
 	/**
-	 * Load the form script on the term edit and user screens that carry a mount.
+	 * Load the form script on the term, user and comment edit screens that carry a mount.
 	 *
 	 * @param string $hook Current admin page hook suffix.
 	 * @return void
 	 */
 	public function enqueue( string $hook ): void {
-		if ( ! in_array( $hook, array( 'term.php', 'profile.php', 'user-edit.php' ), true ) ) {
+		if ( ! in_array( $hook, array( 'term.php', 'profile.php', 'user-edit.php', 'comment.php' ), true ) ) {
 			return;
 		}
-		if ( 'term.php' === $hook ) {
+		if ( 'comment.php' === $hook ) {
+			$screens = self::commentScreens();
+		} elseif ( 'term.php' === $hook ) {
 			$term_id = isset( $_GET['tag_ID'] ) ? absint( wp_unslash( $_GET['tag_ID'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$term    = $term_id > 0 ? get_term( $term_id ) : null;
 			if ( ! $term instanceof \WP_Term ) {

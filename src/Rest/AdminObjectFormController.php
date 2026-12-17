@@ -11,6 +11,7 @@ namespace NF\Rest;
 
 use NF\Acf\LinkValue;
 use NF\Acf\LocalRegistry;
+use NF\Admin\OptionsPages;
 use NF\Install\Upgrader;
 
 /**
@@ -360,7 +361,7 @@ final class AdminObjectFormController {
 	private function resolve( string $type, string $id ): ?array {
 		if ( 'options' === $type ) {
 			$slug = sanitize_key( $id );
-			return '' === $slug ? null : array(
+			return ( '' === $slug || ! OptionsPages::isKnown( $this->registry, $slug ) ) ? null : array(
 				'type'   => 'options',
 				'id'     => $slug,
 				'acf_id' => 'option',
