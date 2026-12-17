@@ -1,4 +1,4 @@
-const { test, expect } = require("@playwright/test");
+const { test, expect } = require( '@playwright/test' );
 
 /**
  * Save and reload on every location that carries the NF edit form: post, term, user profile, options page
@@ -9,45 +9,55 @@ const { test, expect } = require("@playwright/test");
 const RUN = Date.now();
 
 const FIELDS = [
-  { type: "text", label: "Text field" },
-  { type: "textarea", label: "Textarea field" },
-  { type: "number", label: "Number field" },
-  { type: "email", label: "Email field" },
-  { type: "url", label: "Url field" },
-  {
-    type: "select",
-    label: "Select field",
-    choices: { one: "One", two: "Two" },
-  },
-  {
-    type: "radio",
-    label: "Radio field",
-    choices: { red: "Red", blue: "Blue" },
-  },
-  {
-    type: "checkbox",
-    label: "Checkbox field",
-    choices: { a: "Alpha", b: "Beta" },
-  },
-  { type: "true_false", label: "Switch field" },
-  { type: "range", label: "Range field", min: 0, max: 100, step: 1 },
-  {
-    type: "button_group",
-    label: "Buttons field",
-    choices: { left: "Left", right: "Right" },
-  },
-  { type: "password", label: "Password field" },
-  { type: "date_picker", label: "Date field" },
-  { type: "date_time_picker", label: "Date time field" },
-  { type: "time_picker", label: "Time field" },
+	{ type: 'text', label: 'Text field' },
+	{ type: 'textarea', label: 'Textarea field' },
+	{ type: 'number', label: 'Number field' },
+	{ type: 'email', label: 'Email field' },
+	{ type: 'url', label: 'Url field' },
+	{
+		type: 'select',
+		label: 'Select field',
+		choices: { one: 'One', two: 'Two' },
+	},
+	{
+		type: 'radio',
+		label: 'Radio field',
+		choices: { red: 'Red', blue: 'Blue' },
+	},
+	{
+		type: 'checkbox',
+		label: 'Checkbox field',
+		choices: { a: 'Alpha', b: 'Beta' },
+	},
+	{ type: 'true_false', label: 'Switch field' },
+	{ type: 'range', label: 'Range field', min: 0, max: 100, step: 1 },
+	{
+		type: 'button_group',
+		label: 'Buttons field',
+		choices: { left: 'Left', right: 'Right' },
+	},
+	{ type: 'password', label: 'Password field' },
+	{ type: 'date_picker', label: 'Date field' },
+	{ type: 'date_time_picker', label: 'Date time field' },
+	{ type: 'time_picker', label: 'Time field' },
 ];
 
+// Values that change on every run, so a re-run on a reused site cannot pass on stale data.
+const RANGE = 10 + ( RUN % 80 );
+const DAY = String( 1 + ( RUN % 27 ) ).padStart( 2, '0' );
+const HOUR = String( RUN % 24 ).padStart( 2, '0' );
+const MINUTE = String( RUN % 60 ).padStart( 2, '0' );
+const DATE = `2026-12-${ DAY }`;
+const DATE_TIME = `${ DATE }T${ HOUR }:${ MINUTE }`;
+const TIME = `${ HOUR }:${ MINUTE }`;
+const SECRET = `e2e-secret-${ RUN }`;
+
 const LOCATIONS = [
-  { id: "post", rule: { param: "post_type", value: "post" } },
-  { id: "term", rule: { param: "taxonomy", value: "category" } },
-  { id: "user", rule: { param: "user_form", value: "all" } },
-  { id: "comment", rule: { param: "comment", value: "comment" } },
-  { id: "options", rule: { param: "options_page", value: "acf-options" } },
+	{ id: 'post', rule: { param: 'post_type', value: 'post' } },
+	{ id: 'term', rule: { param: 'taxonomy', value: 'category' } },
+	{ id: 'user', rule: { param: 'user_form', value: 'all' } },
+	{ id: 'comment', rule: { param: 'comment', value: 'comment' } },
+	{ id: 'options', rule: { param: 'options_page', value: 'acf-options' } },
 ];
 
 /**
@@ -55,12 +65,12 @@ const LOCATIONS = [
  *
  * @param {import('@playwright/test').Page} page Page.
  */
-async function login(page) {
-  await page.goto("/wp-login.php");
-  await page.fill("#user_login", "admin");
-  await page.fill("#user_pass", "password");
-  await page.click("#wp-submit");
-  await page.waitForURL(/wp-admin/);
+async function login( page ) {
+	await page.goto( '/wp-login.php' );
+	await page.fill( '#user_login', 'admin' );
+	await page.fill( '#user_pass', 'password' );
+	await page.click( '#wp-submit' );
+	await page.waitForURL( /wp-admin/ );
 }
 
 /**
@@ -72,18 +82,18 @@ async function login(page) {
  * @param {Object}                          data   JSON body.
  * @return {Promise<Object>} Decoded response.
  */
-function rest(page, path, method, data) {
-  return page.evaluate(
-    async ([p, m, d]) => {
-      const res = await window.wp.apiFetch({
-        path: p,
-        method: m,
-        data: d,
-      });
-      return res;
-    },
-    [path, method, data],
-  );
+function rest( page, path, method, data ) {
+	return page.evaluate(
+		async ( [ p, m, d ] ) => {
+			const res = await window.wp.apiFetch( {
+				path: p,
+				method: m,
+				data: d,
+			} );
+			return res;
+		},
+		[ path, method, data ]
+	);
 }
 
 /**
@@ -93,38 +103,40 @@ function rest(page, path, method, data) {
  * @param {Object}                          location One of LOCATIONS.
  * @return {Promise<string>} The collection key.
  */
-async function createCollection(page, location) {
-  const key = `group_e2e_${location.id}`;
-  const fields = FIELDS.map((f, i) => ({
-    key: `field_e2e_${location.id}_${i}`,
-    label: f.label,
-    name: `e2e_${location.id}_${f.type}`,
-    type: f.type,
-    ...(f.choices ? { choices: f.choices } : {}),
-    ...(f.type === "range" ? { min: f.min, max: f.max, step: f.step } : {}),
-  }));
-  const body = {
-    key,
-    title: `E2E ${location.id}`,
-    fields,
-    location: [
-      [
-        {
-          param: location.rule.param,
-          operator: "==",
-          value: location.rule.value,
-        },
-      ],
-    ],
-    active: true,
-  };
-  // Re-runs on a used site: update when the collection exists, create otherwise.
-  try {
-    await rest(page, `/nf/v1/admin/collections/${key}`, "PUT", body);
-  } catch {
-    await rest(page, "/nf/v1/admin/collections", "POST", body);
-  }
-  return key;
+async function createCollection( page, location ) {
+	const key = `group_e2e_${ location.id }`;
+	const fields = FIELDS.map( ( f, i ) => ( {
+		key: `field_e2e_${ location.id }_${ i }`,
+		label: f.label,
+		name: `e2e_${ location.id }_${ f.type }`,
+		type: f.type,
+		...( f.choices ? { choices: f.choices } : {} ),
+		...( f.type === 'range'
+			? { min: f.min, max: f.max, step: f.step }
+			: {} ),
+	} ) );
+	const body = {
+		key,
+		title: `E2E ${ location.id }`,
+		fields,
+		location: [
+			[
+				{
+					param: location.rule.param,
+					operator: '==',
+					value: location.rule.value,
+				},
+			],
+		],
+		active: true,
+	};
+	// Re-runs on a used site: update when the collection exists, create otherwise.
+	try {
+		await rest( page, `/nf/v1/admin/collections/${ key }`, 'PUT', body );
+	} catch {
+		await rest( page, '/nf/v1/admin/collections', 'POST', body );
+	}
+	return key;
 }
 
 /**
@@ -133,8 +145,10 @@ async function createCollection(page, location) {
  * @param {import('@playwright/test').Page} page Page showing the form.
  * @return {import('@playwright/test').Locator} The mount.
  */
-function nfForm(page) {
-  return page.locator(".nf-edit-form-mount").filter({ hasText: "Text field" });
+function nfForm( page ) {
+	return page
+		.locator( '.nf-edit-form-mount' )
+		.filter( { hasText: 'Text field' } );
 }
 
 /**
@@ -145,17 +159,18 @@ function nfForm(page) {
  * @param {string}                              type Object type in the route.
  * @return {boolean} Whether it is a successful save.
  */
-function isSave(r, type) {
-  const req = r.request();
-  const put =
-    req.method() === "PUT" || req.headers()["x-http-method-override"] === "PUT";
-  return (
-    put &&
-    r.ok() &&
-    new RegExp(
-      `nf(/|%2F)v1(/|%2F)admin(/|%2F)objects(/|%2F)${type}.*values`,
-    ).test(r.url())
-  );
+function isSave( r, type ) {
+	const req = r.request();
+	const put =
+		req.method() === 'PUT' ||
+		req.headers()[ 'x-http-method-override' ] === 'PUT';
+	return (
+		put &&
+		r.ok() &&
+		new RegExp(
+			`nf(/|%2F)v1(/|%2F)admin(/|%2F)objects(/|%2F)${ type }.*values`
+		).test( r.url() )
+	);
 }
 
 /**
@@ -163,35 +178,41 @@ function isSave(r, type) {
  *
  * @param {import('@playwright/test').Page} page Page showing the form.
  */
-async function fill(page) {
-  const form = nfForm(page);
-  await form.getByLabel("Text field", { exact: true }).fill(`Hello ${RUN}`);
-  await form
-    .getByLabel("Textarea field", { exact: true })
-    .fill("Line one\nLine two");
-  await form
-    .getByLabel("Number field", { exact: true })
-    .fill(String(40 + (RUN % 50)));
-  await form.getByLabel("Email field", { exact: true }).fill("e2e@example.com");
-  await form
-    .getByLabel("Url field", { exact: true })
-    .fill(`https://example.com/${RUN}`);
-  await form.getByLabel("Select field", { exact: true }).selectOption("two");
-  await form.getByRole("radio", { name: "Blue" }).check();
-  await form.getByRole("checkbox", { name: "Alpha" }).check();
-  await form.getByRole("checkbox", { name: "Beta" }).check();
-  await form.getByLabel("Switch field", { exact: true }).check();
-  // The range control has a slider and a number box with the same name; use the number box.
-  await form
-    .getByRole("spinbutton", { name: "Range field", exact: true })
-    .fill("37");
-  await form.getByRole("radio", { name: "Right" }).check();
-  await form.getByLabel("Password field", { exact: true }).fill("e2e-secret");
-  await form.getByLabel("Date field", { exact: true }).fill("2026-12-17");
-  await form
-    .getByLabel("Date time field", { exact: true })
-    .fill("2026-12-17T10:30");
-  await form.getByLabel("Time field", { exact: true }).fill("09:45");
+async function fill( page ) {
+	const form = nfForm( page );
+	await form
+		.getByLabel( 'Text field', { exact: true } )
+		.fill( `Hello ${ RUN }` );
+	await form
+		.getByLabel( 'Textarea field', { exact: true } )
+		.fill( 'Line one\nLine two' );
+	await form
+		.getByLabel( 'Number field', { exact: true } )
+		.fill( String( 40 + ( RUN % 50 ) ) );
+	await form
+		.getByLabel( 'Email field', { exact: true } )
+		.fill( 'e2e@example.com' );
+	await form
+		.getByLabel( 'Url field', { exact: true } )
+		.fill( `https://example.com/${ RUN }` );
+	await form
+		.getByLabel( 'Select field', { exact: true } )
+		.selectOption( 'two' );
+	await form.getByRole( 'radio', { name: 'Blue' } ).check();
+	await form.getByRole( 'checkbox', { name: 'Alpha' } ).check();
+	await form.getByRole( 'checkbox', { name: 'Beta' } ).check();
+	await form.getByLabel( 'Switch field', { exact: true } ).check();
+	// The range control has a slider and a number box with the same name; use the number box.
+	await form
+		.getByRole( 'spinbutton', { name: 'Range field', exact: true } )
+		.fill( String( RANGE ) );
+	await form.getByRole( 'radio', { name: 'Right' } ).check();
+	await form.getByLabel( 'Password field', { exact: true } ).fill( SECRET );
+	await form.getByLabel( 'Date field', { exact: true } ).fill( DATE );
+	await form
+		.getByLabel( 'Date time field', { exact: true } )
+		.fill( DATE_TIME );
+	await form.getByLabel( 'Time field', { exact: true } ).fill( TIME );
 }
 
 /**
@@ -199,185 +220,190 @@ async function fill(page) {
  *
  * @param {import('@playwright/test').Page} page Page showing the form.
  */
-async function expectFilled(page) {
-  const form = nfForm(page);
-  await expect(form.getByLabel("Text field", { exact: true })).toHaveValue(
-    `Hello ${RUN}`,
-    { timeout: 15000 },
-  );
-  await expect(form.getByLabel("Textarea field", { exact: true })).toHaveValue(
-    "Line one\nLine two",
-  );
-  await expect(form.getByLabel("Number field", { exact: true })).toHaveValue(
-    String(40 + (RUN % 50)),
-  );
-  await expect(form.getByLabel("Email field", { exact: true })).toHaveValue(
-    "e2e@example.com",
-  );
-  await expect(form.getByLabel("Url field", { exact: true })).toHaveValue(
-    `https://example.com/${RUN}`,
-  );
-  await expect(form.getByLabel("Select field", { exact: true })).toHaveValue(
-    "two",
-  );
-  await expect(form.getByRole("radio", { name: "Blue" })).toBeChecked();
-  await expect(form.getByRole("checkbox", { name: "Alpha" })).toBeChecked();
-  await expect(form.getByRole("checkbox", { name: "Beta" })).toBeChecked();
-  await expect(form.getByLabel("Switch field", { exact: true })).toBeChecked();
-  await expect(
-    form.getByRole("spinbutton", { name: "Range field", exact: true }),
-  ).toHaveValue("37");
-  await expect(form.getByRole("radio", { name: "Right" })).toBeChecked();
-  await expect(form.getByLabel("Password field", { exact: true })).toHaveValue(
-    "e2e-secret",
-  );
-  await expect(form.getByLabel("Date field", { exact: true })).toHaveValue(
-    "2026-12-17",
-  );
-  await expect(form.getByLabel("Date time field", { exact: true })).toHaveValue(
-    "2026-12-17T10:30",
-  );
-  await expect(form.getByLabel("Time field", { exact: true })).toHaveValue(
-    "09:45",
-  );
+async function expectFilled( page ) {
+	const form = nfForm( page );
+	await expect(
+		form.getByLabel( 'Text field', { exact: true } )
+	).toHaveValue( `Hello ${ RUN }`, { timeout: 15000 } );
+	await expect(
+		form.getByLabel( 'Textarea field', { exact: true } )
+	).toHaveValue( 'Line one\nLine two' );
+	await expect(
+		form.getByLabel( 'Number field', { exact: true } )
+	).toHaveValue( String( 40 + ( RUN % 50 ) ) );
+	await expect(
+		form.getByLabel( 'Email field', { exact: true } )
+	).toHaveValue( 'e2e@example.com' );
+	await expect( form.getByLabel( 'Url field', { exact: true } ) ).toHaveValue(
+		`https://example.com/${ RUN }`
+	);
+	await expect(
+		form.getByLabel( 'Select field', { exact: true } )
+	).toHaveValue( 'two' );
+	await expect( form.getByRole( 'radio', { name: 'Blue' } ) ).toBeChecked();
+	await expect(
+		form.getByRole( 'checkbox', { name: 'Alpha' } )
+	).toBeChecked();
+	await expect(
+		form.getByRole( 'checkbox', { name: 'Beta' } )
+	).toBeChecked();
+	await expect(
+		form.getByLabel( 'Switch field', { exact: true } )
+	).toBeChecked();
+	await expect(
+		form.getByRole( 'spinbutton', { name: 'Range field', exact: true } )
+	).toHaveValue( String( RANGE ) );
+	await expect( form.getByRole( 'radio', { name: 'Right' } ) ).toBeChecked();
+	await expect(
+		form.getByLabel( 'Password field', { exact: true } )
+	).toHaveValue( SECRET );
+	await expect(
+		form.getByLabel( 'Date field', { exact: true } )
+	).toHaveValue( DATE );
+	await expect(
+		form.getByLabel( 'Date time field', { exact: true } )
+	).toHaveValue( DATE_TIME );
+	await expect(
+		form.getByLabel( 'Time field', { exact: true } )
+	).toHaveValue( TIME );
 }
 
-test.describe("save and reload on every location", () => {
-  const keys = {};
+test.describe( 'save and reload on every location', () => {
+	const keys = {};
 
-  test.beforeAll(async ({ browser }) => {
-    const page = await browser.newPage();
-    await login(page);
-    await page.goto("/wp-admin/admin.php?page=nf");
-    for (const location of LOCATIONS) {
-      keys[location.id] = await createCollection(page, location);
-    }
-    await page.close();
-  });
+	test.beforeAll( async ( { browser } ) => {
+		const page = await browser.newPage();
+		await login( page );
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		for ( const location of LOCATIONS ) {
+			keys[ location.id ] = await createCollection( page, location );
+		}
+		await page.close();
+	} );
 
-  test.beforeEach(async ({ page }) => {
-    await login(page);
-  });
+	test.beforeEach( async ( { page } ) => {
+		await login( page );
+	} );
 
-  test("post edit screen", async ({ page }) => {
-    const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto("/wp-admin/admin.php?page=nf");
-    const post = await rest(page, "/wp/v2/posts", "POST", {
-      title: "E2E save reload",
-      status: "draft",
-    });
-    const url = `/wp-admin/post.php?post=${post.id}&action=edit`;
-    await page.goto(url);
-    // The block editor may greet with the welcome guide.
-    await page.evaluate(() =>
-      window.wp.data
-        .dispatch("core/preferences")
-        .set("core/edit-post", "welcomeGuide", false),
-    );
-    // A fresh site opens the meta box pane collapsed; open it.
-    const pane = page.getByRole("button", {
-      name: "Meta Boxes",
-      exact: true,
-    });
-    const mount = page
-      .locator(".nf-edit-form-mount")
-      .filter({ hasText: "Text field" });
-    if (!(await mount.isVisible())) {
-      await pane.dispatchEvent("click");
-    }
-    await fill(page);
-    // The title sits in the editor canvas iframe; edit it through the store and save like the Save button.
-    const saved = page.waitForResponse((r) => isSave(r, "post"));
-    await page.evaluate((title) => {
-      window.wp.data.dispatch("core/editor").editPost({ title });
-      return window.wp.data.dispatch("core/editor").savePost();
-    }, `E2E save reload ${RUN}`);
-    await saved;
-    await page.goto(url);
-    await expectFilled(page);
-    expect(errors).toEqual([]);
-    await rest(page, `/wp/v2/posts/${post.id}`, "DELETE", {
-      force: true,
-    });
-  });
+	test( 'post edit screen', async ( { page } ) => {
+		const errors = [];
+		page.on( 'pageerror', ( e ) => errors.push( e.message ) );
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		const post = await rest( page, '/wp/v2/posts', 'POST', {
+			title: 'E2E save reload',
+			status: 'draft',
+		} );
+		const url = `/wp-admin/post.php?post=${ post.id }&action=edit`;
+		await page.goto( url );
+		// The block editor may greet with the welcome guide.
+		await page.evaluate( () =>
+			window.wp.data
+				.dispatch( 'core/preferences' )
+				.set( 'core/edit-post', 'welcomeGuide', false )
+		);
+		// A fresh site opens the meta box pane collapsed; open it.
+		const pane = page.getByRole( 'button', {
+			name: 'Meta Boxes',
+			exact: true,
+		} );
+		const mount = page
+			.locator( '.nf-edit-form-mount' )
+			.filter( { hasText: 'Text field' } );
+		if ( ! ( await mount.isVisible() ) ) {
+			await pane.dispatchEvent( 'click' );
+		}
+		await fill( page );
+		// The title sits in the editor canvas iframe; edit it through the store and save like the Save button.
+		const saved = page.waitForResponse( ( r ) => isSave( r, 'post' ) );
+		await page.evaluate( ( title ) => {
+			window.wp.data.dispatch( 'core/editor' ).editPost( { title } );
+			return window.wp.data.dispatch( 'core/editor' ).savePost();
+		}, `E2E save reload ${ RUN }` );
+		await saved;
+		await page.goto( url );
+		await expectFilled( page );
+		expect( errors ).toEqual( [] );
+		await rest( page, `/wp/v2/posts/${ post.id }`, 'DELETE', {
+			force: true,
+		} );
+	} );
 
-  test("term edit screen", async ({ page }) => {
-    await page.goto("/wp-admin/admin.php?page=nf");
-    const term = await rest(page, "/wp/v2/categories", "POST", {
-      name: `E2E term ${Date.now()}`,
-    });
-    const url = `/wp-admin/term.php?taxonomy=category&tag_ID=${term.id}&post_type=post`;
-    await page.goto(url);
-    await fill(page);
-    await page.getByRole("button", { name: "Update" }).click();
-    await page.waitForURL(/message=3/);
-    await page.goto(url);
-    await expectFilled(page);
-    await rest(page, `/wp/v2/categories/${term.id}`, "DELETE", {
-      force: true,
-    });
-  });
+	test( 'term edit screen', async ( { page } ) => {
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		const term = await rest( page, '/wp/v2/categories', 'POST', {
+			name: `E2E term ${ Date.now() }`,
+		} );
+		const url = `/wp-admin/term.php?taxonomy=category&tag_ID=${ term.id }&post_type=post`;
+		await page.goto( url );
+		await fill( page );
+		await page.getByRole( 'button', { name: 'Update' } ).click();
+		await page.waitForURL( /message=3/ );
+		await page.goto( url );
+		await expectFilled( page );
+		await rest( page, `/wp/v2/categories/${ term.id }`, 'DELETE', {
+			force: true,
+		} );
+	} );
 
-  test("user profile screen", async ({ page }) => {
-    const url = "/wp-admin/profile.php";
-    await page.goto(url);
-    await fill(page);
-    await page.getByRole("button", { name: "Update Profile" }).click();
-    await page.waitForURL(/updated=1/);
-    await page.goto(url);
-    await expectFilled(page);
-  });
+	test( 'user profile screen', async ( { page } ) => {
+		const url = '/wp-admin/profile.php';
+		await page.goto( url );
+		await fill( page );
+		await page.getByRole( 'button', { name: 'Update Profile' } ).click();
+		await page.waitForURL( /updated=1/ );
+		await page.goto( url );
+		await expectFilled( page );
+	} );
 
-  test("options page", async ({ page }) => {
-    const url = "/wp-admin/admin.php?page=nf-options-acf-options";
-    await page.goto(url);
-    await fill(page);
-    const saved = page.waitForResponse((r) => isSave(r, "options"));
-    // After the fields save, the page's own form submits and reloads the page.
-    const reloaded = page.waitForResponse(
-      (r) =>
-        r.request().resourceType() === "document" &&
-        r.request().method() === "POST" &&
-        r.url().includes("page=nf-options-acf-options"),
-    );
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await saved;
-    await reloaded;
-    await page.waitForLoadState("load");
-    await page.goto(url);
-    await expectFilled(page);
-  });
+	test( 'options page', async ( { page } ) => {
+		const url = '/wp-admin/admin.php?page=nf-options-acf-options';
+		await page.goto( url );
+		await fill( page );
+		const saved = page.waitForResponse( ( r ) => isSave( r, 'options' ) );
+		// After the fields save, the page's own form submits and reloads the page.
+		const reloaded = page.waitForResponse(
+			( r ) =>
+				r.request().resourceType() === 'document' &&
+				r.request().method() === 'POST' &&
+				r.url().includes( 'page=nf-options-acf-options' )
+		);
+		await page.getByRole( 'button', { name: 'Save changes' } ).click();
+		await saved;
+		await reloaded;
+		await page.waitForLoadState( 'load' );
+		await page.goto( url );
+		await expectFilled( page );
+	} );
 
-  test("comment edit screen", async ({ page }) => {
-    await page.goto("/wp-admin/admin.php?page=nf");
-    const post = await rest(page, "/wp/v2/posts", "POST", {
-      title: "E2E comment host",
-      status: "publish",
-      comment_status: "open",
-    });
-    const comment = await rest(page, "/wp/v2/comments", "POST", {
-      post: post.id,
-      content: "E2E comment",
-      author_name: "E2E",
-      author_email: "e2e@example.com",
-      status: "approved",
-    });
-    const url = `/wp-admin/comment.php?action=editcomment&c=${comment.id}`;
-    await page.goto(url);
-    await fill(page);
-    const saved = page.waitForResponse((r) => isSave(r, "comment"));
-    await page.getByRole("button", { name: "Update" }).click();
-    await saved;
-    // WordPress then sends the editor to the comments list.
-    await page.waitForURL(/edit-comments\.php/);
-    await page.goto(url);
-    await expectFilled(page);
-    await rest(page, `/wp/v2/comments/${comment.id}`, "DELETE", {
-      force: true,
-    });
-    await rest(page, `/wp/v2/posts/${post.id}`, "DELETE", {
-      force: true,
-    });
-  });
-});
+	test( 'comment edit screen', async ( { page } ) => {
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		const post = await rest( page, '/wp/v2/posts', 'POST', {
+			title: 'E2E comment host',
+			status: 'publish',
+			comment_status: 'open',
+		} );
+		const comment = await rest( page, '/wp/v2/comments', 'POST', {
+			post: post.id,
+			content: 'E2E comment',
+			author_name: 'E2E',
+			author_email: 'e2e@example.com',
+			status: 'approved',
+		} );
+		const url = `/wp-admin/comment.php?action=editcomment&c=${ comment.id }`;
+		await page.goto( url );
+		await fill( page );
+		const saved = page.waitForResponse( ( r ) => isSave( r, 'comment' ) );
+		await page.getByRole( 'button', { name: 'Update' } ).click();
+		await saved;
+		// WordPress then sends the editor to the comments list.
+		await page.waitForURL( /edit-comments\.php/ );
+		await page.goto( url );
+		await expectFilled( page );
+		await rest( page, `/wp/v2/comments/${ comment.id }`, 'DELETE', {
+			force: true,
+		} );
+		await rest( page, `/wp/v2/posts/${ post.id }`, 'DELETE', {
+			force: true,
+		} );
+	} );
+} );
