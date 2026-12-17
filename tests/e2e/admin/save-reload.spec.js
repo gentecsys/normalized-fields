@@ -40,6 +40,8 @@ const FIELDS = [
 	{ type: 'date_picker', label: 'Date field' },
 	{ type: 'date_time_picker', label: 'Date time field' },
 	{ type: 'time_picker', label: 'Time field' },
+	{ type: 'link', label: 'Link field' },
+	{ type: 'google_map', label: 'Map field' },
 ];
 
 // Values that change on every run, so a re-run on a reused site cannot pass on stale data.
@@ -50,6 +52,13 @@ const MINUTE = String( RUN % 60 ).padStart( 2, '0' );
 const DATE = `2026-12-${ DAY }`;
 const DATE_TIME = `${ DATE }T${ HOUR }:${ MINUTE }`;
 const TIME = `${ HOUR }:${ MINUTE }`;
+const LINK_URL = `https://example.com/link-${ RUN }`;
+const LINK_TEXT = `Link ${ RUN }`;
+const MAP_ADDRESS = `E2E street ${ RUN }`;
+// Digits 1 to 9 only, so no trailing zero is trimmed on the way back.
+const digit = ( shift ) => 1 + ( Math.floor( RUN / 2 ** shift ) % 9 );
+const MAP_LAT = `${ 10 + ( RUN % 60 ) }.${ digit( 0 ) }${ digit( 3 ) }${ digit( 5 ) }`;
+const MAP_LNG = `${ 20 + ( RUN % 90 ) }.${ digit( 2 ) }${ digit( 4 ) }${ digit( 6 ) }`;
 const SECRET = `e2e-secret-${ RUN }`;
 
 const LOCATIONS = [
@@ -213,6 +222,14 @@ async function fill( page ) {
 		.getByLabel( 'Date time field', { exact: true } )
 		.fill( DATE_TIME );
 	await form.getByLabel( 'Time field', { exact: true } ).fill( TIME );
+	const link = form.getByRole( 'group', { name: 'Link field', exact: true } );
+	await link.getByLabel( 'URL', { exact: true } ).fill( LINK_URL );
+	await link.getByLabel( 'Link text', { exact: true } ).fill( LINK_TEXT );
+	await link.getByLabel( 'Open in a new tab' ).check();
+	const map = form.getByRole( 'group', { name: 'Map field', exact: true } );
+	await map.getByLabel( 'Address', { exact: true } ).fill( MAP_ADDRESS );
+	await map.getByLabel( 'Latitude', { exact: true } ).fill( MAP_LAT );
+	await map.getByLabel( 'Longitude', { exact: true } ).fill( MAP_LNG );
 }
 
 /**
@@ -266,6 +283,24 @@ async function expectFilled( page ) {
 	await expect(
 		form.getByLabel( 'Time field', { exact: true } )
 	).toHaveValue( TIME );
+	const link = form.getByRole( 'group', { name: 'Link field', exact: true } );
+	await expect( link.getByLabel( 'URL', { exact: true } ) ).toHaveValue(
+		LINK_URL
+	);
+	await expect( link.getByLabel( 'Link text', { exact: true } ) ).toHaveValue(
+		LINK_TEXT
+	);
+	await expect( link.getByLabel( 'Open in a new tab' ) ).toBeChecked();
+	const map = form.getByRole( 'group', { name: 'Map field', exact: true } );
+	await expect( map.getByLabel( 'Address', { exact: true } ) ).toHaveValue(
+		MAP_ADDRESS
+	);
+	await expect( map.getByLabel( 'Latitude', { exact: true } ) ).toHaveValue(
+		MAP_LAT
+	);
+	await expect( map.getByLabel( 'Longitude', { exact: true } ) ).toHaveValue(
+		MAP_LNG
+	);
 }
 
 test.describe( 'save and reload on every location', () => {
