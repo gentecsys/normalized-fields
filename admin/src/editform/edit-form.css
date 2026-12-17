@@ -28,16 +28,115 @@
 	text-transform: none;
 }
 
-/* Same look as the components' own labels, so legends and plain labels match */
-.nf-edit-field__label {
+/* Field type colours, the same as the builder's type badges */
+.nf-type--text {
+	--nf-pill-fg: #3f4a5a;
+	--nf-pill-bg: #eef1f5;
+}
+.nf-type--number {
+	--nf-pill-fg: #17703a;
+	--nf-pill-bg: #e7f5ec;
+}
+.nf-type--choice {
+	--nf-pill-fg: #7a4f00;
+	--nf-pill-bg: #fdf3dc;
+}
+.nf-type--date {
+	--nf-pill-fg: #6b2f9e;
+	--nf-pill-bg: #f3eafb;
+}
+.nf-type--media {
+	--nf-pill-fg: #0f6b73;
+	--nf-pill-bg: #e3f4f5;
+}
+.nf-type--relation {
+	--nf-pill-fg: #1f56c4;
+	--nf-pill-bg: #ebf1fd;
+}
+.nf-type--link {
+	--nf-pill-fg: #a0245f;
+	--nf-pill-bg: #fcebf3;
+}
+.nf-type--layout {
+	--nf-pill-fg: #8c340a;
+	--nf-pill-bg: #fdf1e9;
+}
+.nf-type--other {
+	--nf-pill-fg: #6b665a;
+	--nf-pill-bg: #f6f4ef;
+}
+
+/* A field's own label is a pill in its type's colour; labels of a field's parts
+   (link URL, map latitude, choices) stay plain text */
+.nf-edit-form .nf-edit-field__label,
+.nf-edit-form
+	.nf-edit-field
+	> .components-base-control
+	> .components-base-control__field
+	> .components-base-control__label,
+.nf-edit-form
+	.nf-edit-field
+	> .components-radio-control
+	> .components-base-control__label,
+.nf-edit-form
+	.nf-edit-field
+	> .components-select-control
+	.components-input-control__label,
+.nf-edit-form
+	.nf-edit-field
+	> .components-toggle-control
+	.components-toggle-control__label,
+.nf-edit-form
+	.nf-edit-field__relation
+	.components-combobox-control
+	> .components-base-control__field
+	> .components-base-control__label {
 	display: block;
-	padding: 0;
+	flex: 0 0 auto;
+	align-self: flex-start;
+	width: fit-content;
+	max-width: 100%;
+	padding: 2px 10px;
 	margin-bottom: 8px;
-	font-size: 11px;
+	border-radius: 999px;
+	background: var(--nf-pill-bg, var(--nf-stone-50));
+	color: var(--nf-pill-fg, var(--nf-stone-700));
+	font-size: 12px;
 	font-weight: 600;
-	line-height: 1.4;
-	text-transform: uppercase;
-	color: #1e1e1e;
+	line-height: 18px;
+	text-transform: none;
+	overflow-wrap: anywhere;
+}
+
+/* Beside a switch the pill sits on the switch's line */
+.nf-edit-form
+	.nf-edit-field
+	> .components-toggle-control
+	.components-toggle-control__label {
+	margin-bottom: 0;
+}
+
+/* A switch's instructions go under the switch and its pill */
+.nf-edit-form
+	.nf-edit-field
+	> .components-base-control.components-toggle-control
+	> .components-base-control__help {
+	order: 0;
+	margin: 8px 0 0;
+}
+
+/* Radio buttons: instructions under the legend */
+.nf-instructions--label .nf-edit-field > .components-radio-control {
+	display: flex;
+	flex-direction: column;
+}
+
+.nf-instructions--label
+	.nf-edit-field
+	> .components-radio-control
+	> .components-base-control__help {
+	order: -1;
+	margin: 0 0 8px;
 }
 
 /* Instructions in the custom controls match the components' help text */
@@ -115,12 +214,16 @@
 	border: 1px solid var(--nf-stone-200);
 	border-radius: var(--nf-radius-md);
 	background: #fff;
-	transition: border-color 0.12s ease, box-shadow 0.12s ease;
+	transition:
+		border-color 0.12s ease,
+		box-shadow 0.12s ease;
 }
 
 .nf-series__row.is-open {
 	border-color: var(--nf-stone-300);
-	box-shadow: 0 1px 2px rgba(21, 23, 27, 0.04), 0 4px 12px rgba(21, 23, 27, 0.05);
+	box-shadow:
+		0 1px 2px rgba(21, 23, 27, 0.04),
+		0 4px 12px rgba(21, 23, 27, 0.05);
 }
 
 .nf-series__row.has-error {
@@ -231,7 +334,9 @@
 	align-items: center;
 }
 
-.nf-subfields--row .components-base-control__field > .components-base-control__label {
+.nf-subfields--row
+	.components-base-control__field
+	> .components-base-control__label {
 	margin: 0;
 }
 
@@ -248,14 +353,12 @@
 }
 
 @media (max-width: 600px) {
-
 	.nf-subfields--row .components-base-control__field {
 		grid-template-columns: 1fr;
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-
 	.nf-series__row {
 		transition: none;
 	}
@@ -301,11 +404,18 @@
 	display: contents;
 }
 
-.nf-instructions--label .nf-edit-field > .components-base-control > .components-base-control__field > .components-base-control__label {
+.nf-instructions--label
+	.nf-edit-field
+	> .components-base-control
+	> .components-base-control__field
+	> .components-base-control__label {
 	order: -2;
 }
 
-.nf-instructions--label .nf-edit-field > .components-base-control > .components-base-control__help {
+.nf-instructions--label
+	.nf-edit-field
+	> .components-base-control
+	> .components-base-control__help {
 	order: -1;
 	margin: 0 0 8px;
 }
@@ -357,25 +467,41 @@
 	flex-direction: column;
 }
 
-.nf-edit-field__relation .components-combobox-control > .components-base-control__field {
+.nf-edit-field__relation
+	.components-combobox-control
+	> .components-base-control__field {
 	display: contents;
 }
 
-.nf-instructions--label .nf-edit-field__relation .components-combobox-control > .components-base-control__field > .components-base-control__label {
+.nf-instructions--label
+	.nf-edit-field__relation
+	.components-combobox-control
+	> .components-base-control__field
+	> .components-base-control__label {
 	order: -2;
 }
 
-.nf-instructions--label .nf-edit-field__relation .components-combobox-control > .components-base-control__help {
+.nf-instructions--label
+	.nf-edit-field__relation
+	.components-combobox-control
+	> .components-base-control__help {
 	order: -1;
 	margin: 0 0 8px;
 }
 
 /* Dropdowns wrap their label in one more flex box; flatten it so they follow the same placement rules */
-.nf-edit-field > .components-select-control > .components-base-control__field > * {
+.nf-edit-field
+	> .components-select-control
+	> .components-base-control__field
+	> * {
 	display: contents;
 }
 
-.nf-edit-field > .components-select-control > .components-base-control__field > * > :first-child {
+.nf-edit-field
+	> .components-select-control
+	> .components-base-control__field
+	> *
+	> :first-child {
 	order: -2;
 	margin-bottom: 8px;
 }
@@ -392,35 +518,55 @@
 	grid-column: 2;
 }
 
-.nf-labels--left .nf-edit-field > .components-base-control > .components-base-control__field > * {
+.nf-labels--left
+	.nf-edit-field
+	> .components-base-control
+	> .components-base-control__field
+	> * {
 	grid-column: 2;
 }
 
-.nf-labels--left .nf-edit-field > .components-base-control > .components-base-control__field > .components-base-control__label {
+.nf-labels--left
+	.nf-edit-field
+	> .components-base-control
+	> .components-base-control__field
+	> .components-base-control__label {
 	grid-row: 1;
 	grid-column: 1;
 	margin: 10px 0 0;
 }
 
-.nf-labels--left.nf-instructions--label .nf-edit-field > .components-base-control > .components-base-control__help {
+.nf-labels--left.nf-instructions--label
+	.nf-edit-field
+	> .components-base-control
+	> .components-base-control__help {
 	grid-row: 2;
 	grid-column: 1;
 	margin: 4px 0 0;
 }
 
-.nf-labels--left .nf-edit-field > .components-select-control > .components-base-control__field > * > :first-child {
+.nf-labels--left
+	.nf-edit-field
+	> .components-select-control
+	> .components-base-control__field
+	> *
+	> :first-child {
 	grid-row: 1;
 	grid-column: 1;
 	margin: 10px 0 0;
 }
 
-.nf-labels--left .nf-edit-field > .components-select-control > .components-base-control__field > * > :last-child {
+.nf-labels--left
+	.nf-edit-field
+	> .components-select-control
+	> .components-base-control__field
+	> *
+	> :last-child {
 	grid-row: 1;
 	grid-column: 2;
 }
 
 @media (max-width: 600px) {
-
 	.nf-labels--left .nf-edit-field > .components-base-control {
 		display: flex;
 		flex-direction: column;
@@ -455,7 +601,6 @@
 }
 
 @container (max-width: 360px) {
-
 	.nf-subfields--table {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
@@ -467,8 +612,17 @@
 		flex-direction: column;
 	}
 
-	.nf-labels--left .nf-edit-field > .components-base-control > .components-base-control__field > .components-base-control__label,
-	.nf-labels--left .nf-edit-field > .components-select-control > .components-base-control__field > * > :first-child {
+	.nf-labels--left
+		.nf-edit-field
+		> .components-base-control
+		> .components-base-control__field
+		> .components-base-control__label,
+	.nf-labels--left
+		.nf-edit-field
+		> .components-select-control
+		> .components-base-control__field
+		> *
+		> :first-child {
 		margin: 0 0 4px;
 	}
 

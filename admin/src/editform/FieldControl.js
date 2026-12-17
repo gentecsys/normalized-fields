@@ -22,6 +22,7 @@ import {
 	timeToInput,
 } from './formHelpers';
 import { displayText } from './dateDisplay';
+import { typeFamily } from '../builder/typeFamilies';
 import { isContainer } from './seriesHelpers';
 import { GroupControl, SeriesControl } from './ContainerControl';
 import {
@@ -66,7 +67,11 @@ export default function FieldControl( {
 	if ( isContainer( field ) ) {
 		const Container = field.type === 'group' ? GroupControl : SeriesControl;
 		return (
-			<div className="nf-edit-field nf-edit-field--container">
+			<div
+				className={ `nf-edit-field nf-edit-field--container nf-type--${ typeFamily(
+					field.type
+				) }` }
+			>
 				<Container
 					field={ field }
 					value={ value }
@@ -103,7 +108,11 @@ export default function FieldControl( {
 
 	if ( ! isSupported( field.type ) ) {
 		return (
-			<div className="nf-edit-field nf-edit-field--readonly">
+			<div
+				className={ `nf-edit-field nf-edit-field--readonly nf-type--${ typeFamily(
+					field.type
+				) }` }
+			>
 				<span className="nf-edit-field__label">{ field.label }</span>
 				<p className="description">
 					{ __(
@@ -336,7 +345,9 @@ export default function FieldControl( {
 	}
 
 	return (
-		<div className="nf-edit-field">
+		<div
+			className={ `nf-edit-field nf-type--${ typeFamily( field.type ) }` }
+		>
 			{ control }
 			{ error && (
 				<p id={ errorId } className="nf-edit-field__error" role="alert">
