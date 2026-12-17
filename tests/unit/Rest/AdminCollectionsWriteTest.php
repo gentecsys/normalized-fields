@@ -76,9 +76,10 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 			'fields'   => array(
 				array( 'name' => 'Price', 'label' => 'Price', 'type' => 'number' ),
 				array(
+					'label'      => 'Sessions',
 					'name'       => 'sessions',
 					'type'       => 'repeater',
-					'sub_fields' => array( array( 'name' => 'title', 'type' => 'text' ) ),
+					'sub_fields' => array( array( 'label' => 'L', 'name' => 'title', 'type' => 'text' ) ),
 				),
 			),
 		);
@@ -123,10 +124,16 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$server = $this->server();
 		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => '' ) )->get_status() );
 		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'key' => 'bad key' ) )->get_status() );
-		$flex = $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'name' => 'f', 'type' => 'flexible_content' ) ) ) );
+		$flex = $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'label' => 'L', 'name' => 'f', 'type' => 'flexible_content' ) ) ) );
 		$this->assertSame( 400, $flex->get_status() );
 		$this->assertSame( 'nf_field_flexible', $flex->get_data()['code'] );
 		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'name' => 'f' ) ) ) )->get_status() );
+		foreach ( array( '', '   ', '<b></b>' ) as $blank ) {
+			$unlabelled = $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'label' => $blank, 'name' => 'f', 'type' => 'relationship' ) ) ) );
+			$this->assertSame( 'nf_field_label', $unlabelled->get_data()['code'] ?? null, 'Blank label: ' . $blank );
+		}
+		$nested = $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'label' => 'G', 'name' => 'g', 'type' => 'group', 'sub_fields' => array( array( 'name' => 's', 'type' => 'text' ) ) ) ) ) );
+		$this->assertSame( 'nf_field_label', $nested->get_data()['code'] ?? null );
 		$this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'key' => 'group_dup' ) );
 		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'B', 'key' => 'group_dup' ) )->get_status() );
 	}
@@ -286,6 +293,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 			'title'  => 'C',
 			'fields' => array(
 				array(
+					'label'        => 'Colour',
 					'name'         => 'colour',
 					'type'         => 'select',
 					'instructions' => 'Pick<script>alert(1)</script>',
@@ -313,7 +321,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $upd->get_status() );
 		$this->assertSame( $fkey, $upd->get_data()['fields'][0]['key'] );
 
-		$bad = $this->send( $server, 'PUT', $route . '/' . $key, array( 'title' => 'x', 'fields' => array( array( 'key' => 'Bad Key', 'name' => 'a', 'type' => 'text' ) ) ) );
+		$bad = $this->send( $server, 'PUT', $route . '/' . $key, array( 'title' => 'x', 'fields' => array( array( 'label' => 'L', 'key' => 'Bad Key', 'name' => 'a', 'type' => 'text' ) ) ) );
 		$this->assertSame( 400, $bad->get_status() );
 		$this->assertSame( 'nf_field_key', $bad->get_data()['code'] );
 
@@ -324,8 +332,8 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 			array(
 				'title'  => 'x',
 				'fields' => array(
-					array( 'key' => 'field_same', 'name' => 'a', 'type' => 'text' ),
-					array( 'key' => 'field_x', 'name' => 'g', 'type' => 'group', 'sub_fields' => array( array( 'key' => 'field_same', 'name' => 'b', 'type' => 'text' ) ) ),
+					array( 'label' => 'L', 'key' => 'field_same', 'name' => 'a', 'type' => 'text' ),
+					array( 'label' => 'L', 'key' => 'field_x', 'name' => 'g', 'type' => 'group', 'sub_fields' => array( array( 'label' => 'L', 'key' => 'field_same', 'name' => 'b', 'type' => 'text' ) ) ),
 				),
 			)
 		);
@@ -343,7 +351,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$server = $this->server();
 		$route  = '/nf/v1/admin/collections';
 		$first  = $this->send( $server, 'POST', $route, $this->body() )->get_data();
-		$clash  = array( array( 'key' => $first['fields'][0]['key'], 'name' => 'a', 'type' => 'text' ) );
+		$clash  = array( array( 'label' => 'L', 'key' => $first['fields'][0]['key'], 'name' => 'a', 'type' => 'text' ) );
 		$this->assertSame( 409, $this->send( $server, 'POST', $route, array( 'title' => 'Other', 'fields' => $clash ) )->get_status() );
 		$other = $this->send( $server, 'POST', $route, array( 'title' => 'Other', 'fields' => array() ) )->get_data()['key'];
 		$res   = $this->send( $server, 'PUT', $route . '/' . $other, array( 'title' => 'Other', 'fields' => $clash ) );
@@ -358,9 +366,9 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$input = array(
 			'title'  => 'Imported',
 			'fields' => array(
-				array( 'key' => 'field_Bad-Key', 'name' => 'a', 'type' => 'icon_picker' ),
-				array( 'key' => 'field_same', 'name' => 'b', 'type' => 'text' ),
-				array( 'key' => 'field_same', 'name' => 'c', 'type' => 'text' ),
+				array( 'label' => 'L', 'key' => 'field_Bad-Key', 'name' => 'a', 'type' => 'icon_picker' ),
+				array( 'label' => 'L', 'key' => 'field_same', 'name' => 'b', 'type' => 'text' ),
+				array( 'label' => 'L', 'key' => 'field_same', 'name' => 'c', 'type' => 'text' ),
 			),
 		);
 		$group = ( new \NF\Collections\CollectionSanitizer() )->sanitize( $input );
@@ -376,7 +384,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_field_cap(): void {
 		$server = $this->server();
-		$fields = array_fill( 0, 501, array( 'name' => 'f', 'type' => 'text' ) );
+		$fields = array_fill( 0, 501, array( 'label' => 'L', 'name' => 'f', 'type' => 'text' ) );
 		$res    = $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'Big', 'fields' => $fields ) );
 		$this->assertSame( 400, $res->get_status() );
 		$this->assertSame( 'nf_collection_too_big', $res->get_data()['code'] );

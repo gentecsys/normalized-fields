@@ -352,7 +352,10 @@ export function RelationControl( {
 	}, [ base, ids.join( ',' ) ] );
 
 	return (
-		<div aria-describedby={ describedBy }>
+		<div
+			className="nf-edit-field__relation"
+			aria-describedby={ describedBy }
+		>
 			<Selected
 				ids={ ids }
 				labels={ labels }
@@ -494,7 +497,7 @@ export function LinkControl( {
 	};
 	return (
 		<fieldset
-			className="nf-edit-field__set"
+			className="nf-edit-field__set nf-edit-field__set--parts"
 			aria-describedby={ describedBy }
 		>
 			<legend className="nf-edit-field__label">{ label }</legend>
@@ -582,7 +585,7 @@ export function MapControl( {
 	const set = ( part ) => onChange( { ...map, ...part } );
 	return (
 		<fieldset
-			className="nf-edit-field__set"
+			className="nf-edit-field__set nf-edit-field__set--parts"
 			aria-describedby={ describedBy }
 		>
 			<legend className="nf-edit-field__label">{ label }</legend>

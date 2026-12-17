@@ -86,7 +86,7 @@ final class CollectionSanitizer {
 	 *
 	 * @param array<string,mixed> $input Raw collection.
 	 * @param string|null         $key   Fixed key (update), or null to take or generate one.
-	 * @param bool                $strict Refuse invalid or duplicate field keys and unknown types; false regenerates keys and accepts any type.
+	 * @param bool                $strict Refuse blank labels, invalid or duplicate field keys and unknown types; false regenerates keys and accepts any type.
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public function sanitize( array $input, ?string $key = null, bool $strict = false ): array|\WP_Error {
@@ -173,6 +173,9 @@ final class CollectionSanitizer {
 			$types = (array) apply_filters( 'nf/collections/field_types', self::TYPES ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			if ( $this->strict && ! in_array( $type, $types, true ) ) {
 				return new \WP_Error( 'nf_field_type_unknown', __( 'Unknown field type.', 'normalized-fields' ), array( 'status' => 400 ) );
+			}
+			if ( $this->strict && '' === trim( sanitize_text_field( (string) ( $field['label'] ?? '' ) ) ) ) {
+				return new \WP_Error( 'nf_field_label', __( 'Every field needs a label.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			$subs = $this->fields( $field['sub_fields'] ?? array(), $depth + 1 );
 			if ( $subs instanceof \WP_Error ) {
