@@ -206,11 +206,15 @@ function isSave( r, type ) {
 async function pick( form, label, search ) {
 	const box = form.getByRole( 'combobox', { name: label, exact: true } );
 	await box.fill( search );
-	await form
-		.page()
-		.getByRole( 'option', { name: search } )
-		.first()
-		.click();
+	// Choose with the keyboard: the list can move while the page re-renders, which makes a click unstable.
+	await expect(
+		form.page().getByRole( 'option', { name: search } ).first()
+	).toBeVisible();
+	await box.press( 'ArrowDown' );
+	await box.press( 'Enter' );
+	await expect(
+		form.locator( '.nf-picked__label', { hasText: search } ).first()
+	).toBeVisible();
 }
 
 /**
