@@ -218,9 +218,16 @@ final class Pivot {
 			return $found;
 		}
 		$t = $this->db->table( 'nf_pivot_sets' );
-		$this->db->execute( "INSERT INTO {$t} (object_type, subtype) VALUES (?, ?)", array( $type->value, $subtype ) );
-		self::definitionsChanged();
-		return $this->db->insertId();
+		// Race-safe: a concurrent first request may insert the same set between the read and the write.
+		$created = $this->db->execute( $this->db->dialect()->upsert( $t, array( 'object_type' ), array( 'subtype' ) ), array( $type->value, $subtype ) );
+		$id      = $this->findSetId( $type, $subtype );
+		if ( null === $id ) {
+			throw new \RuntimeException( 'Pivot set could not be created.' );
+		}
+		if ( 1 === $created ) {
+			self::definitionsChanged();
+		}
+		return $id;
 	}
 
 	/**

@@ -89,6 +89,39 @@ class PivotFixesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A competing request inserting the same set between the read and the write is tolerated.
+	 */
+	public function test_set_id_tolerates_a_concurrent_insert(): void {
+		global $wpdb;
+		$db    = nf_db();
+		$table = $db->table( 'nf_pivot_sets' );
+		$fired = false;
+		$race  = function ( $sql ) use ( &$fired, $wpdb, $table ) {
+			if ( ! $fired && false !== strpos( $sql, 'INSERT INTO' ) && false !== strpos( $sql, $table ) ) {
+				$fired = true;
+				remove_filter( 'query', $this->race_filter );
+				$wpdb->query( $wpdb->prepare( "INSERT INTO {$table} (object_type, subtype) VALUES (%s, %s)", ObjectType::Post->value, self::TYPE ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			}
+			return $sql;
+		};
+		$this->race_filter = $race;
+		add_filter( 'query', $race );
+		$id = $this->pivot->setId( ObjectType::Post, self::TYPE );
+		remove_filter( 'query', $race );
+		$this->assertTrue( $fired );
+		$this->assertGreaterThan( 0, $id );
+		$this->assertSame( $id, $this->pivot->findSetId( ObjectType::Post, self::TYPE ) );
+		$this->assertSame( $id, $this->pivot->setId( ObjectType::Post, self::TYPE ) );
+	}
+
+	/**
+	 * Race filter handle.
+	 *
+	 * @var callable|null
+	 */
+	private $race_filter = null;
+
+	/**
 	 * Group source with one `number` field per post type.
 	 *
 	 * @param array<string,string|string[]> $map  Post type => field key(s).
