@@ -206,9 +206,14 @@ function isSave( r, type ) {
 async function pick( form, label, search ) {
 	const box = form.getByRole( 'combobox', { name: label, exact: true } );
 	await box.fill( search );
+	// Look in the open list only: core selects on the term and profile screens have options with the same names.
 	// Choose with the keyboard: the list can move while the page re-renders, which makes a click unstable.
 	await expect(
-		form.page().getByRole( 'option', { name: search } ).first()
+		form
+			.page()
+			.getByRole( 'listbox' )
+			.getByRole( 'option', { name: search } )
+			.first()
 	).toBeVisible();
 	await box.press( 'ArrowDown' );
 	await box.press( 'Enter' );
