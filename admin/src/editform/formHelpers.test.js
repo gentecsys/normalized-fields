@@ -7,6 +7,7 @@ import {
 	dateToInput,
 	dirtyValues,
 	errorFor,
+	hostForm,
 	initialValue,
 	inputToDate,
 	inputToDateTime,
@@ -137,6 +138,30 @@ describe( 'errors and save detection', () => {
 				{ saving: false, succeeded: true }
 			),
 			false
+		);
+	} );
+} );
+
+describe( 'hostForm', () => {
+	const form = { id: 'edittag' };
+	const mount = {
+		el: { closest: ( sel ) => ( sel === 'form' ? form : null ) },
+	};
+
+	it( 'finds the form enclosing the first mount, not only #post', () => {
+		assert.equal( hostForm( [ mount ], false ), form );
+	} );
+
+	it( 'is null in the block editor', () => {
+		assert.equal( hostForm( [ mount ], true ), null );
+	} );
+
+	it( 'is null without a mount or outside a form', () => {
+		assert.equal( hostForm( [], false ), null );
+		assert.equal( hostForm( undefined, false ), null );
+		assert.equal(
+			hostForm( [ { el: { closest: () => null } } ], false ),
+			null
 		);
 	} );
 } );

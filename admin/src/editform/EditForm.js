@@ -10,7 +10,12 @@ import {
 } from '@wordpress/element';
 import { Notice, Spinner } from '@wordpress/components';
 import FieldControl from './FieldControl';
-import { dirtyValues, saveJustFinished, startValue } from './formHelpers';
+import {
+	dirtyValues,
+	hostForm,
+	saveJustFinished,
+	startValue,
+} from './formHelpers';
 
 /**
  * Selector for the block editor's save state; both are undefined in the classic editor.
@@ -110,11 +115,11 @@ export default function EditForm( { type, id, mounts = [] } ) {
 
 	// Classic editor: hold the form submit until the fields are saved.
 	useEffect( () => {
-		const post = document.getElementById( 'post' );
-		if (
-			! post ||
+		const post = hostForm(
+			mounts,
 			document.body.classList.contains( 'block-editor-page' )
-		) {
+		);
+		if ( ! post ) {
 			return undefined;
 		}
 		let done = false;
@@ -135,7 +140,7 @@ export default function EditForm( { type, id, mounts = [] } ) {
 		};
 		post.addEventListener( 'submit', onSubmit );
 		return () => post.removeEventListener( 'submit', onSubmit );
-	}, [ save ] );
+	}, [ save, mounts ] );
 
 	const first = mounts[ 0 ]?.el;
 	const statusNote = (
