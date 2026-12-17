@@ -251,6 +251,17 @@ test.describe( 'save and reload on every location', () => {
 				.dispatch( 'core/preferences' )
 				.set( 'core/edit-post', 'welcomeGuide', false )
 		);
+		// A fresh site opens the meta box pane collapsed; open it.
+		const pane = page.getByRole( 'button', {
+			name: 'Meta Boxes',
+			exact: true,
+		} );
+		const mount = page
+			.locator( '.nf-edit-form-mount' )
+			.filter( { hasText: 'Text field' } );
+		if ( ! ( await mount.isVisible() ) ) {
+			await pane.dispatchEvent( 'click' );
+		}
 		await fill( page );
 		// The title sits in the editor canvas iframe; edit it through the store and save like the Save button.
 		const saved = page.waitForResponse( ( r ) => isSave( r, 'post' ) );
