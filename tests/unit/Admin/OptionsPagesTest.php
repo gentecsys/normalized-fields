@@ -82,4 +82,21 @@ class OptionsPagesTest extends WP_UnitTestCase {
 		$pages->register();
 		$this->assertNotFalse( has_action( 'admin_menu', array( $pages, 'addPages' ) ) );
 	}
+
+	/**
+	 * The saved notice shows only for a POST with a valid nonce.
+	 *
+	 * @return void
+	 */
+	public function test_saved_notice_needs_post_and_nonce(): void {
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$this->assertFalse( OptionsPages::wasSaved( 'acf-options' ) );
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$this->assertFalse( OptionsPages::wasSaved( 'acf-options' ) );
+		$_POST['nf_options_nonce'] = wp_create_nonce( 'nf_options_saved_acf-options' );
+		$this->assertTrue( OptionsPages::wasSaved( 'acf-options' ) );
+		$this->assertFalse( OptionsPages::wasSaved( 'other' ) );
+		unset( $_POST['nf_options_nonce'] );
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+	}
 }
