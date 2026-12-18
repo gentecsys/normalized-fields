@@ -43,6 +43,11 @@ final class OptionsPageRegistry {
 	 * @return array<string,mixed>|\WP_Error The normalised page.
 	 */
 	public function addCodePage( array $args, string $parent = '' ): array|\WP_Error {
+		foreach ( $args as $k => $v ) {
+			if ( ! is_scalar( $v ) && null !== $v ) {
+				unset( $args[ $k ] );
+			}
+		}
 		if ( '' === trim( (string) ( $args['page_title'] ?? $args['menu_title'] ?? '' ) ) && '' === (string) ( $args['menu_slug'] ?? '' ) ) {
 			// ACF's no-argument call adds the default page.
 			$args['page_title'] = __( 'Options', 'normalized-fields' );
@@ -57,7 +62,7 @@ final class OptionsPageRegistry {
 				'menu_title'      => $args['menu_title'] ?? '',
 				'slug'            => $args['menu_slug'] ?? '',
 				'parent'          => '' !== $parent ? $parent : (string) ( $args['parent_slug'] ?? '' ),
-				'capability'      => $args['capability'] ?? '',
+				'capability'      => $args['capability'] ?? 'edit_posts',
 				'position'        => $args['position'] ?? null,
 				'icon'            => $args['icon_url'] ?? '',
 				'redirect'        => $args['redirect'] ?? true,
@@ -71,7 +76,7 @@ final class OptionsPageRegistry {
 		if ( is_wp_error( $page ) ) {
 			return $page;
 		}
-		$page['source']                = 'code';
+		$page['source']              = 'code';
 		$this->code[ $page['slug'] ] = $page;
 		return $page;
 	}
@@ -121,7 +126,8 @@ final class OptionsPageRegistry {
 		$raw = get_option( self::OPTION, array() );
 		$out = array();
 		foreach ( is_array( $raw ) ? $raw : array() as $slug => $page ) {
-			if ( is_array( $page ) && is_string( $slug ) && '' !== $slug ) {
+			$slug = (string) $slug;
+			if ( is_array( $page ) && '' !== $slug ) {
 				$out[ $slug ] = self::normalise( $page + array( 'slug' => $slug ) ) + array( 'source' => 'db' );
 			}
 		}
@@ -147,8 +153,11 @@ final class OptionsPageRegistry {
 				$taken[] = $slug;
 			}
 		}
-		if ( '' !== $existing && ! array_key_exists( 'post_id', $input ) ) {
-			$input['post_id'] = $stored[ $existing ]['post_id'];
+		if ( '' !== $existing ) {
+			$input += array(
+				'post_id' => $stored[ $existing ]['post_id'],
+				'active'  => $stored[ $existing ]['active'],
+			);
 		}
 		$page = self::validate( $input, $taken, true );
 		if ( is_wp_error( $page ) ) {
@@ -230,14 +239,14 @@ final class OptionsPageRegistry {
 			return new \WP_Error( 'nf_options_page_invalid', __( 'A page cannot be its own parent.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$post_id = $in['post_id'] ?? '';
-		if ( ! is_int( $post_id ) && ! ( is_string( $post_id ) && preg_match( '/^(options|\d+|[a-z]+_\d+)?$/', $post_id ) ) ) {
+		if ( ! is_int( $post_id ) && ! ( is_string( $post_id ) && preg_match( '/^(options?|\d+|[a-z]+_\d+)?$/', $post_id ) ) ) {
 			return new \WP_Error( 'nf_options_page_invalid', __( 'The value location is not valid.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		return self::normalise(
 			array(
-				'slug'  => $slug,
-				'title' => $title,
-				'parent' => $parent,
+				'slug'    => $slug,
+				'title'   => $title,
+				'parent'  => $parent,
 				'post_id' => (string) $post_id,
 			) + $in
 		);
@@ -272,6 +281,28 @@ final class OptionsPageRegistry {
 			'updated_message' => sanitize_text_field( (string) ( $in['updated_message'] ?? '' ) ),
 			'active'          => ! isset( $in['active'] ) || (bool) $in['active'],
 			'source'          => 'code' === ( $in['source'] ?? '' ) ? 'code' : 'db',
+		);
+	}
+
+	/**
+	 * A page in ACF's argument shape, as the `acf_add_options_page()` proxies return it.
+	 *
+	 * @param array<string,mixed> $page Page.
+	 * @return array<string,mixed>
+	 */
+	public static function toAcf( array $page ): array {
+		return array(
+			'page_title'      => $page['title'],
+			'menu_title'      => $page['menu_title'],
+			'menu_slug'       => $page['slug'],
+			'parent_slug'     => $page['parent'],
+			'capability'      => $page['capability'],
+			'position'        => $page['position'] ?? false,
+			'icon_url'        => $page['icon'],
+			'redirect'        => $page['redirect'],
+			'post_id'         => '' === $page['post_id'] ? 'options' : $page['post_id'],
+			'update_button'   => $page['update_button'],
+			'updated_message' => $page['updated_message'],
 		);
 	}
 

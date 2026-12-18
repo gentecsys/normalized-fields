@@ -29,8 +29,8 @@ final class OptionsPages {
 	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry                $registry Collection registry.
-	 * @param OptionsPageRegistry|null     $pages    Page definitions (the plugin's registry when null).
+	 * @param LocalRegistry            $registry Collection registry.
+	 * @param OptionsPageRegistry|null $pages    Page definitions (the plugin's registry when null).
 	 */
 	public function __construct( private readonly LocalRegistry $registry, private readonly ?OptionsPageRegistry $pages = null ) {}
 
@@ -55,6 +55,7 @@ final class OptionsPages {
 		foreach ( array_keys( ( $pages ?? Plugin::optionsPageRegistry() )->active() ) as $defined ) {
 			$out[ $defined ] = $defined;
 		}
+		$defined = ( $pages ?? Plugin::optionsPageRegistry() )->all();
 		foreach ( $registry->groups() as $group ) {
 			if ( isset( $group['active'] ) && ! $group['active'] ) {
 				continue;
@@ -65,7 +66,7 @@ final class OptionsPages {
 						continue;
 					}
 					$slug = sanitize_key( (string) ( $rule['value'] ?? '' ) );
-					if ( '' !== $slug ) {
+					if ( '' !== $slug && ( ! isset( $defined[ $slug ] ) || ! empty( $defined[ $slug ]['active'] ) ) ) {
 						$out[ $slug ] = $slug;
 					}
 				}
@@ -125,15 +126,20 @@ final class OptionsPages {
 		uasort( $defs, static fn( array $a, array $b ): int => ( '' === $a['parent'] ? 0 : 1 ) <=> ( '' === $b['parent'] ? 0 : 1 ) );
 		$first_child = array();
 		foreach ( $defs as $slug => $def ) {
+			if ( '' !== $def['parent'] ) {
+				$parent = isset( $defs[ $def['parent'] ] ) ? self::PREFIX . $def['parent'] : $def['parent'];
+				if ( ! isset( $first_child[ $parent ] ) ) {
+					$first_child[ $parent ] = self::PREFIX . $slug;
+				}
+			}
+		}
+		foreach ( $defs as $slug => $def ) {
 			$render = fn() => $this->render( $slug );
 			if ( '' === $def['parent'] ) {
 				$hook = add_menu_page( $def['title'], $def['menu_title'], $def['capability'], self::PREFIX . $slug, $render, $def['icon'], $def['position'] ?? 81 );
 			} else {
 				$parent = isset( $defs[ $def['parent'] ] ) ? self::PREFIX . $def['parent'] : $def['parent'];
 				$hook   = add_submenu_page( $parent, $def['title'], $def['menu_title'], $def['capability'], self::PREFIX . $slug, $render, $def['position'] );
-				if ( ! isset( $first_child[ $parent ] ) ) {
-					$first_child[ $parent ] = self::PREFIX . $slug;
-				}
 			}
 			if ( is_string( $hook ) ) {
 				add_action( 'admin_print_scripts-' . $hook, array( EditFormBox::class, 'enqueueAssets' ) );

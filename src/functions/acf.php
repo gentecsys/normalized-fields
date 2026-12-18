@@ -704,7 +704,7 @@ if ( ! function_exists( 'acf_add_options_page' ) ) {
 	function acf_add_options_page( $page = '' ) {
 		$args   = is_array( $page ) ? $page : array( 'page_title' => (string) $page );
 		$result = \NF\Plugin::optionsPageRegistry()->addCodePage( $args );
-		return is_wp_error( $result ) ? false : $result;
+		return is_wp_error( $result ) ? false : \NF\Admin\OptionsPageRegistry::toAcf( $result );
 	}
 }
 
@@ -719,6 +719,6 @@ if ( ! function_exists( 'acf_add_options_sub_page' ) ) {
 		$args   = is_array( $page ) ? $page : array( 'page_title' => (string) $page );
 		$parent = (string) ( $args['parent_slug'] ?? 'acf-options' );
 		$result = \NF\Plugin::optionsPageRegistry()->addCodePage( $args, $parent );
-		return is_wp_error( $result ) ? false : $result;
+		return is_wp_error( $result ) ? false : \NF\Admin\OptionsPageRegistry::toAcf( $result );
 	}
 }
