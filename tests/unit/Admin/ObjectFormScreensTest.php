@@ -117,7 +117,15 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 			array(
 				'key'      => 'group_menu',
 				'title'    => 'Menu fields',
-				'location' => array( array( array( 'param' => 'nav_menu', 'operator' => '==', 'value' => (string) $menu_id ) ) ),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'nav_menu',
+							'operator' => '==',
+							'value'    => (string) $menu_id,
+						),
+					),
+				),
 			)
 		);
 		$screens = new ObjectFormScreens( $r );
