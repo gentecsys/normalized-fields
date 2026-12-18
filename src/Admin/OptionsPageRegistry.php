@@ -1,0 +1,313 @@
+<?php
+/**
+ * Options page definitions: stored in the database and added in code.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Admin;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Holds every options page definition. Stored pages live in one option and go through one validator; pages added with
+ * `acf_add_options_page()` and `acf_add_options_sub_page()` are kept in memory and are read-only. A code page wins over a
+ * stored page with the same slug.
+ */
+final class OptionsPageRegistry {
+
+	/**
+	 * Option that holds the stored definitions, keyed by slug.
+	 */
+	public const OPTION = 'nf_options_pages';
+
+	/**
+	 * Slug of the default page (ACF's `acf-options`).
+	 */
+	public const DEFAULT_SLUG = 'acf-options';
+
+	/**
+	 * Pages added in code, keyed by slug.
+	 *
+	 * @var array<string,array<string,mixed>>
+	 */
+	private array $code = array();
+
+	/**
+	 * Add a page in code. Invalid input is refused with the validator's error.
+	 *
+	 * @param array<string,mixed> $args   ACF-style page arguments (`page_title`, `menu_title`, `menu_slug`, `parent_slug`, `capability`, `position`, `icon_url`, `redirect`, `post_id`, `update_button`, `updated_message`).
+	 * @param string              $parent Parent menu slug for a sub page, or '' for a top level page.
+	 * @return array<string,mixed>|\WP_Error The normalised page.
+	 */
+	public function addCodePage( array $args, string $parent = '' ): array|\WP_Error {
+		if ( '' === trim( (string) ( $args['page_title'] ?? $args['menu_title'] ?? '' ) ) && '' === (string) ( $args['menu_slug'] ?? '' ) ) {
+			// ACF's no-argument call adds the default page.
+			$args['page_title'] = __( 'Options', 'normalized-fields' );
+			$args['menu_slug']  = self::DEFAULT_SLUG;
+		}
+		if ( self::DEFAULT_SLUG === $parent && ! isset( $this->code[ self::DEFAULT_SLUG ] ) && ! isset( $this->stored()[ self::DEFAULT_SLUG ] ) ) {
+			$this->addCodePage( array() );
+		}
+		$page = self::validate(
+			array(
+				'title'           => $args['page_title'] ?? ( $args['menu_title'] ?? '' ),
+				'menu_title'      => $args['menu_title'] ?? '',
+				'slug'            => $args['menu_slug'] ?? '',
+				'parent'          => '' !== $parent ? $parent : (string) ( $args['parent_slug'] ?? '' ),
+				'capability'      => $args['capability'] ?? '',
+				'position'        => $args['position'] ?? null,
+				'icon'            => $args['icon_url'] ?? '',
+				'redirect'        => $args['redirect'] ?? true,
+				'post_id'         => $args['post_id'] ?? '',
+				'update_button'   => $args['update_button'] ?? '',
+				'updated_message' => $args['updated_message'] ?? '',
+			),
+			array(),
+			false
+		);
+		if ( is_wp_error( $page ) ) {
+			return $page;
+		}
+		$page['source']                = 'code';
+		$this->code[ $page['slug'] ] = $page;
+		return $page;
+	}
+
+	/**
+	 * Every page, code pages first, stored pages after; inactive stored pages are included.
+	 *
+	 * @return array<string,array<string,mixed>> Keyed by slug.
+	 */
+	public function all(): array {
+		$out = $this->code;
+		foreach ( $this->stored() as $slug => $page ) {
+			if ( ! isset( $out[ $slug ] ) ) {
+				$out[ $slug ] = $page;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Pages that should appear in the admin menu.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	public function active(): array {
+		return array_filter( $this->all(), static fn( array $p ): bool => ! empty( $p['active'] ) );
+	}
+
+	/**
+	 * One page by slug (`option` means the default page).
+	 *
+	 * @param string $slug Slug.
+	 * @return array<string,mixed>|null
+	 */
+	public function find( string $slug ): ?array {
+		$slug = sanitize_key( $slug );
+		$slug = 'option' === $slug ? self::DEFAULT_SLUG : $slug;
+		return $this->all()[ $slug ] ?? null;
+	}
+
+	/**
+	 * Stored definitions, each normalised.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	public function stored(): array {
+		$raw = get_option( self::OPTION, array() );
+		$out = array();
+		foreach ( is_array( $raw ) ? $raw : array() as $slug => $page ) {
+			if ( is_array( $page ) && is_string( $slug ) && '' !== $slug ) {
+				$out[ $slug ] = self::normalise( $page + array( 'slug' => $slug ) ) + array( 'source' => 'db' );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Create a stored page, or update the one named by `$existing`. A changed slug moves the definition; values are kept by
+	 * the page's post ID, so they stay where they were.
+	 *
+	 * @param array<string,mixed> $input    Raw input.
+	 * @param string              $existing Slug of the page being edited, or '' to create.
+	 * @return array<string,mixed>|\WP_Error The stored page.
+	 */
+	public function save( array $input, string $existing = '' ): array|\WP_Error {
+		$stored = $this->stored();
+		if ( '' !== $existing && ! isset( $stored[ $existing ] ) ) {
+			return new \WP_Error( 'nf_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$taken = array_keys( $this->code );
+		foreach ( array_keys( $stored ) as $slug ) {
+			if ( $slug !== $existing ) {
+				$taken[] = $slug;
+			}
+		}
+		if ( '' !== $existing && ! array_key_exists( 'post_id', $input ) ) {
+			$input['post_id'] = $stored[ $existing ]['post_id'];
+		}
+		$page = self::validate( $input, $taken, true );
+		if ( is_wp_error( $page ) ) {
+			return $page;
+		}
+		// A renamed default-storage page keeps its values: they are under `options`, not under the slug.
+		unset( $stored[ $existing ] );
+		$stored[ $page['slug'] ] = $page;
+		update_option( self::OPTION, array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $stored ), false );
+		return $page + array( 'source' => 'db' );
+	}
+
+	/**
+	 * Delete a stored page. Values are not touched.
+	 *
+	 * @param string $slug Slug.
+	 * @return bool Whether a stored page was removed.
+	 */
+	public function delete( string $slug ): bool {
+		$stored = $this->stored();
+		if ( ! isset( $stored[ $slug ] ) ) {
+			return false;
+		}
+		unset( $stored[ $slug ] );
+		update_option( self::OPTION, array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $stored ), false );
+		return true;
+	}
+
+	/**
+	 * Slug for a title: sanitised, and made unique against the taken slugs and the admin pages.
+	 *
+	 * @param string   $title Title.
+	 * @param string[] $taken Slugs already used.
+	 * @return string
+	 */
+	public static function slugFromTitle( string $title, array $taken = array() ): string {
+		$base = sanitize_title( $title );
+		$base = '' === $base ? 'options' : $base;
+		$slug = $base;
+		for ( $i = 2; in_array( $slug, $taken, true ) || self::clashesWithAdmin( $slug ); ++$i ) {
+			$slug = $base . '-' . $i;
+		}
+		return $slug;
+	}
+
+	/**
+	 * Validate and normalise a definition. The one validator for every path (forms, REST, code).
+	 *
+	 * @param array<string,mixed> $in          Raw input.
+	 * @param string[]            $taken       Slugs already in use by other pages.
+	 * @param bool                $auto_slug   Whether an empty slug is made from the title.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public static function validate( array $in, array $taken = array(), bool $auto_slug = true ): array|\WP_Error {
+		$title = trim( sanitize_text_field( (string) ( $in['title'] ?? '' ) ) );
+		if ( '' === $title ) {
+			return new \WP_Error( 'nf_options_page_invalid', __( 'An options page needs a title.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		$slug = sanitize_key( (string) ( $in['slug'] ?? '' ) );
+		if ( '' === $slug ) {
+			if ( ! $auto_slug ) {
+				$slug = sanitize_key( sanitize_title( $title ) );
+			} else {
+				$slug = self::slugFromTitle( $title, $taken );
+			}
+		}
+		if ( '' === $slug ) {
+			return new \WP_Error( 'nf_options_page_invalid', __( 'The menu slug is not valid.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		if ( in_array( $slug, $taken, true ) ) {
+			return new \WP_Error( 'nf_options_page_slug_taken', __( 'Another options page already uses this menu slug.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
+		if ( $auto_slug && self::clashesWithAdmin( $slug ) ) {
+			return new \WP_Error( 'nf_options_page_slug_clash', __( 'This menu slug clashes with an existing admin page.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
+		$parent = (string) ( $in['parent'] ?? '' );
+		$parent = preg_match( '/^[A-Za-z0-9_.\-?=&\/]+$/', $parent ) ? $parent : '';
+		if ( $parent === $slug || $parent === OptionsPages::PREFIX . $slug ) {
+			return new \WP_Error( 'nf_options_page_invalid', __( 'A page cannot be its own parent.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		$post_id = $in['post_id'] ?? '';
+		if ( ! is_int( $post_id ) && ! ( is_string( $post_id ) && preg_match( '/^(options|\d+|[a-z]+_\d+)?$/', $post_id ) ) ) {
+			return new \WP_Error( 'nf_options_page_invalid', __( 'The value location is not valid.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		return self::normalise(
+			array(
+				'slug'  => $slug,
+				'title' => $title,
+				'parent' => $parent,
+				'post_id' => (string) $post_id,
+			) + $in
+		);
+	}
+
+	/**
+	 * Fill defaults and clean every field.
+	 *
+	 * @param array<string,mixed> $in Definition.
+	 * @return array<string,mixed>
+	 */
+	public static function normalise( array $in ): array {
+		$title      = trim( sanitize_text_field( (string) ( $in['title'] ?? '' ) ) );
+		$menu_title = trim( sanitize_text_field( (string) ( $in['menu_title'] ?? '' ) ) );
+		$capability = sanitize_key( (string) ( $in['capability'] ?? '' ) );
+		$position   = $in['position'] ?? null;
+		$icon       = trim( (string) ( $in['icon'] ?? '' ) );
+		if ( '' !== $icon && ! preg_match( '/^(dashicons-[a-z0-9-]+|https?:\/\/\S+|data:image\/svg\+xml;base64,[A-Za-z0-9+\/=]+)$/', $icon ) ) {
+			$icon = '';
+		}
+		return array(
+			'slug'            => sanitize_key( (string) ( $in['slug'] ?? '' ) ),
+			'title'           => $title,
+			'menu_title'      => '' === $menu_title ? $title : $menu_title,
+			'parent'          => (string) ( $in['parent'] ?? '' ),
+			'capability'      => '' === $capability ? 'manage_options' : $capability,
+			'position'        => ( null === $position || '' === $position ) ? null : (int) $position,
+			'icon'            => '' === $icon ? 'dashicons-admin-settings' : $icon,
+			'redirect'        => ! isset( $in['redirect'] ) || (bool) $in['redirect'],
+			'post_id'         => (string) ( $in['post_id'] ?? '' ),
+			'update_button'   => sanitize_text_field( (string) ( $in['update_button'] ?? '' ) ),
+			'updated_message' => sanitize_text_field( (string) ( $in['updated_message'] ?? '' ) ),
+			'active'          => ! isset( $in['active'] ) || (bool) $in['active'],
+			'source'          => 'code' === ( $in['source'] ?? '' ) ? 'code' : 'db',
+		);
+	}
+
+	/**
+	 * The ACF object ID values are stored under: the page's own post ID, else `option`.
+	 *
+	 * @param array<string,mixed> $page Page.
+	 * @return string|int
+	 */
+	public static function storageId( array $page ): string|int {
+		$id = (string) ( $page['post_id'] ?? '' );
+		return '' === $id ? 'option' : ( ctype_digit( $id ) ? (int) $id : $id );
+	}
+
+	/**
+	 * Whether a slug is already an admin page (core menu, submenu or an NF page).
+	 *
+	 * @param string $slug Slug.
+	 * @return bool
+	 */
+	private static function clashesWithAdmin( string $slug ): bool {
+		global $menu, $submenu;
+		foreach ( array( $slug, OptionsPages::PREFIX . $slug ) as $candidate ) {
+			foreach ( is_array( $menu ) ? $menu : array() as $item ) {
+				if ( isset( $item[2] ) && $item[2] === $candidate ) {
+					return true;
+				}
+			}
+			foreach ( is_array( $submenu ) ? $submenu : array() as $items ) {
+				foreach ( $items as $item ) {
+					if ( isset( $item[2] ) && $item[2] === $candidate && ! str_starts_with( $candidate, OptionsPages::PREFIX ) ) {
+						return true;
+					}
+				}
+			}
+		}
+		return in_array( $slug, array( 'index', 'options', 'options-general', 'plugins', 'users', 'tools', 'themes', 'upload', 'edit', 'profile', 'update-core' ), true );
+	}
+}

@@ -175,7 +175,7 @@ final class AdminPage {
 				if ( 'acf-options' !== $slug ) {
 					$out['optionsPages'][] = array(
 						'value' => $slug,
-						'label' => $slug,
+						'label' => OptionsPages::definition( $slug )['title'],
 					);
 				}
 			}
