@@ -730,6 +730,11 @@
 	padding: 4px 0 8px;
 }
 
+/* Core reads the class of whatever is clicked as text, which fails on an svg: let the button take the click */
+#update-nav-menu .nf-edit-form svg {
+	pointer-events: none;
+}
+
 .nf-menu-item-fields > h4 {
 	margin: 1em 0 0.5em;
 }

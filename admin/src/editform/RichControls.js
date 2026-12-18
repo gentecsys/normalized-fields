@@ -647,9 +647,12 @@ export function RichTextControl( {
 	onChange,
 	label,
 	help,
-	id,
+	id: currentId,
 	describedBy,
 } ) {
+	// Keep the first id: a row's id holds its position and changes when the row moves, and WordPress finds the editor and
+	// its textarea by id. The row's own key in the id keeps it unique.
+	const [ id ] = useState( currentId );
 	const ref = useRef( null );
 	const change = useRef( onChange );
 	change.current = onChange;

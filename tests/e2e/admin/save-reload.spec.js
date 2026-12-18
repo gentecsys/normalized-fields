@@ -690,6 +690,12 @@ test.describe( 'save and reload on every location', () => {
 							name: 'text',
 							type: 'text',
 						},
+						{
+							key: 'field_e2e_menu_item_row_body',
+							label: 'Item row body',
+							name: 'body',
+							type: 'wysiwyg',
+						},
 					],
 				},
 			],
@@ -747,6 +753,28 @@ test.describe( 'save and reload on every location', () => {
 		await expect( page.locator( '#menu-to-edit > li' ).first() ).toHaveId(
 			`menu-item-${ ids[ 1 ] }`
 		);
+		// Moving reloads an editor's iframe empty; it is built again, for the item and for a row.
+		const editors = items[ 0 ].locator( '.mce-edit-area iframe' );
+		const ready = ( n ) =>
+			expect(
+				editors.nth( n ).contentFrame().locator( 'body#tinymce' )
+			).toBeVisible();
+		await ready( 0 );
+		await items[ 0 ].getByRole( 'button', { name: 'Add row' } ).click();
+		await ready( 1 );
+		await items[ 0 ]
+			.locator( '.nf-series__row' )
+			.nth( 0 )
+			.getByRole( 'button', { name: 'Move down' } )
+			.click();
+		await expect( editors ).toHaveCount( 2 );
+		await ready( 0 );
+		await ready( 1 );
+		await items[ 0 ]
+			.locator( '.nf-series__row' )
+			.nth( 1 )
+			.getByRole( 'button', { name: 'Move up' } )
+			.click();
 		await page.locator( '#save_menu_footer' ).click();
 		await expectMessage( page, 'has been updated.' );
 		await open();
