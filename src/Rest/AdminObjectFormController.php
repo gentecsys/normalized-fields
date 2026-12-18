@@ -76,6 +76,7 @@ final class AdminObjectFormController {
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'form' ),
+				'args'                => self::menuArg(),
 				'permission_callback' => array( $this, 'canEdit' ),
 			)
 		);
@@ -85,8 +86,24 @@ final class AdminObjectFormController {
 			array(
 				'methods'             => 'PUT',
 				'callback'            => array( $this, 'save' ),
+				'args'                => self::menuArg(),
 				'permission_callback' => array( $this, 'canEdit' ),
 			)
+		);
+	}
+
+	/**
+	 * Route argument naming the menu a menu item is being added to.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private static function menuArg(): array {
+		return array(
+			'menu' => array(
+				'type'              => 'integer',
+				'required'          => false,
+				'sanitize_callback' => 'absint',
+			),
 		);
 	}
 

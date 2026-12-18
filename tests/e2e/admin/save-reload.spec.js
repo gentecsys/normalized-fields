@@ -718,6 +718,11 @@ test.describe( 'save and reload on every location', () => {
 		await rest( page, `/wp/v2/menus/${ menu.id }`, 'DELETE', {
 			force: true,
 		} );
+		await rest(
+			page,
+			'/nf/v1/admin/collections/group_e2e_menu_item',
+			'DELETE'
+		).catch( () => {} );
 	} );
 
 	test( 'user profile screen', async ( { page } ) => {
