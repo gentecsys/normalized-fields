@@ -182,7 +182,8 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertStringContainsString( 'no-store', (string) $res->get_headers()['Cache-Control'] );
 		$this->assertSame( array( 'group_page' ), array_column( $data['collections'], 'key' ) );
-		$this->assertSame( 'field_s1', $data['collections'][0]['fields'][2]['sub_fields'][0]['key'] );
+		$fields = array_column( $data['collections'][0]['fields'], null, 'key' );
+		$this->assertSame( 'field_s1', $fields['field_rows']['sub_fields'][0]['key'] );
 		$this->assertSame( 'hello', ( (array) $data['values'] )['field_a'] );
 		$this->assertArrayHasKey( 'field_rows', (array) $data['values'] );
 	}
