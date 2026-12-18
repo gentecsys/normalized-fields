@@ -269,43 +269,59 @@ export function dirtyValues( fields, initial, current ) {
 }
 
 /**
- * Whether a field, or a field inside a Group, must have a value.
+ * Whether a required value is missing: the field's own, or one inside its Group or Series rows. Types the form cannot
+ * edit are skipped.
  *
- * @param {Object} field Field definition.
- * @return {boolean} True when it or a Group sub-field is required.
+ * @param {Object}  field Field definition.
+ * @param {unknown} value Value as edited.
+ * @return {boolean} True when the server would refuse the value as required.
  */
-function hasRequired( field ) {
-	return (
-		Boolean( Number( field.required ) ) ||
-		( field.type === 'group' &&
-			( field.sub_fields ?? [] ).some( hasRequired ) )
+export function missesRequired( field, value ) {
+	if ( ! isSupported( field.type ) ) {
+		return false;
+	}
+	const empty =
+		value === null ||
+		value === undefined ||
+		value === '' ||
+		( Array.isArray( value ) && value.length === 0 ) ||
+		( [ 'link', 'google_map' ].includes( field.type ) && isBlank( value ) );
+	if ( Number( field.required ) && empty ) {
+		return true;
+	}
+	if ( ! isContainer( field ) || empty ) {
+		return false;
+	}
+	const rows = Array.isArray( value ) ? value : [ value ];
+	return rows.some( ( row ) =>
+		( field.sub_fields ?? [] ).some( ( sub ) =>
+			missesRequired( sub, row?.[ sub.key ] )
+		)
 	);
 }
 
 /**
- * Values to send with an object being added: the filled fields, and the required ones even when empty, so the server
- * can refuse them.
+ * Values to send: the changed ones, and fields with a required value missing so the server can refuse them. A filled
+ * field that did not change is left out, so saving cannot undo what someone else stored in it meanwhile.
  *
  * @param {Object[]} fields  Field definitions of every collection.
- * @param {Object}   initial Empty starting values, by field key.
+ * @param {Object}   initial Values as loaded, by field key.
  * @param {Object}   current Values as edited, by field key.
  * @return {Object} Values by field key.
  */
-export function newObjectValues( fields, initial, current ) {
+export function valuesToSend( fields, initial, current ) {
 	const out = dirtyValues( fields, initial, current );
 	for ( const field of fields ) {
+		const value = current[ field.key ];
 		if (
 			! ( field.key in out ) &&
 			field.key in current &&
-			isSupported( field.type ) &&
-			hasRequired( field )
+			missesRequired( field, value )
 		) {
-			const next = stripIds( current[ field.key ] );
 			out[ field.key ] =
-				( field.type === 'link' || field.type === 'google_map' ) &&
-				isBlank( next )
+				field.type === 'link' || field.type === 'google_map'
 					? ''
-					: next;
+					: stripIds( value );
 		}
 	}
 	return out;
