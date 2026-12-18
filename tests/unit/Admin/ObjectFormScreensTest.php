@@ -192,6 +192,9 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'data-id="new"', $html );
 		$this->assertStringContainsString( 'data-collection="group_add"', $html );
 		$this->assertStringNotContainsString( 'group_user', $html );
+		ob_start();
+		$screens->renderNewUser( 'add-existing-user' );
+		$this->assertSame( '', (string) ob_get_clean() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		ob_start();
 		$screens->renderNewUser();

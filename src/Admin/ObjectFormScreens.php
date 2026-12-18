@@ -22,9 +22,14 @@ defined( 'ABSPATH' ) || exit;
 final class ObjectFormScreens {
 
 	/**
+	 * Name of the hidden input that carries the values of a user being added.
+	 */
+	public const NEW_VALUES_FIELD = 'nf_new_values';
+
+	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry                    $registry   Collection registry.
+	 * @param LocalRegistry                  $registry   Collection registry.
 	 * @param AdminObjectFormController|null $controller Validates and writes values for the Add New User screen.
 	 */
 	public function __construct(
@@ -32,10 +37,7 @@ final class ObjectFormScreens {
 		private readonly ?AdminObjectFormController $controller = null
 	) {}
 
-	/**
-	 * Name of the hidden input that carries the values of a user being added.
-	 */
-	public const NEW_VALUES_FIELD = 'nf_new_values';
+
 
 	/**
 	 * Add the hooks.
@@ -93,10 +95,11 @@ final class ObjectFormScreens {
 	/**
 	 * Print the mount points on the Add New User screen. The values travel in a hidden input of the create-user form.
 	 *
+	 * @param string $form Which form fires the action: `add-new-user`, or `add-existing-user` on multisite (skipped).
 	 * @return void
 	 */
-	public function renderNewUser(): void {
-		if ( ! current_user_can( 'create_users' ) ) {
+	public function renderNewUser( string $form = 'add-new-user' ): void {
+		if ( 'add-new-user' !== $form || ! current_user_can( 'create_users' ) ) {
 			return;
 		}
 		$this->mounts( 'user', 0, self::newUserScreens(), 'new' );
@@ -131,7 +134,7 @@ final class ObjectFormScreens {
 	 * @return void
 	 */
 	public function saveNewUser( int $user_id ): void {
-		if ( null === $this->controller || ! current_user_can( 'create_users' ) ) {
+		if ( null === $this->controller || ! is_admin() || ! current_user_can( 'create_users' ) ) {
 			return;
 		}
 		$in = $this->submittedValues();
