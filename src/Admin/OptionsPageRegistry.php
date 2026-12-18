@@ -43,6 +43,7 @@ final class OptionsPageRegistry {
 	 * @return array<string,mixed>|\WP_Error The normalised page.
 	 */
 	public function addCodePage( array $args, bool $sub = false ): array|\WP_Error {
+		$args = array_filter( $args, static fn( $value ): bool => null === $value || is_scalar( $value ) );
 		// Older ACF names of the same settings.
 		foreach ( array(
 			'title'  => 'page_title',
@@ -78,7 +79,8 @@ final class OptionsPageRegistry {
 				'menu_title'      => $menu,
 				'slug'            => $slug,
 				'parent'          => $parent,
-				'capability'      => $args['capability'] ?? '',
+				// ACF's default, so editors keep the pages a theme adds; stored pages default to `manage_options`.
+				'capability'      => $args['capability'] ?? 'edit_posts',
 				'position'        => $args['position'] ?? null,
 				'icon'            => $args['icon_url'] ?? '',
 				'redirect'        => $args['redirect'] ?? true,

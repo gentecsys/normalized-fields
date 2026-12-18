@@ -372,4 +372,81 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'off', 'On', 'On' ), array( $on['slug'], $on['title'], $on['menu_title'] ) );
 		$this->assertTrue( OptionsPages::isKnown( $reg, 'off', $r ) );
 	}
+
+	/**
+	 * A top level page with a sub page redirects to it; an inactive page is unknown and out of the menu.
+	 */
+	public function test_redirect_and_inactive_pages(): void {
+		global $menu, $submenu;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$r = new OptionsPageRegistry();
+		$r->save(
+			array(
+				'title' => 'Top',
+				'slug'  => 'top',
+			)
+		);
+		$r->save(
+			array(
+				'title'  => 'Child',
+				'slug'   => 'child',
+				'parent' => 'top',
+			)
+		);
+		$r->save(
+			array(
+				'title'  => 'Off',
+				'slug'   => 'off',
+				'active' => false,
+			)
+		);
+		$reg = new LocalRegistry();
+		$reg->addGroup(
+			array(
+				'key'      => 'group_off',
+				'title'    => 'Off',
+				'location' => array(
+					array(
+						array(
+							'param'    => 'options_page',
+							'operator' => '==',
+							'value'    => 'off',
+						),
+					),
+				),
+			)
+		);
+		$this->assertFalse( OptionsPages::isKnown( $reg, 'off', $r ) );
+		$menu    = array();
+		$submenu = array();
+		( new OptionsPages( $reg, $r ) )->addPages();
+		$this->assertNotContains( 'nf-options-off', array_column( $menu, 2 ) );
+		$this->assertNotFalse( has_action( 'load-toplevel_page_nf-options-top' ) );
+	}
+
+	/**
+	 * Updating a page keeps it deactivated; the proxies return ACF's keys.
+	 */
+	public function test_update_keeps_active_and_proxy_shape(): void {
+		$r = new OptionsPageRegistry();
+		$r->save(
+			array(
+				'title'  => 'Off',
+				'slug'   => 'off',
+				'active' => false,
+			)
+		);
+		$p = $r->save(
+			array(
+				'title' => 'Off 2',
+				'slug'  => 'off',
+			),
+			'off'
+		);
+		$this->assertFalse( $p['active'] );
+		$acf = OptionsPageRegistry::toAcf( $p );
+		$this->assertSame( 'off', $acf['menu_slug'] );
+		$this->assertSame( 'Off 2', $acf['page_title'] );
+		$this->assertSame( 'edit_posts', ( new OptionsPageRegistry() )->addCodePage( array( 'page_title' => 'C' ) )['capability'] );
+	}
 }
