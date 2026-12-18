@@ -10,6 +10,7 @@ import {
 } from '@wordpress/element';
 import { Notice, Spinner } from '@wordpress/components';
 import FieldControl from './FieldControl';
+import { holdSubmit } from './submitHold';
 import {
 	hostForm,
 	valuesToSend,
@@ -75,9 +76,16 @@ function isNewObject( id ) {
  * @param {number|string} props.id      Object ID, an options page slug, or `new` for an object being added.
  * @param {Object[]}      props.mounts  One per collection box: `{ el, collection, label, instructions }`.
  * @param {Object|null}   props.refused Values and errors of a refused new object: `{ values, errors }`.
+ * @param {number}        props.menu    Menu a new menu item is added to (it is in no menu until the menu is saved).
  * @return {Element} The form.
  */
-export default function EditForm( { type, id, mounts = [], refused = null } ) {
+export default function EditForm( {
+	type,
+	id,
+	mounts = [],
+	refused = null,
+	menu = 0,
+} ) {
 	const [ form, setForm ] = useState( null );
 	const [ values, setValues ] = useState( {} );
 	const [ errors, setErrors ] = useState( {} );
@@ -88,9 +96,10 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 	const initial = useRef( {} );
 	const live = useRef( { form: null, values: {} } );
 	const base = `/nf/v1/admin/objects/${ type }/${ id }`;
+	const query = menu > 0 ? `?menu=${ menu }` : '';
 
 	useEffect( () => {
-		apiFetch( { path: `${ base }/form` } )
+		apiFetch( { path: `${ base }/form${ query }` } )
 			.then( ( res ) => {
 				const start = {};
 				const typed = {};
@@ -114,7 +123,7 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 				setErrors( refused?.errors ?? {} );
 			} )
 			.catch( ( e ) => setLoadError( e.message ) );
-	}, [ base, refused ] );
+	}, [ base, query, refused ] );
 
 	live.current = { form, values };
 
@@ -137,7 +146,7 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 		setStatus( __( 'Saving fields…', 'normalized-fields' ) );
 		try {
 			await apiFetch( {
-				path: `${ base }/values`,
+				path: `${ base }/values${ query }`,
 				method: 'PUT',
 				data: { values: changed },
 			} );
@@ -151,7 +160,7 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 			setLoadError( e.message );
 			return false;
 		}
-	}, [ base, id, mounts ] );
+	}, [ base, query, id, mounts ] );
 
 	// Block editor: save the fields when the post save completes.
 	const state = useSelect( saveState, [] );
@@ -230,27 +239,14 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 		if ( ! post ) {
 			return undefined;
 		}
-		let done = false;
-		const onSubmit = async ( event ) => {
-			if ( done ) {
-				return;
-			}
-			event.preventDefault();
-			const submitter = event.submitter;
-			if ( await save() ) {
-				done = true;
-				// With nothing to send, save() settles while the submit event is still being dispatched, and the
-				// browser ignores a submit requested then. Wait for the event to end.
-				await new Promise( ( next ) => setTimeout( next, 0 ) );
-				if ( submitter ) {
-					post.requestSubmit( submitter );
-				} else {
-					post.submit();
-				}
-			}
+		// A menu item's panel is collapsed when its fields are refused: open it.
+		const reveal = () => {
+			const item = mounts[ 0 ]?.el?.closest(
+				'li.menu-item-edit-inactive'
+			);
+			item?.querySelector( '.item-edit' )?.click();
 		};
-		post.addEventListener( 'submit', onSubmit );
-		return () => post.removeEventListener( 'submit', onSubmit );
+		return holdSubmit( post, save, reveal );
 	}, [ save, mounts, addingTerm ] );
 
 	const first = mounts[ 0 ]?.el;

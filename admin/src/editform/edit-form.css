@@ -723,3 +723,17 @@
 .nf-edit-field__textarea {
 	width: 100%;
 }
+
+/* Appearance > Menus: fields inside a menu item's panel */
+.nf-menu-item-fields {
+	clear: both;
+	padding: 4px 0 8px;
+}
+
+.nf-menu-item-fields > h4 {
+	margin: 1em 0 0.5em;
+}
+
+.nf-menu-item-fields :is(input, textarea, select, button, a) {
+	scroll-margin-bottom: 80px;
+}

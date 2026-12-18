@@ -666,6 +666,60 @@ test.describe( 'save and reload on every location', () => {
 		} );
 	} );
 
+	test( 'menu item fields', async ( { page } ) => {
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		const body = {
+			key: 'group_e2e_menu_item',
+			title: 'E2E menu item',
+			fields: [
+				{
+					key: 'field_e2e_menu_item_note',
+					label: 'Item note',
+					name: 'e2e_item_note',
+					type: 'text',
+				},
+			],
+			location: [
+				[ { param: 'nav_menu_item', operator: '==', value: 'all' } ],
+			],
+			active: true,
+		};
+		try {
+			await rest(
+				page,
+				'/nf/v1/admin/collections/group_e2e_menu_item',
+				'PUT',
+				body
+			);
+		} catch {
+			await rest( page, '/nf/v1/admin/collections', 'POST', body );
+		}
+		const menu = await rest( page, '/wp/v2/menus', 'POST', {
+			name: `E2E item menu ${ Date.now() }`,
+		} );
+		const item = await rest( page, '/wp/v2/menu-items', 'POST', {
+			title: 'E2E item',
+			url: 'https://example.com/',
+			status: 'publish',
+			menus: menu.id,
+		} );
+		const url = `/wp-admin/nav-menus.php?action=edit&menu=${ menu.id }`;
+		const note = page.getByLabel( 'Item note', { exact: true } );
+		await page.goto( url );
+		await page.locator( `#menu-item-${ item.id } .item-edit` ).click();
+		await note.fill( `Item ${ RUN }` );
+		const saved = page.waitForResponse( ( r ) => isSave( r, 'post' ) );
+		await page.locator( '#save_menu_footer' ).click();
+		await saved;
+		await expectMessage( page, 'has been updated.' );
+		await page.goto( url );
+		await page.locator( `#menu-item-${ item.id } .item-edit` ).click();
+		await expect( note ).toHaveValue( `Item ${ RUN }`, { timeout: 15000 } );
+		await rest( page, `/wp/v2/menus/${ menu.id }`, 'DELETE', {
+			force: true,
+		} );
+	} );
+
 	test( 'user profile screen', async ( { page } ) => {
 		const url = '/wp-admin/profile.php';
 		await page.goto( url );

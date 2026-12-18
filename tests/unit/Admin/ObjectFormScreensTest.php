@@ -106,6 +106,98 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A menu item's screen carries the menu's ID and theme locations under `nav_menu_item`; an item with no menu takes the hint.
+	 */
+	public function test_menu_item_screens_and_menu_of_item(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$menu_id = (int) wp_create_nav_menu( 'Items' );
+		register_nav_menu( 'secondary', 'Secondary' );
+		set_theme_mod( 'nav_menu_locations', array( 'secondary' => $menu_id ) );
+		$this->assertSame(
+			array( array( 'nav_menu_item' => array( (string) $menu_id, 'location/secondary' ) ) ),
+			ObjectFormScreens::menuItemScreens( $menu_id )
+		);
+		$in_menu = (int) wp_update_nav_menu_item(
+			$menu_id,
+			0,
+			array(
+				'menu-item-title'  => 'In menu',
+				'menu-item-url'    => 'https://example.com/',
+				'menu-item-status' => 'publish',
+			)
+		);
+		$loose   = (int) wp_update_nav_menu_item(
+			0,
+			0,
+			array(
+				'menu-item-title'  => 'Loose',
+				'menu-item-url'    => 'https://example.com/loose',
+				'menu-item-status' => 'draft',
+			)
+		);
+		$this->assertSame( $menu_id, ObjectFormScreens::menuOfItem( $in_menu ) );
+		$this->assertSame( 0, ObjectFormScreens::menuOfItem( $loose ) );
+		$this->assertSame( $menu_id, ObjectFormScreens::menuOfItem( $loose, $menu_id ) );
+		$this->assertSame( 0, ObjectFormScreens::menuOfItem( $loose, 99999 ) );
+	}
+
+	/**
+	 * The item panel hook prints a mount for each matching collection, inside the item's wrapper.
+	 */
+	public function test_menu_item_panel_prints_mount(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$menu_id = (int) wp_create_nav_menu( 'Panel' );
+		$item_id = (int) wp_update_nav_menu_item(
+			$menu_id,
+			0,
+			array(
+				'menu-item-title'  => 'Panel item',
+				'menu-item-url'    => 'https://example.com/',
+				'menu-item-status' => 'publish',
+			)
+		);
+		$r       = new LocalRegistry();
+		$r->addGroup(
+			array(
+				'key'      => 'group_item',
+				'title'    => 'Item fields',
+				'location' => array(
+					array(
+						array(
+							'param'    => 'nav_menu_item',
+							'operator' => '==',
+							'value'    => (string) $menu_id,
+						),
+					),
+				),
+			)
+		);
+		$screens = new ObjectFormScreens( $r );
+		ob_start();
+		$screens->renderMenuItem( $item_id );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'data-type="post"', $html );
+		$this->assertStringContainsString( 'data-id="' . $item_id . '"', $html );
+		$this->assertStringContainsString( 'data-collection="group_item"', $html );
+		$this->assertStringContainsString( 'data-menu="' . $menu_id . '"', $html );
+		$this->assertStringContainsString( '<h4>Item fields</h4>', $html );
+
+		$other = (int) wp_create_nav_menu( 'Other' );
+		$stray = (int) wp_update_nav_menu_item(
+			$other,
+			0,
+			array(
+				'menu-item-title'  => 'Other item',
+				'menu-item-url'    => 'https://example.com/o',
+				'menu-item-status' => 'publish',
+			)
+		);
+		ob_start();
+		$screens->renderMenuItem( $stray );
+		$this->assertSame( '', (string) ob_get_clean() );
+	}
+
+	/**
 	 * The Appearance > Menus screen prints a mount for the selected menu's collections, and none without a menu or on the Manage Locations tab.
 	 */
 	public function test_menu_screen_prints_mount_for_selected_menu(): void {

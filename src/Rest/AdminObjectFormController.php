@@ -100,7 +100,7 @@ final class AdminObjectFormController {
 		if ( ! is_user_logged_in() ) {
 			return new \WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to do that.', 'normalized-fields' ), array( 'status' => rest_authorization_required_code() ) );
 		}
-		$target = $this->resolve( (string) $request['type'], (string) $request['id'] );
+		$target = $this->resolve( (string) $request['type'], (string) $request['id'], absint( $request['menu'] ?? 0 ) );
 		if ( null === $target ) {
 			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
@@ -124,7 +124,7 @@ final class AdminObjectFormController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function form( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		$target = $this->resolve( (string) $request['type'], (string) $request['id'] );
+		$target = $this->resolve( (string) $request['type'], (string) $request['id'], absint( $request['menu'] ?? 0 ) );
 		if ( null === $target ) {
 			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
@@ -160,7 +160,7 @@ final class AdminObjectFormController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function save( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		$target = $this->resolve( (string) $request['type'], (string) $request['id'] );
+		$target = $this->resolve( (string) $request['type'], (string) $request['id'], absint( $request['menu'] ?? 0 ) );
 		if ( null === $target ) {
 			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
@@ -408,7 +408,7 @@ final class AdminObjectFormController {
 	 * @param string $id   Object ID or options slug.
 	 * @return array<string,mixed>|null
 	 */
-	private function resolve( string $type, string $id ): ?array {
+	private function resolve( string $type, string $id, int $menu = 0 ): ?array {
 		if ( 'options' === $type ) {
 			$slug = sanitize_key( $id );
 			return ( '' === $slug || ! OptionsPages::isKnown( $this->registry, $slug ) ) ? null : array(
@@ -445,6 +445,14 @@ final class AdminObjectFormController {
 		switch ( $type ) {
 			case 'post':
 				$post = get_post( $num );
+				if ( $post instanceof \WP_Post && 'nav_menu_item' === $post->post_type ) {
+					return array(
+						'type'   => 'post',
+						'id'     => $num,
+						'acf_id' => $num,
+						'screen' => ObjectFormScreens::menuItemScreens( ObjectFormScreens::menuOfItem( $num, $menu ) )[0],
+					);
+				}
 				return $post instanceof \WP_Post ? array(
 					'type'   => 'post',
 					'id'     => $num,
