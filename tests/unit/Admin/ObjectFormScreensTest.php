@@ -354,6 +354,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		$refused = $screens->checkNewTerm( 'Name', 'post_tag' );
 		$this->assertInstanceOf( WP_Error::class, $refused );
 		$this->assertSame( 'nf_field_invalid', $refused->get_error_code() );
+		$this->assertStringContainsString( 'Normalized Fields', $refused->get_error_message() );
 
 		// Not the Add New form: nothing is checked or written.
 		$_POST['action'] = 'editedtag';

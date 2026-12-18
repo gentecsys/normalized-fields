@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Admin;
 
 use NF\Acf\LocalRegistry;
+use NF\Install\Upgrader;
 use NF\Rest\AdminObjectFormController;
 
 defined( 'ABSPATH' ) || exit;
@@ -95,7 +96,7 @@ final class ObjectFormScreens {
 	 */
 	public function renderNewTerm( string $taxonomy ): void {
 		$object = get_taxonomy( $taxonomy );
-		if ( ! $object instanceof \WP_Taxonomy || ! current_user_can( $object->cap->manage_terms ) ) {
+		if ( ! $object instanceof \WP_Taxonomy || ! current_user_can( $object->cap->edit_terms ) ) {
 			return;
 		}
 		$this->mounts( 'term', 0, array( array( 'taxonomy' => $taxonomy ) ), 'new-' . $taxonomy );
@@ -119,7 +120,7 @@ final class ObjectFormScreens {
 			$list   = implode( ' ', array_map( 'strval', array_values( $errors ) ) );
 			return new \WP_Error(
 				'nf_field_invalid',
-				trim( __( 'Some Normalized Fields values are invalid.', 'normalized-fields' ) . ' ' . $list )
+				esc_html( trim( __( 'Some Normalized Fields values are invalid.', 'normalized-fields' ) . ' ' . $list ) )
 			);
 		}
 		return $term;
@@ -135,6 +136,12 @@ final class ObjectFormScreens {
 	 */
 	public function saveNewTerm( int $term_id, int $tt_id, string $taxonomy ): void {
 		if ( ! $this->isAddTermRequest() ) {
+			return;
+		}
+		// Tables may be missing until the upgrade runs; never write to them here.
+		if ( ! Upgrader::isCurrent() ) {
+			update_option( Upgrader::NEEDS_RESYNC, true, false );
+			do_action( 'nf/admin/schema_behind', 'term_' . $term_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
 		$ok = $this->checkTermValues( $taxonomy );

@@ -105,7 +105,7 @@ final class AdminObjectFormController {
 		}
 		$ok = match ( $target['type'] ) {
 			'post'    => current_user_can( 'edit_post', $target['id'] ),
-			'term'    => 0 === $target['id'] ? current_user_can( get_taxonomy( (string) $target['screen']['taxonomy'] )->cap->manage_terms ) : current_user_can( 'edit_term', $target['id'] ),
+			'term'    => 0 === $target['id'] ? current_user_can( get_taxonomy( (string) $target['screen']['taxonomy'] )->cap->edit_terms ) : current_user_can( 'edit_term', $target['id'] ),
 			'user'    => 0 === $target['id'] ? current_user_can( 'create_users' ) : current_user_can( 'edit_user', $target['id'] ),
 			'comment' => current_user_can( 'edit_comment', $target['id'] ),
 			default   => current_user_can( 'manage_options' ),

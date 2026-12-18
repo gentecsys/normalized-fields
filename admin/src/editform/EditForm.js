@@ -162,48 +162,52 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 		previous.current = state;
 	}, [ state, save ] );
 
-	// Add New Category / Tag: the screen submits through AJAX and stays open. Carry the values before its own
-	// handler reads the form (capture phase), and clear the fields once WordPress accepted the term.
+	// Add New Category / Tag: the screen submits through AJAX and stays open. Clear the fields once WordPress
+	// accepted the term, so the next term does not inherit them.
 	const addingTerm = 'term' === type && isNewObject( id );
 	useEffect( () => {
 		const host = addingTerm ? hostForm( mounts, false ) : null;
 		if ( ! host ) {
 			return undefined;
 		}
-		const carry = () => {
-			const { form: f, values: v } = live.current;
-			if ( f ) {
-				carryValues(
-					mounts,
-					newObjectValues(
-						f.collections.flatMap( ( c ) => c.fields ),
-						initial.current,
-						v
-					)
-				);
-			}
-		};
 		const clear = () => {
 			setValues( { ...initial.current } );
 			setErrors( {} );
 		};
-		const response = document.getElementById( 'ajax-response' );
-		const observer = new window.MutationObserver( () => {
-			if ( ! response.querySelector( '.error, .notice-error' ) ) {
+		// A term row added to the list means WordPress accepted the term; a notice without an error does too.
+		const observer = new window.MutationObserver( ( records ) => {
+			const added = records.some( ( r ) => r.addedNodes.length > 0 );
+			const response = document.getElementById( 'ajax-response' );
+			if ( added && ! response?.querySelector( '.error, .notice-error' ) ) {
 				clear();
 			}
 		} );
-		if ( response ) {
-			observer.observe( response, { childList: true } );
+		for ( const elId of [ 'the-list', 'ajax-response' ] ) {
+			const el = document.getElementById( elId );
+			if ( el ) {
+				observer.observe( el, { childList: true } );
+			}
 		}
-		host.addEventListener( 'submit', carry, true );
 		host.addEventListener( 'reset', clear );
 		return () => {
 			observer.disconnect();
-			host.removeEventListener( 'submit', carry, true );
 			host.removeEventListener( 'reset', clear );
 		};
 	}, [ addingTerm, mounts ] );
+
+	// Keep the hidden input current on every change, so it does not depend on which submit event WordPress uses.
+	useEffect( () => {
+		if ( addingTerm && form ) {
+			carryValues(
+				mounts,
+				newObjectValues(
+					form.collections.flatMap( ( c ) => c.fields ),
+					initial.current,
+					values
+				)
+			);
+		}
+	}, [ addingTerm, form, values, mounts ] );
 
 	// Classic editor: hold the form submit until the fields are saved.
 	useEffect( () => {
