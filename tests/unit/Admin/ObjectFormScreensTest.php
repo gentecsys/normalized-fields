@@ -158,8 +158,22 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 			array(
 				'key'      => 'group_add',
 				'title'    => 'New user fields',
-				'location' => array( array( array( 'param' => 'user_form', 'operator' => '==', 'value' => 'add' ) ) ),
-				'fields'   => array( array( 'key' => 'field_nu', 'name' => 'nu', 'type' => 'text' ) ),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'user_form',
+							'operator' => '==',
+							'value'    => 'add',
+						),
+					),
+				),
+				'fields'   => array(
+					array(
+						'key'  => 'field_nu',
+						'name' => 'nu',
+						'type' => 'text',
+					),
+				),
 			)
 		);
 		$this->written = array();
@@ -206,8 +220,10 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 	 */
 	public function test_add_user_saves_posted_values(): void {
 		list( $screens ) = $this->newUserScreens();
+		set_current_screen( 'user-new' );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_nu' => 'hello' ) );
+
 		$errors = new WP_Error();
 		$screens->checkNewUser( $errors, false );
 		$this->assertFalse( $errors->has_errors() );
@@ -216,6 +232,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 
 		$this->written = array();
 		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_unknown' => 'x' ) );
+
 		$errors = new WP_Error();
 		$screens->checkNewUser( $errors, false );
 		$this->assertTrue( $errors->has_errors() );

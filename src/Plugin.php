@@ -480,7 +480,7 @@ final class Plugin {
 			$services[]  = $object_form;
 			$services[]  = new Admin\EditFormBox( self::localRegistry() );
 			$services[]  = new Admin\ObjectFormScreens( self::localRegistry(), $object_form );
-			$services[] = new Admin\OptionsPages( self::localRegistry() );
+			$services[]  = new Admin\OptionsPages( self::localRegistry() );
 		}
 		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
 		$services[] = new Rest\AdminCollectionsController(
