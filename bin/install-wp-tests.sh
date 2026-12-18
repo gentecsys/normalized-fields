@@ -17,9 +17,12 @@ WP_CORE_DIR=${WP_CORE_DIR-$TMPDIR/wordpress}
 
 # Test library ref on GitHub's wordpress-develop mirror. Releases are tagged X.Y.Z there
 # (SVN's tags/7.0 is the mirror's 7.0.0).
+# WP_MIRROR: the same build on GitHub, used when wordpress.org keeps failing (none for "latest").
+WP_MIRROR=''
 if [[ $WP_VERSION == 'nightly' || $WP_VERSION == 'trunk' ]]; then
 	TESTS_REF='trunk'
 	WP_ZIP='https://wordpress.org/nightly-builds/wordpress-latest.zip'
+	WP_MIRROR='https://github.com/WordPress/WordPress/archive/refs/heads/master.zip'
 elif [[ $WP_VERSION == 'latest' ]]; then
 	TESTS_REF='trunk'
 	WP_ZIP='https://wordpress.org/latest.zip'
@@ -30,12 +33,24 @@ else
 		TESTS_REF="$WP_VERSION"
 	fi
 	WP_ZIP="https://wordpress.org/wordpress-$WP_VERSION.zip"
+	WP_MIRROR="https://github.com/WordPress/WordPress/archive/refs/tags/$WP_VERSION.zip"
 fi
 
 mkdir -p "$WP_CORE_DIR" "$WP_TESTS_DIR"
-curl -fsSL "$WP_ZIP" -o "$TMPDIR/wordpress.zip"
+download() {
+	curl -fsSL --retry 4 --retry-delay 3 --retry-all-errors --connect-timeout 20 "$1" -o "$TMPDIR/wordpress.zip"
+}
+if ! download "$WP_ZIP"; then
+	if [[ -z $WP_MIRROR ]]; then
+		exit 1
+	fi
+	echo "wordpress.org failed; using $WP_MIRROR"
+	download "$WP_MIRROR"
+fi
+rm -rf "$TMPDIR/wp-extract"
 unzip -q -o "$TMPDIR/wordpress.zip" -d "$TMPDIR/wp-extract"
-cp -R "$TMPDIR/wp-extract/wordpress/." "$WP_CORE_DIR/"
+# The folder in the zip is wordpress/ from wordpress.org and WordPress-<ref>/ from GitHub.
+cp -R "$TMPDIR"/wp-extract/*/. "$WP_CORE_DIR/"
 
 # Fetched with git from GitHub (no svn, so CI needs no apt-get): shallow, blobs on demand,
 # only the two test folders plus the root files.

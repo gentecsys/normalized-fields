@@ -5,7 +5,7 @@ set -euo pipefail
 DIR="${1:-${TMPDIR:-/tmp}/nf-acf}"
 rm -rf "$DIR"
 mkdir -p "$DIR"
-curl -fsSL -o "$DIR/scf.zip" "https://downloads.wordpress.org/plugin/secure-custom-fields.latest-stable.zip"
+curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors --connect-timeout 20 -o "$DIR/scf.zip" "https://downloads.wordpress.org/plugin/secure-custom-fields.latest-stable.zip"
 unzip -q "$DIR/scf.zip" -d "$DIR"
 rm "$DIR/scf.zip"
 test -f "$DIR/secure-custom-fields/secure-custom-fields.php"
