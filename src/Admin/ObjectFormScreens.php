@@ -384,10 +384,10 @@ final class ObjectFormScreens {
 	/**
 	 * Print a titled mount per active collection matching one of the screens.
 	 *
-	 * @param string                          $type    Object type (`term` or `user`).
-	 * @param int                             $id      Object ID.
-	 * @param array<int,array<string,string>> $screens Location params.
-	 * @param string                          $id_attr Value of `data-id` when it is not the number (`new`).
+	 * @param string                                   $type    Object type (`term` or `user`).
+	 * @param int                                      $id      Object ID.
+	 * @param array<int,array<string,string|string[]>> $screens Location params.
+	 * @param string                                   $id_attr Value of `data-id` when it is not the number (`new`).
 	 * @return void
 	 */
 	private function mounts( string $type, int $id, array $screens, string $id_attr = '' ): void {
@@ -405,7 +405,7 @@ final class ObjectFormScreens {
 	/**
 	 * Active collections matching any of the screens, each once.
 	 *
-	 * @param array<int,array<string,string>> $screens Location params.
+	 * @param array<int,array<string,string|string[]>> $screens Location params.
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function collections( array $screens ): array {
