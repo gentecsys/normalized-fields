@@ -14,6 +14,7 @@ import {
 	inputToTime,
 	isMultiple,
 	isSupported,
+	newObjectValues,
 	sameValue,
 	saveJustFinished,
 	timeToInput,
@@ -108,6 +109,36 @@ describe( 'dirty tracking', () => {
 	it( 'sends nothing when nothing changed', () => {
 		const v = { f_a: 'x', f_b: [] };
 		assert.deepEqual( dirtyValues( fields, v, { ...v } ), {} );
+	} );
+} );
+
+describe( 'values of an object being added', () => {
+	it( 'sends filled fields, and required ones even when empty', () => {
+		const fields = [
+			{ key: 'f_a', type: 'text', required: 1 },
+			{ key: 'f_b', type: 'text', required: 0 },
+			{ key: 'f_c', type: 'text' },
+			{ key: 'f_d', type: 'oembed', required: 1 },
+			{ key: 'f_e', type: 'link', required: 1 },
+			{
+				key: 'f_g',
+				type: 'group',
+				sub_fields: [ { key: 'f_h', type: 'text', required: 1 } ],
+			},
+		];
+		const link = { title: '', url: '', target: '' };
+		const initial = {
+			f_a: '',
+			f_b: '',
+			f_c: '',
+			f_d: '',
+			f_e: link,
+			f_g: { f_h: '' },
+		};
+		assert.deepEqual(
+			newObjectValues( fields, initial, { ...initial, f_c: 'x' } ),
+			{ f_a: '', f_c: 'x', f_e: '', f_g: { f_h: '' } }
+		);
 	} );
 } );
 

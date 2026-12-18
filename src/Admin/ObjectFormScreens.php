@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Admin;
 
 use NF\Acf\LocalRegistry;
+use NF\Rest\AdminObjectFormController;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,11 +22,27 @@ defined( 'ABSPATH' ) || exit;
 final class ObjectFormScreens {
 
 	/**
+	 * Name of the hidden input that carries the values of a user being added.
+	 */
+	public const NEW_VALUES_FIELD = 'nf_new_values';
+
+	/**
+	 * Values and field errors of a refused new user, so the screen can show them again.
+	 *
+	 * @var array{values:array<string,mixed>,errors:array<string,string>}|null
+	 */
+	private ?array $refused = null;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry $registry Collection registry.
+	 * @param LocalRegistry                  $registry   Collection registry.
+	 * @param AdminObjectFormController|null $controller Validates and writes values for the Add New User screen.
 	 */
-	public function __construct( private readonly LocalRegistry $registry ) {}
+	public function __construct(
+		private readonly LocalRegistry $registry,
+		private readonly ?AdminObjectFormController $controller = null
+	) {}
 
 	/**
 	 * Add the hooks.
@@ -36,6 +53,9 @@ final class ObjectFormScreens {
 		add_action( 'admin_init', array( $this, 'addTermHooks' ) );
 		add_action( 'show_user_profile', array( $this, 'renderUser' ) );
 		add_action( 'edit_user_profile', array( $this, 'renderUser' ) );
+		add_action( 'user_new_form', array( $this, 'renderNewUser' ) );
+		add_action( 'user_profile_update_errors', array( $this, 'checkNewUser' ), 10, 2 );
+		add_action( 'user_register', array( $this, 'saveNewUser' ) );
 		add_action( 'add_meta_boxes_comment', array( $this, 'addCommentBoxes' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 	}
@@ -75,6 +95,100 @@ final class ObjectFormScreens {
 			return;
 		}
 		$this->mounts( 'user', $user->ID, self::userScreens( $user ) );
+	}
+
+	/**
+	 * Print the mount points on the Add New User screen. The values travel in a hidden input of the create-user form.
+	 *
+	 * @param string $form Which form fires the action: `add-new-user`, or `add-existing-user` on multisite (skipped).
+	 * @return void
+	 */
+	public function renderNewUser( string $form = 'add-new-user' ): void {
+		if ( 'add-new-user' !== $form || ! current_user_can( 'create_users' ) ) {
+			return;
+		}
+		$this->mounts( 'user', 0, self::newUserScreens(), 'new' );
+		if ( null !== $this->refused ) {
+			// The hex flags leave nothing for esc_attr() to change, so typed entities such as &amp; survive.
+			$json = wp_json_encode( $this->refused, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+			printf( '<div hidden id="nf-refused-values" data-state="%s"></div>', esc_attr( (string) $json ) );
+		}
+	}
+
+	/**
+	 * Refuse the new user when a submitted field value is invalid.
+	 *
+	 * @param \WP_Error $errors Errors collected by `edit_user()`.
+	 * @param bool      $update Whether the user is being updated.
+	 * @return void
+	 */
+	public function checkNewUser( \WP_Error $errors, bool $update ): void {
+		if ( $update || null === $this->controller ) {
+			return;
+		}
+		$in = $this->submittedValues();
+		if ( array() === $in ) {
+			return;
+		}
+		$target = $this->controller->target( 'user', 'new' );
+		$ok     = null === $target ? null : $this->controller->check( $target, $in );
+		// Shown again only when the user is refused, here or by WordPress; a created user redirects away.
+		$this->refused = array(
+			'values' => $in,
+			'errors' => array(),
+		);
+		if ( $ok instanceof \WP_Error ) {
+			$data = $ok->get_error_data();
+
+			$this->refused['errors'] = is_array( $data ) && is_array( $data['errors'] ?? null ) ? $data['errors'] : array();
+			$errors->add( 'nf_field_invalid', esc_html__( 'Some Normalized Fields values are invalid. Check the fields and try again.', 'normalized-fields' ) );
+		}
+	}
+
+	/**
+	 * Save the submitted field values to the user just created.
+	 *
+	 * @param int $user_id New user ID.
+	 * @return void
+	 */
+	public function saveNewUser( int $user_id ): void {
+		if ( null === $this->controller || ! is_admin() || ! current_user_can( 'create_users' ) ) {
+			return;
+		}
+		$in = $this->submittedValues();
+		if ( array() === $in ) {
+			return;
+		}
+		$target = $this->controller->target( 'user', 'new' );
+		$ok     = null === $target ? null : $this->controller->check( $target, $in );
+		if ( is_array( $ok ) ) {
+			$this->controller->write( $ok, 'user_' . $user_id );
+		}
+	}
+
+	/**
+	 * The field values posted by the Add New User form (the nonce is checked by `user-new.php` before the hooks run).
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function submittedValues(): array {
+		if ( ! isset( $_POST[ self::NEW_VALUES_FIELD ] ) || ! is_string( $_POST[ self::NEW_VALUES_FIELD ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			return array();
+		}
+		$decoded = json_decode( wp_unslash( $_POST[ self::NEW_VALUES_FIELD ] ), true ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		return ( is_array( $decoded ) && ! array_is_list( $decoded ) ) ? $decoded : array();
+	}
+
+	/**
+	 * Location params of the Add New User screen.
+	 *
+	 * @return array<int,array<string,string>>
+	 */
+	public static function newUserScreens(): array {
+		return array(
+			array( 'user_form' => 'add' ),
+			array( 'user_form' => 'all' ),
+		);
 	}
 
 	/**
@@ -150,15 +264,16 @@ final class ObjectFormScreens {
 	 * @param string                          $type    Object type (`term` or `user`).
 	 * @param int                             $id      Object ID.
 	 * @param array<int,array<string,string>> $screens Location params.
+	 * @param string                          $id_attr Value of `data-id` when it is not the number (`new`).
 	 * @return void
 	 */
-	private function mounts( string $type, int $id, array $screens ): void {
+	private function mounts( string $type, int $id, array $screens, string $id_attr = '' ): void {
 		foreach ( $this->collections( $screens ) as $group ) {
 			printf(
 				'<h2>%1$s</h2><div class="nf-edit-form-mount" data-type="%2$s" data-id="%3$s" data-collection="%4$s" data-label="top" data-instructions="label"></div>',
 				esc_html( (string) ( $group['title'] ?? '' ) ),
 				esc_attr( $type ),
-				esc_attr( (string) absint( $id ) ),
+				esc_attr( '' !== $id_attr ? $id_attr : (string) absint( $id ) ),
 				esc_attr( (string) $group['key'] )
 			);
 		}
@@ -190,11 +305,13 @@ final class ObjectFormScreens {
 	 * @return void
 	 */
 	public function enqueue( string $hook ): void {
-		if ( ! in_array( $hook, array( 'term.php', 'profile.php', 'user-edit.php', 'comment.php' ), true ) ) {
+		if ( ! in_array( $hook, array( 'term.php', 'profile.php', 'user-edit.php', 'user-new.php', 'comment.php' ), true ) ) {
 			return;
 		}
 		if ( 'comment.php' === $hook ) {
 			$screens = self::commentScreens();
+		} elseif ( 'user-new.php' === $hook ) {
+			$screens = self::newUserScreens();
 		} elseif ( 'term.php' === $hook ) {
 			$term_id = isset( $_GET['tag_ID'] ) ? absint( wp_unslash( $_GET['tag_ID'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$term    = $term_id > 0 ? get_term( $term_id ) : null;

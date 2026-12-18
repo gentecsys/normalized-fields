@@ -78,9 +78,10 @@ const MAP_ADDRESS = `E2E street ${ RUN }`;
 const digit = ( shift ) => 1 + ( Math.floor( RUN / 2 ** shift ) % 9 );
 const MAP_LAT = `${ 10 + ( RUN % 60 ) }.${ digit( 0 ) }${ digit( 3 ) }${ digit( 5 ) }`;
 const MAP_LNG = `${ 20 + ( RUN % 90 ) }.${ digit( 2 ) }${ digit( 4 ) }${ digit( 6 ) }`;
-const GROUP_TEXT = `Group ${ RUN }`;
+// Backslashes and quotes must survive the save.
+const GROUP_TEXT = `Group C:\\dir "${ RUN }"`;
 // Series rows as saved: three are added, the second moves up, the third is removed.
-const ROW_A = `Row A ${ RUN }`;
+const ROW_A = `Row A C:\\dir "${ RUN }"`;
 const ROW_B = `Row B ${ RUN }`;
 const SECRET = `e2e-secret-${ RUN }`;
 // Titles of the posts and the category the relation fields pick; created in beforeAll.
@@ -384,9 +385,7 @@ async function fill( page ) {
 		name: 'Group field',
 		exact: true,
 	} );
-	await group
-		.getByLabel( 'Group text', { exact: true } )
-		.fill( GROUP_TEXT );
+	await group.getByLabel( 'Group text', { exact: true } ).fill( GROUP_TEXT );
 	const series = form.getByRole( 'group', {
 		name: 'Series field',
 		exact: true,
@@ -611,6 +610,19 @@ test.describe( 'save and reload on every location', () => {
 		await page.waitForURL( /updated=1/ );
 		await page.goto( url );
 		await expectFilled( page );
+	} );
+
+	test( 'user profile saves on the first click with no field changed', async ( {
+		page,
+	} ) => {
+		await page.goto( '/wp-admin/profile.php' );
+		await expect(
+			page
+				.locator( '.nf-edit-form-mount' )
+				.getByLabel( 'Text field', { exact: true } )
+		).toBeVisible();
+		await page.getByRole( 'button', { name: 'Update Profile' } ).click();
+		await page.waitForURL( /updated=1/ );
 	} );
 
 	test( 'options page', async ( { page } ) => {

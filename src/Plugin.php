@@ -476,10 +476,11 @@ final class Plugin {
 			$services[] = new Collections\JsonSync( new Collections\CollectionRepository() );
 		}
 		if ( self::standalone() ) {
-			$services[] = new Rest\AdminObjectFormController( self::localRegistry(), new Rest\Headers() );
-			$services[] = new Admin\EditFormBox( self::localRegistry() );
-			$services[] = new Admin\ObjectFormScreens( self::localRegistry() );
-			$services[] = new Admin\OptionsPages( self::localRegistry() );
+			$object_form = new Rest\AdminObjectFormController( self::localRegistry(), new Rest\Headers() );
+			$services[]  = $object_form;
+			$services[]  = new Admin\EditFormBox( self::localRegistry() );
+			$services[]  = new Admin\ObjectFormScreens( self::localRegistry(), $object_form );
+			$services[]  = new Admin\OptionsPages( self::localRegistry() );
 		}
 		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
 		$services[] = new Rest\AdminCollectionsController(

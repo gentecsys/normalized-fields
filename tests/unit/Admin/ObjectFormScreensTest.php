@@ -146,4 +146,132 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'data-type="comment"', $html );
 		$this->assertStringContainsString( 'data-id="' . $comment->comment_ID . '"', $html );
 	}
+
+	/**
+	 * Registry and controller with an Add New User collection; writes land in `$this->written`.
+	 *
+	 * @return array{0:ObjectFormScreens,1:\NF\Rest\AdminObjectFormController}
+	 */
+	private function newUserScreens(): array {
+		$r = $this->registry();
+		$r->addGroup(
+			array(
+				'key'      => 'group_add',
+				'title'    => 'New user fields',
+				'location' => array(
+					array(
+						array(
+							'param'    => 'user_form',
+							'operator' => '==',
+							'value'    => 'add',
+						),
+					),
+				),
+				'fields'   => array(
+					array(
+						'key'      => 'field_nu',
+						'name'     => 'nu',
+						'type'     => 'text',
+						'required' => 1,
+					),
+				),
+			)
+		);
+		$this->written = array();
+		$write         = function ( string $key, mixed $value, mixed $id ): bool {
+			$this->written[ $id . '|' . $key ] = $value;
+			return true;
+		};
+		$controller    = new \NF\Rest\AdminObjectFormController( $r, new \NF\Rest\Headers(), null, $write );
+		return array( new ObjectFormScreens( $r, $controller ), $controller );
+	}
+
+	/**
+	 * Values written by the controller.
+	 *
+	 * @var array<string,mixed>
+	 */
+	private array $written = array();
+
+	/**
+	 * The Add New User screen prints a mount whose `data-id` is `new`, for the add collection only.
+	 */
+	public function test_add_user_screen_prints_mount(): void {
+		list( $screens ) = $this->newUserScreens();
+		$screens->register();
+		$this->assertNotFalse( has_action( 'user_new_form', array( $screens, 'renderNewUser' ) ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		$screens->renderNewUser();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'data-id="new"', $html );
+		$this->assertStringContainsString( 'data-collection="group_add"', $html );
+		$this->assertStringNotContainsString( 'group_user', $html );
+		ob_start();
+		$screens->renderNewUser( 'add-existing-user' );
+		$this->assertSame( '', (string) ob_get_clean() );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		ob_start();
+		$screens->renderNewUser();
+		$this->assertSame( '', (string) ob_get_clean() );
+	}
+
+	/**
+	 * The values and errors printed for a refused user.
+	 *
+	 * @param string $html Screen HTML.
+	 * @return array<string,mixed>
+	 */
+	private function refusedState( string $html ): array {
+		$this->assertSame( 1, preg_match( '/id="nf-refused-values" data-state="([^"]*)"/', $html, $m ) );
+		return json_decode( html_entity_decode( $m[1], ENT_QUOTES ), true );
+	}
+
+	/**
+	 * Posted values are written to the new user; invalid ones add an error and write nothing.
+	 */
+	public function test_add_user_saves_posted_values(): void {
+		list( $screens ) = $this->newUserScreens();
+		set_current_screen( 'user-new' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_nu' => 'hello' ) );
+
+		$errors = new WP_Error();
+		$screens->checkNewUser( $errors, false );
+		$this->assertFalse( $errors->has_errors() );
+		$screens->saveNewUser( 77 );
+		$this->assertSame( array( 'user_77|field_nu' => 'hello' ), $this->written );
+
+		// WordPress refused the user: the screen prints the typed values again.
+		ob_start();
+		$screens->renderNewUser();
+		$this->assertSame(
+			array(
+				'values' => array( 'field_nu' => 'hello' ),
+				'errors' => array(),
+			),
+			$this->refusedState( (string) ob_get_clean() )
+		);
+
+		// A required field sent empty is refused, with its message.
+		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_nu' => '' ) );
+
+		$errors = new WP_Error();
+		$screens->checkNewUser( $errors, false );
+		$this->assertTrue( $errors->has_errors() );
+		ob_start();
+		$screens->renderNewUser();
+		$state = $this->refusedState( (string) ob_get_clean() );
+		$this->assertArrayHasKey( 'field_nu', $state['errors'] );
+
+		$this->written                                = array();
+		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_unknown' => 'x' ) );
+
+		$errors = new WP_Error();
+		$screens->checkNewUser( $errors, false );
+		$this->assertTrue( $errors->has_errors() );
+		$screens->saveNewUser( 78 );
+		$this->assertSame( array(), $this->written );
+		unset( $_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] );
+	}
 }

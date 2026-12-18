@@ -13,6 +13,7 @@ import FieldControl from './FieldControl';
 import {
 	dirtyValues,
 	hostForm,
+	newObjectValues,
 	saveJustFinished,
 	startValue,
 } from './formHelpers';
@@ -34,15 +35,37 @@ function saveState( select ) {
 }
 
 /**
+ * Put the values in a hidden input of the form that holds the mounts, as JSON.
+ *
+ * @param {Object[]} mounts Collection mounts.
+ * @param {Object}   values Values by field key.
+ */
+function carryValues( mounts, values ) {
+	const host = hostForm( mounts, false );
+	if ( ! host ) {
+		return;
+	}
+	let input = host.querySelector( 'input[name="nf_new_values"]' );
+	if ( ! input ) {
+		input = document.createElement( 'input' );
+		input.type = 'hidden';
+		input.name = 'nf_new_values';
+		host.appendChild( input );
+	}
+	input.value = JSON.stringify( values );
+}
+
+/**
  * The NF fields for one object, drawn from the form route, saved with the post.
  *
- * @param {Object}   props        Props.
- * @param {string}   props.type   Object type (`post`).
- * @param {number}   props.id     Object ID.
- * @param {Object[]} props.mounts One per collection box: `{ el, collection, label, instructions }`.
+ * @param {Object}        props         Props.
+ * @param {string}        props.type    Object type (`post`).
+ * @param {number|string} props.id      Object ID, an options page slug, or `new` for an object being added.
+ * @param {Object[]}      props.mounts  One per collection box: `{ el, collection, label, instructions }`.
+ * @param {Object|null}   props.refused Values and errors of a refused new object: `{ values, errors }`.
  * @return {Element} The form.
  */
-export default function EditForm( { type, id, mounts = [] } ) {
+export default function EditForm( { type, id, mounts = [], refused = null } ) {
 	const [ form, setForm ] = useState( null );
 	const [ values, setValues ] = useState( {} );
 	const [ errors, setErrors ] = useState( {} );
@@ -56,20 +79,28 @@ export default function EditForm( { type, id, mounts = [] } ) {
 		apiFetch( { path: `${ base }/form` } )
 			.then( ( res ) => {
 				const start = {};
+				const typed = {};
 				for ( const collection of res.collections ) {
 					for ( const field of collection.fields ) {
 						start[ field.key ] = startValue(
 							field,
 							res.values?.[ field.key ]
 						);
+						if ( refused && field.key in refused.values ) {
+							typed[ field.key ] = startValue(
+								field,
+								refused.values[ field.key ]
+							);
+						}
 					}
 				}
 				initial.current = start;
 				setForm( res );
-				setValues( start );
+				setValues( { ...start, ...typed } );
+				setErrors( refused?.errors ?? {} );
 			} )
 			.catch( ( e ) => setLoadError( e.message ) );
-	}, [ base ] );
+	}, [ base, refused ] );
 
 	live.current = { form, values };
 
@@ -79,6 +110,14 @@ export default function EditForm( { type, id, mounts = [] } ) {
 			return true;
 		}
 		const fields = f.collections.flatMap( ( c ) => c.fields );
+		if ( 'new' === id ) {
+			// The object does not exist yet: the values travel with the screen's own form and PHP saves them.
+			carryValues(
+				mounts,
+				newObjectValues( fields, initial.current, v )
+			);
+			return true;
+		}
 		const changed = dirtyValues( fields, initial.current, v );
 		if ( Object.keys( changed ).length === 0 ) {
 			return true;
@@ -100,7 +139,7 @@ export default function EditForm( { type, id, mounts = [] } ) {
 			setLoadError( e.message );
 			return false;
 		}
-	}, [ base ] );
+	}, [ base, id, mounts ] );
 
 	// Block editor: save the fields when the post save completes.
 	const state = useSelect( saveState, [] );
@@ -131,6 +170,9 @@ export default function EditForm( { type, id, mounts = [] } ) {
 			const submitter = event.submitter;
 			if ( await save() ) {
 				done = true;
+				// With nothing to send, save() settles while the submit event is still being dispatched, and the
+				// browser ignores a submit requested then. Wait for the event to end.
+				await new Promise( ( next ) => setTimeout( next, 0 ) );
 				if ( submitter ) {
 					post.requestSubmit( submitter );
 				} else {
