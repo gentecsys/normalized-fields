@@ -1,4 +1,5 @@
 const { test, expect } = require( '@playwright/test' );
+const { login } = require( '../login' );
 
 /**
  * Save and reload on every location that carries the NF edit form: post, term, user profile, options page
@@ -111,19 +112,6 @@ const LOCATIONS = [
 	{ id: 'options', rule: { param: 'options_page', value: 'acf-options' } },
 	{ id: 'menu', rule: { param: 'nav_menu', value: 'all' } },
 ];
-
-/**
- * Log in as the wp-env admin.
- *
- * @param {import('@playwright/test').Page} page Page.
- */
-async function login( page ) {
-	await page.goto( '/wp-login.php' );
-	await page.fill( '#user_login', 'admin' );
-	await page.fill( '#user_pass', 'password' );
-	await page.click( '#wp-submit' );
-	await page.waitForURL( /wp-admin/ );
-}
 
 /**
  * Wait for WordPress's message after a save. The address is no guide: WordPress removes `updated=1` and the like from
