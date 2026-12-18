@@ -151,6 +151,21 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The Add New Tag form needs the taxonomy's manage cap, has no values, and cannot be saved over REST.
+	 */
+	public function test_new_term_form(): void {
+		$this->boot();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertSame( 403, $this->call( 'GET', '/nf/v1/admin/objects/term/new-post_tag/form' )->get_status() );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$res = $this->call( 'GET', '/nf/v1/admin/objects/term/new-post_tag/form' );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertSame( 0, $res->get_data()['id'] );
+		$this->assertSame( 400, $this->call( 'PUT', '/nf/v1/admin/objects/term/new-post_tag/values', array( 'values' => array( 'field_a' => 'x' ) ) )->get_status() );
+		$this->assertSame( 404, $this->call( 'GET', '/nf/v1/admin/objects/term/new-nope/form' )->get_status() );
+	}
+
+	/**
 	 * The form lists only the collections matching the object, with raw values by field key, never cached.
 	 */
 	public function test_form_returns_matching_collections_and_values(): void {

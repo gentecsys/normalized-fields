@@ -56,6 +56,16 @@ function carryValues( mounts, values ) {
 }
 
 /**
+ * Whether the form is for an object that does not exist yet (`new`, or `new-<taxonomy>`).
+ *
+ * @param {number|string} id Object ID or `new…`.
+ * @return {boolean} True for an object being added.
+ */
+function isNewObject( id ) {
+	return typeof id === 'string' && id.startsWith( 'new' );
+}
+
+/**
  * The NF fields for one object, drawn from the form route, saved with the post.
  *
  * @param {Object}        props         Props.
@@ -110,7 +120,7 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 			return true;
 		}
 		const fields = f.collections.flatMap( ( c ) => c.fields );
-		if ( 'new' === id ) {
+		if ( isNewObject( id ) ) {
 			// The object does not exist yet: the values travel with the screen's own form and PHP saves them.
 			carryValues(
 				mounts,
@@ -152,8 +162,54 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 		previous.current = state;
 	}, [ state, save ] );
 
+	// Add New Category / Tag: the screen submits through AJAX and stays open. Carry the values before its own
+	// handler reads the form (capture phase), and clear the fields once WordPress accepted the term.
+	const addingTerm = 'term' === type && isNewObject( id );
+	useEffect( () => {
+		const host = addingTerm ? hostForm( mounts, false ) : null;
+		if ( ! host ) {
+			return undefined;
+		}
+		const carry = () => {
+			const { form: f, values: v } = live.current;
+			if ( f ) {
+				carryValues(
+					mounts,
+					newObjectValues(
+						f.collections.flatMap( ( c ) => c.fields ),
+						initial.current,
+						v
+					)
+				);
+			}
+		};
+		const clear = () => {
+			setValues( { ...initial.current } );
+			setErrors( {} );
+		};
+		const response = document.getElementById( 'ajax-response' );
+		const observer = new window.MutationObserver( () => {
+			if ( ! response.querySelector( '.error, .notice-error' ) ) {
+				clear();
+			}
+		} );
+		if ( response ) {
+			observer.observe( response, { childList: true } );
+		}
+		host.addEventListener( 'submit', carry, true );
+		host.addEventListener( 'reset', clear );
+		return () => {
+			observer.disconnect();
+			host.removeEventListener( 'submit', carry, true );
+			host.removeEventListener( 'reset', clear );
+		};
+	}, [ addingTerm, mounts ] );
+
 	// Classic editor: hold the form submit until the fields are saved.
 	useEffect( () => {
+		if ( addingTerm ) {
+			return undefined;
+		}
 		const post = hostForm(
 			mounts,
 			document.body.classList.contains( 'block-editor-page' )
@@ -182,7 +238,7 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 		};
 		post.addEventListener( 'submit', onSubmit );
 		return () => post.removeEventListener( 'submit', onSubmit );
-	}, [ save, mounts ] );
+	}, [ save, mounts, addingTerm ] );
 
 	const first = mounts[ 0 ]?.el;
 	const statusNote = (

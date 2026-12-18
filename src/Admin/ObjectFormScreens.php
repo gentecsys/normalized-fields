@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
 final class ObjectFormScreens {
 
 	/**
-	 * Name of the hidden input that carries the values of a user being added.
+	 * Name of the hidden input that carries the values of a user or term being added.
 	 */
 	public const NEW_VALUES_FIELD = 'nf_new_values';
 
@@ -54,6 +54,8 @@ final class ObjectFormScreens {
 		add_action( 'show_user_profile', array( $this, 'renderUser' ) );
 		add_action( 'edit_user_profile', array( $this, 'renderUser' ) );
 		add_action( 'user_new_form', array( $this, 'renderNewUser' ) );
+		add_filter( 'pre_insert_term', array( $this, 'checkNewTerm' ), 10, 2 );
+		add_action( 'created_term', array( $this, 'saveNewTerm' ), 10, 3 );
 		add_action( 'user_profile_update_errors', array( $this, 'checkNewUser' ), 10, 2 );
 		add_action( 'user_register', array( $this, 'saveNewUser' ) );
 		add_action( 'add_meta_boxes_comment', array( $this, 'addCommentBoxes' ) );
@@ -68,6 +70,7 @@ final class ObjectFormScreens {
 	public function addTermHooks(): void {
 		foreach ( get_taxonomies() as $taxonomy ) {
 			add_action( $taxonomy . '_edit_form', array( $this, 'renderTerm' ) );
+			add_action( $taxonomy . '_add_form_fields', array( $this, 'renderNewTerm' ) );
 		}
 	}
 
@@ -82,6 +85,82 @@ final class ObjectFormScreens {
 			return;
 		}
 		$this->mounts( 'term', $term->term_id, array( array( 'taxonomy' => $term->taxonomy ) ) );
+	}
+
+	/**
+	 * Print the mount points on the Add New Category / Tag form. The values travel in a hidden input of that form.
+	 *
+	 * @param string $taxonomy Taxonomy of the form.
+	 * @return void
+	 */
+	public function renderNewTerm( string $taxonomy ): void {
+		$object = get_taxonomy( $taxonomy );
+		if ( ! $object instanceof \WP_Taxonomy || ! current_user_can( $object->cap->manage_terms ) ) {
+			return;
+		}
+		$this->mounts( 'term', 0, array( array( 'taxonomy' => $taxonomy ) ), 'new-' . $taxonomy );
+	}
+
+	/**
+	 * Refuse the new term when a submitted field value is invalid.
+	 *
+	 * @param string|\WP_Error $term     Term name, or an error from an earlier filter.
+	 * @param string           $taxonomy Taxonomy.
+	 * @return string|\WP_Error
+	 */
+	public function checkNewTerm( $term, string $taxonomy ) {
+		if ( $term instanceof \WP_Error || ! $this->isAddTermRequest() ) {
+			return $term;
+		}
+		$ok = $this->checkTermValues( $taxonomy );
+		if ( $ok instanceof \WP_Error ) {
+			$data   = $ok->get_error_data();
+			$errors = is_array( $data ) && is_array( $data['errors'] ?? null ) ? $data['errors'] : array();
+			$list   = implode( ' ', array_map( 'strval', array_values( $errors ) ) );
+			return new \WP_Error(
+				'nf_field_invalid',
+				trim( __( 'Some Normalized Fields values are invalid.', 'normalized-fields' ) . ' ' . $list )
+			);
+		}
+		return $term;
+	}
+
+	/**
+	 * Save the submitted field values to the term just created.
+	 *
+	 * @param int    $term_id  New term ID.
+	 * @param int    $tt_id    Term taxonomy ID.
+	 * @param string $taxonomy Taxonomy.
+	 * @return void
+	 */
+	public function saveNewTerm( int $term_id, int $tt_id, string $taxonomy ): void {
+		if ( ! $this->isAddTermRequest() ) {
+			return;
+		}
+		$ok = $this->checkTermValues( $taxonomy );
+		if ( is_array( $ok ) && null !== $this->controller ) {
+			$this->controller->write( $ok, 'term_' . $term_id );
+		}
+	}
+
+	/**
+	 * Whether this request is the Add New Category / Tag form of the admin (core checked its nonce and capability).
+	 *
+	 * @return bool
+	 */
+	private function isAddTermRequest(): bool {
+		return is_admin() && null !== $this->controller && isset( $_POST['action'] ) && 'add-tag' === $_POST['action'] && array() !== $this->submittedValues(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	}
+
+	/**
+	 * Check the posted values against the taxonomy's collections.
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 * @return array<string,mixed>|\WP_Error|null Values to write, the error, or null when nothing can be checked.
+	 */
+	private function checkTermValues( string $taxonomy ): array|\WP_Error|null {
+		$target = null === $this->controller ? null : $this->controller->target( 'term', 'new-' . $taxonomy );
+		return null === $target ? null : $this->controller?->check( $target, $this->submittedValues() );
 	}
 
 	/**
@@ -305,13 +384,15 @@ final class ObjectFormScreens {
 	 * @return void
 	 */
 	public function enqueue( string $hook ): void {
-		if ( ! in_array( $hook, array( 'term.php', 'profile.php', 'user-edit.php', 'user-new.php', 'comment.php' ), true ) ) {
+		if ( ! in_array( $hook, array( 'term.php', 'profile.php', 'user-edit.php', 'user-new.php', 'edit-tags.php', 'comment.php' ), true ) ) {
 			return;
 		}
 		if ( 'comment.php' === $hook ) {
 			$screens = self::commentScreens();
 		} elseif ( 'user-new.php' === $hook ) {
 			$screens = self::newUserScreens();
+		} elseif ( 'edit-tags.php' === $hook ) {
+			$screens = array( array( 'taxonomy' => isset( $_GET['taxonomy'] ) ? sanitize_key( wp_unslash( $_GET['taxonomy'] ) ) : 'post_tag' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		} elseif ( 'term.php' === $hook ) {
 			$term_id = isset( $_GET['tag_ID'] ) ? absint( wp_unslash( $_GET['tag_ID'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$term    = $term_id > 0 ? get_term( $term_id ) : null;

@@ -14,7 +14,7 @@ if ( mounts.length > 0 ) {
 	createRoot( host ).render(
 		<EditForm
 			type={ type }
-			id={ 'options' === type || 'new' === id ? id : Number( id ) }
+			id={ 'options' === type || id.startsWith( 'new' ) ? id : Number( id ) }
 			mounts={ mounts.map( ( el ) => ( {
 				el,
 				collection: el.dataset.collection,
