@@ -105,7 +105,7 @@ final class AdminObjectFormController {
 		$ok = match ( $target['type'] ) {
 			'post'    => current_user_can( 'edit_post', $target['id'] ),
 			'term'    => current_user_can( 'edit_term', $target['id'] ),
-			'user'    => current_user_can( 'edit_user', $target['id'] ),
+			'user'    => 0 === $target['id'] ? current_user_can( 'create_users' ) : current_user_can( 'edit_user', $target['id'] ),
 			'comment' => current_user_can( 'edit_comment', $target['id'] ),
 			default   => current_user_can( 'manage_options' ),
 		};
@@ -131,7 +131,7 @@ final class AdminObjectFormController {
 		foreach ( $this->collections( $target ) as $group ) {
 			$fields = $this->registry->fields( (string) $group['key'] );
 			foreach ( $fields as $field ) {
-				$values[ (string) $field['key'] ] = ( $this->read )( (string) $field['key'], $target['acf_id'] );
+				$values[ (string) $field['key'] ] = null === $target['acf_id'] ? null : ( $this->read )( (string) $field['key'], $target['acf_id'] );
 			}
 			$collections[] = array(
 				'key'    => (string) $group['key'],
@@ -162,19 +162,53 @@ final class AdminObjectFormController {
 		if ( null === $target ) {
 			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
+		if ( 0 === $target['id'] ) {
+			return new \WP_Error( 'rest_invalid_param', __( 'The object does not exist yet.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
 		$body = $request->get_json_params();
 		$in   = is_array( $body ) ? ( $body['values'] ?? null ) : null;
 		if ( ! is_array( $in ) || array() === $in || array_is_list( $in ) ) {
 			return new \WP_Error( 'rest_invalid_param', __( 'Send a non-empty "values" object.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
+		if ( ! Upgrader::isCurrent() ) {
+			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
+		$checked = $this->check( $target, $in );
+		if ( $checked instanceof \WP_Error ) {
+			return $checked;
+		}
+		$in = $checked;
+
+		$saved = array();
+		foreach ( $in as $key => $value ) {
+			// The writer returns false for an unchanged value, so its result is not an error.
+			( $this->write )( (string) $key, $value, $target['acf_id'] );
+			$saved[ (string) $key ] = ( $this->read )( (string) $key, $target['acf_id'] );
+		}
+		return $this->headers->respond(
+			array(
+				'id'     => $target['id'],
+				'type'   => $target['type'],
+				'values' => (object) $saved,
+			),
+			array(),
+			true
+		);
+	}
+
+	/**
+	 * Filter and validate submitted values for an object; nothing is written.
+	 *
+	 * @param array<string,mixed> $target Resolved object (`resolve()` shape).
+	 * @param array<string,mixed> $in     Submitted values by field key.
+	 * @return array<string,mixed>|\WP_Error Values to write, or the 400 / 422 error.
+	 */
+	public function check( array $target, array $in ): array|\WP_Error {
 		$known = array();
 		foreach ( $this->collections( $target ) as $group ) {
 			foreach ( $this->registry->fields( (string) $group['key'] ) as $field ) {
 				$known[ (string) $field['key'] ] = $field;
 			}
-		}
-		if ( ! Upgrader::isCurrent() ) {
-			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		$errors = array();
 		foreach ( $in as $key => $value ) {
@@ -196,21 +230,31 @@ final class AdminObjectFormController {
 				)
 			);
 		}
-		$saved = array();
+		return $in;
+	}
+
+	/**
+	 * Write checked values to an object.
+	 *
+	 * @param array<string,mixed> $in     Values from `check()`.
+	 * @param mixed               $acf_id ACF object ID (`user_12`).
+	 * @return void
+	 */
+	public function write( array $in, mixed $acf_id ): void {
 		foreach ( $in as $key => $value ) {
-			// The writer returns false for an unchanged value, so its result is not an error.
-			( $this->write )( (string) $key, $value, $target['acf_id'] );
-			$saved[ (string) $key ] = ( $this->read )( (string) $key, $target['acf_id'] );
+			( $this->write )( (string) $key, $value, $acf_id );
 		}
-		return $this->headers->respond(
-			array(
-				'id'     => $target['id'],
-				'type'   => $target['type'],
-				'values' => (object) $saved,
-			),
-			array(),
-			true
-		);
+	}
+
+	/**
+	 * Resolve an object by type and ID for callers outside REST.
+	 *
+	 * @param string $type Object type.
+	 * @param string $id   Object ID, or `new` for a user being added.
+	 * @return array<string,mixed>|null
+	 */
+	public function target( string $type, string $id ): ?array {
+		return $this->resolve( $type, $id );
 	}
 
 	/**
@@ -366,6 +410,17 @@ final class AdminObjectFormController {
 				'id'     => $slug,
 				'acf_id' => 'option',
 				'screen' => array( 'options_page' => 'option' === $slug ? 'acf-options' : $slug ),
+			);
+		}
+		if ( 'user' === $type && 'new' === $id ) {
+			return array(
+				'type'   => 'user',
+				'id'     => 0,
+				'acf_id' => null,
+				'screen' => array(
+					'user_form' => 'add',
+					'user_role' => '',
+				),
 			);
 		}
 		$num = absint( $id );

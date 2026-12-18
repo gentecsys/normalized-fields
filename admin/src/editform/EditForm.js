@@ -34,6 +34,27 @@ function saveState( select ) {
 }
 
 /**
+ * Put the changed values in a hidden input of the form that holds the mounts, as JSON.
+ *
+ * @param {Object[]} mounts  Collection mounts.
+ * @param {Object}   changed Changed values by field key.
+ */
+function carryValues( mounts, changed ) {
+	const host = hostForm( mounts, false );
+	if ( ! host ) {
+		return;
+	}
+	let input = host.querySelector( 'input[name="nf_new_values"]' );
+	if ( ! input ) {
+		input = document.createElement( 'input' );
+		input.type = 'hidden';
+		input.name = 'nf_new_values';
+		host.appendChild( input );
+	}
+	input.value = JSON.stringify( changed );
+}
+
+/**
  * The NF fields for one object, drawn from the form route, saved with the post.
  *
  * @param {Object}   props        Props.
@@ -83,6 +104,11 @@ export default function EditForm( { type, id, mounts = [] } ) {
 		if ( Object.keys( changed ).length === 0 ) {
 			return true;
 		}
+		if ( 'new' === id ) {
+			// The object does not exist yet: the values travel with the screen's own form and PHP saves them.
+			carryValues( mounts, changed );
+			return true;
+		}
 		setStatus( __( 'Saving fields…', 'normalized-fields' ) );
 		try {
 			await apiFetch( {
@@ -100,7 +126,7 @@ export default function EditForm( { type, id, mounts = [] } ) {
 			setLoadError( e.message );
 			return false;
 		}
-	}, [ base ] );
+	}, [ base, id, mounts ] );
 
 	// Block editor: save the fields when the post save completes.
 	const state = useSelect( saveState, [] );
