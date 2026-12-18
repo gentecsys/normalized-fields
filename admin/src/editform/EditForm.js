@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
-import { useSelect } from '@wordpress/data';
+import { dispatch, useSelect } from '@wordpress/data';
 import {
 	createPortal,
 	useCallback,
@@ -11,12 +11,14 @@ import {
 import { Notice, Spinner } from '@wordpress/components';
 import FieldControl from './FieldControl';
 import {
-	dirtyValues,
 	hostForm,
-	newObjectValues,
+	valuesToSend,
 	saveJustFinished,
 	startValue,
 } from './formHelpers';
+
+/** Id of the block editor notice shown while the fields are not saved. */
+const FIELDS_NOTICE = 'nf-fields-not-saved';
 
 /**
  * Selector for the block editor's save state; both are undefined in the classic editor.
@@ -124,14 +126,12 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 		const fields = f.collections.flatMap( ( c ) => c.fields );
 		if ( isNewObject( id ) ) {
 			// The object does not exist yet: the values travel with the screen's own form and PHP saves them.
-			carryValues(
-				mounts,
-				newObjectValues( fields, initial.current, v )
-			);
+			carryValues( mounts, valuesToSend( fields, initial.current, v ) );
 			return true;
 		}
-		const changed = dirtyValues( fields, initial.current, v );
+		const changed = valuesToSend( fields, initial.current, v );
 		if ( Object.keys( changed ).length === 0 ) {
+			setErrors( {} );
 			return true;
 		}
 		setStatus( __( 'Saving fields…', 'normalized-fields' ) );
@@ -159,7 +159,21 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 	useEffect( () => {
 		if ( saveJustFinished( previous.current, state ) ) {
 			setLoadError( '' );
-			save();
+			save().then( ( ok ) => {
+				// The post itself is saved by now and the editor says so; say clearly that the fields are not.
+				const notices = dispatch( 'core/notices' );
+				if ( ok ) {
+					notices.removeNotice( FIELDS_NOTICE );
+				} else {
+					notices.createErrorNotice(
+						__(
+							'The post was saved, but its fields were not. Correct the marked fields and save again.',
+							'normalized-fields'
+						),
+						{ id: FIELDS_NOTICE }
+					);
+				}
+			} );
 		}
 		previous.current = state;
 	}, [ state, save ] );
@@ -195,7 +209,7 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 		if ( addingTerm && form ) {
 			carryValues(
 				mounts,
-				newObjectValues(
+				valuesToSend(
 					form.collections.flatMap( ( c ) => c.fields ),
 					initial.current,
 					values

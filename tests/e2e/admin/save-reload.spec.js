@@ -645,6 +645,25 @@ test.describe( 'save and reload on every location', () => {
 		await expectFilled( page );
 	} );
 
+	test( 'user add screen', async ( { page } ) => {
+		const loginName = `e2e_user_${ Date.now() }`;
+		await page.goto( '/wp-admin/user-new.php' );
+		await fill( page );
+		await page.locator( '#user_login' ).fill( loginName );
+		await page.locator( '#email' ).fill( `${ loginName }@example.com` );
+		await page.locator( '#send_user_notification' ).uncheck();
+		await page.locator( '#createusersub' ).click();
+		await page.waitForURL( /users\.php\?.*id=\d+/ );
+		const id = new URL( page.url() ).searchParams.get( 'id' );
+		await page.goto( `/wp-admin/user-edit.php?user_id=${ id }` );
+		await expectFilled( page );
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await rest( page, `/wp/v2/users/${ id }`, 'DELETE', {
+			force: true,
+			reassign: 1,
+		} );
+	} );
+
 	test( 'user profile saves on the first click with no field changed', async ( {
 		page,
 	} ) => {
@@ -674,6 +693,7 @@ test.describe( 'save and reload on every location', () => {
 		await saved;
 		await reloaded;
 		await page.waitForLoadState( 'load' );
+		await expect( page.locator( '#nf-options-saved' ) ).toBeVisible();
 		await page.goto( url );
 		await expectFilled( page );
 	} );

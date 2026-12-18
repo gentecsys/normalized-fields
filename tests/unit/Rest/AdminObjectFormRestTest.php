@@ -46,11 +46,15 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 				'fields'   => array(
 					array( 'key' => 'field_a', 'name' => 'a', 'label' => 'A', 'type' => 'text' ),
 					array( 'key' => 'field_req', 'name' => 'req', 'label' => 'Req', 'type' => 'text', 'required' => 1 ),
+					array( 'key' => 'field_n', 'name' => 'n', 'label' => 'N', 'type' => 'number', 'min' => 1, 'max' => 10 ),
 					array(
 						'key'        => 'field_rows',
 						'name'       => 'rows',
 						'type'       => 'repeater',
-						'sub_fields' => array( array( 'key' => 'field_s1', 'name' => 's1', 'type' => 'text', 'required' => 1 ) ),
+						'sub_fields' => array(
+							array( 'key' => 'field_s1', 'name' => 's1', 'type' => 'text', 'required' => 1 ),
+							array( 'key' => 'field_s2', 'name' => 's2', 'type' => 'number', 'max' => 5 ),
+						),
 					),
 					array(
 						'key'        => 'field_limited',
@@ -178,7 +182,8 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertStringContainsString( 'no-store', (string) $res->get_headers()['Cache-Control'] );
 		$this->assertSame( array( 'group_page' ), array_column( $data['collections'], 'key' ) );
-		$this->assertSame( 'field_s1', $data['collections'][0]['fields'][2]['sub_fields'][0]['key'] );
+		$fields = array_column( $data['collections'][0]['fields'], null, 'key' );
+		$this->assertSame( 'field_s1', $fields['field_rows']['sub_fields'][0]['key'] );
 		$this->assertSame( 'hello', ( (array) $data['values'] )['field_a'] );
 		$this->assertArrayHasKey( 'field_rows', (array) $data['values'] );
 	}
@@ -227,6 +232,34 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		update_option( \NF\Install\Upgrader::OPTION, 0 );
 		$this->assertSame( 503, $this->call( 'PUT', $url, array( 'values' => array( 'field_req' => 'y' ) ) )->get_status() );
 		$this->assertSame( array(), $this->values );
+	}
+
+	/**
+	 * Number limits are enforced at the top level and inside Series rows; an empty required field is refused.
+	 */
+	public function test_number_limits_and_empty_required(): void {
+		$this->boot();
+		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$url = "/nf/v1/admin/objects/post/$page/values";
+
+		$res = $this->call( 'PUT', $url, array( 'values' => array( 'field_req' => 'y', 'field_n' => 99 ) ) );
+		$this->assertSame( 422, $res->get_status() );
+		$this->assertSame( 'Value must be equal to or lower than 10', $res->get_data()['data']['errors']['field_n'] );
+		$this->assertSame( array(), $this->values );
+
+		$res = $this->call( 'PUT', $url, array( 'values' => array( 'field_req' => 'y', 'field_n' => 'abc' ) ) );
+		$this->assertSame( 'Value must be a number', $res->get_data()['data']['errors']['field_n'] );
+
+		$res = $this->call( 'PUT', $url, array( 'values' => array( 'field_req' => 'y', 'field_rows' => array( array( 'field_s1' => 'a', 'field_s2' => 9 ) ) ) ) );
+		$this->assertSame( array( 'field_rows.0.field_s2' ), array_keys( $res->get_data()['data']['errors'] ) );
+
+		$res = $this->call( 'PUT', $url, array( 'values' => array( 'field_req' => '' ) ) );
+		$this->assertSame( 422, $res->get_status() );
+		$this->assertArrayHasKey( 'field_req', $res->get_data()['data']['errors'] );
+
+		$res = $this->call( 'PUT', $url, array( 'values' => array( 'field_req' => 'y', 'field_n' => '' ) ) );
+		$this->assertSame( 200, $res->get_status() );
 	}
 
 	/**

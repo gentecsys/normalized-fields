@@ -14,10 +14,10 @@ import {
 	inputToTime,
 	isMultiple,
 	isSupported,
-	newObjectValues,
 	sameValue,
 	saveJustFinished,
 	timeToInput,
+	valuesToSend,
 } from './formHelpers.js';
 
 describe( 'field kinds', () => {
@@ -112,7 +112,44 @@ describe( 'dirty tracking', () => {
 	} );
 } );
 
-describe( 'values of an object being added', () => {
+describe( 'values to send', () => {
+	it( 'leaves out filled required fields that did not change', () => {
+		const fields = [
+			{ key: 'f_a', type: 'text', required: 1 },
+			{ key: 'f_n', type: 'number', required: 1 },
+			{
+				key: 'f_g',
+				type: 'group',
+				sub_fields: [ { key: 'f_h', type: 'text', required: 1 } ],
+			},
+			{ key: 'f_c', type: 'text' },
+		];
+		const v = { f_a: 'x', f_n: 0, f_g: { f_h: 'y' }, f_c: '' };
+		assert.deepEqual( valuesToSend( fields, v, { ...v, f_c: 'z' } ), {
+			f_c: 'z',
+		} );
+	} );
+	it( 'sends Series rows with a required value missing', () => {
+		const fields = [
+			{
+				key: 'f_s',
+				type: 'repeater',
+				sub_fields: [
+					{ key: 'f_r', type: 'text', required: 1 },
+					{ key: 'f_x', type: 'oembed', required: 1 },
+				],
+			},
+		];
+		const full = { f_s: [ { f_r: 'a' } ] };
+		const blank = { f_s: [ { f_r: 'a' }, { f_r: '' } ] };
+		assert.deepEqual( valuesToSend( fields, full, full ), {} );
+		assert.deepEqual( valuesToSend( fields, blank, blank ), blank );
+		assert.deepEqual(
+			valuesToSend( fields, { f_s: [] }, { f_s: [] } ),
+			{}
+		);
+	} );
+
 	it( 'sends filled fields, and required ones even when empty', () => {
 		const fields = [
 			{ key: 'f_a', type: 'text', required: 1 },
@@ -136,7 +173,7 @@ describe( 'values of an object being added', () => {
 			f_g: { f_h: '' },
 		};
 		assert.deepEqual(
-			newObjectValues( fields, initial, { ...initial, f_c: 'x' } ),
+			valuesToSend( fields, initial, { ...initial, f_c: 'x' } ),
 			{ f_a: '', f_c: 'x', f_e: '', f_g: { f_h: '' } }
 		);
 	} );
