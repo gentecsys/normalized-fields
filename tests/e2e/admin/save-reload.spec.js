@@ -666,6 +666,137 @@ test.describe( 'save and reload on every location', () => {
 		} );
 	} );
 
+	test( 'menu item fields', async ( { page } ) => {
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		const body = {
+			key: 'group_e2e_menu_item',
+			title: 'E2E menu item',
+			fields: [
+				{
+					key: 'field_e2e_menu_item_note',
+					label: 'Item note',
+					name: 'e2e_item_note',
+					type: 'text',
+				},
+				{
+					key: 'field_e2e_menu_item_rows',
+					label: 'Item rows',
+					name: 'e2e_item_rows',
+					type: 'repeater',
+					sub_fields: [
+						{
+							key: 'field_e2e_menu_item_row_text',
+							label: 'Item row text',
+							name: 'text',
+							type: 'text',
+						},
+						{
+							key: 'field_e2e_menu_item_row_body',
+							label: 'Item row body',
+							name: 'body',
+							type: 'wysiwyg',
+						},
+					],
+				},
+			],
+			location: [
+				[ { param: 'nav_menu_item', operator: '==', value: 'all' } ],
+			],
+			active: true,
+		};
+		try {
+			await rest(
+				page,
+				'/nf/v1/admin/collections/group_e2e_menu_item',
+				'PUT',
+				body
+			);
+		} catch {
+			await rest( page, '/nf/v1/admin/collections', 'POST', body );
+		}
+		const menu = await rest( page, '/wp/v2/menus', 'POST', {
+			name: `E2E item menu ${ Date.now() }`,
+		} );
+		const ids = [];
+		for ( const title of [ 'First', 'Second' ] ) {
+			const item = await rest( page, '/wp/v2/menu-items', 'POST', {
+				title,
+				url: 'https://example.com/',
+				status: 'publish',
+				menus: menu.id,
+				menu_order: ids.length + 1,
+			} );
+			ids.push( item.id );
+		}
+		const url = `/wp-admin/nav-menus.php?action=edit&menu=${ menu.id }`;
+		const items = ids.map( ( id ) => page.locator( `#menu-item-${ id }` ) );
+		const note = ( item ) =>
+			item.getByLabel( 'Item note', { exact: true } );
+		const open = async () => {
+			await page.goto( url );
+			for ( const item of items ) {
+				await item.locator( '.item-edit' ).click();
+				await expect( note( item ) ).toBeVisible();
+			}
+		};
+		await open();
+		for ( const [ n, item ] of items.entries() ) {
+			// Labels point to the field of their own item.
+			await item.getByText( 'Item note', { exact: true } ).click();
+			await expect( note( item ) ).toBeFocused();
+			await note( item ).fill( `Item ${ n } ${ RUN }` );
+			await item.getByRole( 'button', { name: 'Add row' } ).click();
+			await item.getByLabel( 'Item row text' ).fill( `Row ${ n }` );
+		}
+		// Rows inside an item are not menu items: core still moves the item by one.
+		await items[ 0 ].locator( '.menus-move-down' ).click();
+		await expect( page.locator( '#menu-to-edit > li' ).first() ).toHaveId(
+			`menu-item-${ ids[ 1 ] }`
+		);
+		// Moving reloads an editor's iframe empty; it is built again, for the item and for a row.
+		const editors = items[ 0 ].locator( '.mce-edit-area iframe' );
+		const ready = ( n ) =>
+			expect(
+				editors.nth( n ).contentFrame().locator( 'body#tinymce' )
+			).toBeVisible();
+		await ready( 0 );
+		await items[ 0 ].getByRole( 'button', { name: 'Add row' } ).click();
+		await ready( 1 );
+		await items[ 0 ]
+			.locator( '.nf-series__row' )
+			.nth( 0 )
+			.getByRole( 'button', { name: 'Move down' } )
+			.click();
+		await expect( editors ).toHaveCount( 2 );
+		await ready( 0 );
+		await ready( 1 );
+		await items[ 0 ]
+			.locator( '.nf-series__row' )
+			.nth( 1 )
+			.getByRole( 'button', { name: 'Move up' } )
+			.click();
+		await page.locator( '#save_menu_footer' ).click();
+		await expectMessage( page, 'has been updated.' );
+		await open();
+		await expect( page.locator( '#menu-to-edit > li' ).first() ).toHaveId(
+			`menu-item-${ ids[ 1 ] }`
+		);
+		for ( const [ n, item ] of items.entries() ) {
+			await expect( note( item ) ).toHaveValue( `Item ${ n } ${ RUN }` );
+			await expect(
+				item.locator( '.nf-series__row' ).first()
+			).toContainText( `Row ${ n }` );
+		}
+		await rest( page, `/wp/v2/menus/${ menu.id }`, 'DELETE', {
+			force: true,
+		} );
+		await rest(
+			page,
+			'/nf/v1/admin/collections/group_e2e_menu_item',
+			'DELETE'
+		).catch( () => {} );
+	} );
+
 	test( 'user profile screen', async ( { page } ) => {
 		const url = '/wp-admin/profile.php';
 		await page.goto( url );

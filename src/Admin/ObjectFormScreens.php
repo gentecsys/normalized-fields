@@ -60,23 +60,81 @@ final class ObjectFormScreens {
 		add_action( 'user_register', array( $this, 'saveNewUser' ) );
 		add_action( 'add_meta_boxes_comment', array( $this, 'addCommentBoxes' ) );
 		add_action( 'admin_footer', array( $this, 'renderMenu' ) ); // `admin_footer-nav-menus.php` runs after the scripts.
+		add_action( 'wp_nav_menu_item_custom_fields', array( $this, 'renderMenuItem' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 	}
 
 	/**
 	 * Location params of a menu: its ID and `location/<slug>` for every theme location it is assigned to.
 	 *
-	 * @param int $menu_id Menu (nav_menu term) ID.
+	 * @param int    $menu_id Menu (nav_menu term) ID.
+	 * @param string $param   Location param to carry the values (`nav_menu` or `nav_menu_item`).
 	 * @return array<int,array<string,string[]>>
 	 */
-	public static function menuScreens( int $menu_id ): array {
+	public static function menuScreens( int $menu_id, string $param = 'nav_menu' ): array {
 		$values = array( (string) $menu_id );
 		foreach ( get_nav_menu_locations() as $slug => $assigned ) {
 			if ( (int) $assigned === $menu_id ) {
 				$values[] = 'location/' . $slug;
 			}
 		}
-		return array( array( 'nav_menu' => $values ) );
+		return array( array( $param => $values ) );
+	}
+
+	/**
+	 * Location params of a menu item: the ID and theme locations of the menu it belongs to.
+	 *
+	 * @param int $menu_id Menu (nav_menu term) ID, 0 when the item is in no menu.
+	 * @return array<int,array<string,string[]>>
+	 */
+	public static function menuItemScreens( int $menu_id ): array {
+		return self::menuScreens( $menu_id, 'nav_menu_item' );
+	}
+
+	/**
+	 * The menu a menu item belongs to. An item added on the menu screen is not in a menu until the menu is saved, so the
+	 * menu being edited (or the one named by core's add-item request) stands in for it.
+	 *
+	 * @param int $item_id Menu item (post) ID.
+	 * @param int $hint    Menu the caller says the item is added to (the form route's `menu` parameter).
+	 * @return int Menu ID, 0 when unknown.
+	 */
+	public static function menuOfItem( int $item_id, int $hint = 0 ): int {
+		$ids = wp_get_object_terms( $item_id, 'nav_menu', array( 'fields' => 'ids' ) );
+		if ( is_array( $ids ) && isset( $ids[0] ) ) {
+			return (int) $ids[0];
+		}
+		if ( $hint > 0 && current_user_can( 'edit_term', $hint ) && term_exists( $hint, 'nav_menu' ) ) {
+			return $hint;
+		}
+		$menu_id = self::selectedMenu();
+		if ( $menu_id < 1 && wp_doing_ajax() && isset( $_POST['menu'] ) && check_ajax_referer( 'add-menu_item', 'menu-settings-column-nonce', false ) ) {
+			$posted  = absint( wp_unslash( $_POST['menu'] ) );
+			$menu_id = ( $posted > 0 && current_user_can( 'edit_term', $posted ) ) ? $posted : 0;
+		}
+		return $menu_id;
+	}
+
+	/**
+	 * Print the mounts of one menu item inside its panel, also for items added without a reload (core runs the same
+	 * walker for them).
+	 *
+	 * @param int|string $item_id Menu item ID.
+	 * @return void
+	 */
+	public function renderMenuItem( $item_id ): void {
+		$item_id = absint( $item_id );
+		if ( $item_id < 1 || ! current_user_can( 'edit_post', $item_id ) ) {
+			return;
+		}
+		$menu_id = self::menuOfItem( $item_id );
+		$screens = self::menuItemScreens( $menu_id );
+		if ( array() === $this->collections( $screens ) ) {
+			return;
+		}
+		printf( '<div class="nf-menu-item-fields" data-menu="%d">', (int) $menu_id );
+		$this->mounts( 'post', $item_id, $screens, '', 'h4' );
+		echo '</div>';
 	}
 
 	/**
@@ -393,16 +451,18 @@ final class ObjectFormScreens {
 	 * @param int                                      $id      Object ID.
 	 * @param array<int,array<string,string|string[]>> $screens Location params.
 	 * @param string                                   $id_attr Value of `data-id` when it is not the number (`new`).
+	 * @param string                                   $heading Tag of the collection title.
 	 * @return void
 	 */
-	private function mounts( string $type, int $id, array $screens, string $id_attr = '' ): void {
+	private function mounts( string $type, int $id, array $screens, string $id_attr = '', string $heading = 'h2' ): void {
 		foreach ( $this->collections( $screens ) as $group ) {
 			printf(
-				'<h2>%1$s</h2><div class="nf-edit-form-mount" data-type="%2$s" data-id="%3$s" data-collection="%4$s" data-label="top" data-instructions="label"></div>',
+				'<%5$s>%1$s</%5$s><div class="nf-edit-form-mount" data-type="%2$s" data-id="%3$s" data-collection="%4$s" data-label="top" data-instructions="label"></div>',
 				esc_html( (string) ( $group['title'] ?? '' ) ),
 				esc_attr( $type ),
 				esc_attr( '' !== $id_attr ? $id_attr : (string) absint( $id ) ),
-				esc_attr( (string) $group['key'] )
+				esc_attr( (string) $group['key'] ),
+				tag_escape( $heading )
 			);
 		}
 	}
@@ -441,7 +501,7 @@ final class ObjectFormScreens {
 			if ( $menu_id < 1 ) {
 				return;
 			}
-			$screens = self::menuScreens( $menu_id );
+			$screens = array_merge( self::menuScreens( $menu_id ), self::menuItemScreens( $menu_id ) );
 		} elseif ( 'comment.php' === $hook ) {
 			$screens = self::commentScreens();
 		} elseif ( 'user-new.php' === $hook ) {

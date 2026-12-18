@@ -107,12 +107,13 @@ function Selected( { ids, labels, list, onChange } ) {
 		return null;
 	}
 	return (
-		<ul className="nf-picked">
+		// Not ul and li: Appearance > Menus counts every li inside a menu as a menu item.
+		<div className="nf-picked" role="list">
 			{ ids.map( ( id, i ) => {
 				const item = labels[ id ];
 				const name = item?.label || `#${ id }`;
 				return (
-					<li key={ id } className="nf-picked__item">
+					<div key={ id } className="nf-picked__item" role="listitem">
 						{ item?.image && item.url && (
 							<img
 								src={ item.url }
@@ -170,10 +171,10 @@ function Selected( { ids, labels, list, onChange } ) {
 								{ ' ' + name }
 							</span>
 						</Button>
-					</li>
+					</div>
 				);
 			} ) }
-		</ul>
+		</div>
 	);
 }
 
@@ -646,9 +647,12 @@ export function RichTextControl( {
 	onChange,
 	label,
 	help,
-	id,
+	id: currentId,
 	describedBy,
 } ) {
+	// Keep the first id: a row's id holds its position and changes when the row moves, and WordPress finds the editor and
+	// its textarea by id. The row's own key in the id keeps it unique.
+	const [ id ] = useState( currentId );
 	const ref = useRef( null );
 	const change = useRef( onChange );
 	change.current = onChange;
@@ -661,20 +665,41 @@ export function RichTextControl( {
 		if ( ! editor?.initialize || ! node ) {
 			return;
 		}
-		editor.initialize( id, {
-			tinymce: tabs !== 'text' && {
-				toolbar1:
-					'bold,italic,underline,bullist,numlist,link,unlink,undo,redo',
-				setup: ( ed ) => {
-					ed.on( 'change keyup input undo redo', () => {
-						ed.save();
-						change.current( ed.getContent() );
-					} );
+		const start = () =>
+			editor.initialize( id, {
+				tinymce: tabs !== 'text' && {
+					toolbar1:
+						'bold,italic,underline,bullist,numlist,link,unlink,undo,redo',
+					setup: ( ed ) => {
+						ed.on( 'change keyup input undo redo', () => {
+							ed.save();
+							change.current( ed.getContent() );
+						} );
+						ed.on( 'init', () =>
+							ed.iframeElement?.addEventListener( 'load', () =>
+								restart( ed )
+							)
+						);
+					},
 				},
-			},
-			quicktags: tabs !== 'visual',
-			mediaButtons: Number( field.media_upload ) !== 0,
-		} );
+				quicktags: tabs !== 'visual',
+				mediaButtons: Number( field.media_upload ) !== 0,
+			} );
+		// Moving the control in the page (a menu item or a row reordered) reloads the editor's iframe empty: build the
+		// editor again from the text kept in the textarea.
+		const restart = ( ed ) => {
+			if (
+				ed.removed ||
+				ed.iframeElement?.contentDocument?.body?.id === 'tinymce'
+			) {
+				return;
+			}
+			const kept = node.value;
+			editor.remove( id );
+			node.value = kept;
+			start();
+		};
+		start();
 		const sync = () => change.current( node.value );
 		node.addEventListener( 'input', sync );
 		return () => {

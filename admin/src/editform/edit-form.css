@@ -723,3 +723,22 @@
 .nf-edit-field__textarea {
 	width: 100%;
 }
+
+/* Appearance > Menus: fields inside a menu item's panel */
+.nf-menu-item-fields {
+	clear: both;
+	padding: 4px 0 8px;
+}
+
+/* Core reads the class of whatever is clicked as text, which fails on an svg: let the button take the click */
+#update-nav-menu .nf-edit-form svg {
+	pointer-events: none;
+}
+
+.nf-menu-item-fields > h4 {
+	margin: 1em 0 0.5em;
+}
+
+.nf-menu-item-fields :is(input, textarea, select, button, a) {
+	scroll-margin-bottom: 80px;
+}

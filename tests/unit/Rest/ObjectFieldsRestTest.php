@@ -78,6 +78,14 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 				'fields'   => array( array( 'key' => 'field_m', 'name' => 'm', 'type' => 'text', 'show_in_rest' => 1 ) ),
 			)
 		);
+		$r->addGroup(
+			array(
+				'key'      => 'group_menu_item',
+				'title'    => 'Menu item',
+				'location' => array( array( array( 'param' => 'nav_menu_item', 'operator' => '==', 'value' => 'all' ) ) ),
+				'fields'   => array( array( 'key' => 'field_mi', 'name' => 'mi', 'type' => 'text', 'show_in_rest' => 1 ) ),
+			)
+		);
 		$this->values = array();
 		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
 
@@ -364,5 +372,22 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$res = $this->call( 'GET', $url );
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertSame( 'x', ( (array) $res->get_data()['fields'] )['m'] );
+	}
+
+	/**
+	 * A menu item's fields match menu item rules, for people who may edit the item.
+	 */
+	public function test_menu_item_fields(): void {
+		$this->boot();
+		$menu = (int) wp_create_nav_menu( 'Main' );
+		$item = (int) wp_update_nav_menu_item( $menu, 0, array( 'menu-item-title' => 'A', 'menu-item-url' => 'https://example.com/', 'menu-item-status' => 'publish' ) );
+		$this->put( $item, 'field_mi', 'x' );
+		$url = "/nf/v1/post/$item/fields";
+		$this->assertContains( $this->call( 'GET', $url )->get_status(), array( 401, 403, 404 ) );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$res = $this->call( 'GET', $url );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertSame( 'x', ( (array) $res->get_data()['fields'] )['mi'] );
 	}
 }
