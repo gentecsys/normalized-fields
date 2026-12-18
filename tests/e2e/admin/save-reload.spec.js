@@ -109,6 +109,7 @@ const LOCATIONS = [
 	{ id: 'user', rule: { param: 'user_form', value: 'all' } },
 	{ id: 'comment', rule: { param: 'comment', value: 'comment' } },
 	{ id: 'options', rule: { param: 'options_page', value: 'acf-options' } },
+	{ id: 'menu', rule: { param: 'nav_menu', value: 'all' } },
 ];
 
 /**
@@ -642,6 +643,25 @@ test.describe( 'save and reload on every location', () => {
 		);
 		await expectFilled( page );
 		await rest( page, `/wp/v2/categories/${ term.id }`, 'DELETE', {
+			force: true,
+		} );
+	} );
+
+	test( 'menu screen', async ( { page } ) => {
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		const menu = await rest( page, '/wp/v2/menus', 'POST', {
+			name: `E2E menu ${ Date.now() }`,
+		} );
+		const url = `/wp-admin/nav-menus.php?action=edit&menu=${ menu.id }`;
+		await page.goto( url );
+		await fill( page );
+		const saved = page.waitForResponse( ( r ) => isSave( r, 'term' ) );
+		await page.locator( '#save_menu_footer' ).click();
+		await saved;
+		await expectMessage( page, 'has been updated.' );
+		await page.goto( url );
+		await expectFilled( page );
+		await rest( page, `/wp/v2/menus/${ menu.id }`, 'DELETE', {
 			force: true,
 		} );
 	} );

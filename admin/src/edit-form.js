@@ -2,6 +2,20 @@ import { createRoot } from '@wordpress/element';
 import EditForm from './editform/EditForm';
 import './editform/edit-form.css';
 
+// Core has no hook inside the menu form, so the menu's fields are printed in the page footer and moved above the form's
+// save bar here. Inside the form, they hold its submit until they are saved.
+const menuFields = document.getElementById( 'nf-menu-fields' );
+if ( menuFields ) {
+	const saveBar = document.querySelector(
+		'#update-nav-menu #nav-menu-footer'
+	);
+	saveBar?.before( menuFields );
+	// Core scrolls a focused control clear of this sticky bar, the bar's own buttons included: pressing Save Menu moved
+	// the button from under the pointer, and the click was lost unless the page was at its end.
+	saveBar?.addEventListener( 'focus', ( e ) => e.stopPropagation(), true );
+	menuFields.hidden = false;
+}
+
 // One form drives every collection box on the screen (one save), drawing each collection into its own box.
 const mounts = [ ...document.querySelectorAll( '.nf-edit-form-mount' ) ];
 if ( mounts.length > 0 ) {
