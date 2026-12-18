@@ -8,10 +8,7 @@ document.querySelectorAll( '[data-nf-move-into]' ).forEach( ( box ) => {
 	const target = document.querySelector( box.dataset.nfMoveInto );
 	if ( target ) {
 		const footer = target.querySelector( '#nav-menu-footer' );
-		target.insertBefore(
-			box,
-			footer?.parentNode === target ? footer : null
-		);
+		( footer?.parentNode ?? target ).insertBefore( box, footer ?? null );
 	}
 } );
 
