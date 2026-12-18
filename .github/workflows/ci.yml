@@ -138,7 +138,15 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npx wp-env start
+      - name: Start WordPress
+        # wp-env fetches WordPress from GitHub without a retry, and a dead connection takes it five minutes to give up.
+        run: |
+          for try in 1 2 3; do
+            if timeout -k 10 300 npx wp-env start; then exit 0; fi
+            echo "::warning::wp-env start failed (try $try of 3)"
+            sleep $((try * 5))
+          done
+          exit 1
       - name: Playwright admin specs
         run: npx playwright test --workers 1 --trace retain-on-failure --output test-results
       - name: Upload traces on failure
