@@ -602,6 +602,39 @@ test.describe( 'save and reload on every location', () => {
 		} );
 	} );
 
+	test( 'term add screen', async ( { page } ) => {
+		const name = `E2E added term ${ Date.now() }`;
+		await page.goto( '/wp-admin/edit-tags.php?taxonomy=category' );
+		await fill( page );
+		await page.locator( '#tag-name' ).fill( name );
+		await page.locator( '#addtag #submit' ).click();
+		await expect(
+			page.locator( '#the-list' ).getByRole( 'link', {
+				name,
+				exact: true,
+			} )
+		).toBeVisible();
+		// The screen stays open for the next term, with empty fields.
+		await expect(
+			page
+				.locator( '.nf-edit-form-mount' )
+				.getByLabel( 'Text field', { exact: true } )
+		).toHaveValue( '' );
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		const [ term ] = await rest(
+			page,
+			`/wp/v2/categories?search=${ encodeURIComponent( name ) }`,
+			'GET'
+		);
+		await page.goto(
+			`/wp-admin/term.php?taxonomy=category&tag_ID=${ term.id }&post_type=post`
+		);
+		await expectFilled( page );
+		await rest( page, `/wp/v2/categories/${ term.id }`, 'DELETE', {
+			force: true,
+		} );
+	} );
+
 	test( 'user profile screen', async ( { page } ) => {
 		const url = '/wp-admin/profile.php';
 		await page.goto( url );

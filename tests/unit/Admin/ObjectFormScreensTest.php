@@ -274,4 +274,117 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->written );
 		unset( $_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] );
 	}
+
+	/**
+	 * Registry and screens with a required field on category terms; writes land in `$this->written`.
+	 *
+	 * @return ObjectFormScreens
+	 */
+	private function newTermScreens(): ObjectFormScreens {
+		$r = $this->registry();
+		$r->addGroup(
+			array(
+				'key'      => 'group_term_add',
+				'title'    => 'Term add fields',
+				'location' => array(
+					array(
+						array(
+							'param'    => 'taxonomy',
+							'operator' => '==',
+							'value'    => 'post_tag',
+						),
+					),
+				),
+				'fields'   => array(
+					array(
+						'key'      => 'field_tt',
+						'name'     => 'tt',
+						'type'     => 'text',
+						'required' => 1,
+					),
+				),
+			)
+		);
+		$this->written = array();
+		$write         = function ( string $key, mixed $value, mixed $id ): bool {
+			$this->written[ $id . '|' . $key ] = $value;
+			return true;
+		};
+		$controller    = new \NF\Rest\AdminObjectFormController( $r, new \NF\Rest\Headers(), null, $write );
+		return new ObjectFormScreens( $r, $controller );
+	}
+
+	/**
+	 * The Add New Tag form prints a mount with `data-id="new-post_tag"`, only for users who can manage the taxonomy.
+	 */
+	public function test_add_term_form_prints_mount(): void {
+		$screens = $this->newTermScreens();
+		set_current_screen( 'edit-tags' );
+		$screens->addTermHooks();
+		$this->assertNotFalse( has_action( 'post_tag_add_form_fields', array( $screens, 'renderNewTerm' ) ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		$screens->renderNewTerm( 'post_tag' );
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'data-id="new-post_tag"', $html );
+		$this->assertStringContainsString( 'data-collection="group_term_add"', $html );
+		$this->assertStringNotContainsString( 'group_cat', $html );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		ob_start();
+		$screens->renderNewTerm( 'post_tag' );
+		$this->assertSame( '', (string) ob_get_clean() );
+	}
+
+	/**
+	 * With the NF schema behind, the values still go to the writer, which keeps them in meta, and the list of objects
+	 * waiting for a re-sync is left alone.
+	 */
+	public function test_add_term_saves_while_schema_is_behind(): void {
+		$screens = $this->newTermScreens();
+		$waiting = array(
+			'since'    => 1,
+			'objects'  => array( '12' ),
+			'overflow' => false,
+		);
+		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		update_option( \NF\Install\Upgrader::NEEDS_RESYNC, $waiting, false );
+		set_current_screen( 'edit-tags' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_POST['action'] = 'add-tag';
+
+		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_tt' => 'hello' ) );
+		$screens->saveNewTerm( 57, 57, 'post_tag' );
+		unset( $_POST['action'], $_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] );
+		$this->assertSame( array( 'term_57|field_tt' => 'hello' ), $this->written );
+		$this->assertSame( $waiting, get_option( \NF\Install\Upgrader::NEEDS_RESYNC ) );
+	}
+
+	/**
+	 * Posted values are written to the new term; an invalid value refuses the term and writes nothing.
+	 */
+	public function test_add_term_saves_posted_values(): void {
+		$screens = $this->newTermScreens();
+		set_current_screen( 'edit-tags' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_POST['action'] = 'add-tag';
+
+		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_tt' => 'hello' ) );
+		$this->assertSame( 'Name', $screens->checkNewTerm( 'Name', 'post_tag' ) );
+		$screens->saveNewTerm( 55, 55, 'post_tag' );
+		$this->assertSame( array( 'term_55|field_tt' => 'hello' ), $this->written );
+
+		$this->written                                = array();
+		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_tt' => '' ) );
+		$refused                                      = $screens->checkNewTerm( 'Name', 'post_tag' );
+		$this->assertInstanceOf( WP_Error::class, $refused );
+		$this->assertSame( 'nf_field_invalid', $refused->get_error_code() );
+		$this->assertStringContainsString( 'Normalized Fields', $refused->get_error_message() );
+
+		// Not the Add New form: nothing is checked or written.
+		$_POST['action'] = 'editedtag';
+		$this->assertSame( 'Name', $screens->checkNewTerm( 'Name', 'post_tag' ) );
+		$screens->saveNewTerm( 56, 56, 'post_tag' );
+		$this->assertSame( array(), $this->written );
+		unset( $_POST['action'], $_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] );
+	}
 }

@@ -105,7 +105,7 @@ final class AdminObjectFormController {
 		}
 		$ok = match ( $target['type'] ) {
 			'post'    => current_user_can( 'edit_post', $target['id'] ),
-			'term'    => current_user_can( 'edit_term', $target['id'] ),
+			'term'    => 0 === $target['id'] ? current_user_can( get_taxonomy( (string) $target['screen']['taxonomy'] )->cap->edit_terms ) : current_user_can( 'edit_term', $target['id'] ),
 			'user'    => 0 === $target['id'] ? current_user_can( 'create_users' ) : current_user_can( 'edit_user', $target['id'] ),
 			'comment' => current_user_can( 'edit_comment', $target['id'] ),
 			default   => current_user_can( 'manage_options' ),
@@ -251,7 +251,7 @@ final class AdminObjectFormController {
 	 * Resolve an object by type and ID for callers outside REST.
 	 *
 	 * @param string $type Object type.
-	 * @param string $id   Object ID, or `new` for a user being added.
+	 * @param string $id   Object ID, `new` for a user being added, or `new-<taxonomy>` for a term being added.
 	 * @return array<string,mixed>|null
 	 */
 	public function target( string $type, string $id ): ?array {
@@ -423,6 +423,15 @@ final class AdminObjectFormController {
 					'user_role' => '',
 				),
 			);
+		}
+		if ( 'term' === $type && str_starts_with( $id, 'new-' ) ) {
+			$taxonomy = substr( $id, 4 );
+			return taxonomy_exists( $taxonomy ) ? array(
+				'type'   => 'term',
+				'id'     => 0,
+				'acf_id' => null,
+				'screen' => array( 'taxonomy' => $taxonomy ),
+			) : null;
 		}
 		$num = absint( $id );
 		if ( $num < 1 || (string) $num !== $id ) {

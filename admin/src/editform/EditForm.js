@@ -56,6 +56,16 @@ function carryValues( mounts, values ) {
 }
 
 /**
+ * Whether the form is for an object that does not exist yet (`new`, or `new-<taxonomy>`).
+ *
+ * @param {number|string} id Object ID or `new…`.
+ * @return {boolean} True for an object being added.
+ */
+function isNewObject( id ) {
+	return typeof id === 'string' && id.startsWith( 'new' );
+}
+
+/**
  * The NF fields for one object, drawn from the form route, saved with the post.
  *
  * @param {Object}        props         Props.
@@ -71,6 +81,8 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 	const [ errors, setErrors ] = useState( {} );
 	const [ loadError, setLoadError ] = useState( '' );
 	const [ status, setStatus ] = useState( '' );
+	// Counts the terms added on this screen; a new round draws the controls afresh.
+	const [ round, setRound ] = useState( 0 );
 	const initial = useRef( {} );
 	const live = useRef( { form: null, values: {} } );
 	const base = `/nf/v1/admin/objects/${ type }/${ id }`;
@@ -110,7 +122,7 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 			return true;
 		}
 		const fields = f.collections.flatMap( ( c ) => c.fields );
-		if ( 'new' === id ) {
+		if ( isNewObject( id ) ) {
 			// The object does not exist yet: the values travel with the screen's own form and PHP saves them.
 			carryValues(
 				mounts,
@@ -152,8 +164,51 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 		previous.current = state;
 	}, [ state, save ] );
 
+	// Add New Category / Tag: the screen adds the term over AJAX and stays open. Empty the fields once WordPress has
+	// added it, so the next term does not inherit them; other changes to the list leave them alone.
+	const addingTerm = 'term' === type && isNewObject( id );
+	useEffect( () => {
+		const jQuery = window.jQuery;
+		if ( ! addingTerm || ! jQuery ) {
+			return undefined;
+		}
+		const onSuccess = ( event, xhr, settings ) => {
+			const sent = new URLSearchParams( String( settings?.data ?? '' ) );
+			const answer = xhr.responseXML;
+			if (
+				'add-tag' === sent.get( 'action' ) &&
+				answer &&
+				! answer.querySelector( 'wp_error' )
+			) {
+				setValues( { ...initial.current } );
+				setErrors( {} );
+				setRound( ( n ) => n + 1 );
+			}
+		};
+		jQuery( document ).on( 'ajaxSuccess', onSuccess );
+		return () => jQuery( document ).off( 'ajaxSuccess', onSuccess );
+	}, [ addingTerm ] );
+
+	// Keep the hidden input current on every change, since WordPress reads the form from a click
+	// handler and cancels its submit.
+	useEffect( () => {
+		if ( addingTerm && form ) {
+			carryValues(
+				mounts,
+				newObjectValues(
+					form.collections.flatMap( ( c ) => c.fields ),
+					initial.current,
+					values
+				)
+			);
+		}
+	}, [ addingTerm, form, values, mounts ] );
+
 	// Classic editor: hold the form submit until the fields are saved.
 	useEffect( () => {
+		if ( addingTerm ) {
+			return undefined;
+		}
 		const post = hostForm(
 			mounts,
 			document.body.classList.contains( 'block-editor-page' )
@@ -182,7 +237,7 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 		};
 		post.addEventListener( 'submit', onSubmit );
 		return () => post.removeEventListener( 'submit', onSubmit );
-	}, [ save, mounts ] );
+	}, [ save, mounts, addingTerm ] );
 
 	const first = mounts[ 0 ]?.el;
 	const statusNote = (
@@ -252,7 +307,7 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 						</fieldset>
 					</div>,
 					mount.el,
-					collection.key
+					`${ collection.key }-${ round }`
 				);
 			} ) }
 			{ statusNote }
