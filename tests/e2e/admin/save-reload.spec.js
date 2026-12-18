@@ -47,6 +47,10 @@ const FIELDS = [
 	{ type: 'page_link', label: 'Page link field' },
 	{ type: 'taxonomy', label: 'Taxonomy field', taxonomy: 'category' },
 	{ type: 'user', label: 'User field' },
+	{ type: 'wysiwyg', label: 'Editor field', tabs: 'text' },
+	{ type: 'image', label: 'Image field' },
+	{ type: 'file', label: 'File field' },
+	{ type: 'gallery', label: 'Gallery field' },
 	{
 		type: 'group',
 		label: 'Group field',
@@ -87,6 +91,16 @@ const TARGETS = {
 	taxonomy: `E2E category ${ RUN }`,
 	user: 'admin',
 };
+
+const EDITOR_TEXT = `<p>Editor ${ RUN }</p>`;
+// Titles of the attachments the media fields pick; uploaded in beforeAll.
+const MEDIA = {
+	image: `E2E image ${ RUN }`,
+	file: `E2E file ${ RUN }`,
+	gallery: `E2E gallery ${ RUN }`,
+};
+const PNG =
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 const LOCATIONS = [
 	{ id: 'post', rule: { param: 'post_type', value: 'post' } },
@@ -148,6 +162,7 @@ async function createCollection( page, location ) {
 		type: f.type,
 		...( f.choices ? { choices: f.choices } : {} ),
 		...( f.taxonomy ? { taxonomy: f.taxonomy } : {} ),
+		...( f.tabs ? { tabs: f.tabs } : {} ),
 		...( f.sub_fields
 			? {
 					sub_fields: f.sub_fields.map( ( sub ) => ( {
@@ -246,6 +261,63 @@ async function pick( form, label, search ) {
 }
 
 /**
+ * Upload one attachment from the logged-in admin page.
+ *
+ * @param {import('@playwright/test').Page} page  Page on a wp-admin screen.
+ * @param {string}                          title Attachment title.
+ * @param {string}                          kind  `image` or `file`.
+ */
+function upload( page, title, kind ) {
+	return page.evaluate(
+		async ( [ t, k, png ] ) => {
+			const bytes =
+				k === 'image'
+					? Uint8Array.from( atob( png ), ( c ) => c.charCodeAt( 0 ) )
+					: new TextEncoder().encode( t );
+			const type = k === 'image' ? 'image/png' : 'text/plain';
+			const name = `${ t.replace( /\W+/g, '-' ) }.${
+				k === 'image' ? 'png' : 'txt'
+			}`;
+			const body = new FormData();
+			body.append( 'file', new Blob( [ bytes ], { type } ), name );
+			body.append( 'title', t );
+			return window.wp.apiFetch( {
+				path: '/wp/v2/media',
+				method: 'POST',
+				body,
+			} );
+		},
+		[ title, kind, PNG ]
+	);
+}
+
+/**
+ * Open a media field's library, find the attachment by title and select it.
+ *
+ * @param {import('@playwright/test').Locator} form   The NF form.
+ * @param {string}                             label  Field label.
+ * @param {string}                             button Name of the field's add button.
+ * @param {string}                             title  Attachment title.
+ */
+async function chooseMedia( form, label, button, title ) {
+	const page = form.page();
+	const field = form.getByRole( 'group', { name: label, exact: true } );
+	await field.getByRole( 'button', { name: button } ).click();
+	const modal = page.locator( '.media-modal:visible' );
+	await modal.getByRole( 'tab', { name: 'Media Library' } ).click();
+	await modal.getByRole( 'searchbox' ).fill( title );
+	await modal.locator( '.attachment', { hasText: title } ).first().click();
+	await modal
+		.getByRole( 'button', { name: /^Select|^Add to/ } )
+		.last()
+		.click();
+	await expect( modal ).toBeHidden();
+	await expect(
+		field.locator( '.nf-picked__label', { hasText: title } ).first()
+	).toBeVisible();
+}
+
+/**
  * Fill every field of the form with a fixed value.
  *
  * @param {import('@playwright/test').Page} page Page showing the form.
@@ -298,6 +370,12 @@ async function fill( page ) {
 	await pick( form, 'Page link field', TARGETS.page_link );
 	await pick( form, 'Taxonomy field', TARGETS.taxonomy );
 	await pick( form, 'User field', TARGETS.user );
+	await form
+		.getByLabel( 'Editor field', { exact: true } )
+		.fill( EDITOR_TEXT );
+	await chooseMedia( form, 'Image field', 'Select image', MEDIA.image );
+	await chooseMedia( form, 'File field', 'Select file', MEDIA.file );
+	await chooseMedia( form, 'Gallery field', 'Add images', MEDIA.gallery );
 	const group = form.getByRole( 'group', {
 		name: 'Group field',
 		exact: true,
@@ -410,6 +488,20 @@ async function expectFilled( page ) {
 	await expect(
 		rows.nth( 1 ).getByLabel( 'Item', { exact: true } )
 	).toHaveValue( ROW_B );
+	await expect(
+		form.getByLabel( 'Editor field', { exact: true } )
+	).toHaveValue( EDITOR_TEXT );
+	for ( const [ label, title ] of [
+		[ 'Image field', MEDIA.image ],
+		[ 'File field', MEDIA.file ],
+		[ 'Gallery field', MEDIA.gallery ],
+	] ) {
+		await expect(
+			form
+				.getByRole( 'group', { name: label, exact: true } )
+				.locator( '.nf-picked__label', { hasText: title } )
+		).toBeVisible();
+	}
 	for ( const name of Object.values( TARGETS ) ) {
 		await expect(
 			form.locator( '.nf-picked__label', { hasText: name } ).first()
@@ -434,6 +526,9 @@ test.describe( 'save and reload on every location', () => {
 				status: 'publish',
 			} );
 		}
+		await upload( page, MEDIA.image, 'image' );
+		await upload( page, MEDIA.file, 'file' );
+		await upload( page, MEDIA.gallery, 'image' );
 		await rest( page, '/wp/v2/categories', 'POST', {
 			name: TARGETS.taxonomy,
 		} );
