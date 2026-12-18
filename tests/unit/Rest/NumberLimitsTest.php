@@ -57,7 +57,11 @@ class NumberLimitsTest extends WP_UnitTestCase {
 		$this->assertNull( NumberLimits::error( $this->field(), null ) );
 		$this->assertNull( NumberLimits::error( $this->field(), '1' ) );
 		$this->assertNull( NumberLimits::error( $this->field(), 10 ) );
-		$this->assertNull( NumberLimits::error( array( 'type' => 'text', 'min' => 1 ), 'x' ) );
+		$text = array(
+			'type' => 'text',
+			'min'  => 1,
+		);
+		$this->assertNull( NumberLimits::error( $text, 'x' ) );
 		$this->assertNull( NumberLimits::error( array( 'type' => 'number' ), -5 ) );
 	}
 }
