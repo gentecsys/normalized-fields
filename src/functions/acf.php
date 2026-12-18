@@ -699,12 +699,12 @@ if ( ! function_exists( 'acf_add_options_page' ) ) {
 	 * Add an options page in code.
 	 *
 	 * @param array<string,mixed>|string $page Page arguments, or a page title.
-	 * @return array<string,mixed>|false The page, or false when it is not valid.
+	 * @return array<string,mixed>|false The page with ACF's keys, or false when it is not valid or its slug is already used.
 	 */
 	function acf_add_options_page( $page = '' ) {
 		$args   = is_array( $page ) ? $page : array( 'page_title' => (string) $page );
 		$result = \NF\Plugin::optionsPageRegistry()->addCodePage( $args );
-		return is_wp_error( $result ) ? false : $result;
+		return is_wp_error( $result ) ? false : \NF\Admin\OptionsPageRegistry::toAcf( $result );
 	}
 }
 
@@ -713,12 +713,11 @@ if ( ! function_exists( 'acf_add_options_sub_page' ) ) {
 	 * Add an options sub page in code.
 	 *
 	 * @param array<string,mixed>|string $page Page arguments (`parent_slug` names the parent), or a page title.
-	 * @return array<string,mixed>|false The page, or false when it is not valid.
+	 * @return array<string,mixed>|false The page with ACF's keys, or false when it is not valid or its slug is already used.
 	 */
 	function acf_add_options_sub_page( $page = '' ) {
 		$args   = is_array( $page ) ? $page : array( 'page_title' => (string) $page );
-		$parent = (string) ( $args['parent_slug'] ?? 'acf-options' );
-		$result = \NF\Plugin::optionsPageRegistry()->addCodePage( $args, $parent );
-		return is_wp_error( $result ) ? false : $result;
+		$result = \NF\Plugin::optionsPageRegistry()->addCodePage( $args, true );
+		return is_wp_error( $result ) ? false : \NF\Admin\OptionsPageRegistry::toAcf( $result );
 	}
 }

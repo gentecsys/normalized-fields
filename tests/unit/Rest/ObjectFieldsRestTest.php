@@ -302,6 +302,42 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An options page with its own value location and capability uses both; values on another object aren't public.
+	 */
+	public function test_options_page_location_and_capability(): void {
+		$this->boot();
+		$pages = array(
+			'own'    => 'theme_store',
+			'onpost' => '55',
+		);
+		foreach ( $pages as $slug => $post_id ) {
+			\NF\Plugin::optionsPageRegistry()->save(
+				array(
+					'title'      => $slug,
+					'slug'       => $slug,
+					'post_id'    => $post_id,
+					'capability' => 'edit_posts',
+				)
+			);
+		}
+		$method = new ReflectionMethod( \NF\Rest\ObjectFieldsController::class, 'resolveOptions' );
+		$allow  = new ReflectionMethod( \NF\Rest\ObjectFieldsController::class, 'optionsAllowed' );
+		$rest   = ( new ReflectionClass( \NF\Rest\ObjectFieldsController::class ) )->newInstanceWithoutConstructor();
+		$own    = $method->invoke( $rest, 'own' );
+		$onpost = $method->invoke( $rest, 'onpost' );
+		$this->assertSame( 'theme_store', $own['acf_id'] );
+		$this->assertSame( 55, $onpost['acf_id'] );
+		$this->assertSame( 'option', $method->invoke( $rest, 'option' )['acf_id'] );
+		$this->assertTrue( $allow->invoke( $rest, 'read', $own ) );
+		$this->assertFalse( $allow->invoke( $rest, 'read', $onpost ) );
+		$this->assertFalse( $allow->invoke( $rest, 'write', $own ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertTrue( $allow->invoke( $rest, 'read', $onpost ) );
+		$this->assertTrue( $allow->invoke( $rest, 'write', $own ) );
+		$this->assertFalse( $allow->invoke( $rest, 'write', $method->invoke( $rest, 'option' ) ) );
+	}
+
+	/**
 	 * Hidden sub-fields are refused on write; nested required sub-fields fail with a path key.
 	 */
 	public function test_patch_series_sub_fields(): void {

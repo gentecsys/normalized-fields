@@ -29,8 +29,8 @@ final class OptionsPages {
 	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry                $registry Collection registry.
-	 * @param OptionsPageRegistry|null     $pages    Page definitions (the plugin's registry when null).
+	 * @param LocalRegistry            $registry Collection registry.
+	 * @param OptionsPageRegistry|null $pages    Page definitions (the plugin's registry when null).
 	 */
 	public function __construct( private readonly LocalRegistry $registry, private readonly ?OptionsPageRegistry $pages = null ) {}
 
@@ -40,7 +40,8 @@ final class OptionsPages {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'admin_menu', array( $this, 'addPages' ) );
+		// After other plugins, as ACF does, so their menus can be parents.
+		add_action( 'admin_menu', array( $this, 'addPages' ), 99 );
 	}
 
 	/**
@@ -48,12 +49,17 @@ final class OptionsPages {
 	 *
 	 * @param LocalRegistry            $registry Collection registry.
 	 * @param OptionsPageRegistry|null $pages    Page definitions (the plugin's registry when null).
-	 * @return string[] Slugs as sanitize_key() leaves them; `acf-options` is the default page. Defined active pages come first.
+	 * @return string[] Slugs as sanitize_key() leaves them; `acf-options` is the default page. Defined active pages come first; a page switched off stays off when a rule names it.
 	 */
 	public static function slugs( LocalRegistry $registry, ?OptionsPageRegistry $pages = null ): array {
 		$out = array();
-		foreach ( array_keys( ( $pages ?? Plugin::optionsPageRegistry() )->active() ) as $defined ) {
-			$out[ $defined ] = $defined;
+		$off = array();
+		foreach ( ( $pages ?? Plugin::optionsPageRegistry() )->all() as $page ) {
+			if ( $page['active'] ) {
+				$out[ $page['slug'] ] = $page['slug'];
+			} else {
+				$off[ $page['slug'] ] = true;
+			}
 		}
 		foreach ( $registry->groups() as $group ) {
 			if ( isset( $group['active'] ) && ! $group['active'] ) {
@@ -65,7 +71,7 @@ final class OptionsPages {
 						continue;
 					}
 					$slug = sanitize_key( (string) ( $rule['value'] ?? '' ) );
-					if ( '' !== $slug ) {
+					if ( '' !== $slug && ! isset( $off[ $slug ] ) ) {
 						$out[ $slug ] = $slug;
 					}
 				}
@@ -101,11 +107,10 @@ final class OptionsPages {
 		if ( null !== $page ) {
 			return $page;
 		}
-		$title = OptionsPageRegistry::DEFAULT_SLUG === $slug ? __( 'Options', 'normalized-fields' ) : ucwords( str_replace( array( '-', '_' ), ' ', $slug ) );
 		return OptionsPageRegistry::normalise(
 			array(
 				'slug'       => $slug,
-				'title'      => $title,
+				'title'      => OptionsPageRegistry::titleFromSlug( $slug ),
 				'capability' => 'manage_options',
 				'position'   => 81,
 			)
@@ -122,40 +127,80 @@ final class OptionsPages {
 		foreach ( self::slugs( $this->registry, $this->pages ) as $slug ) {
 			$defs[ $slug ] = self::definition( $slug, $this->pages );
 		}
-		uasort( $defs, static fn( array $a, array $b ): int => ( '' === $a['parent'] ? 0 : 1 ) <=> ( '' === $b['parent'] ? 0 : 1 ) );
-		$first_child = array();
+		$children = array();
 		foreach ( $defs as $slug => $def ) {
-			$render = fn() => $this->render( $slug );
-			if ( '' === $def['parent'] ) {
-				$hook = add_menu_page( $def['title'], $def['menu_title'], $def['capability'], self::PREFIX . $slug, $render, $def['icon'], $def['position'] ?? 81 );
-			} else {
-				$parent = isset( $defs[ $def['parent'] ] ) ? self::PREFIX . $def['parent'] : $def['parent'];
-				$hook   = add_submenu_page( $parent, $def['title'], $def['menu_title'], $def['capability'], self::PREFIX . $slug, $render, $def['position'] );
-				if ( ! isset( $first_child[ $parent ] ) ) {
-					$first_child[ $parent ] = self::PREFIX . $slug;
+			$parent = self::parentMenu( $def, $defs );
+			if ( '' !== $parent ) {
+				$children[ $parent ][] = $slug;
+				continue;
+			}
+			$hook = add_menu_page( $def['title'], $def['menu_title'], $def['capability'], self::PREFIX . $slug, fn() => $this->render( (string) $slug ), $def['icon'], $def['position'] ?? 81 );
+			add_action( 'admin_print_scripts-' . $hook, array( EditFormBox::class, 'enqueueAssets' ) );
+		}
+		foreach ( $children as $parent => $slugs ) {
+			foreach ( $slugs as $slug ) {
+				$def  = $defs[ $slug ];
+				$hook = add_submenu_page( (string) $parent, $def['title'], $def['menu_title'], $def['capability'], self::PREFIX . $slug, fn() => $this->render( (string) $slug ), $def['position'] );
+				if ( is_string( $hook ) ) {
+					add_action( 'admin_print_scripts-' . $hook, array( EditFormBox::class, 'enqueueAssets' ) );
 				}
 			}
-			if ( is_string( $hook ) ) {
-				add_action( 'admin_print_scripts-' . $hook, array( EditFormBox::class, 'enqueueAssets' ) );
-				if ( '' === $def['parent'] && $def['redirect'] ) {
-					add_action( 'load-' . $hook, fn() => $this->redirectToChild( self::PREFIX . $slug, $first_child ) );
-				}
+			$own    = str_starts_with( (string) $parent, self::PREFIX ) ? ( $defs[ substr( (string) $parent, strlen( self::PREFIX ) ) ] ?? null ) : null;
+			$usable = array_filter( $slugs, static fn( $slug ): bool => current_user_can( $defs[ $slug ]['capability'] ) );
+			if ( null !== $own && $own['redirect'] && array() !== $usable ) {
+				// The page only opens its first sub page, so it gets no entry of its own in the submenu.
+				remove_submenu_page( (string) $parent, (string) $parent );
+				$target = self::PREFIX . reset( $usable );
+				add_action( 'load-toplevel_page_' . $parent, static fn() => self::redirectTo( $target ) );
 			}
 		}
 	}
 
 	/**
-	 * Send a top level page that has sub pages to its first sub page.
+	 * Menu slug to put a page under, or '' for the top level. A page whose parent isn't in the menu goes to the top level,
+	 * so it can still be reached; under a sub page it goes next to that sub page, as the menu has two levels.
 	 *
-	 * @param string               $menu_slug   Menu slug of the top level page.
-	 * @param array<string,string> $first_child First sub page per parent menu slug.
+	 * @param array<string,mixed>               $def  Page.
+	 * @param array<string,array<string,mixed>> $defs Every page in the menu, keyed by slug.
+	 * @return string
+	 */
+	private static function parentMenu( array $def, array $defs ): string {
+		$parent = $def['parent'];
+		$seen   = array( $def['slug'] => true );
+		while ( isset( $defs[ $parent ] ) ) {
+			if ( isset( $seen[ $parent ] ) ) {
+				return '';
+			}
+			$seen[ $parent ] = true;
+			$above           = $defs[ $parent ]['parent'];
+			if ( '' === $above || ( ! isset( $defs[ $above ] ) && ! self::inMenu( $above ) ) ) {
+				return self::PREFIX . $parent;
+			}
+			$parent = $above;
+		}
+		return '' !== $parent && self::inMenu( $parent ) ? $parent : '';
+	}
+
+	/**
+	 * Whether a menu slug is a top level admin menu.
+	 *
+	 * @param string $slug Menu slug.
+	 * @return bool
+	 */
+	private static function inMenu( string $slug ): bool {
+		global $menu;
+		return in_array( $slug, array_column( is_array( $menu ) ? $menu : array(), 2 ), true );
+	}
+
+	/**
+	 * Open another admin page instead of this one.
+	 *
+	 * @param string $menu_slug Menu slug.
 	 * @return void
 	 */
-	private function redirectToChild( string $menu_slug, array $first_child ): void {
-		if ( isset( $first_child[ $menu_slug ] ) ) {
-			wp_safe_redirect( admin_url( 'admin.php?page=' . $first_child[ $menu_slug ] ) );
-			exit;
-		}
+	private static function redirectTo( string $menu_slug ): void {
+		wp_safe_redirect( admin_url( 'admin.php?page=' . $menu_slug ) );
+		exit;
 	}
 
 	/**
