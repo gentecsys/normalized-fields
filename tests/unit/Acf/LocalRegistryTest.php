@@ -206,6 +206,24 @@ class LocalRegistryTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * `all` matches any taxonomy, role or comment, on that kind of screen only; `!=` with `all` never matches.
+	 */
+	public function test_all_matches_any_value() {
+		$r = $this->ruled(
+			array(
+				'g_tax'     => array( 'taxonomy', '==', 'all' ),
+				'g_tax_not' => array( 'taxonomy', '!=', 'all' ),
+				'g_role'    => array( 'user_role', '==', 'all' ),
+				'g_comment' => array( 'comment', '==', 'all' ),
+			)
+		);
+		$this->assertSame( array( 'g_tax' ), $this->keys( $r, array( 'taxonomy' => 'category' ) ) );
+		$this->assertSame( array( 'g_role' ), $this->keys( $r, array( 'user_form' => 'edit', 'user_role' => 'editor' ) ) );
+		$this->assertSame( array( 'g_comment' ), $this->keys( $r, array( 'comment' => 'comment' ) ) );
+		$this->assertSame( array(), $this->keys( $r, array( 'post_type' => 'post' ) ) );
+	}
+
+	/**
 	 * The logged-in user's role is checked on every screen, and a post's page template on post screens.
 	 */
 	public function test_current_user_role_and_page_template() {

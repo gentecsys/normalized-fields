@@ -329,7 +329,8 @@ final class LocalRegistry {
 				}
 				$have  = array_key_exists( $param, $screen ) ? array_map( 'strval', (array) $screen[ $param ] ) : null;
 				$value = (string) ( $rule['value'] ?? '' );
-				$equal = null !== $have && ( in_array( $value, $have, true ) || ( in_array( $param, array( 'user_form', 'nav_menu', 'nav_menu_item' ), true ) && 'all' === $value ) );
+				// `all` matches any value of any param (as in ACF).
+				$equal = null !== $have && ( 'all' === $value || in_array( $value, $have, true ) );
 				$ok    = '!=' === ( $rule['operator'] ?? '==' ) ? ! $equal : $equal;
 				if ( ! $ok ) {
 					$all = false;
