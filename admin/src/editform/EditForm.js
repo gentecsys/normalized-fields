@@ -81,6 +81,8 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 	const [ errors, setErrors ] = useState( {} );
 	const [ loadError, setLoadError ] = useState( '' );
 	const [ status, setStatus ] = useState( '' );
+	// Counts the terms added on this screen; a new round draws the controls afresh.
+	const [ round, setRound ] = useState( 0 );
 	const initial = useRef( {} );
 	const live = useRef( { form: null, values: {} } );
 	const base = `/nf/v1/admin/objects/${ type }/${ id }`;
@@ -162,40 +164,33 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 		previous.current = state;
 	}, [ state, save ] );
 
-	// Add New Category / Tag: the screen submits through AJAX and stays open. Clear the fields once WordPress
-	// accepted the term, so the next term does not inherit them.
+	// Add New Category / Tag: the screen adds the term over AJAX and stays open. Empty the fields once WordPress has
+	// added it, so the next term does not inherit them; other changes to the list leave them alone.
 	const addingTerm = 'term' === type && isNewObject( id );
 	useEffect( () => {
-		const host = addingTerm ? hostForm( mounts, false ) : null;
-		if ( ! host ) {
+		const jQuery = window.jQuery;
+		if ( ! addingTerm || ! jQuery ) {
 			return undefined;
 		}
-		const clear = () => {
-			setValues( { ...initial.current } );
-			setErrors( {} );
-		};
-		// A term row added to the list means WordPress accepted the term; a notice without an error does too.
-		const observer = new window.MutationObserver( ( records ) => {
-			const added = records.some( ( r ) => r.addedNodes.length > 0 );
-			const response = document.getElementById( 'ajax-response' );
-			if ( added && ! response?.querySelector( '.error, .notice-error' ) ) {
-				clear();
+		const onSuccess = ( event, xhr, settings ) => {
+			const sent = new URLSearchParams( String( settings?.data ?? '' ) );
+			const answer = xhr.responseXML;
+			if (
+				'add-tag' === sent.get( 'action' ) &&
+				answer &&
+				! answer.querySelector( 'wp_error' )
+			) {
+				setValues( { ...initial.current } );
+				setErrors( {} );
+				setRound( ( n ) => n + 1 );
 			}
-		} );
-		for ( const elId of [ 'the-list', 'ajax-response' ] ) {
-			const el = document.getElementById( elId );
-			if ( el ) {
-				observer.observe( el, { childList: true } );
-			}
-		}
-		host.addEventListener( 'reset', clear );
-		return () => {
-			observer.disconnect();
-			host.removeEventListener( 'reset', clear );
 		};
-	}, [ addingTerm, mounts ] );
+		jQuery( document ).on( 'ajaxSuccess', onSuccess );
+		return () => jQuery( document ).off( 'ajaxSuccess', onSuccess );
+	}, [ addingTerm ] );
 
-	// Keep the hidden input current on every change, so it does not depend on which submit event WordPress uses.
+	// Keep the hidden input current on every change, since WordPress reads the form from a click
+	// handler and cancels its submit.
 	useEffect( () => {
 		if ( addingTerm && form ) {
 			carryValues(
@@ -312,7 +307,7 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 						</fieldset>
 					</div>,
 					mount.el,
-					collection.key
+					`${ collection.key }-${ round }`
 				);
 			} ) }
 			{ statusNote }

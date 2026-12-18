@@ -351,7 +351,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 
 		$this->written                                = array();
 		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_tt' => '' ) );
-		$refused = $screens->checkNewTerm( 'Name', 'post_tag' );
+		$refused                                      = $screens->checkNewTerm( 'Name', 'post_tag' );
 		$this->assertInstanceOf( WP_Error::class, $refused );
 		$this->assertSame( 'nf_field_invalid', $refused->get_error_code() );
 		$this->assertStringContainsString( 'Normalized Fields', $refused->get_error_message() );
