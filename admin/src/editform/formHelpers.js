@@ -269,6 +269,49 @@ export function dirtyValues( fields, initial, current ) {
 }
 
 /**
+ * Whether a field, or a field inside a Group, must have a value.
+ *
+ * @param {Object} field Field definition.
+ * @return {boolean} True when it or a Group sub-field is required.
+ */
+function hasRequired( field ) {
+	return (
+		Boolean( Number( field.required ) ) ||
+		( field.type === 'group' &&
+			( field.sub_fields ?? [] ).some( hasRequired ) )
+	);
+}
+
+/**
+ * Values to send with an object being added: the filled fields, and the required ones even when empty, so the server
+ * can refuse them.
+ *
+ * @param {Object[]} fields  Field definitions of every collection.
+ * @param {Object}   initial Empty starting values, by field key.
+ * @param {Object}   current Values as edited, by field key.
+ * @return {Object} Values by field key.
+ */
+export function newObjectValues( fields, initial, current ) {
+	const out = dirtyValues( fields, initial, current );
+	for ( const field of fields ) {
+		if (
+			! ( field.key in out ) &&
+			field.key in current &&
+			isSupported( field.type ) &&
+			hasRequired( field )
+		) {
+			const next = stripIds( current[ field.key ] );
+			out[ field.key ] =
+				( field.type === 'link' || field.type === 'google_map' ) &&
+				isBlank( next )
+					? ''
+					: next;
+		}
+	}
+	return out;
+}
+
+/**
  * Turn a 422 response's `errors` (key => message) into a lookup for one field.
  *
  * @param {Object} errors Error messages by field key or dotted path.

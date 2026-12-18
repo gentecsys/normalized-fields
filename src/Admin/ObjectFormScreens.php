@@ -27,6 +27,13 @@ final class ObjectFormScreens {
 	public const NEW_VALUES_FIELD = 'nf_new_values';
 
 	/**
+	 * Values and field errors of a refused new user, so the screen can show them again.
+	 *
+	 * @var array{values:array<string,mixed>,errors:array<string,string>}|null
+	 */
+	private ?array $refused = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param LocalRegistry                  $registry   Collection registry.
@@ -36,8 +43,6 @@ final class ObjectFormScreens {
 		private readonly LocalRegistry $registry,
 		private readonly ?AdminObjectFormController $controller = null
 	) {}
-
-
 
 	/**
 	 * Add the hooks.
@@ -103,6 +108,11 @@ final class ObjectFormScreens {
 			return;
 		}
 		$this->mounts( 'user', 0, self::newUserScreens(), 'new' );
+		if ( null !== $this->refused ) {
+			// The hex flags leave nothing for esc_attr() to change, so typed entities such as &amp; survive.
+			$json = wp_json_encode( $this->refused, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+			printf( '<div hidden id="nf-refused-values" data-state="%s"></div>', esc_attr( (string) $json ) );
+		}
 	}
 
 	/**
@@ -122,7 +132,15 @@ final class ObjectFormScreens {
 		}
 		$target = $this->controller->target( 'user', 'new' );
 		$ok     = null === $target ? null : $this->controller->check( $target, $in );
+		// Shown again only when the user is refused, here or by WordPress; a created user redirects away.
+		$this->refused = array(
+			'values' => $in,
+			'errors' => array(),
+		);
 		if ( $ok instanceof \WP_Error ) {
+			$data = $ok->get_error_data();
+
+			$this->refused['errors'] = is_array( $data ) && is_array( $data['errors'] ?? null ) ? $data['errors'] : array();
 			$errors->add( 'nf_field_invalid', esc_html__( 'Some Normalized Fields values are invalid. Check the fields and try again.', 'normalized-fields' ) );
 		}
 	}

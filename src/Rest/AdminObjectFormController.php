@@ -48,8 +48,9 @@ final class AdminObjectFormController {
 		?\Closure $read = null,
 		?\Closure $write = null
 	) {
-		$this->read  = $read ?? static fn( string $key, mixed $id ): mixed => get_field( $key, $id, false );
-		$this->write = $write ?? static fn( string $key, mixed $value, mixed $id ): mixed => update_field( $key, $value, $id );
+		$this->read = $read ?? static fn( string $key, mixed $id ): mixed => get_field( $key, $id, false );
+		// update_field() removes slashes, as ACF does; add them so a typed backslash is kept.
+		$this->write = $write ?? static fn( string $key, mixed $value, mixed $id ): mixed => update_field( $key, wp_slash( $value ), $id );
 	}
 
 	/**

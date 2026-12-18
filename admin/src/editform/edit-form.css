@@ -139,11 +139,16 @@
 	margin: 0 0 8px;
 }
 
+/* Instructions read at 4.5:1 on the grey of the user and term screens too */
+.nf-edit-form .components-base-control__help {
+	color: var(--nf-stone-700);
+}
+
 /* Instructions in the custom controls match the components' help text */
 .nf-edit-field .description {
 	font-size: 12px;
 	line-height: 1.5;
-	color: #707070;
+	color: var(--nf-stone-700);
 }
 
 .nf-edit-field__set {

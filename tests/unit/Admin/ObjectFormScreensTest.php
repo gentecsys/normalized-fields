@@ -169,9 +169,10 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 				),
 				'fields'   => array(
 					array(
-						'key'  => 'field_nu',
-						'name' => 'nu',
-						'type' => 'text',
+						'key'      => 'field_nu',
+						'name'     => 'nu',
+						'type'     => 'text',
+						'required' => 1,
 					),
 				),
 			)
@@ -216,6 +217,17 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The values and errors printed for a refused user.
+	 *
+	 * @param string $html Screen HTML.
+	 * @return array<string,mixed>
+	 */
+	private function refusedState( string $html ): array {
+		$this->assertSame( 1, preg_match( '/id="nf-refused-values" data-state="([^"]*)"/', $html, $m ) );
+		return json_decode( html_entity_decode( $m[1], ENT_QUOTES ), true );
+	}
+
+	/**
 	 * Posted values are written to the new user; invalid ones add an error and write nothing.
 	 */
 	public function test_add_user_saves_posted_values(): void {
@@ -229,6 +241,28 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		$this->assertFalse( $errors->has_errors() );
 		$screens->saveNewUser( 77 );
 		$this->assertSame( array( 'user_77|field_nu' => 'hello' ), $this->written );
+
+		// WordPress refused the user: the screen prints the typed values again.
+		ob_start();
+		$screens->renderNewUser();
+		$this->assertSame(
+			array(
+				'values' => array( 'field_nu' => 'hello' ),
+				'errors' => array(),
+			),
+			$this->refusedState( (string) ob_get_clean() )
+		);
+
+		// A required field sent empty is refused, with its message.
+		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_nu' => '' ) );
+
+		$errors = new WP_Error();
+		$screens->checkNewUser( $errors, false );
+		$this->assertTrue( $errors->has_errors() );
+		ob_start();
+		$screens->renderNewUser();
+		$state = $this->refusedState( (string) ob_get_clean() );
+		$this->assertArrayHasKey( 'field_nu', $state['errors'] );
 
 		$this->written                                = array();
 		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_unknown' => 'x' ) );
