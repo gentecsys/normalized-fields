@@ -336,6 +336,30 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * With the NF schema behind, the values still go to the writer, which keeps them in meta, and the list of objects
+	 * waiting for a re-sync is left alone.
+	 */
+	public function test_add_term_saves_while_schema_is_behind(): void {
+		$screens = $this->newTermScreens();
+		$waiting = array(
+			'since'    => 1,
+			'objects'  => array( '12' ),
+			'overflow' => false,
+		);
+		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		update_option( \NF\Install\Upgrader::NEEDS_RESYNC, $waiting, false );
+		set_current_screen( 'edit-tags' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_POST['action'] = 'add-tag';
+
+		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_tt' => 'hello' ) );
+		$screens->saveNewTerm( 57, 57, 'post_tag' );
+		unset( $_POST['action'], $_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] );
+		$this->assertSame( array( 'term_57|field_tt' => 'hello' ), $this->written );
+		$this->assertSame( $waiting, get_option( \NF\Install\Upgrader::NEEDS_RESYNC ) );
+	}
+
+	/**
 	 * Posted values are written to the new term; an invalid value refuses the term and writes nothing.
 	 */
 	public function test_add_term_saves_posted_values(): void {
