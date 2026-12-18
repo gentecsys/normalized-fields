@@ -230,7 +230,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		$screens->saveNewUser( 77 );
 		$this->assertSame( array( 'user_77|field_nu' => 'hello' ), $this->written );
 
-		$this->written = array();
+		$this->written                                = array();
 		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_unknown' => 'x' ) );
 
 		$errors = new WP_Error();
