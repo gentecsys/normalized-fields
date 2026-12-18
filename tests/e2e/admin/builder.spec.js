@@ -1,13 +1,10 @@
 const { test, expect } = require( '@playwright/test' );
+const { login } = require( '../login' );
 
 const ADMIN = '/wp-admin/admin.php?page=nf';
 
 test.beforeEach( async ( { page } ) => {
-	await page.goto( '/wp-login.php' );
-	await page.fill( '#user_login', 'admin' );
-	await page.fill( '#user_pass', 'password' );
-	await page.click( '#wp-submit' );
-	await page.waitForURL( /wp-admin/ );
+	await login( page );
 } );
 
 test( 'builds a collection with a field and REST profile, and saves it', async ( {
