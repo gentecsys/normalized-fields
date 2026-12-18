@@ -106,10 +106,10 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The Appearance > Menus screen prints a mount for the selected menu's collections, and none without a menu.
+	 * The Appearance > Menus screen prints a mount for the selected menu's collections, and none without a menu or on the Manage Locations tab.
 	 */
 	public function test_menu_screen_prints_mount_for_selected_menu(): void {
-		global $nav_menu_selected_id;
+		global $nav_menu_selected_id, $locations_screen;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$menu_id = (int) wp_create_nav_menu( 'Footer' );
 		$r       = new LocalRegistry();
@@ -137,7 +137,13 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'data-type="term"', $html );
 		$this->assertStringContainsString( 'data-id="' . $menu_id . '"', $html );
 		$this->assertStringContainsString( 'data-collection="group_menu"', $html );
-		$this->assertStringContainsString( 'data-nf-move-into="#update-nav-menu"', $html );
+		$this->assertStringContainsString( 'id="nf-menu-fields"', $html );
+
+		$locations_screen = true;
+		ob_start();
+		$screens->renderMenu();
+		$this->assertSame( '', (string) ob_get_clean() );
+		$locations_screen = false;
 
 		$nav_menu_selected_id = 0;
 		ob_start();

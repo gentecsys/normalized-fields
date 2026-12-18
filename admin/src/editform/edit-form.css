@@ -4,6 +4,23 @@
 	padding: 0;
 }
 
+/* Appearance > Menus: one more section of the menu, like core's Menu Settings above it */
+.nf-menu-fields {
+	padding: 4px 10px 16px;
+	border-top: 1px solid #dcdcde;
+	background: #fff;
+}
+
+/* Keep a focused control clear of core's sticky save bar */
+.nf-menu-fields :is(input, textarea, select, button, a) {
+	scroll-margin-bottom: 80px;
+}
+
+.nf-menu-fields > h2 {
+	margin: 1em 0;
+	font-size: 1.3em;
+}
+
 /* Message above the first collection */
 .nf-edit-form > .components-notice {
 	margin: 0 0 16px;

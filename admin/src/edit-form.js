@@ -2,16 +2,21 @@ import { createRoot } from '@wordpress/element';
 import EditForm from './editform/EditForm';
 import './editform/edit-form.css';
 
-// One form drives every collection box on the screen (one save), drawing each collection into its own box.
-// A wrapper that core gives no hook for (the menu fields) moves into the screen's own form, so the save is held.
-document.querySelectorAll( '[data-nf-move-into]' ).forEach( ( box ) => {
-	const target = document.querySelector( box.dataset.nfMoveInto );
-	if ( target ) {
-		const footer = target.querySelector( '#nav-menu-footer' );
-		( footer?.parentNode ?? target ).insertBefore( box, footer ?? null );
-	}
-} );
+// Core has no hook inside the menu form, so the menu's fields are printed in the page footer and moved above the form's
+// save bar here. Inside the form, they hold its submit until they are saved.
+const menuFields = document.getElementById( 'nf-menu-fields' );
+if ( menuFields ) {
+	const saveBar = document.querySelector(
+		'#update-nav-menu #nav-menu-footer'
+	);
+	saveBar?.before( menuFields );
+	// Core scrolls a focused control clear of this sticky bar, the bar's own buttons included: pressing Save Menu moved
+	// the button from under the pointer, and the click was lost unless the page was at its end.
+	saveBar?.addEventListener( 'focus', ( e ) => e.stopPropagation(), true );
+	menuFields.hidden = false;
+}
 
+// One form drives every collection box on the screen (one save), drawing each collection into its own box.
 const mounts = [ ...document.querySelectorAll( '.nf-edit-form-mount' ) ];
 if ( mounts.length > 0 ) {
 	const { type, id } = mounts[ 0 ].dataset;

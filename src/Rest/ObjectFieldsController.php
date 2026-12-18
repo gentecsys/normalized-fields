@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Rest;
 
 use NF\Acf\LocalRegistry;
+use NF\Admin\ObjectFormScreens;
 use NF\Install\Upgrader;
 
 /**
@@ -427,7 +428,7 @@ final class ObjectFieldsController {
 					'id'     => $id,
 					'acf_id' => 'term_' . $id,
 					'term'   => $term,
-					'screen' => array( 'taxonomy' => $term->taxonomy ),
+					'screen' => 'nav_menu' === $term->taxonomy ? ObjectFormScreens::menuScreens( $id )[0] : array( 'taxonomy' => $term->taxonomy ),
 				);
 			case 'user':
 				$user = get_userdata( $id );

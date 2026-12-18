@@ -70,6 +70,14 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 				'fields'   => array( array( 'key' => 'field_o', 'name' => 'o', 'type' => 'text', 'show_in_rest' => 1 ) ),
 			)
 		);
+		$r->addGroup(
+			array(
+				'key'      => 'group_menu',
+				'title'    => 'Menu',
+				'location' => array( array( array( 'param' => 'nav_menu', 'operator' => '==', 'value' => 'all' ) ) ),
+				'fields'   => array( array( 'key' => 'field_m', 'name' => 'm', 'type' => 'text', 'show_in_rest' => 1 ) ),
+			)
+		);
 		$this->values = array();
 		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
 
@@ -340,5 +348,21 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$res = $this->call( 'PATCH', '/nf/v1/options/option/fields', array( 'fields' => array( 'o' => '1' ) ) );
 		$this->assertSame( 503, $res->get_status() );
 		$this->assertSame( array(), $this->values );
+	}
+
+	/**
+	 * A menu's fields match menu rules; only people who may edit the menu can read or write them.
+	 */
+	public function test_menu_fields(): void {
+		$this->boot();
+		$menu                                 = (int) wp_create_nav_menu( 'Main' );
+		$this->values[ "term_$menu|field_m" ] = 'x';
+		$url                                  = "/nf/v1/term/$menu/fields";
+		$this->assertContains( $this->call( 'GET', $url )->get_status(), array( 401, 403, 404 ) );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$res = $this->call( 'GET', $url );
+		$this->assertSame( 200, $res->get_status() );
+		$this->assertSame( 'x', ( (array) $res->get_data()['fields'] )['m'] );
 	}
 }
