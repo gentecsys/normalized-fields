@@ -55,10 +55,28 @@ cp -R "$TMPDIR"/wp-extract/*/. "$WP_CORE_DIR/"
 # Fetched with git from GitHub (no svn, so CI needs no apt-get): shallow, blobs on demand,
 # only the two test folders plus the root files.
 DEVELOP="$TMPDIR/wordpress-develop"
-rm -rf "$DEVELOP"
-git clone --quiet --depth 1 --branch "$TESTS_REF" --filter=blob:none --sparse \
-	https://github.com/WordPress/wordpress-develop.git "$DEVELOP"
-git -C "$DEVELOP" sparse-checkout set tests/phpunit/includes tests/phpunit/data
+# git has no retry of its own, and a dead connection takes it five minutes to give up (macOS has no timeout command).
+LIMIT=''
+if command -v timeout > /dev/null; then
+	LIMIT='timeout 120'
+fi
+fetch_tests() {
+	rm -rf "$DEVELOP"
+	$LIMIT git clone --quiet --depth 1 --branch "$TESTS_REF" --filter=blob:none --sparse \
+		https://github.com/WordPress/wordpress-develop.git "$DEVELOP" &&
+		$LIMIT git -C "$DEVELOP" sparse-checkout set tests/phpunit/includes tests/phpunit/data
+}
+for try in 1 2 3 4; do
+	if fetch_tests; then
+		break
+	fi
+	if [[ $try == 4 ]]; then
+		echo 'Could not fetch the WordPress test files.'
+		exit 1
+	fi
+	echo "Fetching the test files failed (try $try); trying again"
+	sleep $((try * 5))
+done
 rm -rf "$WP_TESTS_DIR/includes" "$WP_TESTS_DIR/data"
 cp -R "$DEVELOP/tests/phpunit/includes" "$WP_TESTS_DIR/includes"
 cp -R "$DEVELOP/tests/phpunit/data" "$WP_TESTS_DIR/data"
