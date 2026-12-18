@@ -115,7 +115,12 @@ final class OptionsPages {
 		}
 		$id = 'acf-options' === $slug ? 'option' : $slug;
 		echo '<div class="wrap"><h1>' . esc_html( get_admin_page_title() ) . '</h1>';
+		if ( self::wasSaved( $slug ) ) {
+			// The browser submits this form only after the fields were saved through the REST API.
+			echo '<div id="nf-options-saved" class="notice notice-success is-dismissible" role="status"><p>' . esc_html__( 'Changes saved.', 'normalized-fields' ) . '</p></div>';
+		}
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin.php?page=' . self::PREFIX . $slug ) ) . '">';
+		wp_nonce_field( 'nf_options_saved_' . $slug, 'nf_options_nonce' );
 		foreach ( $this->registry->groups( array( 'options_page' => $slug ) ) as $group ) {
 			if ( isset( $group['active'] ) && ! $group['active'] ) {
 				continue;
@@ -128,5 +133,18 @@ final class OptionsPages {
 			);
 		}
 		echo '<p class="submit"><button type="submit" class="button button-primary">' . esc_html__( 'Save changes', 'normalized-fields' ) . '</button></p></form></div>';
+	}
+
+	/**
+	 * Whether this request is the form coming back after a save.
+	 *
+	 * @param string $slug Options page slug.
+	 * @return bool
+	 */
+	public static function wasSaved( string $slug ): bool {
+		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] || ! isset( $_POST['nf_options_nonce'] ) ) {
+			return false;
+		}
+		return false !== wp_verify_nonce( sanitize_text_field( wp_unslash( (string) $_POST['nf_options_nonce'] ) ), 'nf_options_saved_' . $slug );
 	}
 }
