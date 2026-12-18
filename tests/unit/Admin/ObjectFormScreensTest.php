@@ -92,6 +92,52 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A menu's screen carries its ID and each theme location it is assigned to.
+	 */
+	public function test_menu_screens_carry_id_and_locations(): void {
+		$menu_id = (int) wp_create_nav_menu( 'Main' );
+		register_nav_menu( 'primary', 'Primary' );
+		set_theme_mod( 'nav_menu_locations', array( 'primary' => $menu_id ) );
+		$this->assertSame(
+			array( array( 'nav_menu' => array( (string) $menu_id, 'location/primary' ) ) ),
+			ObjectFormScreens::menuScreens( $menu_id )
+		);
+		$this->assertSame( array( array( 'nav_menu' => array( '99999' ) ) ), ObjectFormScreens::menuScreens( 99999 ) );
+	}
+
+	/**
+	 * The Appearance > Menus screen prints a mount for the selected menu's collections, and none without a menu.
+	 */
+	public function test_menu_screen_prints_mount_for_selected_menu(): void {
+		global $nav_menu_selected_id;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$menu_id = (int) wp_create_nav_menu( 'Footer' );
+		$r       = new LocalRegistry();
+		$r->addGroup(
+			array(
+				'key'      => 'group_menu',
+				'title'    => 'Menu fields',
+				'location' => array( array( array( 'param' => 'nav_menu', 'operator' => '==', 'value' => (string) $menu_id ) ) ),
+			)
+		);
+		$screens = new ObjectFormScreens( $r );
+
+		$nav_menu_selected_id = $menu_id;
+		ob_start();
+		$screens->renderMenu();
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'data-type="term"', $html );
+		$this->assertStringContainsString( 'data-id="' . $menu_id . '"', $html );
+		$this->assertStringContainsString( 'data-collection="group_menu"', $html );
+		$this->assertStringContainsString( 'data-nf-move-into="#update-nav-menu"', $html );
+
+		$nav_menu_selected_id = 0;
+		ob_start();
+		$screens->renderMenu();
+		$this->assertSame( '', (string) ob_get_clean() );
+	}
+
+	/**
 	 * Nothing prints without the capability.
 	 */
 	public function test_term_screen_needs_capability(): void {

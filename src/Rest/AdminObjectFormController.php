@@ -11,6 +11,7 @@ namespace NF\Rest;
 
 use NF\Acf\LinkValue;
 use NF\Acf\LocalRegistry;
+use NF\Admin\ObjectFormScreens;
 use NF\Admin\OptionsPages;
 use NF\Install\Upgrader;
 
@@ -460,7 +461,7 @@ final class AdminObjectFormController {
 					'type'   => 'term',
 					'id'     => $num,
 					'acf_id' => 'term_' . $num,
-					'screen' => array( 'taxonomy' => $term->taxonomy ),
+					'screen' => 'nav_menu' === $term->taxonomy ? ObjectFormScreens::menuScreens( $num )[0] : array( 'taxonomy' => $term->taxonomy ),
 				) : null;
 			case 'user':
 				$user = get_userdata( $num );

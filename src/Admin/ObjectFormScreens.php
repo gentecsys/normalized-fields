@@ -59,7 +59,51 @@ final class ObjectFormScreens {
 		add_action( 'user_profile_update_errors', array( $this, 'checkNewUser' ), 10, 2 );
 		add_action( 'user_register', array( $this, 'saveNewUser' ) );
 		add_action( 'add_meta_boxes_comment', array( $this, 'addCommentBoxes' ) );
+		add_action( 'admin_footer-nav-menus.php', array( $this, 'renderMenu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
+	}
+
+	/**
+	 * Location params of a menu: its ID and `location/<slug>` for every theme location it is assigned to.
+	 *
+	 * @param int $menu_id Menu (nav_menu term) ID.
+	 * @return array<int,array<string,string[]>>
+	 */
+	public static function menuScreens( int $menu_id ): array {
+		$values = array( (string) $menu_id );
+		foreach ( get_nav_menu_locations() as $slug => $assigned ) {
+			if ( (int) $assigned === $menu_id ) {
+				$values[] = 'location/' . $slug;
+			}
+		}
+		return array( array( 'nav_menu' => $values ) );
+	}
+
+	/**
+	 * The menu being edited on Appearance > Menus, or 0 when none is saved yet.
+	 *
+	 * @return int
+	 */
+	private static function selectedMenu(): int {
+		global $nav_menu_selected_id;
+		$menu_id = absint( $nav_menu_selected_id ?? 0 );
+		return ( $menu_id > 0 && term_exists( $menu_id, 'nav_menu' ) && current_user_can( 'edit_term', $menu_id ) ) ? $menu_id : 0;
+	}
+
+	/**
+	 * Print the menu's mount points on Appearance > Menus. Core has no hook inside the menu form, so the script moves
+	 * the wrapper into the form, where the screen's own save button holds until the fields are saved.
+	 *
+	 * @return void
+	 */
+	public function renderMenu(): void {
+		$menu_id = self::selectedMenu();
+		if ( $menu_id < 1 || array() === $this->collections( self::menuScreens( $menu_id ) ) ) {
+			return;
+		}
+		echo '<div id="nf-menu-fields" class="nf-menu-fields" data-nf-move-into="#update-nav-menu">';
+		$this->mounts( 'term', $menu_id, self::menuScreens( $menu_id ) );
+		echo '</div>';
 	}
 
 	/**
@@ -384,10 +428,16 @@ final class ObjectFormScreens {
 	 * @return void
 	 */
 	public function enqueue( string $hook ): void {
-		if ( ! in_array( $hook, array( 'term.php', 'profile.php', 'user-edit.php', 'user-new.php', 'edit-tags.php', 'comment.php' ), true ) ) {
+		if ( ! in_array( $hook, array( 'nav-menus.php', 'term.php', 'profile.php', 'user-edit.php', 'user-new.php', 'edit-tags.php', 'comment.php' ), true ) ) {
 			return;
 		}
-		if ( 'comment.php' === $hook ) {
+		if ( 'nav-menus.php' === $hook ) {
+			$menu_id = self::selectedMenu();
+			if ( $menu_id < 1 ) {
+				return;
+			}
+			$screens = self::menuScreens( $menu_id );
+		} elseif ( 'comment.php' === $hook ) {
 			$screens = self::commentScreens();
 		} elseif ( 'user-new.php' === $hook ) {
 			$screens = self::newUserScreens();

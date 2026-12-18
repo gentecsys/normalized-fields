@@ -3,6 +3,18 @@ import EditForm from './editform/EditForm';
 import './editform/edit-form.css';
 
 // One form drives every collection box on the screen (one save), drawing each collection into its own box.
+// A wrapper that core gives no hook for (the menu fields) moves into the screen's own form, so the save is held.
+document.querySelectorAll( '[data-nf-move-into]' ).forEach( ( box ) => {
+	const target = document.querySelector( box.dataset.nfMoveInto );
+	if ( target ) {
+		const footer = target.querySelector( '#nav-menu-footer' );
+		target.insertBefore(
+			box,
+			footer?.parentNode === target ? footer : null
+		);
+	}
+} );
+
 const mounts = [ ...document.querySelectorAll( '.nf-edit-form-mount' ) ];
 if ( mounts.length > 0 ) {
 	const { type, id } = mounts[ 0 ].dataset;
