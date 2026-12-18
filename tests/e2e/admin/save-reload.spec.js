@@ -125,6 +125,17 @@ async function login( page ) {
 }
 
 /**
+ * Wait for WordPress's message after a save. The address is no guide: WordPress removes `updated=1` and the like from
+ * it while the page loads.
+ *
+ * @param {import('@playwright/test').Page} page Page.
+ * @param {string}                          text Message.
+ */
+async function expectMessage( page, text ) {
+	await expect( page.locator( '#message' ) ).toContainText( text );
+}
+
+/**
  * Call a REST route from the logged-in admin page, with the cookie nonce.
  *
  * @param {import('@playwright/test').Page} page   Page on a wp-admin screen.
@@ -594,7 +605,7 @@ test.describe( 'save and reload on every location', () => {
 		await page.goto( url );
 		await fill( page );
 		await page.getByRole( 'button', { name: 'Update' } ).click();
-		await page.waitForURL( /message=3/ );
+		await expectMessage( page, 'Category updated.' );
 		await page.goto( url );
 		await expectFilled( page );
 		await rest( page, `/wp/v2/categories/${ term.id }`, 'DELETE', {
@@ -640,7 +651,7 @@ test.describe( 'save and reload on every location', () => {
 		await page.goto( url );
 		await fill( page );
 		await page.getByRole( 'button', { name: 'Update Profile' } ).click();
-		await page.waitForURL( /updated=1/ );
+		await expectMessage( page, 'Profile updated.' );
 		await page.goto( url );
 		await expectFilled( page );
 	} );
@@ -674,7 +685,7 @@ test.describe( 'save and reload on every location', () => {
 				.getByLabel( 'Text field', { exact: true } )
 		).toBeVisible();
 		await page.getByRole( 'button', { name: 'Update Profile' } ).click();
-		await page.waitForURL( /updated=1/ );
+		await expectMessage( page, 'Profile updated.' );
 	} );
 
 	test( 'options page', async ( { page } ) => {
