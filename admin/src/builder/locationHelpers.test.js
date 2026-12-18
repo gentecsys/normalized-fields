@@ -49,9 +49,13 @@ test( 'problems and cleaning', () => {
 
 test( 'object screen params are offered', () => {
 	const values = h.PARAMS.map( ( p ) => p.value );
-	[ 'comment', 'options_page', 'user_form' ].forEach( ( v ) =>
-		assert.ok( values.includes( v ) )
-	);
+	[
+		'comment',
+		'options_page',
+		'user_form',
+		'nav_menu',
+		'nav_menu_item',
+	].forEach( ( v ) => assert.ok( values.includes( v ) ) );
 	assert.strictEqual(
 		h.PARAMS.find( ( p ) => p.value === 'options_page' ).source,
 		'optionsPages'

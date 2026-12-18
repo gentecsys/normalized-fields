@@ -24,6 +24,8 @@ const PARAM_LABELS = {
 	comment: __( 'Comment', 'normalized-fields' ),
 	options_page: __( 'Options page', 'normalized-fields' ),
 	user_form: __( 'User form', 'normalized-fields' ),
+	nav_menu: __( 'Menu', 'normalized-fields' ),
+	nav_menu_item: __( 'Menu item', 'normalized-fields' ),
 	current_user_role: __( 'Current user role', 'normalized-fields' ),
 };
 
@@ -118,7 +120,8 @@ export default function LocationRules( { groups, onChange } ) {
 						} ) );
 						if (
 							param?.source === 'roles' ||
-							param?.source === 'taxonomies'
+							param?.source === 'taxonomies' ||
+							param?.source === 'menus'
 						) {
 							options.unshift( {
 								value: 'all',

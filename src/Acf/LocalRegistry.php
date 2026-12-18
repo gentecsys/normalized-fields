@@ -47,7 +47,7 @@ final class LocalRegistry {
 		'comment'           => 'comment',
 		'options_page'      => 'options',
 		'nav_menu'          => 'menu',
-		'nav_menu_item'     => 'menu',
+		'nav_menu_item'     => 'menu_item',
 		'current_user_role' => 'any',
 		'current_user'      => 'any',
 	);
@@ -64,7 +64,7 @@ final class LocalRegistry {
 		'comment'       => 'comment',
 		'options_page'  => 'options',
 		'nav_menu'      => 'menu',
-		'nav_menu_item' => 'menu',
+		'nav_menu_item' => 'menu_item',
 	);
 
 	/**
@@ -329,7 +329,7 @@ final class LocalRegistry {
 				}
 				$have  = array_key_exists( $param, $screen ) ? array_map( 'strval', (array) $screen[ $param ] ) : null;
 				$value = (string) ( $rule['value'] ?? '' );
-				$equal = null !== $have && ( in_array( $value, $have, true ) || ( 'user_form' === $param && 'all' === $value ) );
+				$equal = null !== $have && ( in_array( $value, $have, true ) || ( in_array( $param, array( 'user_form', 'nav_menu', 'nav_menu_item' ), true ) && 'all' === $value ) );
 				$ok    = '!=' === ( $rule['operator'] ?? '==' ) ? ! $equal : $equal;
 				if ( ! $ok ) {
 					$all = false;

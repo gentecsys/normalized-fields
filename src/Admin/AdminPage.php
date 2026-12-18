@@ -162,6 +162,7 @@ final class AdminPage {
 					'label' => __( 'Edit user', 'normalized-fields' ),
 				),
 			),
+			'menus'        => array(),
 			'optionsPages' => array(
 				array(
 					'value' => 'acf-options',
@@ -178,6 +179,22 @@ final class AdminPage {
 					);
 				}
 			}
+		}
+		foreach ( wp_get_nav_menus() as $menu ) {
+			$out['menus'][] = array(
+				'value' => (string) $menu->term_id,
+				'label' => (string) $menu->name,
+			);
+		}
+		foreach ( get_registered_nav_menus() as $slug => $name ) {
+			$out['menus'][] = array(
+				'value' => 'location/' . $slug,
+				'label' => sprintf(
+					/* translators: %s: theme menu location name. */
+					__( 'Location: %s', 'normalized-fields' ),
+					(string) $name
+				),
+			);
 		}
 		foreach ( wp_get_theme()->get_page_templates() as $file => $name ) {
 			$out['templates'][] = array(
