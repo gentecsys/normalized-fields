@@ -84,6 +84,14 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 				'fields'   => array( array( 'key' => 'field_o', 'name' => 'o', 'type' => 'text' ) ),
 			)
 		);
+		$r->addGroup(
+			array(
+				'key'      => 'group_item',
+				'title'    => 'Menu item',
+				'location' => array( array( array( 'param' => 'nav_menu_item', 'operator' => '==', 'value' => 'location/nf_primary' ) ) ),
+				'fields'   => array( array( 'key' => 'field_i', 'name' => 'i', 'type' => 'text' ) ),
+			)
+		);
 		$this->values = array();
 		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
 		$read  = fn( string $key, mixed $id ): mixed => $this->values[ $id . '|' . $key ] ?? null;
@@ -303,5 +311,39 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		$this->boot();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->assertSame( 404, $this->call( 'GET', '/nf/v1/admin/objects/options/not-a-page/form' )->get_status() );
+	}
+
+	/**
+	 * A menu item matches the rules of its menu; an item not in a menu yet takes the menu named in the request.
+	 */
+	public function test_menu_item_form_and_menu_hint(): void {
+		$this->boot();
+		register_nav_menu( 'nf_primary', 'Primary' );
+		$menu = (int) wp_create_nav_menu( 'Main' );
+		set_theme_mod( 'nav_menu_locations', array( 'nf_primary' => $menu ) );
+		$args   = array( 'menu-item-title' => 'A', 'menu-item-url' => 'https://example.com/' );
+		$listed = (int) wp_update_nav_menu_item( $menu, 0, $args + array( 'menu-item-status' => 'publish' ) );
+		$added  = (int) wp_update_nav_menu_item( 0, 0, $args );
+		$form   = function ( int $id, int $hint = 0 ): WP_REST_Response {
+			$request = new WP_REST_Request( 'GET', "/nf/v1/admin/objects/post/$id/form" );
+			$request->set_query_params( $hint > 0 ? array( 'menu' => (string) $hint ) : array() );
+			return rest_get_server()->dispatch( $request );
+		};
+		$keys   = fn( WP_REST_Response $res ): array => array_column( $res->get_data()['collections'], 'key' );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertSame( 403, $form( $listed )->get_status() );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( array( 'group_item' ), $keys( $form( $listed ) ) );
+		$this->assertSame( array(), $keys( $form( $added ) ) );
+		$this->assertSame( array( 'group_item' ), $keys( $form( $added, $menu ) ) );
+
+		$request = new WP_REST_Request( 'PUT', "/nf/v1/admin/objects/post/$added/values" );
+		$request->set_query_params( array( 'menu' => (string) $menu ) );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body( (string) wp_json_encode( array( 'values' => array( 'field_i' => 'x' ) ) ) );
+		$this->assertSame( 200, rest_get_server()->dispatch( $request )->get_status() );
+		$this->assertSame( 'x', $this->values[ $added . '|field_i' ] );
 	}
 }
