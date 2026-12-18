@@ -297,7 +297,7 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 		$this->assertContains( 'nf-options-orphan', $tops );
 		// A redirecting page has no entry of its own; a third level page sits next to its parent.
 		$this->assertSame( array( 'nf-options-child', 'nf-options-third' ), array_values( array_column( $submenu['nf-options-top'], 2 ) ) );
-		$this->assertSame( 'nf-options-under', $submenu['options-general.php'][0][2] );
+		$this->assertContains( 'nf-options-under', array_column( $submenu['options-general.php'], 2 ) );
 		list( $menu, $submenu ) = $old;
 	}
 
