@@ -423,6 +423,7 @@ final class AdminObjectFormController {
 	 *
 	 * @param string $type Object type.
 	 * @param string $id   Object ID or options slug.
+	 * @param int    $menu Menu a menu item is being added to (0 when none).
 	 * @return array<string,mixed>|null
 	 */
 	private function resolve( string $type, string $id, int $menu = 0 ): ?array {

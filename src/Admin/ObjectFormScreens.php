@@ -67,7 +67,8 @@ final class ObjectFormScreens {
 	/**
 	 * Location params of a menu: its ID and `location/<slug>` for every theme location it is assigned to.
 	 *
-	 * @param int $menu_id Menu (nav_menu term) ID.
+	 * @param int    $menu_id Menu (nav_menu term) ID.
+	 * @param string $param   Location param to carry the values (`nav_menu` or `nav_menu_item`).
 	 * @return array<int,array<string,string[]>>
 	 */
 	public static function menuScreens( int $menu_id, string $param = 'nav_menu' ): array {
