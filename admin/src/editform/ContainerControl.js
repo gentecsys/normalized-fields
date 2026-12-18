@@ -386,7 +386,8 @@ export function SeriesControl( {
 					{ __( 'No rows yet.', 'normalized-fields' ) }
 				</p>
 			) : (
-				<ol className="nf-series__rows" start={ bounds.start + 1 }>
+				// Not ol and li: Appearance > Menus counts every li inside a menu as a menu item.
+				<div className="nf-series__rows" role="list">
 					{ rows
 						.slice( bounds.start, bounds.end )
 						.map( ( row, j ) => {
@@ -401,7 +402,8 @@ export function SeriesControl( {
 								i + 1
 							);
 							return (
-								<li
+								<div
+									role="listitem"
 									key={ id }
 									className={ `nf-series__row${
 										isOpen ? ' is-open' : ''
@@ -639,10 +641,10 @@ export function SeriesControl( {
 											/>
 										</div>
 									) }
-								</li>
+								</div>
 							);
 						} ) }
-				</ol>
+				</div>
 			) }
 			{ bounds.pages > 1 && (
 				<nav

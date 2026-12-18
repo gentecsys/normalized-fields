@@ -1,20 +1,19 @@
 import { createRoot } from '@wordpress/element';
 import EditForm from './editform/EditForm';
+import { openMenuItem } from './editform/submitHold';
 import './editform/edit-form.css';
 
 // Core has no hook inside the menu form, so the menu's fields are printed in the page footer and moved above the form's
 // save bar here. Inside the form, they hold its submit until they are saved.
 const menuFields = document.getElementById( 'nf-menu-fields' );
+const saveBar = document.querySelector( '#update-nav-menu #nav-menu-footer' );
 if ( menuFields ) {
-	const saveBar = document.querySelector(
-		'#update-nav-menu #nav-menu-footer'
-	);
 	saveBar?.before( menuFields );
-	// Core scrolls a focused control clear of this sticky bar, the bar's own buttons included: pressing Save Menu moved
-	// the button from under the pointer, and the click was lost unless the page was at its end.
-	saveBar?.addEventListener( 'focus', ( e ) => e.stopPropagation(), true );
 	menuFields.hidden = false;
 }
+// Core scrolls a focused control clear of this sticky bar, the bar's own buttons included: pressing Save Menu moved the
+// button from under the pointer, and the click was lost unless the page was at its end.
+saveBar?.addEventListener( 'focus', ( e ) => e.stopPropagation(), true );
 
 const roots = new Map();
 
@@ -67,9 +66,15 @@ function mountForms( found ) {
 	}
 }
 
-mountForms( [ ...document.querySelectorAll( '.nf-edit-form-mount' ) ] );
+// A menu can hold a hundred items: an item's form loads when its panel is first opened.
+mountForms(
+	[ ...document.querySelectorAll( '.nf-edit-form-mount' ) ].filter(
+		( el ) => ! el.closest( 'li.menu-item-edit-inactive' )
+	)
+);
 
-// Menu items added without a reload arrive with their own mounts; items removed take their form down.
+// Items added without a reload get their form at once, so their required fields are asked for; items removed take
+// their form down.
 const menuItems = document.getElementById( 'menu-to-edit' );
 if ( menuItems ) {
 	new window.MutationObserver( ( records ) => {
@@ -91,10 +96,26 @@ if ( menuItems ) {
 				}
 			}
 		}
-		mountForms( [
-			...menuItems.querySelectorAll(
-				'.nf-edit-form-mount:not([data-nf-mounted])'
-			),
-		] );
-	} ).observe( menuItems, { childList: true, subtree: true } );
+		const added = records
+			.flatMap( ( record ) => [ ...record.addedNodes ] )
+			.filter( ( node ) => node.nodeType === 1 && node.isConnected );
+		const opened = records
+			.map( ( record ) => record.target )
+			.filter( ( el ) => el.matches( 'li.menu-item-edit-active' ) );
+		mountForms(
+			[ ...new Set( [ ...opened, ...added ] ) ].flatMap( ( el ) => [
+				...el.querySelectorAll( '.nf-edit-form-mount' ),
+			] )
+		);
+	} ).observe( menuItems, {
+		childList: true,
+		subtree: true,
+		attributeFilter: [ 'class' ],
+	} );
+	// The browser cannot show its message on a field in a closed panel, and the save would stop without a word.
+	menuItems.addEventListener(
+		'invalid',
+		( e ) => openMenuItem( e.target ),
+		true
+	);
 }

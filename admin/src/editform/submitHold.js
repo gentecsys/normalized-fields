@@ -8,6 +8,17 @@
 const holds = new WeakMap();
 
 /**
+ * Open the menu item panel around an element when it is closed (Appearance > Menus), so a refused field can be seen.
+ *
+ * @param {?Element} el Element inside the panel.
+ */
+export function openMenuItem( el ) {
+	el?.closest( 'li.menu-item-edit-inactive' )
+		?.querySelector( '.item-edit' )
+		?.click();
+}
+
+/**
  * @param {HTMLFormElement} form Form to hold.
  * @return {{saves: Set<{save: () => Promise<boolean>, reveal: ?() => void}>, off: () => void}} The hold of the form.
  */

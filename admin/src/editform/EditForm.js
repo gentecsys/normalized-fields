@@ -10,7 +10,7 @@ import {
 } from '@wordpress/element';
 import { Notice, Spinner } from '@wordpress/components';
 import FieldControl from './FieldControl';
-import { holdSubmit } from './submitHold';
+import { holdSubmit, openMenuItem } from './submitHold';
 import {
 	hostForm,
 	valuesToSend,
@@ -240,12 +240,7 @@ export default function EditForm( {
 			return undefined;
 		}
 		// A menu item's panel is collapsed when its fields are refused: open it.
-		const reveal = () => {
-			const item = mounts[ 0 ]?.el?.closest(
-				'li.menu-item-edit-inactive'
-			);
-			item?.querySelector( '.item-edit' )?.click();
-		};
+		const reveal = () => openMenuItem( mounts[ 0 ]?.el );
 		return holdSubmit( post, save, reveal );
 	}, [ save, mounts, addingTerm ] );
 
@@ -301,7 +296,7 @@ export default function EditForm( {
 							{ collection.fields.map( ( field ) => (
 								<FieldControl
 									key={ field.key }
-									idBase="nf-edit"
+									idBase={ `nf-edit-${ type }-${ id }` }
 									field={ field }
 									value={ values[ field.key ] }
 									errors={ errors }

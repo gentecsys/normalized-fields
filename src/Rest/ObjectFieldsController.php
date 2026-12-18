@@ -412,7 +412,7 @@ final class ObjectFieldsController {
 					'id'     => $id,
 					'acf_id' => $id,
 					'post'   => $post,
-					'screen' => array(
+					'screen' => 'nav_menu_item' === $post->post_type ? ObjectFormScreens::menuItemScreens( ObjectFormScreens::menuOfItem( $id ) )[0] : array(
 						'post_type'   => $post->post_type,
 						'post'        => (string) $id,
 						'post_status' => $post->post_status,
