@@ -11,7 +11,6 @@ import {
 import { Notice, Spinner } from '@wordpress/components';
 import FieldControl from './FieldControl';
 import {
-	dirtyValues,
 	hostForm,
 	newObjectValues,
 	saveJustFinished,
@@ -130,7 +129,7 @@ export default function EditForm( { type, id, mounts = [], refused = null } ) {
 			);
 			return true;
 		}
-		const changed = dirtyValues( fields, initial.current, v );
+		const changed = newObjectValues( fields, initial.current, v );
 		if ( Object.keys( changed ).length === 0 ) {
 			return true;
 		}

@@ -341,6 +341,10 @@ final class ObjectFieldsController {
 			/* translators: %s: field label. */
 			return sprintf( __( '%s value is required', 'normalized-fields' ), (string) ( $field['label'] ?? $field['name'] ) );
 		}
+		$number = NumberLimits::error( $field, $value );
+		if ( null !== $number ) {
+			return $number;
+		}
 		$media = ( new MediaLimits() )->check( $field, $value );
 		if ( null !== $media ) {
 			return $media;

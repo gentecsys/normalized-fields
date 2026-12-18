@@ -344,6 +344,10 @@ final class AdminObjectFormController {
 			/* translators: %s: field label. */
 			return sprintf( __( '%s value is required', 'normalized-fields' ), (string) ( $field['label'] ?? $field['name'] ) );
 		}
+		$number = NumberLimits::error( $field, $value );
+		if ( null !== $number ) {
+			return $number;
+		}
 		$rows = $this->rowLimit( $field, $value );
 		if ( null !== $rows ) {
 			return $rows;
