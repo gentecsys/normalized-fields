@@ -281,11 +281,15 @@ function upload( page, title, kind ) {
 			const body = new FormData();
 			body.append( 'file', new Blob( [ bytes ], { type } ), name );
 			body.append( 'title', t );
-			return window.wp.apiFetch( {
+			const res = await window.wp.apiFetch( {
 				path: '/wp/v2/media',
 				method: 'POST',
 				body,
 			} );
+			if ( ! res?.id ) {
+				throw new Error( `Upload failed for ${ t }` );
+			}
+			return res.id;
 		},
 		[ title, kind, PNG ]
 	);
@@ -306,11 +310,11 @@ async function chooseMedia( form, label, button, title ) {
 	const modal = page.locator( '.media-modal:visible' );
 	await modal.getByRole( 'tab', { name: 'Media Library' } ).click();
 	await modal.getByRole( 'searchbox' ).fill( title );
-	await modal.locator( '.attachment', { hasText: title } ).first().click();
-	await modal
-		.getByRole( 'button', { name: /^Select|^Add to/ } )
-		.last()
-		.click();
+	// Core labels each tile with the attachment title; image tiles hold no text.
+	const tile = modal.locator( `.attachment[aria-label="${ title }"]` );
+	await expect( tile ).toBeVisible();
+	await tile.click();
+	await modal.locator( '.media-toolbar-primary .button-primary' ).click();
 	await expect( modal ).toBeHidden();
 	await expect(
 		field.locator( '.nf-picked__label', { hasText: title } ).first()
