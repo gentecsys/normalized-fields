@@ -182,6 +182,48 @@ class LocalRegistryTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Menu and menu item rules match by menu id, theme location or `all`.
+	 */
+	public function test_menu_and_menu_item_rules() {
+		$r = $this->ruled(
+			array(
+				'g_all_menus' => array( 'nav_menu', '==', 'all' ),
+				'g_menu_7'    => array( 'nav_menu', '==', '7' ),
+				'g_not_7'     => array( 'nav_menu_item', '!=', '7' ),
+				'g_item_loc'  => array( 'nav_menu_item', '==', 'location/primary' ),
+				'g_item_all'  => array( 'nav_menu_item', '==', 'all' ),
+				'g_post'      => array( 'post_type', '==', 'post' ),
+			)
+		);
+		$this->assertSame( array( 'g_all_menus', 'g_menu_7' ), $this->keys( $r, array( 'nav_menu' => '7' ) ) );
+		$this->assertSame( array( 'g_all_menus' ), $this->keys( $r, array( 'nav_menu' => '8' ) ) );
+		$this->assertSame(
+			array( 'g_item_all', 'g_item_loc', 'g_not_7' ),
+			$this->keys( $r, array( 'nav_menu_item' => array( '9', 'location/primary' ) ) )
+		);
+		$this->assertSame( array( 'g_item_all' ), $this->keys( $r, array( 'nav_menu_item' => array( '7' ) ) ) );
+		$this->assertSame( array( 'g_post' ), $this->keys( $r, array( 'post_type' => 'post' ) ) );
+	}
+
+	/**
+	 * `all` matches any taxonomy, role or comment, on that kind of screen only; `!=` with `all` never matches.
+	 */
+	public function test_all_matches_any_value() {
+		$r = $this->ruled(
+			array(
+				'g_tax'     => array( 'taxonomy', '==', 'all' ),
+				'g_tax_not' => array( 'taxonomy', '!=', 'all' ),
+				'g_role'    => array( 'user_role', '==', 'all' ),
+				'g_comment' => array( 'comment', '==', 'all' ),
+			)
+		);
+		$this->assertSame( array( 'g_tax' ), $this->keys( $r, array( 'taxonomy' => 'category' ) ) );
+		$this->assertSame( array( 'g_role' ), $this->keys( $r, array( 'user_form' => 'edit', 'user_role' => 'editor' ) ) );
+		$this->assertSame( array( 'g_comment' ), $this->keys( $r, array( 'comment' => 'comment' ) ) );
+		$this->assertSame( array(), $this->keys( $r, array( 'post_type' => 'post' ) ) );
+	}
+
+	/**
 	 * The logged-in user's role is checked on every screen, and a post's page template on post screens.
 	 */
 	public function test_current_user_role_and_page_template() {

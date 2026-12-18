@@ -56,6 +56,25 @@ const RULE_PARAMS = {
 	options_page: __( 'Options page', 'normalized-fields' ),
 };
 
+const labelOf = ( list, value ) =>
+	list.find( ( item ) => item.value === value )?.label ?? value;
+
+/**
+ * A location rule's value as people know it: a menu's name instead of its id. Other values are shown as stored.
+ *
+ * @param {string} param Rule name.
+ * @param {string} value Rule value.
+ * @return {string} Readable value.
+ */
+const ruleValue = ( param, value ) => {
+	if ( value === 'all' ) {
+		return __( 'All', 'normalized-fields' );
+	}
+	return param === 'nav_menu' || param === 'nav_menu_item'
+		? labelOf( window.nfAdmin?.site?.menus ?? [], value )
+		: value;
+};
+
 /**
  * Turn one summary such as `post_type == page && post_status != draft` into
  * readable text: `Post type: page + Post status is not draft`.
@@ -68,7 +87,7 @@ const readableRule = ( summary ) =>
 		.split( ' && ' )
 		.map( ( rule ) => {
 			const [ param, operator, ...rest ] = rule.split( ' ' );
-			const value = rest.join( ' ' );
+			const value = ruleValue( param, rest.join( ' ' ) );
 			const label =
 				RULE_PARAMS[ param ] ?? ( param || '' ).replace( /_/g, ' ' );
 			return operator === '!='
@@ -86,9 +105,6 @@ const readableRule = ( summary ) =>
 					);
 		} )
 		.join( ' + ' );
-
-const labelOf = ( list, value ) =>
-	list.find( ( item ) => item.value === value )?.label ?? value;
 
 function Badge( { tone, children } ) {
 	return (

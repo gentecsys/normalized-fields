@@ -10,6 +10,8 @@ export const PARAMS = [
 	{ value: 'comment', label: 'Comment', source: 'comments' },
 	{ value: 'options_page', label: 'Options page', source: 'optionsPages' },
 	{ value: 'user_form', label: 'User form', source: 'userForms' },
+	{ value: 'nav_menu', label: 'Menu', source: 'menus' },
+	{ value: 'nav_menu_item', label: 'Menu item', source: 'menus' },
 	{ value: 'current_user_role', label: 'Current user role', source: 'roles' },
 ];
 
