@@ -10,7 +10,10 @@ declare(strict_types=1);
 namespace NF\Rest;
 
 use NF\Acf\LocalRegistry;
+use NF\Acf\PostId;
 use NF\Admin\ObjectFormScreens;
+use NF\Admin\OptionsPageRegistry;
+use NF\Admin\OptionsPages;
 use NF\Install\Upgrader;
 
 /**
@@ -470,10 +473,12 @@ final class ObjectFieldsController {
 		if ( '' === $slug ) {
 			return null;
 		}
+		$page = OptionsPages::definition( $slug );
 		return array(
 			'type'   => 'options',
 			'id'     => $slug,
-			'acf_id' => 'option',
+			'acf_id' => OptionsPageRegistry::storageId( $page ),
+			'cap'    => $page['capability'],
 			'screen' => array( 'options_page' => 'option' === $slug ? 'acf-options' : $slug ),
 		);
 	}
@@ -529,7 +534,7 @@ final class ObjectFieldsController {
 					&& in_array( $type, array( '', 'comment', 'pingback', 'trackback' ), true )
 					&& null !== $post_type && ! empty( $post_type->public );
 			default:
-				return $this->optionsAllowed( 'read' );
+				return $this->optionsAllowed( 'read', $target );
 		}
 	}
 
@@ -545,18 +550,21 @@ final class ObjectFieldsController {
 			'term'    => current_user_can( 'edit_term', $target['id'] ),
 			'user'    => current_user_can( 'edit_user', $target['id'] ),
 			'comment' => current_user_can( 'edit_comment', $target['id'] ),
-			default   => $this->optionsAllowed( 'write' ),
+			default   => $this->optionsAllowed( 'write', $target ),
 		};
 	}
 
 	/**
-	 * Options pages: anyone may read exposed fields, `manage_options` writes; both filterable.
+	 * Options pages: anyone may read exposed fields, the page's capability writes; both filterable. A page that keeps its
+	 * values on a post, term, user or comment needs the capability to read too, as that object may be private.
 	 *
-	 * @param string $context `read` or `write`.
+	 * @param string              $context `read` or `write`.
+	 * @param array<string,mixed> $target  Resolved options page.
 	 * @return bool
 	 */
-	private function optionsAllowed( string $context ): bool {
-		$default    = 'write' === $context ? 'manage_options' : '';
+	private function optionsAllowed( string $context, array $target ): bool {
+		$open       = 'read' === $context && 'option' === PostId::decode( $target['acf_id'] )['type'];
+		$default    = $open ? '' : (string) $target['cap'];
 		$capability = (string) apply_filters( 'nf/rest/options_capability', $default, $context ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return '' === $capability || current_user_can( $capability );
 	}

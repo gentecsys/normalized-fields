@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Admin;
 
 use NF\Acf\LocalRegistry;
+use NF\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -28,9 +29,10 @@ final class OptionsPages {
 	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry $registry Collection registry.
+	 * @param LocalRegistry            $registry Collection registry.
+	 * @param OptionsPageRegistry|null $pages    Page definitions (the plugin's registry when null).
 	 */
-	public function __construct( private readonly LocalRegistry $registry ) {}
+	public function __construct( private readonly LocalRegistry $registry, private readonly ?OptionsPageRegistry $pages = null ) {}
 
 	/**
 	 * Add the hooks.
@@ -38,17 +40,27 @@ final class OptionsPages {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'admin_menu', array( $this, 'addPages' ) );
+		// After other plugins, as ACF does, so their menus can be parents.
+		add_action( 'admin_menu', array( $this, 'addPages' ), 99 );
 	}
 
 	/**
 	 * Options page slugs named by the location rules of active collections.
 	 *
-	 * @param LocalRegistry $registry Collection registry.
-	 * @return string[] Slugs as sanitize_key() leaves them; `acf-options` is the default page.
+	 * @param LocalRegistry            $registry Collection registry.
+	 * @param OptionsPageRegistry|null $pages    Page definitions (the plugin's registry when null).
+	 * @return string[] Slugs as sanitize_key() leaves them; `acf-options` is the default page. Defined active pages come first; a page switched off stays off when a rule names it.
 	 */
-	public static function slugs( LocalRegistry $registry ): array {
+	public static function slugs( LocalRegistry $registry, ?OptionsPageRegistry $pages = null ): array {
 		$out = array();
+		$off = array();
+		foreach ( ( $pages ?? Plugin::optionsPageRegistry() )->all() as $page ) {
+			if ( $page['active'] ) {
+				$out[ $page['slug'] ] = $page['slug'];
+			} else {
+				$off[ $page['slug'] ] = true;
+			}
+		}
 		foreach ( $registry->groups() as $group ) {
 			if ( isset( $group['active'] ) && ! $group['active'] ) {
 				continue;
@@ -59,7 +71,7 @@ final class OptionsPages {
 						continue;
 					}
 					$slug = sanitize_key( (string) ( $rule['value'] ?? '' ) );
-					if ( '' !== $slug ) {
+					if ( '' !== $slug && ! isset( $off[ $slug ] ) ) {
 						$out[ $slug ] = $slug;
 					}
 				}
@@ -71,36 +83,124 @@ final class OptionsPages {
 	/**
 	 * Whether the slug (as the REST route gives it, `option` for the default page) is a known options page.
 	 *
-	 * @param LocalRegistry $registry Collection registry.
-	 * @param string        $slug     Slug from the route.
+	 * @param LocalRegistry            $registry Collection registry.
+	 * @param string                   $slug     Slug from the route.
+	 * @param OptionsPageRegistry|null $pages    Page definitions (the plugin's registry when null).
 	 * @return bool
 	 */
-	public static function isKnown( LocalRegistry $registry, string $slug ): bool {
+	public static function isKnown( LocalRegistry $registry, string $slug, ?OptionsPageRegistry $pages = null ): bool {
 		$slug = sanitize_key( $slug );
-		return in_array( 'option' === $slug ? 'acf-options' : $slug, self::slugs( $registry ), true );
+		return in_array( 'option' === $slug ? 'acf-options' : $slug, self::slugs( $registry, $pages ), true );
 	}
 
 	/**
-	 * Add one admin page per options page slug.
+	 * Definition for a slug: the registered page, or one made from the slug for a page only a rule names.
+	 *
+	 * @param string                   $slug  Slug (`option` is the default page).
+	 * @param OptionsPageRegistry|null $pages Page definitions (the plugin's registry when null).
+	 * @return array<string,mixed>
+	 */
+	public static function definition( string $slug, ?OptionsPageRegistry $pages = null ): array {
+		$slug = sanitize_key( $slug );
+		$slug = 'option' === $slug ? OptionsPageRegistry::DEFAULT_SLUG : $slug;
+		$page = ( $pages ?? Plugin::optionsPageRegistry() )->find( $slug );
+		if ( null !== $page ) {
+			return $page;
+		}
+		return OptionsPageRegistry::normalise(
+			array(
+				'slug'       => $slug,
+				'title'      => OptionsPageRegistry::titleFromSlug( $slug ),
+				'capability' => 'manage_options',
+				'position'   => 81,
+			)
+		);
+	}
+
+	/**
+	 * Add one admin page per options page: top level pages first, then sub pages.
 	 *
 	 * @return void
 	 */
 	public function addPages(): void {
-		foreach ( self::slugs( $this->registry ) as $slug ) {
-			$title = 'acf-options' === $slug ? __( 'Options', 'normalized-fields' ) : ucwords( str_replace( array( '-', '_' ), ' ', $slug ) );
-			$hook  = add_menu_page(
-				$title,
-				$title,
-				'manage_options',
-				self::PREFIX . $slug,
-				fn() => $this->render( $slug ),
-				'dashicons-admin-settings',
-				81
-			);
-			if ( is_string( $hook ) ) {
-				add_action( 'admin_print_scripts-' . $hook, array( EditFormBox::class, 'enqueueAssets' ) );
+		$defs = array();
+		foreach ( self::slugs( $this->registry, $this->pages ) as $slug ) {
+			$defs[ $slug ] = self::definition( $slug, $this->pages );
+		}
+		$children = array();
+		foreach ( $defs as $slug => $def ) {
+			$parent = self::parentMenu( $def, $defs );
+			if ( '' !== $parent ) {
+				$children[ $parent ][] = $slug;
+				continue;
+			}
+			$hook = add_menu_page( $def['title'], $def['menu_title'], $def['capability'], self::PREFIX . $slug, fn() => $this->render( (string) $slug ), $def['icon'], $def['position'] ?? 81 );
+			add_action( 'admin_print_scripts-' . $hook, array( EditFormBox::class, 'enqueueAssets' ) );
+		}
+		foreach ( $children as $parent => $slugs ) {
+			foreach ( $slugs as $slug ) {
+				$def  = $defs[ $slug ];
+				$hook = add_submenu_page( (string) $parent, $def['title'], $def['menu_title'], $def['capability'], self::PREFIX . $slug, fn() => $this->render( (string) $slug ), $def['position'] );
+				if ( is_string( $hook ) ) {
+					add_action( 'admin_print_scripts-' . $hook, array( EditFormBox::class, 'enqueueAssets' ) );
+				}
+			}
+			$own    = str_starts_with( (string) $parent, self::PREFIX ) ? ( $defs[ substr( (string) $parent, strlen( self::PREFIX ) ) ] ?? null ) : null;
+			$usable = array_filter( $slugs, static fn( $slug ): bool => current_user_can( $defs[ $slug ]['capability'] ) );
+			if ( null !== $own && $own['redirect'] && array() !== $usable ) {
+				// The page only opens its first sub page, so it gets no entry of its own in the submenu.
+				remove_submenu_page( (string) $parent, (string) $parent );
+				$target = self::PREFIX . reset( $usable );
+				add_action( 'load-toplevel_page_' . $parent, static fn() => self::redirectTo( $target ) );
 			}
 		}
+	}
+
+	/**
+	 * Menu slug to put a page under, or '' for the top level. A page whose parent isn't in the menu goes to the top level,
+	 * so it can still be reached; under a sub page it goes next to that sub page, as the menu has two levels.
+	 *
+	 * @param array<string,mixed>               $def  Page.
+	 * @param array<string,array<string,mixed>> $defs Every page in the menu, keyed by slug.
+	 * @return string
+	 */
+	private static function parentMenu( array $def, array $defs ): string {
+		$parent = $def['parent'];
+		$seen   = array( $def['slug'] => true );
+		while ( isset( $defs[ $parent ] ) ) {
+			if ( isset( $seen[ $parent ] ) ) {
+				return '';
+			}
+			$seen[ $parent ] = true;
+			$above           = $defs[ $parent ]['parent'];
+			if ( '' === $above || ( ! isset( $defs[ $above ] ) && ! self::inMenu( $above ) ) ) {
+				return self::PREFIX . $parent;
+			}
+			$parent = $above;
+		}
+		return '' !== $parent && self::inMenu( $parent ) ? $parent : '';
+	}
+
+	/**
+	 * Whether a menu slug is a top level admin menu.
+	 *
+	 * @param string $slug Menu slug.
+	 * @return bool
+	 */
+	private static function inMenu( string $slug ): bool {
+		global $menu;
+		return in_array( $slug, array_column( is_array( $menu ) ? $menu : array(), 2 ), true );
+	}
+
+	/**
+	 * Open another admin page instead of this one.
+	 *
+	 * @param string $menu_slug Menu slug.
+	 * @return void
+	 */
+	private static function redirectTo( string $menu_slug ): void {
+		wp_safe_redirect( admin_url( 'admin.php?page=' . $menu_slug ) );
+		exit;
 	}
 
 	/**
@@ -110,14 +210,16 @@ final class OptionsPages {
 	 * @return void
 	 */
 	private function render( string $slug ): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		$def = self::definition( $slug, $this->pages );
+		if ( ! current_user_can( $def['capability'] ) ) {
 			return;
 		}
 		$id = 'acf-options' === $slug ? 'option' : $slug;
 		echo '<div class="wrap"><h1>' . esc_html( get_admin_page_title() ) . '</h1>';
 		if ( self::wasSaved( $slug ) ) {
 			// The browser submits this form only after the fields were saved through the REST API.
-			echo '<div id="nf-options-saved" class="notice notice-success is-dismissible" role="status"><p>' . esc_html__( 'Changes saved.', 'normalized-fields' ) . '</p></div>';
+			$message = '' === $def['updated_message'] ? __( 'Changes saved.', 'normalized-fields' ) : $def['updated_message'];
+			echo '<div id="nf-options-saved" class="notice notice-success is-dismissible" role="status"><p>' . esc_html( $message ) . '</p></div>';
 		}
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin.php?page=' . self::PREFIX . $slug ) ) . '">';
 		wp_nonce_field( 'nf_options_saved_' . $slug, 'nf_options_nonce' );
@@ -132,7 +234,8 @@ final class OptionsPages {
 				esc_attr( (string) $group['key'] )
 			);
 		}
-		echo '<p class="submit"><button type="submit" class="button button-primary">' . esc_html__( 'Save changes', 'normalized-fields' ) . '</button></p></form></div>';
+		$button = '' === $def['update_button'] ? __( 'Save changes', 'normalized-fields' ) : $def['update_button'];
+		echo '<p class="submit"><button type="submit" class="button button-primary">' . esc_html( $button ) . '</button></p></form></div>';
 	}
 
 	/**

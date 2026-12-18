@@ -264,6 +264,22 @@ final class Plugin {
 	}
 
 	/**
+	 * Options page definitions.
+	 *
+	 * @var Admin\OptionsPageRegistry|null
+	 */
+	private static ?Admin\OptionsPageRegistry $optionsPages = null;
+
+	/**
+	 * Options page definitions: stored pages and pages added in code.
+	 *
+	 * @return Admin\OptionsPageRegistry
+	 */
+	public static function optionsPageRegistry(): Admin\OptionsPageRegistry {
+		return self::$optionsPages ??= new Admin\OptionsPageRegistry();
+	}
+
+	/**
 	 * Site mode and field ownership.
 	 *
 	 * @var Core\Ownership|null

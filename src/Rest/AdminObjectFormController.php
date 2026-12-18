@@ -12,6 +12,7 @@ namespace NF\Rest;
 use NF\Acf\LinkValue;
 use NF\Acf\LocalRegistry;
 use NF\Admin\ObjectFormScreens;
+use NF\Admin\OptionsPageRegistry;
 use NF\Admin\OptionsPages;
 use NF\Install\Upgrader;
 
@@ -126,7 +127,7 @@ final class AdminObjectFormController {
 			'term'    => 0 === $target['id'] ? current_user_can( get_taxonomy( (string) $target['screen']['taxonomy'] )->cap->edit_terms ) : current_user_can( 'edit_term', $target['id'] ),
 			'user'    => 0 === $target['id'] ? current_user_can( 'create_users' ) : current_user_can( 'edit_user', $target['id'] ),
 			'comment' => current_user_can( 'edit_comment', $target['id'] ),
-			default   => current_user_can( 'manage_options' ),
+			default   => current_user_can( (string) ( $target['cap'] ?? 'manage_options' ) ),
 		};
 		if ( $ok ) {
 			return true;
@@ -429,10 +430,15 @@ final class AdminObjectFormController {
 	private function resolve( string $type, string $id, int $menu = 0 ): ?array {
 		if ( 'options' === $type ) {
 			$slug = sanitize_key( $id );
-			return ( '' === $slug || ! OptionsPages::isKnown( $this->registry, $slug ) ) ? null : array(
+			if ( '' === $slug || ! OptionsPages::isKnown( $this->registry, $slug ) ) {
+				return null;
+			}
+			$page = OptionsPages::definition( $slug );
+			return array(
 				'type'   => 'options',
 				'id'     => $slug,
-				'acf_id' => 'option',
+				'acf_id' => OptionsPageRegistry::storageId( $page ),
+				'cap'    => $page['capability'],
 				'screen' => array( 'options_page' => 'option' === $slug ? 'acf-options' : $slug ),
 			);
 		}
