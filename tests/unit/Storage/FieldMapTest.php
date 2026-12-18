@@ -77,6 +77,47 @@ class FieldMapTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Another request registers the same key between register()'s lookup and its insert: its row is used.
+	 */
+	public function test_key_registered_by_another_request_meanwhile(): void {
+		global $wpdb;
+		$fields = new FieldMap( nf_db() );
+		$first  = $this->insertFirst();
+		$log    = ini_set( 'error_log', '/dev/null' ); // phpcs:ignore WordPress.PHP.IniSet.Risky
+		$quiet  = $wpdb->suppress_errors( true );
+		try {
+			$def = $fields->register( 'field_t321bm_race', 't321bm_race', DataTable::Str );
+		} finally {
+			$wpdb->suppress_errors( $quiet );
+			ini_set( 'error_log', (string) $log ); // phpcs:ignore WordPress.PHP.IniSet.Risky
+		}
+		$this->assertSame( 1, $first->runs );
+		$rows = nf_db()->select( 'SELECT field_id FROM ' . nf_db()->table( 'nf_fields' ) . " WHERE field_key = 'field_t321bm_race'" );
+		$this->assertSame( array( $def->id ), array_map( 'intval', array_column( $rows, 'field_id' ) ) );
+		$this->assertSame( $def->id, $fields->byKey( 'field_t321bm_race' )->id );
+	}
+
+	/**
+	 * Run the next insert into the field table twice, as if another request had sent it first.
+	 *
+	 * @return object{runs:int} How often it was doubled.
+	 */
+	private function insertFirst(): object {
+		$state  = (object) array( 'runs' => 0 );
+		$double = static function ( string $sql ) use ( &$double, $state ): string {
+			global $wpdb;
+			if ( str_starts_with( $sql, 'INSERT INTO ' . nf_db()->table( 'nf_fields' ) ) ) {
+				remove_filter( 'query', $double );
+				++$state->runs;
+				$wpdb->query( $sql ); // phpcs:ignore WordPress.DB
+			}
+			return $sql;
+		};
+		add_filter( 'query', $double );
+		return $state;
+	}
+
+	/**
 	 * A new map reads the table, so a field whose row is gone is registered again rather than found.
 	 */
 	public function test_new_map_reads_afresh(): void {

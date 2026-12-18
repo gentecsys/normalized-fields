@@ -211,21 +211,27 @@ final class FieldMap {
 	 * @param bool      $multi    Multi-valued.
 	 * @param int       $parentId Parent field_id.
 	 * @return FieldDef
-	 * @throws \InvalidArgumentException When the key exists with a different type.
+	 * @throws \RuntimeException When the insert fails for any reason but the key being registered meanwhile. A key that exists with a different type throws InvalidArgumentException.
 	 */
 	public function register( string $key, string $name, DataTable $table, bool $multi = false, int $parentId = 0 ): FieldDef {
 		$existing = $this->byKey( $key ) ?? $this->fetchOne( $key );
 		if ( null !== $existing ) {
-			if ( $existing->table !== $table || $existing->multi !== $multi ) {
-				throw new \InvalidArgumentException( 'Field key already registered with a different storage type.' );
-			}
-			return $existing;
+			return $this->sameStorage( $existing, $table, $multi );
 		}
 		$t = $this->db->table( 'nf_fields' );
-		$this->db->execute(
-			'INSERT INTO ' . $t . ' (field_key, field_name, parent_id, data_table, multi) VALUES (?, ?, ?, ?, ?)',
-			array( $key, $name, $parentId, $table->value, $multi ? 1 : 0 )
-		);
+		try {
+			$this->db->execute(
+				'INSERT INTO ' . $t . ' (field_key, field_name, parent_id, data_table, multi) VALUES (?, ?, ?, ?, ?)',
+				array( $key, $name, $parentId, $table->value, $multi ? 1 : 0 )
+			);
+		} catch ( \RuntimeException $e ) {
+			// Another request registered the same key after the lookup above (the key is unique): use its row.
+			$existing = $this->fetchOne( $key );
+			if ( null === $existing ) {
+				throw $e;
+			}
+			return $this->sameStorage( $existing, $table, $multi );
+		}
 		$def                            = new FieldDef( $this->db->insertId(), $key, $name, $parentId, $table, $multi );
 		$this->byKey[ $t . '|' . $key ] = $def;
 		if ( isset( $this->loaded[ $t ] ) ) {
@@ -237,6 +243,22 @@ final class FieldMap {
 		$this->seen = self::$generation;
 		$this->share( $def, self::$generation - 1 );
 		return $def;
+	}
+
+	/**
+	 * The registered field, when it is stored the way the caller wants.
+	 *
+	 * @param FieldDef  $existing Registered field.
+	 * @param DataTable $table    Wanted data table.
+	 * @param bool      $multi    Wanted multi flag.
+	 * @return FieldDef
+	 * @throws \InvalidArgumentException When it is stored another way.
+	 */
+	private function sameStorage( FieldDef $existing, DataTable $table, bool $multi ): FieldDef {
+		if ( $existing->table !== $table || $existing->multi !== $multi ) {
+			throw new \InvalidArgumentException( 'Field key already registered with a different storage type.' );
+		}
+		return $existing;
 	}
 
 	/**

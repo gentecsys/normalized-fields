@@ -4,6 +4,11 @@
 	padding: 0;
 }
 
+/* Message above the first collection */
+.nf-edit-form > .components-notice {
+	margin: 0 0 16px;
+}
+
 .nf-edit-form .nf-edit-collection > legend {
 	font-size: 14px;
 	font-weight: 600;
