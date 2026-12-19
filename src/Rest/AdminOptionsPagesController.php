@@ -9,7 +9,11 @@ declare(strict_types=1);
 
 namespace NF\Rest;
 
+use NF\Acf\LocalRegistry;
 use NF\Admin\OptionsPageRegistry;
+use NF\Admin\OptionsPages;
+
+defined( 'ABSPATH' ) || exit;
 
 /**
  * Administrators only. Every write goes through the registry's one validator; pages added in code are read-only.
@@ -24,9 +28,10 @@ final class AdminOptionsPagesController {
 	/**
 	 * Constructor.
 	 *
-	 * @param OptionsPageRegistry $pages Page definitions.
+	 * @param OptionsPageRegistry $pages    Page definitions.
+	 * @param LocalRegistry       $registry Collection registry, for the collections whose rules name a page.
 	 */
-	public function __construct( private readonly OptionsPageRegistry $pages ) {}
+	public function __construct( private readonly OptionsPageRegistry $pages, private readonly LocalRegistry $registry ) {}
 
 	/**
 	 * Hook route registration.
@@ -113,7 +118,7 @@ final class AdminOptionsPagesController {
 				'kind'  => 'core',
 			);
 		}
-		$pages = array_values( array_map( array( $this, 'shape' ), $this->pages->all() ) );
+		$pages = array_values( array_map( array( $this, 'shape' ), $this->pages->all( true ) ) );
 		foreach ( $pages as $page ) {
 			$parents[] = array(
 				'value' => $page['slug'],
@@ -123,10 +128,27 @@ final class AdminOptionsPagesController {
 		}
 		return $this->respond(
 			array(
-				'pages'   => $pages,
-				'parents' => $parents,
+				'pages'        => $pages,
+				'parents'      => $parents,
+				'capabilities' => self::capabilities(),
+				'rule_choices' => OptionsPages::ruleChoices( $this->registry, $this->pages ),
 			)
 		);
+	}
+
+	/**
+	 * Every capability a role of this site has, without the old user levels.
+	 *
+	 * @return string[]
+	 */
+	private static function capabilities(): array {
+		$out = array();
+		foreach ( wp_roles()->roles as $role ) {
+			$out += (array) ( $role['capabilities'] ?? array() );
+		}
+		$out = array_filter( array_map( 'strval', array_keys( $out ) ), static fn( string $cap ): bool => sanitize_key( $cap ) === $cap && ! str_starts_with( $cap, 'level_' ) );
+		sort( $out );
+		return $out;
 	}
 
 	/**
@@ -162,7 +184,7 @@ final class AdminOptionsPagesController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function duplicate( \WP_REST_Request $request ) {
-		$page = $this->pages->duplicate( $this->routeSlug( $request ) );
+		$page = $this->pages->duplicate( self::slug( $request ) );
 		return is_wp_error( $page ) ? $page : $this->respond( $this->shape( $page ), 201 );
 	}
 
@@ -218,13 +240,23 @@ final class AdminOptionsPagesController {
 	}
 
 	/**
+	 * The slug in the address. A body may carry a new `slug`, which `$request['slug']` would return instead.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return string
+	 */
+	private static function slug( \WP_REST_Request $request ): string {
+		return sanitize_key( (string) ( $request->get_url_params()['slug'] ?? '' ) );
+	}
+
+	/**
 	 * The slug of a stored page, or an error: pages added in code cannot be changed here.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return string|\WP_Error
 	 */
 	private function stored( \WP_REST_Request $request ): string|\WP_Error {
-		$slug = $this->routeSlug( $request );
+		$slug = self::slug( $request );
 		$page = $this->pages->find( $slug );
 		if ( null === $page ) {
 			return new \WP_Error( 'nf_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
@@ -233,16 +265,6 @@ final class AdminOptionsPagesController {
 			return new \WP_Error( 'nf_options_page_read_only', __( 'This page is registered in code and cannot be changed here.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		return $slug;
-	}
-
-	/**
-	 * The slug in the URL. The body may carry a `slug` of its own (a rename), which `$request['slug']` would return instead.
-	 *
-	 * @param \WP_REST_Request $request Request.
-	 * @return string
-	 */
-	private function routeSlug( \WP_REST_Request $request ): string {
-		return sanitize_key( (string) ( $request->get_url_params()['slug'] ?? '' ) );
 	}
 
 	/**
@@ -270,7 +292,14 @@ final class AdminOptionsPagesController {
 	 * @return array<string,mixed>
 	 */
 	private function shape( array $page ): array {
-		$page['read_only'] = 'code' === $page['source'];
+		$page['read_only']   = 'code' === $page['source'];
+		$page['url']         = $page['active'] ? admin_url( 'admin.php?page=' . OptionsPages::PREFIX . $page['slug'] ) : '';
+		$page['collections'] = array();
+		foreach ( $this->registry->groups() as $group ) {
+			if ( ( ! isset( $group['active'] ) || $group['active'] ) && in_array( $page['slug'], OptionsPages::ruleSlugs( $group ), true ) ) {
+				$page['collections'][] = (string) ( $group['title'] ?? $group['key'] );
+			}
+		}
 		return $page;
 	}
 

@@ -29,11 +29,23 @@ final class OptionsPageRegistry {
 	public const DEFAULT_SLUG = 'acf-options';
 
 	/**
+	 * What a parent menu slug may contain.
+	 */
+	public const PARENT_PATTERN = '/^[A-Za-z0-9_.\-?=&\/]+$/';
+
+	/**
 	 * Pages added in code, keyed by slug.
 	 *
 	 * @var array<string,array<string,mixed>>
 	 */
 	private array $code = array();
+
+	/**
+	 * Stored pages a theme changed with `acf_update_options_page()`, keyed by slug. Never saved: as in ACF, the change lasts for the request.
+	 *
+	 * @var array<string,array<string,mixed>>
+	 */
+	private array $changed = array();
 
 	/**
 	 * Add a page in code. Invalid input is refused with the validator's error; the first page with a slug stays, as in ACF.
@@ -55,16 +67,9 @@ final class OptionsPageRegistry {
 				$args[ $new ] = $args[ $old ];
 			}
 		}
-		/**
-		 * Filters the arguments of an options page added in code (ACF's `acf/validate_options_page`).
-		 *
-		 * @param array<string,mixed> $args Page arguments.
-		 */
-		$filtered = apply_filters( 'acf/validate_options_page', $args ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		$args     = is_array( $filtered ) ? $filtered : $args;
-		$title    = trim( (string) ( $args['page_title'] ?? '' ) );
-		$menu     = trim( (string) ( $args['menu_title'] ?? '' ) );
-		$slug     = (string) ( $args['menu_slug'] ?? '' );
+		$title = trim( (string) ( $args['page_title'] ?? '' ) );
+		$menu  = trim( (string) ( $args['menu_title'] ?? '' ) );
+		$slug  = (string) ( $args['menu_slug'] ?? '' );
 		if ( '' === $title . $menu . $slug ) {
 			// ACF's no-argument call adds the default page.
 			$title = __( 'Options', 'normalized-fields' );
@@ -76,7 +81,32 @@ final class OptionsPageRegistry {
 			$slug = self::DEFAULT_SLUG . '-' . sanitize_title( $menu );
 		}
 		$parent = (string) ( $args['parent_slug'] ?? '' );
-		$parent = $sub && '' === $parent ? self::DEFAULT_SLUG : $parent;
+		$args   = array(
+			'page_title'  => $title,
+			'menu_title'  => $menu,
+			'menu_slug'   => $slug,
+			'parent_slug' => $sub && '' === $parent ? self::DEFAULT_SLUG : $parent,
+		) + $args + array(
+			// ACF's default, so editors keep the pages a theme adds; stored pages default to `manage_options`.
+			'capability'      => 'edit_posts',
+			'position'        => null,
+			'icon_url'        => false,
+			'redirect'        => true,
+			'post_id'         => 'options',
+			'update_button'   => '',
+			'updated_message' => '',
+		);
+		/**
+		 * Filters an options page added in code, with every setting filled in (ACF's `acf/validate_options_page`).
+		 *
+		 * @param array<string,mixed> $args Page arguments.
+		 */
+		$filtered = apply_filters( 'acf/validate_options_page', $args ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$args     = is_array( $filtered ) ? array_filter( $filtered, static fn( $value ): bool => null === $value || is_scalar( $value ) ) : $args;
+		$title    = trim( (string) ( $args['page_title'] ?? '' ) );
+		$menu     = trim( (string) ( $args['menu_title'] ?? '' ) );
+		$slug     = (string) ( $args['menu_slug'] ?? $slug );
+		$parent   = (string) ( $args['parent_slug'] ?? '' );
 		if ( $sub && self::DEFAULT_SLUG === $parent && null === $this->find( self::DEFAULT_SLUG ) ) {
 			$this->addCodePage( array() );
 		}
@@ -86,7 +116,6 @@ final class OptionsPageRegistry {
 				'menu_title'      => $menu,
 				'slug'            => $slug,
 				'parent'          => $parent,
-				// ACF's default, so editors keep the pages a theme adds; stored pages default to `manage_options`.
 				'capability'      => $args['capability'] ?? 'edit_posts',
 				'position'        => $args['position'] ?? null,
 				'icon'            => $args['icon_url'] ?? '',
@@ -140,13 +169,14 @@ final class OptionsPageRegistry {
 	/**
 	 * Every page, code pages first, stored pages after; inactive stored pages are included.
 	 *
+	 * @param bool $as_stored Give stored pages as they are saved, without the changes a theme made for this request.
 	 * @return array<string,array<string,mixed>> Keyed by slug.
 	 */
-	public function all(): array {
+	public function all( bool $as_stored = false ): array {
 		$out = $this->code;
 		foreach ( $this->stored() as $slug => $page ) {
 			if ( ! isset( $out[ $slug ] ) ) {
-				$out[ $slug ] = $page;
+				$out[ $slug ] = $as_stored ? $page : ( $this->changed[ $slug ] ?? $page );
 			}
 		}
 		return $out;
@@ -225,7 +255,15 @@ final class OptionsPageRegistry {
 			return $page;
 		}
 		// A renamed default-storage page keeps its values: they are under `options`, not under the slug.
-		unset( $stored[ $existing ] );
+		unset( $stored[ $existing ], $this->changed[ $existing ] );
+		if ( '' !== $existing && $page['slug'] !== $existing ) {
+			// Sub pages follow the new slug.
+			foreach ( $stored as $slug => $child ) {
+				if ( $child['parent'] === $existing ) {
+					$stored[ $slug ]['parent'] = $page['slug'];
+				}
+			}
+		}
 		$stored[ $page['slug'] ] = $page;
 		update_option( self::OPTION, array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $stored ), false );
 		return $page;
@@ -242,7 +280,7 @@ final class OptionsPageRegistry {
 		if ( ! isset( $stored[ $slug ] ) ) {
 			return false;
 		}
-		unset( $stored[ $slug ] );
+		unset( $stored[ $slug ], $this->changed[ $slug ] );
 		update_option( self::OPTION, array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $stored ), false );
 		return true;
 	}
@@ -255,7 +293,7 @@ final class OptionsPageRegistry {
 	 * @return array<string,mixed>|\WP_Error The new page.
 	 */
 	public function duplicate( string $slug ): array|\WP_Error {
-		$page = $this->all()[ $slug ] ?? null;
+		$page = $this->all( true )[ $slug ] ?? null;
 		if ( null === $page ) {
 			return new \WP_Error( 'nf_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
@@ -285,55 +323,44 @@ final class OptionsPageRegistry {
 	}
 
 	/**
-	 * Change the default page's title, menu title or capability, as ACF's `acf_set_options_page_*()` do.
+	 * Change a page for this request, as `acf_update_options_page()` does. Nothing is saved.
 	 *
-	 * @param string $key   `title`, `menu_title` or `capability`.
-	 * @param string $value New value.
-	 * @return void
-	 */
-	public function setDefault( string $key, string $value ): void {
-		if ( ! in_array( $key, array( 'title', 'menu_title', 'capability' ), true ) ) {
-			return;
-		}
-		if ( ! isset( $this->code[ self::DEFAULT_SLUG ] ) ) {
-			$this->addCodePage( array() );
-		}
-		if ( isset( $this->code[ self::DEFAULT_SLUG ] ) ) {
-			$this->code[ self::DEFAULT_SLUG ] = self::normalise( array( $key => $value ) + $this->code[ self::DEFAULT_SLUG ] ) + array( 'source' => 'code' );
-		}
-	}
-
-	/**
-	 * Update a page by slug, as `acf_update_options_page()` does: a code page is changed in memory, a stored page is saved.
-	 *
-	 * @param array<string,mixed> $args ACF-style arguments; `menu_slug` names the page.
+	 * @param string              $slug Menu slug of the page.
+	 * @param array<string,mixed> $data Settings to change, with ACF's keys. The slug stays.
 	 * @return array<string,mixed>|\WP_Error The page.
 	 */
-	public function updatePage( array $args ): array|\WP_Error {
-		$slug = sanitize_key( (string) ( $args['menu_slug'] ?? $args['slug'] ?? '' ) );
-		$map  = array(
-			'page_title'  => 'title',
-			'parent_slug' => 'parent',
-			'icon_url'    => 'icon',
-		);
-		foreach ( $map as $acf => $nf ) {
-			if ( isset( $args[ $acf ] ) ) {
-				$args[ $nf ] = $args[ $acf ];
-			}
-		}
-		unset( $args['menu_slug'], $args['page_title'], $args['parent_slug'], $args['icon_url'] );
-		if ( isset( $this->code[ $slug ] ) ) {
-			$page = self::validate( array( 'slug' => $slug ) + $args + $this->code[ $slug ], array_diff( array_map( 'strval', array_keys( $this->code ) ), array( $slug ) ) );
-			if ( ! is_wp_error( $page ) ) {
-				$page['source']      = 'code';
-				$this->code[ $slug ] = $page;
-			}
-			return $page;
-		}
-		if ( '' === $slug || ! isset( $this->stored()[ $slug ] ) ) {
+	public function updatePage( string $slug, array $data ): array|\WP_Error {
+		$page = $this->find( $slug );
+		if ( null === $page ) {
 			return new \WP_Error( 'nf_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
-		return $this->save( $args, $slug );
+		$in = array();
+		foreach ( array(
+			'page_title'      => 'title',
+			'menu_title'      => 'menu_title',
+			'parent_slug'     => 'parent',
+			'capability'      => 'capability',
+			'position'        => 'position',
+			'icon_url'        => 'icon',
+			'redirect'        => 'redirect',
+			'post_id'         => 'post_id',
+			'update_button'   => 'update_button',
+			'updated_message' => 'updated_message',
+		) as $acf => $nf ) {
+			if ( array_key_exists( $acf, $data ) && ( null === $data[ $acf ] || is_scalar( $data[ $acf ] ) ) ) {
+				$in[ $nf ] = $data[ $acf ];
+			}
+		}
+		$new = self::validate( $in + $page );
+		if ( is_wp_error( $new ) ) {
+			return $new;
+		}
+		if ( 'code' === $page['source'] ) {
+			$this->code[ $page['slug'] ] = $new;
+		} else {
+			$this->changed[ $page['slug'] ] = $new;
+		}
+		return $new;
 	}
 
 	/**
@@ -378,7 +405,7 @@ final class OptionsPageRegistry {
 			return new \WP_Error( 'nf_options_page_slug_taken', __( 'Another options page already uses this menu slug.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$parent = (string) ( $in['parent'] ?? '' );
-		$parent = preg_match( '/^[A-Za-z0-9_.\-?=&\/]+$/', $parent ) ? $parent : '';
+		$parent = preg_match( self::PARENT_PATTERN, $parent ) ? $parent : '';
 		if ( $slug === $parent || OptionsPages::PREFIX . $slug === $parent ) {
 			return new \WP_Error( 'nf_options_page_invalid', __( 'A page cannot be its own parent.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
@@ -410,6 +437,7 @@ final class OptionsPageRegistry {
 		$capability = sanitize_key( (string) ( $in['capability'] ?? '' ) );
 		$position   = $in['position'] ?? null;
 		$icon       = trim( (string) ( $in['icon'] ?? '' ) );
+		$post_id    = (string) ( $in['post_id'] ?? '' );
 		if ( '' !== $icon && ! preg_match( '/^(dashicons-[a-z0-9-]+|https?:\/\/\S+|data:image\/svg\+xml;base64,[A-Za-z0-9+\/=]+)$/', $icon ) ) {
 			$icon = '';
 		}
@@ -422,7 +450,8 @@ final class OptionsPageRegistry {
 			'position'        => is_numeric( $position ) ? (int) $position : null,
 			'icon'            => '' === $icon ? 'dashicons-admin-settings' : $icon,
 			'redirect'        => ! isset( $in['redirect'] ) || (bool) $in['redirect'],
-			'post_id'         => (string) ( $in['post_id'] ?? '' ),
+			// `options` is where pages without their own location keep values.
+			'post_id'         => in_array( $post_id, array( 'option', 'options' ), true ) ? '' : $post_id,
 			'update_button'   => sanitize_text_field( (string) ( $in['update_button'] ?? '' ) ),
 			'updated_message' => sanitize_text_field( (string) ( $in['updated_message'] ?? '' ) ),
 			'active'          => ! isset( $in['active'] ) || (bool) $in['active'],

@@ -123,6 +123,7 @@ final class AdminPage {
 					'collectionsEditable' => null !== $this->editable && (bool) ( $this->editable )(),
 					'bridge'              => $this->bridge(),
 					'site'                => $this->siteChoices(),
+					'adminMenus'          => self::adminMenus(),
 				)
 			) . ';',
 			'before'
@@ -131,6 +132,30 @@ final class AdminPage {
 		if ( is_readable( $dir . 'style-index.css' ) ) {
 			wp_enqueue_style( self::HANDLE, $url . 'style-index.css', array( 'wp-components' ), (string) $asset['version'] );
 		}
+	}
+
+	/**
+	 * Top level admin menus an options page can sit under, plugins' menus included. Options pages are left out: the
+	 * Options pages screen reads those from its route.
+	 *
+	 * @return array<int,array{value:string,label:string}>
+	 */
+	public static function adminMenus(): array {
+		global $menu;
+		$out = array();
+		foreach ( is_array( $menu ) ? $menu : array() as $item ) {
+			$slug = (string) ( $item[2] ?? '' );
+			// Counters such as the number of updates are in a span after the name.
+			$label = trim( wp_strip_all_tags( (string) preg_replace( '/<span.*$/s', '', (string) ( $item[0] ?? '' ) ) ) );
+			if ( '' === $label || str_starts_with( $slug, OptionsPages::PREFIX ) || ! preg_match( OptionsPageRegistry::PARENT_PATTERN, $slug ) ) {
+				continue;
+			}
+			$out[] = array(
+				'value' => $slug,
+				'label' => html_entity_decode( $label, ENT_QUOTES, 'UTF-8' ),
+			);
+		}
+		return $out;
 	}
 
 	/**
@@ -163,23 +188,8 @@ final class AdminPage {
 				),
 			),
 			'menus'        => array(),
-			'optionsPages' => array(
-				array(
-					'value' => 'acf-options',
-					'label' => __( 'Options (default page)', 'normalized-fields' ),
-				),
-			),
+			'optionsPages' => OptionsPages::ruleChoices( $this->registry ?? new \NF\Acf\LocalRegistry() ),
 		);
-		if ( null !== $this->registry ) {
-			foreach ( OptionsPages::slugs( $this->registry ) as $slug ) {
-				if ( 'acf-options' !== $slug ) {
-					$out['optionsPages'][] = array(
-						'value' => $slug,
-						'label' => OptionsPages::definition( $slug )['title'],
-					);
-				}
-			}
-		}
 		foreach ( wp_get_nav_menus() as $menu ) {
 			$out['menus'][] = array(
 				'value' => (string) $menu->term_id,

@@ -55,6 +55,17 @@ final class OptionsPageApi {
 	}
 
 	/**
+	 * Change a page for this request.
+	 *
+	 * @param string              $slug Menu slug.
+	 * @param array<string,mixed> $data Settings to change.
+	 * @return array<string,mixed>|false
+	 */
+	public function update_page( $slug = '', $data = array() ) { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- ACF's method name.
+		return acf_update_options_page( $slug, $data );
+	}
+
+	/**
 	 * Every page.
 	 *
 	 * @return array<string,array<string,mixed>>

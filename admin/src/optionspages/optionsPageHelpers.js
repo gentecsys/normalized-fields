@@ -189,12 +189,47 @@ export function parentLabel( parent, parents ) {
 }
 
 /**
- * The parent choices a page may use: never itself.
+ * Every parent on offer: the admin menus of this site (plugins' menus included) when the page sent them, else the core
+ * menus the route knows, then the options pages.
  *
  * @param {Object[]} parents Choices from the REST route.
- * @param {string}   slug    Slug of the page being edited.
+ * @param {Object[]} menus   Top level admin menus, from the page.
  * @return {Object[]} Choices.
  */
-export function parentChoices( parents, slug ) {
-	return parents.filter( ( p ) => p.value !== slug );
+export function withAdminMenus( parents, menus ) {
+	if ( ! menus?.length ) {
+		return parents;
+	}
+	return [
+		...menus.map( ( m ) => ( { ...m, kind: 'core' } ) ),
+		...parents.filter( ( p ) => p.kind === 'nf' ),
+	];
+}
+
+/**
+ * The parent choices a page may use: never itself. A saved parent that is gone stays in the list, so saving the form does not
+ * change it unseen.
+ *
+ * @param {Object[]} parents Choices.
+ * @param {string}   slug    Slug of the page being edited.
+ * @param {string}   current Parent saved for the page.
+ * @return {Object[]} Choices.
+ */
+export function parentChoices( parents, slug, current = '' ) {
+	const out = parents.filter( ( p ) => p.value !== slug );
+	if ( current && ! out.some( ( p ) => p.value === current ) ) {
+		out.push( { value: current, label: current, kind: 'missing' } );
+	}
+	return out;
+}
+
+/**
+ * The capabilities to choose from: the usual ones first, then the site's others, and always the page's own.
+ *
+ * @param {string[]} all     Capabilities from the REST route.
+ * @param {string}   current Capability of the page.
+ * @return {string[]} Capabilities, each once.
+ */
+export function capabilityChoices( all, current ) {
+	return [ ...new Set( [ ...CAPABILITIES, ...( all ?? [] ), current ] ) ];
 }

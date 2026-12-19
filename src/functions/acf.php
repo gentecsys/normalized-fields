@@ -731,7 +731,16 @@ if ( ! function_exists( 'acf_get_options_page' ) ) {
 	 */
 	function acf_get_options_page( $slug = '' ) {
 		$page = \NF\Plugin::optionsPageRegistry()->find( (string) $slug );
-		return null === $page ? false : \NF\Admin\OptionsPageRegistry::toAcf( $page );
+		if ( null === $page ) {
+			return false;
+		}
+		/**
+		 * Filters an options page as it is read (ACF's `acf/get_options_page`).
+		 *
+		 * @param array<string,mixed> $page Page with ACF's keys.
+		 * @param string              $slug Menu slug.
+		 */
+		return apply_filters( 'acf/get_options_page', \NF\Admin\OptionsPageRegistry::toAcf( $page ), $slug ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 }
 
@@ -742,20 +751,32 @@ if ( ! function_exists( 'acf_get_options_pages' ) ) {
 	 * @return array<string,array<string,mixed>>|false Pages with ACF's keys, keyed by menu slug; false when there are none.
 	 */
 	function acf_get_options_pages() {
-		$pages = array_map( array( \NF\Admin\OptionsPageRegistry::class, 'toAcf' ), \NF\Plugin::optionsPageRegistry()->active() );
-		return array() === $pages ? false : $pages;
+		$pages = array();
+		foreach ( array_keys( \NF\Plugin::optionsPageRegistry()->active() ) as $slug ) {
+			$pages[ $slug ] = acf_get_options_page( (string) $slug );
+		}
+		if ( array() === $pages ) {
+			return false;
+		}
+		/**
+		 * Filters the options pages as they are read (ACF's `acf/get_options_pages`).
+		 *
+		 * @param array<string,array<string,mixed>> $pages Pages with ACF's keys, keyed by menu slug.
+		 */
+		return apply_filters( 'acf/get_options_pages', $pages ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 }
 
 if ( ! function_exists( 'acf_update_options_page' ) ) {
 	/**
-	 * Update an options page named by `menu_slug`.
+	 * Change an options page for this request; nothing is saved.
 	 *
-	 * @param array<string,mixed> $page Settings to change.
+	 * @param string              $slug Menu slug.
+	 * @param array<string,mixed> $data Settings to change.
 	 * @return array<string,mixed>|false The page with ACF's keys, or false.
 	 */
-	function acf_update_options_page( $page = array() ) {
-		$result = \NF\Plugin::optionsPageRegistry()->updatePage( is_array( $page ) ? $page : array() );
+	function acf_update_options_page( $slug = '', $data = array() ) {
+		$result = \NF\Plugin::optionsPageRegistry()->updatePage( (string) $slug, is_array( $data ) ? $data : array() );
 		return is_wp_error( $result ) ? false : \NF\Admin\OptionsPageRegistry::toAcf( $result );
 	}
 }
@@ -773,13 +794,19 @@ if ( ! function_exists( 'acf_options_page' ) ) {
 
 if ( ! function_exists( 'acf_set_options_page_title' ) ) {
 	/**
-	 * Set the default options page's title.
+	 * Set the default options page's title and menu title.
 	 *
 	 * @param string $title Title.
 	 * @return void
 	 */
-	function acf_set_options_page_title( $title = '' ) {
-		\NF\Plugin::optionsPageRegistry()->setDefault( 'title', (string) $title );
+	function acf_set_options_page_title( $title = 'Options' ) {
+		acf_update_options_page(
+			'acf-options',
+			array(
+				'page_title' => $title,
+				'menu_title' => $title,
+			)
+		);
 	}
 }
 
@@ -790,8 +817,8 @@ if ( ! function_exists( 'acf_set_options_page_menu' ) ) {
 	 * @param string $title Menu title.
 	 * @return void
 	 */
-	function acf_set_options_page_menu( $title = '' ) {
-		\NF\Plugin::optionsPageRegistry()->setDefault( 'menu_title', (string) $title );
+	function acf_set_options_page_menu( $title = 'Options' ) {
+		acf_update_options_page( 'acf-options', array( 'menu_title' => $title ) );
 	}
 }
 
@@ -802,7 +829,19 @@ if ( ! function_exists( 'acf_set_options_page_capability' ) ) {
 	 * @param string $capability Capability.
 	 * @return void
 	 */
-	function acf_set_options_page_capability( $capability = '' ) {
-		\NF\Plugin::optionsPageRegistry()->setDefault( 'capability', (string) $capability );
+	function acf_set_options_page_capability( $capability = 'edit_posts' ) {
+		acf_update_options_page( 'acf-options', array( 'capability' => $capability ) );
+	}
+}
+
+if ( ! function_exists( 'register_options_page' ) ) {
+	/**
+	 * Add an options sub page (ACF's older name for `acf_add_options_sub_page()`).
+	 *
+	 * @param array<string,mixed>|string $page Page arguments, or a page title.
+	 * @return void
+	 */
+	function register_options_page( $page = '' ) {
+		acf_add_options_sub_page( $page );
 	}
 }

@@ -500,7 +500,7 @@ final class Plugin {
 		}
 		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
 		if ( self::standalone() ) {
-			$services[] = new Rest\AdminOptionsPagesController( self::optionsPageRegistry() );
+			$services[] = new Rest\AdminOptionsPagesController( self::optionsPageRegistry(), self::localRegistry() );
 		}
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),

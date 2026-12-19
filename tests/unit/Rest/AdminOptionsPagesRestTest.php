@@ -25,12 +25,20 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	private OptionsPageRegistry $pages;
 
 	/**
+	 * Collections under test.
+	 *
+	 * @var NF\Acf\LocalRegistry
+	 */
+	private NF\Acf\LocalRegistry $collections;
+
+	/**
 	 * Clean state.
 	 */
 	public function set_up(): void {
 		parent::set_up();
 		delete_option( OptionsPageRegistry::OPTION );
-		$this->pages = new OptionsPageRegistry();
+		$this->pages       = new OptionsPageRegistry();
+		$this->collections = new NF\Acf\LocalRegistry();
 	}
 
 	/**
@@ -52,16 +60,15 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	 * @return WP_REST_Server
 	 */
 	private function server(): WP_REST_Server {
-		global $wp_filter;
-		foreach ( $wp_filter['rest_api_init']->callbacks ?? array() as $priority => $callbacks ) {
+		// The plugin's own route answers first: remove it so this test's registries are used.
+		foreach ( $GLOBALS['wp_filter']['rest_api_init']->callbacks ?? array() as $priority => $callbacks ) {
 			foreach ( $callbacks as $callback ) {
-				$fn = $callback['function'];
-				if ( is_array( $fn ) && $fn[0] instanceof AdminOptionsPagesController ) {
-					remove_action( 'rest_api_init', $fn, $priority );
+				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof AdminOptionsPagesController ) {
+					remove_action( 'rest_api_init', $callback['function'], $priority );
 				}
 			}
 		}
-		( new AdminOptionsPagesController( $this->pages ) )->register();
+		( new AdminOptionsPagesController( $this->pages, $this->collections ) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		return rest_get_server();
@@ -188,25 +195,106 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		$this->assertFalse( acf_get_options_page( 'missing-page' ) );
 		$this->assertArrayHasKey( 'site-options-x', acf_get_options_pages() );
 
-		$updated = acf_update_options_page(
-			array(
-				'menu_slug'  => 'site-options-x',
-				'page_title' => 'Renamed',
-			)
-		);
+		$updated = acf_update_options_page( 'site-options-x', array( 'page_title' => 'Renamed' ) );
 		$this->assertSame( 'Renamed', $updated['page_title'] );
 		$this->assertSame( 'Renamed', $registry->find( 'site-options-x' )['title'] );
-		$this->assertFalse( acf_update_options_page( array( 'menu_slug' => 'missing-page' ) ) );
+		$this->assertFalse( acf_update_options_page( 'missing-page', array( 'page_title' => 'X' ) ) );
 
 		$this->assertSame( 'site-options-x', acf_options_page()->get_page( 'site-options-x' )['menu_slug'] );
 		$this->assertArrayHasKey( 'site-options-x', acf_options_page()->get_pages() );
+		$this->assertSame( 'upload_files', acf_options_page()->update_page( 'site-options-x', array( 'capability' => 'upload_files' ) )['capability'] );
+
+		$suffix = static fn( array $page, string $slug ): array => array( 'page_title' => $slug . '!' ) + $page;
+		add_filter( 'acf/get_options_page', $suffix, 10, 2 );
+		$this->assertSame( 'site-options-x!', acf_get_options_pages()['site-options-x']['page_title'] );
+		remove_filter( 'acf/get_options_page', $suffix );
+	}
+
+	/**
+	 * A stored page changed from code is changed for the request only: the saved definition and the admin list keep theirs.
+	 */
+	public function test_update_from_code_is_not_saved(): void {
+		$this->pages->save( array( 'title' => 'Stored', 'slug' => 'stored' ) );
+		$this->assertSame( 'Theme', $this->pages->updatePage( 'stored', array( 'page_title' => 'Theme', 'icon_url' => 'dashicons-cart', 'menu_slug' => 'other' ) )['title'] );
+		$this->assertSame( 'Theme', $this->pages->find( 'stored' )['title'] );
+		$this->assertSame( 'dashicons-cart', $this->pages->find( 'stored' )['icon'] );
+		$this->assertSame( 'Stored', $this->pages->stored()['stored']['title'] );
+		$this->assertSame( 'Stored', ( new OptionsPageRegistry() )->find( 'stored' )['title'] );
+		$list = $this->send( $this->server(), 'GET', '/nf/v1/admin/options-pages' )->get_data();
+		$this->assertSame( 'Stored', $list['pages'][0]['title'] );
+		$this->pages->save( array( 'title' => 'Again' ), 'stored' );
+		$this->assertSame( 'Again', $this->pages->find( 'stored' )['title'] );
+	}
+
+	/**
+	 * Sub pages follow a parent whose slug changes.
+	 */
+	public function test_sub_pages_follow_a_new_slug(): void {
+		$this->pages->save( array( 'title' => 'Parent', 'slug' => 'parent' ) );
+		$this->pages->save( array( 'title' => 'Child', 'slug' => 'child', 'parent' => 'parent' ) );
+		$this->pages->save( array( 'title' => 'Other', 'slug' => 'other', 'parent' => 'options-general.php' ) );
+		$this->pages->save( array( 'slug' => 'renamed' ), 'parent' );
+		$this->assertSame( 'renamed', $this->pages->find( 'child' )['parent'] );
+		$this->assertSame( 'options-general.php', $this->pages->find( 'other' )['parent'] );
+	}
+
+	/**
+	 * The list names the collections on a page, gives the page's address, and offers what the form and the location rule need.
+	 */
+	public function test_list_choices_and_collections(): void {
+		$this->collections->addGroup(
+			array(
+				'key'      => 'group_opt',
+				'title'    => 'Header',
+				'fields'   => array(),
+				'location' => array( array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'shop' ) ) ),
+			)
+		);
+		$this->pages->save( array( 'title' => 'Shop', 'slug' => 'shop' ) );
+		$this->pages->save( array( 'title' => 'Off', 'slug' => 'off', 'active' => false ) );
+		$list  = $this->send( $this->server(), 'GET', '/nf/v1/admin/options-pages' )->get_data();
+		$pages = array_column( $list['pages'], null, 'slug' );
+		$this->assertSame( array( 'Header' ), $pages['shop']['collections'] );
+		$this->assertStringEndsWith( 'admin.php?page=nf-options-shop', $pages['shop']['url'] );
+		$this->assertSame( array(), $pages['off']['collections'] );
+		$this->assertSame( '', $pages['off']['url'] );
+		$this->assertContains( 'moderate_comments', $list['capabilities'] );
+		$this->assertNotContains( 'level_10', $list['capabilities'] );
+		$this->assertSame( array( 'acf-options', 'shop' ), array_column( $list['rule_choices'], 'value' ) );
+		$this->assertSame( 'Options (default page)', $list['rule_choices'][0]['label'] );
+	}
+
+	/**
+	 * Parent menus come from the admin menu, plugins' menus included, without counters, separators and options pages.
+	 */
+	public function test_admin_menus(): void {
+		$before          = $GLOBALS['menu'] ?? null;
+		$GLOBALS['menu'] = array(
+			4  => array( '', 'read', 'separator1', '', 'wp-menu-separator' ),
+			25 => array( 'Comments <span class="awaiting-mod">3</span>', 'edit_posts', 'edit-comments.php' ),
+			55 => array( 'Shop &amp; more', 'manage_options', 'shop-plugin' ),
+			81 => array( 'Mine', 'manage_options', 'nf-options-mine' ),
+		);
+		$menus           = NF\Admin\AdminPage::adminMenus();
+		$GLOBALS['menu'] = $before;
+		$this->assertSame(
+			array(
+				array( 'value' => 'edit-comments.php', 'label' => 'Comments' ),
+				array( 'value' => 'shop-plugin', 'label' => 'Shop & more' ),
+			),
+			$menus
+		);
 	}
 
 	/**
 	 * The default page's title, menu and capability can be set, and the validate filter sees code pages.
 	 */
 	public function test_default_page_setters_and_filter(): void {
+		acf_set_options_page_title( 'Nothing yet' );
+		$this->assertFalse( acf_get_options_page( 'acf-options' ), 'As in ACF, the setters do not add the page.' );
+		acf_add_options_page();
 		acf_set_options_page_title( 'Global' );
+		$this->assertSame( 'Global', acf_get_options_page( 'acf-options' )['menu_title'] );
 		acf_set_options_page_menu( 'Globals' );
 		acf_set_options_page_capability( 'edit_pages' );
 		$page = acf_get_options_page( 'acf-options' );
@@ -214,7 +302,9 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'Globals', $page['menu_title'] );
 		$this->assertSame( 'edit_pages', $page['capability'] );
 
-		$filter = static function ( array $args ): array {
+		$seen   = array();
+		$filter = static function ( array $args ) use ( &$seen ): array {
+			$seen               = $args;
 			$args['capability'] = 'manage_options';
 			return $args;
 		};
@@ -222,11 +312,16 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		$made = acf_add_options_page(
 			array(
 				'page_title' => 'Filtered',
-				'menu_slug'  => 'filtered-x',
-				'capability' => 'edit_posts',
 			)
 		);
 		remove_filter( 'acf/validate_options_page', $filter );
 		$this->assertSame( 'manage_options', $made['capability'] );
+		$this->assertSame( 'acf-options-filtered', $seen['menu_slug'] );
+		$this->assertSame( 'Filtered', $seen['menu_title'] );
+		$this->assertSame( 'edit_posts', $seen['capability'] );
+		$this->assertSame( 'options', $seen['post_id'] );
+
+		register_options_page( 'Old name' );
+		$this->assertSame( 'acf-options', acf_get_options_page( 'acf-options-old-name' )['parent_slug'] );
 	}
 }

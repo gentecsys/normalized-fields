@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	capabilityChoices,
 	emptyForm,
 	formFromPage,
 	isValidPostId,
@@ -11,6 +12,7 @@ import {
 	payloadFromForm,
 	slugFromTitle,
 	validateForm,
+	withAdminMenus,
 } from './optionsPageHelpers.js';
 
 test( 'slugFromTitle lower-cases, strips accents and dashes', () => {
@@ -101,4 +103,39 @@ test( 'parent label and choices', () => {
 		parentChoices( parents, 'site' ).map( ( p ) => p.value ),
 		[ 'options-general.php' ]
 	);
+} );
+
+test( 'a saved parent that is gone stays in the choices', () => {
+	const parents = [ { value: 'site', label: 'Site', kind: 'nf' } ];
+	assert.deepEqual( parentChoices( parents, 'a', 'gone' )[ 1 ], {
+		value: 'gone',
+		label: 'gone',
+		kind: 'missing',
+	} );
+	assert.equal( parentChoices( parents, 'a', 'site' ).length, 1 );
+} );
+
+test( 'admin menus replace the core menus and keep the options pages', () => {
+	const parents = [
+		{ value: 'options-general.php', label: 'Settings', kind: 'core' },
+		{ value: 'site', label: 'Site', kind: 'nf' },
+	];
+	assert.equal( withAdminMenus( parents, undefined ), parents );
+	assert.deepEqual(
+		withAdminMenus( parents, [ { value: 'shop', label: 'Shop' } ] ).map(
+			( p ) => p.value
+		),
+		[ 'shop', 'site' ]
+	);
+} );
+
+test( 'capabilities: usual ones first, each once, the page’s own kept', () => {
+	const all = capabilityChoices(
+		[ 'edit_posts', 'manage_shop' ],
+		'custom_cap'
+	);
+	assert.equal( all[ 0 ], 'manage_options' );
+	assert.equal( all.filter( ( c ) => c === 'edit_posts' ).length, 1 );
+	assert.ok( all.includes( 'manage_shop' ) && all.includes( 'custom_cap' ) );
+	assert.ok( capabilityChoices( undefined, 'x' ).includes( 'x' ) );
 } );

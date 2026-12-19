@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from '@wordpress/element';
+import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import {
 	Button,
@@ -10,11 +10,11 @@ import {
 } from '@wordpress/components';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, sprintf } from '@wordpress/i18n';
-import { copy, pencil, seen, trash, unseen } from '@wordpress/icons';
+import { copy, external, pencil, seen, trash, unseen } from '@wordpress/icons';
 import { notify } from '../toasts/store';
 import {
-	CAPABILITIES,
 	ICONS,
+	capabilityChoices,
 	emptyForm,
 	formFromPage,
 	parentChoices,
@@ -22,6 +22,7 @@ import {
 	payloadFromForm,
 	slugFromTitle,
 	validateForm,
+	withAdminMenus,
 } from './optionsPageHelpers';
 
 const BASE = '/nf/v1/admin/options-pages';
@@ -95,7 +96,11 @@ function IconPicker( { value, onChange } ) {
 	);
 }
 
-function PageForm( { page, parents, onClose, onSaved } ) {
+function names( titles ) {
+	return titles.map( ( t ) => `“${ t }”` ).join( ', ' );
+}
+
+function PageForm( { page, parents, capabilities, onClose, onSaved } ) {
 	const editing = Boolean( page );
 	const [ form, setForm ] = useState( () =>
 		editing ? formFromPage( page ) : emptyForm()
@@ -104,27 +109,39 @@ function PageForm( { page, parents, onClose, onSaved } ) {
 	const [ errors, setErrors ] = useState( {} );
 	const [ busy, setBusy ] = useState( false );
 	const [ serverError, setServerError ] = useState( '' );
+	const formRef = useRef( null );
 	const set = ( name, value ) =>
 		setForm( ( f ) => ( { ...f, [ name ]: value } ) );
 	const slugShown = slugTouched ? form.slug : slugFromTitle( form.title );
+	const collections = page?.collections ?? [];
+	const slugChanged = editing && form.slug !== '' && form.slug !== page.slug;
+
+	useEffect( () => {
+		if ( Object.keys( errors ).length ) {
+			formRef.current?.querySelector( '[aria-invalid="true"]' )?.focus();
+		}
+	}, [ errors ] );
 
 	const parentOptions = [
 		{ label: __( 'Top level menu', 'normalized-fields' ), value: '' },
-		...parentChoices( parents, page?.slug ?? '' ).map( ( p ) => ( {
-			label:
-				p.kind === 'nf'
-					? sprintf(
-							/* translators: %s: options page title. */
-							__( '%s (options page)', 'normalized-fields' ),
-							p.label
-						)
-					: p.label,
-			value: p.value,
-		} ) ),
+		...parentChoices( parents, page?.slug ?? '', page?.parent ?? '' ).map(
+			( p ) => ( {
+				label:
+					p.kind === 'nf'
+						? sprintf(
+								/* translators: %s: options page title. */
+								__( '%s (options page)', 'normalized-fields' ),
+								p.label
+							)
+						: p.label,
+				value: p.value,
+			} )
+		),
 	];
-	const capabilityOptions = [
-		...new Set( [ ...CAPABILITIES, form.capability ] ),
-	].map( ( c ) => ( { label: c, value: c } ) );
+	const capabilityOptions = capabilityChoices(
+		capabilities,
+		form.capability
+	).map( ( c ) => ( { label: c, value: c } ) );
 
 	const submit = async ( event ) => {
 		event.preventDefault();
@@ -156,7 +173,13 @@ function PageForm( { page, parents, onClose, onSaved } ) {
 	};
 
 	const help = ( name, text ) =>
-		errors[ name ] ? ERROR_TEXT[ errors[ name ] ] : text;
+		errors[ name ] ? (
+			<span className="nf-options-form__error">
+				{ ERROR_TEXT[ errors[ name ] ] }
+			</span>
+		) : (
+			text
+		);
 
 	return (
 		<Modal
@@ -168,7 +191,12 @@ function PageForm( { page, parents, onClose, onSaved } ) {
 			onRequestClose={ onClose }
 			size="large"
 		>
-			<form className="nf-options-form" onSubmit={ submit } noValidate>
+			<form
+				ref={ formRef }
+				className="nf-options-form"
+				onSubmit={ submit }
+				noValidate
+			>
 				{ serverError && (
 					<Notice status="error" isDismissible={ false }>
 						{ serverError }
@@ -221,6 +249,7 @@ function PageForm( { page, parents, onClose, onSaved } ) {
 						value={ form.parent }
 						options={ parentOptions }
 						onChange={ ( v ) => set( 'parent', v ) }
+						aria-invalid={ Boolean( errors.parent ) }
 						help={ help( 'parent', '' ) }
 					/>
 					<SelectControl
@@ -256,6 +285,10 @@ function PageForm( { page, parents, onClose, onSaved } ) {
 						__next40pxDefaultSize
 						label={ __( 'Update button', 'normalized-fields' ) }
 						value={ form.update_button }
+						placeholder={ __(
+							'Save changes',
+							'normalized-fields'
+						) }
 						onChange={ ( v ) => set( 'update_button', v ) }
 					/>
 					<TextControl
@@ -263,6 +296,10 @@ function PageForm( { page, parents, onClose, onSaved } ) {
 						__next40pxDefaultSize
 						label={ __( 'Saved message', 'normalized-fields' ) }
 						value={ form.updated_message }
+						placeholder={ __(
+							'Changes saved.',
+							'normalized-fields'
+						) }
 						onChange={ ( v ) => set( 'updated_message', v ) }
 					/>
 					<TextControl
@@ -281,6 +318,22 @@ function PageForm( { page, parents, onClose, onSaved } ) {
 						) }
 					/>
 				</div>
+				{ slugChanged && collections.length > 0 && (
+					<Notice
+						className="nf-options-form__note"
+						status="warning"
+						isDismissible={ false }
+					>
+						{ sprintf(
+							/* translators: %s: collection titles. */
+							__(
+								'These collections name the old slug in their location rules: %s. Choose the page again in those rules after saving.',
+								'normalized-fields'
+							),
+							names( collections )
+						) }
+					</Notice>
+				) }
 				<IconPicker
 					value={ form.icon }
 					onChange={ ( v ) => set( 'icon', v ) }
@@ -347,12 +400,24 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 				{ sprintf(
 					/* translators: %s: options page title. */
 					__(
-						'Delete “%s”? Its menu entry goes away. Values already saved stay in the database.',
+						'Delete “%s”? Values already saved stay in the database.',
 						'normalized-fields'
 					),
 					item.title
 				) }
 			</p>
+			{ item.collections.length > 0 && (
+				<p className="nf-confirm__text">
+					{ sprintf(
+						/* translators: %s: collection titles. */
+						__(
+							'The menu entry stays, with default settings, until you change the location rules of: %s.',
+							'normalized-fields'
+						),
+						names( item.collections )
+					) }
+				</p>
+			) }
 			{ error && (
 				<Notice status="error" isDismissible={ false }>
 					{ error }
@@ -397,13 +462,22 @@ export default function OptionsPagesScreen() {
 		apiFetch( { path: BASE } )
 			.then( ( res ) => {
 				if ( live ) {
+					const parents = withAdminMenus(
+						res.parents,
+						window.nfAdmin?.adminMenus
+					);
+					if ( window.nfAdmin?.site ) {
+						// The collection builder offers the pages as they are now.
+						window.nfAdmin.site.optionsPages = res.rule_choices;
+					}
 					setState( {
 						status: 'ready',
-						parents: res.parents,
+						parents,
+						capabilities: res.capabilities,
 						items: res.pages.map( ( p ) => ( {
 							...p,
 							status: p.active ? 'active' : 'inactive',
-							parent_label: parentLabel( p.parent, res.parents ),
+							parent_label: parentLabel( p.parent, parents ),
 						} ) ),
 					} );
 				}
@@ -440,6 +514,14 @@ export default function OptionsPagesScreen() {
 	const actions = useMemo(
 		() => [
 			{
+				id: 'open',
+				label: __( 'Open', 'normalized-fields' ),
+				icon: external,
+				isPrimary: true,
+				isEligible: ( item ) => item.url !== '',
+				callback: ( items ) => window.location.assign( items[ 0 ].url ),
+			},
+			{
 				id: 'edit',
 				label: __( 'Edit', 'normalized-fields' ),
 				icon: pencil,
@@ -451,7 +533,6 @@ export default function OptionsPagesScreen() {
 				id: 'duplicate',
 				label: __( 'Duplicate', 'normalized-fields' ),
 				icon: copy,
-				isPrimary: true,
 				callback: ( items ) =>
 					call(
 						items[ 0 ],
@@ -673,6 +754,7 @@ export default function OptionsPagesScreen() {
 				<PageForm
 					page={ form.page }
 					parents={ state.parents }
+					capabilities={ state.capabilities }
 					onClose={ () => setForm( null ) }
 					onSaved={ ( saved, editing ) => {
 						setForm( null );
