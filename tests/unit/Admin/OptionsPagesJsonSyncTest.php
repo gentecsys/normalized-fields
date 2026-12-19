@@ -1,0 +1,170 @@
+<?php
+/**
+ * JSON sync of options pages and rule follow-up on a slug change (WP 4.3gc).
+ *
+ * @package NF
+ */
+
+use NF\Admin\OptionsPageRegistry;
+use NF\Admin\OptionsPagesJsonSync;
+use NF\Collections\CollectionRepository;
+use NF\Collections\JsonSync;
+use NF\Collections\OptionsPageRules;
+
+/**
+ * The file follows the database when the sync is on, is read back when edited, and is left alone on a conflict.
+ */
+class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
+
+	/**
+	 * Temporary folder.
+	 *
+	 * @var string
+	 */
+	private string $dir;
+
+	/**
+	 * Registry under test.
+	 *
+	 * @var OptionsPageRegistry
+	 */
+	private OptionsPageRegistry $registry;
+
+	/**
+	 * Sync under test.
+	 *
+	 * @var OptionsPagesJsonSync
+	 */
+	private OptionsPagesJsonSync $sync;
+
+	/**
+	 * Fresh folder, sync on, hooks added.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		$this->dir = get_temp_dir() . 'nf-opt-json-' . wp_generate_password( 8, false );
+		add_filter( 'nf/collections/json_dir', fn() => $this->dir );
+		update_option( JsonSync::OPTION, '1' );
+		$this->registry = new OptionsPageRegistry();
+		$this->sync     = new OptionsPagesJsonSync( $this->registry, new JsonSync( new CollectionRepository() ) );
+		$this->sync->register();
+		( new OptionsPageRules( new CollectionRepository() ) )->register();
+	}
+
+	/**
+	 * Clean up.
+	 */
+	public function tear_down(): void {
+		$files = glob( $this->dir . '/*' );
+		foreach ( is_array( $files ) ? $files : array() as $f ) {
+			wp_delete_file( $f );
+		}
+		if ( is_dir( $this->dir ) ) {
+			rmdir( $this->dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+		}
+		delete_option( OptionsPageRegistry::OPTION );
+		delete_option( OptionsPagesJsonSync::HASH );
+		delete_option( JsonSync::OPTION );
+		delete_option( CollectionRepository::OPTION );
+		remove_all_actions( 'nf/options_pages/saved' );
+		remove_all_actions( 'nf/options_pages/renamed' );
+		remove_all_actions( 'admin_init' );
+		parent::tear_down();
+	}
+
+	/**
+	 * A save writes the file; deleting the last page removes it.
+	 */
+	public function test_save_writes_and_last_delete_removes(): void {
+		$page = $this->registry->save( array( 'title' => 'Site settings' ) );
+		$this->assertIsArray( $page );
+		$data = json_decode( (string) file_get_contents( $this->sync->file() ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertSame( 'site-settings', $data['options_pages'][0]['slug'] );
+		$this->assertArrayNotHasKey( 'source', $data['options_pages'][0] );
+		$this->registry->delete( 'site-settings' );
+		$this->assertFileDoesNotExist( $this->sync->file() );
+	}
+
+	/**
+	 * Nothing is written while the sync is off.
+	 */
+	public function test_off_writes_nothing(): void {
+		update_option( JsonSync::OPTION, '0' );
+		$this->registry->save( array( 'title' => 'Site settings' ) );
+		$this->assertFileDoesNotExist( $this->sync->file() );
+	}
+
+	/**
+	 * An edited file replaces the stored pages; an unchanged one does nothing.
+	 */
+	public function test_edited_file_is_read_back(): void {
+		$this->registry->save( array( 'title' => 'Site settings' ) );
+		$this->assertSame( 'none', $this->sync->import() );
+		$data                              = json_decode( (string) file_get_contents( $this->sync->file() ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$data['options_pages'][0]['title'] = 'Renamed in file';
+		$data['options_pages'][]           = array( 'title' => 'Footer' );
+		file_put_contents( $this->sync->file(), wp_json_encode( $data ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->assertSame( 'imported', $this->sync->import() );
+		$stored = $this->registry->stored();
+		$this->assertSame( 'Renamed in file', $stored['site-settings']['title'] );
+		$this->assertArrayHasKey( 'footer', $stored );
+		$this->assertSame( 'none', $this->sync->import() );
+	}
+
+	/**
+	 * A file edit and a database change since the last sync is a conflict: the database wins and the file is kept.
+	 */
+	public function test_conflict_leaves_both(): void {
+		$this->registry->save( array( 'title' => 'Site settings' ) );
+		remove_all_actions( 'nf/options_pages/saved' ); // The database changes without the file following.
+		$this->registry->save( array( 'title' => 'Changed in database' ), 'site-settings' );
+		file_put_contents( $this->sync->file(), wp_json_encode( array( 'options_pages' => array( array( 'title' => 'From file' ) ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->assertSame( 'conflict', $this->sync->import() );
+		$this->assertSame( 'Changed in database', $this->registry->stored()['site-settings']['title'] );
+	}
+
+	/**
+	 * Invalid pages in the file are skipped and reported.
+	 */
+	public function test_invalid_page_is_reported(): void {
+		file_put_contents( // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			$this->prepare_file(),
+			wp_json_encode( array( 'options_pages' => array( array( 'title' => '' ), array( 'title' => 'Good' ) ) ) )
+		);
+		$this->assertSame( 'error', $this->sync->import() );
+		$this->assertSame( array( 'good' ), array_keys( $this->registry->stored() ) );
+	}
+
+	/**
+	 * A renamed slug is followed by the location rules of stored collections.
+	 */
+	public function test_rename_updates_rules(): void {
+		$repo = new CollectionRepository();
+		$repo->save(
+			array(
+				'key'      => 'group_one',
+				'title'    => 'One',
+				'fields'   => array(),
+				'location' => array(
+					array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'site-settings' ) ),
+					array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'site-settings' ) ),
+				),
+			)
+		);
+		$this->registry->save( array( 'title' => 'Site settings' ) );
+		$this->registry->save( array( 'slug' => 'brand' ), 'site-settings' );
+		$rules = $repo->get( 'group_one' )['location'];
+		$this->assertSame( 'brand', $rules[0][0]['value'] );
+		$this->assertSame( 'site-settings', $rules[1][0]['value'], 'Only options page rules follow.' );
+	}
+
+	/**
+	 * Create the folder and return the file path.
+	 *
+	 * @return string
+	 */
+	private function prepare_file(): string {
+		wp_mkdir_p( $this->dir );
+		return $this->sync->file();
+	}
+}
