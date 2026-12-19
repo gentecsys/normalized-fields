@@ -186,7 +186,8 @@
 }
 
 /* Brand tokens the edit form uses (the admin pages define the full set on .nf-admin). */
-.nf-edit-form {
+.nf-edit-form,
+.nf-options-page {
 	--nf-orange-50: #fdf1e9;
 	--nf-orange-800: #8c340a;
 	--nf-stone-25: #fbfaf7;
@@ -488,6 +489,11 @@
 	order: 2;
 }
 
+/* The search box is white all over: WordPress colours only the input inside it, which shows as a white strip on a grey screen */
+.nf-edit-form .components-combobox-control__suggestions-container {
+	background: #fff;
+}
+
 /* Relationship and page link pickers: the search box carries the label */
 .nf-edit-field__relation .components-combobox-control {
 	display: flex;
@@ -741,4 +747,78 @@
 
 .nf-menu-item-fields :is(input, textarea, select, button, a) {
 	scroll-margin-bottom: 80px;
+}
+
+/* Options pages: a card per collection, its fields split by lines from edge to edge */
+.nf-options-page {
+	max-width: 1280px;
+}
+
+.nf-options-page > h1 {
+	margin-bottom: 16px;
+}
+
+.nf-options-card {
+	margin: 0 0 24px;
+	border: 1px solid var(--nf-stone-200);
+	border-radius: 12px;
+	background: #fff;
+	box-shadow:
+		0 1px 2px rgba(21, 23, 27, 0.04),
+		0 4px 16px rgba(21, 23, 27, 0.05);
+}
+
+.nf-options-card__title {
+	margin: 0;
+	padding: 16px 24px;
+	border-bottom: 1px solid var(--nf-stone-200);
+	border-radius: 12px 12px 0 0;
+	background: var(--nf-stone-25);
+	font-size: 15px;
+	line-height: 1.4;
+}
+
+.nf-options-card--empty {
+	padding: 24px;
+}
+
+.nf-options-card--empty > p {
+	margin: 0;
+}
+
+.nf-options-card--empty > p + p {
+	margin-top: 16px;
+}
+
+.nf-options-card .nf-edit-form > .components-notice {
+	margin: 16px 24px 0;
+}
+
+.nf-options-card .nf-edit-form .nf-edit-collection {
+	margin: 0;
+}
+
+.nf-options-card .nf-edit-collection > .nf-edit-field {
+	margin: 0;
+	padding: 20px 24px 24px;
+}
+
+.nf-options-card .nf-edit-collection > .nf-edit-field + .nf-edit-field {
+	padding-top: 20px;
+	border-top-color: var(--nf-stone-200);
+}
+
+.nf-options-page p.submit {
+	margin: 0;
+	padding: 0;
+}
+
+@media (max-width: 600px) {
+	.nf-options-card__title {
+		padding-inline: 16px;
+	}
+
+	.nf-options-card .nf-edit-collection > .nf-edit-field {
+		padding-inline: 16px;
+	}
 }

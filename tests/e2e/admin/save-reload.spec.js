@@ -830,6 +830,9 @@ test.describe( 'save and reload on every location', () => {
 	test( 'options page', async ( { page } ) => {
 		const url = '/wp-admin/admin.php?page=nf-options-acf-options';
 		await page.goto( url );
+		await expect(
+			page.locator( '.nf-options-card .nf-edit-form' ).first()
+		).toBeVisible();
 		await fill( page );
 		const saved = page.waitForResponse( ( r ) => isSave( r, 'options' ) );
 		// After the fields save, the page's own form submits and reloads the page.

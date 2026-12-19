@@ -449,4 +449,56 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 		$this->assertSame( 'Off 2', $acf['page_title'] );
 		$this->assertSame( 'edit_posts', ( new OptionsPageRegistry() )->addCodePage( array( 'page_title' => 'C' ) )['capability'] );
 	}
+
+	/**
+	 * A page shows one card per active collection, and says so when it has none.
+	 */
+	public function test_page_markup(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$pages       = new OptionsPageRegistry();
+		$collections = new NF\Acf\LocalRegistry();
+		$pages->addCodePage(
+			array(
+				'page_title' => 'Look',
+				'menu_slug'  => 'look',
+			)
+		);
+		$render = new ReflectionMethod( NF\Admin\OptionsPages::class, 'render' );
+		$html   = static function () use ( $render, $collections, $pages ): string {
+			ob_start();
+			$render->invoke( new NF\Admin\OptionsPages( $collections, $pages ), 'look' );
+			return (string) ob_get_clean();
+		};
+		$this->assertStringContainsString( 'nf-options-card--empty', $html() );
+		$this->assertStringNotContainsString( '<form', $html() );
+		foreach ( array(
+			'a' => true,
+			'b' => true,
+			'c' => false,
+		) as $key => $active ) {
+			$collections->addGroup(
+				array(
+					'key'      => 'group_' . $key,
+					'title'    => 'Collection ' . $key,
+					'active'   => $active,
+					'fields'   => array(),
+					'location' => array(
+						array(
+							array(
+								'param'    => 'options_page',
+								'operator' => '==',
+								'value'    => 'look',
+							),
+						),
+					),
+				)
+			);
+		}
+		$out = $html();
+		$this->assertSame( 2, substr_count( $out, 'class="nf-options-card"' ) );
+		$this->assertSame( 2, substr_count( $out, 'nf-edit-form-mount' ) );
+		$this->assertStringNotContainsString( 'Collection c', $out );
+		$this->assertStringNotContainsString( 'nf-options-card--empty', $out );
+		$this->assertStringContainsString( 'type="submit"', $out );
+	}
 }
