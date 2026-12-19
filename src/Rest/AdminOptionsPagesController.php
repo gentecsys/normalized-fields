@@ -23,7 +23,7 @@ final class AdminOptionsPagesController {
 	/**
 	 * Settings an administrator may send.
 	 */
-	private const FIELDS = array( 'title', 'menu_title', 'slug', 'parent', 'capability', 'position', 'icon', 'redirect', 'post_id', 'update_button', 'updated_message' );
+	private const FIELDS = array( 'title', 'menu_title', 'slug', 'parent', 'capability', 'position', 'icon', 'redirect', 'post_id', 'update_button', 'updated_message', 'active' );
 
 	/**
 	 * Constructor.

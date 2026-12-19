@@ -277,7 +277,8 @@ const DEFAULT_VIEW = {
 	fields: [ 'field_count', 'location', 'source', 'owner', 'status' ],
 	layout: {
 		density: 'balanced',
-		styles: { field_count: { align: 'end' } },
+		// Numbers sit at the end of their column by default, far from the title.
+		styles: { field_count: { align: 'start' } },
 	},
 };
 
@@ -305,7 +306,7 @@ const DEFAULT_LAYOUTS = {
 const initialView = () =>
 	typeof window !== 'undefined' &&
 	window.matchMedia &&
-	window.matchMedia( '(max-width: 782px)' ).matches
+	window.matchMedia( '(max-width: 1024px)' ).matches
 		? { ...DEFAULT_VIEW, ...DEFAULT_LAYOUTS.list, type: 'list', layout: {} }
 		: DEFAULT_VIEW;
 

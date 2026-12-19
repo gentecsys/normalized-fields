@@ -5,6 +5,9 @@
 export const DEFAULT_CAPABILITY = 'manage_options';
 export const DEFAULT_ICON = 'dashicons-admin-settings';
 
+// The edit page's address for a page being added. No menu slug has a dot.
+export const NEW_PAGE = '.new';
+
 export const CAPABILITIES = [
 	'manage_options',
 	'edit_pages',
@@ -58,6 +61,7 @@ export function emptyForm() {
 		post_id: '',
 		update_button: '',
 		updated_message: '',
+		active: true,
 	};
 }
 
@@ -85,6 +89,7 @@ export function formFromPage( page ) {
 		post_id: page.post_id ?? '',
 		update_button: page.update_button ?? '',
 		updated_message: page.updated_message ?? '',
+		active: page.active !== false,
 	};
 }
 
@@ -194,6 +199,7 @@ export function payloadFromForm( form ) {
 		post_id: form.post_id,
 		update_button: form.update_button.trim(),
 		updated_message: form.updated_message.trim(),
+		active: Boolean( form.active ),
 		position: form.position === '' ? null : Number( form.position ),
 	};
 	if ( form.slug !== '' ) {

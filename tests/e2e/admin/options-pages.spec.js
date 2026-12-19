@@ -86,6 +86,19 @@ async function pickAction( page, slug, action ) {
 		.click();
 }
 
+/**
+ * Save the edit page and wait for its notice.
+ *
+ * @param {import('@playwright/test').Page} page   Edit page of an options page.
+ * @param {string}                          button Button label.
+ */
+async function savePage( page, button = 'Save page' ) {
+	await page.getByRole( 'button', { name: button } ).first().click();
+	await expect( page.locator( '.nf-toast__text' ).last() ).toHaveText(
+		/^(Added|Saved) “/
+	);
+}
+
 test.describe( 'options pages', () => {
 	test.describe.configure( { mode: 'serial' } );
 
@@ -136,11 +149,22 @@ test.describe( 'options pages', () => {
 			.getByRole( 'button', { name: 'Add options page' } )
 			.first()
 			.click();
-		const dialog = page.getByRole( 'dialog' );
-		await dialog.getByLabel( 'Page title' ).fill( TITLE );
-		await expect( dialog.getByLabel( 'Menu slug' ) ).toHaveValue( SLUG );
-		await dialog.getByRole( 'button', { name: 'Add page' } ).click();
+		// The edit page is a page of the plugin: the header with its nav stays.
+		await expect( page.locator( '.nf-nav' ) ).toBeVisible();
+		await page.getByLabel( 'Page title' ).fill( TITLE );
+		await expect( page.getByLabel( 'Menu slug' ) ).toHaveValue( SLUG );
+		await savePage( page, 'Add page' );
+		await expect( page ).toHaveURL(
+			new RegExp( `options_page=${ SLUG }$` )
+		);
+		await page.getByRole( 'button', { name: '← Options pages' } ).click();
 		await expect( row( page, SLUG ) ).toContainText( TITLE );
+		// The same row actions as a collection.
+		await expect( row( page, SLUG ).getByRole( 'button' ) ).toHaveText( [
+			'Edit',
+			'Duplicate',
+			'Delete',
+		] );
 
 		// A collection targets the new page by its slug.
 		await createCollection( page, KEY, 'E2E page values', SLUG );
@@ -169,16 +193,13 @@ test.describe( 'options pages', () => {
 
 		// Rename: the slug changes, the rule follows, the value stays.
 		await page.goto( SCREEN );
-		await pickAction( page, SLUG, 'Edit' );
-		await page
-			.getByRole( 'dialog' )
-			.getByLabel( 'Menu slug' )
-			.fill( RENAMED );
-		await page
-			.getByRole( 'dialog' )
-			.getByRole( 'button', { name: 'Save page' } )
-			.click();
-		await expect( row( page, RENAMED ) ).toBeVisible();
+		await row( page, SLUG ).getByRole( 'link', { name: TITLE } ).click();
+		await expect( page.locator( '.nf-nav' ) ).toBeVisible();
+		await page.getByLabel( 'Menu slug' ).fill( RENAMED );
+		await savePage( page );
+		await expect( page ).toHaveURL(
+			new RegExp( `options_page=${ RENAMED }$` )
+		);
 		await page.goto( `/wp-admin/admin.php?page=nf-options-${ RENAMED }` );
 		await expect(
 			page
@@ -187,9 +208,18 @@ test.describe( 'options pages', () => {
 				.getByLabel( 'Page note', { exact: true } )
 		).toHaveValue( VALUE );
 
-		// The Open action goes to the page.
-		await page.goto( SCREEN );
-		await pickAction( page, RENAMED, 'Open' );
+		// Leaving with unsaved changes asks first; the Open page button goes to the page.
+		await page.goto( `${ SCREEN }&options_page=${ RENAMED }` );
+		await page.getByLabel( 'Page title' ).fill( `${ TITLE } changed` );
+		let asked = '';
+		page.once( 'dialog', ( d ) => {
+			asked = d.message();
+			d.dismiss();
+		} );
+		await page.getByRole( 'button', { name: '← Options pages' } ).click();
+		expect( asked ).toContain( 'unsaved changes' );
+		await page.getByLabel( 'Page title' ).fill( TITLE );
+		await page.getByRole( 'link', { name: 'Open page' } ).click();
 		await expect( page ).toHaveURL(
 			new RegExp( `page=nf-options-${ RENAMED }` )
 		);
@@ -201,12 +231,12 @@ test.describe( 'options pages', () => {
 	} ) => {
 		await page.goto( SCREEN );
 		await pickAction( page, RENAMED, 'Edit' );
-		const dialog = page.getByRole( 'dialog' );
 		// The page can sit under a plugin's menu.
-		await dialog
-			.getByLabel( 'Parent' )
+		await page
+			.getByLabel( 'Parent', { exact: true } )
 			.selectOption( { label: 'N Fields' } );
-		await dialog.getByRole( 'button', { name: 'Save page' } ).click();
+		await savePage( page );
+		await page.goto( SCREEN );
 		await expect( row( page, RENAMED ) ).toContainText( 'N Fields' );
 		await page.goto( `/wp-admin/admin.php?page=nf-options-${ RENAMED }` );
 		await expect( page.locator( '.nf-options-card' ) ).toBeVisible();
@@ -219,17 +249,13 @@ test.describe( 'options pages', () => {
 		} );
 		await page.goto( SCREEN );
 		await pickAction( page, RENAMED, 'Edit' );
-		await page
-			.getByRole( 'dialog' )
-			.getByLabel( 'Parent' )
-			.selectOption( { value: `${ RENAMED }-child` } );
-		await page
-			.getByRole( 'dialog' )
-			.getByRole( 'button', { name: 'Save page' } )
-			.click();
-		await expect( page.getByRole( 'dialog' ) ).toContainText(
-			'already has this page above it'
-		);
+		const parent = page.getByLabel( 'Parent', { exact: true } );
+		await parent.selectOption( { value: `${ RENAMED }-child` } );
+		await page.getByRole( 'button', { name: 'Save page' } ).first().click();
+		await expect(
+			page.getByText( 'already has this page above it' )
+		).toBeVisible();
+		await expect( parent ).toBeFocused();
 		await rest(
 			page,
 			`/nf/v1/admin/options-pages/${ RENAMED }-child`,
@@ -253,19 +279,23 @@ test.describe( 'options pages', () => {
 		);
 		await expect( row( page, RULE_ONLY ) ).toContainText( 'Admin' );
 		await pickAction( page, RULE_ONLY, 'Edit' );
+		await expect( page.getByLabel( 'Menu slug' ) ).toHaveValue( RULE_ONLY );
+
+		// Switched off on its edit page, it leaves the menu.
+		await page.getByLabel( 'Active' ).uncheck();
+		await savePage( page );
 		await expect(
-			page.getByRole( 'dialog' ).getByLabel( 'Menu slug' )
-		).toHaveValue( RULE_ONLY );
+			page.getByRole( 'link', { name: 'Open page' } )
+		).toHaveCount( 0 );
+		await page.goto( SCREEN );
+		await expect( row( page, RULE_ONLY ) ).toContainText( 'Inactive' );
 	} );
 
 	test( 'deleting a page named by a collection warns first', async ( {
 		page,
 	} ) => {
 		await page.goto( SCREEN );
-		await row( page, RENAMED )
-			.getByRole( 'button', { name: 'Actions' } )
-			.click();
-		await page.getByRole( 'menuitem', { name: 'Delete' } ).click();
+		await pickAction( page, RENAMED, 'Delete' );
 		await expect( page.getByRole( 'dialog' ) ).toContainText(
 			'E2E page values'
 		);
@@ -276,4 +306,47 @@ test.describe( 'options pages', () => {
 		// The collection still names it, so the list shows it as such.
 		await expect( row( page, RENAMED ) ).toContainText( 'Named by a rule' );
 	} );
+} );
+
+test( 'the collections list fits its card when titles are long', async ( {
+	page,
+} ) => {
+	const base = {
+		active: true,
+		source: 'database',
+		owner: 'nf',
+		field_count: 12,
+		location: [
+			'post_type == page && page_template != template-landing-regional.php',
+			'options_page == site-settings',
+		],
+	};
+	await page.route( /nf(\/|%2F)v1(\/|%2F)admin(\/|%2F)collections/, ( r ) =>
+		r.fulfill( {
+			json: {
+				collections: [
+					{
+						...base,
+						key: 'group_homepage_hero_featured_stories_regional',
+						title: 'Homepage hero, featured stories and newsletter settings for the regional landing pages',
+					},
+					{
+						...base,
+						key: 'group_long_word',
+						title: 'A_very_long_collection_title_without_any_spaces_in_it_at_all',
+					},
+				],
+			},
+		} )
+	);
+	await login( page );
+	for ( const width of [ 1100, 1280, 1440, 1920 ] ) {
+		await page.setViewportSize( { width, height: 800 } );
+		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await expect( page.locator( '.nf-collection-title' ) ).toHaveCount( 2 );
+		const extra = await page
+			.locator( '.dataviews-layout__container' )
+			.evaluate( ( el ) => el.scrollWidth - el.clientWidth );
+		expect( extra, `at ${ width }px` ).toBeLessThanOrEqual( 1 );
+	}
 } );

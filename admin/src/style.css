@@ -8,7 +8,6 @@
  */
 .nf-wrap,
 .nf-admin,
-.nf-options-form,
 .nf-confirm {
 	--nf-ink-900: #15171b;
 	--nf-ink-700: #3d4048;
@@ -49,7 +48,8 @@
 	max-width: 1280px;
 }
 
-/* The collection builder uses more of a wide screen */
+/* The lists and the edit pages use more of a wide screen */
+.nf-admin:has(.dataviews-wrapper),
 .nf-admin:has(.nf-builder) {
 	max-width: 1760px;
 }
@@ -381,6 +381,65 @@ a.nf-collection-title:focus-visible {
 
 .nf-muted {
 	color: var(--nf-muted);
+}
+
+/* Long titles, keys and rules wrap, so the table never scrolls sideways */
+.nf-card .dataviews-view-table td .dataviews-view-table__cell-content-wrapper {
+	min-width: 0;
+}
+
+.nf-card .dataviews-view-table td:has(.nf-collection-title) {
+	min-width: 180px;
+	white-space: normal;
+}
+
+/*
+ * DataViews keeps every column but the title at 1%, so the title takes all the spare width and the next column ends up
+ * far away. Here the title has a share and the other columns split the rest by their content.
+ */
+.nf-card .dataviews-view-table col.dataviews-view-table__col-first-data {
+	width: 22%;
+}
+
+.nf-card .dataviews-view-table col[class^="dataviews-view-table__col-"]:not(.dataviews-view-table__col-first-data):not(.dataviews-view-table__col-scroll-fade):not(.dataviews-view-table__col-actions) {
+	width: auto;
+}
+
+@media (max-width: 1180px) {
+	.nf-card .dataviews-view-table :is(th, td) {
+		padding-inline: 6px;
+	}
+
+	.nf-card .dataviews-view-table td:has(.nf-collection-title) {
+		min-width: 140px;
+	}
+
+	.nf-card .dataviews-view-table .nf-badge {
+		white-space: normal;
+	}
+
+	.nf-card .dataviews-view-table-header-button {
+		height: auto;
+		text-align: start;
+		white-space: normal;
+	}
+
+	.nf-card .dataviews-view-table .dataviews-item-actions {
+		flex-wrap: wrap;
+	}
+}
+
+.nf-card .dataviews-view-table .nf-collection-title,
+.nf-card .dataviews-view-table .nf-collection-key {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.nf-card .dataviews-view-table .nf-chip {
+	max-width: 100%;
+	box-sizing: border-box;
+	white-space: normal;
+	overflow-wrap: break-word;
 }
 
 /* Location rules as chips */
@@ -1475,19 +1534,10 @@ a.nf-collection-title:focus-visible {
 	font-size: 12px;
 }
 
-/* Options pages screen */
-.nf-link-button {
-	background: none;
-	border: 0;
-	padding: 0;
-	color: var(--nf-orange-700);
-	cursor: pointer;
-	text-align: start;
-}
-
+/* Options page edit page */
 .nf-icon-picker {
 	border: 0;
-	margin: 16px 0;
+	margin: 0;
 	padding: 0;
 }
 
@@ -1499,12 +1549,8 @@ a.nf-collection-title:focus-visible {
 	text-transform: uppercase;
 }
 
-.nf-options-form .nf-confirm__actions {
-	margin-top: 24px;
-}
-
 .nf-options-form__note {
-	margin: 20px 0 0;
+	margin: 0;
 }
 
 .nf-options-form__error {
