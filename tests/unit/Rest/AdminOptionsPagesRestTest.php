@@ -266,6 +266,31 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A page that only a rule names is listed as such, read-only, and cannot be a parent.
+	 */
+	public function test_unlisted_pages_from_rules(): void {
+		$this->collections->addGroup(
+			array(
+				'key'      => 'group_rule_only',
+				'title'    => 'Rule only',
+				'fields'   => array(),
+				'location' => array( array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'from-rule' ) ) ),
+			)
+		);
+		$list  = $this->send( $this->server(), 'GET', '/nf/v1/admin/options-pages' )->get_data();
+		$pages = array_column( $list['pages'], null, 'slug' );
+		$this->assertSame( 'rule', $pages['from-rule']['source'] );
+		$this->assertTrue( $pages['from-rule']['read_only'] );
+		$this->assertSame( 'From Rule', $pages['from-rule']['title'] );
+		$this->assertNotContains( 'from-rule', array_column( $list['parents'], 'value' ) );
+		$this->assertSame( 404, $this->send( $this->server(), 'PUT', '/nf/v1/admin/options-pages/from-rule', array( 'title' => 'X' ) )->get_status() );
+		// Adding it as a page makes it a stored page.
+		$this->pages->save( array( 'title' => 'From Rule', 'slug' => 'from-rule' ) );
+		$list = $this->send( $this->server(), 'GET', '/nf/v1/admin/options-pages' )->get_data();
+		$this->assertSame( 'db', array_column( $list['pages'], null, 'slug' )['from-rule']['source'] );
+	}
+
+	/**
 	 * Parent menus come from the admin menu, plugins' menus included, without counters, separators and options pages.
 	 */
 	public function test_admin_menus(): void {

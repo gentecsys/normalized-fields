@@ -21,3 +21,7 @@ Changing a stored page's menu slug points the `options_page` location rules of e
 - Turning the sync on does not write the file until the next page change or `wp nf options-pages sync`.
 - Changing a slug in the file is a delete plus an add: location rules do not follow it, only a rename in the admin does.
 - After an invalid file is corrected, it is read on the next admin page an administrator opens.
+
+## Pages named only by a rule
+
+A page that a collection's Options page rule names, but that nobody has added, is still in the menu with a title made from its slug. The Options pages screen lists it as "Named by a rule" with an "Add as page" action, which stores it with that title and slug so its settings can be edited. A page's parent cannot lead back to the page itself through other pages; the form says so.

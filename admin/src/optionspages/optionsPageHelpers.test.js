@@ -8,6 +8,7 @@ import {
 	isValidPostId,
 	isValidSlug,
 	parentChoices,
+	parentCycles,
 	parentLabel,
 	payloadFromForm,
 	slugFromTitle,
@@ -138,4 +139,22 @@ test( 'capabilities: usual ones first, each once, the page’s own kept', () => 
 	assert.equal( all.filter( ( c ) => c === 'edit_posts' ).length, 1 );
 	assert.ok( all.includes( 'manage_shop' ) && all.includes( 'custom_cap' ) );
 	assert.ok( capabilityChoices( undefined, 'x' ).includes( 'x' ) );
+} );
+
+test( 'parentCycles finds parents that run in a circle', () => {
+	const pages = [
+		{ slug: 'a', parent: 'b' },
+		{ slug: 'b', parent: '' },
+		{ slug: 'c', parent: 'a' },
+	];
+	assert.equal( parentCycles( 'b', 'c', pages ), true );
+	assert.equal( parentCycles( 'b', 'a', pages ), true );
+	assert.equal( parentCycles( 'a', 'tools.php', pages ), false );
+	assert.equal( parentCycles( 'c', 'b', pages ), false );
+	assert.equal( parentCycles( '', 'a', pages ), false );
+	const errors = validateForm(
+		{ ...emptyForm(), title: 'B', slug: 'b', parent: 'c' },
+		{ slug: 'b', pages }
+	);
+	assert.equal( errors.parent, 'parent_cycle' );
 } );

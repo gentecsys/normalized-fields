@@ -10,7 +10,15 @@ import {
 } from '@wordpress/components';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, sprintf } from '@wordpress/i18n';
-import { copy, external, pencil, seen, trash, unseen } from '@wordpress/icons';
+import {
+	copy,
+	external,
+	pencil,
+	plus,
+	seen,
+	trash,
+	unseen,
+} from '@wordpress/icons';
 import { notify } from '../toasts/store';
 import {
 	ICONS,
@@ -35,6 +43,7 @@ const STATUSES = [
 const SOURCES = [
 	{ value: 'db', label: __( 'Admin', 'normalized-fields' ) },
 	{ value: 'code', label: __( 'Registered in code', 'normalized-fields' ) },
+	{ value: 'rule', label: __( 'Named by a rule', 'normalized-fields' ) },
 ];
 
 const DEFAULT_VIEW = {
@@ -61,6 +70,10 @@ const ERROR_TEXT = {
 	),
 	position: __( 'Enter a whole number.', 'normalized-fields' ),
 	parent: __( 'A page cannot be its own parent.', 'normalized-fields' ),
+	parent_cycle: __(
+		'This parent already has this page above it. Pick another parent.',
+		'normalized-fields'
+	),
 };
 
 function Badge( { tone, children } ) {
@@ -100,7 +113,7 @@ function names( titles ) {
 	return titles.map( ( t ) => `“${ t }”` ).join( ', ' );
 }
 
-function PageForm( { page, parents, capabilities, onClose, onSaved } ) {
+function PageForm( { page, pages, parents, capabilities, onClose, onSaved } ) {
 	const editing = Boolean( page );
 	const [ form, setForm ] = useState( () =>
 		editing ? formFromPage( page ) : emptyForm()
@@ -146,7 +159,10 @@ function PageForm( { page, parents, capabilities, onClose, onSaved } ) {
 
 	const submit = async ( event ) => {
 		event.preventDefault();
-		const found = validateForm( form );
+		const found = validateForm( form, {
+			slug: page?.slug ?? '',
+			pages: pages ?? [],
+		} );
 		setErrors( found );
 		if ( Object.keys( found ).length ) {
 			return;
@@ -511,6 +527,28 @@ export default function OptionsPagesScreen() {
 		}
 	};
 
+	// A page only a location rule names becomes a stored page with the title and slug it already has.
+	const adopt = async ( item ) => {
+		try {
+			await apiFetch( {
+				path: BASE,
+				method: 'POST',
+				data: { title: item.title, slug: item.slug },
+			} );
+			notify(
+				'success',
+				__( 'Added as an options page.', 'normalized-fields' )
+			);
+			reload();
+		} catch ( e ) {
+			notify(
+				'error',
+				e?.message ||
+					__( 'The page could not be added.', 'normalized-fields' )
+			);
+		}
+	};
+
 	const stored = ( item ) => ! item.read_only;
 	const actions = useMemo(
 		() => [
@@ -531,9 +569,18 @@ export default function OptionsPagesScreen() {
 				callback: ( items ) => setForm( { page: items[ 0 ] } ),
 			},
 			{
+				id: 'adopt',
+				label: __( 'Add as page', 'normalized-fields' ),
+				icon: plus,
+				isPrimary: true,
+				isEligible: ( item ) => item.source === 'rule',
+				callback: ( items ) => adopt( items[ 0 ] ),
+			},
+			{
 				id: 'duplicate',
 				label: __( 'Duplicate', 'normalized-fields' ),
 				icon: copy,
+				isEligible: ( item ) => item.source !== 'rule',
 				callback: ( items ) =>
 					call(
 						items[ 0 ],
@@ -754,6 +801,7 @@ export default function OptionsPagesScreen() {
 			{ form && (
 				<PageForm
 					page={ form.page }
+					pages={ state.items }
 					parents={ state.parents }
 					capabilities={ state.capabilities }
 					onClose={ () => setForm( null ) }
