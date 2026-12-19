@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Mirrors the stored options pages to `options-pages.json` in the collection JSON folder, and reads a changed file back.
- * On only while collection JSON sync is on. The file is read back only on an administrator's admin request 
+ * On only while collection JSON sync is on. The file is read back only on an administrator's admin request or from WP-CLI,
  * never on a visitor, REST or cron request.
  */
 final class OptionsPagesJsonSync {
@@ -46,6 +46,9 @@ final class OptionsPagesJsonSync {
 	public function register(): void {
 		add_action( 'nf/options_pages/saved', array( $this, 'onSaved' ) );
 		add_action( 'admin_init', array( $this, 'maybeImport' ) );
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'nf options-pages sync', array( $this, 'cli' ) );
+		}
 	}
 
 	/**
@@ -129,7 +132,7 @@ final class OptionsPagesJsonSync {
 
 	/**
 	 * Read the file back when it was edited. A file that matches what was last synced is not an edit. When the database
-	 * changed since the last sync too, the file is a conflict and is left alone.
+	 * changed since the last sync too, the file is a conflict and is left alone; so is a file with a page that is not valid.
 	 *
 	 * @return string One of `none`, `imported`, `conflict`, `error`.
 	 */
@@ -163,9 +166,35 @@ final class OptionsPagesJsonSync {
 		}
 		$result = $this->pages->replaceAll( array_values( $data['options_pages'] ) );
 		if ( array() !== $result['errors'] ) {
-			return 'error'; // Database and file stay as they were.
+			return 'error';
 		}
 		$this->write(); // The sanitised form goes back to the file and its hash is remembered.
 		return 'imported';
+	}
+
+	/**
+	 * Read an edited options-pages.json back, or write it from the stored pages.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp nf options-pages sync
+	 *
+	 * @return void
+	 */
+	public function cli(): void {
+		if ( ! $this->sync->enabled() ) {
+			\WP_CLI::error( 'JSON sync is off. Set the nf_json_sync option to 1.' );
+		}
+		$state = $this->import();
+		if ( 'conflict' === $state ) {
+			\WP_CLI::error( 'The file and the database both changed. Nothing was written.' );
+		}
+		if ( 'error' === $state ) {
+			\WP_CLI::error( 'The file is not valid. Nothing was read or written.' );
+		}
+		if ( 'none' === $state && ! $this->write() ) {
+			\WP_CLI::error( 'The file could not be written.' );
+		}
+		\WP_CLI::success( sprintf( '%s %d options pages.', 'imported' === $state ? 'Read' : 'Wrote', count( $this->pages->stored() ) ) );
 	}
 }

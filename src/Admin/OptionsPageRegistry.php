@@ -295,35 +295,37 @@ final class OptionsPageRegistry {
 	}
 
 	/**
-	 * Replace every stored page, as when a JSON file is read back. If any page fails validation nothing is changed.
+	 * Replace every stored page, as when a JSON file is read back. When one page fails validation nothing is stored, so a
+	 * mistake in the file cannot remove pages. A slug that a page added in code uses too is fine: the code page wins while it is there.
 	 *
 	 * @param array<int,mixed> $pages Raw definitions.
-	 * @return array{saved:string[],errors:string[]} Slugs kept and slugs (or positions) that failed; nothing is stored when there is an error.
+	 * @return array{saved:string[],errors:string[]} Slugs stored, or the slugs (or positions) that are not valid.
 	 */
 	public function replaceAll( array $pages ): array {
 		$out    = array();
-		$result = array(
-			'saved'  => array(),
-			'errors' => array(),
-		);
-		$taken  = array_map( 'strval', array_keys( $this->code ) );
+		$errors = array();
 		foreach ( $pages as $i => $raw ) {
-			$page = is_array( $raw ) ? self::validate( $raw, $taken ) : null;
-			if ( ! is_array( $page ) ) {
-				$result['errors'][] = is_array( $raw ) && isset( $raw['slug'] ) && is_string( $raw['slug'] ) ? sanitize_key( $raw['slug'] ) : (string) $i;
+			$raw  = is_array( $raw ) ? array_filter( $raw, static fn( $value ): bool => null === $value || is_scalar( $value ) ) : array();
+			$page = self::validate( $raw, array_map( 'strval', array_keys( $out ) ) );
+			if ( is_wp_error( $page ) ) {
+				$slug     = sanitize_key( (string) ( $raw['slug'] ?? '' ) );
+				$errors[] = '' === $slug ? (string) $i : $slug;
 				continue;
 			}
-			$taken[]              = $page['slug'];
 			$out[ $page['slug'] ] = $page;
-			$result['saved'][]    = $page['slug'];
 		}
-		if ( array() !== $result['errors'] ) {
-			$result['saved'] = array();
-			return $result;
+		if ( array() !== $errors ) {
+			return array(
+				'saved'  => array(),
+				'errors' => $errors,
+			);
 		}
 		$this->changed = array();
 		$this->persist( $out, false );
-		return $result;
+		return array(
+			'saved'  => array_map( 'strval', array_keys( $out ) ),
+			'errors' => array(),
+		);
 	}
 
 	/**

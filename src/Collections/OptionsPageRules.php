@@ -30,18 +30,31 @@ final class OptionsPageRules {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/options_pages/renamed', array( $this, 'rename' ), 10, 2 );
+		add_action( 'nf/options_pages/renamed', array( $this, 'onRenamed' ), 10, 2 );
+	}
+
+	/**
+	 * Follow a renamed page.
+	 *
+	 * @param mixed $from Old slug.
+	 * @param mixed $to   New slug.
+	 * @return void
+	 */
+	public function onRenamed( mixed $from, mixed $to ): void {
+		if ( is_string( $from ) && is_string( $to ) ) {
+			$this->rename( $from, $to );
+		}
 	}
 
 	/**
 	 * Point rules at the new slug.
 	 *
-	 * @param mixed $old Old slug.
-	 * @param mixed $to  New slug.
+	 * @param string $from Old slug.
+	 * @param string $to   New slug.
 	 * @return int Collections changed.
 	 */
-	public function rename( mixed $old, mixed $to ): int {
-		if ( ! is_string( $old ) || ! is_string( $to ) || '' === $old || '' === $to || $old === $to ) {
+	public function rename( string $from, string $to ): int {
+		if ( '' === $from || '' === $to || $from === $to ) {
 			return 0;
 		}
 		$changed = 0;
@@ -50,8 +63,7 @@ final class OptionsPageRules {
 			$rules = is_array( $group['location'] ?? null ) ? $group['location'] : array();
 			foreach ( $rules as $i => $and ) {
 				foreach ( is_array( $and ) ? $and : array() as $j => $rule ) {
-					$value = is_array( $rule ) ? ( $rule['value'] ?? null ) : null;
-					if ( is_array( $rule ) && 'options_page' === ( $rule['param'] ?? '' ) && $value === $old ) {
+					if ( is_array( $rule ) && 'options_page' === ( $rule['param'] ?? '' ) && is_scalar( $rule['value'] ?? null ) && sanitize_key( (string) $rule['value'] ) === $from ) {
 						$rules[ $i ][ $j ]['value'] = $to;
 						$hit                        = true;
 					}

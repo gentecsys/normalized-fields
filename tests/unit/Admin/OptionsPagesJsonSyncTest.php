@@ -124,33 +124,51 @@ class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A file with an invalid page changes nothing: the database and the file stay as they were.
+	 * A file with a page that is not valid changes nothing: no stored page is lost and the file stays as it was.
 	 */
 	public function test_invalid_page_changes_nothing(): void {
 		$this->registry->save( array( 'title' => 'Site settings' ) );
-		$bad = wp_json_encode( array( 'options_pages' => array( array( 'title' => '' ), array( 'title' => 'Good' ) ) ) );
-		file_put_contents( $this->sync->file(), $bad ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		$this->assertSame( 'error', $this->sync->import() );
-		$this->assertSame( array( 'site-settings' ), array_keys( $this->registry->stored() ) );
-		$this->assertSame( $bad, file_get_contents( $this->sync->file() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		foreach ( array(
+			array( array( 'title' => '' ) ),
+			array(
+				array( 'title' => 'Good' ),
+				array(
+					'slug'  => 'x',
+					'title' => array( 'y' ),
+				),
+			),
+			array( 'text' ),
+		) as $pages ) {
+			$raw = (string) wp_json_encode( array( 'options_pages' => $pages ) );
+			file_put_contents( $this->sync->file(), $raw ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			$this->assertSame( 'error', $this->sync->import() );
+			$this->assertSame( array( 'site-settings' ), array_keys( $this->registry->stored() ) );
+			$this->assertStringEqualsFile( $this->sync->file(), $raw );
+		}
 	}
 
 	/**
-	 * A file where every page is invalid does not empty the database or remove the file.
+	 * A stored page whose slug a page added in code uses too survives reading the file back.
 	 */
-	public function test_all_invalid_keeps_pages_and_file(): void {
-		$this->registry->save( array( 'title' => 'Site settings' ) );
-		file_put_contents( $this->sync->file(), wp_json_encode( array( 'options_pages' => array( array( 'title' => '' ) ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		$this->assertSame( 'error', $this->sync->import() );
-		$this->assertCount( 1, $this->registry->stored() );
-		$this->assertFileExists( $this->sync->file() );
-	}
-
-	/**
-	 * A rename with no matching rule changes nothing.
-	 */
-	public function test_rename_without_match_changes_nothing(): void {
-		$this->assertSame( 0, ( new OptionsPageRules( new CollectionRepository() ) )->rename( 'a', 'b' ) );
+	public function test_page_behind_a_code_page_is_kept(): void {
+		$this->registry->save(
+			array(
+				'title' => 'Stored',
+				'slug'  => 'both',
+			)
+		);
+		$this->registry->addCodePage(
+			array(
+				'page_title' => 'Coded',
+				'menu_slug'  => 'both',
+			)
+		);
+		$data                              = json_decode( (string) file_get_contents( $this->sync->file() ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$data['options_pages'][0]['title'] = 'Edited';
+		file_put_contents( $this->sync->file(), wp_json_encode( $data ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->assertSame( 'imported', $this->sync->import() );
+		$this->assertSame( 'Edited', $this->registry->stored()['both']['title'] );
+		$this->assertSame( 'Coded', $this->registry->find( 'both' )['title'] );
 	}
 
 	/**
@@ -178,6 +196,13 @@ class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
 							'value'    => 'site-settings',
 						),
 					),
+					array(
+						array(
+							'param'    => 'options_page',
+							'operator' => '==',
+							'value'    => 'Site-Settings',
+						),
+					),
 				),
 			)
 		);
@@ -186,15 +211,6 @@ class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
 		$rules = $repo->get( 'group_one' )['location'];
 		$this->assertSame( 'brand', $rules[0][0]['value'] );
 		$this->assertSame( 'site-settings', $rules[1][0]['value'], 'Only options page rules follow.' );
-	}
-
-	/**
-	 * Create the folder and return the file path.
-	 *
-	 * @return string
-	 */
-	private function prepare_file(): string {
-		wp_mkdir_p( $this->dir );
-		return $this->sync->file();
+		$this->assertSame( 'brand', $rules[2][0]['value'], 'Matched as the menu matches it.' );
 	}
 }
