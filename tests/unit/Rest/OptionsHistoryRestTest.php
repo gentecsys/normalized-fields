@@ -160,8 +160,9 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 		$stored = (string) $wpdb->get_var( 'SELECT GROUP_CONCAT(changes) FROM ' . nf_db()->table( 'nf_options_history' ) ); // phpcs:ignore WordPress.DB
 		$this->assertStringNotContainsString( 'hunter', $stored );
 		$this->assertStringNotContainsString( 'topsecret', $stored );
-		$this->assertStringContainsString( '"a"', $stored );
-		$this->assertCount( 1, ( new OptionsHistory( new PluginSettings() ) )->entries( 'option' ) );
+		$entries = ( new OptionsHistory( new PluginSettings() ) )->entries( 'option' );
+		$this->assertCount( 1, $entries );
+		$this->assertSame( array( 'field_o' ), array_column( $entries[0]['fields'], 'key' ), 'A Series with a password inside is not recorded, so a restore cannot drop the password.' );
 	}
 
 	/**

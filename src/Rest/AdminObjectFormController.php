@@ -263,10 +263,16 @@ final class AdminObjectFormController {
 				if ( 'password' === ( $field['type'] ?? '' ) ) {
 					continue;
 				}
+				$old_clean = OptionsHistory::redact( array( $field ), array( $key => $old[ $key ] ) );
+				$new_clean = OptionsHistory::redact( array( $field ), array( $key => $new ) );
+				// A Series or group with a password inside would be restored without it, so it is not recorded.
+				if ( wp_json_encode( $old_clean ) !== wp_json_encode( array( $key => $old[ $key ] ) ) || wp_json_encode( $new_clean ) !== wp_json_encode( array( $key => $new ) ) ) {
+					continue;
+				}
 				$changes[ $key ] = array(
 					'label' => (string) ( '' !== (string) ( $field['label'] ?? '' ) ? $field['label'] : ( $field['name'] ?? $key ) ),
-					'old'   => OptionsHistory::redact( array( $field ), array( $key => $old[ $key ] ) )[ $key ] ?? null,
-					'new'   => OptionsHistory::redact( array( $field ), array( $key => $new ) )[ $key ] ?? null,
+					'old'   => $old[ $key ],
+					'new'   => $new,
 				);
 			}
 			$this->history->record( (string) $target['id'], get_current_user_id(), $changes );
