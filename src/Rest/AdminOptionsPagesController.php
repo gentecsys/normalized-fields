@@ -162,7 +162,7 @@ final class AdminOptionsPagesController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function duplicate( \WP_REST_Request $request ) {
-		$page = $this->pages->duplicate( sanitize_key( (string) $request['slug'] ) );
+		$page = $this->pages->duplicate( $this->routeSlug( $request ) );
 		return is_wp_error( $page ) ? $page : $this->respond( $this->shape( $page ), 201 );
 	}
 
@@ -224,7 +224,7 @@ final class AdminOptionsPagesController {
 	 * @return string|\WP_Error
 	 */
 	private function stored( \WP_REST_Request $request ): string|\WP_Error {
-		$slug = sanitize_key( (string) $request['slug'] );
+		$slug = $this->routeSlug( $request );
 		$page = $this->pages->find( $slug );
 		if ( null === $page ) {
 			return new \WP_Error( 'nf_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
@@ -233,6 +233,16 @@ final class AdminOptionsPagesController {
 			return new \WP_Error( 'nf_options_page_read_only', __( 'This page is registered in code and cannot be changed here.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		return $slug;
+	}
+
+	/**
+	 * The slug in the URL. The body may carry a `slug` of its own (a rename), which `$request['slug']` would return instead.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return string
+	 */
+	private function routeSlug( \WP_REST_Request $request ): string {
+		return sanitize_key( (string) ( $request->get_url_params()['slug'] ?? '' ) );
 	}
 
 	/**
