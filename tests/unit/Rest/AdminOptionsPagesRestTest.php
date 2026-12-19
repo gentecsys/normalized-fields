@@ -52,6 +52,15 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	 * @return WP_REST_Server
 	 */
 	private function server(): WP_REST_Server {
+		global $wp_filter;
+		foreach ( $wp_filter['rest_api_init']->callbacks ?? array() as $priority => $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				$fn = $callback['function'];
+				if ( is_array( $fn ) && $fn[0] instanceof AdminOptionsPagesController ) {
+					remove_action( 'rest_api_init', $fn, $priority );
+				}
+			}
+		}
 		( new AdminOptionsPagesController( $this->pages ) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
