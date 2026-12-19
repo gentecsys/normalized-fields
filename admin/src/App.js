@@ -6,10 +6,11 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Icon, category, cog, tool } from '@wordpress/icons';
+import { Icon, category, cog, page, tool } from '@wordpress/icons';
 import CollectionsList from './CollectionsList';
 import CollectionBuilder from './CollectionBuilder';
 import NoticeBar from './NoticeBar';
+import OptionsPagesScreen from './optionspages/OptionsPagesScreen';
 import SettingsScreen from './settings/SettingsScreen';
 import ToastRegion from './toasts/ToastRegion';
 
@@ -31,6 +32,12 @@ const SECTIONS = [
 		name: 'collections',
 		title: __( 'Collections', 'normalized-fields' ),
 		icon: category,
+	},
+	{
+		name: 'options-pages',
+		title: __( 'Options pages', 'normalized-fields' ),
+		icon: page,
+		standaloneOnly: true,
 	},
 	{ name: 'tools', title: __( 'Tools', 'normalized-fields' ), icon: tool },
 	{
@@ -90,7 +97,11 @@ function Nav( { current, onNavigate } ) {
 			) }
 		>
 			<ul className="nf-nav__list">
-				{ SECTIONS.map( ( section ) => (
+				{ SECTIONS.filter(
+					( section ) =>
+						! section.standaloneOnly ||
+						window.nfAdmin?.collectionsEditable
+				).map( ( section ) => (
 					<li key={ section.name }>
 						<a
 							className="nf-nav__item"
@@ -271,6 +282,10 @@ export default function App() {
 				onOpen={ ( key ) => navigate( 'collections', key ) }
 			/>
 		);
+	}
+
+	if ( current === 'options-pages' ) {
+		screen = <OptionsPagesScreen />;
 	}
 
 	if ( current === 'settings' ) {

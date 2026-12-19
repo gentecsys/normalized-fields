@@ -1,0 +1,200 @@
+/**
+ * Helpers for the options pages form: pure functions, covered by node tests.
+ */
+
+export const DEFAULT_CAPABILITY = 'manage_options';
+export const DEFAULT_ICON = 'dashicons-admin-settings';
+
+export const CAPABILITIES = [
+	'manage_options',
+	'edit_pages',
+	'edit_posts',
+	'publish_posts',
+	'upload_files',
+];
+
+export const ICONS = [
+	'dashicons-admin-settings',
+	'dashicons-admin-generic',
+	'dashicons-admin-appearance',
+	'dashicons-admin-home',
+	'dashicons-admin-site',
+	'dashicons-admin-tools',
+	'dashicons-admin-users',
+	'dashicons-admin-links',
+	'dashicons-admin-media',
+	'dashicons-admin-network',
+	'dashicons-megaphone',
+	'dashicons-email',
+	'dashicons-star-filled',
+	'dashicons-location',
+	'dashicons-calendar-alt',
+	'dashicons-cart',
+	'dashicons-store',
+	'dashicons-building',
+	'dashicons-share',
+	'dashicons-editor-code',
+	'dashicons-layout',
+	'dashicons-art',
+	'dashicons-database',
+	'dashicons-shield',
+];
+
+/**
+ * A blank form.
+ *
+ * @return {Object} Form values.
+ */
+export function emptyForm() {
+	return {
+		title: '',
+		menu_title: '',
+		slug: '',
+		parent: '',
+		capability: DEFAULT_CAPABILITY,
+		position: '',
+		icon: DEFAULT_ICON,
+		redirect: true,
+		post_id: '',
+		update_button: '',
+		updated_message: '',
+	};
+}
+
+/**
+ * A form filled from a stored page.
+ *
+ * @param {Object} page Page from the REST route.
+ * @return {Object} Form values.
+ */
+export function formFromPage( page ) {
+	return {
+		...emptyForm(),
+		title: page.title ?? '',
+		menu_title:
+			page.menu_title === page.title ? '' : ( page.menu_title ?? '' ),
+		slug: page.slug ?? '',
+		parent: page.parent ?? '',
+		capability: page.capability || DEFAULT_CAPABILITY,
+		position:
+			page.position === null || page.position === undefined
+				? ''
+				: String( page.position ),
+		icon: page.icon || DEFAULT_ICON,
+		redirect: page.redirect !== false,
+		post_id: page.post_id ?? '',
+		update_button: page.update_button ?? '',
+		updated_message: page.updated_message ?? '',
+	};
+}
+
+/**
+ * The slug a title makes, as the server makes it (lower case, dashes).
+ *
+ * @param {string} title Title.
+ * @return {string} Slug, without the uniqueness suffix the server adds.
+ */
+export function slugFromTitle( title ) {
+	return String( title )
+		.normalize( 'NFD' )
+		.replace( /[\u0300-\u036f]/g, '' )
+		.toLowerCase()
+		.replace( /[^a-z0-9]+/g, '-' )
+		.replace( /^-+|-+$/g, '' );
+}
+
+/**
+ * Whether a menu slug has only the characters the server keeps.
+ *
+ * @param {string} slug Slug.
+ * @return {boolean} True when valid or empty (empty means: made from the title).
+ */
+export function isValidSlug( slug ) {
+	return slug === '' || /^[a-z0-9_-]+$/.test( slug );
+}
+
+/**
+ * Whether a value location is an object ID or an option prefix.
+ *
+ * @param {string} postId Value location.
+ * @return {boolean} True when valid or empty.
+ */
+export function isValidPostId( postId ) {
+	return /^[A-Za-z0-9_-]{0,100}$/.test( postId );
+}
+
+/**
+ * Form errors by field. An empty object means the form can be sent.
+ *
+ * @param {Object} form Form values.
+ * @return {Object} Field name to message.
+ */
+export function validateForm( form ) {
+	const errors = {};
+	if ( form.title.trim() === '' ) {
+		errors.title = 'title';
+	}
+	if ( ! isValidSlug( form.slug ) ) {
+		errors.slug = 'slug';
+	}
+	if ( ! isValidPostId( form.post_id ) ) {
+		errors.post_id = 'post_id';
+	}
+	if ( form.position !== '' && ! /^-?\d+$/.test( form.position ) ) {
+		errors.position = 'position';
+	}
+	if ( form.slug !== '' && form.slug === form.parent ) {
+		errors.parent = 'parent';
+	}
+	return errors;
+}
+
+/**
+ * The body to send. Empty optional settings are left out so the server's defaults apply; a position is sent as a number.
+ *
+ * @param {Object} form Form values.
+ * @return {Object} Request body.
+ */
+export function payloadFromForm( form ) {
+	const body = {
+		title: form.title.trim(),
+		menu_title: form.menu_title.trim(),
+		parent: form.parent,
+		capability: form.capability,
+		icon: form.icon,
+		redirect: Boolean( form.redirect ),
+		post_id: form.post_id,
+		update_button: form.update_button.trim(),
+		updated_message: form.updated_message.trim(),
+		position: form.position === '' ? null : Number( form.position ),
+	};
+	if ( form.slug !== '' ) {
+		body.slug = form.slug;
+	}
+	return body;
+}
+
+/**
+ * The parent as people read it: a menu's name, or a page's title.
+ *
+ * @param {string}   parent  Parent slug.
+ * @param {Object[]} parents Choices from the REST route.
+ * @return {string} Label, or an empty string for a top-level page.
+ */
+export function parentLabel( parent, parents ) {
+	if ( ! parent ) {
+		return '';
+	}
+	return parents.find( ( p ) => p.value === parent )?.label ?? parent;
+}
+
+/**
+ * The parent choices a page may use: never itself.
+ *
+ * @param {Object[]} parents Choices from the REST route.
+ * @param {string}   slug    Slug of the page being edited.
+ * @return {Object[]} Choices.
+ */
+export function parentChoices( parents, slug ) {
+	return parents.filter( ( p ) => p.value !== slug );
+}

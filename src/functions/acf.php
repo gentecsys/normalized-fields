@@ -721,3 +721,88 @@ if ( ! function_exists( 'acf_add_options_sub_page' ) ) {
 		return is_wp_error( $result ) ? false : \NF\Admin\OptionsPageRegistry::toAcf( $result );
 	}
 }
+
+if ( ! function_exists( 'acf_get_options_page' ) ) {
+	/**
+	 * One options page by menu slug.
+	 *
+	 * @param string $slug Menu slug.
+	 * @return array<string,mixed>|false The page with ACF's keys, or false.
+	 */
+	function acf_get_options_page( $slug = '' ) {
+		$page = \NF\Plugin::optionsPageRegistry()->find( (string) $slug );
+		return null === $page ? false : \NF\Admin\OptionsPageRegistry::toAcf( $page );
+	}
+}
+
+if ( ! function_exists( 'acf_get_options_pages' ) ) {
+	/**
+	 * Every options page.
+	 *
+	 * @return array<string,array<string,mixed>>|false Pages with ACF's keys, keyed by menu slug; false when there are none.
+	 */
+	function acf_get_options_pages() {
+		$pages = array_map( array( \NF\Admin\OptionsPageRegistry::class, 'toAcf' ), \NF\Plugin::optionsPageRegistry()->active() );
+		return array() === $pages ? false : $pages;
+	}
+}
+
+if ( ! function_exists( 'acf_update_options_page' ) ) {
+	/**
+	 * Update an options page named by `menu_slug`.
+	 *
+	 * @param array<string,mixed> $page Settings to change.
+	 * @return array<string,mixed>|false The page with ACF's keys, or false.
+	 */
+	function acf_update_options_page( $page = array() ) {
+		$result = \NF\Plugin::optionsPageRegistry()->updatePage( is_array( $page ) ? $page : array() );
+		return is_wp_error( $result ) ? false : \NF\Admin\OptionsPageRegistry::toAcf( $result );
+	}
+}
+
+if ( ! function_exists( 'acf_options_page' ) ) {
+	/**
+	 * ACF's options page manager. Themes use it for `acf_options_page()->add_page()` style calls.
+	 *
+	 * @return \NF\Admin\OptionsPageApi
+	 */
+	function acf_options_page() {
+		return new \NF\Admin\OptionsPageApi( \NF\Plugin::optionsPageRegistry() );
+	}
+}
+
+if ( ! function_exists( 'acf_set_options_page_title' ) ) {
+	/**
+	 * Set the default options page's title.
+	 *
+	 * @param string $title Title.
+	 * @return void
+	 */
+	function acf_set_options_page_title( $title = '' ) {
+		\NF\Plugin::optionsPageRegistry()->setDefault( 'title', (string) $title );
+	}
+}
+
+if ( ! function_exists( 'acf_set_options_page_menu' ) ) {
+	/**
+	 * Set the default options page's menu title.
+	 *
+	 * @param string $title Menu title.
+	 * @return void
+	 */
+	function acf_set_options_page_menu( $title = '' ) {
+		\NF\Plugin::optionsPageRegistry()->setDefault( 'menu_title', (string) $title );
+	}
+}
+
+if ( ! function_exists( 'acf_set_options_page_capability' ) ) {
+	/**
+	 * Set the default options page's capability.
+	 *
+	 * @param string $capability Capability.
+	 * @return void
+	 */
+	function acf_set_options_page_capability( $capability = '' ) {
+		\NF\Plugin::optionsPageRegistry()->setDefault( 'capability', (string) $capability );
+	}
+}

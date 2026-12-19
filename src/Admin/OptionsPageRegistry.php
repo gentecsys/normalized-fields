@@ -55,9 +55,16 @@ final class OptionsPageRegistry {
 				$args[ $new ] = $args[ $old ];
 			}
 		}
-		$title = trim( (string) ( $args['page_title'] ?? '' ) );
-		$menu  = trim( (string) ( $args['menu_title'] ?? '' ) );
-		$slug  = (string) ( $args['menu_slug'] ?? '' );
+		/**
+		 * Filters the arguments of an options page added in code (ACF's `acf/validate_options_page`).
+		 *
+		 * @param array<string,mixed> $args Page arguments.
+		 */
+		$filtered = apply_filters( 'acf/validate_options_page', $args ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$args     = is_array( $filtered ) ? $filtered : $args;
+		$title    = trim( (string) ( $args['page_title'] ?? '' ) );
+		$menu     = trim( (string) ( $args['menu_title'] ?? '' ) );
+		$slug     = (string) ( $args['menu_slug'] ?? '' );
 		if ( '' === $title . $menu . $slug ) {
 			// ACF's no-argument call adds the default page.
 			$title = __( 'Options', 'normalized-fields' );
@@ -241,6 +248,86 @@ final class OptionsPageRegistry {
 	}
 
 	/**
+	 * Copy a stored or code page into a new stored page: a new title and slug, inactive until turned on. Values stay where the
+	 * page keeps them, so a copy that names the same value location shows the same values.
+	 *
+	 * @param string $slug Slug of the page to copy.
+	 * @return array<string,mixed>|\WP_Error The new page.
+	 */
+	public function duplicate( string $slug ): array|\WP_Error {
+		$page = $this->all()[ $slug ] ?? null;
+		if ( null === $page ) {
+			return new \WP_Error( 'nf_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$title = sprintf(
+			/* translators: %s: options page title. */
+			__( '%s (copy)', 'normalized-fields' ),
+			$page['title']
+		);
+		return $this->save(
+			array(
+				'title'      => $title,
+				'menu_title' => sprintf(
+					/* translators: %s: options page menu title. */
+					__( '%s (copy)', 'normalized-fields' ),
+					$page['menu_title']
+				),
+				'slug'       => '',
+				'active'     => false,
+			) + array_diff_key( $page, array( 'source' => 1, 'slug' => 1 ) )
+		);
+	}
+
+	/**
+	 * Change the default page's title, menu title or capability, as ACF's `acf_set_options_page_*()` do.
+	 *
+	 * @param string $key   `title`, `menu_title` or `capability`.
+	 * @param string $value New value.
+	 * @return void
+	 */
+	public function setDefault( string $key, string $value ): void {
+		if ( ! in_array( $key, array( 'title', 'menu_title', 'capability' ), true ) ) {
+			return;
+		}
+		if ( ! isset( $this->code[ self::DEFAULT_SLUG ] ) ) {
+			$this->addCodePage( array() );
+		}
+		if ( isset( $this->code[ self::DEFAULT_SLUG ] ) ) {
+			$this->code[ self::DEFAULT_SLUG ] = self::normalise( array( $key => $value ) + $this->code[ self::DEFAULT_SLUG ] ) + array( 'source' => 'code' );
+		}
+	}
+
+	/**
+	 * Update a page by slug, as `acf_update_options_page()` does: a code page is changed in memory, a stored page is saved.
+	 *
+	 * @param array<string,mixed> $args ACF-style arguments; `menu_slug` names the page.
+	 * @return array<string,mixed>|\WP_Error The page.
+	 */
+	public function updatePage( array $args ): array|\WP_Error {
+		$slug = sanitize_key( (string) ( $args['menu_slug'] ?? $args['slug'] ?? '' ) );
+		$map  = array(
+			'page_title'  => 'title',
+			'parent_slug' => 'parent',
+			'icon_url'    => 'icon',
+		);
+		foreach ( $map as $acf => $nf ) {
+			if ( isset( $args[ $acf ] ) ) {
+				$args[ $nf ] = $args[ $acf ];
+			}
+		}
+		unset( $args['menu_slug'], $args['page_title'], $args['parent_slug'], $args['icon_url'] );
+		if ( isset( $this->code[ $slug ] ) ) {
+			$page = self::validate( array( 'slug' => $slug ) + $args + $this->code[ $slug ], array_diff( array_map( 'strval', array_keys( $this->code ) ), array( $slug ) ) );
+			if ( ! is_wp_error( $page ) ) {
+				$page['source']       = 'code';
+				$this->code[ $slug ] = $page;
+			}
+			return $page;
+		}
+		return $this->save( $args, $slug );
+	}
+
+	/**
 	 * Slug for a title: sanitised, and made unique against the taken slugs and the admin pages.
 	 *
 	 * @param string   $title Title.
@@ -346,18 +433,61 @@ final class OptionsPageRegistry {
 	}
 
 	/**
-	 * Whether a slug is already a menu or submenu page that isn't an NF options page.
+	 * Whether a slug is already a menu or submenu page that isn't an NF options page. Core's pages and the post type menus are known
+	 * without the admin menu, which REST requests do not load; the live menu is checked too when it is there.
 	 *
 	 * @param string $slug Slug.
 	 * @return bool
 	 */
-	private static function clashesWithAdmin( string $slug ): bool {
+	public static function clashesWithAdmin( string $slug ): bool {
+		return in_array( $slug, self::reservedSlugs(), true );
+	}
+
+	/**
+	 * Menu slugs taken by WordPress, plugins loaded so far and post types.
+	 *
+	 * @return string[]
+	 */
+	public static function reservedSlugs(): array {
 		global $menu, $submenu;
 		$items = is_array( $menu ) ? $menu : array();
 		foreach ( is_array( $submenu ) ? $submenu : array() as $children ) {
 			$items = array_merge( $items, array_values( (array) $children ) );
 		}
-		return in_array( $slug, array_column( $items, 2 ), true )
-			|| in_array( $slug, array( 'index', 'options', 'options-general', 'plugins', 'users', 'tools', 'themes', 'upload', 'edit', 'profile', 'update-core' ), true );
+		$slugs = array_map( 'strval', array_column( $items, 2 ) );
+		foreach ( self::coreMenus() as $slug => $label ) {
+			unset( $label );
+			$slugs[] = (string) $slug;
+		}
+		return array_merge(
+			$slugs,
+			array( 'index', 'options', 'options-general', 'plugins', 'users', 'tools', 'themes', 'upload', 'edit', 'profile', 'update-core', 'nf', 'site-health', 'import', 'export', 'media-new', 'post-new', 'user-new', 'plugin-install', 'theme-editor', 'plugin-editor', 'customize', 'nav-menus', 'widgets' )
+		);
+	}
+
+	/**
+	 * Core menus an options page can sit under, plus the menus of post types with a screen.
+	 *
+	 * @return array<string,string> Menu slug => label.
+	 */
+	public static function coreMenus(): array {
+		$menus = array(
+			'index.php'               => __( 'Dashboard', 'normalized-fields' ),
+			'edit.php'                => __( 'Posts', 'normalized-fields' ),
+			'upload.php'              => __( 'Media', 'normalized-fields' ),
+			'edit.php?post_type=page' => __( 'Pages', 'normalized-fields' ),
+			'edit-comments.php'       => __( 'Comments', 'normalized-fields' ),
+			'themes.php'              => __( 'Appearance', 'normalized-fields' ),
+			'plugins.php'             => __( 'Plugins', 'normalized-fields' ),
+			'users.php'               => __( 'Users', 'normalized-fields' ),
+			'tools.php'               => __( 'Tools', 'normalized-fields' ),
+			'options-general.php'     => __( 'Settings', 'normalized-fields' ),
+		);
+		foreach ( get_post_types( array( 'show_ui' => true, '_builtin' => false ), 'objects' ) as $type ) {
+			if ( ! empty( $type->show_in_menu ) && 'acf-field-group' !== $type->name ) {
+				$menus[ 'edit.php?post_type=' . $type->name ] = (string) $type->labels->name;
+			}
+		}
+		return $menus;
 	}
 }

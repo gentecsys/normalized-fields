@@ -1472,3 +1472,48 @@ a.nf-collection-title:focus-visible {
 	color: var(--nf-muted, #50575e);
 	font-size: 12px;
 }
+
+/* Options pages screen */
+.nf-link-button {
+	background: none;
+	border: 0;
+	padding: 0;
+	color: var(--nf-orange-700);
+	cursor: pointer;
+	text-align: start;
+}
+
+.nf-icon-picker {
+	border: 0;
+	margin: 16px 0;
+	padding: 0;
+}
+
+.nf-icon-picker legend {
+	font-weight: 600;
+	margin-bottom: 8px;
+}
+
+.nf-icon-picker__grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.nf-icon-picker__item {
+	align-items: center;
+	background: #fff;
+	border: 1px solid #8c8f94;
+	border-radius: 4px;
+	cursor: pointer;
+	display: inline-flex;
+	height: 40px;
+	justify-content: center;
+	width: 40px;
+}
+
+.nf-icon-picker__item.is-selected {
+	background: var(--nf-orange-50);
+	border-color: var(--nf-orange-600);
+	box-shadow: 0 0 0 1px var(--nf-orange-600);
+}
