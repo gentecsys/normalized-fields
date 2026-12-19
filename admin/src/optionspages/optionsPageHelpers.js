@@ -5,6 +5,9 @@
 export const DEFAULT_CAPABILITY = 'manage_options';
 export const DEFAULT_ICON = 'dashicons-admin-settings';
 
+// The edit page's address for a page being added. No menu slug has a dot.
+export const NEW_PAGE = '.new';
+
 export const CAPABILITIES = [
 	'manage_options',
 	'edit_pages',
@@ -58,6 +61,7 @@ export function emptyForm() {
 		post_id: '',
 		update_button: '',
 		updated_message: '',
+		active: true,
 	};
 }
 
@@ -85,6 +89,7 @@ export function formFromPage( page ) {
 		post_id: page.post_id ?? '',
 		update_button: page.update_button ?? '',
 		updated_message: page.updated_message ?? '',
+		active: page.active !== false,
 	};
 }
 
@@ -126,10 +131,11 @@ export function isValidPostId( postId ) {
 /**
  * Form errors by field. An empty object means the form can be sent.
  *
- * @param {Object} form Form values.
+ * @param {Object} form    Form values.
+ * @param {Object} context `slug` the page has now and `pages` (slug and parent of each).
  * @return {Object} Field name to message.
  */
-export function validateForm( form ) {
+export function validateForm( form, context = {} ) {
 	const errors = {};
 	if ( form.title.trim() === '' ) {
 		errors.title = 'title';
@@ -145,8 +151,35 @@ export function validateForm( form ) {
 	}
 	if ( form.slug !== '' && form.slug === form.parent ) {
 		errors.parent = 'parent';
+	} else if (
+		form.parent !== '' &&
+		parentCycles( context.slug ?? '', form.parent, context.pages ?? [] )
+	) {
+		errors.parent = 'parent_cycle';
 	}
 	return errors;
+}
+
+/**
+ * Whether choosing `parent` for the page `slug` would make the parents run in a circle.
+ *
+ * @param {string}                           slug   Slug the page has now ('' for a new page).
+ * @param {string}                           parent Chosen parent.
+ * @param {{slug: string, parent: string}[]} pages  Every page with its parent.
+ * @return {boolean} True when following the parents leads back to the page.
+ */
+export function parentCycles( slug, parent, pages ) {
+	// A new page has no children yet, so it cannot close a circle.
+	const seen = slug === '' ? [] : [ slug ];
+	let current = slug === '' ? '' : parent;
+	while ( current ) {
+		if ( seen.includes( current ) ) {
+			return true;
+		}
+		seen.push( current );
+		current = pages.find( ( p ) => p.slug === current )?.parent;
+	}
+	return false;
 }
 
 /**
@@ -166,6 +199,7 @@ export function payloadFromForm( form ) {
 		post_id: form.post_id,
 		update_button: form.update_button.trim(),
 		updated_message: form.updated_message.trim(),
+		active: Boolean( form.active ),
 		position: form.position === '' ? null : Number( form.position ),
 	};
 	if ( form.slug !== '' ) {

@@ -10,6 +10,7 @@ import { Icon, category, cog, page, tool } from '@wordpress/icons';
 import CollectionsList from './CollectionsList';
 import CollectionBuilder from './CollectionBuilder';
 import NoticeBar from './NoticeBar';
+import OptionsPageEditor from './optionspages/OptionsPageEditor';
 import OptionsPagesScreen from './optionspages/OptionsPagesScreen';
 import SettingsScreen from './settings/SettingsScreen';
 import ToastRegion from './toasts/ToastRegion';
@@ -60,30 +61,42 @@ function sectionFromUrl() {
 	return SECTIONS.some( ( s ) => s.name === tab ) ? tab : DEFAULT_SECTION;
 }
 
+// Sections with an edit page: the address parameter naming the open item, and what it may hold.
+const ITEMS = {
+	collections: { param: 'collection', pattern: /^(new|group_[a-z0-9_]+)$/ },
+	'options-pages': {
+		param: 'options_page',
+		pattern: /^(\.new|[a-z0-9_-]+)$/,
+	},
+};
+
 /**
- * The collection open in the builder (`?collection=group_x`, or `new`), or an empty string.
+ * The item open in the section's edit page (`?collection=group_x`, `?tab=options-pages&options_page=x`), or an empty string.
  *
- * @return {string} Collection key.
+ * @return {string} Collection key or options page slug.
  */
-function collectionFromUrl() {
-	const key = new URLSearchParams( window.location.search ).get(
-		'collection'
-	);
-	return key && /^(new|group_[a-z0-9_]+)$/.test( key ) ? key : '';
+function itemFromUrl() {
+	const { param, pattern } = ITEMS[ sectionFromUrl() ] ?? {};
+	const key = param
+		? new URLSearchParams( window.location.search ).get( param )
+		: '';
+	return key && pattern.test( key ) ? key : '';
 }
 
-function urlFor( name, collection = '' ) {
+function urlFor( name, item = '' ) {
 	const url = new URL( window.location.href );
 	if ( name === DEFAULT_SECTION ) {
 		url.searchParams.delete( 'tab' );
 	} else {
 		url.searchParams.set( 'tab', name );
 	}
-	if ( collection && name === 'collections' ) {
-		url.searchParams.set( 'collection', collection );
-	} else {
-		url.searchParams.delete( 'collection' );
-	}
+	Object.entries( ITEMS ).forEach( ( [ section, { param } ] ) => {
+		if ( item && name === section ) {
+			url.searchParams.set( param, item );
+		} else {
+			url.searchParams.delete( param );
+		}
+	} );
 	return url.pathname + url.search;
 }
 
@@ -159,10 +172,10 @@ function Placeholder( { section } ) {
 
 export default function App() {
 	const [ current, setCurrent ] = useState( sectionFromUrl );
-	const [ collection, setCollection ] = useState( collectionFromUrl );
+	const [ item, setItem ] = useState( itemFromUrl );
 	const dirty = useRef( false );
-	const shown = useRef( { section: current, collection } );
-	shown.current = { section: current, collection };
+	const shown = useRef( { section: current, item } );
+	shown.current = { section: current, item };
 
 	const leave = useCallback(
 		() =>
@@ -184,13 +197,13 @@ export default function App() {
 				window.history.pushState(
 					null,
 					'',
-					urlFor( shown.current.section, shown.current.collection )
+					urlFor( shown.current.section, shown.current.item )
 				);
 				return;
 			}
 			dirty.current = false;
 			setCurrent( sectionFromUrl() );
-			setCollection( collectionFromUrl() );
+			setItem( itemFromUrl() );
 		};
 		window.addEventListener( 'popstate', onPop );
 		return () => window.removeEventListener( 'popstate', onPop );
@@ -198,7 +211,7 @@ export default function App() {
 
 	const navigate = useCallback(
 		( name, key = '', replace = false ) => {
-			if ( name === current && key === collection ) {
+			if ( name === current && key === item ) {
 				return;
 			}
 			if ( ! replace && ! leave() ) {
@@ -211,9 +224,9 @@ export default function App() {
 				urlFor( name, key )
 			);
 			setCurrent( name );
-			setCollection( key );
+			setItem( key );
 		},
-		[ current, collection, leave ]
+		[ current, item, leave ]
 	);
 
 	const setDirty = useCallback( ( value ) => {
@@ -269,10 +282,10 @@ export default function App() {
 
 	let screen = <Placeholder section={ section } />;
 	if ( current === 'collections' ) {
-		screen = collection ? (
+		screen = item ? (
 			<CollectionBuilder
-				key={ collection }
-				collection={ collection }
+				key={ item }
+				collection={ item }
 				onBack={ () => navigate( 'collections' ) }
 				onSaved={ ( key ) => navigate( 'collections', key, true ) }
 				onDirty={ setDirty }
@@ -285,7 +298,19 @@ export default function App() {
 	}
 
 	if ( current === 'options-pages' ) {
-		screen = <OptionsPagesScreen />;
+		screen = item ? (
+			<OptionsPageEditor
+				key={ item }
+				slug={ item }
+				onBack={ () => navigate( 'options-pages' ) }
+				onSaved={ ( slug ) => navigate( 'options-pages', slug, true ) }
+				onDirty={ setDirty }
+			/>
+		) : (
+			<OptionsPagesScreen
+				onOpen={ ( slug ) => navigate( 'options-pages', slug ) }
+			/>
+		);
 	}
 
 	if ( current === 'settings' ) {

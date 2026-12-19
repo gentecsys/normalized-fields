@@ -158,7 +158,8 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/options-pages', array( 'title' => 'E', 'post_id' => 'bad id!' ) )->get_status() );
 		$res = $this->send( $server, 'POST', '/nf/v1/admin/options-pages', array( 'title' => 'F', 'source' => 'code', 'active' => false, 'other' => 'x' ) );
 		$this->assertSame( 'db', $res->get_data()['source'] );
-		$this->assertTrue( $res->get_data()['active'] );
+		$this->assertFalse( $res->get_data()['active'], 'A page can be added switched off.' );
+		$this->assertArrayNotHasKey( 'other', $res->get_data() );
 	}
 
 	/**
@@ -263,6 +264,46 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		$this->assertNotContains( 'level_10', $list['capabilities'] );
 		$this->assertSame( array( 'acf-options', 'shop' ), array_column( $list['rule_choices'], 'value' ) );
 		$this->assertSame( 'Options (default page)', $list['rule_choices'][0]['label'] );
+	}
+
+	/**
+	 * Saving a page can switch it off and on; a save without the setting leaves it alone.
+	 */
+	public function test_update_sets_active(): void {
+		$this->pages->save( array( 'title' => 'Shop', 'slug' => 'shop' ) );
+		$path = '/nf/v1/admin/options-pages/shop';
+		$page = $this->send( $this->server(), 'PUT', $path, array( 'active' => false ) )->get_data();
+		$this->assertFalse( $page['active'] );
+		$this->assertSame( '', $page['url'] );
+		$this->assertFalse( $this->send( $this->server(), 'PUT', $path, array( 'title' => 'Shop 2' ) )->get_data()['active'] );
+		$this->assertTrue( $this->send( $this->server(), 'PUT', $path, array( 'active' => true ) )->get_data()['active'] );
+	}
+
+	/**
+	 * A page that only a rule names is listed as such, read-only, and cannot be a parent.
+	 */
+	public function test_unlisted_pages_from_rules(): void {
+		$this->collections->addGroup(
+			array(
+				'key'      => 'group_rule_only',
+				'title'    => 'Rule only',
+				'fields'   => array(),
+				'location' => array( array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'from-rule' ) ), array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'acf-options' ) ) ),
+			)
+		);
+		$list  = $this->send( $this->server(), 'GET', '/nf/v1/admin/options-pages' )->get_data();
+		$pages = array_column( $list['pages'], null, 'slug' );
+		$this->assertSame( 'rule', $pages['from-rule']['source'] );
+		$this->assertTrue( $pages['from-rule']['read_only'] );
+		$this->assertSame( 'From Rule', $pages['from-rule']['title'] );
+		$this->assertSame( 'rule', $pages['acf-options']['source'], 'The default page is in the menu too.' );
+		$this->assertSame( 'Options', $pages['acf-options']['title'] );
+		$this->assertNotContains( 'from-rule', array_column( $list['parents'], 'value' ) );
+		$this->assertSame( 404, $this->send( $this->server(), 'PUT', '/nf/v1/admin/options-pages/from-rule', array( 'title' => 'X' ) )->get_status() );
+		// Adding it as a page makes it a stored page.
+		$this->pages->save( array( 'title' => 'From Rule', 'slug' => 'from-rule' ) );
+		$list = $this->send( $this->server(), 'GET', '/nf/v1/admin/options-pages' )->get_data();
+		$this->assertSame( 'db', array_column( $list['pages'], null, 'slug' )['from-rule']['source'] );
 	}
 
 	/**

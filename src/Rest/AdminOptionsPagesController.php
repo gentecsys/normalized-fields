@@ -23,7 +23,7 @@ final class AdminOptionsPagesController {
 	/**
 	 * Settings an administrator may send.
 	 */
-	private const FIELDS = array( 'title', 'menu_title', 'slug', 'parent', 'capability', 'position', 'icon', 'redirect', 'post_id', 'update_button', 'updated_message' );
+	private const FIELDS = array( 'title', 'menu_title', 'slug', 'parent', 'capability', 'position', 'icon', 'redirect', 'post_id', 'update_button', 'updated_message', 'active' );
 
 	/**
 	 * Constructor.
@@ -119,7 +119,11 @@ final class AdminOptionsPagesController {
 			);
 		}
 		$pages = array_values( array_map( array( $this, 'shape' ), $this->pages->all( true ) ) );
+		$pages = array_merge( $pages, $this->unlisted( $pages ) );
 		foreach ( $pages as $page ) {
+			if ( 'rule' === $page['source'] ) {
+				continue; // Not a stored page yet: it cannot be a parent.
+			}
 			$parents[] = array(
 				'value' => $page['slug'],
 				'label' => $page['title'],
@@ -134,6 +138,27 @@ final class AdminOptionsPagesController {
 				'rule_choices' => OptionsPages::ruleChoices( $this->registry, $this->pages ),
 			)
 		);
+	}
+
+	/**
+	 * Pages that only a location rule of an active collection names: they are in the menu with a title made from the slug.
+	 *
+	 * @param array<int,array<string,mixed>> $listed Pages that are defined.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function unlisted( array $listed ): array {
+		$known = array_column( $listed, 'slug' );
+		$out   = array();
+		foreach ( OptionsPages::slugs( $this->registry, $this->pages ) as $slug ) {
+			$slug = (string) $slug;
+			if ( in_array( $slug, $known, true ) ) {
+				continue;
+			}
+			$page           = OptionsPages::definition( $slug, $this->pages );
+			$page['source'] = 'rule';
+			$out[]          = $this->shape( $page );
+		}
+		return $out;
 	}
 
 	/**
@@ -292,7 +317,7 @@ final class AdminOptionsPagesController {
 	 * @return array<string,mixed>
 	 */
 	private function shape( array $page ): array {
-		$page['read_only']   = 'code' === $page['source'];
+		$page['read_only']   = 'db' !== $page['source'];
 		$page['url']         = $page['active'] ? admin_url( 'admin.php?page=' . OptionsPages::PREFIX . $page['slug'] ) : '';
 		$page['collections'] = array();
 		$page['fixed_rules'] = array(); // Collections from code or a file: a new slug does not reach their rules.
