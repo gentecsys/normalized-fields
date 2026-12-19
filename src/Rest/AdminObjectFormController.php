@@ -40,11 +40,11 @@ final class AdminObjectFormController {
 	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry $registry Collection registry.
-	 * @param Headers       $headers  Cache headers.
-	 * @param \Closure|null $read     Value reader override (tests).
-	 * @param \Closure|null $write    Value writer override (tests).
-	 * @param OptionsHistory|null $history Options page history (WP 4.3g2); none when null.
+	 * @param LocalRegistry       $registry Collection registry.
+	 * @param Headers             $headers  Cache headers.
+	 * @param \Closure|null       $read     Value reader override (tests).
+	 * @param \Closure|null       $write    Value writer override (tests).
+	 * @param OptionsHistory|null $history  Options page history (WP 4.3g2); none when null.
 	 */
 	public function __construct(
 		private readonly LocalRegistry $registry,

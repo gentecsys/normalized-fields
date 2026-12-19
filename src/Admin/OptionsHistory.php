@@ -41,8 +41,8 @@ final class OptionsHistory {
 	/**
 	 * Record one save, then prune the page to the retention setting.
 	 *
-	 * @param string                           $page    Options page slug.
-	 * @param int                              $user_id Saving user.
+	 * @param string                            $page    Options page slug.
+	 * @param int                               $user_id Saving user.
 	 * @param array<string,array<string,mixed>> $changes Field key => `label`, `old`, `new`.
 	 * @return int History ID, or 0 when nothing was recorded.
 	 */
@@ -145,8 +145,8 @@ final class OptionsHistory {
 				if ( 'password' === ( $field['type'] ?? '' ) ) {
 					unset( $values[ $k ] );
 				} elseif ( ! empty( $field['sub_fields'] ) && is_array( $values[ $k ] ) ) {
-					$subs = (array) $field['sub_fields'];
-					$tree = $values[ $k ];
+					$subs         = (array) $field['sub_fields'];
+					$tree         = $values[ $k ];
 					$values[ $k ] = array_is_list( $tree )
 						? array_map( static fn( mixed $row ): mixed => is_array( $row ) ? self::redact( $subs, $row ) : $row, $tree )
 						: self::redact( $subs, $tree );
