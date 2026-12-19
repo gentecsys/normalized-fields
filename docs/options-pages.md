@@ -28,4 +28,11 @@ A page that a collection's Options page rule names, but that nobody has added, i
 
 ## History
 
-Off by default. Turn on "Keep a history of options page changes" under Settings. Each save of an options page then records the user, the time and every changed field with its old and new value (in the `nf_options_history` table). Each page keeps its newest saves (50 unless the setting says otherwise, at most 1000). A page with the history on shows a "History" link under its title; "Restore" puts the values from before one save back through the normal save, so validation and hooks run, and the restore is recorded as a save of its own. Password fields are never recorded. Turning the checkbox off stops recording; "Delete the recorded history" on the Settings screen removes the rows. Only saves made on the options page screen are recorded, not code that calls `update_field()`.
+Off by default. Turn on "Keep a history of options page changes" under Settings. Each save that changes a value then records the user, the time and every changed field with its value before and after (in the `nf_options_history` table). Each page keeps its newest saves: 50 unless the setting says otherwise, at most 1000.
+
+A page with the history on has a "History" link beside its title and a list of saves under its fields. "Restore" puts back the values from before one save. They go through the normal save, so validation and hooks run, and the restore is recorded as a save of its own. The history follows a page whose menu slug changes.
+
+- Password fields are never recorded. A Series or group with a password inside is recorded without it and cannot be restored, as that would clear the password.
+- A field that left the page since is not restored.
+- Turning the setting off stops recording and keeps the stored saves; the Settings screen then offers to delete them.
+- Only saves made on the options page screen are recorded, not code that calls `update_field()`.

@@ -813,9 +813,109 @@
 	padding: 0;
 }
 
+/* Options page history: one block per save, the changed fields as before and after */
+.nf-options-history-mount {
+	margin-top: 32px;
+	scroll-margin-top: 48px;
+}
+
+.nf-history .components-notice {
+	margin: 16px 24px 0;
+}
+
+.nf-history__note {
+	margin: 0;
+	padding: 20px 24px;
+	color: var(--nf-stone-700);
+}
+
+.nf-history__list,
+.nf-history__entry {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nf-history__entry {
+	padding: 16px 24px 20px;
+}
+
+.nf-history__entry + .nf-history__entry,
+.nf-history__list + .nf-history__note {
+	border-top: 1px solid var(--nf-stone-200);
+}
+
+.nf-history__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+	margin-bottom: 10px;
+}
+
+.nf-history__meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+	margin: 0;
+}
+
+.nf-history__meta time {
+	color: var(--nf-stone-700);
+}
+
+.nf-history__table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+
+.nf-history__table :is(th, td) {
+	padding: 8px 12px 8px 0;
+	border-top: 1px solid var(--nf-stone-100);
+	text-align: start;
+	vertical-align: top;
+	overflow-wrap: anywhere;
+}
+
+.nf-history__table thead th {
+	border-top: 0;
+	color: var(--nf-stone-700);
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.nf-history__table tbody th {
+	font-weight: 600;
+}
+
+.nf-history__table :is(th, td):first-child {
+	width: 26%;
+}
+
+.nf-history__empty {
+	color: var(--nf-stone-700);
+	font-style: italic;
+}
+
+.nf-history__confirm {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 24px;
+}
+
 @media (max-width: 600px) {
-	.nf-options-card__title {
+	.nf-options-card__title,
+	.nf-history__entry,
+	.nf-history__note {
 		padding-inline: 16px;
+	}
+
+	.nf-history .components-notice {
+		margin-inline: 16px;
 	}
 
 	.nf-options-card .nf-edit-collection > .nf-edit-field {

@@ -261,8 +261,9 @@ final class OptionsPages {
 		if ( ! current_user_can( $def['capability'] ) ) {
 			return;
 		}
-		$id = 'acf-options' === $slug ? 'option' : $slug;
-		$history = ( new OptionsHistory( new PluginSettings() ) )->enabled();
+		$id      = 'acf-options' === $slug ? 'option' : $slug;
+		$groups  = array_filter( $this->registry->groups( array( 'options_page' => $slug ) ), static fn( array $group ): bool => ! isset( $group['active'] ) || (bool) $group['active'] );
+		$history = array() !== $groups && ( new OptionsHistory( new PluginSettings() ) )->enabled();
 		echo '<div class="wrap nf-options-page"><h1 class="wp-heading-inline">' . esc_html( get_admin_page_title() ) . '</h1>';
 		if ( $history ) {
 			echo ' <a class="page-title-action" href="#nf-options-history">' . esc_html__( 'History', 'normalized-fields' ) . '</a><hr class="wp-header-end" />';
@@ -272,7 +273,6 @@ final class OptionsPages {
 			$message = '' === $def['updated_message'] ? __( 'Changes saved.', 'normalized-fields' ) : $def['updated_message'];
 			echo '<div id="nf-options-saved" class="notice notice-success is-dismissible" role="status"><p>' . esc_html( $message ) . '</p></div>';
 		}
-		$groups = array_filter( $this->registry->groups( array( 'options_page' => $slug ) ), static fn( array $group ): bool => ! isset( $group['active'] ) || (bool) $group['active'] );
 		if ( array() === $groups ) {
 			echo '<div class="nf-options-card nf-options-card--empty"><p>' . esc_html__( 'This page has no fields yet. Choose it in the location rules of a collection.', 'normalized-fields' ) . '</p>';
 			if ( current_user_can( AdminPage::CAPABILITY ) ) {

@@ -30,6 +30,40 @@ final class OptionsHistory {
 	public function __construct( private readonly PluginSettings $settings, private readonly ?BackendInterface $db = null ) {}
 
 	/**
+	 * Add hooks.
+	 *
+	 * @return void
+	 */
+	public function register(): void {
+		add_action( 'nf/options_pages/renamed', array( $this, 'onRenamed' ), 10, 2 );
+	}
+
+	/**
+	 * Follow a page that got a new menu slug.
+	 *
+	 * @param mixed $from Old slug.
+	 * @param mixed $to   New slug.
+	 * @return void
+	 */
+	public function onRenamed( mixed $from, mixed $to ): void {
+		if ( ! is_string( $from ) || ! is_string( $to ) || ! Upgrader::isCurrent() ) {
+			return;
+		}
+		$db = $this->db();
+		$db->execute( 'UPDATE ' . $db->table( 'nf_options_history' ) . ' SET page = ? WHERE page = ?', array( self::page( $to ), self::page( $from ) ) );
+	}
+
+	/**
+	 * The name a page's saves are kept under. The default page has two: `acf-options` in the menu, `option` in the form.
+	 *
+	 * @param string $slug Options page slug.
+	 * @return string
+	 */
+	public static function page( string $slug ): string {
+		return OptionsPageRegistry::DEFAULT_SLUG === $slug ? 'option' : $slug;
+	}
+
+	/**
 	 * Whether saves are recorded.
 	 *
 	 * @return bool
@@ -41,8 +75,8 @@ final class OptionsHistory {
 	/**
 	 * Record one save, then prune the page to the retention setting.
 	 *
-	 * @param string                           $page    Options page slug.
-	 * @param int                              $user_id Saving user.
+	 * @param string                            $page    Options page slug.
+	 * @param int                               $user_id Saving user.
 	 * @param array<string,array<string,mixed>> $changes Field key => `label`, `old`, `new`.
 	 * @return int History ID, or 0 when nothing was recorded.
 	 */
@@ -54,7 +88,8 @@ final class OptionsHistory {
 		if ( false === $json ) {
 			return 0;
 		}
-		$db = $this->db();
+		$page = self::page( $page );
+		$db   = $this->db();
 		$db->execute(
 			'INSERT INTO ' . $db->table( 'nf_options_history' ) . ' (page, user_id, created, changes) VALUES (?, ?, ?, ?)',
 			array( $page, $user_id, gmdate( 'Y-m-d H:i:s' ), $json )
@@ -83,17 +118,19 @@ final class OptionsHistory {
 	/**
 	 * Saves of a page, newest first.
 	 *
-	 * @param string $page Options page slug.
-	 * @return array<int,array<string,mixed>> Entries (`id`, `page`, `user_id`, `user`, `created`, `fields`).
+	 * @param string $page   Options page slug.
+	 * @param int    $limit  Most saves to return.
+	 * @param int    $before Only saves older than this history ID (0 for the newest).
+	 * @return array<int,array<string,mixed>> Entries (`id`, `page`, `user_id`, `user`, `created`, `date` in the site's format and timezone, `fields`).
 	 */
-	public function entries( string $page ): array {
+	public function entries( string $page, int $limit = PluginSettings::HISTORY_KEEP_MAX, int $before = 0 ): array {
 		if ( ! Upgrader::isCurrent() ) {
 			return array();
 		}
 		$db   = $this->db();
 		$rows = $db->select(
-			'SELECT history_id, page, user_id, created, changes FROM ' . $db->table( 'nf_options_history' ) . ' WHERE page = ? ORDER BY history_id DESC LIMIT ' . PluginSettings::HISTORY_KEEP_MAX,
-			array( $page )
+			'SELECT history_id, page, user_id, created, changes FROM ' . $db->table( 'nf_options_history' ) . ' WHERE page = ? AND history_id < ? ORDER BY history_id DESC LIMIT ' . max( 1, $limit ),
+			array( self::page( $page ), $before > 0 ? $before : PHP_INT_MAX )
 		);
 		return array_map( array( $this, 'shape' ), $rows );
 	}
@@ -114,6 +151,37 @@ final class OptionsHistory {
 			array( $id )
 		);
 		return array() === $rows ? null : $this->shape( $rows[0] );
+	}
+
+	/**
+	 * Number of recorded saves, all pages together.
+	 *
+	 * @return int
+	 */
+	public function count(): int {
+		if ( ! Upgrader::isCurrent() ) {
+			return 0;
+		}
+		$db = $this->db();
+		return (int) ( $db->select( 'SELECT COUNT(*) AS n FROM ' . $db->table( 'nf_options_history' ) )[0]['n'] ?? 0 );
+	}
+
+	/**
+	 * Whether a field is a password field or holds one. Its stored values are incomplete, so they cannot be put back.
+	 *
+	 * @param array<string,mixed> $field Field definition.
+	 * @return bool
+	 */
+	public static function holdsPassword( array $field ): bool {
+		if ( 'password' === ( $field['type'] ?? '' ) ) {
+			return true;
+		}
+		foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
+			if ( is_array( $sub ) && self::holdsPassword( $sub ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -145,8 +213,8 @@ final class OptionsHistory {
 				if ( 'password' === ( $field['type'] ?? '' ) ) {
 					unset( $values[ $k ] );
 				} elseif ( ! empty( $field['sub_fields'] ) && is_array( $values[ $k ] ) ) {
-					$subs = (array) $field['sub_fields'];
-					$tree = $values[ $k ];
+					$subs         = (array) $field['sub_fields'];
+					$tree         = $values[ $k ];
 					$values[ $k ] = array_is_list( $tree )
 						? array_map( static fn( mixed $row ): mixed => is_array( $row ) ? self::redact( $subs, $row ) : $row, $tree )
 						: self::redact( $subs, $tree );
@@ -180,6 +248,7 @@ final class OptionsHistory {
 			'user_id' => (int) $row['user_id'],
 			'user'    => $user ? (string) $user->display_name : '',
 			'created' => str_replace( ' ', 'T', (string) $row['created'] ) . 'Z',
+			'date'    => (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) strtotime( $row['created'] . ' UTC' ) ),
 			'fields'  => $fields,
 		);
 	}

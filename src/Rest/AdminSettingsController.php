@@ -116,9 +116,10 @@ final class AdminSettingsController {
 	private function respond( array $settings ): \WP_REST_Response {
 		$response = new \WP_REST_Response(
 			array(
-				'settings' => $settings,
-				'defaults' => PluginSettings::DEFAULTS,
-				'wp'       => array(
+				'settings'      => $settings,
+				'history_saves' => ( new OptionsHistory( $this->settings ) )->count(),
+				'defaults'      => PluginSettings::DEFAULTS,
+				'wp'            => array(
 					'date' => (string) get_option( 'date_format' ),
 					'time' => (string) get_option( 'time_format' ),
 				),

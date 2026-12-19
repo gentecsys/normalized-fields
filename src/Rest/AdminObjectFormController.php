@@ -11,10 +11,12 @@ namespace NF\Rest;
 
 use NF\Acf\LinkValue;
 use NF\Acf\LocalRegistry;
+use NF\Admin\HistoryText;
 use NF\Admin\ObjectFormScreens;
 use NF\Admin\OptionsHistory;
 use NF\Admin\OptionsPageRegistry;
 use NF\Admin\OptionsPages;
+use NF\Core\PluginSettings;
 use NF\Install\Upgrader;
 
 /**
@@ -22,6 +24,11 @@ use NF\Install\Upgrader;
  * submitted values by field key. Logged-in editors only; not limited to `show_in_rest` fields.
  */
 final class AdminObjectFormController {
+
+	/**
+	 * Saves in one answer of the history route.
+	 */
+	private const HISTORY_PAGE = 10;
 
 	/**
 	 * Value reader: (field key, ACF post ID) => raw value.
@@ -40,11 +47,11 @@ final class AdminObjectFormController {
 	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry $registry Collection registry.
-	 * @param Headers       $headers  Cache headers.
-	 * @param \Closure|null $read     Value reader override (tests).
-	 * @param \Closure|null $write    Value writer override (tests).
-	 * @param OptionsHistory|null $history Options page history (WP 4.3g2); none when null.
+	 * @param LocalRegistry       $registry Collection registry.
+	 * @param Headers             $headers  Cache headers.
+	 * @param \Closure|null       $read     Value reader override (tests).
+	 * @param \Closure|null       $write    Value writer override (tests).
+	 * @param OptionsHistory|null $history Options page history; none when null.
 	 */
 	public function __construct(
 		private readonly LocalRegistry $registry,
@@ -102,6 +109,13 @@ final class AdminObjectFormController {
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'history' ),
 				'permission_callback' => array( $this, 'canEdit' ),
+				'args'                => array(
+					'before' => array(
+						'type'    => 'integer',
+						'minimum' => 0,
+						'default' => 0,
+					),
+				),
 			)
 		);
 		register_rest_route(
@@ -255,18 +269,17 @@ final class AdminObjectFormController {
 			$known   = $this->knownFields( $target );
 			$changes = array();
 			foreach ( $saved as $key => $new ) {
-				if ( wp_json_encode( $old[ $key ] ) === wp_json_encode( $new ) ) {
-					continue;
-				}
 				$field = $known[ $key ];
-				// A password is never stored, not even as a change.
-				if ( 'password' === ( $field['type'] ?? '' ) ) {
+				// A password is never stored, not even as a change; a change of nothing else is no entry.
+				$before = OptionsHistory::redact( array( $field ), array( $key => $old[ $key ] ) )[ $key ] ?? null;
+				$after  = OptionsHistory::redact( array( $field ), array( $key => $new ) )[ $key ] ?? null;
+				if ( HistoryText::same( $field, $before, $after ) ) {
 					continue;
 				}
 				$changes[ $key ] = array(
 					'label' => (string) ( '' !== (string) ( $field['label'] ?? '' ) ? $field['label'] : ( $field['name'] ?? $key ) ),
-					'old'   => OptionsHistory::redact( array( $field ), array( $key => $old[ $key ] ) )[ $key ] ?? null,
-					'new'   => OptionsHistory::redact( array( $field ), array( $key => $new ) )[ $key ] ?? null,
+					'old'   => $before,
+					'new'   => $after,
 				);
 			}
 			$this->history->record( (string) $target['id'], get_current_user_id(), $changes );
@@ -275,21 +288,56 @@ final class AdminObjectFormController {
 	}
 
 	/**
-	 * GET handler: the saves recorded for an options page, newest first.
+	 * GET handler: the saves recorded for an options page, newest first, ten at a time.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response
 	 */
 	public function history( \WP_REST_Request $request ): \WP_REST_Response {
-		$slug = sanitize_key( (string) $request['id'] );
+		$target  = $this->resolve( 'options', (string) $request['id'] );
+		$known   = null === $target ? array() : $this->knownFields( $target );
+		$found   = null === $target || null === $this->history ? array() : $this->history->entries( (string) $target['id'], self::HISTORY_PAGE + 1, absint( $request['before'] ) );
+		$text    = new HistoryText( new PluginSettings() );
+		$entries = array();
+		foreach ( array_slice( $found, 0, self::HISTORY_PAGE ) as $entry ) {
+			$fields = array();
+			foreach ( $entry['fields'] as $change ) {
+				$field = $known[ $change['key'] ] ?? array();
+				if ( 'password' === ( $field['type'] ?? '' ) ) {
+					continue; // The field became a password after this save.
+				}
+				list( $old, $new ) = $text->pair( $field, $change['old'], $change['new'] );
+				$fields[]          = array(
+					'key'        => $change['key'],
+					'label'      => $change['label'],
+					'old'        => $old,
+					'new'        => $new,
+					'restorable' => self::canRestore( $field ),
+				);
+			}
+			$entry['fields'] = $fields;
+			$entries[]       = $entry;
+		}
 		return $this->headers->respond(
 			array(
 				'enabled' => null !== $this->history && $this->history->enabled(),
-				'entries' => null === $this->history ? array() : $this->history->entries( $slug ),
+				'entries' => $entries,
+				'more'    => count( $found ) > self::HISTORY_PAGE,
 			),
 			array(),
 			true
 		);
+	}
+
+	/**
+	 * Whether a recorded value of a field can be put back: the field is still on the page, and holds no password. A Series
+	 * with a password inside was stored without it, so putting it back would clear the password.
+	 *
+	 * @param array<string,mixed> $field Field definition; an empty one when the field is gone.
+	 * @return bool
+	 */
+	private static function canRestore( array $field ): bool {
+		return array() !== $field && ! OptionsHistory::holdsPassword( $field );
 	}
 
 	/**
@@ -302,7 +350,7 @@ final class AdminObjectFormController {
 	public function restore( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$target = $this->resolve( 'options', (string) $request['id'] );
 		$entry  = null === $this->history ? null : $this->history->find( absint( $request['entry'] ) );
-		if ( null === $target || null === $entry || $entry['page'] !== $target['id'] ) {
+		if ( null === $target || null === $entry || OptionsHistory::page( (string) $target['id'] ) !== $entry['page'] ) {
 			return new \WP_Error( 'nf_rest_history_not_found', __( 'This save is not in the history.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		if ( ! Upgrader::isCurrent() ) {
@@ -311,9 +359,9 @@ final class AdminObjectFormController {
 		$known = $this->knownFields( $target );
 		$in    = array();
 		foreach ( $entry['fields'] as $change ) {
-			// A field that left its collection since, or a value that was never kept, is skipped.
-			if ( isset( $known[ $change['key'] ] ) && null !== $change['old'] ) {
-				$in[ $change['key'] ] = $change['old'];
+			if ( self::canRestore( $known[ $change['key'] ] ?? array() ) ) {
+				// A field that had no value yet goes back to empty.
+				$in[ $change['key'] ] = $change['old'] ?? '';
 			}
 		}
 		if ( array() === $in ) {

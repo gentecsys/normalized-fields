@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
+import { Button, CheckboxControl, Modal } from '@wordpress/components';
 import { notify } from '../toasts/store';
 import { formatDate } from './formatDate';
 
@@ -123,6 +124,8 @@ export default function SettingsScreen() {
 	const [ values, setValues ] = useState( {} );
 	const [ saving, setSaving ] = useState( false );
 	const [ failed, setFailed ] = useState( false );
+	const [ asking, setAsking ] = useState( false );
+	const [ deleting, setDeleting ] = useState( false );
 
 	useEffect( () => {
 		apiFetch( { path: '/nf/v1/admin/settings' } )
@@ -188,11 +191,13 @@ export default function SettingsScreen() {
 	};
 
 	const deleteHistory = async () => {
+		setDeleting( true );
 		try {
 			await apiFetch( {
 				path: '/nf/v1/admin/settings/options-history',
 				method: 'DELETE',
 			} );
+			setData( ( prev ) => ( { ...prev, history_saves: 0 } ) );
 			notify(
 				'success',
 				__( 'The history was deleted.', 'normalized-fields' )
@@ -207,114 +212,150 @@ export default function SettingsScreen() {
 					)
 			);
 		}
+		setDeleting( false );
+		setAsking( false );
 	};
 
 	return (
 		<section className="nf-admin__panel">
-			<form className="nf-card nf-settings" onSubmit={ save }>
-				<h2 className="nf-settings__title">
-					{ __( 'Date and time formats', 'normalized-fields' ) }
-				</h2>
-				<p className="nf-muted">
-					{ __(
-						'Date fields use these formats unless a field sets its own. Formats follow the PHP date() syntax.',
-						'normalized-fields'
-					) }
-				</p>
-				{ GROUPS.map( ( group ) => (
-					<fieldset key={ group.kind } className="nf-settings__group">
-						<legend>{ group.title }</legend>
-						<div className="nf-settings__row">
-							{ PURPOSES.map( ( purpose ) => {
-								const key = `${ group.kind }_${ purpose.name }_format`;
-								return (
-									<FormatControl
-										key={ key }
-										group={ group }
-										purpose={ purpose }
-										value={ values[ key ] ?? '' }
-										defaults={ data.defaults[ group.kind ] }
-										wp={ data.wp }
-										onChange={ ( next ) =>
-											setValues( ( prev ) => ( {
-												...prev,
-												[ key ]: next,
-											} ) )
-										}
-									/>
-								);
-							} ) }
-						</div>
-					</fieldset>
-				) ) }
-				<fieldset className="nf-settings__group">
-					<legend>
-						{ __( 'Options pages history', 'normalized-fields' ) }
-					</legend>
-					<p>
-						<label htmlFor="nf-options-history">
-							<input
-								id="nf-options-history"
-								type="checkbox"
-								checked={ values.options_history === '1' }
-								onChange={ ( event ) =>
-									setValues( ( prev ) => ( {
-										...prev,
-										options_history: event.target.checked
-											? '1'
-											: '0',
-									} ) )
-								}
-							/>{ ' ' }
-							{ __(
-								'Keep a history of options page changes',
-								'normalized-fields'
-							) }
-						</label>
-					</p>
-					<p className="nf-muted" id="nf-options-history-help">
+			<form onSubmit={ save }>
+				<div className="nf-card nf-settings">
+					<h2 className="nf-settings__title">
+						{ __( 'Date and time formats', 'normalized-fields' ) }
+					</h2>
+					<p className="nf-muted">
 						{ __(
-							'Records who changed which field, when, and the old and new value. Password fields are never recorded.',
+							'Date fields use these formats unless a field sets its own. Formats follow the PHP date() syntax.',
 							'normalized-fields'
 						) }
 					</p>
-					<div className="nf-settings__control">
-						<label htmlFor="nf-options-history-keep">
+					{ GROUPS.map( ( group ) => (
+						<fieldset
+							key={ group.kind }
+							className="nf-settings__group"
+						>
+							<legend>{ group.title }</legend>
+							<div className="nf-settings__row">
+								{ PURPOSES.map( ( purpose ) => {
+									const key = `${ group.kind }_${ purpose.name }_format`;
+									return (
+										<FormatControl
+											key={ key }
+											group={ group }
+											purpose={ purpose }
+											value={ values[ key ] ?? '' }
+											defaults={
+												data.defaults[ group.kind ]
+											}
+											wp={ data.wp }
+											onChange={ ( next ) =>
+												setValues( ( prev ) => ( {
+													...prev,
+													[ key ]: next,
+												} ) )
+											}
+										/>
+									);
+								} ) }
+							</div>
+						</fieldset>
+					) ) }
+				</div>
+				{ window.nfAdmin?.collectionsEditable && (
+					<div className="nf-card nf-settings">
+						<h2 className="nf-settings__title">
 							{ __(
-								'Saves to keep per options page',
+								'Options pages history',
 								'normalized-fields'
 							) }
-						</label>
-						<input
-							id="nf-options-history-keep"
-							type="number"
-							min="1"
-							max="1000"
-							className="nf-settings__input"
-							value={ values.options_history_keep ?? '50' }
-							onChange={ ( event ) =>
-								setValues( ( prev ) => ( {
-									...prev,
-									options_history_keep: event.target.value,
-								} ) )
-							}
-						/>
-					</div>
-					{ data.settings.options_history === '0' && (
-						<p>
-							<button
-								type="button"
-								className="button"
-								onClick={ deleteHistory }
-							>
-								{ __(
-									'Delete the recorded history',
+						</h2>
+						<p className="nf-muted">
+							{ __(
+								'Records who changed which field and when, with the value before and after, so earlier values can be put back. Passwords are never recorded.',
+								'normalized-fields'
+							) }
+						</p>
+						<div className="nf-settings__group nf-settings__history">
+							<CheckboxControl
+								__nextHasNoMarginBottom
+								label={ __(
+									'Keep a history of options page changes',
 									'normalized-fields'
 								) }
-							</button>
-						</p>
-					) }
-				</fieldset>
+								checked={ values.options_history === '1' }
+								onChange={ ( on ) =>
+									setValues( ( prev ) => ( {
+										...prev,
+										options_history: on ? '1' : '0',
+									} ) )
+								}
+							/>
+							{ values.options_history === '1' && (
+								<div className="nf-settings__control">
+									<label htmlFor="nf-options-history-keep">
+										{ __(
+											'Saves to keep per options page',
+											'normalized-fields'
+										) }
+									</label>
+									<input
+										id="nf-options-history-keep"
+										type="number"
+										min="1"
+										max="1000"
+										required
+										className="nf-settings__input nf-settings__input--short"
+										value={ values.options_history_keep }
+										aria-describedby="nf-options-history-keep-help"
+										onChange={ ( event ) =>
+											setValues( ( prev ) => ( {
+												...prev,
+												options_history_keep:
+													event.target.value,
+											} ) )
+										}
+									/>
+									<p
+										id="nf-options-history-keep-help"
+										className="nf-muted"
+									>
+										{ __(
+											'From 1 to 1000. Older saves are deleted when the page is saved next.',
+											'normalized-fields'
+										) }
+									</p>
+								</div>
+							) }
+							{ data.settings.options_history === '0' &&
+								data.history_saves > 0 && (
+									<div>
+										<p className="nf-muted">
+											{ sprintf(
+												/* translators: %d: number of saves. */
+												_n(
+													'The history is off. %d save is still stored.',
+													'The history is off. %d saves are still stored.',
+													data.history_saves,
+													'normalized-fields'
+												),
+												data.history_saves
+											) }
+										</p>
+										<Button
+											variant="secondary"
+											isDestructive
+											onClick={ () => setAsking( true ) }
+										>
+											{ __(
+												'Delete the history',
+												'normalized-fields'
+											) }
+										</Button>
+									</div>
+								) }
+						</div>
+					</div>
+				) }
 				<div className="nf-settings__actions">
 					<button
 						type="submit"
@@ -327,6 +368,40 @@ export default function SettingsScreen() {
 					</button>
 				</div>
 			</form>
+			{ asking && (
+				<Modal
+					title={ __( 'Delete the history', 'normalized-fields' ) }
+					onRequestClose={ () => setAsking( false ) }
+					size="medium"
+				>
+					<div className="nf-confirm">
+						<p className="nf-confirm__text">
+							{ __(
+								'Delete every recorded options page save? The current values stay. This cannot be undone.',
+								'normalized-fields'
+							) }
+						</p>
+						<div className="nf-confirm__actions">
+							<Button
+								variant="tertiary"
+								onClick={ () => setAsking( false ) }
+							>
+								{ __( 'Cancel', 'normalized-fields' ) }
+							</Button>
+							<Button
+								variant="primary"
+								isDestructive
+								onClick={ deleteHistory }
+								isBusy={ deleting }
+								disabled={ deleting }
+								accessibleWhenDisabled
+							>
+								{ __( 'Delete', 'normalized-fields' ) }
+							</Button>
+						</div>
+					</div>
+				</Modal>
+			) }
 		</section>
 	);
 }

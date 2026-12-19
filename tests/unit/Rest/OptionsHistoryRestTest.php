@@ -194,6 +194,97 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A field that had no value before the save goes back to empty.
+	 */
+	public function test_restore_to_empty(): void {
+		$this->boot();
+		$this->save( array( 'field_o' => 'first' ) );
+		$entry = ( new OptionsHistory( new PluginSettings() ) )->entries( 'option' )[0];
+		$this->assertNull( $entry['fields'][0]['old'] );
+		$this->assertSame( 200, $this->call( 'POST', '/nf/v1/admin/objects/options/option/history/' . $entry['id'] . '/restore' )->get_status() );
+		$this->assertSame( '', $this->values['option|field_o'] );
+	}
+
+	/**
+	 * A Series with a password inside is recorded without it, so it is never put back: that would clear the password.
+	 */
+	public function test_restore_keeps_passwords_in_rows(): void {
+		$this->boot();
+		$one = array( array( 'field_r1' => 'a', 'field_r2' => 'topsecret' ) );
+		$two = array( array( 'field_r1' => 'b', 'field_r2' => 'topsecret' ) );
+		$this->save( array( 'field_rows' => $one ) );
+		$this->save( array( 'field_rows' => $two, 'field_o' => 'x' ) );
+		$data = $this->call( 'GET', '/nf/v1/admin/objects/options/option/history' )->get_data();
+		$this->assertSame( array( 'field_rows' => false, 'field_o' => true ), array_column( $data['entries'][0]['fields'], 'restorable', 'key' ) );
+		$this->assertSame( 200, $this->call( 'POST', '/nf/v1/admin/objects/options/option/history/' . $data['entries'][0]['id'] . '/restore' )->get_status() );
+		$this->assertSame( $two, $this->values['option|field_rows'] );
+		$this->assertSame( 400, $this->call( 'POST', '/nf/v1/admin/objects/options/option/history/' . $data['entries'][1]['id'] . '/restore' )->get_status(), 'Only the Series changed in that save.' );
+		$this->save( array( 'field_rows' => array( array( 'field_r1' => 'b', 'field_r2' => 'othersecret' ) ) ) );
+		$this->assertSame( 3, ( new OptionsHistory( new PluginSettings() ) )->count(), 'Two saves and one restore: a new password alone is no entry.' );
+	}
+
+	/**
+	 * Every kind of empty value is the same, so saving an untouched form records nothing.
+	 */
+	public function test_empty_values_are_no_change(): void {
+		$this->boot();
+		$this->save( array( 'field_o' => '', 'field_rows' => array() ) );
+		$this->assertSame( 0, ( new OptionsHistory( new PluginSettings() ) )->count() );
+	}
+
+	/**
+	 * The route gives readable text, ten saves at a time.
+	 */
+	public function test_route_text_and_paging(): void {
+		$this->boot();
+		for ( $i = 1; $i <= 12; $i++ ) {
+			$this->save( array( 'field_o' => '<b>v' . $i . '</b>' ) );
+		}
+		$data = $this->call( 'GET', '/nf/v1/admin/objects/options/option/history' )->get_data();
+		$this->assertCount( 10, $data['entries'] );
+		$this->assertTrue( $data['more'] );
+		$this->assertSame( array( 'v11', 'v12' ), array( $data['entries'][0]['fields'][0]['old'], $data['entries'][0]['fields'][0]['new'] ) );
+		$request = new WP_REST_Request( 'GET', '/nf/v1/admin/objects/options/option/history' );
+		$request->set_param( 'before', $data['entries'][9]['id'] );
+		$rest = rest_get_server()->dispatch( $request )->get_data();
+		$this->assertCount( 2, $rest['entries'] );
+		$this->assertFalse( $rest['more'] );
+	}
+
+	/**
+	 * A page's saves follow its new slug; the default page has one history under both of its names.
+	 */
+	public function test_history_follows_a_renamed_page(): void {
+		$this->boot();
+		$history = new OptionsHistory( new PluginSettings() );
+		$change  = array( 'field_o' => array( 'label' => 'Phone', 'old' => 'a', 'new' => 'b' ) );
+		$history->record( 'shop', 1, $change );
+		$history->onRenamed( 'shop', 'store' );
+		$this->assertCount( 0, $history->entries( 'shop' ) );
+		$this->assertCount( 1, $history->entries( 'store' ) );
+		$history->record( 'acf-options', 1, $change );
+		$this->assertCount( 1, $history->entries( 'option' ) );
+	}
+
+	/**
+	 * Values read as people know them.
+	 */
+	public function test_history_text(): void {
+		$text = new \NF\Admin\HistoryText( new PluginSettings() );
+		$post = self::factory()->post->create( array( 'post_title' => 'About us' ) );
+		$this->assertSame( array( 'No', 'Yes' ), $text->pair( array( 'type' => 'true_false' ), '0', '1' ) );
+		$this->assertSame( array( '', 'Red, Blue' ), $text->pair( array( 'type' => 'checkbox', 'choices' => array( 'r' => 'Red', 'b' => 'Blue' ) ), null, array( 'r', 'b' ) ) );
+		$this->assertSame( array( 'About us', '#999999' ), $text->pair( array( 'type' => 'post_object' ), $post, 999999 ) );
+		$this->assertSame( array( '25/12/2026', '' ), $text->pair( array( 'type' => 'date_picker' ), '20261225', '' ) );
+		$this->assertSame( array( '<b>a</b>', '<i>a</i>' ), $text->pair( array( 'type' => 'wysiwyg' ), '<b>a</b>', '<i>a</i>' ) );
+		$rows = array( 'type' => 'repeater', 'sub_fields' => array( array( 'key' => 'field_n', 'name' => 'n', 'label' => 'Name', 'type' => 'text' ) ) );
+		$this->assertSame(
+			array( '2 rows. Row 2: Name: b', '2 rows. Row 2: Name: c' ),
+			$text->pair( $rows, array( array( 'field_n' => 'a' ), array( 'field_n' => 'b' ) ), array( array( 'field_n' => 'a' ), array( 'field_n' => 'c' ) ) )
+		);
+	}
+
+	/**
 	 * Visitors and users without the options capability cannot read or restore.
 	 */
 	public function test_permissions(): void {
