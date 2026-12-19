@@ -504,6 +504,7 @@ final class Plugin {
 			$services[]  = new Admin\OptionsPages( self::localRegistry() );
 		}
 		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
+		$services[] = new Rest\AdminToolsController( self::jobs(), new Migration\ScanReport() );
 		if ( self::standalone() ) {
 			$services[] = new Rest\AdminOptionsPagesController( self::optionsPageRegistry(), self::localRegistry() );
 		}

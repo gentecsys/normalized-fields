@@ -32,15 +32,11 @@ final class PortCommand {
 	 */
 	public function scan( array $args, array $assoc ): void {
 		unset( $args );
-		$source = new AcfSource();
-		if ( ! $source->available() ) {
+		$scan = new ScanReport();
+		if ( ! $scan->available() ) {
 			\WP_CLI::error( 'ACF (or Secure Custom Fields) is not active.' );
 		}
-		$groups                   = $source->groups();
-		$report                   = ( new Scanner() )->scan( $groups );
-		$offtype                  = new OffTypeScanner();
-		$report['offtype']        = $offtype->scan( $groups );
-		$report['offtype_fields'] = $offtype->registered();
+		$report = $scan->build();
 		if ( 'json' === ( $assoc['format'] ?? '' ) ) {
 			\WP_CLI::log( (string) wp_json_encode( $report, JSON_PRETTY_PRINT ) );
 			return;
