@@ -12,6 +12,7 @@ namespace NF\Rest;
 use NF\Acf\LinkValue;
 use NF\Acf\LocalRegistry;
 use NF\Admin\ObjectFormScreens;
+use NF\Admin\OptionsHistory;
 use NF\Admin\OptionsPageRegistry;
 use NF\Admin\OptionsPages;
 use NF\Install\Upgrader;
@@ -43,12 +44,14 @@ final class AdminObjectFormController {
 	 * @param Headers       $headers  Cache headers.
 	 * @param \Closure|null $read     Value reader override (tests).
 	 * @param \Closure|null $write    Value writer override (tests).
+	 * @param OptionsHistory|null $history Options page history (WP 4.3g2); none when null.
 	 */
 	public function __construct(
 		private readonly LocalRegistry $registry,
 		private readonly Headers $headers,
 		?\Closure $read = null,
-		?\Closure $write = null
+		?\Closure $write = null,
+		private readonly ?OptionsHistory $history = null
 	) {
 		$this->read = $read ?? static fn( string $key, mixed $id ): mixed => get_field( $key, $id, false );
 		// update_field() removes slashes, as ACF does; add them so a typed backslash is kept.
@@ -88,6 +91,25 @@ final class AdminObjectFormController {
 				'methods'             => 'PUT',
 				'callback'            => array( $this, 'save' ),
 				'args'                => self::menuArg(),
+				'permission_callback' => array( $this, 'canEdit' ),
+			)
+		);
+		$history = '/admin/objects/(?P<type>options)/(?P<id>[A-Za-z0-9_\-]+)/history';
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			$history,
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'history' ),
+				'permission_callback' => array( $this, 'canEdit' ),
+			)
+		);
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			$history . '/(?P<entry>\d+)/restore',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'restore' ),
 				'permission_callback' => array( $this, 'canEdit' ),
 			)
 		);
@@ -197,23 +219,135 @@ final class AdminObjectFormController {
 		if ( $checked instanceof \WP_Error ) {
 			return $checked;
 		}
-		$in = $checked;
+		return $this->headers->respond(
+			array(
+				'id'     => $target['id'],
+				'type'   => $target['type'],
+				'values' => (object) $this->persist( $target, $checked ),
+			),
+			array(),
+			true
+		);
+	}
 
+	/**
+	 * Write checked values and read them back; an options page save is recorded in the history when that is on.
+	 *
+	 * @param array<string,mixed> $target Resolved object.
+	 * @param array<string,mixed> $in     Values from `check()`.
+	 * @return array<string,mixed> The stored values by field key.
+	 */
+	private function persist( array $target, array $in ): array {
+		$track = 'options' === $target['type'] && null !== $this->history && $this->history->enabled();
+		$old   = array();
+		if ( $track ) {
+			foreach ( $in as $key => $value ) {
+				$old[ (string) $key ] = ( $this->read )( (string) $key, $target['acf_id'] );
+			}
+		}
 		$saved = array();
 		foreach ( $in as $key => $value ) {
 			// The writer returns false for an unchanged value, so its result is not an error.
 			( $this->write )( (string) $key, $value, $target['acf_id'] );
 			$saved[ (string) $key ] = ( $this->read )( (string) $key, $target['acf_id'] );
 		}
+		if ( $track ) {
+			$known   = $this->knownFields( $target );
+			$changes = array();
+			foreach ( $saved as $key => $new ) {
+				if ( wp_json_encode( $old[ $key ] ) === wp_json_encode( $new ) ) {
+					continue;
+				}
+				$field = $known[ $key ];
+				// A password is never stored, not even as a change.
+				if ( 'password' === ( $field['type'] ?? '' ) ) {
+					continue;
+				}
+				$changes[ $key ] = array(
+					'label' => (string) ( '' !== (string) ( $field['label'] ?? '' ) ? $field['label'] : ( $field['name'] ?? $key ) ),
+					'old'   => OptionsHistory::redact( array( $field ), array( $key => $old[ $key ] ) )[ $key ] ?? null,
+					'new'   => OptionsHistory::redact( array( $field ), array( $key => $new ) )[ $key ] ?? null,
+				);
+			}
+			$this->history->record( (string) $target['id'], get_current_user_id(), $changes );
+		}
+		return $saved;
+	}
+
+	/**
+	 * GET handler: the saves recorded for an options page, newest first.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function history( \WP_REST_Request $request ): \WP_REST_Response {
+		$slug = sanitize_key( (string) $request['id'] );
 		return $this->headers->respond(
 			array(
-				'id'     => $target['id'],
-				'type'   => $target['type'],
-				'values' => (object) $saved,
+				'enabled' => null !== $this->history && $this->history->enabled(),
+				'entries' => null === $this->history ? array() : $this->history->entries( $slug ),
 			),
 			array(),
 			true
 		);
+	}
+
+	/**
+	 * POST handler: put an options page back to the values it had before one recorded save. The values go through
+	 * the normal save: checked first, written with `update_field()`, and recorded as a new save.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function restore( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$target = $this->resolve( 'options', (string) $request['id'] );
+		$entry  = null === $this->history ? null : $this->history->find( absint( $request['entry'] ) );
+		if ( null === $target || null === $entry || $entry['page'] !== $target['id'] ) {
+			return new \WP_Error( 'nf_rest_history_not_found', __( 'This save is not in the history.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		if ( ! Upgrader::isCurrent() ) {
+			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
+		$known = $this->knownFields( $target );
+		$in    = array();
+		foreach ( $entry['fields'] as $change ) {
+			// A field that left its collection since, or a value that was never kept, is skipped.
+			if ( isset( $known[ $change['key'] ] ) && null !== $change['old'] ) {
+				$in[ $change['key'] ] = $change['old'];
+			}
+		}
+		if ( array() === $in ) {
+			return new \WP_Error( 'rest_invalid_param', __( 'Nothing in this save can be restored.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		$checked = $this->check( $target, $in );
+		if ( $checked instanceof \WP_Error ) {
+			return $checked;
+		}
+		return $this->headers->respond(
+			array(
+				'id'     => $target['id'],
+				'type'   => $target['type'],
+				'values' => (object) $this->persist( $target, $checked ),
+			),
+			array(),
+			true
+		);
+	}
+
+	/**
+	 * Fields of the collections that apply to an object, by field key.
+	 *
+	 * @param array<string,mixed> $target Resolved object.
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function knownFields( array $target ): array {
+		$known = array();
+		foreach ( $this->collections( $target ) as $group ) {
+			foreach ( $this->registry->fields( (string) $group['key'] ) as $field ) {
+				$known[ (string) $field['key'] ] = $field;
+			}
+		}
+		return $known;
 	}
 
 	/**
@@ -224,12 +358,7 @@ final class AdminObjectFormController {
 	 * @return array<string,mixed>|\WP_Error Values to write, or the 400 / 422 error.
 	 */
 	public function check( array $target, array $in ): array|\WP_Error {
-		$known = array();
-		foreach ( $this->collections( $target ) as $group ) {
-			foreach ( $this->registry->fields( (string) $group['key'] ) as $field ) {
-				$known[ (string) $field['key'] ] = $field;
-			}
-		}
+		$known  = $this->knownFields( $target );
 		$errors = array();
 		foreach ( $in as $key => $value ) {
 			if ( ! isset( $known[ (string) $key ] ) ) {

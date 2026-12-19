@@ -25,3 +25,7 @@ Changing a stored page's menu slug points the `options_page` location rules of e
 ## Pages named only by a rule
 
 A page that a collection's Options page rule names, but that nobody has added, is still in the menu with a title made from its slug. The Options pages screen lists it as "Named by a rule" with an "Add as page" action, which stores it with that title and slug so its settings can be edited. A page's parent cannot lead back to the page itself through other pages; the form says so.
+
+## History
+
+Off by default. Turn on "Keep a history of options page changes" under Settings. Each save of an options page then records the user, the time and every changed field with its old and new value (in the `nf_options_history` table). Each page keeps its newest saves (50 unless the setting says otherwise, at most 1000). A page with the history on shows a "History" link under its title; "Restore" puts the values from before one save back through the normal save, so validation and hooks run, and the restore is recorded as a save of its own. Password fields are never recorded. Turning the checkbox off stops recording; "Delete the recorded history" on the Settings screen removes the rows. Only saves made on the options page screen are recorded, not code that calls `update_field()`.

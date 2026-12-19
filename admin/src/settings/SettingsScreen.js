@@ -187,6 +187,28 @@ export default function SettingsScreen() {
 		setSaving( false );
 	};
 
+	const deleteHistory = async () => {
+		try {
+			await apiFetch( {
+				path: '/nf/v1/admin/settings/options-history',
+				method: 'DELETE',
+			} );
+			notify(
+				'success',
+				__( 'The history was deleted.', 'normalized-fields' )
+			);
+		} catch ( error ) {
+			notify(
+				'error',
+				error?.message ||
+					__(
+						'The history could not be deleted.',
+						'normalized-fields'
+					)
+			);
+		}
+	};
+
 	return (
 		<section className="nf-admin__panel">
 			<form className="nf-card nf-settings" onSubmit={ save }>
@@ -225,6 +247,74 @@ export default function SettingsScreen() {
 						</div>
 					</fieldset>
 				) ) }
+				<fieldset className="nf-settings__group">
+					<legend>
+						{ __( 'Options pages history', 'normalized-fields' ) }
+					</legend>
+					<p>
+						<label htmlFor="nf-options-history">
+							<input
+								id="nf-options-history"
+								type="checkbox"
+								checked={ values.options_history === '1' }
+								onChange={ ( event ) =>
+									setValues( ( prev ) => ( {
+										...prev,
+										options_history: event.target.checked
+											? '1'
+											: '0',
+									} ) )
+								}
+							/>{ ' ' }
+							{ __(
+								'Keep a history of options page changes',
+								'normalized-fields'
+							) }
+						</label>
+					</p>
+					<p className="nf-muted" id="nf-options-history-help">
+						{ __(
+							'Records who changed which field, when, and the old and new value. Password fields are never recorded.',
+							'normalized-fields'
+						) }
+					</p>
+					<div className="nf-settings__control">
+						<label htmlFor="nf-options-history-keep">
+							{ __(
+								'Saves to keep per options page',
+								'normalized-fields'
+							) }
+						</label>
+						<input
+							id="nf-options-history-keep"
+							type="number"
+							min="1"
+							max="1000"
+							className="nf-settings__input"
+							value={ values.options_history_keep ?? '50' }
+							onChange={ ( event ) =>
+								setValues( ( prev ) => ( {
+									...prev,
+									options_history_keep: event.target.value,
+								} ) )
+							}
+						/>
+					</div>
+					{ data.settings.options_history === '0' && (
+						<p>
+							<button
+								type="button"
+								className="button"
+								onClick={ deleteHistory }
+							>
+								{ __(
+									'Delete the recorded history',
+									'normalized-fields'
+								) }
+							</button>
+						</p>
+					) }
+				</fieldset>
 				<div className="nf-settings__actions">
 					<button
 						type="submit"

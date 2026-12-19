@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Rest;
 
+use NF\Admin\OptionsHistory;
 use NF\Core\PluginSettings;
 
 /**
@@ -54,6 +55,15 @@ final class AdminSettingsController {
 				),
 			)
 		);
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			'/admin/settings/options-history',
+			array(
+				'methods'             => 'DELETE',
+				'callback'            => array( $this, 'deleteHistory' ),
+				'permission_callback' => array( $this, 'canManage' ),
+			)
+		);
 	}
 
 	/**
@@ -83,6 +93,18 @@ final class AdminSettingsController {
 	public function save( \WP_REST_Request $request ): \WP_REST_Response {
 		$body = $request->get_json_params();
 		return $this->respond( $this->settings->update( is_array( $body ) ? $body : array() ) );
+	}
+
+	/**
+	 * Delete every recorded options page save.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function deleteHistory(): \WP_REST_Response {
+		$deleted  = ( new OptionsHistory( $this->settings ) )->deleteAll();
+		$response = new \WP_REST_Response( array( 'deleted' => $deleted ) );
+		$response->header( 'Cache-Control', 'private, no-store' );
+		return $response;
 	}
 
 	/**

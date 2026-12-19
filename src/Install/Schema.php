@@ -129,6 +129,15 @@ final class Schema {
   PRIMARY KEY  (object_type, object_id),
   KEY parent (object_type, parent_id)
 ) {$charset};";
+		$sql[] = "CREATE TABLE {$p}nf_options_history (
+  history_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  page VARCHAR(191) NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  created DATETIME NOT NULL,
+  changes LONGTEXT NOT NULL,
+  PRIMARY KEY  (history_id),
+  KEY by_page (page, history_id)
+) {$charset};";
 		foreach ( $sql as $statement ) {
 			dbDelta( self::withDisplayWidths( $statement ) );
 		}

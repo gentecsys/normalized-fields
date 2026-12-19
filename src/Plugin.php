@@ -495,7 +495,7 @@ final class Plugin {
 			$services[] = new Collections\OptionsPageRules( new Collections\CollectionRepository() );
 		}
 		if ( self::standalone() ) {
-			$object_form = new Rest\AdminObjectFormController( self::localRegistry(), new Rest\Headers() );
+			$object_form = new Rest\AdminObjectFormController( self::localRegistry(), new Rest\Headers(), null, null, new Admin\OptionsHistory( new Core\PluginSettings() ) );
 			$services[]  = $object_form;
 			$services[]  = new Admin\EditFormBox( self::localRegistry() );
 			$services[]  = new Admin\ObjectFormScreens( self::localRegistry(), $object_form );

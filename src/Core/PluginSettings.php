@@ -38,6 +38,12 @@ final class PluginSettings {
 	);
 
 	/**
+	 * Default and largest number of saves kept per options page when the history is on.
+	 */
+	public const HISTORY_KEEP     = 50;
+	public const HISTORY_KEEP_MAX = 1000;
+
+	/**
 	 * Longest accepted format string.
 	 */
 	private const MAX_LENGTH = 40;
@@ -87,6 +93,9 @@ final class PluginSettings {
 				$clean[ $key ] = mb_substr( $value, 0, self::MAX_LENGTH );
 			}
 		}
+		$clean['options_history']      = ! empty( $input['options_history'] ) && '0' !== (string) $input['options_history'] ? '1' : '0';
+		$keep                          = isset( $input['options_history_keep'] ) && is_scalar( $input['options_history_keep'] ) ? absint( $input['options_history_keep'] ) : self::HISTORY_KEEP;
+		$clean['options_history_keep'] = (string) ( $keep < 1 ? self::HISTORY_KEEP : min( $keep, self::HISTORY_KEEP_MAX ) );
 		return $clean;
 	}
 
