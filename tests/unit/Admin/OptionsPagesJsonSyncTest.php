@@ -164,8 +164,20 @@ class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
 				'title'    => 'One',
 				'fields'   => array(),
 				'location' => array(
-					array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'site-settings' ) ),
-					array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'site-settings' ) ),
+					array(
+						array(
+							'param'    => 'options_page',
+							'operator' => '==',
+							'value'    => 'site-settings',
+						),
+					),
+					array(
+						array(
+							'param'    => 'post_type',
+							'operator' => '==',
+							'value'    => 'site-settings',
+						),
+					),
 				),
 			)
 		);

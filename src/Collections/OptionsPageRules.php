@@ -37,11 +37,11 @@ final class OptionsPageRules {
 	 * Point rules at the new slug.
 	 *
 	 * @param mixed $old Old slug.
-	 * @param mixed $new New slug.
+	 * @param mixed $to  New slug.
 	 * @return int Collections changed.
 	 */
-	public function rename( mixed $old, mixed $new ): int {
-		if ( ! is_string( $old ) || ! is_string( $new ) || '' === $old || '' === $new || $old === $new ) {
+	public function rename( mixed $old, mixed $to ): int {
+		if ( ! is_string( $old ) || ! is_string( $to ) || '' === $old || '' === $to || $old === $to ) {
 			return 0;
 		}
 		$changed = 0;
@@ -50,8 +50,9 @@ final class OptionsPageRules {
 			$rules = is_array( $group['location'] ?? null ) ? $group['location'] : array();
 			foreach ( $rules as $i => $and ) {
 				foreach ( is_array( $and ) ? $and : array() as $j => $rule ) {
-					if ( is_array( $rule ) && 'options_page' === ( $rule['param'] ?? '' ) && $old === ( $rule['value'] ?? null ) ) {
-						$rules[ $i ][ $j ]['value'] = $new;
+					$value = is_array( $rule ) ? ( $rule['value'] ?? null ) : null;
+					if ( is_array( $rule ) && 'options_page' === ( $rule['param'] ?? '' ) && $value === $old ) {
+						$rules[ $i ][ $j ]['value'] = $to;
 						$hit                        = true;
 					}
 				}
