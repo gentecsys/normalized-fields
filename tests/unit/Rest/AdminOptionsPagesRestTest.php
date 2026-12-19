@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray
+
 use NF\Admin\OptionsPageRegistry;
 use NF\Rest\AdminOptionsPagesController;
 
@@ -38,6 +40,9 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		wp_set_current_user( 0 );
 		$GLOBALS['wp_rest_server'] = null;
 		delete_option( OptionsPageRegistry::OPTION );
+		// The ACF function tests fill the plugin's shared registry: start the next test clean.
+		$prop = new ReflectionProperty( NF\Plugin::class, 'optionsPages' );
+		$prop->setValue( null, null );
 		parent::tear_down();
 	}
 

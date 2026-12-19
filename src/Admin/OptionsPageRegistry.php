@@ -274,7 +274,13 @@ final class OptionsPageRegistry {
 				),
 				'slug'       => '',
 				'active'     => false,
-			) + array_diff_key( $page, array( 'source' => 1, 'slug' => 1 ) )
+			) + array_diff_key(
+				$page,
+				array(
+					'source' => 1,
+					'slug'   => 1,
+				)
+			)
 		);
 	}
 
@@ -319,10 +325,13 @@ final class OptionsPageRegistry {
 		if ( isset( $this->code[ $slug ] ) ) {
 			$page = self::validate( array( 'slug' => $slug ) + $args + $this->code[ $slug ], array_diff( array_map( 'strval', array_keys( $this->code ) ), array( $slug ) ) );
 			if ( ! is_wp_error( $page ) ) {
-				$page['source']       = 'code';
+				$page['source']      = 'code';
 				$this->code[ $slug ] = $page;
 			}
 			return $page;
+		}
+		if ( '' === $slug || ! isset( $this->stored()[ $slug ] ) ) {
+			return new \WP_Error( 'nf_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		return $this->save( $args, $slug );
 	}
@@ -455,10 +464,7 @@ final class OptionsPageRegistry {
 			$items = array_merge( $items, array_values( (array) $children ) );
 		}
 		$slugs = array_map( 'strval', array_column( $items, 2 ) );
-		foreach ( self::coreMenus() as $slug => $label ) {
-			unset( $label );
-			$slugs[] = (string) $slug;
-		}
+		$slugs = array_merge( $slugs, array_map( 'strval', array_keys( self::coreMenus() ) ) );
 		return array_merge(
 			$slugs,
 			array( 'index', 'options', 'options-general', 'plugins', 'users', 'tools', 'themes', 'upload', 'edit', 'profile', 'update-core', 'nf', 'site-health', 'import', 'export', 'media-new', 'post-new', 'user-new', 'plugin-install', 'theme-editor', 'plugin-editor', 'customize', 'nav-menus', 'widgets' )
@@ -483,7 +489,13 @@ final class OptionsPageRegistry {
 			'tools.php'               => __( 'Tools', 'normalized-fields' ),
 			'options-general.php'     => __( 'Settings', 'normalized-fields' ),
 		);
-		foreach ( get_post_types( array( 'show_ui' => true, '_builtin' => false ), 'objects' ) as $type ) {
+		foreach ( get_post_types(
+			array(
+				'show_ui'  => true,
+				'_builtin' => false,
+			),
+			'objects'
+		) as $type ) {
 			if ( ! empty( $type->show_in_menu ) && 'acf-field-group' !== $type->name ) {
 				$menus[ 'edit.php?post_type=' . $type->name ] = (string) $type->labels->name;
 			}
