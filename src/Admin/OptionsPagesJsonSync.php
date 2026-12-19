@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Mirrors the stored options pages to `options-pages.json` in the collection JSON folder, and reads a changed file back.
- * On only while collection JSON sync is on. The file is read back only on an administrator's admin request or from WP-CLI,
+ * On only while collection JSON sync is on. The file is read back only on an administrator's admin request 
  * never on a visitor, REST or cron request.
  */
 final class OptionsPagesJsonSync {
@@ -162,7 +162,10 @@ final class OptionsPagesJsonSync {
 			return 'error';
 		}
 		$result = $this->pages->replaceAll( array_values( $data['options_pages'] ) );
+		if ( array() !== $result['errors'] ) {
+			return 'error'; // Database and file stay as they were.
+		}
 		$this->write(); // The sanitised form goes back to the file and its hash is remembered.
-		return array() === $result['errors'] ? 'imported' : 'error';
+		return 'imported';
 	}
 }

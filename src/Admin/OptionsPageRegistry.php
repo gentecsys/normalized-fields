@@ -295,10 +295,10 @@ final class OptionsPageRegistry {
 	}
 
 	/**
-	 * Replace every stored page, as when a JSON file is read back. Pages that fail validation are skipped.
+	 * Replace every stored page, as when a JSON file is read back. If any page fails validation nothing is changed.
 	 *
 	 * @param array<int,mixed> $pages Raw definitions.
-	 * @return array{saved:string[],errors:string[]} Slugs kept and slugs (or positions) skipped.
+	 * @return array{saved:string[],errors:string[]} Slugs kept and slugs (or positions) that failed; nothing is stored when there is an error.
 	 */
 	public function replaceAll( array $pages ): array {
 		$out    = array();
@@ -316,6 +316,10 @@ final class OptionsPageRegistry {
 			$taken[]              = $page['slug'];
 			$out[ $page['slug'] ] = $page;
 			$result['saved'][]    = $page['slug'];
+		}
+		if ( array() !== $result['errors'] ) {
+			$result['saved'] = array();
+			return $result;
 		}
 		$this->changed = array();
 		$this->persist( $out, false );

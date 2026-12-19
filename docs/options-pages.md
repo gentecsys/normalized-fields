@@ -14,3 +14,10 @@ When collection JSON sync is on (option `nf_json_sync` = `1`), the stored pages 
 ## Renaming a page
 
 Changing a stored page's menu slug points the `options_page` location rules of every stored collection at the new slug. Saved values stay where they were.
+
+## Notes
+
+- Turning the sync on does not write the file until the next page change.
+- Editing a slug in the file is a delete plus an add: location rules do not follow it (only a rename in the admin does).
+- Only collections held in the database have their rules repointed; collections from Local JSON or code keep theirs.
+- A file with any invalid page changes nothing; fix it and reload the admin.

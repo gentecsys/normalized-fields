@@ -124,15 +124,33 @@ class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Invalid pages in the file are skipped and reported.
+	 * A file with an invalid page changes nothing: the database and the file stay as they were.
 	 */
-	public function test_invalid_page_is_reported(): void {
-		file_put_contents( // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-			$this->prepare_file(),
-			wp_json_encode( array( 'options_pages' => array( array( 'title' => '' ), array( 'title' => 'Good' ) ) ) )
-		);
+	public function test_invalid_page_changes_nothing(): void {
+		$this->registry->save( array( 'title' => 'Site settings' ) );
+		$bad = wp_json_encode( array( 'options_pages' => array( array( 'title' => '' ), array( 'title' => 'Good' ) ) ) );
+		file_put_contents( $this->sync->file(), $bad ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$this->assertSame( 'error', $this->sync->import() );
-		$this->assertSame( array( 'good' ), array_keys( $this->registry->stored() ) );
+		$this->assertSame( array( 'site-settings' ), array_keys( $this->registry->stored() ) );
+		$this->assertSame( $bad, file_get_contents( $this->sync->file() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	}
+
+	/**
+	 * A file where every page is invalid does not empty the database or remove the file.
+	 */
+	public function test_all_invalid_keeps_pages_and_file(): void {
+		$this->registry->save( array( 'title' => 'Site settings' ) );
+		file_put_contents( $this->sync->file(), wp_json_encode( array( 'options_pages' => array( array( 'title' => '' ) ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$this->assertSame( 'error', $this->sync->import() );
+		$this->assertCount( 1, $this->registry->stored() );
+		$this->assertFileExists( $this->sync->file() );
+	}
+
+	/**
+	 * A rename with no matching rule changes nothing.
+	 */
+	public function test_rename_without_match_changes_nothing(): void {
+		$this->assertSame( 0, ( new OptionsPageRules( new CollectionRepository() ) )->rename( 'a', 'b' ) );
 	}
 
 	/**
