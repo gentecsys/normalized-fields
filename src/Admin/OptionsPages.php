@@ -65,19 +65,65 @@ final class OptionsPages {
 			if ( isset( $group['active'] ) && ! $group['active'] ) {
 				continue;
 			}
-			foreach ( (array) ( $group['location'] ?? array() ) as $rules ) {
-				foreach ( (array) $rules as $rule ) {
-					if ( ! is_array( $rule ) || 'options_page' !== ( $rule['param'] ?? '' ) || '==' !== ( $rule['operator'] ?? '==' ) ) {
-						continue;
-					}
-					$slug = sanitize_key( (string) ( $rule['value'] ?? '' ) );
-					if ( '' !== $slug && ! isset( $off[ $slug ] ) ) {
-						$out[ $slug ] = $slug;
-					}
+			foreach ( self::ruleSlugs( $group ) as $slug ) {
+				if ( ! isset( $off[ $slug ] ) ) {
+					$out[ $slug ] = $slug;
 				}
 			}
 		}
 		return array_values( $out );
+	}
+
+	/**
+	 * Options page slugs a collection's location rules name.
+	 *
+	 * @param array<string,mixed> $group Collection.
+	 * @return string[]
+	 */
+	public static function ruleSlugs( array $group ): array {
+		$out = array();
+		foreach ( (array) ( $group['location'] ?? array() ) as $rules ) {
+			foreach ( (array) $rules as $rule ) {
+				if ( ! is_array( $rule ) || 'options_page' !== ( $rule['param'] ?? '' ) || '==' !== ( $rule['operator'] ?? '==' ) ) {
+					continue;
+				}
+				$slug = sanitize_key( (string) ( $rule['value'] ?? '' ) );
+				if ( '' !== $slug ) {
+					$out[] = $slug;
+				}
+			}
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * Choices for the Options page location rule: the default page first, then every page in the menu.
+	 *
+	 * @param LocalRegistry            $registry Collection registry.
+	 * @param OptionsPageRegistry|null $pages    Page definitions (the plugin's registry when null).
+	 * @return array<int,array{value:string,label:string}>
+	 */
+	public static function ruleChoices( LocalRegistry $registry, ?OptionsPageRegistry $pages = null ): array {
+		$default = OptionsPageRegistry::DEFAULT_SLUG;
+		$out     = array(
+			array(
+				'value' => $default,
+				'label' => sprintf(
+					/* translators: %s: title of the default options page. */
+					__( '%s (default page)', 'normalized-fields' ),
+					self::definition( $default, $pages )['title']
+				),
+			),
+		);
+		foreach ( self::slugs( $registry, $pages ) as $slug ) {
+			if ( $default !== (string) $slug ) {
+				$out[] = array(
+					'value' => (string) $slug,
+					'label' => self::definition( (string) $slug, $pages )['title'],
+				);
+			}
+		}
+		return $out;
 	}
 
 	/**

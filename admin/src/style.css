@@ -7,7 +7,9 @@
  * keep the WordPress admin colour scheme.
  */
 .nf-wrap,
-.nf-admin {
+.nf-admin,
+.nf-options-form,
+.nf-confirm {
 	--nf-ink-900: #15171b;
 	--nf-ink-700: #3d4048;
 	--nf-orange-50: #fdf1e9;
@@ -1471,4 +1473,69 @@ a.nf-collection-title:focus-visible {
 .nf-field__rows {
 	color: var(--nf-muted, #50575e);
 	font-size: 12px;
+}
+
+/* Options pages screen */
+.nf-link-button {
+	background: none;
+	border: 0;
+	padding: 0;
+	color: var(--nf-orange-700);
+	cursor: pointer;
+	text-align: start;
+}
+
+.nf-icon-picker {
+	border: 0;
+	margin: 16px 0;
+	padding: 0;
+}
+
+.nf-icon-picker legend {
+	font-size: 11px;
+	font-weight: 600;
+	margin-bottom: 8px;
+	padding: 0;
+	text-transform: uppercase;
+}
+
+.nf-options-form .nf-confirm__actions {
+	margin-top: 24px;
+}
+
+.nf-options-form__note {
+	margin: 20px 0 0;
+}
+
+.nf-options-form__error {
+	color: var(--nf-red-700);
+	font-weight: 600;
+}
+
+.nf-options-form [aria-invalid="true"] {
+	border-color: var(--nf-red-700);
+}
+
+.nf-icon-picker__grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.nf-icon-picker__item {
+	align-items: center;
+	background: #fff;
+	border: 1px solid #8c8f94;
+	border-radius: 4px;
+	cursor: pointer;
+	display: inline-flex;
+	height: 40px;
+	justify-content: center;
+	width: 40px;
+}
+
+.nf-icon-picker__item.is-selected {
+	background: var(--nf-orange-50);
+	border-color: var(--nf-orange-600);
+	box-shadow: 0 0 0 1px var(--nf-orange-600);
 }

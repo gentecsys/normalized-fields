@@ -721,3 +721,127 @@ if ( ! function_exists( 'acf_add_options_sub_page' ) ) {
 		return is_wp_error( $result ) ? false : \NF\Admin\OptionsPageRegistry::toAcf( $result );
 	}
 }
+
+if ( ! function_exists( 'acf_get_options_page' ) ) {
+	/**
+	 * One options page by menu slug.
+	 *
+	 * @param string $slug Menu slug.
+	 * @return array<string,mixed>|false The page with ACF's keys, or false.
+	 */
+	function acf_get_options_page( $slug = '' ) {
+		$page = \NF\Plugin::optionsPageRegistry()->find( (string) $slug );
+		if ( null === $page ) {
+			return false;
+		}
+		/**
+		 * Filters an options page as it is read (ACF's `acf/get_options_page`).
+		 *
+		 * @param array<string,mixed> $page Page with ACF's keys.
+		 * @param string              $slug Menu slug.
+		 */
+		return apply_filters( 'acf/get_options_page', \NF\Admin\OptionsPageRegistry::toAcf( $page ), $slug ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	}
+}
+
+if ( ! function_exists( 'acf_get_options_pages' ) ) {
+	/**
+	 * Every options page.
+	 *
+	 * @return array<string,array<string,mixed>>|false Pages with ACF's keys, keyed by menu slug; false when there are none.
+	 */
+	function acf_get_options_pages() {
+		$pages = array();
+		foreach ( array_keys( \NF\Plugin::optionsPageRegistry()->active() ) as $slug ) {
+			$pages[ $slug ] = acf_get_options_page( (string) $slug );
+		}
+		if ( array() === $pages ) {
+			return false;
+		}
+		/**
+		 * Filters the options pages as they are read (ACF's `acf/get_options_pages`).
+		 *
+		 * @param array<string,array<string,mixed>> $pages Pages with ACF's keys, keyed by menu slug.
+		 */
+		return apply_filters( 'acf/get_options_pages', $pages ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	}
+}
+
+if ( ! function_exists( 'acf_update_options_page' ) ) {
+	/**
+	 * Change an options page for this request; nothing is saved.
+	 *
+	 * @param string              $slug Menu slug.
+	 * @param array<string,mixed> $data Settings to change.
+	 * @return array<string,mixed>|false The page with ACF's keys, or false.
+	 */
+	function acf_update_options_page( $slug = '', $data = array() ) {
+		$result = \NF\Plugin::optionsPageRegistry()->updatePage( (string) $slug, is_array( $data ) ? $data : array() );
+		return is_wp_error( $result ) ? false : \NF\Admin\OptionsPageRegistry::toAcf( $result );
+	}
+}
+
+if ( ! function_exists( 'acf_options_page' ) ) {
+	/**
+	 * ACF's options page manager. Themes use it for `acf_options_page()->add_page()` style calls.
+	 *
+	 * @return \NF\Admin\OptionsPageApi
+	 */
+	function acf_options_page() {
+		return new \NF\Admin\OptionsPageApi( \NF\Plugin::optionsPageRegistry() );
+	}
+}
+
+if ( ! function_exists( 'acf_set_options_page_title' ) ) {
+	/**
+	 * Set the default options page's title and menu title.
+	 *
+	 * @param string $title Title.
+	 * @return void
+	 */
+	function acf_set_options_page_title( $title = 'Options' ) {
+		acf_update_options_page(
+			'acf-options',
+			array(
+				'page_title' => $title,
+				'menu_title' => $title,
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'acf_set_options_page_menu' ) ) {
+	/**
+	 * Set the default options page's menu title.
+	 *
+	 * @param string $title Menu title.
+	 * @return void
+	 */
+	function acf_set_options_page_menu( $title = 'Options' ) {
+		acf_update_options_page( 'acf-options', array( 'menu_title' => $title ) );
+	}
+}
+
+if ( ! function_exists( 'acf_set_options_page_capability' ) ) {
+	/**
+	 * Set the default options page's capability.
+	 *
+	 * @param string $capability Capability.
+	 * @return void
+	 */
+	function acf_set_options_page_capability( $capability = 'edit_posts' ) {
+		acf_update_options_page( 'acf-options', array( 'capability' => $capability ) );
+	}
+}
+
+if ( ! function_exists( 'register_options_page' ) ) {
+	/**
+	 * Add an options sub page (ACF's older name for `acf_add_options_sub_page()`).
+	 *
+	 * @param array<string,mixed>|string $page Page arguments, or a page title.
+	 * @return void
+	 */
+	function register_options_page( $page = '' ) {
+		acf_add_options_sub_page( $page );
+	}
+}

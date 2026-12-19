@@ -499,6 +499,9 @@ final class Plugin {
 			$services[]  = new Admin\OptionsPages( self::localRegistry() );
 		}
 		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
+		if ( self::standalone() ) {
+			$services[] = new Rest\AdminOptionsPagesController( self::optionsPageRegistry(), self::localRegistry() );
+		}
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),
 			self::standalone() ? null : static fn(): array => self::acfFieldGroups(),
