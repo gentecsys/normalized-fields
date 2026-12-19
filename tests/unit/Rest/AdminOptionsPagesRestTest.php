@@ -255,6 +255,7 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		$list  = $this->send( $this->server(), 'GET', '/nf/v1/admin/options-pages' )->get_data();
 		$pages = array_column( $list['pages'], null, 'slug' );
 		$this->assertSame( array( 'Header' ), $pages['shop']['collections'] );
+		$this->assertSame( array( 'Header' ), $pages['shop']['fixed_rules'], 'Added in code: a new slug does not reach it.' );
 		$this->assertStringEndsWith( 'admin.php?page=nf-options-shop', $pages['shop']['url'] );
 		$this->assertSame( array(), $pages['off']['collections'] );
 		$this->assertSame( '', $pages['off']['url'] );

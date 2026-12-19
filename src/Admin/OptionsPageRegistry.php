@@ -265,7 +265,16 @@ final class OptionsPageRegistry {
 			}
 		}
 		$stored[ $page['slug'] ] = $page;
-		update_option( self::OPTION, array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $stored ), false );
+		$this->persist( $stored );
+		if ( '' !== $existing && $page['slug'] !== $existing ) {
+			/**
+			 * Fires after a stored options page got a new menu slug.
+			 *
+			 * @param string $old Old slug.
+			 * @param string $new New slug.
+			 */
+			do_action( 'nf/options_pages/renamed', $existing, $page['slug'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		}
 		return $page;
 	}
 
@@ -281,8 +290,61 @@ final class OptionsPageRegistry {
 			return false;
 		}
 		unset( $stored[ $slug ], $this->changed[ $slug ] );
-		update_option( self::OPTION, array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $stored ), false );
+		$this->persist( $stored );
 		return true;
+	}
+
+	/**
+	 * Replace every stored page, as when a JSON file is read back. When one page fails validation nothing is stored, so a
+	 * mistake in the file cannot remove pages. A slug that a page added in code uses too is fine: the code page wins while it is there.
+	 *
+	 * @param array<int,mixed> $pages Raw definitions.
+	 * @return array{saved:string[],errors:string[]} Slugs stored, or the slugs (or positions) that are not valid.
+	 */
+	public function replaceAll( array $pages ): array {
+		$out    = array();
+		$errors = array();
+		foreach ( $pages as $i => $raw ) {
+			$raw  = is_array( $raw ) ? array_filter( $raw, static fn( $value ): bool => null === $value || is_scalar( $value ) ) : array();
+			$page = self::validate( $raw, array_map( 'strval', array_keys( $out ) ) );
+			if ( is_wp_error( $page ) ) {
+				$slug     = sanitize_key( (string) ( $raw['slug'] ?? '' ) );
+				$errors[] = '' === $slug ? (string) $i : $slug;
+				continue;
+			}
+			$out[ $page['slug'] ] = $page;
+		}
+		if ( array() !== $errors ) {
+			return array(
+				'saved'  => array(),
+				'errors' => $errors,
+			);
+		}
+		$this->changed = array();
+		$this->persist( $out, false );
+		return array(
+			'saved'  => array_map( 'strval', array_keys( $out ) ),
+			'errors' => array(),
+		);
+	}
+
+	/**
+	 * Store the pages and tell the JSON sync.
+	 *
+	 * @param array<string,array<string,mixed>> $stored Normalised pages.
+	 * @param bool                              $notify Fire `nf/options_pages/saved`; false when reading a file back.
+	 * @return void
+	 */
+	private function persist( array $stored, bool $notify = true ): void {
+		update_option( self::OPTION, array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $stored ), false );
+		if ( $notify ) {
+			/**
+			 * Fires after the stored options pages changed.
+			 *
+			 * @param array<string,array<string,mixed>> $stored Stored pages by slug.
+			 */
+			do_action( 'nf/options_pages/saved', $stored ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		}
 	}
 
 	/**

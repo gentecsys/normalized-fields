@@ -295,9 +295,14 @@ final class AdminOptionsPagesController {
 		$page['read_only']   = 'code' === $page['source'];
 		$page['url']         = $page['active'] ? admin_url( 'admin.php?page=' . OptionsPages::PREFIX . $page['slug'] ) : '';
 		$page['collections'] = array();
+		$page['fixed_rules'] = array(); // Collections from code or a file: a new slug does not reach their rules.
 		foreach ( $this->registry->groups() as $group ) {
 			if ( ( ! isset( $group['active'] ) || $group['active'] ) && in_array( $page['slug'], OptionsPages::ruleSlugs( $group ), true ) ) {
-				$page['collections'][] = (string) ( $group['title'] ?? $group['key'] );
+				$title                 = (string) ( $group['title'] ?? $group['key'] );
+				$page['collections'][] = $title;
+				if ( 'database' !== ( $group['nf_source'] ?? 'code' ) ) {
+					$page['fixed_rules'][] = $title;
+				}
 			}
 		}
 		return $page;

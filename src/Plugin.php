@@ -489,7 +489,10 @@ final class Plugin {
 			);
 		}
 		if ( self::standalone() ) {
-			$services[] = new Collections\JsonSync( new Collections\CollectionRepository() );
+			$json_sync  = new Collections\JsonSync( new Collections\CollectionRepository() );
+			$services[] = $json_sync;
+			$services[] = new Admin\OptionsPagesJsonSync( self::optionsPageRegistry(), $json_sync );
+			$services[] = new Collections\OptionsPageRules( new Collections\CollectionRepository() );
 		}
 		if ( self::standalone() ) {
 			$object_form = new Rest\AdminObjectFormController( self::localRegistry(), new Rest\Headers() );

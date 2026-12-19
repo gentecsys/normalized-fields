@@ -113,7 +113,8 @@ function PageForm( { page, parents, capabilities, onClose, onSaved } ) {
 	const set = ( name, value ) =>
 		setForm( ( f ) => ( { ...f, [ name ]: value } ) );
 	const slugShown = slugTouched ? form.slug : slugFromTitle( form.title );
-	const collections = page?.collections ?? [];
+	// Rules of collections held in the database follow a new slug by themselves.
+	const fixedRules = page?.fixed_rules ?? [];
 	const slugChanged = editing && form.slug !== '' && form.slug !== page.slug;
 
 	useEffect( () => {
@@ -237,7 +238,7 @@ function PageForm( { page, parents, capabilities, onClose, onSaved } ) {
 						help={ help(
 							'slug',
 							__(
-								'Made from the title. Changing it keeps saved values.',
+								'Made from the title. Changing it keeps saved values and updates location rules.',
 								'normalized-fields'
 							)
 						) }
@@ -318,7 +319,7 @@ function PageForm( { page, parents, capabilities, onClose, onSaved } ) {
 						) }
 					/>
 				</div>
-				{ slugChanged && collections.length > 0 && (
+				{ slugChanged && fixedRules.length > 0 && (
 					<Notice
 						className="nf-options-form__note"
 						status="warning"
@@ -327,10 +328,10 @@ function PageForm( { page, parents, capabilities, onClose, onSaved } ) {
 						{ sprintf(
 							/* translators: %s: collection titles. */
 							__(
-								'These collections name the old slug in their location rules: %s. Choose the page again in those rules after saving.',
+								'These collections are added in code, so their location rules keep the old slug: %s. Change the slug there too.',
 								'normalized-fields'
 							),
-							names( collections )
+							names( fixedRules )
 						) }
 					</Notice>
 				) }
