@@ -702,9 +702,13 @@ export default function OptionsPagesScreen() {
 				filterBy: { operators: [ 'isAny' ] },
 				render: ( { item } ) => (
 					<Badge tone="neutral">
-						{ item.read_only
-							? SOURCES[ 1 ].label
-							: SOURCES[ 0 ].label }
+						{
+							(
+								SOURCES.find(
+									( o ) => o.value === item.source
+								) ?? SOURCES[ 0 ]
+							).label
+						}
 					</Badge>
 				),
 			},

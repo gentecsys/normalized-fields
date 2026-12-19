@@ -102,7 +102,12 @@ test.describe( 'options pages', () => {
 				{}
 			).catch( () => {} );
 		}
-		for ( const slug of [ SLUG, RENAMED, RULE_ONLY ] ) {
+		for ( const slug of [
+			`${ RENAMED }-child`,
+			SLUG,
+			RENAMED,
+			RULE_ONLY,
+		] ) {
 			await rest(
 				page,
 				`/nf/v1/admin/options-pages/${ slug }`,
@@ -189,10 +194,12 @@ test.describe( 'options pages', () => {
 		await page.goto( SCREEN );
 		await pickAction( page, TITLE, 'Edit' );
 		const dialog = page.getByRole( 'dialog' );
-		// The page can sit under the Tools menu.
-		await dialog.getByLabel( 'Parent' ).selectOption( { label: 'Tools' } );
+		// The page can sit under a plugin menu.
+		await dialog
+			.getByLabel( 'Parent' )
+			.selectOption( { label: 'E2E plugin menu' } );
 		await dialog.getByRole( 'button', { name: /Save|Update/ } ).click();
-		await expect( row( page, TITLE ) ).toContainText( 'Tools' );
+		await expect( row( page, TITLE ) ).toContainText( 'E2E plugin menu' );
 
 		// Two pages cannot be each other's parent.
 		await rest( page, '/nf/v1/admin/options-pages', 'POST', {
@@ -228,6 +235,9 @@ test.describe( 'options pages', () => {
 		await createCollection( page, RULE_KEY, 'E2E rule only', RULE_ONLY );
 		await page.goto( SCREEN );
 		await expect( row( page, RULE_ONLY ) ).toBeVisible();
+		await expect( row( page, RULE_ONLY ) ).toContainText(
+			'Named by a rule'
+		);
 		await pickAction( page, RULE_ONLY, 'Add as page' );
 		await expect(
 			page.getByText( 'Added as an options page.' )
