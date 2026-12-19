@@ -261,20 +261,26 @@ final class OptionsPages {
 			return;
 		}
 		$id = 'acf-options' === $slug ? 'option' : $slug;
-		echo '<div class="wrap"><h1>' . esc_html( get_admin_page_title() ) . '</h1>';
+		echo '<div class="wrap nf-options-page"><h1>' . esc_html( get_admin_page_title() ) . '</h1>';
 		if ( self::wasSaved( $slug ) ) {
 			// The browser submits this form only after the fields were saved through the REST API.
 			$message = '' === $def['updated_message'] ? __( 'Changes saved.', 'normalized-fields' ) : $def['updated_message'];
 			echo '<div id="nf-options-saved" class="notice notice-success is-dismissible" role="status"><p>' . esc_html( $message ) . '</p></div>';
 		}
+		$groups = array_filter( $this->registry->groups( array( 'options_page' => $slug ) ), static fn( array $group ): bool => ! isset( $group['active'] ) || (bool) $group['active'] );
+		if ( array() === $groups ) {
+			echo '<div class="nf-options-card nf-options-card--empty"><p>' . esc_html__( 'This page has no fields yet. Choose it in the location rules of a collection.', 'normalized-fields' ) . '</p>';
+			if ( current_user_can( AdminPage::CAPABILITY ) ) {
+				echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=' . AdminPage::SLUG ) ) . '">' . esc_html__( 'Go to collections', 'normalized-fields' ) . '</a></p>';
+			}
+			echo '</div></div>';
+			return;
+		}
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin.php?page=' . self::PREFIX . $slug ) ) . '">';
 		wp_nonce_field( 'nf_options_saved_' . $slug, 'nf_options_nonce' );
-		foreach ( $this->registry->groups( array( 'options_page' => $slug ) ) as $group ) {
-			if ( isset( $group['active'] ) && ! $group['active'] ) {
-				continue;
-			}
+		foreach ( $groups as $group ) {
 			printf(
-				'<h2>%1$s</h2><div class="nf-edit-form-mount" data-type="options" data-id="%2$s" data-collection="%3$s" data-label="top" data-instructions="label"></div>',
+				'<div class="nf-options-card"><h2 class="nf-options-card__title">%1$s</h2><div class="nf-edit-form-mount" data-type="options" data-id="%2$s" data-collection="%3$s" data-label="top" data-instructions="label"></div></div>',
 				esc_html( (string) ( $group['title'] ?? '' ) ),
 				esc_attr( $id ),
 				esc_attr( (string) $group['key'] )
