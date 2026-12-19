@@ -1491,6 +1491,23 @@ a.nf-collection-title:focus-visible {
 	max-width: none;
 }
 
+.nf-settings__history {
+	display: grid;
+	gap: 20px;
+}
+
+.nf-settings__history p {
+	margin: 4px 0 8px;
+}
+
+.nf-settings + .nf-settings {
+	margin-top: 20px;
+}
+
+.nf-settings__input--short {
+	max-width: 140px;
+}
+
 .nf-settings__sub {
 	margin-top: 8px;
 }

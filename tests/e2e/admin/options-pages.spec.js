@@ -175,14 +175,11 @@ test.describe( 'options pages', () => {
 			.first()
 			.getByLabel( 'Page note', { exact: true } );
 		await note.fill( VALUE );
-		const reloaded = page.waitForResponse(
-			( r ) =>
-				r.request().resourceType() === 'document' &&
-				r.request().method() === 'POST' &&
-				r.url().includes( `page=nf-options-${ SLUG }` )
-		);
+		// The form saves over REST first, then submits and the page loads again.
+		const loaded = page.waitForEvent( 'load' );
 		await page.getByRole( 'button', { name: 'Save changes' } ).click();
-		await reloaded;
+		await loaded;
+		await expect( page.locator( '#nf-options-saved' ) ).toBeVisible();
 		await page.goto( url );
 		await expect(
 			page

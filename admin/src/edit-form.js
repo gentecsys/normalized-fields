@@ -1,5 +1,6 @@
 import { createRoot } from '@wordpress/element';
 import EditForm from './editform/EditForm';
+import OptionsHistory from './optionspages/OptionsHistory';
 import { openMenuItem } from './editform/submitHold';
 import './editform/edit-form.css';
 
@@ -16,6 +17,14 @@ if ( menuFields ) {
 saveBar?.addEventListener( 'focus', ( e ) => e.stopPropagation(), true );
 
 const roots = new Map();
+
+// An options page with its history on prints a mount below the form.
+const historyMount = document.getElementById( 'nf-options-history' );
+if ( historyMount ) {
+	createRoot( historyMount ).render(
+		<OptionsHistory id={ historyMount.dataset.id } />
+	);
+}
 
 /**
  * Draw one edit form for the objects whose mounts are not drawn yet. One form drives every collection box of an object

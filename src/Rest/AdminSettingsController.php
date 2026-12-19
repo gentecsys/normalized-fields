@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Rest;
 
+use NF\Admin\OptionsHistory;
 use NF\Core\PluginSettings;
 
 /**
@@ -54,6 +55,15 @@ final class AdminSettingsController {
 				),
 			)
 		);
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			'/admin/settings/options-history',
+			array(
+				'methods'             => 'DELETE',
+				'callback'            => array( $this, 'deleteHistory' ),
+				'permission_callback' => array( $this, 'canManage' ),
+			)
+		);
 	}
 
 	/**
@@ -86,6 +96,18 @@ final class AdminSettingsController {
 	}
 
 	/**
+	 * Delete every recorded options page save.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function deleteHistory(): \WP_REST_Response {
+		$deleted  = ( new OptionsHistory( $this->settings ) )->deleteAll();
+		$response = new \WP_REST_Response( array( 'deleted' => $deleted ) );
+		$response->header( 'Cache-Control', 'private, no-store' );
+		return $response;
+	}
+
+	/**
 	 * Response body.
 	 *
 	 * @param array<string,string> $settings Stored settings.
@@ -94,9 +116,10 @@ final class AdminSettingsController {
 	private function respond( array $settings ): \WP_REST_Response {
 		$response = new \WP_REST_Response(
 			array(
-				'settings' => $settings,
-				'defaults' => PluginSettings::DEFAULTS,
-				'wp'       => array(
+				'settings'      => $settings,
+				'history_saves' => ( new OptionsHistory( $this->settings ) )->count(),
+				'defaults'      => PluginSettings::DEFAULTS,
+				'wp'            => array(
 					'date' => (string) get_option( 'date_format' ),
 					'time' => (string) get_option( 'time_format' ),
 				),

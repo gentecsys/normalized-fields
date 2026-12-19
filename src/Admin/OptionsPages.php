@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Admin;
 
 use NF\Acf\LocalRegistry;
+use NF\Core\PluginSettings;
 use NF\Plugin;
 
 defined( 'ABSPATH' ) || exit;
@@ -260,14 +261,18 @@ final class OptionsPages {
 		if ( ! current_user_can( $def['capability'] ) ) {
 			return;
 		}
-		$id = 'acf-options' === $slug ? 'option' : $slug;
-		echo '<div class="wrap nf-options-page"><h1>' . esc_html( get_admin_page_title() ) . '</h1>';
+		$id      = 'acf-options' === $slug ? 'option' : $slug;
+		$groups  = array_filter( $this->registry->groups( array( 'options_page' => $slug ) ), static fn( array $group ): bool => ! isset( $group['active'] ) || (bool) $group['active'] );
+		$history = array() !== $groups && ( new OptionsHistory( new PluginSettings() ) )->enabled();
+		echo '<div class="wrap nf-options-page"><h1 class="wp-heading-inline">' . esc_html( get_admin_page_title() ) . '</h1>';
+		if ( $history ) {
+			echo ' <a class="page-title-action" href="#nf-options-history">' . esc_html__( 'History', 'normalized-fields' ) . '</a><hr class="wp-header-end" />';
+		}
 		if ( self::wasSaved( $slug ) ) {
 			// The browser submits this form only after the fields were saved through the REST API.
 			$message = '' === $def['updated_message'] ? __( 'Changes saved.', 'normalized-fields' ) : $def['updated_message'];
 			echo '<div id="nf-options-saved" class="notice notice-success is-dismissible" role="status"><p>' . esc_html( $message ) . '</p></div>';
 		}
-		$groups = array_filter( $this->registry->groups( array( 'options_page' => $slug ) ), static fn( array $group ): bool => ! isset( $group['active'] ) || (bool) $group['active'] );
 		if ( array() === $groups ) {
 			echo '<div class="nf-options-card nf-options-card--empty"><p>' . esc_html__( 'This page has no fields yet. Choose it in the location rules of a collection.', 'normalized-fields' ) . '</p>';
 			if ( current_user_can( AdminPage::CAPABILITY ) ) {
@@ -287,7 +292,11 @@ final class OptionsPages {
 			);
 		}
 		$button = '' === $def['update_button'] ? __( 'Save changes', 'normalized-fields' ) : $def['update_button'];
-		echo '<p class="submit"><button type="submit" class="button button-primary">' . esc_html( $button ) . '</button></p></form></div>';
+		echo '<p class="submit"><button type="submit" class="button button-primary">' . esc_html( $button ) . '</button></p></form>';
+		if ( $history ) {
+			echo '<div id="nf-options-history" class="nf-options-history-mount" data-id="' . esc_attr( $id ) . '"></div>';
+		}
+		echo '</div>';
 	}
 
 	/**
