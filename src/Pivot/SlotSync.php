@@ -17,7 +17,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Runs slot assignment from trusted contexts only: a finished `wp nf upgrade` / activation upgrade, and an ACF
- * field group save by a user who can manage options in the admin. Never from a visitor, REST or cron request.
+ * field group save by a user who can manage options in the admin, or a port such a user starts. Never from a visitor
+ * or cron request.
  */
 final class SlotSync {
 
@@ -87,14 +88,19 @@ final class SlotSync {
 	 * @return void
 	 */
 	public function onPortFinished( $post_type = '' ): void {
-		if ( ! self::trusted() ) {
-			return;
+		if ( self::trusted() ) {
+			$this->syncPostType( sanitize_key( (string) $post_type ) );
 		}
-		if ( ! $this->source->available() ) {
-			return;
-		}
-		$post_type = sanitize_key( (string) $post_type );
-		if ( '' === $post_type ) {
+	}
+
+	/**
+	 * Assign slots for one post type. The caller has checked that an administrator asked for it.
+	 *
+	 * @param string $post_type Post type.
+	 * @return void
+	 */
+	public function syncPostType( string $post_type ): void {
+		if ( '' === $post_type || ! $this->source->available() ) {
 			return;
 		}
 		$groups = array();

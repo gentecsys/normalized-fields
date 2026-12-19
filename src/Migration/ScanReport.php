@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace NF\Migration;
 
+use NF\Plugin;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -19,17 +21,19 @@ final class ScanReport {
 	/**
 	 * Constructor.
 	 *
-	 * @param AcfSource $source ACF field group source.
+	 * @param AcfSource $source     ACF field group source.
+	 * @param bool|null $standalone Whether NF serves the ACF API itself; null to ask the plugin.
 	 */
-	public function __construct( private readonly AcfSource $source = new AcfSource() ) {}
+	public function __construct( private readonly AcfSource $source = new AcfSource(), private readonly ?bool $standalone = null ) {}
 
 	/**
-	 * Whether ACF (or Secure Custom Fields) is active.
+	 * Whether ACF (or Secure Custom Fields) is active. NF's own ACF functions do not count: without ACF, a port would
+	 * read from NF, and a verify would compare NF with itself.
 	 *
 	 * @return bool
 	 */
 	public function available(): bool {
-		return $this->source->available();
+		return ! ( $this->standalone ?? Plugin::standalone() ) && $this->source->available();
 	}
 
 	/**

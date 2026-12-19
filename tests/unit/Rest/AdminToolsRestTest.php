@@ -1,6 +1,6 @@
 <?php
 /**
- * `nf/v1/admin/tools/*`: scan, port and verify routes (WP 4.4a).
+ * `nf/v1/admin/tools/*`: scan, port and verify routes.
  *
  * @package NF
  */
@@ -9,6 +9,7 @@
 
 use NF\Core\Jobs\JobInterface;
 use NF\Core\Jobs\JobRunner;
+use NF\Install\Upgrader;
 use NF\Migration\AcfSource;
 use NF\Migration\ScanReport;
 use NF\Rest\AdminToolsController;
@@ -17,6 +18,13 @@ use NF\Rest\AdminToolsController;
  * Routes with a stub ACF source and a stub job.
  */
 class AdminToolsRestTest extends WP_UnitTestCase {
+
+	/**
+	 * Job runner behind the routes.
+	 *
+	 * @var JobRunner
+	 */
+	private JobRunner $jobs;
 
 	/**
 	 * Reset state.
@@ -30,10 +38,13 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	/**
 	 * Register the routes with stubs and sign in as an administrator.
 	 *
-	 * @param bool $acf Whether the stub ACF source is available.
+	 * @param bool   $acf        Whether the stub ACF source is available.
+	 * @param bool   $standalone Whether NF serves the ACF API itself.
+	 * @param string $error      Error the stub job ends with.
 	 * @return WP_REST_Server
 	 */
-	private function server( bool $acf = true ): WP_REST_Server {
+	private function server( bool $acf = true, bool $standalone = false, string $error = '' ): WP_REST_Server {
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		foreach ( $GLOBALS['wp_filter']['rest_api_init']->callbacks ?? array() as $priority => $callbacks ) {
 			foreach ( $callbacks as $callback ) {
 				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof AdminToolsController ) {
@@ -41,7 +52,7 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 				}
 			}
 		}
-		$source = new class( $acf ) extends AcfSource {
+		$source     = new class( $acf ) extends AcfSource {
 			/**
 			 * Constructor.
 			 *
@@ -67,7 +78,14 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 				return array( array( 'key' => 'group_t', 'title' => 'T', 'fields' => array( array( 'key' => 'field_t', 'name' => 't', 'label' => 'T', 'type' => 'text' ) ) ) );
 			}
 		};
-		$job    = new class() implements JobInterface {
+		$job        = new class( $error ) implements JobInterface {
+			/**
+			 * Constructor.
+			 *
+			 * @param string $error Error to end with.
+			 */
+			public function __construct( private string $error ) {}
+
 			/**
 			 * Key.
 			 *
@@ -94,10 +112,11 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 			 * @return array<string,mixed>
 			 */
 			public function step( array $state ): array {
-				return $state + array( 'done' => true );
+				return array( 'done' => true, 'error' => $this->error ) + $state;
 			}
 		};
-		( new AdminToolsController( new JobRunner( array( 'port_posts' => $job ) ), new ScanReport( $source ) ) )->register();
+		$this->jobs = new JobRunner( array( 'port_posts' => $job ) );
+		( new AdminToolsController( $this->jobs, new ScanReport( $source, $standalone ) ) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		return rest_get_server();
@@ -153,12 +172,44 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * NF's own ACF functions are not ACF: a verify would compare NF with itself.
+	 */
+	public function test_refused_when_nf_is_standalone(): void {
+		$server = $this->server( true, true );
+		$this->assertSame( 409, $this->send( $server, 'GET', '/nf/v1/admin/tools/scan' )->get_status() );
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'verify', 'post_type' => 'post' ) )->get_status() );
+	}
+
+	/**
+	 * Nothing starts while the schema is behind.
+	 */
+	public function test_refused_while_schema_is_behind(): void {
+		$server = $this->server();
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION - 1 );
+		$res = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'post_type' => 'post' ) );
+		$this->assertSame( 503, $res->get_status() );
+		$this->assertSame( 'nf_rest_schema_outdated', $res->get_data()['code'] );
+	}
+
+	/**
+	 * An error a job ends with is reported, although the job itself is done.
+	 */
+	public function test_status_reports_the_jobs_own_error(): void {
+		$server = $this->server( true, false, 'acf_unavailable' );
+		$id     = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'post_type' => 'post' ) )->get_data()['id'];
+		$this->jobs->run( $id );
+		$data = $this->send( $server, 'GET', '/nf/v1/admin/tools/jobs/' . $id )->get_data();
+		$this->assertSame( array( 'done', 'acf_unavailable' ), array( $data['status'], $data['error'] ) );
+	}
+
+	/**
 	 * Bad input is refused.
 	 */
 	public function test_start_validates_input(): void {
 		$server = $this->server();
 		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'drop', 'post_type' => 'post' ) )->get_status() );
 		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'post_type' => 'no_such_type' ) )->get_status() );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => array( 'port' ), 'post_type' => array( 'post' ) ) )->get_status() );
 	}
 
 	/**

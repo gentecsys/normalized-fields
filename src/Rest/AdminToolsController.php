@@ -12,6 +12,7 @@ namespace NF\Rest;
 use NF\Core\Jobs\JobRunner;
 use NF\Install\Upgrader;
 use NF\Migration\ScanReport;
+use NF\Pivot\SlotSync;
 
 /**
  * Starts and reports the same jobs as `wp nf port`. Administrators only.
@@ -29,10 +30,11 @@ final class AdminToolsController {
 	/**
 	 * Constructor.
 	 *
-	 * @param JobRunner  $jobs Job runner.
-	 * @param ScanReport $scan Scan report builder.
+	 * @param JobRunner  $jobs  Job runner.
+	 * @param ScanReport $scan  Scan report builder.
+	 * @param SlotSync   $slots Assigns the slots of the ported post type.
 	 */
-	public function __construct( private readonly JobRunner $jobs, private readonly ScanReport $scan ) {}
+	public function __construct( private readonly JobRunner $jobs, private readonly ScanReport $scan, private readonly SlotSync $slots = new SlotSync() ) {}
 
 	/**
 	 * Hook route registration.
@@ -109,8 +111,8 @@ final class AdminToolsController {
 	public function start( \WP_REST_Request $request ) {
 		$body   = $request->get_json_params();
 		$body   = is_array( $body ) ? $body : array();
-		$action = sanitize_key( (string) ( $body['action'] ?? '' ) );
-		$type   = sanitize_key( (string) ( $body['post_type'] ?? '' ) );
+		$action = is_string( $body['action'] ?? null ) ? sanitize_key( $body['action'] ) : '';
+		$type   = is_string( $body['post_type'] ?? null ) ? sanitize_key( $body['post_type'] ) : '';
 		if ( ! isset( self::ACTIONS[ $action ] ) ) {
 			return new \WP_Error( 'nf_bad_action', __( 'The action must be port or verify.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
@@ -121,7 +123,11 @@ final class AdminToolsController {
 			return new \WP_Error( 'nf_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		if ( ! Upgrader::isCurrent() ) {
-			return new \WP_Error( 'nf_schema_behind', __( 'The NF database needs an update first.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating first.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
+		if ( 'port' === $action ) {
+			// Now, while an administrator asks: the job runs on cron, which may not assign slots.
+			$this->slots->syncPostType( $type );
 		}
 		$id = $this->jobs->start( self::ACTIONS[ $action ], array( 'post_type' => $type ) );
 		if ( '' === $id ) {
@@ -141,6 +147,8 @@ final class AdminToolsController {
 		if ( null === $record || ! in_array( $record['key'], self::ACTIONS, true ) ) {
 			return new \WP_Error( 'nf_job_not_found', __( 'No such job.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
+		// A job can end with an error of its own, such as ACF being switched off halfway.
+		$error = (string) ( $record['state']['error'] ?? '' );
 		return $this->respond(
 			array(
 				'id'     => sanitize_key( (string) $request['id'] ),
@@ -149,7 +157,7 @@ final class AdminToolsController {
 				'status' => $record['status'],
 				'steps'  => $record['steps'],
 				'state'  => $record['state'],
-				'error'  => (string) ( $record['error'] ?? '' ),
+				'error'  => '' !== $error ? $error : (string) ( $record['error'] ?? '' ),
 			)
 		);
 	}
