@@ -261,7 +261,7 @@ final class OptionsPages {
 		if ( ! current_user_can( $def['capability'] ) ) {
 			return;
 		}
-		$id = 'acf-options' === $slug ? 'option' : $slug;
+		$id      = 'acf-options' === $slug ? 'option' : $slug;
 		$history = ( new OptionsHistory( new PluginSettings() ) )->enabled();
 		echo '<div class="wrap nf-options-page"><h1 class="wp-heading-inline">' . esc_html( get_admin_page_title() ) . '</h1>';
 		if ( $history ) {
