@@ -274,7 +274,7 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 				'key'      => 'group_rule_only',
 				'title'    => 'Rule only',
 				'fields'   => array(),
-				'location' => array( array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'from-rule' ) ) ),
+				'location' => array( array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'from-rule' ) ), array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'acf-options' ) ) ),
 			)
 		);
 		$list  = $this->send( $this->server(), 'GET', '/nf/v1/admin/options-pages' )->get_data();
@@ -282,6 +282,8 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'rule', $pages['from-rule']['source'] );
 		$this->assertTrue( $pages['from-rule']['read_only'] );
 		$this->assertSame( 'From Rule', $pages['from-rule']['title'] );
+		$this->assertSame( 'rule', $pages['acf-options']['source'], 'The default page is in the menu too.' );
+		$this->assertSame( 'Options', $pages['acf-options']['title'] );
 		$this->assertNotContains( 'from-rule', array_column( $list['parents'], 'value' ) );
 		$this->assertSame( 404, $this->send( $this->server(), 'PUT', '/nf/v1/admin/options-pages/from-rule', array( 'title' => 'X' ) )->get_status() );
 		// Adding it as a page makes it a stored page.

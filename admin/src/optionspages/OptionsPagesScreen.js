@@ -703,11 +703,8 @@ export default function OptionsPagesScreen() {
 				render: ( { item } ) => (
 					<Badge tone="neutral">
 						{
-							(
-								SOURCES.find(
-									( o ) => o.value === item.source
-								) ?? SOURCES[ 0 ]
-							).label
+							SOURCES.find( ( s ) => s.value === item.source )
+								?.label
 						}
 					</Badge>
 				),

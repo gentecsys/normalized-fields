@@ -151,7 +151,7 @@ final class AdminOptionsPagesController {
 		$out   = array();
 		foreach ( OptionsPages::slugs( $this->registry, $this->pages ) as $slug ) {
 			$slug = (string) $slug;
-			if ( in_array( $slug, $known, true ) || OptionsPageRegistry::DEFAULT_SLUG === $slug ) {
+			if ( in_array( $slug, $known, true ) ) {
 				continue;
 			}
 			$page           = OptionsPages::definition( $slug, $this->pages );

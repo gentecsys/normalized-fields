@@ -1,4 +1,4 @@
-# Options pages and JSON sync
+# Options pages
 
 Options pages added in the admin ("Options pages" screen) are stored in the database (option `nf_options_pages`).
 
