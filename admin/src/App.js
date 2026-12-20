@@ -15,6 +15,7 @@ import OptionsPagesScreen from './optionspages/OptionsPagesScreen';
 import SettingsScreen from './settings/SettingsScreen';
 import ToastRegion from './toasts/ToastRegion';
 import ToolsScreen from './tools/ToolsScreen';
+import HealthScreen from './health/HealthScreen';
 
 const pulse = (
 	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -320,6 +321,10 @@ export default function App() {
 
 	if ( current === 'settings' ) {
 		screen = <SettingsScreen />;
+	}
+
+	if ( current === 'health' ) {
+		screen = <HealthScreen />;
 	}
 
 	return (

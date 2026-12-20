@@ -1760,3 +1760,37 @@ a.nf-collection-title:focus-visible {
 	color: var(--nf-muted);
 	overflow-wrap: anywhere;
 }
+
+/* Health screen */
+.nf-badge--error {
+	background: var(--nf-red-50);
+	color: var(--nf-red-700);
+}
+
+.nf-health__checks {
+	margin-bottom: 24px;
+}
+
+.nf-health__jobs {
+	width: 100%;
+	margin-top: 12px;
+	border-collapse: collapse;
+}
+
+.nf-health__jobs :is(th, td) {
+	padding: 8px 12px 8px 0;
+	text-align: start;
+	vertical-align: top;
+	font-weight: 400;
+	overflow-wrap: anywhere;
+}
+
+.nf-health__jobs thead th {
+	font-weight: 600;
+}
+
+.nf-health__error {
+	display: block;
+	margin-top: 4px;
+	color: var(--nf-red-700);
+}
