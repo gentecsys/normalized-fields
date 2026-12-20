@@ -5,6 +5,7 @@ import { Button, SelectControl, Spinner } from '@wordpress/components';
 import { Icon, info } from '@wordpress/icons';
 import { speak } from '@wordpress/a11y';
 import { notify } from '../toasts/store';
+import { JOB_ERRORS } from './jobErrors';
 import SwitchPanel from './SwitchPanel';
 import {
 	advance,
@@ -28,17 +29,6 @@ const BADGES = {
 	ready: [ 'success', __( 'Ready to port', 'normalized-fields' ) ],
 	unknown: [ 'warning', __( 'Unknown field types', 'normalized-fields' ) ],
 	skipped: [ 'warning', __( 'Skipped', 'normalized-fields' ) ],
-};
-
-const ERRORS = {
-	acf_unavailable: __(
-		'ACF was switched off while the job ran.',
-		'normalized-fields'
-	),
-	no_group: __(
-		'The field group is gone, or it cannot be ported any more.',
-		'normalized-fields'
-	),
 };
 
 function remember( job ) {
@@ -301,7 +291,7 @@ function statusText( action, view ) {
 			/* translators: 1: what was done ("3 posts, 1 user"), 2: the error. */
 			__( 'Stopped after %1$s. %2$s', 'normalized-fields' ),
 			found,
-			ERRORS[ view.error ] ?? view.error
+			JOB_ERRORS[ view.error ] ?? view.error
 		);
 	}
 	if ( view.phase !== 'done' ) {

@@ -6,7 +6,15 @@
  */
 
 use NF\Install\Upgrader;
+use NF\Migration\AcfSource;
+use NF\Pivot\Pivot;
+use NF\Pivot\SlotAssigner;
+use NF\Plugin;
 use NF\Rest\AdminHealthController;
+
+require_once dirname( __DIR__ ) . '/Migration/class-nf-test-port-source.php';
+
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing
 
 /**
  * The Health tab's route.
@@ -27,10 +35,11 @@ class AdminHealthRestTest extends WP_UnitTestCase {
 	/**
 	 * Send the request as a user of the role.
 	 *
-	 * @param string $role Role, or '' for a visitor.
+	 * @param string         $role   Role, or '' for a visitor.
+	 * @param AcfSource|null $source Field groups.
 	 * @return WP_REST_Response
 	 */
-	private function get( string $role ): WP_REST_Response {
+	private function get( string $role, ?AcfSource $source = null ): WP_REST_Response {
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		foreach ( $GLOBALS['wp_filter']['rest_api_init']->callbacks ?? array() as $priority => $callbacks ) {
 			foreach ( $callbacks as $callback ) {
@@ -39,7 +48,7 @@ class AdminHealthRestTest extends WP_UnitTestCase {
 				}
 			}
 		}
-		( new AdminHealthController() )->register();
+		( null === $source ? new AdminHealthController() : new AdminHealthController( $source ) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( '' === $role ? 0 : self::factory()->user->create( array( 'role' => $role ) ) );
 		return rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/nf/v1/admin/health' ) );
@@ -65,9 +74,7 @@ class AdminHealthRestTest extends WP_UnitTestCase {
 		$this->assertSame( Upgrader::SCHEMA_VERSION, $data['schema']['installed'] );
 		$this->assertSame( Upgrader::SCHEMA_VERSION, $data['schema']['current'] );
 		$this->assertIsBool( $data['cache']['counters'] );
-		$this->assertSame( 2, $data['slots']['count']['size'] );
-		$this->assertSame( 4, $data['slots']['list']['size'] );
-		$this->assertSame( 2, $data['slots']['list']['share'] );
+		$this->assertSame( array( 'count' => 2, 'list' => 4 ), $data['limits'] );
 	}
 
 	/**
@@ -78,9 +85,9 @@ class AdminHealthRestTest extends WP_UnitTestCase {
 			'nf_job_port_group-abc123',
 			array(
 				'key'     => 'port_group',
-				'args'    => array(),
+				'args'    => array( 'group' => 'group_A' ),
 				'state'   => array( 'error' => 'acf_unavailable' ),
-				'status'  => 'failed',
+				'status'  => 'done',
 				'steps'   => 3,
 				'started' => 100,
 				'updated' => 200,
@@ -93,8 +100,37 @@ class AdminHealthRestTest extends WP_UnitTestCase {
 		$this->assertContains( 'port_group-abc123', $ids );
 		$this->assertNotContains( 'port_group-abc123_lock', $ids );
 		$job = $jobs[ array_search( 'port_group-abc123', $ids, true ) ];
-		$this->assertSame( 'failed', $job['status'] );
+		$this->assertSame( 'failed', $job['status'], 'It ended with an error of its own.' );
+		$this->assertSame( 'group_A', $job['about'] );
 		$this->assertSame( 'acf_unavailable', $job['error'] );
+	}
+
+	/**
+	 * Query columns per post type: first missing, then assigned and being filled, and the fields none is left for. The
+	 * report assigns nothing itself.
+	 */
+	public function test_reports_query_columns(): void {
+		$room   = SlotAssigner::CAPACITY['n'];
+		$fields = array();
+		for ( $i = 1; $i <= $room + 1; $i++ ) {
+			$fields[] = array( 'key' => 'field_health_' . $i, 'name' => 'health_' . $i, 'type' => 'number' );
+		}
+		$source       = new NF_Test_Port_Source();
+		$source->data = array(
+			array( 'key' => 'group_h', 'title' => 'H', 'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'nf_health' ) ) ), 'fields' => $fields ),
+		);
+		$names        = array_column( $fields, 'name' );
+		$full         = array( array_pop( $names ) );
+		$expect       = array( 'post_type' => 'nf_health', 'label' => 'nf_health', 'used' => 0, 'missing' => $names, 'full' => $full, 'filled' => 0 );
+		$this->assertSame( array( $expect ), $this->get( 'administrator', $source )->get_data()['slots'] );
+		$this->assertSame( array( $expect ), $this->get( 'administrator', $source )->get_data()['slots'], 'Asking assigned nothing.' );
+
+		$pivot = new Pivot( Plugin::db(), Plugin::fields(), Plugin::store() );
+		$set   = ( new SlotAssigner( $pivot, Plugin::fields() ) )->assign( 'nf_health', $fields )['pivot_id'];
+		$slots = $this->get( 'administrator', $source )->get_data()['slots'][0];
+		$this->assertSame( array( $room, array(), $full, $room ), array( $slots['used'], $slots['missing'], $slots['full'], $slots['filled'] ) );
+		$pivot->clearPending( $set );
+		$this->assertSame( 0, $this->get( 'administrator', $source )->get_data()['slots'][0]['filled'] );
 	}
 
 	/**
@@ -106,5 +142,6 @@ class AdminHealthRestTest extends WP_UnitTestCase {
 		$data = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/nf/v1/admin/health' ) )->get_data();
 		$this->assertFalse( $data['schema']['up_to_date'] );
 		$this->assertSame( Upgrader::SCHEMA_VERSION - 1, $data['schema']['installed'] );
+		$this->assertSame( array(), $data['slots'] );
 	}
 }

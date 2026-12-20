@@ -1771,22 +1771,23 @@ a.nf-collection-title:focus-visible {
 	margin-bottom: 24px;
 }
 
-.nf-health__jobs {
-	width: 100%;
-	margin-top: 12px;
-	border-collapse: collapse;
+.nf-health__jobs :is(th, td):first-child {
+	width: 46%;
 }
 
-.nf-health__jobs :is(th, td) {
-	padding: 8px 12px 8px 0;
-	text-align: start;
-	vertical-align: top;
-	font-weight: 400;
-	overflow-wrap: anywhere;
-}
+@media (max-width: 600px) {
+	.nf-health__jobs :is(th, td):first-child {
+		width: 40%;
+	}
 
-.nf-health__jobs thead th {
-	font-weight: 600;
+	.nf-health__jobs :is(th, td):nth-child(2) {
+		width: 32%;
+	}
+
+	/* Steps: of least use, and there is no room for it */
+	.nf-health__jobs :is(th, td):nth-child(3) {
+		display: none;
+	}
 }
 
 .nf-health__error {
