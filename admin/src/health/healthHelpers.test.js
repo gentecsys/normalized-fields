@@ -1,0 +1,110 @@
+/* eslint-disable vitest/no-import-node-test -- plain node:test, no extra dev dependency. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as h from './healthHelpers.js';
+
+const slot = ( over = {} ) => ( {
+	label: 'Products',
+	used: 3,
+	missing: [],
+	full: [],
+	filled: 0,
+	...over,
+} );
+
+const base = () => ( {
+	schema: { installed: 12, current: 12, up_to_date: true, resync: null },
+	cron: { disabled: false, next: null, late: false },
+	jobs: [],
+	cache: { counters: true, object_cache: true, apcu: false },
+	limits: { count: 2, list: 4 },
+	slots: [ slot() ],
+} );
+
+const tone = ( checks, id ) => checks.find( ( c ) => c.id === id )?.tone;
+
+test( 'nothing to show before the answer arrives', () => {
+	assert.deepEqual( h.buildChecks( null ), [] );
+} );
+
+test( 'a healthy site has only green checks', () => {
+	const checks = h.buildChecks( base() );
+	assert.deepEqual(
+		checks.map( ( c ) => c.id ),
+		[ 'schema', 'jobs', 'cron', 'limits', 'slots' ]
+	);
+	assert.ok( checks.every( ( c ) => c.tone === 'success' ) );
+} );
+
+test( 'a schema that is behind is an error, and a failed upgrade says so', () => {
+	const data = base();
+	data.schema = { installed: 11, current: 12, up_to_date: false };
+	assert.equal( tone( h.buildChecks( data ), 'schema' ), 'error' );
+	data.schema.failed = true;
+	const check = h.buildChecks( data ).find( ( c ) => c.id === 'schema' );
+	assert.match( check.label, /failed/i );
+} );
+
+test( 'skipped saves add a re-sync check', () => {
+	const data = base();
+	data.schema.resync = { count: 3, all: false };
+	assert.equal( tone( h.buildChecks( data ), 'resync' ), 'warning' );
+} );
+
+test( 'failed jobs are errors, running jobs are normal', () => {
+	const data = base();
+	data.jobs = [ { status: 'done' }, { status: 'queued' } ];
+	assert.equal( tone( h.buildChecks( data ), 'jobs' ), 'neutral' );
+	data.jobs.push( { status: 'failed' } );
+	assert.equal( tone( h.buildChecks( data ), 'jobs' ), 'error' );
+	assert.deepEqual( h.jobCounts( data.jobs ), {
+		active: 1,
+		failed: 1,
+		done: 1,
+	} );
+} );
+
+test( 'cron that runs late and a missing counter store are warnings', () => {
+	const data = base();
+	data.cron = { disabled: false, next: 1000, late: true };
+	data.cache = { counters: false };
+	const checks = h.buildChecks( data );
+	assert.equal( tone( checks, 'cron' ), 'warning' );
+	assert.equal( tone( checks, 'limits' ), 'warning' );
+} );
+
+test( 'timestamps are in seconds', () => {
+	assert.equal( h.whenSeconds( 0 ), '' );
+	assert.notEqual( h.whenSeconds( 1766000000 ), '' );
+} );
+
+test( 'no expensive queries at all is a warning', () => {
+	const data = base();
+	data.limits.list = 0;
+	assert.equal( tone( h.buildChecks( data ), 'limits' ), 'warning' );
+} );
+
+test( 'late jobs show although WP-Cron is switched off for visitors', () => {
+	const data = base();
+	data.cron = { disabled: true, next: null, late: false };
+	assert.equal( tone( h.buildChecks( data ), 'cron' ), 'neutral' );
+	data.cron = { disabled: true, next: 1000, late: true };
+	const check = h.buildChecks( data ).find( ( c ) => c.id === 'cron' );
+	assert.equal( check.tone, 'warning' );
+	assert.match( check.text, /no system cron/ );
+} );
+
+test( 'query columns', () => {
+	const check = ( ...slots ) =>
+		h.buildChecks( { ...base(), slots } ).find( ( c ) => c.id === 'slots' );
+	assert.equal( check().label, 'None needed' );
+	assert.match( check( slot(), slot() ).text, /^6 fields/ );
+	assert.equal( check( slot( { filled: 2 } ) ).tone, 'neutral' );
+	assert.match(
+		check( slot(), slot( { label: 'Pages', full: [ 'a', 'b' ] } ) ).text,
+		/\(Pages: a, b\)/
+	);
+	const missing = check( slot( { missing: [ 'a' ], full: [ 'b' ] } ) );
+	assert.equal( missing.command, 'wp nf pivot sync' );
+	assert.equal( missing.tone, 'warning' );
+} );
