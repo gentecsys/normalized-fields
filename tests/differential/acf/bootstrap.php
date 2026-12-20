@@ -52,6 +52,11 @@ tests_add_filter(
 tests_add_filter(
 	'init',
 	static function (): void {
+		global $wpdb;
+		// The test suite gives posts the same ids on every run; values a job stored for them last time must not stay.
+		foreach ( $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'nf_' ) . '%' ) ) as $nf_table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->query( $wpdb->prepare( 'DROP TABLE %i', $nf_table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
 		NF\Install\Schema::install();
 		// The bridge writes only when the schema version is current (normally set by the upgrade).
 		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );

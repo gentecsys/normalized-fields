@@ -11,6 +11,7 @@ namespace NF\Core;
 
 use NF\Install\Upgrader;
 use NF\Migration\BackFill;
+use NF\Migration\SwitchReport;
 use NF\Plugin;
 
 defined( 'ABSPATH' ) || exit;
@@ -27,8 +28,9 @@ final class StageCommand {
 	 * @param BackFill|null  $backfill    Back-fill.
 	 * @param \Closure|null  $collections Every collection key: fn(): string[]. Defaults to ACF's field groups and the stored stages.
 	 * @param \Closure|null  $acfLoaded   Whether ACF itself is loaded: fn(): bool.
+	 * @param SwitchReport   $readiness   What stands between a collection and standalone.
 	 */
-	public function __construct( private ?Ownership $owner = null, private ?BackFill $backfill = null, private ?\Closure $collections = null, private ?\Closure $acfLoaded = null ) {}
+	public function __construct( private ?Ownership $owner = null, private ?BackFill $backfill = null, private ?\Closure $collections = null, private ?\Closure $acfLoaded = null, private SwitchReport $readiness = new SwitchReport() ) {}
 
 	/**
 	 * Show the collection stages, or move collections to a stage.
@@ -37,6 +39,9 @@ final class StageCommand {
 	 * back to ACF's rows where they differ (the back-fill), then stores the stage. When a field has rows in ACF
 	 * but no value in NF (it was deleted while NF owned it), or a write fails, the stage is left as it was and
 	 * the fields are listed. ACF must be active for the back-fill.
+	 *
+	 * Moving a collection to standalone is refused while it holds flexible content, or while a field that code reads
+	 * with raw SQL, or of a type NF does not know, has no decision (see the Tools screen).
 	 *
 	 * ## OPTIONS
 	 *
@@ -114,6 +119,13 @@ final class StageCommand {
 			\WP_CLI::log( sprintf( '%s: already %s.', $collection, $to->value ) );
 			return true;
 		}
+		$blockers = Stage::Standalone === $to ? $this->blockers( $collection ) : array();
+		if ( array() !== $blockers ) {
+			foreach ( $blockers as $text ) {
+				\WP_CLI::warning( sprintf( '%s: not moved to standalone. %s', $collection, $text ) );
+			}
+			return false;
+		}
 		if ( ! BackFill::needed( $from, $to ) || $skip ) {
 			if ( $dryRun ) {
 				\WP_CLI::log( sprintf( '%s: would move %s -> %s.', $collection, $from->value, $to->value ) );
@@ -163,6 +175,32 @@ final class StageCommand {
 			)
 		);
 		return false;
+	}
+
+	/**
+	 * Why a collection cannot go standalone yet. Refused too when its fields are not loaded: nothing can be checked.
+	 *
+	 * @param string $key Collection key.
+	 * @return string[]
+	 */
+	private function blockers( string $key ): array {
+		$collection = $this->readiness->collection( $key );
+		if ( null === $collection ) {
+			return array( 'Its fields are not loaded, so they cannot be checked. Check the key, and that ACF is active.' );
+		}
+		$names = static fn( string $decision ): string => implode(
+			', ',
+			array_map(
+				static fn( array $f ): string => $f['name'] . ' (' . ( array() === $f['places'] ? 'type ' . $f['type'] : 'read in ' . $f['places'][0] ) . ')',
+				array_filter( $collection['fields'], static fn( array $f ): bool => $f['decision'] === $decision )
+			)
+		);
+		$texts = array(
+			SwitchReport::FLEXIBLE  => 'It holds flexible content, which NF does not store.',
+			SwitchReport::UNDECIDED => 'These fields need a decision (mirror, adapter or unsupported): ' . $names( '' ) . '.',
+			SwitchReport::NO_MIRROR => 'These fields are set to mirror, but wp_postmeta is not kept current for standalone collections: ' . $names( 'mirror' ) . '. Run "wp option update nf_write_both owned", or decide again.',
+		);
+		return array_values( array_intersect_key( $texts, array_flip( $collection['blockers'] ) ) );
 	}
 
 	/**

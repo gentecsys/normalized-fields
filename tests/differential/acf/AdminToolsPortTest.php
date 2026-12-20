@@ -91,4 +91,30 @@ class AdminToolsPortTest extends WP_UnitTestCase {
 		$this->assertContains( 'field_nf_tools_n', array_column( $pivot->slots( $set ), 'key' ) );
 		$this->assertSame( array( 10, 'text 0' ), array( (int) get_field( 'nf_tools_n', $posts[0] ), Plugin::store()->get( ObjectType::Post, $posts[0], 'field_nf_tools_t' ) ) );
 	}
+
+	/**
+	 * A field of a type NF does not know is flagged with ACF's own field list, and stays listed with its decision.
+	 */
+	public function test_switch_lists_and_decides(): void {
+		acf_add_local_field_group(
+			array(
+				'key'      => 'group_nf_switch',
+				'title'    => 'NF switch',
+				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
+				'fields'   => array(
+					array( 'key' => 'field_nf_Switch_u', 'name' => 'nf_switch_u', 'label' => 'Unknown', 'type' => 'nf_unknown_type' ),
+					array( 'key' => 'field_nf_switch_t', 'name' => 'nf_switch_t', 'label' => 'Text', 'type' => 'text' ),
+				),
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$GLOBALS['wp_rest_server'] = null;
+
+		$find = static fn( array $data ): array => array_column( $data['collections'], null, 'key' )['group_nf_switch'];
+		$now  = $find( $this->send( 'GET', 'switch', array(), 200 ) );
+		$this->assertSame( array( 'field_nf_Switch_u' => array( 'type' ) ), array_column( $now['fields'], 'reasons', 'key' ) );
+		$this->assertSame( array( 'undecided' ), $now['blockers'] );
+		$now = $find( $this->send( 'POST', 'switch', array( 'field_key' => 'field_nf_Switch_u', 'decision' => 'unsupported' ), 200 ) );
+		$this->assertSame( array( 'unsupported', array() ), array( $now['fields'][0]['decision'], $now['blockers'] ) );
+	}
 }
