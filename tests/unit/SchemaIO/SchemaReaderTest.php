@@ -123,7 +123,7 @@ class SchemaReaderTest extends WP_UnitTestCase {
 			'location'      => array( $this->group( array( 'location' => array( array( array( 'param' => 'a', 'operator' => '>', 'value' => 'b' ) ) ) ) ) ),
 			'bad hash'      => array( $this->group( array( 'nf_hash' => 'md5:1' ) ) ),
 			'field key'     => array( $f( array( 'key' => 'a' ) ) ),
-			'no name'       => array( $f( array( 'name' => '' ) ) ),
+			'no name'       => array( $f( array( 'name' => null ) ) ),
 			'no type'       => array( $f( array( 'type' => '' ) ) ),
 			'choices'       => array( $f( array( 'choices' => 'x' ) ) ),
 			'unknown nf'    => array( $f( array( 'nf' => array( 'bogus' => true ) ) ) ),
@@ -224,5 +224,27 @@ class SchemaReaderTest extends WP_UnitTestCase {
 		$r = ( new SchemaReader() )->read( "\xEF\xBB\xBF" . wp_json_encode( array( $this->group(), $this->group( array( 'key' => 'bad' ) ) ) ) );
 		$this->assertFalse( $r['ok'] );
 		$this->assertSame( array( 'group_events' ), array_column( $r['collections'], 'key' ) );
+	}
+
+	/**
+	 * An empty name is valid (ACF exports it for seamless clones); an empty file is not.
+	 */
+	public function test_empty_name_and_empty_file(): void {
+		$g = $this->group( array( 'fields' => array( array( 'key' => 'field_c', 'name' => '', 'type' => 'clone' ) ) ) );
+		$this->assertTrue( $this->read( array( $g ) )['ok'] );
+		$this->assertFalse( $this->read( array() )['ok'] );
+	}
+
+	/**
+	 * Warnings of a collection that is skipped are not reported.
+	 */
+	public function test_rejected_collection_leaves_no_warnings(): void {
+		$g = $this->group( array( 'fields' => array(
+			array( 'key' => 'field_x', 'name' => 'x', 'type' => 'acfe_forms' ),
+			array( 'key' => 'field_f', 'name' => 'f', 'type' => 'flexible_content' ),
+		) ) );
+		$r = $this->read( array( $g ) );
+		$this->assertSame( array(), $r['unknown_types'] );
+		$this->assertSame( array( 'flexible_content' ), array_column( $r['warnings'], 'code' ) );
 	}
 }

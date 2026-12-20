@@ -77,13 +77,6 @@ final class SchemaReader {
 	);
 
 	/**
-	 * Field types that carry no name in ACF.
-	 *
-	 * @var string[]
-	 */
-	private const NAMELESS = array( 'message', 'accordion', 'tab' );
-
-	/**
 	 * Key prefix of the other definitions an ACF 6.1+ export can hold, by bundle section.
 	 *
 	 * @var array<string,string>
@@ -165,6 +158,9 @@ final class SchemaReader {
 			}
 			$this->collection( $item, $i, $out, $seen );
 		}
+		if ( array() === $out['errors'] && array() === $out['collections'] && array() === $out['skipped'] && array() === $out['post_types'] && array() === $out['taxonomies'] && array() === $out['options_pages'] ) {
+			$out['errors'][] = 'The file holds no collections.';
+		}
 		$out['ok'] = array() === $out['errors'];
 		return $out;
 	}
@@ -242,8 +238,12 @@ final class SchemaReader {
 
 		$flex  = array();
 		$count = 0;
+		$local = array(
+			'unknown_types' => array(),
+			'warnings'      => array(),
+		);
 		if ( array() === $errs ) {
-			$this->fields( $item['fields'], $key, $key, 1, $errs, $flex, $count, $seen, $out );
+			$this->fields( $item['fields'], $key, $key, 1, $errs, $flex, $count, $seen, $local );
 		}
 		if ( array() !== $errs ) {
 			array_push( $out['errors'], ...$errs );
@@ -262,6 +262,10 @@ final class SchemaReader {
 			);
 			return;
 		}
+		foreach ( $local['unknown_types'] as $type => $keys ) {
+			$out['unknown_types'][ $type ] = array_merge( $out['unknown_types'][ $type ] ?? array(), $keys );
+		}
+		array_push( $out['warnings'], ...$local['warnings'] );
 		$out['collections'][] = $item;
 	}
 
@@ -340,7 +344,7 @@ final class SchemaReader {
 				$errs[] = "$key: a field type is required.";
 				continue;
 			}
-			if ( ! is_string( $field['name'] ?? null ) || ( '' === $field['name'] && ! in_array( $type, self::NAMELESS, true ) ) ) {
+			if ( ! is_string( $field['name'] ?? null ) ) {
 				$errs[] = "$key: a field name is required.";
 			}
 			if ( 'flexible_content' === $type ) {
