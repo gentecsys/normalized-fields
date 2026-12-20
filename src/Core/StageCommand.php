@@ -11,6 +11,7 @@ namespace NF\Core;
 
 use NF\Install\Upgrader;
 use NF\Migration\BackFill;
+use NF\Migration\SwitchDecisions;
 use NF\Plugin;
 
 defined( 'ABSPATH' ) || exit;
@@ -110,6 +111,13 @@ final class StageCommand {
 	 */
 	private function move( Ownership $owner, string $collection, Stage $to, bool $dryRun, bool $deleteMissing, bool $skip ): bool {
 		$from = $owner->stage( $collection );
+		if ( Stage::Standalone === $to && $from !== $to ) {
+			$pending = $this->pending( $collection );
+			if ( array() !== $pending ) {
+				\WP_CLI::warning( sprintf( '%s: not moved to standalone. These flagged fields need a decision (mirror, adapter or unsupported) on the Tools screen: %s.', $collection, implode( ', ', $pending ) ) );
+				return false;
+			}
+		}
 		if ( $from === $to ) {
 			\WP_CLI::log( sprintf( '%s: already %s.', $collection, $to->value ) );
 			return true;
@@ -163,6 +171,21 @@ final class StageCommand {
 			)
 		);
 		return false;
+	}
+
+	/**
+	 * Flagged fields of a collection without a decision (keys with their type).
+	 *
+	 * @param string $collection Collection key.
+	 * @return string[]
+	 */
+	private function pending( string $collection ): array {
+		$group = function_exists( 'acf_get_field_group' ) ? acf_get_field_group( $collection ) : null;
+		if ( ! is_array( $group ) ) {
+			return array();
+		}
+		$group['fields'] = function_exists( 'acf_get_fields' ) ? (array) acf_get_fields( $group ) : array();
+		return array_map( static fn( array $f ): string => $f['key'] . ' (' . $f['type'] . ')', ( new SwitchDecisions() )->pending( $group ) );
 	}
 
 	/**
