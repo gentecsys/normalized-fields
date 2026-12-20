@@ -40,10 +40,11 @@ class AdminToolsPortTest extends WP_UnitTestCase {
 	 * Start an action, run its job to the end and return the status answer.
 	 *
 	 * @param string $action port or verify.
+	 * @param string $group  Field group.
 	 * @return array<string,mixed>
 	 */
-	private function run_action( string $action ): array {
-		$id = $this->send( 'POST', 'port', array( 'action' => $action, 'post_type' => 'nf_tools' ), 202 )['id'];
+	private function run_action( string $action, string $group = 'group_nf_Tools' ): array {
+		$id = $this->send( 'POST', 'port', array( 'action' => $action, 'group' => $group ), 202 )['id'];
 		$this->assertSame( 'done', Plugin::jobs()->run( $id ) );
 		$data = $this->send( 'GET', 'jobs/' . $id, array(), 200 );
 		$this->assertSame( '', $data['error'] );
@@ -51,45 +52,78 @@ class AdminToolsPortTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The whole path.
+	 * The whole path: a field group with values on two post types, a term, a user, a comment and the options page.
 	 */
 	public function test_scan_verify_port_verify(): void {
 		register_post_type( 'nf_tools', array( 'public' => true ) );
+		$group = static fn( string $key, array $fields ): array => array(
+			'key'      => $key,
+			'title'    => $key,
+			'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'nf_tools' ) ) ),
+			'fields'   => $fields,
+		);
 		acf_add_local_field_group(
-			array(
-				'key'      => 'group_nf_tools',
-				'title'    => 'NF tools',
-				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'nf_tools' ) ) ),
-				'fields'   => array(
+			$group(
+				'group_nf_Tools',
+				array(
 					array( 'key' => 'field_nf_tools_n', 'name' => 'nf_tools_n', 'label' => 'Number', 'type' => 'number' ),
 					array( 'key' => 'field_nf_tools_t', 'name' => 'nf_tools_t', 'label' => 'Text', 'type' => 'text' ),
-				),
+				)
 			)
 		);
-		$posts = self::factory()->post->create_many( 3, array( 'post_type' => 'nf_tools' ) );
+		acf_add_local_field_group( $group( 'group_nf_other', array( array( 'key' => 'field_nf_other', 'name' => 'nf_other', 'label' => 'Other', 'type' => 'text' ) ) ) );
+		$posts   = self::factory()->post->create_many( 3, array( 'post_type' => 'nf_tools' ) );
+		$page    = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$user    = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$term    = self::factory()->category->create();
+		$comment = self::factory()->comment->create( array( 'comment_post_ID' => $page ) );
+		// Plain meta, as ACF stored it before NF was there.
+		$hold = static function ( string $kind, int $id, string $name, string $value, string $key ): void {
+			add_metadata( $kind, $id, $name, $value );
+			add_metadata( $kind, $id, '_' . $name, $key );
+		};
 		foreach ( $posts as $i => $id ) {
-			// Plain meta, as ACF stored it before NF was there.
-			add_post_meta( $id, 'nf_tools_n', (string) ( 10 + $i ) );
-			add_post_meta( $id, '_nf_tools_n', 'field_nf_tools_n' );
-			add_post_meta( $id, 'nf_tools_t', 'text ' . $i );
-			add_post_meta( $id, '_nf_tools_t', 'field_nf_tools_t' );
+			$hold( 'post', $id, 'nf_tools_n', (string) ( 10 + $i ), 'field_nf_tools_n' );
+			$hold( 'post', $id, 'nf_tools_t', 'text ' . $i, 'field_nf_tools_t' );
 		}
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		foreach ( array( array( 'post', $page ), array( 'term', $term ), array( 'user', $user ), array( 'comment', $comment ) ) as [ $kind, $id ] ) {
+			$hold( $kind, $id, 'nf_tools_t', 'on a ' . $kind, 'field_nf_tools_t' );
+		}
+		update_option( 'options_nf_tools_t', 'on options' );
+		update_option( '_options_nf_tools_t', 'field_nf_tools_t' );
+		$hold( 'post', $page, 'nf_other', 'other', 'field_nf_other' );
+		// The same name on another group's field, and a revision, are not this group's values.
+		$stray = self::factory()->post->create();
+		$hold( 'post', $stray, 'nf_tools_t', 'stray', 'field_of_another_group' );
+		$revision = self::factory()->post->create( array( 'post_type' => 'revision', 'post_parent' => $page ) );
+		$hold( 'post', $revision, 'nf_tools_t', 'old', 'field_nf_tools_t' );
+
+		wp_set_current_user( $user );
 		$GLOBALS['wp_rest_server'] = null;
+		$this->assertContains( 'group_nf_Tools', array_column( $this->send( 'GET', 'scan', array(), 200 )['collections'], 'key' ) );
+		$this->send( 'POST', 'port', array( 'action' => 'port', 'group' => 'group_nf_tools' ), 400 );
 
-		$this->assertContains( 'group_nf_tools', array_column( $this->send( 'GET', 'scan', array(), 200 )['collections'], 'key' ) );
+		$counts = array( 'post' => 4, 'term' => 1, 'user' => 1, 'comment' => 1, 'option' => 1 );
 		$before = $this->run_action( 'verify' );
-		$this->assertSame( array( 3, 6 ), array( $before['posts'], $before['mismatches'] ) );
+		$this->assertSame( array( $counts, 11 ), array( $before['counts'], $before['mismatches'] ) );
 		$ported = $this->run_action( 'port' );
-		$this->assertSame( array( 3, 6 ), array( $ported['posts'], $ported['values'] ) );
+		$this->assertSame( array( $counts, 8, 11 ), array( $ported['counts'], $ported['objects'], $ported['values'] ) );
 		$after = $this->run_action( 'verify' );
-		$this->assertSame( array( 3, 0 ), array( $after['posts'], $after['mismatches'] ) );
+		$this->assertSame( array( 8, 0 ), array( $after['objects'], $after['mismatches'] ) );
 
-		$pivot = new Pivot( Plugin::db(), Plugin::fields(), Plugin::store() );
+		$store = Plugin::store();
+		$this->assertSame(
+			array( 'on a post', 'on a term', 'on a user', 'on a comment' ),
+			array( $store->get( ObjectType::Post, $page, 'field_nf_tools_t' ), $store->get( ObjectType::Term, $term, 'field_nf_tools_t' ), $store->get( ObjectType::User, $user, 'field_nf_tools_t' ), $store->get( ObjectType::Comment, $comment, 'field_nf_tools_t' ) )
+		);
+		$this->assertNull( $store->get( ObjectType::Post, $stray, 'field_nf_tools_t' ) );
+		$this->assertSame( array( 1, array( 'nf_other' ) ), array( $this->run_action( 'verify', 'group_nf_other' )['mismatches'], array_column( $this->run_action( 'verify', 'all' )['list'], 'field' ) ), 'The other group was not ported with it.' );
+
+		$pivot = new Pivot( Plugin::db(), Plugin::fields(), $store );
 		$set   = $pivot->findSetId( ObjectType::Post, 'nf_tools' );
 		$this->assertNotNull( $set, 'A port started from the admin assigns slots, as the command does.' );
 		$this->assertContains( 'field_nf_tools_n', array_column( $pivot->slots( $set ), 'key' ) );
-		$this->assertSame( array( 10, 'text 0' ), array( (int) get_field( 'nf_tools_n', $posts[0] ), Plugin::store()->get( ObjectType::Post, $posts[0], 'field_nf_tools_t' ) ) );
+		$this->assertSame( 10, (int) get_field( 'nf_tools_n', $posts[0] ) );
 	}
 
 	/**

@@ -32,6 +32,18 @@ class NF_Test_Port_Copier extends AcfCopier {
 	public function __construct() {}
 
 	/**
+	 * ACF holds every field, except field_none.
+	 *
+	 * @param int|string          $post_id Object.
+	 * @param array<string,mixed> $field   Field.
+	 * @return bool
+	 */
+	public function holds( int|string $post_id, array $field ): bool {
+		unset( $post_id );
+		return 'field_none' !== $field['key'];
+	}
+
+	/**
 	 * Record a copy; ACF "holds a value" for even post IDs only.
 	 *
 	 * @param int|string          $post_id Object.

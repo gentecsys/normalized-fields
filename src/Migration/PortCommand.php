@@ -84,12 +84,15 @@ final class PortCommand {
 	}
 
 	/**
-	 * Copy ACF values of one post type into NF. Safe to repeat: this is also the re-port.
+	 * Copy ACF values into NF. Safe to repeat: this is also the re-port.
 	 *
 	 * ## OPTIONS
 	 *
-	 * --post-type=<post_type>
-	 * : Post type to port.
+	 * [--group=<group>]
+	 * : Field group key, or "all". Ports its values from posts, terms, users, comments and options pages.
+	 *
+	 * [--post-type=<post_type>]
+	 * : Instead of a group: the values of every field group, from the posts of one type only.
 	 *
 	 * @param string[]             $args  Positional arguments.
 	 * @param array<string,string> $assoc Options.
@@ -97,6 +100,15 @@ final class PortCommand {
 	 */
 	public function run( array $args, array $assoc ): void {
 		unset( $args );
+		if ( isset( $assoc['group'] ) ) {
+			$state = $this->runJob( GroupPortJob::PORT, $assoc );
+			( new \NF\Pivot\SlotSync() )->syncGroup( $assoc['group'] );
+			if ( absint( $state['unsupported'] ) > 0 ) {
+				\WP_CLI::warning( sprintf( '%d options page(s) with an ID of their own were left out: NF cannot store them.', absint( $state['unsupported'] ) ) );
+			}
+			\WP_CLI::success( sprintf( 'Ported %d value(s) from %d object(s).', absint( $state['values'] ), absint( $state['objects'] ) ) );
+			return;
+		}
 		$state = $this->runJob( 'port_posts', $assoc );
 		/**
 		 * Fires after `wp nf port run` ported a post type (WP-CLI only; trusted context).
@@ -108,12 +120,15 @@ final class PortCommand {
 	}
 
 	/**
-	 * Compare ACF and NF values of one post type and list the mismatches.
+	 * Compare ACF and NF values and list the mismatches.
 	 *
 	 * ## OPTIONS
 	 *
-	 * --post-type=<post_type>
-	 * : Post type to verify.
+	 * [--group=<group>]
+	 * : Field group key, or "all". Compares its values on posts, terms, users, comments and options pages.
+	 *
+	 * [--post-type=<post_type>]
+	 * : Instead of a group: the values of every field group, on the posts of one type only.
 	 *
 	 * @param string[]             $args  Positional arguments.
 	 * @param array<string,string> $assoc Options.
@@ -121,30 +136,40 @@ final class PortCommand {
 	 */
 	public function verify( array $args, array $assoc ): void {
 		unset( $args );
-		$state = $this->runJob( 'port_verify', $assoc );
+		$state = $this->runJob( isset( $assoc['group'] ) ? GroupPortJob::VERIFY : 'port_verify', $assoc );
+		$count = absint( $state['objects'] ?? $state['posts'] ?? 0 );
 		foreach ( (array) ( $state['list'] ?? array() ) as $m ) {
 			\WP_CLI::log( sprintf( 'Mismatch: object %s, field %s (%s)', (string) $m['object'], (string) $m['field'], implode( ', ', (array) $m['paths'] ) ) );
 		}
 		if ( absint( $state['mismatches'] ?? 0 ) > 0 ) {
-			\WP_CLI::error( sprintf( '%d mismatch(es) in %d post(s). Run "wp nf port run" for them again, then verify.', absint( $state['mismatches'] ), absint( $state['posts'] ?? 0 ) ) );
+			\WP_CLI::error( sprintf( '%d mismatch(es) in %d object(s). Run "wp nf port run" for them again, then verify.', absint( $state['mismatches'] ), $count ) );
 		}
-		\WP_CLI::success( sprintf( 'Zero mismatches in %d post(s).', absint( $state['posts'] ?? 0 ) ) );
+		\WP_CLI::success( sprintf( 'Zero mismatches in %d object(s).', $count ) );
 	}
 
 	/**
-	 * Start a job for a post type, run it to the end and return its state.
+	 * Start a job for a field group or post type, run it to the end and return its state.
 	 *
 	 * @param string               $key   Job type.
 	 * @param array<string,string> $assoc Options.
 	 * @return array<string,mixed>
 	 */
 	private function runJob( string $key, array $assoc ): array {
+		$scan = new ScanReport();
+		if ( ! $scan->available() ) {
+			// Without ACF a port would read from NF, and a verify would compare NF with itself.
+			\WP_CLI::error( 'ACF (or Secure Custom Fields) is not active.' );
+		}
 		$type = sanitize_key( $assoc['post-type'] ?? '' );
-		if ( '' === $type ) {
-			\WP_CLI::error( 'Pass --post-type=<post_type>.' );
+		if ( isset( $assoc['group'] ) ) {
+			if ( ! $scan->portable( $assoc['group'] ) ) {
+				\WP_CLI::error( 'No such field group, or it cannot be ported. "wp nf port scan --format=json" lists the keys.' );
+			}
+		} elseif ( '' === $type ) {
+			\WP_CLI::error( 'Pass --group=<group>, --group=all or --post-type=<post_type>.' );
 		}
 		$runner = Plugin::jobs();
-		$id     = $runner->start( $key, array( 'post_type' => $type ) );
+		$id     = $runner->start( $key, isset( $assoc['group'] ) ? array( 'group' => $assoc['group'] ) : array( 'post_type' => $type ) );
 		if ( '' === $id ) {
 			\WP_CLI::error( 'Could not start the job (is the NF schema behind? run wp nf upgrade).' );
 		}

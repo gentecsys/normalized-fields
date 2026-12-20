@@ -136,14 +136,20 @@ final class ObjectPortJob implements JobInterface {
 	}
 
 	/**
-	 * ACF post IDs of the options pages: 'options' plus each registered page's own post_id.
+	 * ACF post IDs of the options pages to port.
 	 *
 	 * @return string[]
 	 */
 	private function optionIds(): array {
-		if ( null !== $this->lister ) {
-			return array_map( 'strval', ( $this->lister )( 'option', 0, 0 ) );
-		}
+		return null !== $this->lister ? array_map( 'strval', ( $this->lister )( 'option', 0, 0 ) ) : self::optionPages();
+	}
+
+	/**
+	 * ACF post IDs of the registered options pages, 'options' first.
+	 *
+	 * @return string[]
+	 */
+	public static function optionPages(): array {
 		$ids = array( 'options' );
 		if ( function_exists( 'acf_get_options_pages' ) ) {
 			foreach ( (array) acf_get_options_pages() as $page ) {

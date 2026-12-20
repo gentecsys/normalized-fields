@@ -114,6 +114,18 @@ final class SlotSync {
 	}
 
 	/**
+	 * Assign slots for one field group, or all. The caller has checked that an administrator asked for it.
+	 *
+	 * @param string $group Field group key, or GroupPortJob::ALL.
+	 * @return void
+	 */
+	public function syncGroup( string $group ): void {
+		if ( $this->source->available() ) {
+			$this->syncGroups( $this->source->only( $group ) );
+		}
+	}
+
+	/**
 	 * Remember a saved field group; sync at shutdown, after ACF has saved its fields.
 	 *
 	 * @param mixed $group ACF field group array.

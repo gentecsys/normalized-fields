@@ -11,6 +11,7 @@ namespace NF\Rest;
 
 use NF\Core\Jobs\JobRunner;
 use NF\Install\Upgrader;
+use NF\Migration\GroupPortJob;
 use NF\Migration\ScanReport;
 use NF\Migration\SwitchReport;
 use NF\Pivot\SlotSync;
@@ -25,8 +26,8 @@ final class AdminToolsController {
 	 * Port actions and the job each one starts.
 	 */
 	private const ACTIONS = array(
-		'port'   => 'port_posts',
-		'verify' => 'port_verify',
+		'port'   => GroupPortJob::PORT,
+		'verify' => GroupPortJob::VERIFY,
 	);
 
 	/**
@@ -34,7 +35,7 @@ final class AdminToolsController {
 	 *
 	 * @param JobRunner    $jobs   Job runner.
 	 * @param ScanReport   $scan   Scan report builder.
-	 * @param SlotSync     $slots  Assigns the slots of the ported post type.
+	 * @param SlotSync     $slots  Assigns the slots of the ported field group.
 	 * @param SwitchReport $readiness What stands between a collection and standalone.
 	 */
 	public function __construct( private readonly JobRunner $jobs, private readonly ScanReport $scan, private readonly SlotSync $slots = new SlotSync(), private readonly SwitchReport $readiness = new SwitchReport() ) {}
@@ -128,7 +129,7 @@ final class AdminToolsController {
 	}
 
 	/**
-	 * Start a port or verify job for one post type.
+	 * Start a port or verify job for one ACF field group, or all of them.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
@@ -137,12 +138,9 @@ final class AdminToolsController {
 		$body   = $request->get_json_params();
 		$body   = is_array( $body ) ? $body : array();
 		$action = is_string( $body['action'] ?? null ) ? sanitize_key( $body['action'] ) : '';
-		$type   = is_string( $body['post_type'] ?? null ) ? sanitize_key( $body['post_type'] ) : '';
+		$group  = is_string( $body['group'] ?? null ) ? $body['group'] : ''; // Only compared with the groups; it may hold capitals.
 		if ( ! isset( self::ACTIONS[ $action ] ) ) {
 			return new \WP_Error( 'nf_bad_action', __( 'The action must be port or verify.', 'normalized-fields' ), array( 'status' => 400 ) );
-		}
-		if ( '' === $type || ! post_type_exists( $type ) ) {
-			return new \WP_Error( 'nf_bad_post_type', __( 'Choose a registered post type.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( ! $this->scan->available() ) {
 			return new \WP_Error( 'nf_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
@@ -150,11 +148,14 @@ final class AdminToolsController {
 		if ( ! Upgrader::isCurrent() ) {
 			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating first.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
+		if ( ! $this->scan->portable( $group ) ) {
+			return new \WP_Error( 'nf_bad_group', __( 'Choose an ACF field group that can be ported.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
 		if ( 'port' === $action ) {
 			// Now, while an administrator asks: the job runs on cron, which may not assign slots.
-			$this->slots->syncPostType( $type );
+			$this->slots->syncGroup( $group );
 		}
-		$id = $this->jobs->start( self::ACTIONS[ $action ], array( 'post_type' => $type ) );
+		$id = $this->jobs->start( self::ACTIONS[ $action ], array( 'group' => $group ) );
 		if ( '' === $id ) {
 			return new \WP_Error( 'nf_job_not_started', __( 'The job could not be started.', 'normalized-fields' ), array( 'status' => 500 ) );
 		}

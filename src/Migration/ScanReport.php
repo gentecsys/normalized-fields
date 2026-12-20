@@ -37,6 +37,16 @@ final class ScanReport {
 	}
 
 	/**
+	 * Whether a field group can be ported.
+	 *
+	 * @param string $group Field group key, or GroupPortJob::ALL for any.
+	 * @return bool
+	 */
+	public function portable( string $group ): bool {
+		return array() !== $this->source->portableFields( $this->source->only( $group ) );
+	}
+
+	/**
 	 * Build the report.
 	 *
 	 * @return array<string,mixed>

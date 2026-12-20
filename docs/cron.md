@@ -91,7 +91,12 @@ Sites without a persistent object cache keep cached totals in the `nf_count_cach
 # Start a job and run it to the end in this process (no cron needed):
 wp nf job run pivot_rebuild --args='{"pivot_id":1}'
 
-# Port one post type's ACF values into NF (resumable, 50 posts a step; needs ACF active):
+# Port the values of an ACF field group, or of all groups, from posts, terms, users, comments and options pages
+# (what the Tools screen does; resumable, 50 objects a step; needs ACF active), then compare them (read only):
+wp nf port run --group=group_5f1a2b
+wp nf port verify --group=all
+
+# Port the values of every field group on one post type into NF (resumable, 50 posts a step; needs ACF active):
 wp nf job run port_posts --args='{"post_type":"post"}'
 
 # Compare ACF and NF values of one post type (read only; same as `wp nf port verify --post-type=post`):
