@@ -60,7 +60,7 @@ const CHOICES = [
 ];
 
 function when( value ) {
-	const time = Date.parse( String( value ).replace( ' ', 'T' ) + 'Z' );
+	const time = Date.parse( String( value ) );
 	return Number.isNaN( time )
 		? String( value )
 		: new Date( time ).toLocaleString();
@@ -111,7 +111,7 @@ function Field( { field, busy, onDecide } ) {
 					label={ __( 'Decision', 'normalized-fields' ) }
 					value={ field.decision || '' }
 					options={ CHOICES }
-					disabled={ busy }
+					disabled={ busy === field.key }
 					onChange={ ( value ) => onDecide( field, value ) }
 				/>
 			</div>
@@ -193,7 +193,7 @@ function Collection( { item, busy, onDecide } ) {
 export default function SwitchPanel() {
 	const [ report, setReport ] = useState( null );
 	const [ error, setError ] = useState( false );
-	const [ busy, setBusy ] = useState( false );
+	const [ busy, setBusy ] = useState( '' );
 
 	const load = ( fresh = false ) => {
 		setError( false );
@@ -201,7 +201,13 @@ export default function SwitchPanel() {
 			.then( ( data ) =>
 				setReport( ( prev ) => applyReport( prev, data ) )
 			)
-			.catch( () => setError( true ) );
+			.catch( () => {
+				setError( true );
+				notify(
+					'error',
+					__( 'The check could not be loaded.', 'normalized-fields' )
+				);
+			} );
 	};
 
 	useEffect( () => {
@@ -209,7 +215,7 @@ export default function SwitchPanel() {
 	}, [] );
 
 	const decide = async ( field, decision ) => {
-		setBusy( true );
+		setBusy( field.key );
 		try {
 			const next = await apiFetch( {
 				path: PATH,
@@ -230,7 +236,7 @@ export default function SwitchPanel() {
 				__( 'The decision could not be saved.', 'normalized-fields' )
 			);
 		}
-		setBusy( false );
+		setBusy( '' );
 	};
 
 	if ( error && ! report ) {
@@ -259,6 +265,9 @@ export default function SwitchPanel() {
 		return (
 			<section aria-busy="true">
 				<Spinner />
+				<span className="screen-reader-text">
+					{ __( 'Checking the collections…', 'normalized-fields' ) }
+				</span>
 			</section>
 		);
 	}
@@ -279,7 +288,7 @@ export default function SwitchPanel() {
 			<div className="nf-tools__row">
 				<Button
 					variant="secondary"
-					disabled={ busy }
+					disabled={ busy !== '' }
 					onClick={ () => load( true ) }
 				>
 					{ __( 'Search the code again', 'normalized-fields' ) }

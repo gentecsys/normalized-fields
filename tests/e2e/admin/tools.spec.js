@@ -31,7 +31,7 @@ const SCAN = {
 	offtype: [ { name: 'colours', type: 'text', arrays: 4, capped: false } ],
 };
 
-const SWITCH = {
+const switchDoc = () => ( {
 	collections: [
 		{
 			key: 'group_a',
@@ -56,7 +56,7 @@ const SWITCH = {
 	],
 	other: [ 'plugins/legacy/report.php' ],
 	other_total: 1,
-};
+} );
 
 /**
  * Answer the tools routes.
@@ -79,13 +79,15 @@ async function answer( page, state ) {
 						.request()
 						.postDataJSON();
 					state.decided = { key, decision };
-					SWITCH.collections[ 0 ].fields[ 0 ].decision = decision;
-					SWITCH.collections[ 0 ].fields[ 0 ].decided_by = 'Admin';
-					SWITCH.collections[ 0 ].fields[ 0 ].decided_at =
-						'2026-12-20 10:00:00';
-					SWITCH.collections[ 0 ].blockers = [];
+					state.switchDoc.collections[ 0 ].fields[ 0 ].decision =
+						decision;
+					state.switchDoc.collections[ 0 ].fields[ 0 ].decided_by =
+						'Admin';
+					state.switchDoc.collections[ 0 ].fields[ 0 ].decided_at =
+						'2026-12-20T10:00:00+00:00';
+					state.switchDoc.collections[ 0 ].blockers = [];
 				}
-				return route.fulfill( { json: SWITCH } );
+				return route.fulfill( { json: state.switchDoc } );
 			}
 			if ( url.includes( '/tools/port' ) ) {
 				const { action } = route.request().postDataJSON();
@@ -119,6 +121,7 @@ test( 'the Tools screen explains itself without ACF', async ( { page } ) => {
 test( 'scan, port, reload while it runs, verify', async ( { page } ) => {
 	test.setTimeout( 60000 );
 	const state = {
+		switchDoc: switchDoc(),
 		started: [],
 		job: { status: 'queued', error: '', state: { posts: 50 } },
 	};
@@ -191,7 +194,7 @@ test( 'scan, port, reload while it runs, verify', async ( { page } ) => {
 test( 'the switch panel shows blockers and stores a decision', async ( {
 	page,
 } ) => {
-	const state = { started: [], job: null };
+	const state = { started: [], job: null, switchDoc: switchDoc() };
 	await answer( page, state );
 	await login( page );
 	await page.goto( TOOLS );

@@ -46,7 +46,7 @@ export function sortCollections( collections ) {
 }
 
 /**
- * Replace one collection's data after a decision, keeping the order.
+ * Take the new document from the route, or keep the old one if it is empty.
  *
  * @param {Object} report Document from the switch route.
  * @param {Object} next   New document from the route.
