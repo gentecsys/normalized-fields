@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
 import { Button, SelectControl, Spinner } from '@wordpress/components';
@@ -6,174 +6,175 @@ import { Icon, info } from '@wordpress/icons';
 import { speak } from '@wordpress/a11y';
 import { notify } from '../toasts/store';
 import {
-	collectionBadge,
-	errorText,
+	advance,
+	collectionStatus,
 	isActive,
 	jobView,
-	listIsCut,
-	mismatchPaths,
+	MAX_MISSES,
+	portableTypes,
 } from './toolsHelpers';
 
 const POLL_MS = 3000;
 
-const BADGE_LABELS = {
-	'Skipped: flexible content': __(
-		'Skipped: flexible content',
-		'normalized-fields'
-	),
-	'Unknown field types': __( 'Unknown field types', 'normalized-fields' ),
-	'Ready to port': __( 'Ready to port', 'normalized-fields' ),
+/** The last job, so that a reload finds it again. */
+const REMEMBER = 'nf-tools-job';
+
+const BADGES = {
+	ready: [ 'success', __( 'Ready to port', 'normalized-fields' ) ],
+	unknown: [ 'warning', __( 'Unknown field types', 'normalized-fields' ) ],
+	skipped: [ 'warning', __( 'Skipped', 'normalized-fields' ) ],
 };
 
 const ERRORS = {
-	'ACF or Secure Custom Fields was switched off while the job ran.': __(
-		'ACF or Secure Custom Fields was switched off while the job ran.',
+	acf_unavailable: __(
+		'ACF was switched off while the job ran.',
 		'normalized-fields'
 	),
-	'No post type was given.': __(
-		'No post type was given.',
-		'normalized-fields'
-	),
+	no_post_type: __( 'No post type was given.', 'normalized-fields' ),
 };
 
-const translateError = ( code ) => errorText( code, ( t ) => ERRORS[ t ] ?? t );
+function remember( job ) {
+	try {
+		if ( job ) {
+			window.localStorage.setItem( REMEMBER, JSON.stringify( job ) );
+		} else {
+			window.localStorage.removeItem( REMEMBER );
+		}
+	} catch {}
+}
+
+function remembered() {
+	try {
+		const job = JSON.parse( window.localStorage.getItem( REMEMBER ) );
+		return job?.id && job.postType
+			? { ...job, data: null, unchanged: 0, misses: 0 }
+			: null;
+	} catch {
+		return null;
+	}
+}
 
 function Stat( { value, label } ) {
 	return (
 		<div className="nf-stat">
-			<span className="nf-stat__value">{ value }</span>
+			<span className="nf-stat__value">{ value ?? 0 }</span>
 			<span className="nf-stat__label">{ label }</span>
 		</div>
 	);
 }
 
-function ScanReport( { report } ) {
-	const totals = report.totals ?? {};
-	const collections = report.collections ?? [];
-	const offtype = report.offtype ?? [];
+function Collection( { item } ) {
+	const status = collectionStatus( item );
+	const [ tone, label ] = BADGES[ status ];
 	return (
-		<section aria-labelledby="nf-tools-scan">
-			<h2 id="nf-tools-scan" className="nf-tools__heading">
-				{ __( 'What a port would copy', 'normalized-fields' ) }
-			</h2>
-			<div className="nf-stats">
-				<Stat
-					value={ totals.collections ?? 0 }
-					label={ __( 'Collections', 'normalized-fields' ) }
-				/>
-				<Stat
-					value={ totals.portable ?? 0 }
-					label={ __( 'Ready to port', 'normalized-fields' ) }
-				/>
-				<Stat
-					value={ totals.skipped ?? 0 }
-					label={ __( 'Skipped', 'normalized-fields' ) }
-				/>
-				<Stat
-					value={ totals.fields ?? 0 }
-					label={ __( 'Fields', 'normalized-fields' ) }
-				/>
+		<li className="nf-card nf-tools__card">
+			<div className="nf-tools__head">
+				<h3 className="nf-tools__subtitle">
+					{ item.title || item.key }
+				</h3>
+				<span className={ `nf-badge nf-badge--${ tone }` }>
+					{ label }
+				</span>
 			</div>
-			{ collections.length === 0 ? (
-				<div className="nf-card nf-empty">
-					<p className="nf-empty__text">
-						{ __(
-							'ACF has no field groups to port.',
-							'normalized-fields'
+			<p className="nf-muted">
+				{ sprintf(
+					/* translators: %d: number of fields. */
+					_n(
+						'%d field',
+						'%d fields',
+						item.fields,
+						'normalized-fields'
+					),
+					item.fields
+				) }
+				{ item.series > 0 &&
+					' · ' +
+						sprintf(
+							/* translators: %d: number of Series (repeaters). */
+							__( '%d Series', 'normalized-fields' ),
+							item.series
 						) }
-					</p>
-				</div>
-			) : (
-				<ul className="nf-tools__cards">
-					{ collections.map( ( c ) => {
-						const badge = collectionBadge( c );
-						return (
-							<li
-								key={ c.key }
-								className="nf-card nf-tools__card"
-							>
-								<div className="nf-tools__card-head">
-									<h3 className="nf-tools__card-title">
-										{ c.title || c.key }
-									</h3>
-									<span
-										className={ `nf-badge nf-badge--${ badge.tone }` }
-									>
-										{ BADGE_LABELS[ badge.label ] }
-									</span>
-								</div>
-								<p className="nf-tools__meta">
-									{ sprintf(
-										/* translators: 1: field count, 2: Series count, 3: nesting depth */
-										__(
-											'%1$d fields, %2$d Series, depth %3$d',
-											'normalized-fields'
-										),
-										c.fields ?? 0,
-										c.series ?? 0,
-										c.depth ?? 0
-									) }
-								</p>
-								{ ( c.unknown ?? [] ).length > 0 && (
-									<p className="nf-tools__meta">
-										{ __(
-											'Unknown types:',
-											'normalized-fields'
-										) }{ ' ' }
-										<code>{ c.unknown.join( ', ' ) }</code>
-									</p>
-								) }
-							</li>
-						);
-					} ) }
-				</ul>
+			</p>
+			{ status === 'skipped' && (
+				<p className="nf-muted">
+					{ __(
+						'Holds flexible content, which Normalized Fields does not support. ACF keeps the whole collection:',
+						'normalized-fields'
+					) }{ ' ' }
+					<code>{ ( item.flexible ?? [] ).join( ', ' ) }</code>
+				</p>
 			) }
-			{ offtype.length > 0 && (
-				<div className="nf-card nf-tools__offtype">
-					<h3 className="nf-tools__card-title">
-						{ __(
-							'Scalar fields holding arrays',
-							'normalized-fields'
-						) }
-					</h3>
-					<p className="nf-tools__meta">
-						{ __(
-							'These fields have stored values of another shape than their type. Check them after the port.',
-							'normalized-fields'
-						) }
-					</p>
-					<ul className="nf-tools__plain">
-						{ offtype.map( ( o ) => (
-							<li key={ o.name }>
-								<code>{ o.name }</code> ({ o.type }):{ ' ' }
-								{ o.capped ? `${ o.arrays }+` : o.arrays }
-							</li>
-						) ) }
-					</ul>
-				</div>
+			{ status === 'unknown' && (
+				<p className="nf-muted">
+					{ __(
+						'Check the values of these types after the port:',
+						'normalized-fields'
+					) }{ ' ' }
+					<code>{ item.unknown.join( ', ' ) }</code>
+				</p>
 			) }
+		</li>
+	);
+}
+
+function OffType( { items } ) {
+	return (
+		<section
+			className="nf-card nf-tools__panel"
+			aria-labelledby="nf-tools-offtype"
+		>
+			<h2 id="nf-tools-offtype" className="nf-settings__title">
+				{ __(
+					'Values that do not fit their field type',
+					'normalized-fields'
+				) }
+			</h2>
+			<p className="nf-muted">
+				{ __(
+					'These fields hold lists where their type has a single value. The values are kept, but queries cannot filter by them.',
+					'normalized-fields'
+				) }
+			</p>
+			<table className="nf-tools__table">
+				<thead>
+					<tr>
+						<th scope="col">
+							{ __( 'Field', 'normalized-fields' ) }
+						</th>
+						<th scope="col">
+							{ __( 'Type', 'normalized-fields' ) }
+						</th>
+						<th scope="col">
+							{ __( 'Values', 'normalized-fields' ) }
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					{ items.map( ( item ) => (
+						<tr key={ item.name }>
+							<th scope="row">
+								<code>{ item.name }</code>
+							</th>
+							<td>{ item.type }</td>
+							<td>
+								{ item.capped
+									? `${ item.arrays }+`
+									: item.arrays }
+							</td>
+						</tr>
+					) ) }
+				</tbody>
+			</table>
 		</section>
 	);
 }
 
 function Mismatches( { view } ) {
-	if ( view.mismatches === 0 ) {
-		return null;
-	}
 	return (
-		<div className="nf-tools__mismatches">
+		<>
 			<table className="nf-tools__table">
-				<caption>
-					{ sprintf(
-						/* translators: %d: number of posts that differ */
-						_n(
-							'%d post differs from ACF',
-							'%d posts differ from ACF',
-							view.mismatches,
-							'normalized-fields'
-						),
-						view.mismatches
-					) }
+				<caption className="screen-reader-text">
+					{ __( 'Values that differ', 'normalized-fields' ) }
 				</caption>
 				<thead>
 					<tr>
@@ -184,26 +185,34 @@ function Mismatches( { view } ) {
 							{ __( 'Field', 'normalized-fields' ) }
 						</th>
 						<th scope="col">
-							{ __( 'Differing paths', 'normalized-fields' ) }
+							{ __( 'Where it differs', 'normalized-fields' ) }
 						</th>
 					</tr>
 				</thead>
 				<tbody>
-					{ view.list.map( ( m, i ) => (
-						<tr key={ `${ m.object }-${ m.field }-${ i }` }>
-							<td>{ String( m.object ) }</td>
+					{ view.list.map( ( item ) => (
+						<tr key={ `${ item.object }-${ item.field }` }>
 							<td>
-								<code>{ m.field }</code>
+								<a
+									href={ `post.php?post=${ item.object }&action=edit` }
+								>
+									{ `#${ item.object }` }
+								</a>
 							</td>
 							<td>
-								<code>{ mismatchPaths( m ) }</code>
+								<code>{ item.field }</code>
+							</td>
+							<td>
+								<code>
+									{ ( item.paths ?? [] ).join( ', ' ) }
+								</code>
 							</td>
 						</tr>
 					) ) }
 				</tbody>
 			</table>
-			{ listIsCut( view.mismatches, view.list.length ) && (
-				<p className="nf-tools__meta">
+			{ view.mismatches > view.list.length && (
+				<p className="nf-muted">
 					{ sprintf(
 						/* translators: 1: entries shown, 2: total */
 						__(
@@ -215,64 +224,141 @@ function Mismatches( { view } ) {
 					) }
 				</p>
 			) }
-		</div>
+		</>
 	);
 }
 
-function JobPanel( { action, view } ) {
-	const verifying = action === 'verify';
-	let status;
-	if ( view.phase === 'failed' ) {
-		status = sprintf(
-			/* translators: %s: the error */
-			__( 'The job stopped: %s', 'normalized-fields' ),
-			translateError( view.error ) ||
-				__( 'it failed.', 'normalized-fields' )
-		);
-	} else if ( view.phase === 'done' ) {
-		status = verifying
-			? sprintf(
-					/* translators: 1: posts checked, 2: posts that differ */
-					__(
-						'Verified %1$d posts, %2$d differ.',
-						'normalized-fields'
-					),
-					view.posts,
-					view.mismatches
-				)
-			: sprintf(
-					/* translators: 1: posts ported, 2: values copied */
-					__(
-						'Ported %1$d posts, %2$d values.',
-						'normalized-fields'
-					),
-					view.posts,
-					view.values
-				);
-	} else {
-		status = sprintf(
-			/* translators: %d: posts handled so far */
-			__( '%d posts handled so far.', 'normalized-fields' ),
-			view.posts
+/**
+ * The state of a job as one sentence.
+ *
+ * @param {string} action `port` or `verify`.
+ * @param {Object} view   View from `jobView()`.
+ * @return {string} Text.
+ */
+function statusText( action, view ) {
+	if ( view.phase === 'lost' ) {
+		return __(
+			'The status could not be read. The job goes on; reload the page to look again.',
+			'normalized-fields'
 		);
 	}
+	const posts = sprintf(
+		/* translators: %d: number of posts. */
+		_n( '%d post', '%d posts', view.posts, 'normalized-fields' ),
+		view.posts
+	);
+	if ( view.phase === 'failed' ) {
+		return sprintf(
+			/* translators: 1: number of posts ("3 posts"), 2: the error. */
+			__( 'Stopped after %1$s. %2$s', 'normalized-fields' ),
+			posts,
+			ERRORS[ view.error ] ?? view.error
+		);
+	}
+	if ( view.phase !== 'done' ) {
+		return action === 'port'
+			? sprintf(
+					/* translators: %s: number of posts ("3 posts"). */
+					__( 'Porting: %s so far.', 'normalized-fields' ),
+					posts
+				)
+			: sprintf(
+					/* translators: %s: number of posts ("3 posts"). */
+					__( 'Verifying: %s so far.', 'normalized-fields' ),
+					posts
+				);
+	}
+	if ( action === 'port' ) {
+		return sprintf(
+			/* translators: 1: number of posts ("3 posts"), 2: number of values. */
+			_n(
+				'Ported %1$s, %2$d value. Verify it next.',
+				'Ported %1$s, %2$d values. Verify them next.',
+				view.values,
+				'normalized-fields'
+			),
+			posts,
+			view.values
+		);
+	}
+	return view.mismatches === 0
+		? sprintf(
+				/* translators: %s: number of posts ("3 posts"). */
+				__(
+					'Verified %s: every value is the same as in ACF.',
+					'normalized-fields'
+				),
+				posts
+			)
+		: sprintf(
+				/* translators: 1: number of posts ("3 posts"), 2: number of values. */
+				_n(
+					'Verified %1$s: %2$d value differs from ACF. Port the post type again, then verify.',
+					'Verified %1$s: %2$d values differ from ACF. Port the post type again, then verify.',
+					view.mismatches,
+					'normalized-fields'
+				),
+				posts,
+				view.mismatches
+			);
+}
+
+function jobTone( view ) {
+	if ( view.phase === 'failed' ) {
+		return 'error';
+	}
+	if ( view.phase === 'done' ) {
+		return view.mismatches > 0 ? 'warning' : 'success';
+	}
+	return 'info';
+}
+
+function JobPanel( { job, view, typeLabel } ) {
+	const { action, postType } = job;
+	const text = statusText( action, view );
+	const { phase } = view;
+
+	// The end and a stall are announced; the count so far is not, it changes every few seconds.
+	useEffect( () => {
+		if ( phase !== 'running' ) {
+			speak( text, phase === 'failed' ? 'assertive' : 'polite' );
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ phase ] );
+
 	return (
-		<div className="nf-tools__job" role="status">
-			<p className="nf-tools__job-text">
-				{ isActive( view.phase ) && <Spinner /> } { status }
+		<div className={ `nf-tools__job nf-tools__job--${ jobTone( view ) }` }>
+			<h3 className="nf-tools__subtitle">
+				{ action === 'port'
+					? sprintf(
+							/* translators: %s: post type. */
+							__( 'Port: %s', 'normalized-fields' ),
+							typeLabel
+						)
+					: sprintf(
+							/* translators: %s: post type. */
+							__( 'Verify: %s', 'normalized-fields' ),
+							typeLabel
+						) }
+			</h3>
+			<p className="nf-tools__status">
+				{ isActive( phase ) && <Spinner /> }
+				{ text }
 			</p>
-			{ view.phase === 'stalled' && (
-				<p className="nf-tools__meta">
+			{ phase === 'stalled' && (
+				<p>
 					{ __(
-						'The job has not moved for a while. Jobs run on WP-Cron, which only fires when the site gets visits. To run it now, use `wp nf port run` on the command line.',
+						'The job has not moved for a while. It runs on WP-Cron, which needs visits to the site. You can also run it on the command line:',
 						'normalized-fields'
-					) }
+					) }{ ' ' }
+					<code>
+						{ `wp nf port ${
+							action === 'port' ? 'run' : 'verify'
+						} --post-type=${ postType }` }
+					</code>
 				</p>
 			) }
-			{ verifying && view.phase === 'done' && (
-				<Mismatches view={ view } />
-			) }
-			{ verifying && view.phase === 'failed' && (
+			{ view.list.length > 0 && ! isActive( phase ) && (
 				<Mismatches view={ view } />
 			) }
 		</div>
@@ -280,109 +366,99 @@ function JobPanel( { action, view } ) {
 }
 
 function PortWizard() {
-	const choices = window.nfAdmin?.site?.postTypes ?? [];
-	const [ postType, setPostType ] = useState( choices[ 0 ]?.value ?? '' );
-	const [ job, setJob ] = useState( null ); // { id, action, data, unchanged }
+	const types = portableTypes( window.nfAdmin?.site?.postTypes ?? [] );
+	const [ job, setJob ] = useState( remembered );
+	const [ postType, setPostType ] = useState(
+		job?.postType ?? types[ 0 ]?.value ?? ''
+	);
 	const [ starting, setStarting ] = useState( false );
-	const timer = useRef( 0 );
-	const live = job?.id ?? '';
+	const view = job && jobView( job.data, job.unchanged, job.misses );
+	const active = Boolean( view ) && isActive( view.phase );
+	const blocked = ! postType || active || starting;
+	const verifyNext =
+		job?.action === 'port' &&
+		job.postType === postType &&
+		view.phase === 'done';
 
-	const view = job ? jobView( job.data, job.unchanged ) : null;
-	const active = view ? isActive( view.phase ) : false;
-
+	// Ask again after every answer, until the job has ended.
 	useEffect( () => {
-		if ( ! live || ! active ) {
+		if ( ! active ) {
 			return undefined;
 		}
 		let stopped = false;
-		const poll = async () => {
-			try {
-				const data = await apiFetch( {
-					path: `/nf/v1/admin/tools/jobs/${ live }`,
-				} );
-				if ( stopped ) {
-					return;
-				}
-				setJob( ( prev ) => {
-					if ( ! prev || prev.id !== live ) {
-						return prev;
-					}
-					const before = Number( prev.data?.state?.posts ) || 0;
-					const after = Number( data?.state?.posts ) || 0;
-					return {
-						...prev,
-						data,
-						unchanged:
-							after === before && data?.status !== 'done'
-								? prev.unchanged + 1
-								: 0,
-					};
-				} );
-			} catch ( error ) {
-				if ( ! stopped ) {
-					notify(
-						'error',
-						error?.message ||
-							__( 'Could not read the job.', 'normalized-fields' )
-					);
-				}
-			}
+		const update = ( change ) => {
 			if ( ! stopped ) {
-				timer.current = window.setTimeout( poll, POLL_MS );
+				setJob( change );
 			}
 		};
-		timer.current = window.setTimeout( poll, POLL_MS );
+		const timer = window.setTimeout(
+			() =>
+				apiFetch( { path: `/nf/v1/admin/tools/jobs/${ job.id }` } )
+					.then( ( data ) =>
+						update( ( prev ) => advance( prev, data ) )
+					)
+					.catch( ( error ) => {
+						if ( error?.code === 'nf_job_not_found' ) {
+							remember( null );
+							update( null );
+						} else {
+							update( ( prev ) => ( {
+								...prev,
+								misses: Math.min( prev.misses + 1, MAX_MISSES ),
+							} ) );
+						}
+					} ),
+			job.data || job.misses ? POLL_MS : 0
+		);
 		return () => {
 			stopped = true;
-			window.clearTimeout( timer.current );
+			window.clearTimeout( timer );
 		};
-	}, [ live, active ] );
+	}, [ job, active ] );
 
-	const finished = view?.phase;
-	useEffect( () => {
-		if ( finished === 'done' ) {
-			speak( __( 'The job is finished.', 'normalized-fields' ) );
-		} else if ( finished === 'failed' ) {
-			speak( __( 'The job failed.', 'normalized-fields' ), 'assertive' );
+	const start = async ( action ) => {
+		setStarting( true );
+		try {
+			const { id } = await apiFetch( {
+				path: '/nf/v1/admin/tools/port',
+				method: 'POST',
+				data: { action, post_type: postType },
+			} );
+			remember( { id, action, postType } );
+			setJob( {
+				id,
+				action,
+				postType,
+				data: null,
+				unchanged: 0,
+				misses: 0,
+			} );
+			speak(
+				action === 'port'
+					? __( 'The port has started.', 'normalized-fields' )
+					: __( 'The verify has started.', 'normalized-fields' )
+			);
+		} catch ( error ) {
+			notify(
+				'error',
+				error?.message ||
+					__( 'The job could not be started.', 'normalized-fields' )
+			);
 		}
-	}, [ finished ] );
-
-	const start = useCallback(
-		async ( action ) => {
-			setStarting( true );
-			try {
-				const { id } = await apiFetch( {
-					path: '/nf/v1/admin/tools/port',
-					method: 'POST',
-					data: { action, post_type: postType },
-				} );
-				setJob( { id, action, data: null, unchanged: 0 } );
-			} catch ( error ) {
-				notify(
-					'error',
-					error?.message ||
-						__(
-							'The job could not be started.',
-							'normalized-fields'
-						)
-				);
-			}
-			setStarting( false );
-		},
-		[ postType ]
-	);
+		setStarting( false );
+	};
 
 	return (
 		<section
 			aria-labelledby="nf-tools-port"
-			className="nf-card nf-tools__wizard"
+			className="nf-card nf-tools__panel"
 		>
-			<h2 id="nf-tools-port" className="nf-tools__heading">
+			<h2 id="nf-tools-port" className="nf-settings__title">
 				{ __( 'Port and verify', 'normalized-fields' ) }
 			</h2>
-			<p className="nf-tools__meta">
+			<p className="nf-muted">
 				{ __(
-					'Port copies the values of one post type from ACF into Normalized Fields. Verify then compares every value with what ACF returns.',
+					'Port copies the values of one post type from ACF into Normalized Fields; ACF keeps its own. Verify then compares every value. Both run in the background and can be repeated.',
 					'normalized-fields'
 				) }
 			</p>
@@ -390,62 +466,60 @@ function PortWizard() {
 				<SelectControl
 					label={ __( 'Post type', 'normalized-fields' ) }
 					value={ postType }
-					options={ choices.map( ( c ) => ( {
-						value: c.value,
-						label: `${ c.label } (${ c.value })`,
+					options={ types.map( ( type ) => ( {
+						value: type.value,
+						label: `${ type.label } (${ type.value })`,
 					} ) ) }
 					onChange={ setPostType }
 					disabled={ active }
+					__next40pxDefaultSize
 					__nextHasNoMarginBottom
 				/>
 				<Button
-					variant="primary"
+					variant={ verifyNext ? 'secondary' : 'primary' }
 					onClick={ () => start( 'port' ) }
-					disabled={ ! postType || active || starting }
+					disabled={ blocked }
 					accessibleWhenDisabled
+					__next40pxDefaultSize
 				>
 					{ __( 'Port', 'normalized-fields' ) }
 				</Button>
 				<Button
-					variant="secondary"
+					variant={ verifyNext ? 'primary' : 'secondary' }
 					onClick={ () => start( 'verify' ) }
-					disabled={ ! postType || active || starting }
+					disabled={ blocked }
 					accessibleWhenDisabled
+					__next40pxDefaultSize
 				>
 					{ __( 'Verify', 'normalized-fields' ) }
 				</Button>
 			</div>
-			{ view && <JobPanel action={ job.action } view={ view } /> }
+			{ view && (
+				<JobPanel
+					key={ job.id }
+					job={ job }
+					view={ view }
+					typeLabel={
+						types.find( ( type ) => type.value === job.postType )
+							?.label ?? job.postType
+					}
+				/>
+			) }
 		</section>
 	);
 }
 
 export default function ToolsScreen() {
 	const [ report, setReport ] = useState( null );
-	const [ state, setState ] = useState( 'loading' ); // loading, ready, no-acf, failed
+	const [ error, setError ] = useState( '' );
 
 	useEffect( () => {
 		apiFetch( { path: '/nf/v1/admin/tools/scan' } )
-			.then( ( response ) => {
-				setReport( response );
-				setState( 'ready' );
-			} )
-			.catch( ( error ) =>
-				setState(
-					error?.code === 'nf_acf_inactive' ? 'no-acf' : 'failed'
-				)
-			);
+			.then( setReport )
+			.catch( ( e ) => setError( e?.code || 'failed' ) );
 	}, [] );
 
-	if ( state === 'loading' ) {
-		return (
-			<section className="nf-admin__panel" aria-busy="true">
-				<Spinner />
-			</section>
-		);
-	}
-
-	if ( state === 'no-acf' ) {
+	if ( error === 'nf_acf_inactive' ) {
 		return (
 			<section className="nf-admin__panel">
 				<div className="nf-card nf-empty">
@@ -455,11 +529,11 @@ export default function ToolsScreen() {
 						size={ 32 }
 					/>
 					<h2 className="nf-empty__title">
-						{ __( 'Nothing to port from', 'normalized-fields' ) }
+						{ __( 'ACF is not active', 'normalized-fields' ) }
 					</h2>
 					<p className="nf-empty__text">
 						{ __(
-							'Porting reads from ACF or Secure Custom Fields, and neither is active. Activate one of them to scan and port your field groups.',
+							'These tools copy values from ACF or Secure Custom Fields into Normalized Fields. If this site has such values, activate that plugin first. Otherwise there is nothing to do here.',
 							'normalized-fields'
 						) }
 					</p>
@@ -468,7 +542,7 @@ export default function ToolsScreen() {
 		);
 	}
 
-	if ( state === 'failed' ) {
+	if ( error ) {
 		return (
 			<section className="nf-admin__panel">
 				<div className="nf-card nf-empty" role="alert">
@@ -483,10 +557,64 @@ export default function ToolsScreen() {
 		);
 	}
 
+	if ( ! report ) {
+		return (
+			<section className="nf-admin__panel" aria-busy="true">
+				<div className="nf-card nf-empty">
+					<Spinner />
+					<p className="nf-empty__text">
+						{ __(
+							'Scanning the ACF field groups…',
+							'normalized-fields'
+						) }
+					</p>
+				</div>
+			</section>
+		);
+	}
+
+	const { totals, collections, offtype } = report;
 	return (
 		<section className="nf-admin__panel nf-tools">
-			<ScanReport report={ report } />
-			<PortWizard />
+			<div className="nf-stats">
+				<Stat
+					value={ totals.collections }
+					label={ __( 'ACF field groups', 'normalized-fields' ) }
+				/>
+				<Stat
+					value={ totals.portable }
+					label={ __( 'Can be ported', 'normalized-fields' ) }
+				/>
+				<Stat
+					value={ totals.skipped }
+					label={ __( 'Skipped', 'normalized-fields' ) }
+				/>
+				<Stat
+					value={ totals.fields }
+					label={ __( 'Fields', 'normalized-fields' ) }
+				/>
+			</div>
+			{ totals.portable > 0 && <PortWizard /> }
+			{ offtype.length > 0 && <OffType items={ offtype } /> }
+			<section aria-labelledby="nf-tools-scan">
+				<h2 id="nf-tools-scan" className="nf-settings__title">
+					{ __( 'What ACF has', 'normalized-fields' ) }
+				</h2>
+				{ collections.length === 0 ? (
+					<p className="nf-muted">
+						{ __(
+							'ACF has no field groups.',
+							'normalized-fields'
+						) }
+					</p>
+				) : (
+					<ul className="nf-tools__cards">
+						{ collections.map( ( item ) => (
+							<Collection key={ item.key } item={ item } />
+						) ) }
+					</ul>
+				) }
+			</section>
 		</section>
 	);
 }

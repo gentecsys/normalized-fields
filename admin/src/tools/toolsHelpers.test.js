@@ -3,54 +3,45 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as h from './toolsHelpers.js';
 
-test( 'tools helpers', () => {
+const phase = ( job, unchanged, misses ) =>
+	h.jobView( job, unchanged, misses ).phase;
+
+test( 'the phase of a job', () => {
+	assert.equal( phase( null ), 'running' );
+	assert.equal( phase( { status: 'queued', state: {} }, 4 ), 'running' );
+	assert.equal( phase( { status: 'queued', state: {} }, 5 ), 'stalled' );
+	assert.equal( phase( { status: 'queued', state: {} }, 9, 5 ), 'lost' );
+	assert.equal( phase( { status: 'done', state: {} }, 9, 5 ), 'done' );
+	assert.equal( phase( { status: 'failed', state: {} } ), 'failed' );
+	// An error with status done is a failure; a step that will be tried again is not.
 	assert.equal(
-		h.jobView( { status: 'running', state: { posts: 3 } } ).phase,
-		'running'
-	);
-	assert.equal(
-		h.jobView( { status: 'running', state: {} }, 5 ).phase,
-		'stalled'
-	);
-	assert.equal(
-		h.jobView( { status: 'done', state: { posts: 9 } } ).phase,
-		'done'
-	);
-	// An error with status done is a failure.
-	assert.equal(
-		h.jobView( { status: 'done', error: 'acf_unavailable', state: {} } )
-			.phase,
+		phase( { status: 'done', error: 'acf_unavailable' } ),
 		'failed'
 	);
-	assert.equal(
-		h.jobView( { status: 'failed', state: {} } ).phase,
-		'failed'
-	);
-	assert.equal( h.jobView( null ).posts, 0 );
+	assert.equal( phase( { status: 'queued', error: 'Timeout' } ), 'running' );
+	assert.deepEqual( h.jobView( { state: { list: 'x' } } ).list, [] );
 	assert.deepEqual(
-		h.jobView( { status: 'done', state: { list: 'x' } } ).list,
-		[]
+		[ 'running', 'stalled', 'lost', 'done', 'failed' ].map( h.isActive ),
+		[ true, true, false, false, false ]
 	);
+} );
 
-	assert.equal( h.isActive( 'running' ), true );
-	assert.equal( h.isActive( 'stalled' ), true );
-	assert.equal( h.isActive( 'done' ), false );
-	assert.equal( h.isActive( 'failed' ), false );
+test( 'a new status answer', () => {
+	const job = { id: 'a', data: null, unchanged: 4, misses: 3 };
+	const same = h.advance( job, { state: { posts: 0 } } );
+	assert.deepEqual( [ same.unchanged, same.misses ], [ 5, 0 ] );
+	assert.equal( h.advance( same, { state: { posts: 50 } } ).unchanged, 0 );
+} );
 
-	assert.equal( h.errorText( 'no_post_type' ), 'No post type was given.' );
-	assert.equal( h.errorText( 'odd' ), 'odd' );
-	assert.equal( h.mismatchPaths( { paths: [ 'a', 'b' ] } ), 'a, b' );
-	assert.equal( h.mismatchPaths( {} ), '' );
-	assert.equal( h.listIsCut( 250, 100 ), true );
-	assert.equal( h.listIsCut( 3, 3 ), false );
-
-	assert.equal( h.collectionBadge( { status: 'skipped' } ).tone, 'warning' );
+test( 'collections and post types', () => {
+	assert.equal( h.collectionStatus( { status: 'skipped' } ), 'skipped' );
 	assert.equal(
-		h.collectionBadge( { status: 'portable', unknown: [ 'x' ] } ).label,
-		'Unknown field types'
+		h.collectionStatus( { status: 'portable', unknown: [ 'x' ] } ),
+		'unknown'
 	);
-	assert.equal(
-		h.collectionBadge( { status: 'portable', unknown: [] } ).tone,
-		'success'
+	assert.equal( h.collectionStatus( { status: 'portable' } ), 'ready' );
+	assert.deepEqual(
+		h.portableTypes( [ { value: 'post' }, { value: 'acf-field-group' } ] ),
+		[ { value: 'post' } ]
 	);
 } );

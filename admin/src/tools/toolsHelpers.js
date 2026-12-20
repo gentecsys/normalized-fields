@@ -5,6 +5,9 @@
 /** Polls with no change in `state.posts` before a job counts as stalled. */
 export const STALL_POLLS = 5;
 
+/** Failed status requests in a row before the screen stops asking. */
+export const MAX_MISSES = 5;
+
 /**
  * What a job poll means for the screen.
  *
@@ -12,9 +15,10 @@ export const STALL_POLLS = 5;
  *
  * @param {Object} job       Answer of `GET /admin/tools/jobs/{id}`.
  * @param {number} unchanged Polls in a row where `state.posts` did not move.
+ * @param {number} misses    Status requests in a row that failed.
  * @return {{phase:string,posts:number,values:number,mismatches:number,list:Array,error:string}} View of the job.
  */
-export function jobView( job, unchanged = 0 ) {
+export function jobView( job, unchanged = 0, misses = 0 ) {
 	const state = job?.state ?? {};
 	const error = String( job?.error ?? '' );
 	const view = {
@@ -25,10 +29,12 @@ export function jobView( job, unchanged = 0 ) {
 		error,
 		phase: 'running',
 	};
-	if ( error !== '' || job?.status === 'failed' ) {
+	if ( job?.status === 'failed' || ( job?.status === 'done' && error ) ) {
 		view.phase = 'failed';
-	} else if ( job?.status === 'done' || state.done === true ) {
+	} else if ( job?.status === 'done' ) {
 		view.phase = 'done';
+	} else if ( misses >= MAX_MISSES ) {
+		view.phase = 'lost';
 	} else if ( unchanged >= STALL_POLLS ) {
 		view.phase = 'stalled';
 	}
@@ -46,55 +52,41 @@ export function isActive( phase ) {
 }
 
 /**
- * A readable text for a job's error code.
+ * The job after one more status answer.
  *
- * @param {string}                code  Error from the job.
- * @param {(text:string)=>string} trans Translator.
- * @return {string} Text.
+ * @param {Object} job  Job on the screen: data, unchanged, misses.
+ * @param {Object} data New answer.
+ * @return {Object} Job.
  */
-export function errorText( code, trans = ( text ) => text ) {
-	const known = {
-		acf_unavailable: trans(
-			'ACF or Secure Custom Fields was switched off while the job ran.'
-		),
-		no_post_type: trans( 'No post type was given.' ),
+export function advance( job, data ) {
+	const posts = ( d ) => Number( d?.state?.posts ) || 0;
+	return {
+		...job,
+		data,
+		misses: 0,
+		unchanged: posts( data ) === posts( job.data ) ? job.unchanged + 1 : 0,
 	};
-	return known[ code ] ?? code;
 }
 
 /**
- * The paths of a mismatch as one line.
- *
- * @param {{paths?:string[]}} mismatch Entry of `state.list`.
- * @return {string} Paths joined with commas.
- */
-export function mismatchPaths( mismatch ) {
-	return Array.isArray( mismatch?.paths ) ? mismatch.paths.join( ', ' ) : '';
-}
-
-/**
- * Whether a mismatch list is cut short (the job keeps at most 100).
- *
- * @param {number} total Full count.
- * @param {number} shown Entries held.
- * @return {boolean} True when entries are missing.
- */
-export function listIsCut( total, shown ) {
-	return total > shown;
-}
-
-/**
- * Status of a scanned collection as a badge.
+ * Whether a scanned collection can be ported: `skipped`, `unknown` (types NF does not know) or `ready`.
  *
  * @param {Object} collection Entry of `collections`.
- * @return {{tone:string,label:string}} Badge.
+ * @return {string} Status.
  */
-export function collectionBadge( collection ) {
+export function collectionStatus( collection ) {
 	if ( collection?.status === 'skipped' ) {
-		return { tone: 'warning', label: 'Skipped: flexible content' };
+		return 'skipped';
 	}
-	if ( ( collection?.unknown ?? [] ).length > 0 ) {
-		return { tone: 'warning', label: 'Unknown field types' };
-	}
-	return { tone: 'success', label: 'Ready to port' };
+	return ( collection?.unknown ?? [] ).length > 0 ? 'unknown' : 'ready';
+}
+
+/**
+ * Post types to offer: not those ACF keeps its own definitions in.
+ *
+ * @param {Array<{value:string}>} types Post types of the site.
+ * @return {Array<{value:string}>} Post types.
+ */
+export function portableTypes( types ) {
+	return types.filter( ( type ) => ! type.value.startsWith( 'acf-' ) );
 }
