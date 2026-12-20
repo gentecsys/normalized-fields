@@ -9,13 +9,16 @@ declare(strict_types=1);
 
 namespace NF\SchemaIO;
 
+use NF\Collections\CollectionSanitizer;
+use NF\Migration\Scanner;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Turns NF JSON, an ACF or SCF Tools export, a single group object or an `acf-json` file into one normalised
- * bundle, and validates it against the rules in `contracts/nf-json.schema.json`. Pure: nothing is written and no
- * PHP is ever evaluated or unserialized. Unknown field types are listed with their `json` fallback, and fields of
- * type `flexible_content` are reported and their collection is skipped.
+ * bundle, and validates it against the rules in `contracts/nf-json.schema.json`. Nothing is written and no PHP is
+ * ever evaluated or unserialized. Unknown field types are listed with their `json` fallback; a collection with
+ * flexible content is skipped. Messages hold text from the file: escape them on output.
  */
 final class SchemaReader {
 
@@ -25,61 +28,17 @@ final class SchemaReader {
 	public const MAX_BYTES = 5242880;
 
 	/**
-	 * Deepest sub-field nesting accepted.
+	 * Most errors reported for one file.
 	 */
-	public const MAX_DEPTH = 8;
+	public const MAX_ERRORS = 100;
 
 	/**
-	 * Most fields accepted in one collection.
+	 * Field types without a value, which may come without a name.
 	 */
-	public const MAX_FIELDS = 2000;
-
-	/**
-	 * Field types NF handles as ACF does. `flexible_content` is not one of them (ADR-0008).
-	 *
-	 * @var string[]
-	 */
-	public const KNOWN_TYPES = array(
-		'text',
-		'textarea',
-		'number',
-		'range',
-		'email',
-		'url',
-		'password',
-		'image',
-		'file',
-		'wysiwyg',
-		'oembed',
-		'select',
-		'checkbox',
-		'radio',
-		'button_group',
-		'true_false',
-		'link',
-		'post_object',
-		'page_link',
-		'relationship',
-		'taxonomy',
-		'user',
-		'google_map',
-		'date_picker',
-		'date_time_picker',
-		'time_picker',
-		'color_picker',
-		'message',
-		'accordion',
-		'tab',
-		'group',
-		'repeater',
-		'clone',
-		'gallery',
-	);
+	private const NAMELESS = array( 'message', 'accordion', 'tab' );
 
 	/**
 	 * Key prefix of the other definitions an ACF 6.1+ export can hold, by bundle section.
-	 *
-	 * @var array<string,string>
 	 */
 	private const SECTIONS = array(
 		'post_type_'       => 'post_types',
@@ -88,23 +47,75 @@ final class SchemaReader {
 	);
 
 	/**
+	 * On/off settings in an `nf` block.
+	 */
+	private const NF_FLAGS = array( 'filterable', 'rest_filterable', 'count', 'count_date' );
+
+	/**
+	 * Values of the settings in `nf.sort`; `by` is free text.
+	 */
+	private const NF_SORT = array(
+		'mode'    => array( 'manual', 'on_save', 'on_read' ),
+		'order'   => array( 'asc', 'desc' ),
+		'compare' => array( 'locale', 'natural', 'binary' ),
+		'empty'   => array( 'first', 'last' ),
+	);
+
+	/**
+	 * Keys of the accepted collections and their fields.
+	 *
+	 * @var array<string,true>
+	 */
+	private array $seen = array();
+
+	/**
+	 * Keys in the collection being read.
+	 *
+	 * @var array<string,true>
+	 */
+	private array $keys = array();
+
+	/**
+	 * Errors of the collection being read.
+	 *
+	 * @var array<int,array{path:string,message:string}>
+	 */
+	private array $errors = array();
+
+	/**
+	 * Flexible content fields in the collection being read.
+	 *
+	 * @var string[]
+	 */
+	private array $flexible = array();
+
+	/**
+	 * Unknown types in the collection being read: field key => type.
+	 *
+	 * @var array<string,string>
+	 */
+	private array $unknown = array();
+
+	/**
+	 * Fields counted in the collection being read.
+	 *
+	 * @var int
+	 */
+	private int $count = 0;
+
+	/**
 	 * Read JSON text.
 	 *
 	 * @param string $json Raw file contents.
 	 * @return array<string,mixed> See {@see self::result()}.
 	 */
 	public function read( string $json ): array {
-		$out = self::result();
 		if ( strlen( $json ) > self::MAX_BYTES ) {
-			$out['errors'][] = 'The file is larger than ' . self::MAX_BYTES . ' bytes.';
-			return $out;
+			/* translators: %s: file size, such as "5 MB". */
+			return self::failed( sprintf( __( 'The file is larger than %s.', 'normalized-fields' ), (string) size_format( self::MAX_BYTES ) ) );
 		}
-		$data = json_decode( ltrim( $json, "\xEF\xBB\xBF" ), true );
-		if ( ! is_array( $data ) ) {
-			$out['errors'][] = 'The file is not valid JSON.';
-			return $out;
-		}
-		return $this->readData( $data );
+		$data = json_decode( str_starts_with( $json, "\xEF\xBB\xBF" ) ? substr( $json, 3 ) : $json, true );
+		return is_array( $data ) ? $this->readData( $data ) : self::failed( __( 'The file is not valid JSON.', 'normalized-fields' ) );
 	}
 
 	/**
@@ -114,24 +125,23 @@ final class SchemaReader {
 	 * @return array<string,mixed> See {@see self::result()}.
 	 */
 	public function readData( array $data ): array {
-		$out   = self::result();
-		$items = array();
+		$out        = self::result();
+		$this->seen = array();
 		if ( array_key_exists( 'collections', $data ) ) {
 			if ( ! is_array( $data['collections'] ) ) {
-				$out['errors'][] = '"collections" must be a list.';
-				return $out;
+				return self::failed( __( '"collections" must be a list.', 'normalized-fields' ) );
 			}
-			if ( isset( $data['nf_schema_version'] ) && 1 !== $data['nf_schema_version'] ) {
-				$out['errors'][] = 'Unsupported nf_schema_version; this version reads 1.';
-				return $out;
+			if ( 1 !== ( $data['nf_schema_version'] ?? 1 ) ) {
+				return self::failed( __( 'The file was written by a newer version of Normalized Fields.', 'normalized-fields' ) );
 			}
 			$items = array_values( $data['collections'] );
-			foreach ( array_values( self::SECTIONS ) as $section ) {
-				foreach ( is_array( $data[ $section ] ?? null ) ? $data[ $section ] : array() as $def ) {
-					if ( is_array( $def ) ) {
-						$out[ $section ][] = $def;
+			foreach ( self::SECTIONS as $section ) {
+				foreach ( (array) ( $data[ $section ] ?? array() ) as $definition ) {
+					if ( is_array( $definition ) ) {
+						$out[ $section ][] = $definition;
 					} else {
-						$out['errors'][] = '"' . $section . '" holds an entry that is not an object.';
+						/* translators: %s: part of the file, such as "post_types". */
+						$out['errors'][] = self::error( $section, sprintf( __( '"%s" holds an entry that is not an object.', 'normalized-fields' ), $section ) );
 					}
 				}
 			}
@@ -140,37 +150,37 @@ final class SchemaReader {
 		} elseif ( array_is_list( $data ) ) {
 			$items = $data; // ACF Tools export.
 		} else {
-			$out['errors'][] = 'Not an NF JSON bundle, an ACF export or an ACF group file.';
-			return $out;
+			return self::failed( __( 'This is not a Normalized Fields or ACF export.', 'normalized-fields' ) );
 		}
 
-		$seen = array();
 		foreach ( $items as $i => $item ) {
 			if ( ! is_array( $item ) ) {
-				$out['errors'][] = "Entry $i is not an object.";
+				/* translators: %d: position in the file. */
+				$out['errors'][] = self::error( '', sprintf( __( 'Entry %d is not an object.', 'normalized-fields' ), $i + 1 ) );
 				continue;
 			}
-			$key     = is_string( $item['key'] ?? null ) ? $item['key'] : '';
-			$section = $this->section( $key );
+			$section = self::section( $item['key'] ?? null );
 			if ( null !== $section ) {
 				$out[ $section ][] = $item;
 				continue;
 			}
-			$this->collection( $item, $i, $out, $seen );
+			$this->collection( $item, $i + 1, $out );
 		}
-		if ( array() === $out['errors'] && array() === $out['collections'] && array() === $out['skipped'] && array() === $out['post_types'] && array() === $out['taxonomies'] && array() === $out['options_pages'] ) {
-			$out['errors'][] = 'The file holds no collections.';
+		if ( self::result() === $out ) {
+			return self::failed( __( 'The file holds no collections.', 'normalized-fields' ) );
 		}
-		$out['ok'] = array() === $out['errors'];
+		$out['ok']     = array() === $out['errors'];
+		$out['errors'] = array_slice( $out['errors'], 0, self::MAX_ERRORS );
 		return $out;
 	}
 
 	/**
 	 * Empty result.
 	 *
-	 * @return array<string,mixed> `ok`; `collections` (valid, importable); `skipped` (collection key and reason);
-	 *                             `post_types`, `taxonomies`, `options_pages`; `errors` (strings); `warnings`
-	 *                             (code, path, message); `unknown_types` (type => field keys).
+	 * @return array<string,mixed> `ok`; `collections` (valid, importable); `skipped` (collection key, reason, fields);
+	 *                             `post_types`, `taxonomies`, `options_pages` (as read, not checked); `errors` (path,
+	 *                             message); `warnings` (code, path, message); `unknown_types` (type => field keys). A
+	 *                             path is empty, a collection key, or `group_key/field_key`.
 	 */
 	private static function result(): array {
 		return array(
@@ -187,14 +197,38 @@ final class SchemaReader {
 	}
 
 	/**
-	 * Section of a non-collection definition, by key prefix.
+	 * Result for a file that cannot be read at all.
 	 *
-	 * @param string $key Entry key.
+	 * @param string $message What is wrong.
+	 * @return array<string,mixed>
+	 */
+	private static function failed( string $message ): array {
+		return array_merge( self::result(), array( 'errors' => array( self::error( '', $message ) ) ) );
+	}
+
+	/**
+	 * One error.
+	 *
+	 * @param string $path    Where.
+	 * @param string $message What is wrong.
+	 * @return array{path:string,message:string}
+	 */
+	private static function error( string $path, string $message ): array {
+		return array(
+			'path'    => $path,
+			'message' => $message,
+		);
+	}
+
+	/**
+	 * Section of a definition that is not a collection, by key prefix.
+	 *
+	 * @param mixed $key Entry key.
 	 * @return string|null
 	 */
-	private function section( string $key ): ?string {
+	private static function section( mixed $key ): ?string {
 		foreach ( self::SECTIONS as $prefix => $section ) {
-			if ( str_starts_with( $key, $prefix ) ) {
+			if ( is_string( $key ) && str_starts_with( $key, $prefix ) ) {
 				return $section;
 			}
 		}
@@ -204,232 +238,276 @@ final class SchemaReader {
 	/**
 	 * Validate one collection and add it to the result.
 	 *
-	 * @param array<mixed>        $item Collection.
-	 * @param int|string          $i    Position in the file.
-	 * @param array<string,mixed> $out  Result.
-	 * @param array<string,bool>  $seen Keys seen so far, collections and fields.
+	 * @param array<mixed>        $item     Collection.
+	 * @param int                 $position Position in the file, from 1.
+	 * @param array<string,mixed> $out      Result.
 	 * @return void
 	 */
-	private function collection( array $item, int|string $i, array &$out, array &$seen ): void {
-		$key  = is_string( $item['key'] ?? null ) ? $item['key'] : '';
-		$errs = array();
-		if ( 1 !== preg_match( '/^group_[A-Za-z0-9_]+$/', $key ) ) {
-			$errs[] = "Entry $i: the collection key must look like group_xxx.";
+	private function collection( array $item, int $position, array &$out ): void {
+		$this->errors   = array();
+		$this->flexible = array();
+		$this->unknown  = array();
+		$this->count    = 0;
+
+		$key = is_string( $item['key'] ?? null ) ? $item['key'] : '';
+		if ( 1 !== preg_match( '/^group_[A-Za-z0-9_]+$/D', $key ) ) {
+			/* translators: 1: position in the file, 2: the key found. */
+			$out['errors'][] = self::error( $key, sprintf( __( 'Entry %1$d has the key "%2$s". A collection key starts with group_ and holds letters, digits and underscores.', 'normalized-fields' ), $position, $key ) );
+			return;
+		}
+		$this->keys = array( $key => true );
+		if ( isset( $this->seen[ $key ] ) ) {
+			$this->fail( $key, __( 'The collection is in the file more than once.', 'normalized-fields' ) );
 		}
 		if ( ! is_string( $item['title'] ?? null ) || '' === trim( $item['title'] ) ) {
-			$errs[] = "$key: a title is required.";
+			$this->fail( $key, __( 'The collection has no title.', 'normalized-fields' ) );
 		}
-		if ( isset( $seen[ $key ] ) ) {
-			$errs[] = "$key: appears more than once.";
-		}
-		$seen[ $key ] = true;
-		if ( ! is_array( $item['fields'] ?? null ) || ! array_is_list( $item['fields'] ) ) {
-			$errs[] = "$key: fields must be a list.";
-		}
-		$this->locations( $item['location'] ?? array(), $key, $errs );
+		$item['location'] = $this->locations( $item['location'] ?? array(), $key );
 		foreach ( array( 'menu_order', 'modified' ) as $prop ) {
-			if ( isset( $item[ $prop ] ) && ! is_int( $item[ $prop ] ) && ! ( is_string( $item[ $prop ] ) && ctype_digit( $item[ $prop ] ) ) ) {
-				$errs[] = "$key: $prop must be an integer.";
+			if ( isset( $item[ $prop ] ) ) {
+				$number = is_bool( $item[ $prop ] ) ? false : filter_var( $item[ $prop ], FILTER_VALIDATE_INT );
+				if ( false === $number ) {
+					/* translators: %s: name of a setting. */
+					$this->fail( $key, sprintf( __( '"%s" must be a whole number.', 'normalized-fields' ), $prop ) );
+				} else {
+					$item[ $prop ] = $number;
+				}
 			}
 		}
 		if ( isset( $item['nf_hash'] ) && ( ! is_string( $item['nf_hash'] ) || ! str_starts_with( $item['nf_hash'], 'sha256:' ) ) ) {
-			$errs[] = "$key: nf_hash must start with sha256:.";
+			$this->fail( $key, __( '"nf_hash" is not a SHA-256 hash.', 'normalized-fields' ) );
 		}
+		$item['fields'] = $this->fields( $item['fields'] ?? null, $key, $key, 1 );
 
-		$flex  = array();
-		$count = 0;
-		$local = array(
-			'unknown_types' => array(),
-			'warnings'      => array(),
-		);
-		if ( array() === $errs ) {
-			$this->fields( $item['fields'], $key, $key, 1, $errs, $flex, $count, $seen, $local );
-		}
-		if ( array() !== $errs ) {
-			array_push( $out['errors'], ...$errs );
-			return;
-		}
-		if ( array() !== $flex ) {
-			$out['skipped'][] = array(
+		if ( array() !== $this->flexible ) { // Never imported, so its other faults do not matter.
+			$out['skipped'][]  = array(
 				'key'    => $key,
 				'reason' => 'flexible_content',
-				'fields' => $flex,
+				'fields' => $this->flexible,
 			);
 			$out['warnings'][] = array(
 				'code'    => 'flexible_content',
 				'path'    => $key,
-				'message' => 'Flexible content is not supported; the collection is skipped.',
+				'message' => __( 'The collection is skipped: flexible content is not supported.', 'normalized-fields' ),
 			);
 			return;
 		}
-		foreach ( $local['unknown_types'] as $type => $keys ) {
-			$out['unknown_types'][ $type ] = array_merge( $out['unknown_types'][ $type ] ?? array(), $keys );
+		if ( array() !== $this->errors ) {
+			array_push( $out['errors'], ...$this->errors );
+			return;
 		}
-		array_push( $out['warnings'], ...$local['warnings'] );
+		foreach ( $this->unknown as $field => $type ) {
+			$out['unknown_types'][ $type ][] = $field;
+
+			$out['warnings'][] = array(
+				'code'    => 'unknown_type',
+				'path'    => $key . '/' . $field,
+				/* translators: %s: field type. */
+				'message' => sprintf( __( 'The field type "%s" is unknown. Its values are kept as JSON and can only be viewed.', 'normalized-fields' ), $type ),
+			);
+		}
+		$this->seen          += $this->keys;
 		$out['collections'][] = $item;
+	}
+
+	/**
+	 * Record an error of the collection being read.
+	 *
+	 * @param string $path    Where.
+	 * @param string $message What is wrong.
+	 * @return void
+	 */
+	private function fail( string $path, string $message ): void {
+		$this->errors[] = self::error( $path, $message );
 	}
 
 	/**
 	 * Check location rules.
 	 *
-	 * @param mixed    $location Location value.
-	 * @param string   $key      Collection key.
-	 * @param string[] $errs     Errors, appended to.
-	 * @return void
+	 * @param mixed  $location Location value.
+	 * @param string $path     Collection key.
+	 * @return array<int,array<int,mixed>> Rules, with numbers as strings.
 	 */
-	private function locations( mixed $location, string $key, array &$errs ): void {
+	private function locations( mixed $location, string $path ): array {
 		if ( ! is_array( $location ) ) {
-			$errs[] = "$key: location must be a list of rule groups.";
-			return;
+			$this->fail( $path, __( '"location" must be a list of rule groups.', 'normalized-fields' ) );
+			return array();
 		}
-		foreach ( $location as $group ) {
-			if ( ! is_array( $group ) ) {
-				$errs[] = "$key: a location group must be a list of rules.";
-				continue;
-			}
-			foreach ( $group as $rule ) {
-				$ok = is_array( $rule ) && is_string( $rule['param'] ?? null )
-					&& in_array( $rule['operator'] ?? null, array( '==', '!=' ), true ) && is_string( $rule['value'] ?? null );
-				if ( ! $ok ) {
-					$errs[] = "$key: a location rule needs a param, an operator (== or !=) and a value.";
+		$out = array();
+		foreach ( array_values( $location ) as $i => $group ) {
+			$out[ $i ] = array();
+			foreach ( is_array( $group ) ? $group : array( $group ) as $rule ) {
+				if ( is_array( $rule ) && is_int( $rule['value'] ?? null ) ) {
+					$rule['value'] = (string) $rule['value'];
 				}
+				if ( ! is_array( $rule ) || ! is_string( $rule['param'] ?? null ) || ! in_array( $rule['operator'] ?? null, array( '==', '!=' ), true ) || ! is_string( $rule['value'] ?? null ) ) {
+					$this->fail( $path, __( 'A location rule needs a param, an operator (== or !=) and a value.', 'normalized-fields' ) );
+					continue;
+				}
+				$out[ $i ][] = $rule;
 			}
 		}
+		return $out;
 	}
 
 	/**
-	 * Check a list of fields, recursing into sub fields.
+	 * Check a list of fields and their sub fields.
 	 *
-	 * @param mixed               $fields Field list.
-	 * @param string              $path   Path for messages.
-	 * @param string              $group  Collection key.
-	 * @param int                 $depth  Nesting depth.
-	 * @param string[]            $errs   Errors, appended to.
-	 * @param string[]            $flex   Paths of flexible content fields, appended to.
-	 * @param int                 $count  Fields counted so far.
-	 * @param array<string,bool>  $seen   Keys seen so far.
-	 * @param array<string,mixed> $out    Result (unknown types and warnings are added to it).
-	 * @return void
+	 * @param mixed  $fields Field list.
+	 * @param string $path   Where the list is.
+	 * @param string $group  Collection key.
+	 * @param int    $depth  Nesting depth.
+	 * @return array<int,array<string,mixed>> Fields, normalised.
 	 */
-	private function fields( mixed $fields, string $path, string $group, int $depth, array &$errs, array &$flex, int &$count, array &$seen, array &$out ): void {
+	private function fields( mixed $fields, string $path, string $group, int $depth ): array {
 		if ( ! is_array( $fields ) ) {
-			$errs[] = "$path: fields must be a list.";
-			return;
+			$this->fail( $path, __( 'The fields must be a list.', 'normalized-fields' ) );
+			return array();
 		}
-		if ( $depth > self::MAX_DEPTH ) {
-			$errs[] = "$path: sub fields nest deeper than " . self::MAX_DEPTH . ' levels.';
-			return;
+		if ( array() !== $fields && $depth > CollectionSanitizer::MAX_DEPTH ) {
+			/* translators: %d: number of levels. */
+			$this->fail( $path, sprintf( __( 'Fields are nested deeper than %d levels.', 'normalized-fields' ), CollectionSanitizer::MAX_DEPTH ) );
+			return array();
 		}
+		$out = array();
 		foreach ( $fields as $field ) {
-			if ( ++$count > self::MAX_FIELDS ) {
-				$errs[] = "$group: more than " . self::MAX_FIELDS . ' fields.';
-				return;
-			}
-			if ( ! is_array( $field ) ) {
-				$errs[] = "$path: a field is not an object.";
-				continue;
-			}
-			$key  = is_string( $field['key'] ?? null ) ? $field['key'] : '';
-			$type = is_string( $field['type'] ?? null ) ? $field['type'] : '';
-			$here = '' !== $key ? $key : $path;
-			if ( 1 !== preg_match( '/^field_[A-Za-z0-9_]+$/', $key ) ) {
-				$errs[] = "$path: a field key must look like field_xxx.";
-				continue;
-			}
-			if ( isset( $seen[ $key ] ) ) {
-				$errs[] = "$key: field key appears more than once.";
-			}
-			$seen[ $key ] = true;
-			if ( '' === $type ) {
-				$errs[] = "$key: a field type is required.";
-				continue;
-			}
-			if ( ! is_string( $field['name'] ?? null ) ) {
-				$errs[] = "$key: a field name is required.";
-			}
-			if ( 'flexible_content' === $type ) {
-				$flex[] = $key;
-			} elseif ( ! in_array( $type, self::KNOWN_TYPES, true ) ) {
-				$out['unknown_types'][ $type ][] = $key;
-				$out['warnings'][]               = array(
-					'code'    => 'unknown_type',
-					'path'    => $key,
-					'message' => "Field type \"$type\" is unknown; it is kept as json storage with a read-only editor.",
-				);
-			}
-			if ( isset( $field['choices'] ) && ! is_array( $field['choices'] ) ) {
-				$errs[] = "$key: choices must be an object.";
-			}
-			if ( isset( $field['nf'] ) ) {
-				$this->nf( $field['nf'], $key, $errs );
-			}
-			if ( isset( $field['sub_fields'] ) ) {
-				$this->fields( $field['sub_fields'], $here, $group, $depth + 1, $errs, $flex, $count, $seen, $out );
-			}
-			foreach ( is_array( $field['layouts'] ?? null ) ? $field['layouts'] : array() as $layout ) {
-				if ( is_array( $layout ) && is_array( $layout['sub_fields'] ?? null ) ) {
-					$this->fields( $layout['sub_fields'], $here, $group, $depth + 1, $errs, $flex, $count, $seen, $out );
+			if ( ++$this->count > CollectionSanitizer::MAX_FIELDS ) {
+				if ( CollectionSanitizer::MAX_FIELDS + 1 === $this->count ) {
+					/* translators: %d: number of fields. */
+					$this->fail( $group, sprintf( __( 'The collection has more than %d fields.', 'normalized-fields' ), CollectionSanitizer::MAX_FIELDS ) );
 				}
+				return $out;
+			}
+			$checked = is_array( $field ) ? $this->field( $field, $path, $group, $depth ) : null;
+			if ( null !== $checked ) {
+				$out[] = $checked;
+			} elseif ( ! is_array( $field ) ) {
+				$this->fail( $path, __( 'A field is not an object.', 'normalized-fields' ) );
 			}
 		}
+		return $out;
+	}
+
+	/**
+	 * Check one field and its sub fields.
+	 *
+	 * @param array<mixed> $field Field.
+	 * @param string       $path  Where the field is.
+	 * @param string       $group Collection key.
+	 * @param int          $depth Nesting depth.
+	 * @return array<string,mixed>|null The field, normalised; null when it cannot be read.
+	 */
+	private function field( array $field, string $path, string $group, int $depth ): ?array {
+		$key  = is_string( $field['key'] ?? null ) ? $field['key'] : '';
+		$type = is_string( $field['type'] ?? null ) ? $field['type'] : '';
+		if ( 'flexible_content' === $type ) {
+			$this->flexible[] = $key;
+			return null;
+		}
+		if ( 1 !== preg_match( '/^field_[A-Za-z0-9_]+$/D', $key ) ) {
+			/* translators: %s: the key found. */
+			$this->fail( $path, sprintf( __( 'A field has the key "%s". A field key starts with field_ and holds letters, digits and underscores.', 'normalized-fields' ), $key ) );
+			return null;
+		}
+		$path = $group . '/' . $key;
+		if ( isset( $this->keys[ $key ] ) || isset( $this->seen[ $key ] ) ) {
+			$this->fail( $path, __( 'The field key is in the file more than once.', 'normalized-fields' ) );
+		}
+		$this->keys[ $key ] = true;
+		if ( '' === $type ) {
+			$this->fail( $path, __( 'The field has no type.', 'normalized-fields' ) );
+			return null;
+		}
+		if ( ! isset( $field['name'] ) && in_array( $type, self::NAMELESS, true ) ) {
+			$field['name'] = '';
+		}
+		if ( ! is_string( $field['name'] ?? null ) ) { // It may be empty: ACF allows that for a clone.
+			$this->fail( $path, __( 'The field has no name.', 'normalized-fields' ) );
+		}
+		if ( ! in_array( $type, self::types(), true ) ) {
+			$this->unknown[ $key ] = $type;
+		}
+		if ( isset( $field['choices'] ) && ! is_array( $field['choices'] ) ) {
+			$this->fail( $path, __( 'The choices must be a list.', 'normalized-fields' ) );
+		}
+		if ( isset( $field['nf'] ) ) {
+			$field['nf'] = $this->settings( $field['nf'], $path );
+		}
+		if ( isset( $field['sub_fields'] ) ) {
+			$field['sub_fields'] = $this->fields( $field['sub_fields'], $path, $group, $depth + 1 );
+		}
+		return $field;
+	}
+
+	/**
+	 * Field types with storage of their own: the scanner's, and those a collection may hold on this site.
+	 *
+	 * @return string[]
+	 */
+	private static function types(): array {
+		/** This filter is documented in src/Collections/CollectionSanitizer.php */
+		$types = (array) apply_filters( 'nf/collections/field_types', CollectionSanitizer::TYPES ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return array_merge( Scanner::KNOWN_TYPES, $types );
 	}
 
 	/**
 	 * Check a field's `nf` block.
 	 *
-	 * @param mixed    $nf   Block.
-	 * @param string   $key  Field key.
-	 * @param string[] $errs Errors, appended to.
-	 * @return void
+	 * @param mixed  $nf   Block.
+	 * @param string $path Field path.
+	 * @return array<string,mixed> Block, with the on/off settings as booleans (the builder stores 1).
 	 */
-	private function nf( mixed $nf, string $key, array &$errs ): void {
-		$allowed = array( 'filterable', 'rest_filterable', 'slot', 'count', 'count_date', 'storage', 'sort', 'rollups' );
+	private function settings( mixed $nf, string $path ): array {
 		if ( ! is_array( $nf ) ) {
-			$errs[] = "$key: nf must be an object.";
-			return;
+			$this->fail( $path, __( '"nf" must be an object.', 'normalized-fields' ) );
+			return array();
 		}
-		foreach ( array_keys( $nf ) as $prop ) {
-			if ( ! in_array( $prop, $allowed, true ) ) {
-				$errs[] = "$key: unknown nf setting \"" . (string) $prop . '".';
-			}
-		}
-		foreach ( array( 'filterable', 'rest_filterable', 'count', 'count_date' ) as $prop ) {
-			if ( isset( $nf[ $prop ] ) && ! is_bool( $nf[ $prop ] ) ) {
-				$errs[] = "$key: nf.$prop must be true or false.";
-			}
-		}
-		if ( isset( $nf['slot'] ) && ( ! is_string( $nf['slot'] ) || 1 !== preg_match( '/^(i[1-8]|n[1-4]|t[1-6]|s[1-8]|m[1-4])$/', $nf['slot'] ) ) ) {
-			$errs[] = "$key: nf.slot is not a valid slot.";
-		}
-		if ( isset( $nf['storage'] ) && ! in_array( $nf['storage'], array( 'normalized', 'acf' ), true ) ) {
-			$errs[] = "$key: nf.storage must be normalized or acf.";
-		}
-		if ( isset( $nf['sort'] ) ) {
-			$enums = array(
-				'mode'    => array( 'manual', 'on_save', 'on_read' ),
-				'order'   => array( 'asc', 'desc' ),
-				'compare' => array( 'locale', 'natural', 'binary' ),
-				'empty'   => array( 'first', 'last' ),
-			);
-			if ( ! is_array( $nf['sort'] ) ) {
-				$errs[] = "$key: nf.sort must be an object.";
-			} else {
-				foreach ( $nf['sort'] as $prop => $value ) {
-					$bad = isset( $enums[ $prop ] ) ? ! in_array( $value, $enums[ $prop ], true ) : 'by' !== $prop || ! is_string( $value );
-					if ( $bad ) {
-						$errs[] = "$key: nf.sort." . (string) $prop . ' is not valid.';
-					}
-				}
-			}
-		}
-		if ( isset( $nf['rollups'] ) ) {
-			$ok = is_array( $nf['rollups'] );
-			foreach ( $ok ? $nf['rollups'] : array() as $rollup ) {
-				$ok = $ok && is_string( $rollup ) && 1 === preg_match( '/^(min|max|count):.+$/', $rollup );
-			}
+		foreach ( $nf as $prop => $value ) {
+			$ok = match ( true ) {
+				in_array( $prop, self::NF_FLAGS, true ) => in_array( $value, array( true, false, 1, 0, '1', '0' ), true ),
+				'slot' === $prop => is_string( $value ) && 1 === preg_match( '/^(i[1-8]|n[1-4]|t[1-6]|s[1-8]|m[1-4])$/D', $value ),
+				'storage' === $prop => in_array( $value, array( 'normalized', 'acf' ), true ),
+				'sort' === $prop => self::validSort( $value ),
+				'rollups' === $prop => self::validRollups( $value ),
+				default => false,
+			};
 			if ( ! $ok ) {
-				$errs[] = "$key: nf.rollups must be a list like min:name.";
+				/* translators: %s: name of a setting, such as "nf.slot". */
+				$this->fail( $path, sprintf( __( 'The setting "%s" is unknown or has a value that is not valid.', 'normalized-fields' ), 'nf.' . $prop ) );
+			} elseif ( in_array( $prop, self::NF_FLAGS, true ) ) {
+				$nf[ $prop ] = (bool) $value;
 			}
 		}
+		return $nf;
+	}
+
+	/**
+	 * Whether `nf.sort` is valid.
+	 *
+	 * @param mixed $sort Value.
+	 * @return bool
+	 */
+	private static function validSort( mixed $sort ): bool {
+		foreach ( is_array( $sort ) ? $sort : array( '' => $sort ) as $prop => $value ) {
+			if ( 'by' === $prop ? ! is_string( $value ) : ! in_array( $value, self::NF_SORT[ $prop ] ?? array(), true ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Whether `nf.rollups` is valid: a list like `min:session_date`.
+	 *
+	 * @param mixed $rollups Value.
+	 * @return bool
+	 */
+	private static function validRollups( mixed $rollups ): bool {
+		foreach ( is_array( $rollups ) ? $rollups : array( $rollups ) as $rollup ) {
+			if ( ! is_string( $rollup ) || 1 !== preg_match( '/^(min|max|count):.+$/', $rollup ) ) {
+				return false;
+			}
+		}
+		return is_array( $rollups );
 	}
 }

@@ -1,0 +1,49 @@
+<?php
+/**
+ * The schema reader against files written by a real ACF.
+ *
+ * @package NormalizedFields
+ */
+
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing
+
+declare(strict_types=1);
+
+use NF\SchemaIO\SchemaReader;
+
+/**
+ * A field of every type ACF has, exported as ACF's Tools screen does it.
+ */
+class SchemaReaderExportTest extends WP_UnitTestCase {
+
+	/**
+	 * The export is read without errors or unknown types, and ACF's own settings come out unchanged.
+	 */
+	public function test_reads_every_field_type(): void {
+		$types  = array_diff( array_keys( acf_get_field_types() ), array( 'flexible_content' ) );
+		$fields = array();
+		foreach ( $types as $type ) {
+			$fields[] = array( 'key' => 'field_exp_' . $type, 'name' => 'exp_' . $type, 'label' => $type, 'type' => $type );
+		}
+		$this->assertGreaterThan( 25, count( $fields ) );
+		acf_import_field_group(
+			array(
+				'key'      => 'group_nf_export',
+				'title'    => 'Export',
+				'fields'   => $fields,
+				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
+			)
+		);
+		$group           = acf_get_field_group( 'group_nf_export' );
+		$group['fields'] = acf_get_fields( $group );
+		$group           = acf_prepare_field_group_for_export( $group );
+		$json            = acf_json_encode( array( $group ) );
+
+		$read = ( new SchemaReader() )->read( $json );
+		$this->assertSame( array(), $read['errors'] );
+		// SCF's menu field has no storage of its own in NF yet; it is kept as JSON like any other unknown type.
+		$this->assertSame( array(), array_diff( array_keys( $read['unknown_types'] ), array( 'nav_menu' ) ) );
+		$this->assertTrue( $read['ok'] );
+		$this->assertSame( json_decode( $json, true ), $read['collections'] );
+	}
+}

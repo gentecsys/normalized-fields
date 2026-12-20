@@ -5,6 +5,9 @@
  * @package NF
  */
 
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, NormalizedArrays, Universal.WhiteSpace.PrecisionAlignment
+
+use NF\Collections\CollectionSanitizer;
 use NF\SchemaIO\SchemaReader;
 
 /**
@@ -131,6 +134,11 @@ class SchemaReaderTest extends WP_UnitTestCase {
 			'storage'       => array( $f( array( 'nf' => array( 'storage' => 'json' ) ) ) ),
 			'sort mode'     => array( $f( array( 'nf' => array( 'sort' => array( 'mode' => 'x' ) ) ) ) ),
 			'rollup'        => array( $f( array( 'nf' => array( 'rollups' => array( 'sum:a' ) ) ) ) ),
+			'field type'    => array( $f( array( 'sub_fields' => 'x' ) ) ),
+			'key newline'   => array( $f( array( 'key' => "field_a\n" ) ) ),
+			'menu order'    => array( $this->group( array( 'menu_order' => 'first' ) ) ),
+			'sort shape'    => array( $f( array( 'nf' => array( 'sort' => 'asc' ) ) ) ),
+			'rollups shape' => array( $f( array( 'nf' => array( 'rollups' => 'min:a' ) ) ) ),
 			'filterable'    => array( $f( array( 'nf' => array( 'filterable' => 'yes' ) ) ) ),
 		);
 	}
@@ -166,10 +174,8 @@ class SchemaReaderTest extends WP_UnitTestCase {
 	 */
 	public function test_duplicate_keys(): void {
 		$this->assertFalse( $this->read( array( $this->group(), $this->group() ) )['ok'] );
-		$g = $this->group( array( 'fields' => array(
-			array( 'key' => 'field_a', 'name' => 'a', 'type' => 'text' ),
-			array( 'key' => 'field_a', 'name' => 'b', 'type' => 'text' ),
-		) ) );
+		$a = array( 'key' => 'field_a', 'name' => 'a', 'type' => 'text' );
+		$g = $this->group( array( 'fields' => array( $a, array_merge( $a, array( 'name' => 'b' ) ) ) ) );
 		$this->assertFalse( $this->read( array( $g ) )['ok'] );
 	}
 
@@ -189,17 +195,15 @@ class SchemaReaderTest extends WP_UnitTestCase {
 	 * Flexible content, at any depth or in a layout, skips the collection without failing the file.
 	 */
 	public function test_flexible_content_skipped(): void {
-		$flex = array(
+		$flex   = array(
 			'key'     => 'field_flex',
 			'name'    => 'blocks',
 			'type'    => 'flexible_content',
 			'layouts' => array( array( 'key' => 'layout_1', 'sub_fields' => array( array( 'key' => 'field_l1', 'name' => 'l', 'type' => 'text' ) ) ) ),
 		);
-		$nested = $this->group( array(
-			'key'    => 'group_nested',
-			'fields' => array( array( 'key' => 'field_g', 'name' => 'g', 'type' => 'group', 'sub_fields' => array( array_merge( $flex, array( 'key' => 'field_flex2' ) ) ) ) ),
-		) );
-		$r = $this->read( array( $this->group( array( 'fields' => array( $flex ) ) ), $nested, $this->group( array( 'key' => 'group_ok' ) ) ) );
+		$inner  = array( array( 'key' => 'field_g', 'name' => 'g', 'type' => 'group', 'sub_fields' => array( array_merge( $flex, array( 'key' => 'field_flex2' ) ) ) ) );
+		$nested = $this->group( array( 'key' => 'group_nested', 'fields' => $inner ) );
+		$r      = $this->read( array( $this->group( array( 'fields' => array( $flex ) ) ), $nested, $this->group( array( 'key' => 'group_ok' ) ) ) );
 		$this->assertTrue( $r['ok'] );
 		$this->assertSame( array( 'group_ok' ), array_column( $r['collections'], 'key' ) );
 		$this->assertSame( array( 'group_events', 'group_nested' ), array_column( $r['skipped'], 'key' ) );
@@ -211,7 +215,7 @@ class SchemaReaderTest extends WP_UnitTestCase {
 	 */
 	public function test_depth_limit(): void {
 		$field = array( 'key' => 'field_leaf', 'name' => 'leaf', 'type' => 'text' );
-		for ( $i = 0; $i < SchemaReader::MAX_DEPTH + 1; $i++ ) {
+		for ( $i = 0; $i < CollectionSanitizer::MAX_DEPTH + 1; $i++ ) {
 			$field = array( 'key' => 'field_n' . $i, 'name' => 'n', 'type' => 'group', 'sub_fields' => array( $field ) );
 		}
 		$this->assertFalse( $this->read( array( $this->group( array( 'fields' => array( $field ) ) ) ) )['ok'] );
@@ -239,12 +243,76 @@ class SchemaReaderTest extends WP_UnitTestCase {
 	 * Warnings of a collection that is skipped are not reported.
 	 */
 	public function test_rejected_collection_leaves_no_warnings(): void {
-		$g = $this->group( array( 'fields' => array(
-			array( 'key' => 'field_x', 'name' => 'x', 'type' => 'acfe_forms' ),
-			array( 'key' => 'field_f', 'name' => 'f', 'type' => 'flexible_content' ),
-		) ) );
-		$r = $this->read( array( $g ) );
+		$x = array( 'key' => 'field_x', 'name' => 'x', 'type' => 'acfe_forms' );
+		$f = array( 'key' => 'field_f', 'name' => 'f', 'type' => 'flexible_content' );
+		$r = $this->read( array( $this->group( array( 'fields' => array( $x, $f ) ) ) ) );
 		$this->assertSame( array(), $r['unknown_types'] );
 		$this->assertSame( array( 'flexible_content' ), array_column( $r['warnings'], 'code' ) );
+	}
+
+	/**
+	 * What the collection builder stores is read back: an on/off setting is 1 there. Numbers come as numbers, and a tab
+	 * may come without a name.
+	 */
+	public function test_normalises(): void {
+		$sub = array( 'key' => 'field_a', 'name' => 'a', 'type' => 'icon_picker', 'nf' => array( 'rest_filterable' => 1, 'count' => '0' ) );
+		$g   = $this->group(
+			array(
+				'menu_order' => '-2',
+				'location'   => array( array( array( 'param' => 'page', 'operator' => '==', 'value' => 12 ) ) ),
+				'fields'     => array(
+					array( 'key' => 'field_t', 'type' => 'tab' ),
+					array( 'key' => 'field_g', 'name' => 'g', 'type' => 'group', 'sub_fields' => array( $sub ) ),
+				),
+			)
+		);
+		$r   = $this->read( $g );
+		$this->assertSame( array(), $r['errors'] );
+		$this->assertSame( array(), $r['warnings'], 'icon_picker is known.' );
+		$out = $r['collections'][0];
+		$this->assertSame( -2, $out['menu_order'] );
+		$this->assertSame( '12', $out['location'][0][0]['value'] );
+		$this->assertSame( '', $out['fields'][0]['name'] );
+		$this->assertSame( array( 'rest_filterable' => true, 'count' => false ), $out['fields'][1]['sub_fields'][0]['nf'] );
+	}
+
+	/**
+	 * A type another plugin adds to the builder is known here too.
+	 */
+	public function test_added_type_is_known(): void {
+		$add = static fn( array $types ): array => array_merge( $types, array( 'acfe_forms' ) );
+		add_filter( 'nf/collections/field_types', $add );
+		$r   = $this->read( $this->group( array( 'fields' => array( array( 'key' => 'field_x', 'name' => 'x', 'type' => 'acfe_forms' ) ) ) ) );
+		remove_filter( 'nf/collections/field_types', $add );
+		$this->assertSame( array(), $r['unknown_types'] );
+	}
+
+	/**
+	 * Keys of a collection that is not imported do not block another one, and its faults do not fail the file.
+	 */
+	public function test_skipped_collection_blocks_nothing(): void {
+		$flex = $this->group( array( 'key' => 'group_flex' ) );
+
+		$flex['fields'][] = array( 'key' => 'field_f', 'name' => 'f', 'type' => 'flexible_content' );
+		$flex['fields'][] = array( 'key' => 'not a key', 'name' => 'b', 'type' => 'text' );
+		$r                = $this->read( array( $flex, $this->group() ) );
+		$this->assertTrue( $r['ok'] );
+		$this->assertSame( array( 'group_events' ), array_column( $r['collections'], 'key' ) );
+	}
+
+	/**
+	 * The limits are those of saving a collection, errors say where they are, and their number is limited.
+	 */
+	public function test_limits_and_error_paths(): void {
+		$field = static fn( int $i, string $type = 'text' ): array => array( 'key' => 'field_' . $i, 'name' => 'f' . $i, 'type' => $type );
+		$most  = array_map( $field, range( 1, CollectionSanitizer::MAX_FIELDS ) );
+		$this->assertTrue( $this->read( $this->group( array( 'fields' => $most ) ) )['ok'] );
+		$r = $this->read( $this->group( array( 'fields' => array_merge( $most, array( $field( 9998 ), $field( 9999 ) ) ) ) ) );
+		$this->assertSame( array( 'group_events' ), array_column( $r['errors'], 'path' ) );
+
+		$bad = array_map( static fn( int $i ): array => $field( $i, '' ), range( 1, SchemaReader::MAX_ERRORS + 5 ) );
+		$r   = $this->read( $this->group( array( 'fields' => $bad ) ) );
+		$this->assertCount( SchemaReader::MAX_ERRORS, $r['errors'] );
+		$this->assertSame( 'group_events/field_1', $r['errors'][0]['path'] );
 	}
 }
