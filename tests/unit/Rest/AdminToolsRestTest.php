@@ -92,7 +92,7 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 			 * @return string
 			 */
 			public function key(): string {
-				return 'port_posts';
+				return 'port_group';
 			}
 
 			/**
@@ -115,7 +115,7 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 				return array( 'done' => true, 'error' => $this->error ) + $state;
 			}
 		};
-		$this->jobs = new JobRunner( array( 'port_posts' => $job ) );
+		$this->jobs = new JobRunner( array( 'port_group' => $job ) );
 		( new AdminToolsController( $this->jobs, new ScanReport( $source, $standalone ) ) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
@@ -145,8 +145,8 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 		$server = $this->server();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->assertSame( 403, $this->send( $server, 'GET', '/nf/v1/admin/tools/scan' )->get_status() );
-		$this->assertSame( 403, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'post_type' => 'post' ) )->get_status() );
-		$this->assertSame( 403, $this->send( $server, 'GET', '/nf/v1/admin/tools/jobs/port_posts-abc' )->get_status() );
+		$this->assertSame( 403, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) )->get_status() );
+		$this->assertSame( 403, $this->send( $server, 'GET', '/nf/v1/admin/tools/jobs/port_group-abc' )->get_status() );
 	}
 
 	/**
@@ -166,7 +166,7 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	public function test_refused_without_acf(): void {
 		$server = $this->server( false );
 		$this->assertSame( 409, $this->send( $server, 'GET', '/nf/v1/admin/tools/scan' )->get_status() );
-		$res = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'post_type' => 'post' ) );
+		$res = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) );
 		$this->assertSame( 409, $res->get_status() );
 		$this->assertSame( 'nf_acf_inactive', $res->get_data()['code'] );
 	}
@@ -177,7 +177,7 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	public function test_refused_when_nf_is_standalone(): void {
 		$server = $this->server( true, true );
 		$this->assertSame( 409, $this->send( $server, 'GET', '/nf/v1/admin/tools/scan' )->get_status() );
-		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'verify', 'post_type' => 'post' ) )->get_status() );
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'verify', 'group' => 'group_t' ) )->get_status() );
 	}
 
 	/**
@@ -186,7 +186,7 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	public function test_refused_while_schema_is_behind(): void {
 		$server = $this->server();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION - 1 );
-		$res = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'post_type' => 'post' ) );
+		$res = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) );
 		$this->assertSame( 503, $res->get_status() );
 		$this->assertSame( 'nf_rest_schema_outdated', $res->get_data()['code'] );
 	}
@@ -196,7 +196,7 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_status_reports_the_jobs_own_error(): void {
 		$server = $this->server( true, false, 'acf_unavailable' );
-		$id     = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'post_type' => 'post' ) )->get_data()['id'];
+		$id     = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) )->get_data()['id'];
 		$this->jobs->run( $id );
 		$data = $this->send( $server, 'GET', '/nf/v1/admin/tools/jobs/' . $id )->get_data();
 		$this->assertSame( array( 'done', 'acf_unavailable' ), array( $data['status'], $data['error'] ) );
@@ -207,9 +207,9 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_start_validates_input(): void {
 		$server = $this->server();
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'drop', 'post_type' => 'post' ) )->get_status() );
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'post_type' => 'no_such_type' ) )->get_status() );
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => array( 'port' ), 'post_type' => array( 'post' ) ) )->get_status() );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'drop', 'group' => 'group_t' ) )->get_status() );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_gone' ) )->get_status() );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => array( 'port' ), 'group' => array( 'group_t' ) ) )->get_status() );
 	}
 
 	/**
@@ -217,13 +217,13 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_start_then_status(): void {
 		$server = $this->server();
-		$res    = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'post_type' => 'post' ) );
+		$res    = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) );
 		$this->assertSame( 202, $res->get_status() );
 		$id = $res->get_data()['id'];
 		$st = $this->send( $server, 'GET', '/nf/v1/admin/tools/jobs/' . $id );
 		$this->assertSame( 200, $st->get_status() );
 		$this->assertSame( 'queued', $st->get_data()['status'] );
-		$this->assertSame( 'port_posts', $st->get_data()['key'] );
+		$this->assertSame( 'port_group', $st->get_data()['key'] );
 		$this->assertSame( 404, $this->send( $server, 'GET', '/nf/v1/admin/tools/jobs/nope-123' )->get_status() );
 	}
 }

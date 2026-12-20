@@ -47,6 +47,16 @@ class AcfSource {
 	}
 
 	/**
+	 * One field group, or all of them.
+	 *
+	 * @param string $group Field group key, or GroupPortJob::ALL.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function only( string $group ): array {
+		return array_values( array_filter( $this->groups(), static fn( array $g ): bool => GroupPortJob::ALL === $group || ( $g['key'] ?? '' ) === $group ) );
+	}
+
+	/**
 	 * Top-level fields of every collection the scan marks portable. A collection with flexible content is skipped
 	 * as a whole (ADR-0008).
 	 *

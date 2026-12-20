@@ -9,13 +9,17 @@ import SwitchPanel from './SwitchPanel';
 import {
 	advance,
 	collectionStatus,
+	groupOptions,
 	isActive,
 	jobView,
 	MAX_MISSES,
-	portableTypes,
+	objectLink,
 } from './toolsHelpers';
 
 const POLL_MS = 3000;
+
+/** Every field group at once. */
+const ALL = 'all';
 
 /** The last job, so that a reload finds it again. */
 const REMEMBER = 'nf-tools-job';
@@ -31,7 +35,10 @@ const ERRORS = {
 		'ACF was switched off while the job ran.',
 		'normalized-fields'
 	),
-	no_post_type: __( 'No post type was given.', 'normalized-fields' ),
+	no_group: __(
+		'The field group is gone, or it cannot be ported any more.',
+		'normalized-fields'
+	),
 };
 
 function remember( job ) {
@@ -47,7 +54,7 @@ function remember( job ) {
 function remembered() {
 	try {
 		const job = JSON.parse( window.localStorage.getItem( REMEMBER ) );
-		return job?.id && job.postType
+		return job?.id && job.group
 			? { ...job, data: null, unchanged: 0, misses: 0 }
 			: null;
 	} catch {
@@ -170,6 +177,55 @@ function OffType( { items } ) {
 	);
 }
 
+const OBJECTS = {
+	/* translators: %s: ID. */
+	post: __( 'Post %s', 'normalized-fields' ),
+	/* translators: %s: ID. */
+	term: __( 'Term %s', 'normalized-fields' ),
+	/* translators: %s: ID. */
+	user: __( 'User %s', 'normalized-fields' ),
+	/* translators: %s: ID. */
+	comment: __( 'Comment %s', 'normalized-fields' ),
+	/* translators: %s: ID of the options page. */
+	option: __( 'Options page (%s)', 'normalized-fields' ),
+};
+
+function ObjectName( { object } ) {
+	const { kind, id, href } = objectLink( object );
+	// eslint-disable-next-line @wordpress/valid-sprintf -- The strings are in OBJECTS, with their comments.
+	const name = sprintf( OBJECTS[ kind ], id );
+	return href ? <a href={ href }>{ name }</a> : name;
+}
+
+/**
+ * Objects by kind as text: "40 posts, 3 users".
+ *
+ * @param {Object} counts Number of objects by kind.
+ * @return {string} Text.
+ */
+function countsText( counts ) {
+	const label = {
+		/* translators: %d: number of posts. */
+		post: ( n ) => _n( '%d post', '%d posts', n, 'normalized-fields' ),
+		/* translators: %d: number of terms. */
+		term: ( n ) => _n( '%d term', '%d terms', n, 'normalized-fields' ),
+		/* translators: %d: number of users. */
+		user: ( n ) => _n( '%d user', '%d users', n, 'normalized-fields' ),
+		comment: ( n ) =>
+			/* translators: %d: number of comments. */
+			_n( '%d comment', '%d comments', n, 'normalized-fields' ),
+		option: ( n ) =>
+			/* translators: %d: number of options pages. */
+			_n( '%d options page', '%d options pages', n, 'normalized-fields' ),
+	};
+	const parts = Object.keys( label )
+		.filter( ( kind ) => counts[ kind ] > 0 )
+		.map( ( kind ) =>
+			sprintf( label[ kind ]( counts[ kind ] ), counts[ kind ] )
+		);
+	return parts.join( ', ' ) || sprintf( label.post( 0 ), 0 );
+}
+
 function Mismatches( { view } ) {
 	return (
 		<>
@@ -180,7 +236,7 @@ function Mismatches( { view } ) {
 				<thead>
 					<tr>
 						<th scope="col">
-							{ __( 'Post', 'normalized-fields' ) }
+							{ __( 'Found on', 'normalized-fields' ) }
 						</th>
 						<th scope="col">
 							{ __( 'Field', 'normalized-fields' ) }
@@ -194,11 +250,7 @@ function Mismatches( { view } ) {
 					{ view.list.map( ( item ) => (
 						<tr key={ `${ item.object }-${ item.field }` }>
 							<td>
-								<a
-									href={ `post.php?post=${ item.object }&action=edit` }
-								>
-									{ `#${ item.object }` }
-								</a>
+								<ObjectName object={ item.object } />
 							</td>
 							<td>
 								<code>{ item.field }</code>
@@ -243,63 +295,65 @@ function statusText( action, view ) {
 			'normalized-fields'
 		);
 	}
-	const posts = sprintf(
-		/* translators: %d: number of posts. */
-		_n( '%d post', '%d posts', view.posts, 'normalized-fields' ),
-		view.posts
-	);
+	const found = countsText( view.counts );
 	if ( view.phase === 'failed' ) {
 		return sprintf(
-			/* translators: 1: number of posts ("3 posts"), 2: the error. */
+			/* translators: 1: what was done ("3 posts, 1 user"), 2: the error. */
 			__( 'Stopped after %1$s. %2$s', 'normalized-fields' ),
-			posts,
+			found,
 			ERRORS[ view.error ] ?? view.error
 		);
 	}
 	if ( view.phase !== 'done' ) {
 		return action === 'port'
 			? sprintf(
-					/* translators: %s: number of posts ("3 posts"). */
+					/* translators: %s: what was done ("3 posts, 1 user"). */
 					__( 'Porting: %s so far.', 'normalized-fields' ),
-					posts
+					found
 				)
 			: sprintf(
-					/* translators: %s: number of posts ("3 posts"). */
+					/* translators: %s: what was done ("3 posts, 1 user"). */
 					__( 'Verifying: %s so far.', 'normalized-fields' ),
-					posts
+					found
 				);
+	}
+	if ( view.objects === 0 ) {
+		return __(
+			'ACF holds no values for this, so there is nothing to port.',
+			'normalized-fields'
+		);
 	}
 	if ( action === 'port' ) {
 		return sprintf(
-			/* translators: 1: number of posts ("3 posts"), 2: number of values. */
+			/* translators: 1: number of values, 2: where they are ("3 posts, 1 user"). */
 			_n(
-				'Ported %1$s, %2$d value. Verify it next.',
-				'Ported %1$s, %2$d values. Verify them next.',
+				'Ported %1$d value from %2$s. Verify it next.',
+				'Ported %1$d values from %2$s. Verify them next.',
 				view.values,
 				'normalized-fields'
 			),
-			posts,
-			view.values
+			view.values,
+			found
 		);
 	}
 	return view.mismatches === 0
 		? sprintf(
-				/* translators: %s: number of posts ("3 posts"). */
+				/* translators: %s: what was compared ("3 posts, 1 user"). */
 				__(
 					'Verified %s: every value is the same as in ACF.',
 					'normalized-fields'
 				),
-				posts
+				found
 			)
 		: sprintf(
-				/* translators: 1: number of posts ("3 posts"), 2: number of values. */
+				/* translators: 1: what was compared ("3 posts, 1 user"), 2: number of values. */
 				_n(
-					'Verified %1$s: %2$d value differs from ACF. Port the post type again, then verify.',
-					'Verified %1$s: %2$d values differ from ACF. Port the post type again, then verify.',
+					'Verified %1$s: %2$d value differs from ACF. Port again, then verify.',
+					'Verified %1$s: %2$d values differ from ACF. Port again, then verify.',
 					view.mismatches,
 					'normalized-fields'
 				),
-				posts,
+				found,
 				view.mismatches
 			);
 }
@@ -314,8 +368,8 @@ function jobTone( view ) {
 	return 'info';
 }
 
-function JobPanel( { job, view, typeLabel } ) {
-	const { action, postType } = job;
+function JobPanel( { job, view, label } ) {
+	const { action, group } = job;
 	const text = statusText( action, view );
 	const { phase } = view;
 
@@ -332,14 +386,14 @@ function JobPanel( { job, view, typeLabel } ) {
 			<h3 className="nf-tools__subtitle">
 				{ action === 'port'
 					? sprintf(
-							/* translators: %s: post type. */
+							/* translators: %s: field group. */
 							__( 'Port: %s', 'normalized-fields' ),
-							typeLabel
+							label
 						)
 					: sprintf(
-							/* translators: %s: post type. */
+							/* translators: %s: field group. */
 							__( 'Verify: %s', 'normalized-fields' ),
-							typeLabel
+							label
 						) }
 			</h3>
 			<p className="nf-tools__status">
@@ -355,8 +409,22 @@ function JobPanel( { job, view, typeLabel } ) {
 					<code>
 						{ `wp nf port ${
 							action === 'port' ? 'run' : 'verify'
-						} --post-type=${ postType }` }
+						} --group=${ group }` }
 					</code>
+				</p>
+			) }
+			{ view.unsupported > 0 && ! isActive( phase ) && (
+				<p>
+					{ sprintf(
+						/* translators: %d: number of options pages. */
+						_n(
+							'%d options page was left out: it stores its values under an ID of its own, which Normalized Fields does not support.',
+							'%d options pages were left out: they store their values under IDs of their own, which Normalized Fields does not support.',
+							view.unsupported,
+							'normalized-fields'
+						),
+						view.unsupported
+					) }
 				</p>
 			) }
 			{ view.list.length > 0 && ! isActive( phase ) && (
@@ -366,20 +434,29 @@ function JobPanel( { job, view, typeLabel } ) {
 	);
 }
 
-function PortWizard() {
-	const types = portableTypes( window.nfAdmin?.site?.postTypes ?? [] );
+function PortWizard( { collections } ) {
+	const groups = [
+		{
+			value: ALL,
+			label: __( 'All field groups', 'normalized-fields' ),
+		},
+		...groupOptions( collections ),
+	];
+	const labelOf = ( key ) =>
+		groups.find( ( { value } ) => value === key )?.label;
 	const [ job, setJob ] = useState( remembered );
-	const [ postType, setPostType ] = useState(
-		job?.postType ?? types[ 0 ]?.value ?? ''
+	const [ group, setGroup ] = useState(
+		labelOf( job?.group ) ? job.group : ALL
 	);
 	const [ starting, setStarting ] = useState( false );
 	const view = job && jobView( job.data, job.unchanged, job.misses );
 	const active = Boolean( view ) && isActive( view.phase );
-	const blocked = ! postType || active || starting;
+	const blocked = active || starting;
 	const verifyNext =
 		job?.action === 'port' &&
-		job.postType === postType &&
-		view.phase === 'done';
+		job.group === group &&
+		view.phase === 'done' &&
+		view.objects > 0;
 
 	// Ask again after every answer, until the job has ended.
 	useEffect( () => {
@@ -423,13 +500,13 @@ function PortWizard() {
 			const { id } = await apiFetch( {
 				path: '/nf/v1/admin/tools/port',
 				method: 'POST',
-				data: { action, post_type: postType },
+				data: { action, group },
 			} );
-			remember( { id, action, postType } );
+			remember( { id, action, group } );
 			setJob( {
 				id,
 				action,
-				postType,
+				group,
 				data: null,
 				unchanged: 0,
 				misses: 0,
@@ -455,23 +532,20 @@ function PortWizard() {
 			className="nf-card nf-tools__panel"
 		>
 			<h2 id="nf-tools-port" className="nf-settings__title">
-				{ __( 'Port and verify', 'normalized-fields' ) }
+				{ __( 'Port ACF field groups', 'normalized-fields' ) }
 			</h2>
 			<p className="nf-muted">
 				{ __(
-					'Port copies the values of one post type from ACF into Normalized Fields; ACF keeps its own. Verify then compares every value. Both run in the background and can be repeated.',
+					'Port copies the values of a field group from ACF into Normalized Fields, wherever the group has values: posts, terms, users, comments and options pages. Only the field values are copied; the content itself does not change, and ACF keeps its own values. Verify then compares them. Both run in the background and can be repeated.',
 					'normalized-fields'
 				) }
 			</p>
 			<div className="nf-tools__row">
 				<SelectControl
-					label={ __( 'Post type', 'normalized-fields' ) }
-					value={ postType }
-					options={ types.map( ( type ) => ( {
-						value: type.value,
-						label: `${ type.label } (${ type.value })`,
-					} ) ) }
-					onChange={ setPostType }
+					label={ __( 'ACF field group', 'normalized-fields' ) }
+					value={ group }
+					options={ groups }
+					onChange={ setGroup }
 					disabled={ active }
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
@@ -500,10 +574,7 @@ function PortWizard() {
 					key={ job.id }
 					job={ job }
 					view={ view }
-					typeLabel={
-						types.find( ( type ) => type.value === job.postType )
-							?.label ?? job.postType
-					}
+					label={ labelOf( job.group ) ?? job.group }
 				/>
 			) }
 		</section>
@@ -595,7 +666,9 @@ export default function ToolsScreen() {
 					label={ __( 'Fields', 'normalized-fields' ) }
 				/>
 			</div>
-			{ totals.portable > 0 && <PortWizard /> }
+			{ totals.portable > 0 && (
+				<PortWizard collections={ collections } />
+			) }
 			{ offtype.length > 0 && <OffType items={ offtype } /> }
 			<SwitchPanel />
 			<section aria-labelledby="nf-tools-scan">

@@ -31,6 +31,18 @@ class AcfCopier {
 	public function __construct( private ?Bridge $bridge = null, private ?\Closure $meta = null, private ?\Closure $value = null, private ?\Closure $sink = null ) {}
 
 	/**
+	 * Whether ACF holds a value of a field for an object.
+	 *
+	 * @param int|string          $post_id ACF object ID.
+	 * @param array<string,mixed> $field   ACF field.
+	 * @return bool
+	 */
+	public function holds( int|string $post_id, array $field ): bool {
+		$ref = null !== $this->meta ? ( $this->meta )( $post_id, (string) $field['name'] ) : acf_get_metadata( $post_id, (string) $field['name'], true );
+		return $ref === $field['key'] || (string) ( $field['__key'] ?? $field['key'] ) === $ref;
+	}
+
+	/**
 	 * Copy one top-level field of one post.
 	 *
 	 * @param int|string          $post_id ACF object ID: 12, 'term_5', 'user_3', 'comment_7', 'options'.
@@ -38,9 +50,7 @@ class AcfCopier {
 	 * @return bool True when a value was copied; false when ACF holds none.
 	 */
 	public function copy( int|string $post_id, array $field ): bool {
-		$ref    = null !== $this->meta ? ( $this->meta )( $post_id, (string) $field['name'] ) : acf_get_metadata( $post_id, (string) $field['name'], true );
-		$source = (string) ( $field['__key'] ?? $field['key'] );
-		if ( $ref !== $field['key'] && $ref !== $source ) {
+		if ( ! $this->holds( $post_id, $field ) ) {
 			return false;
 		}
 		$value = null !== $this->value ? ( $this->value )( $post_id, $field ) : acf_get_value( $post_id, $field );
