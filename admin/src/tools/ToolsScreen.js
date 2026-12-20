@@ -5,6 +5,7 @@ import { Button, SelectControl, Spinner } from '@wordpress/components';
 import { Icon, info } from '@wordpress/icons';
 import { speak } from '@wordpress/a11y';
 import { notify } from '../toasts/store';
+import SwitchPanel from './SwitchPanel';
 import {
 	advance,
 	collectionStatus,
@@ -669,6 +670,7 @@ export default function ToolsScreen() {
 				<PortWizard collections={ collections } />
 			) }
 			{ offtype.length > 0 && <OffType items={ offtype } /> }
+			<SwitchPanel />
 			<section aria-labelledby="nf-tools-scan">
 				<h2 id="nf-tools-scan" className="nf-settings__title">
 					{ __( 'What ACF has', 'normalized-fields' ) }

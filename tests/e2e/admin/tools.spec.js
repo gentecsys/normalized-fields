@@ -31,6 +31,49 @@ const SCAN = {
 	offtype: [ { name: 'colours', type: 'text', arrays: 4, capped: false } ],
 };
 
+const switchDoc = () => ( {
+	collections: [
+		{
+			key: 'group_a',
+			title: 'Product details',
+			flexible: false,
+			stage: 'read-nf',
+			blockers: [ 'undecided' ],
+			fields: [
+				{
+					key: 'field_price',
+					name: 'price',
+					label: 'Price',
+					type: 'stars',
+					reasons: [ 'type', 'sql' ],
+					places: [ 'themes/shop/functions.php:42' ],
+					decision: '',
+					decided_by: '',
+					decided_at: '',
+				},
+			],
+		},
+		{
+			key: 'group_b',
+			title: 'Page sections',
+			flexible: true,
+			stage: 'shadow',
+			blockers: [ 'flexible' ],
+			fields: [],
+		},
+		{
+			key: 'group_c',
+			title: 'Opening hours',
+			flexible: false,
+			stage: 'shadow',
+			blockers: [],
+			fields: [],
+		},
+	],
+	other: [ 'plugins/legacy/report.php' ],
+	other_total: 1,
+} );
+
 /**
  * Answer the tools routes.
  *
@@ -45,6 +88,28 @@ async function answer( page, state ) {
 			const url = decodeURIComponent( route.request().url() );
 			if ( url.includes( '/tools/scan' ) ) {
 				return route.fulfill( { json: SCAN } );
+			}
+			if ( url.includes( '/tools/switch' ) ) {
+				if ( state.refuse ) {
+					return route.fulfill( {
+						status: 500,
+						json: { code: 'broken', message: 'Broken' },
+					} );
+				}
+				if ( route.request().method() === 'POST' ) {
+					const { field_key: key, decision } = route
+						.request()
+						.postDataJSON();
+					state.decided = { key, decision };
+					state.switchDoc.collections[ 0 ].fields[ 0 ].decision =
+						decision;
+					state.switchDoc.collections[ 0 ].fields[ 0 ].decided_by =
+						'Admin';
+					state.switchDoc.collections[ 0 ].fields[ 0 ].decided_at =
+						'2026-12-20T10:00:00+00:00';
+					state.switchDoc.collections[ 0 ].blockers = [];
+				}
+				return route.fulfill( { json: state.switchDoc } );
 			}
 			if ( url.includes( '/tools/port' ) ) {
 				const { action, group } = route.request().postDataJSON();
@@ -78,6 +143,7 @@ test( 'the Tools screen explains itself without ACF', async ( { page } ) => {
 test( 'scan, port, reload while it runs, verify', async ( { page } ) => {
 	test.setTimeout( 60000 );
 	const state = {
+		switchDoc: switchDoc(),
 		started: [],
 		job: {
 			status: 'queued',
@@ -179,4 +245,54 @@ test( 'scan, port, reload while it runs, verify', async ( { page } ) => {
 		'verify group_a',
 		'verify group_a',
 	] );
+} );
+
+test( 'the switch panel shows blockers and stores a decision', async ( {
+	page,
+} ) => {
+	const state = { started: [], job: null, switchDoc: switchDoc() };
+	await answer( page, state );
+	await login( page );
+	await page.goto( TOOLS );
+	await expect(
+		page.getByRole( 'heading', { name: 'Before going standalone' } )
+	).toBeVisible();
+	const cards = page.locator( '.nf-switch__list > li' );
+	await expect( cards ).toHaveCount( 2 );
+	await expect( cards.nth( 0 ) ).toContainText(
+		'1 field still needs a decision.'
+	);
+	await expect( cards.nth( 1 ) ).toContainText( 'Holds flexible content' );
+	await expect(
+		page.getByText( 'Nothing to decide for: Opening hours' )
+	).toBeVisible();
+	await expect( page.getByText( 'themes/shop/functions.php' ) ).toBeVisible();
+	await expect( page.getByText( 'plugins/legacy/report.php' ) ).toBeVisible();
+
+	const decision = page.getByRole( 'combobox', {
+		name: 'Decision for Price',
+	} );
+	await decision.focus();
+	await decision.selectOption( 'unsupported' );
+	await expect( cards.nth( 0 ) ).toContainText( 'Can go standalone' );
+	// The card stays where it is, the focus too, and the date is readable.
+	await expect( cards.nth( 0 ) ).toContainText(
+		/Decided by Admin on (?!2026-12-20T)/
+	);
+	await expect( cards.nth( 0 ) ).toContainText(
+		'wp nf stage group_a standalone'
+	);
+	await expect( decision ).toBeFocused();
+	expect( state.decided ).toEqual( {
+		key: 'field_price',
+		decision: 'unsupported',
+	} );
+
+	// A failed save goes back to the stored decision and says so.
+	state.refuse = true;
+	await decision.selectOption( 'adapter' );
+	await expect( page.locator( '.nf-toast__text' ) ).toHaveText(
+		'The decision could not be saved.'
+	);
+	await expect( decision ).toHaveValue( 'unsupported' );
 } );
