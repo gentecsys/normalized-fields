@@ -47,8 +47,8 @@ async function answer( page, state ) {
 				return route.fulfill( { json: SCAN } );
 			}
 			if ( url.includes( '/tools/port' ) ) {
-				const { action } = route.request().postDataJSON();
-				state.started.push( action );
+				const { action, group } = route.request().postDataJSON();
+				state.started.push( `${ action } ${ group }` );
 				return route.fulfill( {
 					status: 202,
 					json: { id: `job-${ action }` },
@@ -79,7 +79,11 @@ test( 'scan, port, reload while it runs, verify', async ( { page } ) => {
 	test.setTimeout( 60000 );
 	const state = {
 		started: [],
-		job: { status: 'queued', error: '', state: { posts: 50 } },
+		job: {
+			status: 'queued',
+			error: '',
+			state: { objects: 50, counts: { post: 50 } },
+		},
 	};
 	await login( page );
 	await answer( page, state );
@@ -94,43 +98,68 @@ test( 'scan, port, reload while it runs, verify', async ( { page } ) => {
 	await expect( cards.nth( 1 ) ).toContainText( 'sections' );
 	await expect( cards.nth( 2 ) ).toContainText( 'stars' );
 
+	// Field groups are offered, never post types; a group that cannot be ported is left out.
+	const select = page.getByRole( 'combobox', {
+		name: 'ACF field group',
+	} );
+	await expect( select.locator( 'option' ) ).toHaveText( [
+		'All field groups',
+		'Product details',
+		'Opening hours',
+	] );
+	await select.selectOption( 'group_a' );
+
 	await port.click();
 	await expect( panel ).toContainText( 'Porting: 50 posts so far.' );
 	await expect( port ).toHaveAttribute( 'aria-disabled', 'true' );
 
 	await page.reload();
+	await expect( select ).toHaveValue( 'group_a' );
 	await expect( panel ).toContainText( 'Porting: 50 posts so far.' );
 	state.job = {
 		status: 'done',
 		error: '',
-		state: { posts: 120, values: 1 },
+		state: {
+			objects: 123,
+			counts: { post: 120, user: 3 },
+			values: 1,
+		},
 	};
 	await expect( panel ).toContainText(
-		'Ported 120 posts, 1 value. Verify it next.'
+		'Ported 1 value from 120 posts, 3 users. Verify it next.'
 	);
 
 	state.job = {
 		status: 'done',
 		error: '',
 		state: {
-			posts: 120,
+			objects: 120,
+			counts: { post: 120 },
 			mismatches: 101,
-			list: [ { object: 7, field: 'price', paths: [ 'price' ] } ],
+			list: [
+				{ object: 7, field: 'price', paths: [ 'price' ] },
+				{ object: 'term_5', field: 'price', paths: [ 'price' ] },
+				{ object: 'options', field: 'price', paths: [ 'price' ] },
+			],
 		},
 	};
 	await verify.click();
 	await expect( panel ).toContainText( '101 values differ from ACF' );
-	await expect( panel ).toContainText( 'Showing the first 1 of 101.' );
-	await expect( panel.getByRole( 'link', { name: '#7' } ) ).toHaveAttribute(
-		'href',
-		'post.php?post=7&action=edit'
+	await expect( panel ).toContainText( 'Showing the first 3 of 101.' );
+	await expect(
+		panel.getByRole( 'link', { name: 'Post 7' } )
+	).toHaveAttribute( 'href', 'post.php?action=edit&post=7' );
+
+	await expect( panel.getByRole( 'link', { name: 'Term 5' } ) ).toHaveCount(
+		1
 	);
+	await expect( panel ).toContainText( 'Options page (options)' );
 
 	// A job that ended with an error of its own is a failure.
 	state.job = {
 		status: 'done',
 		error: 'acf_unavailable',
-		state: { posts: 1 },
+		state: { objects: 1, counts: { post: 1 } },
 	};
 	await verify.click();
 	await expect( panel ).toContainText(
@@ -144,5 +173,10 @@ test( 'scan, port, reload while it runs, verify', async ( { page } ) => {
 		timeout: 25000,
 	} );
 	await expect( page.locator( '.nf-toast__text' ) ).toHaveCount( 0 );
-	expect( state.started ).toEqual( [ 'port', 'verify', 'verify', 'verify' ] );
+	expect( state.started ).toEqual( [
+		'port group_a',
+		'verify group_a',
+		'verify group_a',
+		'verify group_a',
+	] );
 } );

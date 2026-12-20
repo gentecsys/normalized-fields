@@ -2,7 +2,7 @@
  * Pure helpers for the Tools screen.
  */
 
-/** Polls with no change in `state.posts` before a job counts as stalled. */
+/** Polls without progress before a job counts as stalled. */
 export const STALL_POLLS = 5;
 
 /** Failed status requests in a row before the screen stops asking. */
@@ -14,15 +14,17 @@ export const MAX_MISSES = 5;
  * A job is failed when `error` is set, also with status `done`.
  *
  * @param {Object} job       Answer of `GET /admin/tools/jobs/{id}`.
- * @param {number} unchanged Polls in a row where `state.posts` did not move.
+ * @param {number} unchanged Polls in a row without progress.
  * @param {number} misses    Status requests in a row that failed.
- * @return {{phase:string,posts:number,values:number,mismatches:number,list:Array,error:string}} View of the job.
+ * @return {{phase:string,objects:number,counts:Object,unsupported:number,values:number,mismatches:number,list:Array,error:string}} View of the job.
  */
 export function jobView( job, unchanged = 0, misses = 0 ) {
 	const state = job?.state ?? {};
 	const error = String( job?.error ?? '' );
 	const view = {
-		posts: Number( state.posts ) || 0,
+		objects: Number( state.objects ) || 0,
+		counts: state.counts ?? {},
+		unsupported: Number( state.unsupported ) || 0,
 		values: Number( state.values ) || 0,
 		mismatches: Number( state.mismatches ) || 0,
 		list: Array.isArray( state.list ) ? state.list : [],
@@ -59,12 +61,16 @@ export function isActive( phase ) {
  * @return {Object} Job.
  */
 export function advance( job, data ) {
-	const posts = ( d ) => Number( d?.state?.posts ) || 0;
+	const place = ( { state } ) =>
+		[ state?.kind, state?.after, state?.objects ].join();
 	return {
 		...job,
 		data,
 		misses: 0,
-		unchanged: posts( data ) === posts( job.data ) ? job.unchanged + 1 : 0,
+		unchanged:
+			job.data && place( data ) === place( job.data )
+				? job.unchanged + 1
+				: 0,
 	};
 }
 
@@ -82,11 +88,43 @@ export function collectionStatus( collection ) {
 }
 
 /**
- * Post types to offer: not those ACF keeps its own definitions in.
+ * The field groups that can be ported, as select options. Groups that share a title also show their key.
  *
- * @param {Array<{value:string}>} types Post types of the site.
- * @return {Array<{value:string}>} Post types.
+ * @param {Array<Object>} collections Entries of `collections`.
+ * @return {Array<{value:string,label:string}>} Options.
  */
-export function portableTypes( types ) {
-	return types.filter( ( type ) => ! type.value.startsWith( 'acf-' ) );
+export function groupOptions( collections ) {
+	const groups = collections.filter(
+		( item ) => collectionStatus( item ) !== 'skipped'
+	);
+	const title = ( item ) => item.title || item.key;
+	return groups.map( ( item ) => ( {
+		value: item.key,
+		label: groups.some(
+			( other ) => other !== item && title( other ) === title( item )
+		)
+			? `${ title( item ) } (${ item.key })`
+			: title( item ),
+	} ) );
+}
+
+const EDIT = {
+	post: 'post.php?action=edit&post=',
+	term: 'term.php?tag_ID=',
+	user: 'user-edit.php?user_id=',
+	comment: 'comment.php?action=editcomment&c=',
+};
+
+/**
+ * Kind, ID and edit link of an object a verify lists.
+ *
+ * @param {number|string} object ACF object ID: 12, `term_5`, `user_3`, `comment_7` or an options page.
+ * @return {{kind:string,id:string,href:string}} Parts; no link for an options page.
+ */
+export function objectLink( object ) {
+	const [ , kind = 'post', id ] =
+		/^(?:(term|user|comment)_)?(\d+)$/.exec( String( object ) ) ?? [];
+	return id
+		? { kind, id, href: EDIT[ kind ] + id }
+		: { kind: 'option', id: String( object ), href: '' };
 }
