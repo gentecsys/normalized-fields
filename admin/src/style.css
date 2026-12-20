@@ -1710,3 +1710,34 @@ a.nf-collection-title:focus-visible {
 .nf-tools__job .nf-tools__table thead th {
 	color: var(--nf-text);
 }
+
+/* Switch panel */
+.nf-switch__list {
+	grid-template-columns: 1fr;
+}
+
+.nf-switch__fields,
+.nf-switch__reasons,
+.nf-switch__places,
+.nf-switch__blockers {
+	margin: 12px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nf-switch__field {
+	padding: 12px 0;
+	border-top: 1px solid var(--nf-stone-200);
+}
+
+.nf-switch__reasons li,
+.nf-switch__blockers li {
+	margin: 4px 0;
+	color: var(--nf-text);
+}
+
+.nf-switch__places li {
+	margin: 2px 0;
+	color: var(--nf-muted);
+	overflow-wrap: anywhere;
+}

@@ -31,6 +31,33 @@ const SCAN = {
 	offtype: [ { name: 'colours', type: 'text', arrays: 4, capped: false } ],
 };
 
+const SWITCH = {
+	collections: [
+		{
+			key: 'group_a',
+			title: 'Product details',
+			flexible: false,
+			stage: 'mirror',
+			blockers: [ 'undecided' ],
+			fields: [
+				{
+					key: 'field_price',
+					name: 'price',
+					label: 'Price',
+					type: 'stars',
+					reasons: [ 'type', 'sql' ],
+					places: [ 'themes/shop/functions.php:42' ],
+					decision: '',
+					decided_by: '',
+					decided_at: '',
+				},
+			],
+		},
+	],
+	other: [ 'plugins/legacy/report.php' ],
+	other_total: 1,
+};
+
 /**
  * Answer the tools routes.
  *
@@ -45,6 +72,20 @@ async function answer( page, state ) {
 			const url = decodeURIComponent( route.request().url() );
 			if ( url.includes( '/tools/scan' ) ) {
 				return route.fulfill( { json: SCAN } );
+			}
+			if ( url.includes( '/tools/switch' ) ) {
+				if ( route.request().method() === 'POST' ) {
+					const { field_key: key, decision } = route
+						.request()
+						.postDataJSON();
+					state.decided = { key, decision };
+					SWITCH.collections[ 0 ].fields[ 0 ].decision = decision;
+					SWITCH.collections[ 0 ].fields[ 0 ].decided_by = 'Admin';
+					SWITCH.collections[ 0 ].fields[ 0 ].decided_at =
+						'2026-12-20 10:00:00';
+					SWITCH.collections[ 0 ].blockers = [];
+				}
+				return route.fulfill( { json: SWITCH } );
 			}
 			if ( url.includes( '/tools/port' ) ) {
 				const { action } = route.request().postDataJSON();
@@ -145,4 +186,30 @@ test( 'scan, port, reload while it runs, verify', async ( { page } ) => {
 	} );
 	await expect( page.locator( '.nf-toast__text' ) ).toHaveCount( 0 );
 	expect( state.started ).toEqual( [ 'port', 'verify', 'verify', 'verify' ] );
+} );
+
+test( 'the switch panel shows blockers and stores a decision', async ( {
+	page,
+} ) => {
+	const state = { started: [], job: null };
+	await answer( page, state );
+	await login( page );
+	await page.goto( TOOLS );
+	await expect(
+		page.getByRole( 'heading', { name: 'Before going standalone' } )
+	).toBeVisible();
+	await expect(
+		page.getByText( 'Some flagged fields have no decision yet.' )
+	).toBeVisible();
+	await expect( page.getByText( 'themes/shop/functions.php' ) ).toBeVisible();
+	await expect( page.getByText( 'plugins/legacy/report.php' ) ).toBeVisible();
+	await page
+		.getByLabel( 'Decision' )
+		.selectOption( { label: 'Accept that it is unsupported' } );
+	await expect( page.getByText( 'Decided by Admin' ) ).toBeVisible();
+	expect( state.decided ).toEqual( {
+		key: 'field_price',
+		decision: 'unsupported',
+	} );
+	await expect( page.getByText( 'Can go standalone' ) ).toBeVisible();
 } );
