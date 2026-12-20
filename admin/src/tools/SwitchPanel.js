@@ -1,11 +1,12 @@
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
 import { Button, SelectControl, Spinner } from '@wordpress/components';
 import { speak } from '@wordpress/a11y';
 import { notify } from '../toasts/store';
 import {
-	applyReport,
+	inOrderOf,
+	nothingToDecide,
 	pendingCount,
 	sortCollections,
 	splitPlace,
@@ -20,25 +21,25 @@ const BADGES = {
 	standalone: [ 'neutral', __( 'Standalone', 'normalized-fields' ) ],
 };
 
+/** A missing decision is told by the number of fields instead. */
 const BLOCKERS = {
 	flexible: __(
 		'Holds flexible content, which Normalized Fields does not support.',
 		'normalized-fields'
 	),
-	undecided: __(
-		'Some flagged fields have no decision yet.',
-		'normalized-fields'
-	),
 	'no-mirror': __(
-		'A field is set to mirror, but ACF values are not written to both stores. Turn on writing to both first.',
+		'A field is set to mirror, but nothing keeps wp_postmeta current for standalone collections. Decide again, or run:',
 		'normalized-fields'
 	),
 };
 
 const REASONS = {
-	type: __( 'NF does not know this field type', 'normalized-fields' ),
+	type: __(
+		'Normalized Fields does not know this field type',
+		'normalized-fields'
+	),
 	sql: __(
-		'Code on this site reads its value with raw SQL',
+		'Code on this site reads it from the database directly, and would miss new values',
 		'normalized-fields'
 	),
 };
@@ -47,15 +48,18 @@ const CHOICES = [
 	{ value: '', label: __( 'Choose…', 'normalized-fields' ), disabled: true },
 	{
 		value: 'mirror',
-		label: __( 'Mirror to wp_postmeta', 'normalized-fields' ),
+		label: __( 'Mirror: keep wp_postmeta current', 'normalized-fields' ),
 	},
 	{
 		value: 'adapter',
-		label: __( 'The code uses an adapter', 'normalized-fields' ),
+		label: __( 'Adapter: other code covers it', 'normalized-fields' ),
 	},
 	{
 		value: 'unsupported',
-		label: __( 'Accept that it is unsupported', 'normalized-fields' ),
+		label: __(
+			'Unsupported: accept that it stops working',
+			'normalized-fields'
+		),
 	},
 ];
 
@@ -66,8 +70,7 @@ function when( value ) {
 		: new Date( time ).toLocaleString();
 }
 
-function Field( { field, busy, onDecide } ) {
-	const id = `nf-switch-${ field.key }`;
+function Field( { field, value, onDecide } ) {
 	return (
 		<li className="nf-switch__field">
 			<div className="nf-tools__head">
@@ -107,12 +110,14 @@ function Field( { field, busy, onDecide } ) {
 				<SelectControl
 					__nextHasNoMarginBottom
 					__next40pxDefaultSize
-					id={ id }
-					label={ __( 'Decision', 'normalized-fields' ) }
-					value={ field.decision || '' }
+					label={ sprintf(
+						/* translators: %s: field label. */
+						__( 'Decision for %s', 'normalized-fields' ),
+						field.label || field.name
+					) }
+					value={ value }
 					options={ CHOICES }
-					disabled={ busy === field.key }
-					onChange={ ( value ) => onDecide( field, value ) }
+					onChange={ ( decision ) => onDecide( field, decision ) }
 				/>
 			</div>
 			{ field.decision && field.decided_by && (
@@ -129,7 +134,7 @@ function Field( { field, busy, onDecide } ) {
 	);
 }
 
-function Collection( { item, busy, onDecide } ) {
+function Collection( { item, chosen, onDecide } ) {
 	const status = switchStatus( item );
 	const [ tone, label ] = BADGES[ status ];
 	const pending = pendingCount( item );
@@ -158,14 +163,26 @@ function Collection( { item, busy, onDecide } ) {
 					) }
 				</p>
 			) }
-			{ status === 'blocked' && (
-				<ul className="nf-switch__blockers">
-					{ item.blockers.map( ( blocker ) => (
-						<li key={ blocker }>
-							{ BLOCKERS[ blocker ] ?? blocker }
-						</li>
-					) ) }
-				</ul>
+			{ ( item.blockers ?? [] )
+				.filter( ( blocker ) => BLOCKERS[ blocker ] )
+				.map( ( blocker ) => (
+					<p key={ blocker }>
+						{ BLOCKERS[ blocker ] }
+						{ blocker === 'no-mirror' && (
+							<>
+								{ ' ' }
+								<code>
+									wp option update nf_write_both owned
+								</code>
+							</>
+						) }
+					</p>
+				) ) }
+			{ status === 'ready' && (
+				<p className="nf-muted">
+					{ __( 'Move it with:', 'normalized-fields' ) }{ ' ' }
+					<code>{ `wp nf stage ${ item.key } standalone` }</code>
+				</p>
 			) }
 			{ ( item.fields ?? [] ).length > 0 && (
 				<ul className="nf-switch__fields" aria-labelledby={ headingId }>
@@ -173,7 +190,7 @@ function Collection( { item, busy, onDecide } ) {
 						<Field
 							key={ field.key }
 							field={ field }
-							busy={ busy }
+							value={ chosen[ field.key ] ?? field.decision }
 							onDecide={ onDecide }
 						/>
 					) ) }
@@ -193,41 +210,59 @@ function Collection( { item, busy, onDecide } ) {
 export default function SwitchPanel() {
 	const [ report, setReport ] = useState( null );
 	const [ error, setError ] = useState( false );
-	const [ busy, setBusy ] = useState( '' );
+	const [ searching, setSearching ] = useState( false );
+	// Choices on their way to the server; the last one of a field wins.
+	const [ chosen, setChosen ] = useState( {} );
+	const queue = useRef( Promise.resolve() );
 
-	const load = ( fresh = false ) => {
+	const load = async ( fresh = false ) => {
 		setError( false );
-		return apiFetch( { path: fresh ? `${ PATH }?fresh=1` : PATH } )
-			.then( ( data ) =>
-				setReport( ( prev ) => applyReport( prev, data ) )
-			)
-			.catch( () => {
-				setError( true );
+		setSearching( true );
+		try {
+			const next = await apiFetch( {
+				path: fresh ? `${ PATH }?fresh=1` : PATH,
+			} );
+			setReport( {
+				...next,
+				collections: sortCollections( next.collections ),
+			} );
+			if ( fresh ) {
+				speak(
+					__( 'The code was searched again.', 'normalized-fields' )
+				);
+			}
+		} catch {
+			setError( true );
+			if ( fresh ) {
 				notify(
 					'error',
-					__( 'The check could not be loaded.', 'normalized-fields' )
+					__( 'The code could not be searched.', 'normalized-fields' )
 				);
-			} );
+			}
+		}
+		setSearching( false );
 	};
 
 	useEffect( () => {
 		load();
 	}, [] );
 
-	const decide = async ( field, decision ) => {
-		setBusy( field.key );
+	const save = async ( field, decision ) => {
 		try {
 			const next = await apiFetch( {
 				path: PATH,
 				method: 'POST',
 				data: { field_key: field.key, decision },
 			} );
-			setReport( ( prev ) => applyReport( prev, next ) );
+			setReport( ( prev ) => ( {
+				...next,
+				collections: inOrderOf( prev.collections, next.collections ),
+			} ) );
 			speak(
 				sprintf(
 					/* translators: %s: field name. */
 					__( 'Decision saved for %s.', 'normalized-fields' ),
-					field.name
+					field.label || field.name
 				)
 			);
 		} catch {
@@ -236,7 +271,17 @@ export default function SwitchPanel() {
 				__( 'The decision could not be saved.', 'normalized-fields' )
 			);
 		}
-		setBusy( '' );
+		setChosen( ( prev ) =>
+			prev[ field.key ] === decision
+				? { ...prev, [ field.key ]: undefined }
+				: prev
+		);
+	};
+
+	// One after the other: the server keeps all decisions in one list.
+	const decide = ( field, decision ) => {
+		setChosen( ( prev ) => ( { ...prev, [ field.key ]: decision } ) );
+		queue.current = queue.current.then( () => save( field, decision ) );
 	};
 
 	if ( error && ! report ) {
@@ -272,55 +317,65 @@ export default function SwitchPanel() {
 		);
 	}
 
-	const collections = sortCollections( report.collections );
+	const clear = report.collections.filter( nothingToDecide );
+	const collections = report.collections.filter(
+		( item ) => ! nothingToDecide( item )
+	);
 	const other = report.other ?? [];
 	return (
-		<section aria-labelledby="nf-tools-switch">
+		<section aria-labelledby="nf-tools-switch" className="nf-switch">
 			<h2 id="nf-tools-switch" className="nf-settings__title">
 				{ __( 'Before going standalone', 'normalized-fields' ) }
 			</h2>
 			<p className="nf-muted">
 				{ __(
-					'A collection can leave ACF only when every flagged field has a decision. Moving it is done with wp nf stage, which checks the same list.',
+					'Once a collection is standalone, Normalized Fields no longer writes its values to wp_postmeta. Fields that would be affected are listed here and need a decision first.',
 					'normalized-fields'
 				) }
 			</p>
 			<div className="nf-tools__row">
 				<Button
 					variant="secondary"
-					disabled={ busy !== '' }
+					isBusy={ searching }
+					disabled={ searching }
+					accessibleWhenDisabled
+					__next40pxDefaultSize
 					onClick={ () => load( true ) }
 				>
 					{ __( 'Search the code again', 'normalized-fields' ) }
 				</Button>
 			</div>
-			{ collections.length === 0 ? (
-				<p className="nf-muted">
-					{ __( 'No collections to check.', 'normalized-fields' ) }
-				</p>
-			) : (
+			{ collections.length > 0 && (
 				<ul className="nf-tools__cards nf-switch__list">
 					{ collections.map( ( item ) => (
 						<Collection
 							key={ item.key }
 							item={ item }
-							busy={ busy }
+							chosen={ chosen }
 							onDecide={ decide }
 						/>
 					) ) }
 				</ul>
 			) }
+			{ clear.length > 0 && (
+				<p className="nf-switch__clear">
+					{ __( 'Nothing to decide for:', 'normalized-fields' ) }{ ' ' }
+					{ clear
+						.map( ( item ) => item.title || item.key )
+						.join( ', ' ) }
+				</p>
+			) }
 			{ other.length > 0 && (
-				<div className="nf-card nf-tools__panel">
+				<div className="nf-card nf-tools__panel nf-switch__other">
 					<h3 className="nf-tools__subtitle">
 						{ __(
-							'Code that queries postmeta directly',
+							'Other code that reads the database directly',
 							'normalized-fields'
 						) }
 					</h3>
 					<p className="nf-muted">
 						{ __(
-							'These files use raw SQL on postmeta but name no field Normalized Fields could match. Check them by hand.',
+							'These files query the postmeta table without naming a field. Check by hand whether they need values of a collection you want to move.',
 							'normalized-fields'
 						) }
 					</p>

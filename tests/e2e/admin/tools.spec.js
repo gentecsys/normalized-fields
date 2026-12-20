@@ -37,7 +37,7 @@ const switchDoc = () => ( {
 			key: 'group_a',
 			title: 'Product details',
 			flexible: false,
-			stage: 'mirror',
+			stage: 'read-nf',
 			blockers: [ 'undecided' ],
 			fields: [
 				{
@@ -52,6 +52,22 @@ const switchDoc = () => ( {
 					decided_at: '',
 				},
 			],
+		},
+		{
+			key: 'group_b',
+			title: 'Page sections',
+			flexible: true,
+			stage: 'shadow',
+			blockers: [ 'flexible' ],
+			fields: [],
+		},
+		{
+			key: 'group_c',
+			title: 'Opening hours',
+			flexible: false,
+			stage: 'shadow',
+			blockers: [],
+			fields: [],
 		},
 	],
 	other: [ 'plugins/legacy/report.php' ],
@@ -74,6 +90,12 @@ async function answer( page, state ) {
 				return route.fulfill( { json: SCAN } );
 			}
 			if ( url.includes( '/tools/switch' ) ) {
+				if ( state.refuse ) {
+					return route.fulfill( {
+						status: 500,
+						json: { code: 'broken', message: 'Broken' },
+					} );
+				}
 				if ( route.request().method() === 'POST' ) {
 					const { field_key: key, decision } = route
 						.request()
@@ -235,18 +257,42 @@ test( 'the switch panel shows blockers and stores a decision', async ( {
 	await expect(
 		page.getByRole( 'heading', { name: 'Before going standalone' } )
 	).toBeVisible();
+	const cards = page.locator( '.nf-switch__list > li' );
+	await expect( cards ).toHaveCount( 2 );
+	await expect( cards.nth( 0 ) ).toContainText(
+		'1 field still needs a decision.'
+	);
+	await expect( cards.nth( 1 ) ).toContainText( 'Holds flexible content' );
 	await expect(
-		page.getByText( 'Some flagged fields have no decision yet.' )
+		page.getByText( 'Nothing to decide for: Opening hours' )
 	).toBeVisible();
 	await expect( page.getByText( 'themes/shop/functions.php' ) ).toBeVisible();
 	await expect( page.getByText( 'plugins/legacy/report.php' ) ).toBeVisible();
-	await page
-		.getByLabel( 'Decision' )
-		.selectOption( { label: 'Accept that it is unsupported' } );
-	await expect( page.getByText( 'Decided by Admin' ) ).toBeVisible();
+
+	const decision = page.getByRole( 'combobox', {
+		name: 'Decision for Price',
+	} );
+	await decision.focus();
+	await decision.selectOption( 'unsupported' );
+	await expect( cards.nth( 0 ) ).toContainText( 'Can go standalone' );
+	// The card stays where it is, the focus too, and the date is readable.
+	await expect( cards.nth( 0 ) ).toContainText(
+		/Decided by Admin on (?!2026-12-20T)/
+	);
+	await expect( cards.nth( 0 ) ).toContainText(
+		'wp nf stage group_a standalone'
+	);
+	await expect( decision ).toBeFocused();
 	expect( state.decided ).toEqual( {
 		key: 'field_price',
 		decision: 'unsupported',
 	} );
-	await expect( page.getByText( 'Can go standalone' ) ).toBeVisible();
+
+	// A failed save goes back to the stored decision and says so.
+	state.refuse = true;
+	await decision.selectOption( 'adapter' );
+	await expect( page.locator( '.nf-toast__text' ) ).toHaveText(
+		'The decision could not be saved.'
+	);
+	await expect( decision ).toHaveValue( 'unsupported' );
 } );

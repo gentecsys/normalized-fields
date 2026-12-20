@@ -39,13 +39,21 @@ test( 'blocked collections come first', () => {
 	);
 } );
 
-test( 'a new document replaces the old one only when it has collections', () => {
-	const old = { collections: [] };
-	assert.equal(
-		h.applyReport( old, { collections: [ 1 ] } ).collections.length,
-		1
+test( 'cards keep their place after a decision', () => {
+	const keys = ( list ) => list.map( ( c ) => c.key );
+	const of = ( ...list ) => list.map( ( key ) => ( { key } ) );
+	assert.deepEqual(
+		keys( h.inOrderOf( of( 'c', 'a' ), of( 'a', 'new', 'c' ) ) ),
+		[ 'c', 'a', 'new' ]
 	);
-	assert.equal( h.applyReport( old, {} ), old );
+} );
+
+test( 'collections with nothing to decide', () => {
+	const is = h.nothingToDecide;
+	assert.equal( is( { blockers: [], fields: [] } ), true );
+	assert.equal( is( { blockers: [], fields: [ {} ] } ), false );
+	assert.equal( is( { blockers: [ 'flexible' ], fields: [] } ), false );
+	assert.equal( is( { stage: 'standalone', blockers: [] } ), false );
 } );
 
 test( 'places split into file and line', () => {

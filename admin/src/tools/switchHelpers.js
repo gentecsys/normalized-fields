@@ -46,14 +46,31 @@ export function sortCollections( collections ) {
 }
 
 /**
- * Take the new document from the route, or keep the old one if it is empty.
+ * Collections in the order the screen shows now, so that a card does not move away under the pointer after a decision.
  *
- * @param {Object} report Document from the switch route.
- * @param {Object} next   New document from the route.
- * @return {Object} The new document.
+ * @param {Object[]} shown Collections on the screen.
+ * @param {Object[]} next  The same collections with new data.
+ * @return {Object[]} `next` in the order of `shown`; new ones last.
  */
-export function applyReport( report, next ) {
-	return next?.collections ? next : report;
+export function inOrderOf( shown, next ) {
+	const place = ( item ) => {
+		const at = shown.findIndex( ( { key } ) => key === item.key );
+		return at < 0 ? shown.length : at;
+	};
+	return [ ...next ].sort( ( a, b ) => place( a ) - place( b ) );
+}
+
+/**
+ * Whether a collection can go standalone as it is.
+ *
+ * @param {Object} collection Collection from the switch route.
+ * @return {boolean} True with no flagged field and no blocker, unless it is standalone already.
+ */
+export function nothingToDecide( collection ) {
+	return (
+		switchStatus( collection ) === 'ready' &&
+		( collection.fields ?? [] ).length === 0
+	);
 }
 
 /**

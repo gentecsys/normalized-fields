@@ -1712,26 +1712,45 @@ a.nf-collection-title:focus-visible {
 }
 
 /* Switch panel */
+.nf-switch {
+	margin-bottom: 32px;
+}
+
+.nf-switch__list > li {
+	margin: 0;
+}
+
+.nf-tools .nf-switch__clear {
+	margin-top: 16px;
+}
+
+.nf-switch__other {
+	margin: 24px 0 0;
+}
+
 .nf-switch__list {
 	grid-template-columns: 1fr;
 }
 
 .nf-switch__fields,
 .nf-switch__reasons,
-.nf-switch__places,
-.nf-switch__blockers {
+.nf-switch__places {
 	margin: 12px 0 0;
 	padding: 0;
 	list-style: none;
 }
 
 .nf-switch__field {
-	padding: 12px 0;
+	margin: 0;
+	padding: 16px 0;
 	border-top: 1px solid var(--nf-stone-200);
 }
 
-.nf-switch__reasons li,
-.nf-switch__blockers li {
+.nf-switch__field:last-child {
+	padding-bottom: 0;
+}
+
+.nf-switch__reasons li {
 	margin: 4px 0;
 	color: var(--nf-text);
 }
