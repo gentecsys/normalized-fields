@@ -11,10 +11,10 @@ namespace NF\Rest;
 
 use NF\Core\Jobs\JobRunner;
 use NF\Install\Upgrader;
-use NF\Migration\AcfSource;
 use NF\Migration\ScanReport;
-use NF\Migration\SwitchDecisions;
+use NF\Migration\SwitchReport;
 use NF\Pivot\SlotSync;
+use NF\Plugin;
 
 /**
  * Starts and reports the same jobs as `wp nf port`. Administrators only.
@@ -32,19 +32,12 @@ final class AdminToolsController {
 	/**
 	 * Constructor.
 	 *
-	 * @param JobRunner       $jobs      Job runner.
-	 * @param ScanReport      $scan      Scan report builder.
-	 * @param SlotSync        $slots     Assigns the slots of the ported post type.
-	 * @param SwitchDecisions $decisions Decisions for flagged fields.
-	 * @param AcfSource       $source    ACF field groups.
+	 * @param JobRunner    $jobs   Job runner.
+	 * @param ScanReport   $scan   Scan report builder.
+	 * @param SlotSync     $slots  Assigns the slots of the ported post type.
+	 * @param SwitchReport $readiness What stands between a collection and standalone.
 	 */
-	public function __construct(
-		private readonly JobRunner $jobs,
-		private readonly ScanReport $scan,
-		private readonly SlotSync $slots = new SlotSync(),
-		private readonly SwitchDecisions $decisions = new SwitchDecisions(),
-		private readonly AcfSource $source = new AcfSource()
-	) {}
+	public function __construct( private readonly JobRunner $jobs, private readonly ScanReport $scan, private readonly SlotSync $slots = new SlotSync(), private readonly SwitchReport $readiness = new SwitchReport() ) {}
 
 	/**
 	 * Hook route registration.
@@ -84,18 +77,22 @@ final class AdminToolsController {
 			$ns,
 			'/admin/tools/switch',
 			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'switchState' ),
-				'permission_callback' => array( $this, 'canManage' ),
-			)
-		);
-		register_rest_route(
-			$ns,
-			'/admin/tools/switch/decide',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'decide' ),
-				'permission_callback' => array( $this, 'canManage' ),
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'switchState' ),
+					'permission_callback' => array( $this, 'canManage' ),
+					'args'                => array(
+						'fresh' => array(
+							'type'    => 'boolean',
+							'default' => false,
+						),
+					),
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'decide' ),
+					'permission_callback' => array( $this, 'canManage' ),
+				),
 			)
 		);
 		register_rest_route(
@@ -107,78 +104,6 @@ final class AdminToolsController {
 				'permission_callback' => array( $this, 'canManage' ),
 			)
 		);
-	}
-
-	/**
-	 * Flagged fields per collection, with the decision stored for each.
-	 *
-	 * @return \WP_REST_Response|\WP_Error
-	 */
-	public function switchState() {
-		if ( ! $this->scan->available() ) {
-			return new \WP_Error( 'nf_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
-		}
-		$decided     = $this->decisions->all();
-		$collections = array();
-		foreach ( $this->source->groups() as $group ) {
-			$flagged = $this->decisions->flagged( $group );
-			if ( array() === $flagged ) {
-				continue;
-			}
-			$fields  = array();
-			$pending = 0;
-			foreach ( $flagged as $field ) {
-				$row = $decided[ $field['key'] ] ?? null;
-				if ( null === $row ) {
-					++$pending;
-				} else {
-					$user    = get_userdata( $row['user'] );
-					$field  += array(
-						'decision'   => $row['decision'],
-						'decided_by' => $user ? $user->display_name : '',
-						'decided_at' => gmdate( 'c', $row['time'] ),
-					);
-				}
-				$fields[] = $field;
-			}
-			$collections[] = array(
-				'key'     => (string) ( $group['key'] ?? '' ),
-				'title'   => (string) ( $group['title'] ?? '' ),
-				'stage'   => \NF\Plugin::ownership()->stage( (string) ( $group['key'] ?? '' ) )->value,
-				'pending' => $pending,
-				'fields'  => $fields,
-			);
-		}
-		return $this->respond( array( 'collections' => $collections ) );
-	}
-
-	/**
-	 * Record a decision for one flagged field.
-	 *
-	 * @param \WP_REST_Request $request Request.
-	 * @return \WP_REST_Response|\WP_Error
-	 */
-	public function decide( \WP_REST_Request $request ) {
-		$body     = $request->get_json_params();
-		$body     = is_array( $body ) ? $body : array();
-		$key      = is_string( $body['field_key'] ?? null ) ? sanitize_key( $body['field_key'] ) : '';
-		$decision = is_string( $body['decision'] ?? null ) ? sanitize_key( $body['decision'] ) : '';
-		if ( ! $this->scan->available() ) {
-			return new \WP_Error( 'nf_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
-		}
-		$known = false;
-		foreach ( $this->source->groups() as $group ) {
-			foreach ( $this->decisions->flagged( $group ) as $field ) {
-				$known = $known || $field['key'] === $key;
-			}
-		}
-		if ( ! $known ) {
-			return new \WP_Error( 'nf_bad_field', __( 'That field was not flagged by the scan.', 'normalized-fields' ), array( 'status' => 400 ) );
-		}
-		if ( ! $this->decisions->decide( $key, $decision, get_current_user_id(), time() ) ) {
-			return new \WP_Error( 'nf_bad_decision', __( 'The decision must be mirror, adapter or unsupported.', 'normalized-fields' ), array( 'status' => 400 ) );
-		}
-		return $this->switchState();
 	}
 
 	/**
@@ -234,6 +159,54 @@ final class AdminToolsController {
 			return new \WP_Error( 'nf_job_not_started', __( 'The job could not be started.', 'normalized-fields' ), array( 'status' => 500 ) );
 		}
 		return $this->respond( array( 'id' => $id ), 202 );
+	}
+
+	/**
+	 * Every collection with its stage, its flagged fields, their decisions and what keeps it from going standalone.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function switchState( \WP_REST_Request $request ) {
+		if ( ! $this->scan->available() ) {
+			return new \WP_Error( 'nf_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
+		$report = $this->readiness->build( 'GET' === $request->get_method() && (bool) $request['fresh'] );
+		foreach ( $report['collections'] as &$collection ) {
+			$collection['stage'] = Plugin::ownership()->stage( $collection['key'] )->value;
+			foreach ( $collection['fields'] as &$field ) {
+				$user                = $field['decided_by'] > 0 ? get_userdata( $field['decided_by'] ) : false;
+				$field['decided_by'] = $user ? $user->display_name : '';
+				$field['decided_at'] = $field['decided_at'] > 0 ? gmdate( 'c', $field['decided_at'] ) : '';
+			}
+			unset( $field );
+		}
+		unset( $collection );
+		return $this->respond( $report );
+	}
+
+	/**
+	 * Record a decision for a flagged field and return the new state.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function decide( \WP_REST_Request $request ) {
+		if ( ! $this->scan->available() ) {
+			return new \WP_Error( 'nf_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
+		$body     = $request->get_json_params();
+		$key      = is_array( $body ) && is_string( $body['field_key'] ?? null ) ? $body['field_key'] : '';
+		$decision = is_array( $body ) && is_string( $body['decision'] ?? null ) ? $body['decision'] : '';
+		// The key is only compared with the flagged fields; it may hold capitals, so it is not cleaned.
+		$done = $this->readiness->decide( $key, $decision, get_current_user_id() );
+		if ( null === $done ) {
+			return new \WP_Error( 'nf_bad_field', __( 'That field does not need a decision.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		if ( ! $done ) {
+			return new \WP_Error( 'nf_bad_decision', __( 'The decision must be mirror, adapter or unsupported.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		return $this->switchState( $request );
 	}
 
 	/**

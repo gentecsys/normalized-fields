@@ -1,36 +1,74 @@
 <?php
 /**
- * `nf/v1/admin/tools/switch*`: decisions for flagged fields.
+ * `nf/v1/admin/tools/switch` and the standalone guard of `wp nf stage`.
  *
  * @package NF
  */
 
-// phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, WordPress.WP.AlternativeFunctions
 
 use NF\Core\Jobs\JobRunner;
+use NF\Core\Ownership;
+use NF\Core\Stage;
+use NF\Core\StageCommand;
 use NF\Install\Upgrader;
 use NF\Migration\AcfSource;
+use NF\Migration\PostmetaReaders;
 use NF\Migration\ScanReport;
 use NF\Migration\SwitchDecisions;
+use NF\Migration\SwitchReport;
+use NF\Pivot\SlotSync;
 use NF\Rest\AdminToolsController;
 
+require_once dirname( __DIR__ ) . '/Core/JobCommandTestCli.php';
+
 /**
- * Flagged fields need a decision, recorded with user and time.
+ * Flagged fields need a decision, recorded with user and time, before their collection goes standalone.
  */
 class AdminToolsSwitchRestTest extends WP_UnitTestCase {
+
+	/**
+	 * Directory with the code to search.
+	 *
+	 * @var string
+	 */
+	private string $dir = '';
+
+	/**
+	 * Code that reads fields with raw SQL.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		$this->dir = get_temp_dir() . 'nf-switch-' . wp_generate_password( 6, false );
+		mkdir( $this->dir );
+		$this->code( 'report.php', "<?php\n// price_note is only named in a comment.\n\$wpdb->get_col( \"SELECT meta_value FROM {\$wpdb->postmeta}\n\tWHERE meta_key = 'Price' OR meta_key LIKE 'hours\\_%'\" );\n" );
+		$this->code( 'any.php', "<?php\n\$wpdb->query( \"DELETE FROM {\$wpdb->postmeta} WHERE post_id = 1\" );\n" );
+		$this->code( 'api.php', "<?php\necho get_post_meta( 1, 'plain', true );\n" );
+	}
 
 	/**
 	 * Reset state.
 	 */
 	public function tear_down(): void {
+		array_map( 'unlink', (array) glob( $this->dir . '/*' ) );
+		rmdir( $this->dir );
 		wp_set_current_user( 0 );
-		delete_option( SwitchDecisions::OPTION );
 		$GLOBALS['wp_rest_server'] = null;
 		parent::tear_down();
 	}
 
 	/**
-	 * Source with one flagged field nested in a Series, one known field, one flexible field.
+	 * Write a file to search.
+	 *
+	 * @param string $name File name.
+	 * @param string $code Source.
+	 */
+	private function code( string $name, string $code ): void {
+		file_put_contents( $this->dir . '/' . $name, $code );
+	}
+
+	/**
+	 * Field groups as ACF would give them.
 	 *
 	 * @param bool $on Whether ACF counts as active.
 	 * @return AcfSource
@@ -59,28 +97,32 @@ class AdminToolsSwitchRestTest extends WP_UnitTestCase {
 			 * @return array<int,array<string,mixed>>
 			 */
 			public function groups(): array {
+				$field = static fn( string $key, string $name, string $type, array $sub = array() ): array => array( 'key' => $key, 'name' => $name, 'label' => ucfirst( $name ), 'type' => $type ) + ( array() === $sub ? array() : array( 'sub_fields' => $sub ) );
 				return array(
-					array( 'key' => 'group_a', 'title' => 'A', 'fields' => array(
-						array( 'key' => 'field_text', 'name' => 'text', 'label' => 'Text', 'type' => 'text' ),
-						array( 'key' => 'field_rep', 'name' => 'rep', 'label' => 'Rep', 'type' => 'repeater', 'sub_fields' => array(
-							array( 'key' => 'field_cal', 'name' => 'cal', 'label' => 'Cal', 'type' => 'calendar_pro' ),
-						) ),
-						array( 'key' => 'field_flex', 'name' => 'flex', 'label' => 'Flex', 'type' => 'flexible_content' ),
-					) ),
-					array( 'key' => 'group_b', 'title' => 'B', 'fields' => array( array( 'key' => 'field_b', 'name' => 'b', 'label' => 'B', 'type' => 'text' ) ) ),
+					array( 'key' => 'group_a', 'title' => 'A', 'fields' => array( $field( 'field_Price', 'Price', 'number' ), $field( 'field_note', 'price_note', 'text' ), $field( 'field_hours', 'hours', 'repeater', array( $field( 'field_cal', 'cal', 'calendar_pro' ) ) ) ) ),
+					array( 'key' => 'group_b', 'title' => 'B', 'fields' => array( $field( 'field_plain', 'plain', 'text' ) ) ),
+					array( 'key' => 'group_c', 'title' => 'C', 'fields' => array( $field( 'field_flex', 'flex', 'flexible_content' ) ) ),
 				);
 			}
 		};
 	}
 
 	/**
-	 * Register the routes and sign in.
+	 * A report over the test code.
 	 *
 	 * @param bool $acf Whether ACF is active.
-	 * @return WP_REST_Server
+	 * @return SwitchReport
 	 */
-	private function server( bool $acf = true ): WP_REST_Server {
-		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
+	private function report( bool $acf = true ): SwitchReport {
+		return new SwitchReport( $this->source( $acf ), new SwitchDecisions(), new PostmetaReaders( array( 'themes/t' => $this->dir ) ) );
+	}
+
+	/**
+	 * Register the routes and sign in as an administrator.
+	 *
+	 * @param bool $acf Whether ACF is active.
+	 */
+	private function boot( bool $acf = true ): void {
 		foreach ( $GLOBALS['wp_filter']['rest_api_init']->callbacks ?? array() as $priority => $callbacks ) {
 			foreach ( $callbacks as $callback ) {
 				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof AdminToolsController ) {
@@ -88,87 +130,140 @@ class AdminToolsSwitchRestTest extends WP_UnitTestCase {
 				}
 			}
 		}
-		$source = $this->source( $acf );
-		( new AdminToolsController( new JobRunner( array() ), new ScanReport( $source, false ), new NF\Pivot\SlotSync(), new SwitchDecisions(), $source ) )->register();
+		( new AdminToolsController( new JobRunner( array() ), new ScanReport( $this->source( $acf ), false ), new SlotSync(), $this->report( $acf ) ) )->register();
 		$GLOBALS['wp_rest_server'] = null;
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		return rest_get_server();
+		rest_get_server();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator', 'display_name' => 'Ada' ) ) );
 	}
 
 	/**
 	 * Send a request.
 	 *
-	 * @param WP_REST_Server      $server Server.
 	 * @param string              $method Method.
-	 * @param string              $route  Route.
-	 * @param array<string,mixed> $body   Body.
+	 * @param array<string,mixed> $body   JSON body.
+	 * @param bool                $fresh  Search the code again.
 	 * @return WP_REST_Response
 	 */
-	private function send( WP_REST_Server $server, string $method, string $route, array $body = array() ): WP_REST_Response {
-		$req = new WP_REST_Request( $method, $route );
-		$req->set_header( 'Content-Type', 'application/json' );
-		$req->set_body( (string) wp_json_encode( $body ) );
-		return $server->dispatch( $req );
+	private function send( string $method, array $body = array(), bool $fresh = false ): WP_REST_Response {
+		$request = new WP_REST_Request( $method, '/nf/v1/admin/tools/switch' );
+		if ( 'POST' === $method ) {
+			$request->set_header( 'Content-Type', 'application/json' );
+			$request->set_body( (string) wp_json_encode( $body ) );
+		} elseif ( $fresh ) {
+			$request->set_query_params( array( 'fresh' => '1' ) );
+		}
+		return rest_get_server()->dispatch( $request );
 	}
 
 	/**
-	 * Only collections with flagged fields are listed; flexible content is not a decision.
+	 * Run `wp nf stage`.
+	 *
+	 * @param string $collection Collection key.
+	 * @return string[] Lines.
+	 */
+	private function standalone( string $collection ): array {
+		WP_CLI::$lines = array();
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
+		update_option( Ownership::MODE_OPTION, 'bridge' );
+		try {
+			( new StageCommand( new Ownership(), null, null, null, $this->report() ) )( array( $collection, 'standalone' ), array() );
+		} catch ( RuntimeException $e ) {
+			unset( $e );
+		}
+		return WP_CLI::$lines;
+	}
+
+	/**
+	 * Fields named in a file with raw SQL and fields of unknown types are flagged, with the place or type.
 	 */
 	public function test_lists_flagged_fields(): void {
-		$res = $this->send( $this->server(), 'GET', '/nf/v1/admin/tools/switch' );
-		$this->assertSame( 200, $res->get_status() );
-		$this->assertSame( 'private, no-store', $res->get_headers()['Cache-Control'] );
-		$list = $res->get_data()['collections'];
-		$this->assertCount( 1, $list );
-		$this->assertSame( 'group_a', $list[0]['key'] );
-		$this->assertSame( 1, $list[0]['pending'] );
-		$this->assertSame( 'field_cal', $list[0]['fields'][0]['key'] );
-		$this->assertSame( 'calendar_pro', $list[0]['fields'][0]['type'] );
+		$this->boot();
+		$response = $this->send( 'GET' );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'private, no-store', $response->get_headers()['Cache-Control'] );
+		$data = $response->get_data();
+		$this->assertSame(
+			array( 'field_Price' => array( 'sql' ), 'field_hours' => array( 'sql' ), 'field_cal' => array( 'type' ) ),
+			array_column( $data['collections'][0]['fields'], 'reasons', 'key' )
+		);
+		$this->assertSame( array( 'themes/t/report.php:4' ), $data['collections'][0]['fields'][0]['places'] );
+		$this->assertSame( array( array( 'undecided' ), array(), array( 'flexible' ) ), array_column( $data['collections'], 'blockers' ) );
+		$this->assertSame( array( array( 'themes/t/any.php:2' ), 1 ), array( $data['other'], $data['other_total'] ) );
 	}
 
 	/**
-	 * A decision is stored with the user and time, and clears the pending count.
+	 * A decision is stored with user and time; a new reason asks again.
 	 */
-	public function test_decide_records_user_and_time(): void {
-		$server = $this->server();
-		$res    = $this->send( $server, 'POST', '/nf/v1/admin/tools/switch/decide', array( 'field_key' => 'field_cal', 'decision' => 'unsupported' ) );
-		$this->assertSame( 200, $res->get_status() );
-		$row = $res->get_data()['collections'][0];
-		$this->assertSame( 0, $row['pending'] );
-		$this->assertSame( 'unsupported', $row['fields'][0]['decision'] );
-		$this->assertNotSame( '', $row['fields'][0]['decided_at'] );
-		$this->assertSame( get_current_user_id(), ( new SwitchDecisions() )->all()['field_cal']['user'] );
+	public function test_decide(): void {
+		$this->boot();
+		$field = $this->send( 'POST', array( 'field_key' => 'field_Price', 'decision' => 'unsupported' ) )->get_data()['collections'][0]['fields'][0];
+		$this->assertSame( array( 'unsupported', 'Ada' ), array( $field['decision'], $field['decided_by'] ) );
+		$this->assertNotSame( '', $field['decided_at'] );
+
+		$this->send( 'POST', array( 'field_key' => 'field_cal', 'decision' => 'adapter' ) );
+		$decided = fn(): array => array_column( $this->send( 'GET', array(), true )->get_data()['collections'][0]['fields'], 'decision', 'key' );
+		$this->assertSame( array( 'field_Price' => 'unsupported', 'field_hours' => '', 'field_cal' => 'adapter' ), $decided() );
+		( new SwitchDecisions() )->decide( 'field_Price', 'unsupported', array( 'type' ), 1 );
+		$this->assertSame( '', $decided()['field_Price'], 'It was decided before code read the field.' );
 	}
 
 	/**
 	 * Bad input is refused and nothing is stored.
 	 */
-	public function test_decide_refuses_bad_input(): void {
-		$server = $this->server();
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/switch/decide', array( 'field_key' => 'field_cal', 'decision' => 'later' ) )->get_status() );
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/switch/decide', array( 'field_key' => 'field_text', 'decision' => 'mirror' ) )->get_status() );
+	public function test_refuses_bad_input(): void {
+		$this->boot();
+		foreach ( array( array( 'field_Price', 'later' ), array( 'field_plain', 'mirror' ), array( array( 'x' ), 'mirror' ) ) as [ $key, $decision ] ) {
+			$this->assertSame( 400, $this->send( 'POST', array( 'field_key' => $key, 'decision' => $decision ) )->get_status() );
+		}
 		$this->assertSame( array(), ( new SwitchDecisions() )->all() );
 	}
 
 	/**
-	 * Without ACF there is nothing to decide, and visitors and editors are refused.
+	 * Only administrators, and only with ACF.
 	 */
 	public function test_needs_acf_and_admin(): void {
-		$this->assertSame( 409, $this->send( $this->server( false ), 'GET', '/nf/v1/admin/tools/switch' )->get_status() );
-		$server = $this->server();
+		$this->boot( false );
+		$this->assertSame( 409, $this->send( 'GET' )->get_status() );
+		$this->assertSame( 409, $this->send( 'POST', array( 'field_key' => 'field_Price', 'decision' => 'mirror' ) )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertSame( 403, $this->send( $server, 'GET', '/nf/v1/admin/tools/switch' )->get_status() );
+		$this->assertSame( 403, $this->send( 'GET' )->get_status() );
+		$this->assertSame( 403, $this->send( 'POST' )->get_status() );
 	}
 
 	/**
-	 * Pending lists only undecided flagged fields.
+	 * The command refuses until every flagged field is decided, and until a mirror is really kept.
 	 */
-	public function test_pending(): void {
-		$group = $this->source()->groups()[0];
-		$d     = new SwitchDecisions();
-		$this->assertCount( 1, $d->pending( $group ) );
-		$this->assertFalse( $d->decide( 'field_cal', 'nope', 1, 1 ) );
-		$this->assertTrue( $d->decide( 'field_cal', 'mirror', 1, 1 ) );
-		$this->assertSame( array(), $d->pending( $group ) );
+	public function test_stage_command_guard(): void {
+		$this->assertStringContainsString( 'need a decision (mirror, adapter or unsupported): Price (read in themes/t/report.php:4), hours (read in themes/t/report.php:4), cal (type calendar_pro).', $this->standalone( 'group_a' )[0] );
+		$this->assertStringContainsString( 'flexible content', $this->standalone( 'group_c' )[0] );
+		$this->assertStringContainsString( 'not loaded', $this->standalone( 'group_gone' )[0] );
+		$this->assertSame( 'group_b: shadow -> standalone.', $this->standalone( 'group_b' )[0] );
+
+		$report = $this->report();
+		foreach ( array( 'field_Price' => 'mirror', 'field_hours' => 'unsupported', 'field_cal' => 'adapter' ) as $key => $decision ) {
+			$this->assertTrue( $report->decide( $key, $decision, 1 ) );
+		}
+		$this->assertStringContainsString( 'nf_write_both owned', $this->standalone( 'group_a' )[0] );
+		$this->assertSame( Stage::Shadow, ( new Ownership() )->stage( 'group_a' ) );
+		update_option( Ownership::WRITE_BOTH_OPTION, Ownership::WRITE_BOTH_OWNED );
+		$this->assertSame( 'group_a: shadow -> standalone.', $this->standalone( 'group_a' )[0] );
+	}
+
+	/**
+	 * The command searches the code itself: a reader added since the screen's search still blocks.
+	 */
+	public function test_stage_command_searches_again(): void {
+		$this->report()->build();
+		$this->code( 'new.php', "<?php\n\$wpdb->get_var( \"SELECT meta_value FROM {\$wpdb->postmeta} WHERE meta_key = 'plain'\" );\n" );
+		$this->assertStringContainsString( 'plain (read in themes/t/new.php:2)', $this->standalone( 'group_b' )[0] );
+	}
+
+	/**
+	 * The code of this site is found, without NF and ACF.
+	 */
+	public function test_active_code(): void {
+		$code = PostmetaReaders::activeCode();
+		$this->assertContains( get_stylesheet_directory(), $code );
+		$this->assertArrayNotHasKey( 'plugins/normalized-fields', $code );
 	}
 }
