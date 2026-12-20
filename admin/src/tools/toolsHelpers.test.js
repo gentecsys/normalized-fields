@@ -9,7 +9,7 @@ test( 'tools helpers', () => {
 		'running'
 	);
 	assert.equal(
-		h.jobView( { status: 'running', state: {} }, 5 ).phase,
+		h.jobView( { status: 'running', state: {} }, 10 ).phase,
 		'stalled'
 	);
 	assert.equal(
@@ -38,7 +38,11 @@ test( 'tools helpers', () => {
 	assert.equal( h.isActive( 'failed' ), false );
 
 	assert.equal( h.errorText( 'no_post_type' ), 'No post type was given.' );
-	assert.equal( h.errorText( 'odd' ), 'odd' );
+	assert.equal( h.errorText( 'odd' ), 'It failed.' );
+	assert.equal( h.shouldGiveUp( 1, 0 ), false );
+	assert.equal( h.shouldGiveUp( 3, 0 ), true );
+	assert.equal( h.shouldGiveUp( 1, 404 ), true );
+	assert.equal( h.shouldGiveUp( 1, 503 ), false );
 	assert.equal( h.mismatchPaths( { paths: [ 'a', 'b' ] } ), 'a, b' );
 	assert.equal( h.mismatchPaths( {} ), '' );
 	assert.equal( h.listIsCut( 250, 100 ), true );

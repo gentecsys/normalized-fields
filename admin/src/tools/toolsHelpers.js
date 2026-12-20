@@ -3,7 +3,21 @@
  */
 
 /** Polls with no change in `state.posts` before a job counts as stalled. */
-export const STALL_POLLS = 5;
+export const STALL_POLLS = 10;
+
+/** Failed polls in a row before polling stops. */
+export const MAX_POLL_FAILURES = 3;
+
+/**
+ * Whether to stop polling after a failed request.
+ *
+ * @param {number} failures Failed polls in a row, this one included.
+ * @param {number} status   HTTP status of the failure, if any.
+ * @return {boolean} True when polling should stop.
+ */
+export function shouldGiveUp( failures, status = 0 ) {
+	return ( status >= 400 && status < 500 ) || failures >= MAX_POLL_FAILURES;
+}
 
 /**
  * What a job poll means for the screen.
@@ -59,7 +73,7 @@ export function errorText( code, trans = ( text ) => text ) {
 		),
 		no_post_type: trans( 'No post type was given.' ),
 	};
-	return known[ code ] ?? code;
+	return known[ code ] ?? trans( 'It failed.' );
 }
 
 /**

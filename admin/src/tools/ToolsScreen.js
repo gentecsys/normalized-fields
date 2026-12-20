@@ -12,6 +12,7 @@ import {
 	jobView,
 	listIsCut,
 	mismatchPaths,
+	shouldGiveUp,
 } from './toolsHelpers';
 
 const POLL_MS = 3000;
@@ -30,6 +31,7 @@ const ERRORS = {
 		'ACF or Secure Custom Fields was switched off while the job ran.',
 		'normalized-fields'
 	),
+	'It failed.': __( 'It failed.', 'normalized-fields' ),
 	'No post type was given.': __(
 		'No post type was given.',
 		'normalized-fields'
@@ -295,6 +297,7 @@ function PortWizard() {
 			return undefined;
 		}
 		let stopped = false;
+		let failures = 0;
 		const poll = async () => {
 			try {
 				const data = await apiFetch( {
@@ -303,6 +306,7 @@ function PortWizard() {
 				if ( stopped ) {
 					return;
 				}
+				failures = 0;
 				setJob( ( prev ) => {
 					if ( ! prev || prev.id !== live ) {
 						return prev;
@@ -319,11 +323,28 @@ function PortWizard() {
 					};
 				} );
 			} catch ( error ) {
-				if ( ! stopped ) {
-					notify(
-						'error',
-						error?.message ||
-							__( 'Could not read the job.', 'normalized-fields' )
+				failures++;
+				if (
+					! stopped &&
+					shouldGiveUp( failures, error?.data?.status )
+				) {
+					stopped = true;
+					// Stop for good: one message, controls come back.
+					setJob( ( prev ) =>
+						prev && prev.id === live
+							? {
+									...prev,
+									data: {
+										...( prev.data ?? {} ),
+										error:
+											error?.message ||
+											__(
+												'Could not read the job.',
+												'normalized-fields'
+											),
+									},
+								}
+							: prev
 					);
 				}
 			}
