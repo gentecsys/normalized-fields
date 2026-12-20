@@ -21,7 +21,7 @@ const JOB_STATUS = {
 function Jobs( { jobs } ) {
 	return (
 		<div className="nf-card nf-tools__panel">
-			<h2 id="nf-health-jobs" className="nf-settings__title">
+			<h2 className="nf-settings__title">
 				{ __( 'Recent background jobs', 'normalized-fields' ) }
 			</h2>
 			{ jobs.length === 0 ? (
@@ -30,9 +30,6 @@ function Jobs( { jobs } ) {
 				</p>
 			) : (
 				<table className="nf-health__jobs">
-					<caption className="screen-reader-text">
-						{ __( 'Recent background jobs', 'normalized-fields' ) }
-					</caption>
 					<thead>
 						<tr>
 							<th scope="col">

@@ -67,3 +67,9 @@ test( 'timestamps are in seconds', () => {
 	assert.equal( h.whenSeconds( 0 ), '' );
 	assert.notEqual( h.whenSeconds( 1766000000 ), '' );
 } );
+
+test( 'a slot count of zero is a warning', () => {
+	const data = base();
+	data.slots.list.size = 0;
+	assert.equal( tone( h.buildChecks( data ), 'slots' ), 'warning' );
+} );

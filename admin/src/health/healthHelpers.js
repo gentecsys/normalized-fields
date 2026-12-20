@@ -206,21 +206,30 @@ export function buildChecks( health ) {
 				}
 	);
 
+	const empty =
+		( slots.count?.size ?? 0 ) < 1 || ( slots.list?.size ?? 0 ) < 1;
 	checks.push( {
 		id: 'slots',
-		tone: 'success',
-		label: __( 'Set', 'normalized-fields' ),
+		tone: empty ? 'warning' : 'success',
+		label: empty
+			? __( 'Off', 'normalized-fields' )
+			: __( 'Set', 'normalized-fields' ),
 		title: __( 'Expensive query slots', 'normalized-fields' ),
-		text: sprintf(
-			/* translators: 1: number of count slots, 2: number of list slots, 3: slots one visitor may use for lists. */
-			__(
-				'%1$d slots for counts and %2$d for cold lists run at once. One visitor may hold %3$d list slots.',
-				'normalized-fields'
-			),
-			slots.count?.size ?? 0,
-			slots.list?.size ?? 0,
-			slots.list?.share ?? 0
-		),
+		text: empty
+			? __(
+					'A slot count is zero, so public queries of that kind are always refused.',
+					'normalized-fields'
+				)
+			: sprintf(
+					/* translators: 1: number of count slots, 2: number of list slots, 3: slots one visitor may use for lists. */
+					__(
+						'%1$d slots for counts and %2$d for cold lists run at once. One visitor may hold %3$d list slots.',
+						'normalized-fields'
+					),
+					slots.count.size,
+					slots.list.size,
+					slots.list.share ?? 0
+				),
 	} );
 
 	return checks;
