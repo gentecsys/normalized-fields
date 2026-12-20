@@ -14,6 +14,7 @@ import OptionsPageEditor from './optionspages/OptionsPageEditor';
 import OptionsPagesScreen from './optionspages/OptionsPagesScreen';
 import SettingsScreen from './settings/SettingsScreen';
 import ToastRegion from './toasts/ToastRegion';
+import ToolsScreen from './tools/ToolsScreen';
 
 const pulse = (
 	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -311,6 +312,10 @@ export default function App() {
 				onOpen={ ( slug ) => navigate( 'options-pages', slug ) }
 			/>
 		);
+	}
+
+	if ( current === 'tools' ) {
+		screen = <ToolsScreen />;
 	}
 
 	if ( current === 'settings' ) {
