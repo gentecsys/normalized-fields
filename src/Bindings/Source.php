@@ -27,6 +27,13 @@ final class Source {
 	private \Closure $read;
 
 	/**
+	 * Visibility results this request, by viewer and object (a Query Loop binds the same objects many times).
+	 *
+	 * @var array<string,array{acf_id:mixed,fields:array<string,array<string,mixed>>}|null>
+	 */
+	private array $readable = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @param ObjectFieldsController $objects  Visibility rules and exposed fields.
@@ -117,31 +124,32 @@ final class Source {
 	}
 
 	/**
-	 * The post of the block's context, or 0.
+	 * The post of the block's context; outside one (a single template, say), the current post; or 0.
 	 *
 	 * @param object|null $block Block instance.
 	 * @return int
 	 */
 	private function contextPost( ?object $block ): int {
 		$context = is_object( $block ) && isset( $block->context ) && is_array( $block->context ) ? $block->context : array();
-		return absint( $context['postId'] ?? 0 );
+		$id      = absint( $context['postId'] ?? 0 );
+		return $id > 0 ? $id : absint( get_the_ID() );
 	}
 
 	/**
 	 * Resolve `current`, `post:<id>`, `term:<id>`, `user:<id>`, `comment:<id>` or `option` to a type and ID.
 	 *
-	 * @param string $target_arg Object argument.
-	 * @param int    $current    The block context's post ID.
+	 * @param string $spec    Object argument.
+	 * @param int    $current The block context's post ID.
 	 * @return array{0:string,1:string}|null
 	 */
-	private function target( string $target_arg, int $current ): ?array {
-		if ( 'option' === $target_arg ) {
+	private function target( string $spec, int $current ): ?array {
+		if ( 'option' === $spec ) {
 			return array( 'options', 'option' );
 		}
-		if ( 'current' === $target_arg ) {
+		if ( 'current' === $spec ) {
 			return $current > 0 ? array( 'post', (string) $current ) : null;
 		}
-		if ( 1 === preg_match( '/^(post|term|user|comment):([0-9]+)$/', $target_arg, $m ) ) {
+		if ( 1 === preg_match( '/^(post|term|user|comment):([0-9]+)$/', $spec, $m ) ) {
 			return array( $m[1], $m[2] );
 		}
 		return null;
@@ -162,7 +170,11 @@ final class Source {
 		if ( null === $target || '' === $key ) {
 			return null;
 		}
-		$readable = $this->objects->readable( $target[0], $target[1] );
+		$memo = get_current_user_id() . '|' . $target[0] . '|' . $target[1];
+		if ( ! array_key_exists( $memo, $this->readable ) ) {
+			$this->readable[ $memo ] = $this->objects->readable( $target[0], $target[1] );
+		}
+		$readable = $this->readable[ $memo ];
 		$field    = null === $readable ? null : $this->find( $readable['fields'], $key );
 		if ( null === $readable || null === $field ) {
 			return null;
@@ -171,6 +183,8 @@ final class Source {
 		$value = $this->exposure->project( $field, ( $this->read )( (string) $field['key'], $readable['acf_id'], $formatted ), array() );
 		if ( null !== $row || '' !== $sub ) {
 			$value = $this->inRow( $field, $value, (int) $row, $sub );
+		} elseif ( $formatted && in_array( (string) ( $field['type'] ?? '' ), array( 'image', 'file' ), true ) ) {
+			$value = $this->attachment( $value, $attribute );
 		}
 		return $this->text( $value, $attribute );
 	}
@@ -217,6 +231,30 @@ final class Source {
 		$rows = array_values( $value );
 		$cell = $exposed && isset( $rows[ $row ] ) && is_array( $rows[ $row ] ) ? ( $rows[ $row ][ $sub ] ?? null ) : null;
 		return is_object( $cell ) ? (array) $cell : $cell;
+	}
+
+	/**
+	 * An image or file returned as an ID or URL, as the array an image attribute picks from.
+	 *
+	 * @param mixed  $value     Field value.
+	 * @param string $attribute Bound attribute name.
+	 * @return mixed
+	 */
+	private function attachment( mixed $value, string $attribute ): mixed {
+		if ( ! in_array( $attribute, array( 'id', 'url', 'alt', 'title', 'caption' ), true ) || ! is_scalar( $value ) || '' === (string) $value ) {
+			return $value;
+		}
+		$id = is_numeric( $value ) ? (int) $value : attachment_url_to_postid( (string) $value );
+		if ( $id < 1 || 'attachment' !== get_post_type( $id ) ) {
+			return 'url' === $attribute && ! is_numeric( $value ) ? $value : null;
+		}
+		return array(
+			'ID'      => $id,
+			'url'     => (string) wp_get_attachment_url( $id ),
+			'alt'     => (string) get_post_meta( $id, '_wp_attachment_image_alt', true ),
+			'title'   => get_the_title( $id ),
+			'caption' => (string) wp_get_attachment_caption( $id ),
+		);
 	}
 
 	/**
