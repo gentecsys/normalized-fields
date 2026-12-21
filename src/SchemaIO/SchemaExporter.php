@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace NF\SchemaIO;
 
+use NF\Acf\LocalRegistry;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -94,6 +96,26 @@ final class SchemaExporter {
 			'groups'   => $groups,
 			'warnings' => $warnings,
 		);
+	}
+
+	/**
+	 * Collections of the local registry, each with its fields, optionally only some keys.
+	 *
+	 * @param LocalRegistry $registry Registry (it keeps fields apart from their collection).
+	 * @param string[]      $only     Collection keys to keep; empty for all.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function fromRegistry( LocalRegistry $registry, array $only = array() ): array {
+		$groups = array();
+		foreach ( $registry->groups() as $group ) {
+			$key = (string) ( $group['key'] ?? '' );
+			if ( array() !== $only && ! in_array( $key, $only, true ) ) {
+				continue;
+			}
+			$group['fields'] = $registry->fields( $key );
+			$groups[]        = $group;
+		}
+		return $groups;
 	}
 
 	/**
