@@ -118,11 +118,7 @@ class SchemaDiffTest extends WP_UnitTestCase {
 		$site = $this->group(
 			'group_a',
 			array(
-				array(
-					'ID' => 0, 'key' => 'field_a', 'label' => 'A', 'name' => 'a', 'type' => 'select', 'instructions' => '', 'required' => 0, 'conditional_logic' => 0,
-					'wrapper' => array( 'width' => '', 'class' => '', 'id' => '' ), 'menu_order' => 0, 'parent' => 'group_a', 'aria-label' => '', 'allow_in_bindings' => 0,
-					'choices' => array( 'b' => 'B', 'a' => 'A' ), 'nf' => array( 'rest_filterable' => 1, 'slot' => 's1' ), '_name' => 'a', 'local' => 'php', '_valid' => 1,
-				),
+				array( 'ID' => 0, 'key' => 'field_a', 'label' => 'A', 'name' => 'a', 'type' => 'select', 'instructions' => '', 'required' => 0, 'conditional_logic' => 0, 'wrapper' => array( 'width' => '', 'class' => '', 'id' => '' ), 'menu_order' => 0, 'parent' => 'group_a', 'aria-label' => '', 'allow_in_bindings' => 0, 'choices' => array( 'b' => 'B', 'a' => 'A' ), 'nf' => array( 'rest_filterable' => 1, 'slot' => 's1' ), '_name' => 'a', 'local' => 'php', '_valid' => 1 ),
 			),
 			array( 'ID' => 0, 'menu_order' => 0, 'position' => 'normal', 'hide_on_screen' => '', 'active' => true, 'enable_acf_abilities' => 1, 'local' => 'php', '_valid' => true )
 		);
