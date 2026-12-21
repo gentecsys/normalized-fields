@@ -9,6 +9,7 @@
 
 declare(strict_types=1);
 
+use NF\SchemaIO\SchemaExporter;
 use NF\SchemaIO\SchemaReader;
 
 /**
@@ -34,10 +35,10 @@ class SchemaReaderExportTest extends WP_UnitTestCase {
 				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
 			)
 		);
-		$group           = acf_get_field_group( 'group_nf_export' );
-		$group['fields'] = acf_get_fields( $group );
-		$group           = acf_prepare_field_group_for_export( $group );
-		$json            = acf_json_encode( array( $group ) );
+		$loaded           = acf_get_field_group( 'group_nf_export' );
+		$loaded['fields'] = acf_get_fields( $loaded );
+		$group            = acf_prepare_field_group_for_export( $loaded );
+		$json             = acf_json_encode( array( $group ) );
 
 		$read = ( new SchemaReader() )->read( $json );
 		$this->assertSame( array(), $read['errors'] );
@@ -45,5 +46,9 @@ class SchemaReaderExportTest extends WP_UnitTestCase {
 		$this->assertSame( array(), array_diff( array_keys( $read['unknown_types'] ), array( 'nav_menu' ) ) );
 		$this->assertTrue( $read['ok'] );
 		$this->assertSame( json_decode( $json, true ), $read['collections'] );
+
+		// Written back as ACF JSON, the file is what ACF wrote; and the group as loaded exports as ACF exports it.
+		$this->assertSame( json_decode( $json, true ), SchemaExporter::acf( $read['collections'] )['groups'] );
+		$this->assertSame( array( $group ), SchemaExporter::acf( array( $loaded ) )['groups'] );
 	}
 }
