@@ -26,8 +26,11 @@ class SchemaExporterTest extends WP_UnitTestCase {
 			'title'     => 'A',
 			'nf_hash'   => 'sha256:abc',
 			'nf_source' => 'db',
+			'ID'        => 0,
+			'local'     => 'php',
+			'_valid'    => true,
 			'fields'    => array(
-				array( 'key' => 'field_a', 'name' => 'a', 'type' => 'text', 'nf' => array( 'filterable' => true, 'slot' => 's1' ) ),
+				array( 'key' => 'field_a', 'name' => 'a', 'type' => 'text', 'nf' => array( 'filterable' => 1, 'slot' => 's1' ), 'ID' => 0, 'parent' => 'group_a', 'menu_order' => 0, '_name' => 'a', '_valid' => 1, 'local' => 'php' ),
 				array(
 					'key'        => 'field_r',
 					'name'       => 'r',
@@ -48,7 +51,9 @@ class SchemaExporterTest extends WP_UnitTestCase {
 		$this->assertSame( '1970-01-01T00:00:00Z', $bundle['exported'] );
 		$this->assertArrayHasKey( 'nf', $bundle['collections'][0]['fields'][0] );
 		$this->assertSame( 'sha256:abc', $bundle['collections'][0]['nf_hash'] );
-		$this->assertArrayNotHasKey( 'nf_source', $bundle['collections'][0] );
+		$this->assertSame( array( 'key', 'title', 'nf_hash', 'fields' ), array_keys( $bundle['collections'][0] ), 'Keys ACF adds on load are dropped.' );
+		$this->assertSame( array( 'key', 'name', 'type', 'nf' ), array_keys( $bundle['collections'][0]['fields'][0] ) );
+		$this->assertSame( array( 'filterable' => true, 'slot' => 's1' ), $bundle['collections'][0]['fields'][0]['nf'] );
 		$this->assertArrayNotHasKey( 'post_types', $bundle );
 		$this->assertCount( 1, $bundle['taxonomies'] );
 	}
@@ -60,6 +65,8 @@ class SchemaExporterTest extends WP_UnitTestCase {
 		$out = SchemaExporter::acf( array( $this->group() ) );
 		$this->assertStringNotContainsString( '"nf', SchemaExporter::encode( $out['groups'] ) );
 		$this->assertSame( array(), $out['warnings'] );
+		$this->assertSame( array( 'key', 'title', 'fields' ), array_keys( $out['groups'][0] ) );
+		$this->assertSame( array( 'key', 'name', 'type' ), array_keys( $out['groups'][0]['fields'][0] ) );
 		$this->assertSame( 'fancy', $out['groups'][0]['fields'][1]['sub_fields'][0]['type'] );
 	}
 

@@ -14,7 +14,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Pure transforms from collections to export documents; nothing is read from or written to the site. NF JSON keeps
  * every setting. ACF JSON removes the `nf` blocks and NF's own collection keys so ACF and SCF import it unchanged,
- * and downgrades NF-only field types with a warning. Every other key is passed through untouched.
+ * and downgrades NF-only field types with a warning. Both drop what ACF adds when it loads a collection, as ACF's own
+ * export does; every other key is passed through untouched.
  */
 final class SchemaExporter {
 
@@ -26,7 +27,22 @@ final class SchemaExporter {
 	/**
 	 * Collection keys that belong to NF only.
 	 */
-	private const NF_GROUP_KEYS = array( 'nf', 'nf_hash', 'nf_source' );
+	private const NF_GROUP_KEYS = array( 'nf', 'nf_hash' );
+
+	/**
+	 * Collection keys added on load, which ACF's export removes too; `nf_source` says where NF read it from.
+	 */
+	private const LOADED_GROUP_KEYS = array( 'ID', 'local', '_valid', 'nf_source', 'local_file' );
+
+	/**
+	 * Field keys added on load (`acf_prepare_field_for_export()`), and `local`, which says where it was registered.
+	 */
+	private const LOADED_FIELD_KEYS = array( 'ID', 'prefix', 'value', 'menu_order', 'id', 'class', 'parent', '_name', '_prepare', '_valid', 'local' );
+
+	/**
+	 * On/off settings in an `nf` block, written as true or false (the builder stores 1).
+	 */
+	private const NF_FLAGS = array( 'filterable', 'rest_filterable', 'count', 'count_date' );
 
 	/**
 	 * NF JSON bundle.
@@ -44,8 +60,7 @@ final class SchemaExporter {
 			'collections'       => array(),
 		);
 		foreach ( $collections as $group ) {
-			unset( $group['nf_source'] );
-			$bundle['collections'][] = $group;
+			$bundle['collections'][] = self::group( $group, true );
 		}
 		foreach ( array( 'post_types', 'taxonomies', 'options_pages' ) as $section ) {
 			if ( ! empty( $definitions[ $section ] ) ) {
@@ -65,7 +80,8 @@ final class SchemaExporter {
 		$groups   = array();
 		$warnings = array();
 		foreach ( $collections as $group ) {
-			$key = (string) ( $group['key'] ?? '' );
+			$key   = (string) ( $group['key'] ?? '' );
+			$group = self::group( $group, false );
 			foreach ( self::NF_GROUP_KEYS as $nf_key ) {
 				unset( $group[ $nf_key ] );
 			}
@@ -104,6 +120,47 @@ final class SchemaExporter {
 		 */
 		$map = apply_filters( 'nf/schema/acf_downgrades', array() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return array_filter( (array) $map, static fn( $to, $from ): bool => is_string( $to ) && is_string( $from ) && '' !== $to, ARRAY_FILTER_USE_BOTH );
+	}
+
+	/**
+	 * A collection without what ACF adds on load, at every depth.
+	 *
+	 * @param array<string,mixed> $group Collection.
+	 * @param bool                $nf    Whether `nf` blocks stay (their on/off settings as booleans).
+	 * @return array<string,mixed>
+	 */
+	private static function group( array $group, bool $nf ): array {
+		$group = array_diff_key( $group, array_flip( self::LOADED_GROUP_KEYS ) );
+		if ( isset( $group['fields'] ) && is_array( $group['fields'] ) ) {
+			$group['fields'] = self::loaded( $group['fields'], $nf );
+		}
+		return $group;
+	}
+
+	/**
+	 * Fields without what ACF adds on load, recursively.
+	 *
+	 * @param array<mixed> $fields Fields.
+	 * @param bool         $nf     Whether `nf` blocks stay.
+	 * @return array<mixed>
+	 */
+	private static function loaded( array $fields, bool $nf ): array {
+		foreach ( $fields as $i => $field ) {
+			if ( ! is_array( $field ) ) {
+				continue;
+			}
+			$field = array_diff_key( $field, array_flip( self::LOADED_FIELD_KEYS ) );
+			if ( $nf && is_array( $field['nf'] ?? null ) ) {
+				foreach ( array_intersect( self::NF_FLAGS, array_keys( $field['nf'] ) ) as $flag ) {
+					$field['nf'][ $flag ] = (bool) $field['nf'][ $flag ];
+				}
+			}
+			if ( isset( $field['sub_fields'] ) && is_array( $field['sub_fields'] ) ) {
+				$field['sub_fields'] = self::loaded( $field['sub_fields'], $nf );
+			}
+			$fields[ $i ] = $field;
+		}
+		return $fields;
 	}
 
 	/**
