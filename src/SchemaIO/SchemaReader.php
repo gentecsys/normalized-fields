@@ -262,7 +262,9 @@ final class SchemaReader {
 		if ( ! is_string( $item['title'] ?? null ) || '' === trim( $item['title'] ) ) {
 			$this->fail( $key, __( 'The collection has no title.', 'normalized-fields' ) );
 		}
-		$item['location'] = $this->locations( $item['location'] ?? array(), $key );
+		if ( array_key_exists( 'location', $item ) ) { // Left out, it stays out: an update keeps the site's rules.
+			$item['location'] = $this->locations( $item['location'], $key );
+		}
 		foreach ( array( 'menu_order', 'modified' ) as $prop ) {
 			if ( isset( $item[ $prop ] ) ) {
 				$number = is_bool( $item[ $prop ] ) ? false : filter_var( $item[ $prop ], FILTER_VALIDATE_INT );

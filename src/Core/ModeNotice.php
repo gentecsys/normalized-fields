@@ -31,6 +31,7 @@ final class ModeNotice {
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
 			\WP_CLI::add_command( 'nf mode', ModeCommand::class );
 			\WP_CLI::add_command( 'nf stage', StageCommand::class );
+			\WP_CLI::add_command( 'nf schema', \NF\SchemaIO\SchemaCommand::class );
 		}
 	}
 
