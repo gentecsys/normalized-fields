@@ -81,15 +81,9 @@ final class SchemaCommand {
 		if ( $result instanceof \WP_Error ) {
 			\WP_CLI::error( $result->get_error_message() );
 		}
-		$rows = array();
 		foreach ( $result['results'] as $r ) {
-			$rows[] = array(
-				'key'     => $r['key'],
-				'action'  => $r['action'],
-				'reasons' => implode( '; ', $r['reasons'] ),
-			);
+			\WP_CLI::line( trim( sprintf( '%s  %s  %s', $r['key'], $r['action'], implode( '; ', $r['reasons'] ) ) ) );
 		}
-		\WP_CLI\Utils\format_items( 'table', $rows, array( 'key', 'action', 'reasons' ) );
 		$refused = count( array_filter( $result['results'], static fn( array $r ): bool => 'refused' === $r['action'] ) );
 		if ( $refused > 0 ) {
 			\WP_CLI::error( sprintf( '%d collection(s) refused.', $refused ) );
