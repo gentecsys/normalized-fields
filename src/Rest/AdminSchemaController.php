@@ -13,7 +13,6 @@ use NF\Acf\LocalRegistry;
 use NF\Collections\CollectionRepository;
 use NF\Plugin;
 use NF\SchemaIO\SchemaApplier;
-use NF\SchemaIO\SchemaDiff;
 use NF\SchemaIO\SchemaExporter;
 use NF\SchemaIO\SchemaReader;
 use NF\SchemaIO\StoredValueCounter;
@@ -105,7 +104,7 @@ final class AdminSchemaController {
 			return new \WP_Error( 'nf_bad_format', __( 'The format must be nf, acf or php.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$only   = array_values( array_filter( array_map( 'trim', explode( ',', (string) ( $request['collections'] ?? '' ) ) ) ) );
-		$groups = SchemaExporter::fromRegistry( $this->registry, $only );
+		$groups = Plugin::standalone() ? SchemaExporter::fromRegistry( $this->registry, $only ) : SchemaExporter::fromAcf( $only );
 		if ( 'php' === $format ) {
 			$text = SchemaExporter::php( $groups );
 		} elseif ( 'acf' === $format ) {
@@ -147,7 +146,7 @@ final class AdminSchemaController {
 				'errors'      => $read['errors'],
 				'warnings'    => $read['warnings'],
 				'skipped'     => $read['skipped'],
-				'diff'        => SchemaDiff::compare( $read['collections'], $repository->all(), $counter ),
+				'diff'        => $plan['diff'],
 				'plan'        => $plan['results'],
 				'collections' => array_map(
 					static fn( array $c ): array => array(

@@ -119,6 +119,28 @@ final class SchemaExporter {
 	}
 
 	/**
+	 * ACF's field groups, each with its fields, when ACF holds the collections; optionally only some keys.
+	 *
+	 * @param string[] $only Group keys to keep; empty for all.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function fromAcf( array $only = array() ): array {
+		if ( ! function_exists( 'acf_get_field_groups' ) || ! function_exists( 'acf_get_fields' ) ) {
+			return array();
+		}
+		$groups = array();
+		foreach ( (array) acf_get_field_groups() as $group ) {
+			$key = is_array( $group ) ? (string) ( $group['key'] ?? '' ) : '';
+			if ( '' === $key || ( array() !== $only && ! in_array( $key, $only, true ) ) ) {
+				continue;
+			}
+			$group['fields'] = (array) acf_get_fields( $group );
+			$groups[]        = $group;
+		}
+		return $groups;
+	}
+
+	/**
 	 * PHP file that registers each collection with `acf_add_local_field_group()`, which ACF and NF both answer.
 	 *
 	 * @param array<int,array<string,mixed>> $collections Collections, as stored.

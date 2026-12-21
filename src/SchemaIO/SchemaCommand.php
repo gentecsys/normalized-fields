@@ -112,7 +112,7 @@ final class SchemaCommand {
 	public function export( array $args, array $assoc ): void {
 		unset( $args );
 		$only   = isset( $assoc['collection'] ) ? array_filter( array_map( 'trim', explode( ',', (string) $assoc['collection'] ) ) ) : array();
-		$groups = SchemaExporter::fromRegistry( Plugin::localRegistry(), $only );
+		$groups = Plugin::standalone() ? SchemaExporter::fromRegistry( Plugin::localRegistry(), $only ) : SchemaExporter::fromAcf( $only );
 		$format = (string) ( $assoc['format'] ?? 'nf' );
 		if ( 'php' === $format ) {
 			$text = SchemaExporter::php( $groups );

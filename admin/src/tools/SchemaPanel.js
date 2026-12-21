@@ -16,8 +16,10 @@ import {
 	FORMATS,
 	MODES,
 	movesData,
+	changeSummary,
 	planFor,
 	problemText,
+	reasonText,
 } from './schemaHelpers';
 
 const PATH = '/nf/v1/admin/tools/schema';
@@ -110,59 +112,61 @@ function Plan( { preview, unticked, onToggle, results } ) {
 	);
 	return (
 		<ul className="nf-tools__cards">
-			{ preview.collections.map( ( item ) => {
-				const row = planFor( rows, item.key );
-				const [ tone, label ] = actionBadge( row?.action );
-				const diff = diffs[ item.key ];
-				return (
-					<li key={ item.key } className="nf-card nf-tools__panel">
-						<div className="nf-tools__head">
-							{ results ? (
-								<h4 className="nf-tools__subtitle">
-									{ item.title || item.key }
-								</h4>
-							) : (
-								<CheckboxControl
-									__nextHasNoMarginBottom
-									label={ item.title || item.key }
-									checked={ ! unticked[ item.key ] }
-									onChange={ () => onToggle( item.key ) }
-								/>
-							) }
-							<span className={ `nf-badge nf-badge--${ tone }` }>
-								{ label }
-							</span>
-						</div>
-						<p className="nf-muted">
-							<code>{ item.key }</code>
-							{ diff?.status === 'changed' &&
-								' · ' +
-									sprintf(
-										/* translators: 1: fields added, 2: fields removed. */
-										__(
-											'%1$d fields added, %2$d not in the file',
-											'normalized-fields'
-										),
-										diff.added?.length ?? 0,
-										diff.removed?.length ?? 0
-									) }
-						</p>
-						{ ( row?.reasons ?? [] ).length > 0 && (
-							<ul>
-								{ row.reasons.map( ( reason ) => (
-									<li key={ reason }>{ reason }</li>
+			{ preview.collections
+				.filter( ( item ) => ! results || planFor( rows, item.key ) )
+				.map( ( item ) => {
+					const row = planFor( rows, item.key );
+					const [ tone, label ] = actionBadge( row?.action );
+					const diff = diffs[ item.key ];
+					return (
+						<li
+							key={ item.key }
+							className="nf-card nf-tools__panel"
+						>
+							<div className="nf-tools__head">
+								{ results ? (
+									<h4 className="nf-tools__subtitle">
+										{ item.title || item.key }
+									</h4>
+								) : (
+									<CheckboxControl
+										__nextHasNoMarginBottom
+										label={ item.title || item.key }
+										checked={ ! unticked[ item.key ] }
+										onChange={ () => onToggle( item.key ) }
+									/>
+								) }
+								<span
+									className={ `nf-badge nf-badge--${ tone }` }
+								>
+									{ label }
+								</span>
+							</div>
+							<p className="nf-muted">
+								<code>{ item.key }</code>
+								{ changeSummary( diff ).map( ( part ) => (
+									<span key={ part }>{ ' · ' + part }</span>
 								) ) }
-							</ul>
-						) }
-					</li>
-				);
-			} ) }
+							</p>
+							{ ( row?.reasons ?? [] ).length > 0 && (
+								<ul>
+									{ row.reasons.map( ( reason ) => (
+										<li key={ reason }>
+											{ reasonText( reason ) }
+										</li>
+									) ) }
+								</ul>
+							) }
+						</li>
+					);
+				} ) }
 		</ul>
 	);
 }
 
 function ImportBox() {
-	const inputId = useId();
+	const labelId = useId();
+	const nameId = useId();
 	const input = useRef( null );
 	const [ text, setText ] = useState( '' );
 	const [ name, setName ] = useState( '' );
@@ -210,6 +214,7 @@ function ImportBox() {
 	};
 	const pick = ( event ) => {
 		const file = event.target.files?.[ 0 ];
+		event.target.value = ''; // The same file can be chosen again after it is fixed.
 		if ( ! file ) {
 			return;
 		}
@@ -259,14 +264,38 @@ function ImportBox() {
 	return (
 		<div>
 			<div className="nf-tools__row">
-				<div>
-					<label htmlFor={ inputId } className="nf-tools__subtitle">
-						{ __( 'Collections file (JSON)', 'normalized-fields' ) }
-					</label>
+				<div className="nf-tools__file">
+					<span id={ labelId } className="nf-tools__label">
+						{ __( 'Collections file', 'normalized-fields' ) }
+					</span>
+					<div className="nf-tools__file-row">
+						<Button
+							variant="secondary"
+							__next40pxDefaultSize
+							aria-describedby={ `${ labelId } ${ nameId }` }
+							onClick={ () => input.current?.click() }
+						>
+							{ name
+								? __(
+										'Choose another file',
+										'normalized-fields'
+									)
+								: __(
+										'Choose a JSON file',
+										'normalized-fields'
+									) }
+						</Button>
+						<span id={ nameId } className="nf-muted">
+							{ name ||
+								__( 'No file chosen', 'normalized-fields' ) }
+						</span>
+					</div>
 					<input
 						ref={ input }
-						id={ inputId }
 						type="file"
+						className="screen-reader-text"
+						tabIndex={ -1 }
+						aria-hidden="true"
 						accept=".json,application/json"
 						onChange={ pick }
 					/>
@@ -293,7 +322,6 @@ function ImportBox() {
 			) }
 			{ preview && (
 				<div>
-					<p className="nf-muted">{ name }</p>
 					<Problems
 						role="alert"
 						label={ __(
@@ -317,36 +345,40 @@ function ImportBox() {
 							} ) )
 						}
 					/>
-					{ ! results && movesData( preview ) && (
-						<CheckboxControl
-							__nextHasNoMarginBottom
-							label={ __(
-								'Also apply type changes that move stored values. Values saved under the old type are removed.',
-								'normalized-fields'
-							) }
-							checked={ allowData }
-							onChange={ setAllowData }
-						/>
-					) }
-					{ ! results && (
-						<Button
-							variant="primary"
-							onClick={ run }
-							disabled={ busy || ! canImport( preview, keys ) }
-							accessibleWhenDisabled
-						>
-							{ sprintf(
-								/* translators: %d: number of collections. */
-								_n(
-									'Import %d collection',
-									'Import %d collections',
-									keys.length,
+					<div className="nf-tools__actions">
+						{ ! results && movesData( preview ) && (
+							<CheckboxControl
+								__nextHasNoMarginBottom
+								label={ __(
+									'Also apply type changes that move stored values. Values saved under the old type are removed.',
 									'normalized-fields'
-								),
-								keys.length
-							) }
-						</Button>
-					) }
+								) }
+								checked={ allowData }
+								onChange={ setAllowData }
+							/>
+						) }
+						{ ! results && (
+							<Button
+								variant="primary"
+								onClick={ run }
+								disabled={
+									busy || ! canImport( preview, keys )
+								}
+								accessibleWhenDisabled
+							>
+								{ sprintf(
+									/* translators: %d: number of collections. */
+									_n(
+										'Import %d collection',
+										'Import %d collections',
+										keys.length,
+										'normalized-fields'
+									),
+									keys.length
+								) }
+							</Button>
+						) }
+					</div>
 				</div>
 			) }
 		</div>
