@@ -82,6 +82,22 @@ final class Plugin {
 	private static ?Storage\RowSorter $sorter = null;
 
 	/**
+	 * Block Bindings attribute registry.
+	 *
+	 * @var Bindings\Registry|null
+	 */
+	private static ?Bindings\Registry $bindings = null;
+
+	/**
+	 * Block Bindings attribute registry.
+	 *
+	 * @return Bindings\Registry
+	 */
+	public static function bindings(): Bindings\Registry {
+		return self::$bindings ??= new Bindings\Registry();
+	}
+
+	/**
 	 * Series row sorter and its registered custom sorters.
 	 *
 	 * @return Storage\RowSorter
@@ -471,7 +487,7 @@ final class Plugin {
 	 * @return object[]
 	 */
 	private function services(): array {
-		$services = array( new Install\Upgrader(), new Core\ModeNotice(), new Admin\AdminPage( static fn(): bool => self::standalone(), self::localRegistry() ), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Pivot\PivotSync( new Pivot\Pivot( self::db(), self::fields(), self::store() ) ), new Pivot\LocalSync( self::localRegistry() ), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), new Loading\MenuItems( self::store() ), self::loader(), self::with() );
+		$services = array( new Install\Upgrader(), new Core\ModeNotice(), new Admin\AdminPage( static fn(): bool => self::standalone(), self::localRegistry() ), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Pivot\PivotSync( new Pivot\Pivot( self::db(), self::fields(), self::store() ) ), new Pivot\LocalSync( self::localRegistry() ), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), new Loading\MenuItems( self::store() ), self::loader(), self::with(), self::bindings() );
 		if ( self::standalone() ) {
 			$services[] = self::fieldTypes();
 			$services[] = new Acf\Shortcode( self::reader(), self::settings(), self::fieldTypes() );
@@ -484,9 +500,11 @@ final class Plugin {
 			$services[] = new Timber\Registrar();
 			$services[] = new Rest\CacheHealth();
 			$exposure   = new Rest\Exposure();
+			$objects    = new Rest\ObjectFieldsController( self::localRegistry(), $exposure, new Rest\Headers() );
+			$services[] = new Bindings\Source( $objects, $exposure );
 			$services[] = new Rest\Server(
 				new Rest\CollectionsController( self::localRegistry(), $exposure ),
-				new Rest\ObjectFieldsController( self::localRegistry(), $exposure, new Rest\Headers() ),
+				$objects,
 				new Rest\QueryController( self::localRegistry(), $exposure, new Rest\Headers(), null, null, null, null, null, Rest\LoadControl::fromEnvironment() )
 			);
 		}
