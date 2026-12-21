@@ -51,7 +51,7 @@ final class SchemaApplier {
 	 * @param bool                           $dryRun   Report only; write nothing.
 	 * @param bool                           $allowDataChanges Allow type changes that move data and moves between parents.
 	 * @return array{results:array<int,array<string,mixed>>,written:int}|\WP_Error Each result: key, title, action
-	 *         (created, updated, replaced, skipped, refused), reasons (string[]).
+	 *         (created, updated, replaced, unchanged, skipped, refused), reasons (string[]).
 	 */
 	public function apply( array $incoming, array $modes = array(), string $fallback = 'update', bool $dryRun = false, bool $allowDataChanges = false ): array|\WP_Error {
 		if ( ! in_array( $fallback, self::MODES, true ) ) {
@@ -91,6 +91,8 @@ final class SchemaApplier {
 				$out['reasons'][] = 'skip';
 			} elseif ( isset( $site[ $key ] ) && 'create' === $mode ) {
 				$out['reasons'][] = 'exists';
+			} elseif ( 'update' === $mode && 'unchanged' === ( $byKey[ $key ]['status'] ?? '' ) ) {
+				$out['action'] = 'unchanged';
 			} else {
 				$reasons = $this->blockers( $byKey[ $key ] ?? array(), $collide[ $key ] ?? array(), $allowDataChanges );
 				if ( array() !== $reasons ) {

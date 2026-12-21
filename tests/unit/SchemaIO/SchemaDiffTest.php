@@ -133,6 +133,21 @@ class SchemaDiffTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A stored field without `required` or `conditional_logic` matches a file that gives their defaults.
+	 */
+	public function test_absent_settings_read_as_defaults(): void {
+		$site = $this->group( 'group_a', array( array( 'key' => 'field_a', 'label' => 'A', 'name' => 'a', 'type' => 'text' ) ) );
+		$file = $this->group( 'group_a', array( array( 'key' => 'field_a', 'label' => 'A', 'name' => 'a', 'type' => 'text', 'required' => 0, 'conditional_logic' => 0 ) ) );
+		$this->assertSame( 'unchanged', SchemaDiff::compare( array( $file ), array( 'group_a' => $site ) )['collections'][0]['status'] );
+
+		$file['fields'][0]['conditional_logic'] = array();
+		$this->assertSame( 'unchanged', SchemaDiff::compare( array( $file ), array( 'group_a' => $site ) )['collections'][0]['status'] );
+
+		$file['fields'][0]['required'] = 1;
+		$this->assertSame( array( 'required' ), SchemaDiff::compare( array( $file ), array( 'group_a' => $site ) )['collections'][0]['changed'][0]['settings'] );
+	}
+
+	/**
 	 * A field that goes into a Series, and fields in another order.
 	 */
 	public function test_moved_and_reordered(): void {

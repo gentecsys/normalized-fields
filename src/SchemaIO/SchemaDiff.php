@@ -44,6 +44,16 @@ final class SchemaDiff {
 	private const ORDERED = array( 'choices' );
 
 	/**
+	 * Field settings ACF and the registry fill in when a stored field leaves them out: absent compares as these.
+	 *
+	 * @var array<string,mixed>
+	 */
+	private const FIELD_DEFAULTS = array(
+		'required'          => 0,
+		'conditional_logic' => 0,
+	);
+
+	/**
 	 * Compare a file with the site.
 	 *
 	 * @param array<int,array<string,mixed>>    $incoming Collections of a {@see SchemaReader} result.
@@ -195,12 +205,28 @@ final class SchemaDiff {
 		$out = array();
 		foreach ( $file as $name => $value ) {
 			$name = (string) $name;
-			if ( ! in_array( $name, $ignored, true ) && '_parent' !== $name && self::normal( $value, $name ) !== self::normal( $site[ $name ] ?? null, $name ) ) {
+			if ( in_array( $name, $ignored, true ) || '_parent' === $name ) {
+				continue;
+			}
+			$have = array_key_exists( $name, $site ) ? $site[ $name ] : ( self::FIELD_IGNORED === $ignored ? ( self::FIELD_DEFAULTS[ $name ] ?? null ) : null );
+			if ( self::setting( $value, $name ) !== self::setting( $have, $name ) ) {
 				$out[] = $name;
 			}
 		}
 		sort( $out );
 		return $out;
+	}
+
+	/**
+	 * A setting in comparable form; no conditional logic reads the same as 0, false or an empty list.
+	 *
+	 * @param mixed  $value Value.
+	 * @param string $name  Setting name.
+	 * @return mixed
+	 */
+	private static function setting( mixed $value, string $name ): mixed {
+		$out = self::normal( $value, $name );
+		return 'conditional_logic' === $name && in_array( $out, array( '', '0' ), true ) ? '' : $out;
 	}
 
 	/**

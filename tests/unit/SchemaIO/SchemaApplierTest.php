@@ -68,6 +68,25 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A file read without `location` leaves the site's rules alone on update; an unchanged collection is not written.
+	 */
+	public function test_update_from_file_without_location(): void {
+		$repo = new CollectionRepository();
+		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ) ) ), 'group_a' ) );
+		$read = ( new \NF\SchemaIO\SchemaReader() )->read( (string) wp_json_encode( array( 'key' => 'group_a', 'title' => 'T group_a', 'fields' => array( $this->text( 'field_a', 'a', array( 'required' => 0 ) ) ) ) ) );
+		$this->assertArrayNotHasKey( 'location', $read['collections'][0] );
+		$out = ( new SchemaApplier( $repo ) )->apply( $read['collections'] );
+		$this->assertSame( 'unchanged', $out['results'][0]['action'] );
+		$this->assertSame( 0, $out['written'] );
+
+		$read['collections'][0]['title'] = 'Renamed';
+		$out                             = ( new SchemaApplier( $repo ) )->apply( $read['collections'] );
+		$this->assertSame( 'updated', $out['results'][0]['action'] );
+		$this->assertSame( 'Renamed', $repo->get( 'group_a' )['title'] );
+		$this->assertSame( 'post', $repo->get( 'group_a' )['location'][0][0]['value'] );
+	}
+
+	/**
 	 * Update keeps what the file leaves out; replace drops it.
 	 */
 	public function test_update_keeps_and_replace_drops(): void {
@@ -106,7 +125,7 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	public function test_data_moves_are_refused(): void {
 		$repo = new CollectionRepository();
 		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ) ) ), 'group_a' ) );
-		$file = $this->group( array( $this->text( 'field_a', 'a', array( 'label' => 'Other' ) ) ) );
+		$file = $this->group( array( $this->text( 'field_a', 'a', array( 'instructions' => 'Other' ) ) ) );
 		$out  = ( new SchemaApplier( $repo ) )->apply( array( $file ) );
 		$this->assertSame( 'updated', $out['results'][0]['action'] ); // Same type: no data moves.
 		$file['fields'][0]['type'] = 'checkbox'; // Multi-valued: other storage.

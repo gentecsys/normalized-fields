@@ -85,8 +85,8 @@ final class SchemaCommand {
 			\WP_CLI::line( trim( sprintf( '%s  %s  %s', $r['key'], $r['action'], implode( '; ', $r['reasons'] ) ) ) );
 		}
 		$refused = count( array_filter( $result['results'], static fn( array $r ): bool => 'refused' === $r['action'] ) );
-		if ( $refused > 0 ) {
-			\WP_CLI::error( sprintf( '%d collection(s) refused.', $refused ) );
+		if ( $refused > 0 || array() !== $read['errors'] ) {
+			\WP_CLI::error( sprintf( '%1$d collection(s) refused, %2$d problem(s) in the file.', $refused, count( $read['errors'] ) ) );
 		}
 		\WP_CLI::success( $dry ? 'Dry run: nothing changed.' : sprintf( 'Wrote %d collection(s).', $result['written'] ) );
 	}
@@ -111,7 +111,12 @@ final class SchemaCommand {
 	 */
 	public function export( array $args, array $assoc ): void {
 		unset( $args );
-		$groups = Plugin::localRegistry()->groups();
+		$registry = Plugin::localRegistry();
+		$groups   = array();
+		foreach ( $registry->groups() as $group ) { // The registry keeps fields apart from their group.
+			$group['fields'] = $registry->fields( (string) ( $group['key'] ?? '' ) );
+			$groups[]        = $group;
+		}
 		if ( isset( $assoc['collection'] ) ) {
 			$only   = array_filter( array_map( 'trim', explode( ',', (string) $assoc['collection'] ) ) );
 			$groups = array_values( array_filter( $groups, static fn( array $g ): bool => in_array( $g['key'] ?? '', $only, true ) ) );
