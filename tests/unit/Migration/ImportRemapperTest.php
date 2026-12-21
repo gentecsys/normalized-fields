@@ -177,6 +177,7 @@ class ImportRemapperTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 50, ImportRemapper::mapValue( 5, $map ) );
 		$this->assertSame( '60', ImportRemapper::mapValue( '6', $map ) );
+		$miss = array();
 		$this->assertSame( array( 50, 'https://x.test/', 0, 8 ), ImportRemapper::mapValue( array( 5, 'https://x.test/', 0, 8 ), $map, $miss ) );
 		$this->assertSame( array( 8 ), $miss );
 		$this->assertNull( ImportRemapper::mapValue( null, $map ) );

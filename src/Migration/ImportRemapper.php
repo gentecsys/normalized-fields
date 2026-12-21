@@ -172,7 +172,8 @@ final class ImportRemapper {
 			try {
 				if ( in_array( $type, self::POST_TYPES, true ) ) {
 					foreach ( $this->store->getMany( ObjectType::Post, $ids, $key ) as $id => $value ) {
-						$new = self::mapValue( $value, $map, $miss );
+						$miss = array();
+						$new  = self::mapValue( $value, $map, $miss );
 						$this->note( $unresolved, $total, $miss, $id, (string) ( $field['name'] ?? $key ) );
 						if ( $new !== $value ) {
 							$this->store->set( ObjectType::Post, (int) $id, $key, $new );
@@ -196,7 +197,8 @@ final class ImportRemapper {
 								if ( ! array_key_exists( $name, $row ) ) {
 									continue;
 								}
-								$new = self::mapValue( $row[ $name ], $map, $miss );
+								$miss = array();
+								$new  = self::mapValue( $row[ $name ], $map, $miss );
 								$this->note( $unresolved, $total, $miss, $id, (string) ( $field['name'] ?? $key ) . '.' . $name );
 								if ( $new !== $row[ $name ] ) {
 									$rows[ $i ][ $name ] = $new;
