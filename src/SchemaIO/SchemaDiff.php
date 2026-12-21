@@ -29,9 +29,9 @@ final class SchemaDiff {
 	/**
 	 * Compare a file with the site.
 	 *
-	 * @param array<int,array<string,mixed>>      $incoming Collections of a {@see SchemaReader} result.
-	 * @param array<string,array<string,mixed>>   $current  Collections on the site, by key.
-	 * @param callable(string):(int|null)|null    $counter  Stored value count for a field key; null when unknown.
+	 * @param array<int,array<string,mixed>>    $incoming Collections of a {@see SchemaReader} result.
+	 * @param array<string,array<string,mixed>> $current  Collections on the site, by key.
+	 * @param callable(string):(int|null)|null  $counter  Stored value count for a field key; null when unknown.
 	 * @return array{collections:array<int,array<string,mixed>>,collisions:array<int,array<string,string>>,totals:array<string,int>}
 	 */
 	public static function compare( array $incoming, array $current, ?callable $counter = null ): array {
@@ -69,13 +69,13 @@ final class SchemaDiff {
 	/**
 	 * Diff one collection that exists on both sides.
 	 *
-	 * @param array<string,mixed> $new     Incoming.
+	 * @param array<string,mixed> $after   Incoming.
 	 * @param array<string,mixed> $old     On the site.
 	 * @param callable|null       $counter Value counter.
 	 * @return array<string,mixed>
 	 */
-	private static function collection( array $new, array $old, ?callable $counter ): array {
-		$n       = self::flatten( (array) ( $new['fields'] ?? array() ) );
+	private static function collection( array $after, array $old, ?callable $counter ): array {
+		$n       = self::flatten( (array) ( $after['fields'] ?? array() ) );
 		$o       = self::flatten( (array) ( $old['fields'] ?? array() ) );
 		$added   = array_keys( array_diff_key( $n, $o ) );
 		$removed = array_keys( array_diff_key( $o, $n ) );
@@ -104,14 +104,14 @@ final class SchemaDiff {
 		}
 		$group = array();
 		foreach ( array( 'title', 'location', 'menu_order', 'position', 'style', 'active', 'nf' ) as $setting ) {
-			if ( self::normal( $new[ $setting ] ?? null ) !== self::normal( $old[ $setting ] ?? null ) ) {
+			if ( self::normal( $after[ $setting ] ?? null ) !== self::normal( $old[ $setting ] ?? null ) ) {
 				$group[] = $setting;
 			}
 		}
 		$same = array() === $added && array() === $removed && array() === $renamed && array() === $changed && array() === $retyped && array() === $group;
 		return array(
-			'key'          => (string) $new['key'],
-			'title'        => (string) ( $new['title'] ?? '' ),
+			'key'          => (string) $after['key'],
+			'title'        => (string) ( $after['title'] ?? '' ),
 			'status'       => $same ? 'unchanged' : 'changed',
 			'added'        => $added,
 			'removed'      => $removed,
@@ -145,15 +145,15 @@ final class SchemaDiff {
 	/**
 	 * Settings of a field that differ, by name.
 	 *
-	 * @param array<string,mixed> $new Incoming.
-	 * @param array<string,mixed> $old On the site.
+	 * @param array<string,mixed> $after Incoming.
+	 * @param array<string,mixed> $old   On the site.
 	 * @return string[]
 	 */
-	private static function settingsChanged( array $new, array $old ): array {
-		$names = array_diff( array_unique( array_merge( array_keys( $new ), array_keys( $old ) ) ), self::STRUCTURAL );
+	private static function settingsChanged( array $after, array $old ): array {
+		$names = array_diff( array_unique( array_merge( array_keys( $after ), array_keys( $old ) ) ), self::STRUCTURAL );
 		$out   = array();
 		foreach ( $names as $name ) {
-			if ( self::normal( $new[ $name ] ?? null ) !== self::normal( $old[ $name ] ?? null ) ) {
+			if ( self::normal( $after[ $name ] ?? null ) !== self::normal( $old[ $name ] ?? null ) ) {
 				$out[] = (string) $name;
 			}
 		}
