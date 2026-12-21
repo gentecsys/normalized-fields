@@ -22,7 +22,7 @@ final class SchemaCommand {
 	/**
 	 * Import collections from an NF JSON, ACF JSON or single-collection file.
 	 *
-	 * Only on a site where NF holds the collections (ACF is not active). Field keys are kept as the file has them.
+	 * Collections that pass are written even when another is refused (the command then exits with an error). Only on a site where NF holds the collections (ACF is not active). Field keys are kept as the file has them.
 	 *
 	 * ## OPTIONS
 	 *
@@ -34,11 +34,11 @@ final class SchemaCommand {
 	 * wins entirely) or skip. Default: update.
 	 *
 	 * [--collection=<key>]
-	 * : Only this collection (repeatable as a comma separated list).
+	 * : Only this collection (a comma separated list for several).
 	 *
 	 * [--allow-data-changes]
-	 * : Also apply type changes that move stored values and fields moved into or out of a Series or group. Values
-	 * saved under the old type are removed, as when an editor changes a type.
+	 * : Also apply type changes that move stored values. Values saved under the old type are removed, as when an
+	 * editor changes a type. Fields moved into or out of a Series or group are always refused.
 	 *
 	 * [--dry-run]
 	 * : Show what would happen; change nothing.

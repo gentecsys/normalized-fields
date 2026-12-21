@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\SchemaIO;
 
 use NF\Collections\CollectionRepository;
+use NF\Acf\FieldRegistrar;
 use NF\Collections\CollectionSanitizer;
 use NF\Install\Upgrader;
 use NF\Plugin;
@@ -55,6 +56,9 @@ final class SchemaApplier {
 	public function apply( array $incoming, array $modes = array(), string $default = 'update', bool $dryRun = false, bool $allowDataChanges = false ): array|\WP_Error {
 		if ( ! in_array( $default, self::MODES, true ) ) {
 			return new \WP_Error( 'nf_schema_mode', __( 'The mode must be create, update, replace or skip.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		if ( ! Plugin::standalone() ) {
+			return new \WP_Error( 'nf_schema_acf', __( 'ACF holds the collections on this site. Import works when ACF is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		if ( ! $dryRun && ! Upgrader::isCurrent() ) {
 			return new \WP_Error( 'nf_schema_behind', __( 'The database needs an update first. Update the NF database, then import again.', 'normalized-fields' ), array( 'status' => 409 ) );
@@ -112,10 +116,18 @@ final class SchemaApplier {
 				$all[ $key ] = $clean;
 			}
 			update_option( CollectionRepository::OPTION, $all, false );
+			nf_db()->transaction(
+				function () use ( $write, $byKey ): bool {
+					foreach ( $write as $key => $clean ) {
+						self::retype( $clean, (array) ( $byKey[ $key ]['type_changes'] ?? array() ) );
+						self::rename( (array) ( $clean['fields'] ?? array() ) );
+					}
+					return true;
+				}
+			);
 			foreach ( $write as $clean ) {
 				/** This action is documented in src/Collections/CollectionRepository.php. */
 				do_action( 'nf/collections/saved', $clean ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-				self::rename( (array) ( $clean['fields'] ?? array() ) );
 			}
 		}
 		return array(
@@ -142,9 +154,9 @@ final class SchemaApplier {
 			if ( array() !== $retyped ) {
 				$out[] = 'type_change: ' . implode( ', ', array_column( $retyped, 'key' ) );
 			}
-			if ( array() !== ( $entry['moved'] ?? array() ) ) {
-				$out[] = 'field_moved: ' . implode( ', ', array_column( (array) $entry['moved'], 'key' ) );
-			}
+		}
+		if ( array() !== ( $entry['moved'] ?? array() ) ) { // No data step yet: always refused.
+			$out[] = 'field_moved: ' . implode( ', ', array_column( (array) $entry['moved'], 'key' ) );
 		}
 		return $out;
 	}
@@ -159,7 +171,22 @@ final class SchemaApplier {
 	public static function merge( array $file, array $site ): array {
 		$fields = self::mergeFields( (array) ( $file['fields'] ?? array() ), (array) ( $site['fields'] ?? array() ) );
 		$moved  = array_flip( self::keys( (array) ( $file['fields'] ?? array() ) ) );
-		return array_merge( $site, $file, array( 'fields' => self::dropMoved( $fields, $moved, (array) ( $file['fields'] ?? array() ) ) ) );
+		$nf     = self::nf( $site, $file );
+		return array_merge( $site, $file, null === $nf ? array() : array( 'nf' => $nf ), array( 'fields' => self::dropMoved( $fields, $moved, (array) ( $file['fields'] ?? array() ) ) ) );
+	}
+
+	/**
+	 * The `nf` settings of a field or collection: the file's, over the site's.
+	 *
+	 * @param array<string,mixed> $site Site.
+	 * @param array<string,mixed> $file File.
+	 * @return array<string,mixed>|null Null when neither holds any.
+	 */
+	private static function nf( array $site, array $file ): ?array {
+		if ( ! is_array( $site['nf'] ?? null ) || ! is_array( $file['nf'] ?? null ) ) {
+			return null; // One side alone: the plain merge gives the right result.
+		}
+		return array_merge( $site['nf'], $file['nf'] );
 	}
 
 	/**
@@ -187,7 +214,11 @@ final class SchemaApplier {
 				$before = $have[ $key ];
 				$subs   = self::mergeFields( (array) ( $field['sub_fields'] ?? array() ), (array) ( $before['sub_fields'] ?? array() ) );
 				unset( $before['sub_fields'], $field['sub_fields'] );
+				$nf    = self::nf( $before, $field );
 				$field = array_merge( $before, $field );
+				if ( null !== $nf ) {
+					$field['nf'] = $nf;
+				}
 				if ( array() !== $subs ) {
 					$field['sub_fields'] = $subs;
 				}
@@ -292,6 +323,32 @@ final class SchemaApplier {
 		}
 		$out = $clean;
 		return true;
+	}
+
+	/**
+	 * Clear the values of fields whose storage changed and register them under the new type, as an editor's type change does.
+	 *
+	 * @param array<string,mixed>            $group   Saved collection.
+	 * @param array<int,array<string,mixed>> $changes Type changes of the diff.
+	 * @return void
+	 */
+	private static function retype( array $group, array $changes ): void {
+		$moving = array_column( array_filter( $changes, static fn( array $c ): bool => ! empty( $c['moves_data'] ) ), 'key' );
+		if ( array() === $moving ) {
+			return;
+		}
+		foreach ( $moving as $key ) {
+			$def = Plugin::fields()->byKey( (string) $key );
+			if ( null !== $def ) {
+				Plugin::retype()->clear( $def );
+			}
+		}
+		$registrar = new FieldRegistrar( Plugin::fields() );
+		foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
+			if ( is_array( $field ) && array() !== $registrar->conflicts( $field ) ) {
+				$registrar->ensure( $field );
+			}
+		}
 	}
 
 	/**

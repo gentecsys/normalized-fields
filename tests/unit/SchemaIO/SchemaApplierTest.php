@@ -17,6 +17,18 @@ use NF\SchemaIO\SchemaExporter;
 class SchemaApplierTest extends WP_UnitTestCase {
 
 	/**
+	 * Applying needs NF to hold the collections.
+	 *
+	 * @return void
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		if ( ! \NF\Plugin::standalone() ) {
+			$this->markTestSkipped( 'ACF is active.' );
+		}
+	}
+
+	/**
 	 * A collection.
 	 *
 	 * @param array<int,array<string,mixed>> $fields Fields.
@@ -94,14 +106,35 @@ class SchemaApplierTest extends WP_UnitTestCase {
 		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ) ) ), 'group_a' ) );
 		$file = $this->group( array( array( 'key' => 'field_a', 'label' => 'A', 'name' => 'a', 'type' => 'textarea' ) ) );
 		$out  = ( new SchemaApplier( $repo ) )->apply( array( $file ) );
-		if ( 'refused' === $out['results'][0]['action'] ) {
-			$this->assertStringStartsWith( 'type_change', $out['results'][0]['reasons'][0] );
-			$this->assertSame( 'text', $repo->get( 'group_a' )['fields'][0]['type'] );
-			$allowed = ( new SchemaApplier( $repo ) )->apply( array( $file ), array(), 'update', false, true );
-			$this->assertSame( 'updated', $allowed['results'][0]['action'] );
-		} else {
-			$this->assertSame( 'updated', $out['results'][0]['action'] ); // Same storage table: no data moves.
-		}
+		$this->assertSame( 'updated', $out['results'][0]['action'] ); // Same storage table: no data moves.
+		$file['fields'][0]['type'] = 'checkbox'; // Multi-valued: other storage.
+		$out                       = ( new SchemaApplier( $repo ) )->apply( array( $file ) );
+		$this->assertSame( 'refused', $out['results'][0]['action'] );
+		$this->assertStringStartsWith( 'type_change', $out['results'][0]['reasons'][0] );
+		$allowed = ( new SchemaApplier( $repo ) )->apply( array( $file ), array(), 'update', false, true );
+		$this->assertSame( 'updated', $allowed['results'][0]['action'] );
+	}
+
+	/**
+	 * A field moved into a Series is always refused.
+	 */
+	public function test_moved_field_is_refused(): void {
+		$repo = new CollectionRepository();
+		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ), array( 'key' => 'field_r', 'name' => 'r', 'label' => 'R', 'type' => 'repeater', 'sub_fields' => array() ) ) ), 'group_a' ) );
+		$file = $this->group( array( array( 'key' => 'field_r', 'name' => 'r', 'label' => 'R', 'type' => 'repeater', 'sub_fields' => array( $this->text( 'field_a', 'a' ) ) ) ) );
+		$out  = ( new SchemaApplier( $repo ) )->apply( array( $file ), array(), 'update', false, true );
+		$this->assertSame( 'refused', $out['results'][0]['action'] );
+		$this->assertStringStartsWith( 'field_moved', $out['results'][0]['reasons'][0] );
+	}
+
+	/**
+	 * Update merges `nf` settings per name.
+	 */
+	public function test_merge_nf_settings(): void {
+		$site = $this->group( array( $this->text( 'field_a', 'a', array( 'nf' => array( 'filterable' => 1, 'slot' => 's1' ) ) ) ) );
+		$file = $this->group( array( $this->text( 'field_a', 'a', array( 'nf' => array( 'filterable' => 0 ) ) ) ) );
+		$out  = SchemaApplier::merge( $file, $site );
+		$this->assertSame( array( 'filterable' => 0, 'slot' => 's1' ), $out['fields'][0]['nf'] );
 	}
 
 	/**
