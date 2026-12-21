@@ -1,0 +1,309 @@
+<?php
+/**
+ * Reference remapping after a WordPress import (WP 4.6a).
+ *
+ * @package NF
+ */
+
+use NF\Migration\ImportRemapper;
+use NF\Storage\DataTable;
+use NF\Storage\FieldMap;
+use NF\Storage\ObjectType;
+use NF\Storage\Store;
+
+/**
+ * Old-to-new post IDs recorded from the importer's hooks rewrite stored references.
+ */
+class ImportRemapperTest extends WP_UnitTestCase {
+
+	/**
+	 * Store.
+	 *
+	 * @var Store
+	 */
+	private Store $store;
+
+	/**
+	 * Service under test.
+	 *
+	 * @var ImportRemapper
+	 */
+	private ImportRemapper $remapper;
+
+	/**
+	 * Register fields and the service.
+	 */
+	public function set_up() {
+		parent::set_up();
+		NF\Install\Schema::install();
+		$db     = nf_db();
+		$fields = new FieldMap( $db );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t46a%' ) );
+		$fields->flush();
+		$fields->register( 'field_t46a_img', 'hero', DataTable::Int );
+		$fields->register( 'field_t46a_rel', 'related', DataTable::Int, true );
+		$fields->register( 'field_t46a_url', 'link', DataTable::Str );
+		$s = $fields->register( 'field_t46a_rows', 'blocks', DataTable::Rows );
+		$fields->register( 'field_t46a_rows_img', 'pic', DataTable::Int, false, $s->id );
+		$fields->register( 'field_t46a_rows_txt', 'text', DataTable::Str, false, $s->id );
+		$this->store = new Store( $db, $fields );
+		$defs        = array(
+			array(
+				'key'  => 'field_t46a_img',
+				'name' => 'hero',
+				'type' => 'image',
+			),
+			array(
+				'key'  => 'field_t46a_rel',
+				'name' => 'related',
+				'type' => 'relationship',
+			),
+			array(
+				'key'  => 'field_t46a_url',
+				'name' => 'link',
+				'type' => 'text',
+			),
+			array(
+				'key'        => 'field_t46a_rows',
+				'name'       => 'blocks',
+				'type'       => 'repeater',
+				'sub_fields' => array(
+					array(
+						'name' => 'pic',
+						'type' => 'image',
+					),
+					array(
+						'name' => 'text',
+						'type' => 'text',
+					),
+				),
+			),
+		);
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		delete_option( ImportRemapper::UNRESOLVED_OPTION );
+		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
+		$this->remapper = new ImportRemapper( $this->store, static fn(): array => $defs );
+	}
+
+	/**
+	 * Feed the importer's hooks for one post: old ID, then the insert.
+	 *
+	 * @param int $old Old ID.
+	 * @param int $created New ID.
+	 */
+	private function imported( int $old, int $created ): void {
+		$this->remapper->onRawPost(
+			array(
+				'post_id'   => $old,
+				'post_type' => 'post',
+			)
+		);
+		$this->remapper->onInsert( $created, (object) array( 'post_type' => 'post' ), false );
+		$this->remapper->onImported( $created, $old );
+	}
+
+	/**
+	 * Feed the importer's hooks for one attachment: core fires add_attachment, not wp_insert_post.
+	 *
+	 * @param int $old Old ID.
+	 * @param int $created New ID.
+	 */
+	private function attached( int $old, int $created ): void {
+		$this->remapper->onRawPost(
+			array(
+				'post_id'   => $old,
+				'post_type' => 'attachment',
+			)
+		);
+		$this->remapper->onAttachment( $created );
+	}
+
+	/**
+	 * Attachments are paired through add_attachment, so image, file and gallery values follow them.
+	 */
+	public function test_attachments_are_paired(): void {
+		$this->remapper->reset();
+		$this->attached( 50, 5050 );
+		$this->imported( 51, 5051 );
+		$this->store->set( ObjectType::Post, 5051, 'field_t46a_img', 50 );
+		$this->remapper->onEnd();
+		$this->assertSame( 5050, $this->store->get( ObjectType::Post, 5051, 'field_t46a_img' ) );
+		$this->assertSame( 0, get_option( ImportRemapper::UNRESOLVED_OPTION )['unresolved_total'] );
+	}
+
+	/**
+	 * A post the importer skips as already there is a target for references, but its own values are left alone.
+	 */
+	public function test_existing_posts_are_targets_only(): void {
+		$existing = self::factory()->post->create();
+		$this->remapper->reset();
+		$raw = array(
+			'post_id'   => 60,
+			'post_type' => 'post',
+		);
+		$this->remapper->onRawPost( $raw );
+		$this->assertSame( $existing, $this->remapper->onExisting( $existing, $raw ) );
+		$this->imported( 61, 6061 );
+		$this->store->set( ObjectType::Post, 6061, 'field_t46a_rel', array( 60, 61 ) );
+		$this->store->set( ObjectType::Post, $existing, 'field_t46a_img', 61 );
+		$this->remapper->onEnd();
+		$this->assertSame( array( $existing, 6061 ), $this->store->get( ObjectType::Post, 6061, 'field_t46a_rel' ) );
+		$this->assertSame( 61, $this->store->get( ObjectType::Post, $existing, 'field_t46a_img' ), 'Values of a skipped post are not rewritten.' );
+	}
+
+	/**
+	 * A post another plugin inserts while the importer works is not mistaken for the imported one.
+	 */
+	public function test_stray_inserts_are_not_paired(): void {
+		$this->remapper->reset();
+		$this->remapper->onRawPost(
+			array(
+				'post_id'   => 70,
+				'post_type' => 'post',
+			)
+		);
+		$this->remapper->onInsert( 7000, (object) array( 'post_type' => 'page' ), false ); // Other type: ignored.
+		$this->remapper->onInsert( 7001, (object) array( 'post_type' => 'post' ), false ); // Same type, nested: paired first.
+		$this->remapper->onInsert( 7002, (object) array( 'post_type' => 'post' ), false );
+		$this->remapper->onImported( 7002, 70 ); // The importer's own pairing wins.
+		$this->imported( 71, 7071 );
+		$this->store->set( ObjectType::Post, 7071, 'field_t46a_img', 70 );
+		$this->store->set( ObjectType::Post, 7001, 'field_t46a_img', 71 );
+		$this->remapper->onEnd();
+		$this->assertSame( 7002, $this->store->get( ObjectType::Post, 7071, 'field_t46a_img' ) );
+		$this->assertSame( 71, $this->store->get( ObjectType::Post, 7001, 'field_t46a_img' ), 'The stray post keeps its values.' );
+	}
+
+	/**
+	 * A post with no stored value (null) is passed over; the miss list starts empty for every value.
+	 */
+	public function test_empty_values_do_not_break_the_remap(): void {
+		$this->remapper->reset();
+		$this->imported( 80, 8080 );
+		$this->imported( 81, 8081 );
+		$this->store->set( ObjectType::Post, 8081, 'field_t46a_img', 80 );
+		$this->remapper->onEnd();
+		$this->assertSame( 8080, $this->store->get( ObjectType::Post, 8081, 'field_t46a_img' ) );
+		$this->assertNull( ImportRemapper::mapValue( null, array(), $undefined ) );
+		$this->assertSame( array(), $undefined );
+	}
+
+	/**
+	 * Single IDs, lists and Series sub-fields are rewritten; unknown IDs are kept and listed.
+	 */
+	public function test_references_are_rewritten_and_misses_listed(): void {
+		$this->remapper->reset();
+		$this->imported( 10, 1010 );
+		$this->imported( 11, 1011 );
+		$this->imported( 12, 1012 );
+		$this->store->set( ObjectType::Post, 1010, 'field_t46a_img', 11 );
+		$this->store->set( ObjectType::Post, 1010, 'field_t46a_rel', array( 12, 11, 99 ) );
+		$this->store->set( ObjectType::Post, 1010, 'field_t46a_url', '12' );
+		$this->store->setRows(
+			ObjectType::Post,
+			1011,
+			'field_t46a_rows',
+			array(
+				array(
+					'pic'  => 12,
+					'text' => '10',
+				),
+				array(
+					'pic'  => 77,
+					'text' => 'x',
+				),
+			)
+		);
+
+		$this->remapper->onEnd();
+
+		$this->assertSame( 1011, $this->store->get( ObjectType::Post, 1010, 'field_t46a_img' ) );
+		$this->assertSame( array( 1012, 1011, 99 ), $this->store->get( ObjectType::Post, 1010, 'field_t46a_rel' ) );
+		$this->assertSame( '12', $this->store->get( ObjectType::Post, 1010, 'field_t46a_url' ), 'Text fields are never touched.' );
+		$rows = $this->store->getRows( ObjectType::Post, 1011, 'field_t46a_rows' );
+		$this->assertSame( 1012, $rows[0]['pic'] );
+		$this->assertSame( '10', $rows[0]['text'] );
+		$this->assertSame( 77, $rows[1]['pic'] );
+
+		$report = get_option( ImportRemapper::UNRESOLVED_OPTION );
+		$this->assertSame( 2, $report['unresolved_total'] );
+		$this->assertContains( 99, array_column( $report['unresolved'], 'old' ) );
+		$this->assertContains( 'blocks.pic', array_column( $report['unresolved'], 'field' ) );
+	}
+
+	/**
+	 * The map is cleared at the end, so a later import starts clean and nothing is remapped twice.
+	 */
+	public function test_map_is_cleared_after_the_import(): void {
+		$this->remapper->reset();
+		$this->imported( 20, 2020 );
+		$this->imported( 21, 2021 );
+		$this->store->set( ObjectType::Post, 2020, 'field_t46a_img', 21 );
+		$this->remapper->onEnd();
+		$this->assertSame( 2021, $this->store->get( ObjectType::Post, 2020, 'field_t46a_img' ) );
+		$this->remapper->onEnd();
+		$this->assertSame( 2021, $this->store->get( ObjectType::Post, 2020, 'field_t46a_img' ) );
+	}
+
+	/**
+	 * Updates and revisions are not paired with an old ID.
+	 */
+	public function test_updates_and_revisions_are_ignored(): void {
+		$this->remapper->reset();
+		$this->remapper->onRawPost( array( 'post_id' => 30 ) );
+		$this->remapper->onInsert( 3030, (object) array( 'post_type' => 'revision' ), false );
+		$this->remapper->onInsert( 3031, (object) array( 'post_type' => 'post' ), true );
+		$this->remapper->onInsert( 3032, (object) array( 'post_type' => 'post' ), false );
+		$this->store->set( ObjectType::Post, 3032, 'field_t46a_img', 30 );
+		$this->remapper->onEnd();
+		$this->assertSame( 3032, $this->store->get( ObjectType::Post, 3032, 'field_t46a_img' ) );
+	}
+
+	/**
+	 * Value mapping keeps the stored shape and leaves non-numeric entries alone.
+	 */
+	public function test_map_value_keeps_shape(): void {
+		$map = array(
+			5 => 50,
+			6 => 60,
+		);
+		$this->assertSame( 50, ImportRemapper::mapValue( 5, $map ) );
+		$this->assertSame( '60', ImportRemapper::mapValue( '6', $map ) );
+		$miss = array();
+		$this->assertSame( array( 50, 'https://x.test/', 0, 8 ), ImportRemapper::mapValue( array( 5, 'https://x.test/', 0, 8 ), $map, $miss ) );
+		$this->assertSame( array( 8 ), $miss );
+		$this->assertNull( ImportRemapper::mapValue( null, $map ) );
+	}
+
+	/**
+	 * Chained IDs (old 5 to new 6, old 6 to new 7) are rewritten once, not twice.
+	 */
+	public function test_chained_ids_are_remapped_once(): void {
+		$this->remapper->reset();
+		$this->imported( 5, 6 );
+		$this->imported( 6, 7 );
+		$this->store->set( ObjectType::Post, 7, 'field_t46a_img', 5 );
+		$this->remapper->onEnd();
+		$this->assertSame( 6, $this->store->get( ObjectType::Post, 7, 'field_t46a_img' ) );
+	}
+
+	/**
+	 * While the schema is behind nothing is written, a re-copy is requested and the action fires.
+	 */
+	public function test_skipped_while_schema_is_behind(): void {
+		update_option( NF\Install\Upgrader::OPTION, '0', false );
+		$fired = 0;
+		add_action(
+			'nf/import/schema_behind',
+			static function () use ( &$fired ): void {
+				++$fired;
+			}
+		);
+		$this->remapper->reset();
+		$this->imported( 40, 4040 );
+		$this->remapper->onEnd();
+		$this->assertSame( 1, $fired );
+		$this->assertFalse( get_option( ImportRemapper::UNRESOLVED_OPTION ) );
+		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
+	}
+}

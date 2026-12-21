@@ -482,6 +482,30 @@ final class Plugin {
 	}
 
 	/**
+	 * Top-level fields of every collection, with `sub_fields` filled in (ACF when it is active, else NF's registry).
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	private static function topLevelFields(): array {
+		$out = array();
+		if ( function_exists( 'acf_get_field_groups' ) && function_exists( 'acf_get_fields' ) ) {
+			foreach ( (array) acf_get_field_groups() as $group ) {
+				foreach ( (array) acf_get_fields( $group ) as $field ) {
+					$out[] = $field;
+				}
+			}
+			return $out;
+		}
+		$registry = self::localRegistry();
+		foreach ( $registry->groups() as $group ) {
+			foreach ( $registry->fields( (string) $group['key'] ) as $field ) {
+				$out[] = $field;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Services to register. Each exposes a register() method that adds its hooks.
 	 *
 	 * @return object[]
@@ -544,6 +568,7 @@ final class Plugin {
 		 */
 		if ( apply_filters( 'nf/meta/intercept', $owner->anyOwned() ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$services[] = new Acf\MetaInterceptor( self::store(), self::db(), $owner->anyOwned() ? null : static fn(): bool => true, null, $owner, self::loader() ); // A forced filter turns interception on; ownership still limits fields once a mode is stored.
+			$services[] = new Migration\ImportRemapper( self::store(), static fn(): array => self::topLevelFields() );
 		}
 		/**
 		 * Whether NF answers WP_Query objects on its fields from the pivot (full short-circuit, or hybrid with core).
