@@ -46,15 +46,15 @@ final class SchemaApplier {
 	 * Apply (or, with $dryRun, plan) an import.
 	 *
 	 * @param array<int,array<string,mixed>> $incoming Collections of a {@see SchemaReader} result.
-	 * @param array<string,string>           $modes    Mode per collection key; others use $default.
-	 * @param string                         $default  Mode for collections not in $modes.
+	 * @param array<string,string>           $modes    Mode per collection key; others use $fallback.
+	 * @param string                         $fallback Mode for collections not in $modes.
 	 * @param bool                           $dryRun   Report only; write nothing.
 	 * @param bool                           $allowDataChanges Allow type changes that move data and moves between parents.
 	 * @return array{results:array<int,array<string,mixed>>,written:int}|\WP_Error Each result: key, title, action
 	 *         (created, updated, replaced, skipped, refused), reasons (string[]).
 	 */
-	public function apply( array $incoming, array $modes = array(), string $default = 'update', bool $dryRun = false, bool $allowDataChanges = false ): array|\WP_Error {
-		if ( ! in_array( $default, self::MODES, true ) ) {
+	public function apply( array $incoming, array $modes = array(), string $fallback = 'update', bool $dryRun = false, bool $allowDataChanges = false ): array|\WP_Error {
+		if ( ! in_array( $fallback, self::MODES, true ) ) {
 			return new \WP_Error( 'nf_schema_mode', __( 'The mode must be create, update, replace or skip.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( ! Plugin::standalone() ) {
@@ -77,7 +77,7 @@ final class SchemaApplier {
 		$write   = array();
 		foreach ( $incoming as $group ) {
 			$key  = (string) ( $group['key'] ?? '' );
-			$mode = $modes[ $key ] ?? $default;
+			$mode = $modes[ $key ] ?? $fallback;
 			$out  = array(
 				'key'     => $key,
 				'title'   => (string) ( $group['title'] ?? '' ),

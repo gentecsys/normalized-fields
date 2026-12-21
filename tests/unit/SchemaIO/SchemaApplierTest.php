@@ -23,6 +23,7 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
+		delete_option( CollectionRepository::OPTION );
 		if ( ! \NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is active.' );
 		}
@@ -42,8 +43,8 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	/**
 	 * A text field.
 	 *
-	 * @param string $key  Key.
-	 * @param string $name Name.
+	 * @param string              $key  Key.
+	 * @param string              $name Name.
 	 * @param array<string,mixed> $more More settings.
 	 * @return array<string,mixed>
 	 */
@@ -104,9 +105,9 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	public function test_data_moves_are_refused(): void {
 		$repo = new CollectionRepository();
 		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ) ) ), 'group_a' ) );
-		$file = $this->group( array( array( 'key' => 'field_a', 'label' => 'A', 'name' => 'a', 'type' => 'textarea' ) ) );
+		$file = $this->group( array( $this->text( 'field_a', 'a', array( 'label' => 'Other' ) ) ) );
 		$out  = ( new SchemaApplier( $repo ) )->apply( array( $file ) );
-		$this->assertSame( 'updated', $out['results'][0]['action'] ); // Same storage table: no data moves.
+		$this->assertSame( 'updated', $out['results'][0]['action'] ); // Same type: no data moves.
 		$file['fields'][0]['type'] = 'checkbox'; // Multi-valued: other storage.
 		$out                       = ( new SchemaApplier( $repo ) )->apply( array( $file ) );
 		$this->assertSame( 'refused', $out['results'][0]['action'] );
