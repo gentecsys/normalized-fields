@@ -24,6 +24,7 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		delete_option( CollectionRepository::OPTION );
+		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
 		if ( ! \NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is active.' );
 		}
