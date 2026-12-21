@@ -1,0 +1,141 @@
+<?php
+/**
+ * Writes collections as NF JSON or ACF JSON (WP 4.5c).
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\SchemaIO;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Pure transforms from collections to export documents; nothing is read from or written to the site. NF JSON keeps
+ * every setting. ACF JSON removes the `nf` blocks and NF's own collection keys so ACF and SCF import it unchanged,
+ * and downgrades NF-only field types with a warning. Every other key is passed through untouched.
+ */
+final class SchemaExporter {
+
+	/**
+	 * Schema version written into NF JSON.
+	 */
+	public const SCHEMA_VERSION = 1;
+
+	/**
+	 * Collection keys that belong to NF only.
+	 */
+	private const NF_GROUP_KEYS = array( 'nf', 'nf_hash', 'nf_source' );
+
+	/**
+	 * NF JSON bundle.
+	 *
+	 * @param array<int,array<string,mixed>> $collections   Collections, as stored.
+	 * @param array<string,mixed[]>          $definitions   Optional `post_types`, `taxonomies` and `options_pages`.
+	 * @param int|null                       $time          Export time (Unix); now when null.
+	 * @return array<string,mixed>
+	 */
+	public static function nf( array $collections, array $definitions = array(), ?int $time = null ): array {
+		unset( $definitions['collections'], $definitions['nf_schema_version'], $definitions['exported'] );
+		$bundle = array(
+			'nf_schema_version' => self::SCHEMA_VERSION,
+			'exported'          => gmdate( 'Y-m-d\TH:i:s\Z', $time ?? time() ),
+			'collections'       => array(),
+		);
+		foreach ( $collections as $group ) {
+			unset( $group['nf_source'] );
+			$bundle['collections'][] = $group;
+		}
+		foreach ( array( 'post_types', 'taxonomies', 'options_pages' ) as $section ) {
+			if ( ! empty( $definitions[ $section ] ) ) {
+				$bundle[ $section ] = array_values( $definitions[ $section ] );
+			}
+		}
+		return $bundle;
+	}
+
+	/**
+	 * ACF JSON: the list ACF's Tools export writes.
+	 *
+	 * @param array<int,array<string,mixed>> $collections Collections, as stored.
+	 * @return array{groups:array<int,array<string,mixed>>,warnings:array<int,array{code:string,path:string,message:string}>}
+	 */
+	public static function acf( array $collections ): array {
+		$groups   = array();
+		$warnings = array();
+		foreach ( $collections as $group ) {
+			$key = (string) ( $group['key'] ?? '' );
+			foreach ( self::NF_GROUP_KEYS as $nf_key ) {
+				unset( $group[ $nf_key ] );
+			}
+			if ( isset( $group['fields'] ) && is_array( $group['fields'] ) ) {
+				$group['fields'] = self::fields( $group['fields'], $key, $warnings );
+			}
+			$groups[] = $group;
+		}
+		return array(
+			'groups'   => $groups,
+			'warnings' => $warnings,
+		);
+	}
+
+	/**
+	 * JSON text for a document, formatted like ACF's own files.
+	 *
+	 * @param array<mixed> $document NF bundle or ACF group list.
+	 * @return string Empty when it cannot be encoded.
+	 */
+	public static function encode( array $document ): string {
+		$json = wp_json_encode( $document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		return false === $json ? '' : $json . "\n";
+	}
+
+	/**
+	 * Field types ACF does not have, and the type each is written as.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function downgrades(): array {
+		/**
+		 * NF-only field types and the ACF type each is exported as in ACF JSON.
+		 *
+		 * @param array<string,string> $map NF type => ACF type.
+		 */
+		$map = apply_filters( 'nf/schema/acf_downgrades', array() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return array_filter( (array) $map, static fn( $to, $from ): bool => is_string( $to ) && is_string( $from ) && '' !== $to, ARRAY_FILTER_USE_BOTH );
+	}
+
+	/**
+	 * Strip NF settings from fields, recursively.
+	 *
+	 * @param array<mixed>                                                                $fields   Fields.
+	 * @param string                                                                      $path     Collection key.
+	 * @param array<int,array{code:string,path:string,message:string}>                    $warnings Warnings, added to.
+	 * @return array<mixed>
+	 */
+	private static function fields( array $fields, string $path, array &$warnings ): array {
+		$map = self::downgrades();
+		foreach ( $fields as $i => $field ) {
+			if ( ! is_array( $field ) ) {
+				continue;
+			}
+			unset( $field['nf'] );
+			$type = $field['type'] ?? null;
+			if ( is_string( $type ) && isset( $map[ $type ] ) ) {
+				$warnings[]    = array(
+					'code'    => 'downgraded_type',
+					'path'    => $path . '/' . (string) ( $field['key'] ?? '' ),
+					/* translators: 1: NF field type, 2: ACF field type. */
+					'message' => sprintf( __( 'The field type "%1$s" does not exist in ACF and is exported as "%2$s".', 'normalized-fields' ), $type, $map[ $type ] ),
+				);
+				$field['type'] = $map[ $type ];
+			}
+			if ( isset( $field['sub_fields'] ) && is_array( $field['sub_fields'] ) ) {
+				$field['sub_fields'] = self::fields( $field['sub_fields'], $path, $warnings );
+			}
+			$fields[ $i ] = $field;
+		}
+		return $fields;
+	}
+}
