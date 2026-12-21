@@ -109,9 +109,9 @@ final class SchemaExporter {
 	/**
 	 * Strip NF settings from fields, recursively.
 	 *
-	 * @param array<mixed>                                                                $fields   Fields.
-	 * @param string                                                                      $path     Collection key.
-	 * @param array<int,array{code:string,path:string,message:string}>                    $warnings Warnings, added to.
+	 * @param array<mixed>                    $fields   Fields.
+	 * @param string                          $path     Collection key.
+	 * @param array<int,array<string,string>> $warnings Warnings, added to.
 	 * @return array<mixed>
 	 */
 	private static function fields( array $fields, string $path, array &$warnings ): array {
