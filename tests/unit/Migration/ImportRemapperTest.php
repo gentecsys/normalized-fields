@@ -92,8 +92,100 @@ class ImportRemapperTest extends WP_UnitTestCase {
 	 * @param int $created New ID.
 	 */
 	private function imported( int $old, int $created ): void {
-		$this->remapper->onRawPost( array( 'post_id' => $old ) );
+		$this->remapper->onRawPost(
+			array(
+				'post_id'   => $old,
+				'post_type' => 'post',
+			)
+		);
 		$this->remapper->onInsert( $created, (object) array( 'post_type' => 'post' ), false );
+		$this->remapper->onImported( $created, $old );
+	}
+
+	/**
+	 * Feed the importer's hooks for one attachment: core fires add_attachment, not wp_insert_post.
+	 *
+	 * @param int $old Old ID.
+	 * @param int $created New ID.
+	 */
+	private function attached( int $old, int $created ): void {
+		$this->remapper->onRawPost(
+			array(
+				'post_id'   => $old,
+				'post_type' => 'attachment',
+			)
+		);
+		$this->remapper->onAttachment( $created );
+	}
+
+	/**
+	 * Attachments are paired through add_attachment, so image, file and gallery values follow them.
+	 */
+	public function test_attachments_are_paired(): void {
+		$this->remapper->reset();
+		$this->attached( 50, 5050 );
+		$this->imported( 51, 5051 );
+		$this->store->set( ObjectType::Post, 5051, 'field_t46a_img', 50 );
+		$this->remapper->onEnd();
+		$this->assertSame( 5050, $this->store->get( ObjectType::Post, 5051, 'field_t46a_img' ) );
+		$this->assertSame( 0, get_option( ImportRemapper::UNRESOLVED_OPTION )['unresolved_total'] );
+	}
+
+	/**
+	 * A post the importer skips as already there is a target for references, but its own values are left alone.
+	 */
+	public function test_existing_posts_are_targets_only(): void {
+		$existing = self::factory()->post->create();
+		$this->remapper->reset();
+		$raw = array(
+			'post_id'   => 60,
+			'post_type' => 'post',
+		);
+		$this->remapper->onRawPost( $raw );
+		$this->assertSame( $existing, $this->remapper->onExisting( $existing, $raw ) );
+		$this->imported( 61, 6061 );
+		$this->store->set( ObjectType::Post, 6061, 'field_t46a_rel', array( 60, 61 ) );
+		$this->store->set( ObjectType::Post, $existing, 'field_t46a_img', 61 );
+		$this->remapper->onEnd();
+		$this->assertSame( array( $existing, 6061 ), $this->store->get( ObjectType::Post, 6061, 'field_t46a_rel' ) );
+		$this->assertSame( 61, $this->store->get( ObjectType::Post, $existing, 'field_t46a_img' ), 'Values of a skipped post are not rewritten.' );
+	}
+
+	/**
+	 * A post another plugin inserts while the importer works is not mistaken for the imported one.
+	 */
+	public function test_stray_inserts_are_not_paired(): void {
+		$this->remapper->reset();
+		$this->remapper->onRawPost(
+			array(
+				'post_id'   => 70,
+				'post_type' => 'post',
+			)
+		);
+		$this->remapper->onInsert( 7000, (object) array( 'post_type' => 'page' ), false ); // Other type: ignored.
+		$this->remapper->onInsert( 7001, (object) array( 'post_type' => 'post' ), false ); // Same type, nested: paired first.
+		$this->remapper->onInsert( 7002, (object) array( 'post_type' => 'post' ), false );
+		$this->remapper->onImported( 7002, 70 ); // The importer's own pairing wins.
+		$this->imported( 71, 7071 );
+		$this->store->set( ObjectType::Post, 7071, 'field_t46a_img', 70 );
+		$this->store->set( ObjectType::Post, 7001, 'field_t46a_img', 71 );
+		$this->remapper->onEnd();
+		$this->assertSame( 7002, $this->store->get( ObjectType::Post, 7071, 'field_t46a_img' ) );
+		$this->assertSame( 71, $this->store->get( ObjectType::Post, 7001, 'field_t46a_img' ), 'The stray post keeps its values.' );
+	}
+
+	/**
+	 * A post with no stored value (null) is passed over; the miss list starts empty for every value.
+	 */
+	public function test_empty_values_do_not_break_the_remap(): void {
+		$this->remapper->reset();
+		$this->imported( 80, 8080 );
+		$this->imported( 81, 8081 );
+		$this->store->set( ObjectType::Post, 8081, 'field_t46a_img', 80 );
+		$this->remapper->onEnd();
+		$this->assertSame( 8080, $this->store->get( ObjectType::Post, 8081, 'field_t46a_img' ) );
+		$this->assertNull( ImportRemapper::mapValue( null, array(), $undefined ) );
+		$this->assertSame( array(), $undefined );
 	}
 
 	/**

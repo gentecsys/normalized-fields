@@ -22,7 +22,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * The values themselves land in NF through the core meta API (the meta interceptor), so nothing here reads wp_postmeta.
  * A reference whose target was not imported stays as it is and is listed (capped) in the `nf_import_unresolved` option
- * and in the `nf/import/remapped` action. User and term references are not remapped yet. Group fields are not
+ * and in the `nf/import/remapped` action. A reference to a post the importer skipped because it already exists points
+ * at that post; values of skipped posts are left alone. User and term references are not remapped yet. Group fields are not
  * remapped yet. Runs only inside an import request; never writes while the schema is behind.
  */
 final class ImportRemapper {
@@ -45,11 +46,25 @@ final class ImportRemapper {
 	private array $map = array();
 
 	/**
+	 * New IDs of the posts this import created; only their values are rewritten.
+	 *
+	 * @var array<int,true>
+	 */
+	private array $created = array();
+
+	/**
 	 * Old ID of the post the importer is processing now.
 	 *
 	 * @var int
 	 */
 	private int $current = 0;
+
+	/**
+	 * Post type of the post the importer is processing now.
+	 *
+	 * @var string
+	 */
+	private string $currentType = '';
 
 	/**
 	 * Constructor.
@@ -67,7 +82,10 @@ final class ImportRemapper {
 	public function register(): void {
 		add_action( 'import_start', array( $this, 'reset' ) );
 		add_filter( 'wp_import_post_data_raw', array( $this, 'onRawPost' ) );
+		add_filter( 'wp_import_existing_post', array( $this, 'onExisting' ), 10, 2 );
 		add_action( 'wp_insert_post', array( $this, 'onInsert' ), 10, 3 );
+		add_action( 'add_attachment', array( $this, 'onAttachment' ) );
+		add_action( 'wp_import_insert_post', array( $this, 'onImported' ), 10, 2 );
 		add_action( 'import_end', array( $this, 'onEnd' ) );
 	}
 
@@ -77,8 +95,10 @@ final class ImportRemapper {
 	 * @return void
 	 */
 	public function reset(): void {
-		$this->map     = array();
-		$this->current = 0;
+		$this->map         = array();
+		$this->created     = array();
+		$this->current     = 0;
+		$this->currentType = '';
 	}
 
 	/**
@@ -88,12 +108,67 @@ final class ImportRemapper {
 	 * @return mixed Unchanged.
 	 */
 	public function onRawPost( mixed $post ): mixed {
-		$this->current = is_array( $post ) ? absint( $post['post_id'] ?? 0 ) : 0;
+		$this->current     = is_array( $post ) ? absint( $post['post_id'] ?? 0 ) : 0;
+		$this->currentType = is_array( $post ) ? (string) ( $post['post_type'] ?? '' ) : '';
 		return $post;
 	}
 
 	/**
-	 * Action `wp_insert_post`: pair the first new post after a raw post with its old ID.
+	 * Filter `wp_import_existing_post`: a post already on the site is skipped by the importer, so references to its old
+	 * ID point at the existing post. Its own values are not rewritten.
+	 *
+	 * @param mixed $existing Existing post ID, or 0.
+	 * @param mixed $post     Importer's post array.
+	 * @return mixed Unchanged.
+	 */
+	public function onExisting( mixed $existing, mixed $post = null ): mixed {
+		$id  = is_numeric( $existing ) ? (int) $existing : 0;
+		$old = is_array( $post ) ? absint( $post['post_id'] ?? 0 ) : 0;
+		if ( $id > 0 && $old > 0 && get_post_type( $id ) === (string) ( $post['post_type'] ?? '' ) ) {
+			$this->map[ $old ] = $id; // The importer skips this post only when the types match, as checked here.
+		}
+		return $existing;
+	}
+
+	/**
+	 * Action `wp_import_insert_post`: the importer's own pairing of a new post (not attachments) with its old ID.
+	 *
+	 * @param mixed $post_id New post ID, or a WP_Error.
+	 * @param mixed $old     Old post ID.
+	 * @return void
+	 */
+	public function onImported( mixed $post_id, mixed $old = 0 ): void {
+		$id  = is_numeric( $post_id ) ? (int) $post_id : 0;
+		$old = absint( $old );
+		if ( $id <= 0 || $old <= 0 ) {
+			return;
+		}
+		$was = $this->map[ $old ] ?? 0;
+		if ( $was > 0 && $was !== $id ) {
+			unset( $this->created[ $was ] ); // Another post was inserted first (by a hook) and paired by mistake.
+		}
+		$this->map[ $old ]    = $id;
+		$this->created[ $id ] = true;
+		$this->current        = 0;
+	}
+
+	/**
+	 * Action `add_attachment`: core fires no `wp_insert_post` for attachments, and the importer no
+	 * `wp_import_insert_post`, so a new attachment is paired here with the old ID of the attachment being imported.
+	 *
+	 * @param mixed $post_id New attachment ID.
+	 * @return void
+	 */
+	public function onAttachment( mixed $post_id ): void {
+		if ( 'attachment' !== $this->currentType ) {
+			return;
+		}
+		$this->onInsert( $post_id, (object) array( 'post_type' => 'attachment' ), false );
+	}
+
+	/**
+	 * Action `wp_insert_post`: pair the first new post of the same type after a raw post with its old ID (menu items
+	 * get no `wp_import_insert_post`; for other posts that hook then confirms the pair).
 	 *
 	 * @param mixed $post_id New post ID.
 	 * @param mixed $post    Post object.
@@ -104,10 +179,16 @@ final class ImportRemapper {
 		if ( $this->current <= 0 || $update || isset( $this->map[ $this->current ] ) ) {
 			return;
 		}
-		if ( is_object( $post ) && 'revision' === ( $post->post_type ?? '' ) ) {
+		$type = is_object( $post ) ? (string) ( $post->post_type ?? '' ) : '';
+		if ( 'revision' === $type || ( '' !== $this->currentType && '' !== $type && $type !== $this->currentType ) ) {
 			return;
 		}
-		$this->map[ $this->current ] = absint( $post_id );
+		$id = absint( $post_id );
+		if ( $id <= 0 ) {
+			return;
+		}
+		$this->map[ $this->current ] = $id;
+		$this->created[ $id ]        = true;
 		$this->current               = 0;
 	}
 
@@ -117,9 +198,10 @@ final class ImportRemapper {
 	 * @return void
 	 */
 	public function onEnd(): void {
-		$map = $this->map;
+		$map     = $this->map;
+		$created = array_keys( $this->created );
 		$this->reset();
-		if ( array() === $map ) {
+		if ( array() === $map || array() === $created ) {
 			return;
 		}
 		if ( ! Upgrader::isCurrent() ) {
@@ -139,10 +221,10 @@ final class ImportRemapper {
 				$flag['overflow'] = true;
 				update_option( Upgrader::NEEDS_RESYNC, $flag, false );
 			}
-			do_action( 'nf/import/schema_behind', array_values( $map ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nf/import/schema_behind', $created ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
-		$report = $this->remap( $map );
+		$report = $this->remap( $map, $created );
 		update_option( self::UNRESOLVED_OPTION, $report, false );
 		/**
 		 * An import's references were rewritten.
@@ -153,13 +235,14 @@ final class ImportRemapper {
 	}
 
 	/**
-	 * Rewrite every reference field of the posts in the map.
+	 * Rewrite every reference field of the given posts.
 	 *
 	 * @param array<int,int> $map Old post ID => new post ID.
+	 * @param int[]|null     $ids Posts to rewrite; null for every new ID in the map.
 	 * @return array<string,mixed> Report: remapped, unresolved_total, unresolved.
 	 */
-	public function remap( array $map ): array {
-		$ids        = array_values( array_unique( array_map( 'intval', array_values( $map ) ) ) );
+	public function remap( array $map, ?array $ids = null ): array {
+		$ids        = array_values( array_unique( array_map( 'intval', $ids ?? array_values( $map ) ) ) );
 		$remapped   = 0;
 		$unresolved = array();
 		$total      = 0;
@@ -229,10 +312,11 @@ final class ImportRemapper {
 	 *
 	 * @param mixed          $value Stored value.
 	 * @param array<int,int> $map   Old post ID => new post ID.
-	 * @param int[]          $miss  Out: IDs found in the value but not in the table.
+	 * @param int[]|null     $miss  Out: IDs found in the value but not in the table.
+	 * @param-out int[]      $miss
 	 * @return mixed Same shape as the input.
 	 */
-	public static function mapValue( mixed $value, array $map, array &$miss = array() ): mixed {
+	public static function mapValue( mixed $value, array $map, ?array &$miss = null ): mixed {
 		$miss = array();
 		if ( is_array( $value ) ) {
 			$out = array();
