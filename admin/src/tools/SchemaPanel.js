@@ -97,7 +97,7 @@ function ExportBox() {
 				disabled={ busy }
 				accessibleWhenDisabled
 			>
-				{ __( 'Export all collections', 'normalized-fields' ) }
+				{ __( 'Download all collections', 'normalized-fields' ) }
 			</Button>
 		</div>
 	);
