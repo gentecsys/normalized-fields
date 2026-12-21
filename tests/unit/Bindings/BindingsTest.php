@@ -69,7 +69,7 @@ class BindingsTest extends WP_UnitTestCase {
 		return new Source(
 			$objects,
 			$exposure,
-			fn( string $key, mixed $id, bool $formatted ): mixed => $this->values[ $id . '|' . $key ] ?? null
+			fn( string $key, mixed $id ): mixed => $this->values[ $id . '|' . $key ] ?? null
 		);
 	}
 
@@ -183,7 +183,7 @@ class BindingsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * block.json `nf.bindable` and the per-field filter.
+	 * The block.json `nf.bindable` key and the per-field filter.
 	 */
 	public function test_metadata_and_field_filter(): void {
 		$registry = new Registry();

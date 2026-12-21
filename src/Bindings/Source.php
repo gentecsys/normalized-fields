@@ -130,18 +130,18 @@ final class Source {
 	/**
 	 * Resolve `current`, `post:<id>`, `term:<id>`, `user:<id>`, `comment:<id>` or `option` to a type and ID.
 	 *
-	 * @param string $object  Object argument.
-	 * @param int    $current The block context's post ID.
+	 * @param string $target_arg Object argument.
+	 * @param int    $current    The block context's post ID.
 	 * @return array{0:string,1:string}|null
 	 */
-	private function target( string $object, int $current ): ?array {
-		if ( 'option' === $object ) {
+	private function target( string $target_arg, int $current ): ?array {
+		if ( 'option' === $target_arg ) {
 			return array( 'options', 'option' );
 		}
-		if ( 'current' === $object ) {
+		if ( 'current' === $target_arg ) {
 			return $current > 0 ? array( 'post', (string) $current ) : null;
 		}
-		if ( 1 === preg_match( '/^(post|term|user|comment):([0-9]+)$/', $object, $m ) ) {
+		if ( 1 === preg_match( '/^(post|term|user|comment):([0-9]+)$/', $target_arg, $m ) ) {
 			return array( $m[1], $m[2] );
 		}
 		return null;
