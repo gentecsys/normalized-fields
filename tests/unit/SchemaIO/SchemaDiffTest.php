@@ -109,4 +109,64 @@ class SchemaDiffTest extends WP_UnitTestCase {
 		$diff = SchemaDiff::compare( array( $new ), $site );
 		$this->assertSame( array( array( 'field' => 'field_x', 'file' => 'group_a', 'site' => 'group_b' ) ), $diff['collisions'] );
 	}
+
+	/**
+	 * A file without the defaults ACF fills in on load is unchanged against the site's copy. Key order does not count,
+	 * except for choices.
+	 */
+	public function test_site_defaults_and_order(): void {
+		$site = $this->group(
+			'group_a',
+			array(
+				array(
+					'ID' => 0, 'key' => 'field_a', 'label' => 'A', 'name' => 'a', 'type' => 'select', 'instructions' => '', 'required' => 0, 'conditional_logic' => 0,
+					'wrapper' => array( 'width' => '', 'class' => '', 'id' => '' ), 'menu_order' => 0, 'parent' => 'group_a', 'aria-label' => '', 'allow_in_bindings' => 0,
+					'choices' => array( 'b' => 'B', 'a' => 'A' ), 'nf' => array( 'rest_filterable' => 1, 'slot' => 's1' ), '_name' => 'a', 'local' => 'php', '_valid' => 1,
+				),
+			),
+			array( 'ID' => 0, 'menu_order' => 0, 'position' => 'normal', 'hide_on_screen' => '', 'active' => true, 'enable_acf_abilities' => 1, 'local' => 'php', '_valid' => true )
+		);
+		$file = $this->group( 'group_a', array( array( 'key' => 'field_a', 'label' => 'A', 'name' => 'a', 'type' => 'select', 'wrapper' => array( 'id' => '', 'width' => '' ), 'choices' => array( 'b' => 'B', 'a' => 'A' ), 'nf' => array( 'slot' => 's1', 'rest_filterable' => true ) ) ), array( 'hide_on_screen' => array() ) );
+		$this->assertSame( 'unchanged', SchemaDiff::compare( array( $file ), array( 'group_a' => $site ) )['collections'][0]['status'] );
+
+		$file['fields'][0]['choices'] = array( 'a' => 'A', 'b' => 'B' );
+		$file['label_placement']      = 'left';
+		$c                            = SchemaDiff::compare( array( $file ), array( 'group_a' => $site ) )['collections'][0];
+		$this->assertSame( array( 'choices' ), $c['changed'][0]['settings'] );
+		$this->assertSame( array( 'label_placement' ), $c['group'] );
+	}
+
+	/**
+	 * A field that goes into a Series, and fields in another order.
+	 */
+	public function test_moved_and_reordered(): void {
+		$a    = array( 'key' => 'field_a', 'name' => 'a', 'type' => 'text' );
+		$b    = array( 'key' => 'field_b', 'name' => 'b', 'type' => 'text' );
+		$rows = array( 'key' => 'field_r', 'name' => 'r', 'type' => 'repeater', 'sub_fields' => array() );
+		$site = array( 'group_a' => $this->group( 'group_a', array( $a, $b, $rows ) ) );
+
+		$c = SchemaDiff::compare( array( $this->group( 'group_a', array( $b, $a, $rows ) ) ), $site )['collections'][0];
+		$this->assertSame( array( 'field_order' ), $c['group'] );
+		$this->assertSame( array(), $c['moved'] );
+
+		$rows['sub_fields'] = array( $a );
+		$diff               = SchemaDiff::compare( array( $this->group( 'group_a', array( $b, $rows ) ) ), $site, static fn(): int => 7 );
+		$c                  = $diff['collections'][0];
+		$this->assertSame( array( array( 'key' => 'field_a', 'from' => '', 'to' => 'field_r', 'value_count' => 7 ) ), $c['moved'] );
+		$this->assertSame( array(), $c['group'], 'b and r keep their order.' );
+		$this->assertSame( 1, $diff['totals']['moves'] );
+	}
+
+	/**
+	 * A field moved to another collection in the same file is no collision; one left with a collection the file does not
+	 * hold is.
+	 */
+	public function test_move_between_collections_in_the_file(): void {
+		$x    = array( 'key' => 'field_x', 'name' => 'x', 'type' => 'text' );
+		$site = array( 'group_b' => $this->group( 'group_b', array( $x ) ) );
+		$file = array( $this->group( 'group_a', array( $x ) ), $this->group( 'group_b', array() ) );
+		$this->assertSame( array(), SchemaDiff::compare( $file, $site )['collisions'] );
+		$this->assertCount( 1, SchemaDiff::compare( array( $file[0] ), $site )['collisions'] );
+		$this->assertSame( array(), SchemaDiff::compare( array( $site['group_b'] ), $site )['collisions'], 'A collection does not collide with itself.' );
+	}
 }
