@@ -97,6 +97,46 @@ final class SchemaExporter {
 	}
 
 	/**
+	 * PHP file that registers each collection with `acf_add_local_field_group()`, which ACF and NF both answer.
+	 *
+	 * @param array<int,array<string,mixed>> $collections Collections, as stored.
+	 * @return string
+	 */
+	public static function php( array $collections ): string {
+		$out = "<?php\n// Collections exported by Normalized Fields.\n\nif ( ! function_exists( 'acf_add_local_field_group' ) ) {\n\treturn;\n}\n";
+		foreach ( self::acf( $collections )['groups'] as $group ) {
+			$out .= "\nacf_add_local_field_group(\n\t" . self::literal( $group, 1 ) . "\n);\n";
+		}
+		return $out;
+	}
+
+	/**
+	 * A PHP array literal in WordPress style (tabs, `array( ... )`).
+	 *
+	 * @param mixed $value Value.
+	 * @param int   $depth Indent level.
+	 * @return string
+	 */
+	private static function literal( mixed $value, int $depth ): string {
+		$pad = str_repeat( "\t", $depth );
+		if ( is_array( $value ) ) {
+			if ( array() === $value ) {
+				return 'array()';
+			}
+			$list = array_is_list( $value );
+			$out  = "array(\n";
+			foreach ( $value as $k => $v ) {
+				$out .= $pad . "\t" . ( $list ? '' : self::literal( $k, 0 ) . ' => ' ) . self::literal( $v, $depth + 1 ) . ",\n";
+			}
+			return $out . $pad . ')';
+		}
+		if ( is_string( $value ) ) {
+			return "'" . str_replace( array( '\\', "'" ), array( '\\\\', "\\'" ), $value ) . "'";
+		}
+		return is_bool( $value ) ? ( $value ? 'true' : 'false' ) : ( null === $value ? 'null' : (string) $value );
+	}
+
+	/**
 	 * JSON text for a document, formatted like ACF's own files.
 	 *
 	 * @param array<mixed> $document NF bundle or ACF group list.
