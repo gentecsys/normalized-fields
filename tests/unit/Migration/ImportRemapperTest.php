@@ -46,8 +46,8 @@ class ImportRemapperTest extends WP_UnitTestCase {
 		$s = $fields->register( 'field_t46a_rows', 'blocks', DataTable::Rows );
 		$fields->register( 'field_t46a_rows_img', 'pic', DataTable::Int, false, $s->id );
 		$fields->register( 'field_t46a_rows_txt', 'text', DataTable::Str, false, $s->id );
-		$this->store    = new Store( $db, $fields );
-		$defs           = array(
+		$this->store = new Store( $db, $fields );
+		$defs        = array(
 			array(
 				'key'  => 'field_t46a_img',
 				'name' => 'hero',
@@ -79,6 +79,7 @@ class ImportRemapperTest extends WP_UnitTestCase {
 				),
 			),
 		);
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
 		delete_option( ImportRemapper::UNRESOLVED_OPTION );
 		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
 		$this->remapper = new ImportRemapper( $this->store, static fn(): array => $defs );
@@ -88,11 +89,11 @@ class ImportRemapperTest extends WP_UnitTestCase {
 	 * Feed the importer's hooks for one post: old ID, then the insert.
 	 *
 	 * @param int $old Old ID.
-	 * @param int $new New ID.
+	 * @param int $created New ID.
 	 */
-	private function imported( int $old, int $new ): void {
+	private function imported( int $old, int $created ): void {
 		$this->remapper->onRawPost( array( 'post_id' => $old ) );
-		$this->remapper->onInsert( $new, (object) array( 'post_type' => 'post' ), false );
+		$this->remapper->onInsert( $created, (object) array( 'post_type' => 'post' ), false );
 	}
 
 	/**

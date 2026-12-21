@@ -268,18 +268,18 @@ final class ImportRemapper {
 	/**
 	 * Add misses to the capped report list.
 	 *
-	 * @param array<int,array<string,mixed>> $list  Report list.
+	 * @param array<int,array<string,mixed>> $items Report list.
 	 * @param int                            $total Running total.
 	 * @param int[]                          $miss  IDs not mapped.
 	 * @param int|string                     $post  New post ID.
 	 * @param string                         $field Field name (Series sub-fields as series.sub).
 	 * @return void
 	 */
-	private function note( array &$list, int &$total, array $miss, int|string $post, string $field ): void {
+	private function note( array &$items, int &$total, array $miss, int|string $post, string $field ): void {
 		foreach ( $miss as $old ) {
 			++$total;
-			if ( count( $list ) < self::LIST_MAX ) {
-				$list[] = array(
+			if ( count( $items ) < self::LIST_MAX ) {
+				$items[] = array(
 					'post'  => (int) $post,
 					'field' => $field,
 					'old'   => $old,
