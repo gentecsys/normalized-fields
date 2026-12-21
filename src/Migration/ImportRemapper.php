@@ -230,7 +230,7 @@ final class ImportRemapper {
 	 * @param int[]          $miss  Out: IDs found in the value but not in the table.
 	 * @return mixed Same shape as the input.
 	 */
-	public static function mapValue( mixed $value, array $map, ?array &$miss = null ): mixed {
+	public static function mapValue( mixed $value, array $map, array &$miss = array() ): mixed {
 		$miss = array();
 		if ( is_array( $value ) ) {
 			$out = array();
