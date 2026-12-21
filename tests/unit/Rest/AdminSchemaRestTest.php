@@ -42,7 +42,8 @@ class AdminSchemaRestTest extends WP_UnitTestCase {
 	/**
 	 * A file with one collection.
 	 *
-	 * @param string $key Collection key.
+	 * @param string $key   Collection key.
+	 * @param string $field Field key.
 	 * @return string
 	 */
 	private function file( string $key = 'group_rest_a', string $field = 'field_rest_a' ): string {
