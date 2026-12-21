@@ -81,9 +81,9 @@ final class Source {
 	/**
 	 * Value for `nf/field`: `{ key, object, format, row, sub }`.
 	 *
-	 * @param array<string,mixed>    $args      Binding arguments.
-	 * @param object|null            $block     Block instance (`context` holds postId).
-	 * @param string                 $attribute Bound attribute name.
+	 * @param array<string,mixed> $args      Binding arguments.
+	 * @param object|null         $block     Block instance (`context` holds postId).
+	 * @param string              $attribute Bound attribute name.
 	 * @return string|null
 	 */
 	public function nfValue( array $args, ?object $block = null, string $attribute = '' ): ?string {
@@ -167,7 +167,8 @@ final class Source {
 		if ( null === $readable || null === $field ) {
 			return null;
 		}
-		$value = ( $this->read )( (string) $field['key'], $readable['acf_id'], $formatted );
+		// Hidden sub-fields are stripped as REST does, so a container never leaks them.
+		$value = $this->exposure->project( $field, ( $this->read )( (string) $field['key'], $readable['acf_id'], $formatted ), array() );
 		if ( null !== $row || '' !== $sub ) {
 			$value = $this->inRow( $field, $value, (int) $row, $sub );
 		}
@@ -214,7 +215,8 @@ final class Source {
 			}
 		}
 		$rows = array_values( $value );
-		return $exposed && isset( $rows[ $row ] ) && is_array( $rows[ $row ] ) ? ( $rows[ $row ][ $sub ] ?? null ) : null;
+		$cell = $exposed && isset( $rows[ $row ] ) && is_array( $rows[ $row ] ) ? ( $rows[ $row ][ $sub ] ?? null ) : null;
+		return is_object( $cell ) ? (array) $cell : $cell;
 	}
 
 	/**
@@ -225,6 +227,9 @@ final class Source {
 	 * @return string|null
 	 */
 	private function text( mixed $value, string $attribute ): ?string {
+		if ( is_object( $value ) ) {
+			$value = (array) $value;
+		}
 		if ( is_array( $value ) ) {
 			$parts = array(
 				'url'        => 'url',

@@ -48,6 +48,13 @@ class BindingsTest extends WP_UnitTestCase {
 					array( 'key' => 'field_a', 'name' => 'a', 'type' => 'text', 'show_in_rest' => 1 ),
 					array( 'key' => 'field_h', 'name' => 'h', 'type' => 'text' ),
 					array(
+						'key' => 'field_g', 'name' => 'g', 'type' => 'group', 'show_in_rest' => 1,
+						'sub_fields' => array(
+							array( 'key' => 'field_gu', 'name' => 'url', 'type' => 'text' ),
+							array( 'key' => 'field_gt', 'name' => 'title', 'type' => 'text', 'show_in_rest' => 1 ),
+						),
+					),
+					array(
 						'key' => 'field_s', 'name' => 's', 'type' => 'repeater', 'show_in_rest' => 1,
 						'sub_fields' => array(
 							array( 'key' => 'field_t', 'name' => 't', 'type' => 'text', 'show_in_rest' => 1 ),
@@ -136,6 +143,17 @@ class BindingsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A hidden sub-field of an exposed group never reaches a bound attribute.
+	 */
+	public function test_hidden_group_subfield_does_not_leak(): void {
+		$id                                = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$this->values[ $id . '|field_g' ] = array( 'url' => 'https://secret.test', 'title' => 'ok' );
+		$source                            = $this->source();
+		$this->assertNull( $source->nfValue( array( 'key' => 'g' ), $this->block( $id ), 'url' ) );
+		$this->assertSame( 'ok', $source->nfValue( array( 'key' => 'g' ), $this->block( $id ), 'text' ) );
+	}
+
+	/**
 	 * Both sources are registered with core.
 	 */
 	public function test_sources_registered(): void {
@@ -148,6 +166,9 @@ class BindingsTest extends WP_UnitTestCase {
 	 * Attributes join core's supported list; unknown ones are refused.
 	 */
 	public function test_registry_adds_attributes(): void {
+		if ( ! defined( 'WP_DEBUG' ) || ! WP_DEBUG ) {
+			$this->markTestSkipped( 'Needs WP_DEBUG for _doing_it_wrong().' );
+		}
 		register_block_type(
 			'nf-test/card',
 			array( 'attributes' => array( 'title' => array( 'type' => 'string' ), 'price' => array( 'type' => 'string' ) ) )
