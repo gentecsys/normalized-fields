@@ -79,6 +79,8 @@ class ImportRemapperTest extends WP_UnitTestCase {
 				),
 			),
 		);
+		delete_option( ImportRemapper::UNRESOLVED_OPTION );
+		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
 		$this->remapper = new ImportRemapper( $this->store, static fn(): array => $defs );
 	}
 
@@ -177,5 +179,37 @@ class ImportRemapperTest extends WP_UnitTestCase {
 		$this->assertSame( array( 50, 'https://x.test/', 0, 8 ), ImportRemapper::mapValue( array( 5, 'https://x.test/', 0, 8 ), $map, $miss ) );
 		$this->assertSame( array( 8 ), $miss );
 		$this->assertNull( ImportRemapper::mapValue( null, $map ) );
+	}
+
+	/**
+	 * Chained IDs (old 5 to new 6, old 6 to new 7) are rewritten once, not twice.
+	 */
+	public function test_chained_ids_are_remapped_once(): void {
+		$this->remapper->reset();
+		$this->imported( 5, 6 );
+		$this->imported( 6, 7 );
+		$this->store->set( ObjectType::Post, 7, 'field_t46a_img', 5 );
+		$this->remapper->onEnd();
+		$this->assertSame( 6, $this->store->get( ObjectType::Post, 7, 'field_t46a_img' ) );
+	}
+
+	/**
+	 * While the schema is behind nothing is written, a re-copy is requested and the action fires.
+	 */
+	public function test_skipped_while_schema_is_behind(): void {
+		update_option( NF\Install\Upgrader::OPTION, '0', false );
+		$fired = 0;
+		add_action(
+			'nf/import/schema_behind',
+			static function () use ( &$fired ): void {
+				++$fired;
+			}
+		);
+		$this->remapper->reset();
+		$this->imported( 40, 4040 );
+		$this->remapper->onEnd();
+		$this->assertSame( 1, $fired );
+		$this->assertFalse( get_option( ImportRemapper::UNRESOLVED_OPTION ) );
+		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
 	}
 }

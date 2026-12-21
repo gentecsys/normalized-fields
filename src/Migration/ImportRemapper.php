@@ -108,6 +108,7 @@ final class ImportRemapper {
 			return;
 		}
 		$this->map[ $this->current ] = absint( $post_id );
+		$this->current               = 0;
 	}
 
 	/**
@@ -122,6 +123,22 @@ final class ImportRemapper {
 			return;
 		}
 		if ( ! Upgrader::isCurrent() ) {
+			// Values of this import could not land in NF; ask for a full re-copy after the upgrade, as the bridge does.
+			$flag = get_option( Upgrader::NEEDS_RESYNC );
+			if ( false === $flag ) {
+				update_option(
+					Upgrader::NEEDS_RESYNC,
+					array(
+						'since'    => time(),
+						'objects'  => array(),
+						'overflow' => true,
+					),
+					false
+				);
+			} elseif ( is_array( $flag ) && empty( $flag['overflow'] ) ) {
+				$flag['overflow'] = true;
+				update_option( Upgrader::NEEDS_RESYNC, $flag, false );
+			}
 			do_action( 'nf/import/schema_behind', array_values( $map ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
