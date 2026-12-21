@@ -45,8 +45,8 @@ class AdminSchemaRestTest extends WP_UnitTestCase {
 	 * @param string $key Collection key.
 	 * @return string
 	 */
-	private function file( string $key = 'group_rest_a' ): string {
-		return (string) wp_json_encode( array( 'key' => $key, 'title' => 'Rest A', 'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ), 'fields' => array( array( 'key' => 'field_rest_a', 'label' => 'A', 'name' => 'a', 'type' => 'text' ) ) ) );
+	private function file( string $key = 'group_rest_a', string $field = 'field_rest_a' ): string {
+		return (string) wp_json_encode( array( 'key' => $key, 'title' => 'Rest A', 'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ), 'fields' => array( array( 'key' => $field, 'label' => 'A', 'name' => substr( $field, 6 ), 'type' => 'text' ) ) ) );
 	}
 
 	/**
@@ -99,6 +99,7 @@ class AdminSchemaRestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertSame( 1, $res->get_data()['written'] );
 		$this->assertArrayHasKey( 'group_rest_a', ( new CollectionRepository() )->all() );
+		\NF\Plugin::localRegistry()->loadStored(); // A later request would load the stored collections.
 		foreach ( array( 'nf', 'acf', 'php' ) as $format ) {
 			$out = $this->call( 'GET', 'export', array( 'format' => $format, 'collections' => 'group_rest_a' ) )->get_data();
 			$this->assertSame( 1, $out['count'] );
@@ -112,7 +113,7 @@ class AdminSchemaRestTest extends WP_UnitTestCase {
 	 * Only the chosen collections are written, with the chosen mode per collection.
 	 */
 	public function test_import_chosen_collections_and_modes(): void {
-		$both = (string) wp_json_encode( array_map( 'json_decode', array( $this->file( 'group_rest_a' ), $this->file( 'group_rest_b' ) ) ) );
+		$both = (string) wp_json_encode( array_map( 'json_decode', array( $this->file( 'group_rest_a' ), $this->file( 'group_rest_b', 'field_rest_b' ) ) ) );
 		$res  = $this->call( 'POST', 'import', array( 'json' => $both, 'collections' => array( 'group_rest_b' ) ) );
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertSame( array( 'group_rest_b' ), array_keys( ( new CollectionRepository() )->all() ) );
