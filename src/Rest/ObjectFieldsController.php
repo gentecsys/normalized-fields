@@ -254,6 +254,25 @@ final class ObjectFieldsController {
 	}
 
 	/**
+	 * The exposed fields of an object the visitor may read, with the ID the readers expect (Block Bindings use this).
+	 * Null when the object is missing, private to this visitor, or a password-protected post.
+	 *
+	 * @param string $type Object type: post, term, user, comment or options.
+	 * @param string $id   Object ID, or the options page slug.
+	 * @return array{acf_id:mixed,fields:array<string,array<string,mixed>>}|null
+	 */
+	public function readable( string $type, string $id ): ?array {
+		$target = $this->resolveTarget( $type, $id );
+		if ( $target instanceof \WP_Error || ! $this->mayRead( $target ) || ! $this->valuesVisible( $target ) ) {
+			return null;
+		}
+		return array(
+			'acf_id' => $target['acf_id'],
+			'fields' => $this->exposedFields( $target ),
+		);
+	}
+
+	/**
 	 * Save values from the core `nf` REST field. Anonymous visitors save nothing.
 	 *
 	 * @param string              $type Object type: post, term, user or comment.
