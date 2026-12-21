@@ -50,7 +50,7 @@ final class SchemaApplier {
 	 * @param string                         $fallback Mode for collections not in $modes.
 	 * @param bool                           $dryRun   Report only; write nothing.
 	 * @param bool                           $allowDataChanges Allow type changes that move data and moves between parents.
-	 * @return array{results:array<int,array<string,mixed>>,written:int}|\WP_Error Each result: key, title, action
+	 * @return array{results:array<int,array<string,mixed>>,written:int,diff:array<string,mixed>}|\WP_Error The diff it worked from, and each result: key, title, action
 	 *         (created, updated, replaced, unchanged, skipped, refused), reasons (string[]).
 	 */
 	public function apply( array $incoming, array $modes = array(), string $fallback = 'update', bool $dryRun = false, bool $allowDataChanges = false ): array|\WP_Error {
@@ -135,6 +135,7 @@ final class SchemaApplier {
 		return array(
 			'results' => $results,
 			'written' => $dryRun ? 0 : count( $write ),
+			'diff'    => $diff,
 		);
 	}
 

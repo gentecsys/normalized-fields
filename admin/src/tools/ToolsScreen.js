@@ -7,6 +7,7 @@ import { speak } from '@wordpress/a11y';
 import { notify } from '../toasts/store';
 import { JOB_ERRORS } from './jobErrors';
 import SwitchPanel from './SwitchPanel';
+import SchemaPanel from './SchemaPanel';
 import {
 	advance,
 	collectionStatus,
@@ -583,7 +584,8 @@ export default function ToolsScreen() {
 
 	if ( error === 'nf_acf_inactive' ) {
 		return (
-			<section className="nf-admin__panel">
+			<section className="nf-admin__panel nf-tools">
+				<SchemaPanel />
 				<div className="nf-card nf-empty">
 					<Icon
 						className="nf-empty__icon"
@@ -661,6 +663,7 @@ export default function ToolsScreen() {
 			) }
 			{ offtype.length > 0 && <OffType items={ offtype } /> }
 			<SwitchPanel />
+			<SchemaPanel canImportHere={ false } />
 			<section aria-labelledby="nf-tools-scan">
 				<h2 id="nf-tools-scan" className="nf-settings__title">
 					{ __( 'What ACF has', 'normalized-fields' ) }

@@ -51,4 +51,25 @@ class SchemaReaderExportTest extends WP_UnitTestCase {
 		$this->assertSame( json_decode( $json, true ), SchemaExporter::acf( $read['collections'] )['groups'] );
 		$this->assertSame( array( $group ), SchemaExporter::acf( array( $loaded ) )['groups'] );
 	}
+
+	/**
+	 * With ACF holding the collections, export reads ACF's groups and their fields, and keeps only the keys asked for.
+	 */
+	public function test_export_reads_acf_groups(): void {
+		$this->assertFalse( \NF\Plugin::standalone() );
+		acf_import_field_group(
+			array(
+				'key'      => 'group_nf_fromacf',
+				'title'    => 'From ACF',
+				'fields'   => array( array( 'key' => 'field_nf_fromacf', 'name' => 'from_acf', 'label' => 'From ACF', 'type' => 'text' ) ),
+				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
+			)
+		);
+		$groups = SchemaExporter::fromAcf( array( 'group_nf_fromacf' ) );
+		$this->assertCount( 1, $groups );
+		$this->assertSame( array( 'field_nf_fromacf' ), array_column( $groups[0]['fields'], 'key' ) );
+		$bundle = SchemaExporter::nf( $groups );
+		$this->assertSame( 'From ACF', $bundle['collections'][0]['title'] );
+		$this->assertTrue( ( new SchemaReader() )->read( SchemaExporter::encode( $bundle ) )['ok'] );
+	}
 }

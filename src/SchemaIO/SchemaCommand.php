@@ -111,16 +111,8 @@ final class SchemaCommand {
 	 */
 	public function export( array $args, array $assoc ): void {
 		unset( $args );
-		$registry = Plugin::localRegistry();
-		$groups   = array();
-		foreach ( $registry->groups() as $group ) { // The registry keeps fields apart from their group.
-			$group['fields'] = $registry->fields( (string) ( $group['key'] ?? '' ) );
-			$groups[]        = $group;
-		}
-		if ( isset( $assoc['collection'] ) ) {
-			$only   = array_filter( array_map( 'trim', explode( ',', (string) $assoc['collection'] ) ) );
-			$groups = array_values( array_filter( $groups, static fn( array $g ): bool => in_array( $g['key'] ?? '', $only, true ) ) );
-		}
+		$only   = isset( $assoc['collection'] ) ? array_filter( array_map( 'trim', explode( ',', (string) $assoc['collection'] ) ) ) : array();
+		$groups = Plugin::standalone() ? SchemaExporter::fromRegistry( Plugin::localRegistry(), $only ) : SchemaExporter::fromAcf( $only );
 		$format = (string) ( $assoc['format'] ?? 'nf' );
 		if ( 'php' === $format ) {
 			$text = SchemaExporter::php( $groups );
