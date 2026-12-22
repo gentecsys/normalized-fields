@@ -31,16 +31,16 @@ final class ContentObjects {
 		$limit = max( 1, $limit );
 		switch ( $type ) {
 			case 'post':
-				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID AS id, guid, post_name AS slug, post_type AS type, post_status AS status FROM {$wpdb->posts} WHERE ID > %d AND post_status <> 'auto-draft' AND post_type <> 'revision' ORDER BY ID ASC LIMIT %d", $after, $limit ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID AS id, guid, post_name AS slug, post_type AS type, post_status AS status FROM {$wpdb->posts} WHERE ID > %d AND post_status <> 'auto-draft' AND post_type <> 'revision' ORDER BY ID ASC LIMIT %d", $after, $limit ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 				break;
 			case 'term':
-				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT t.term_id AS id, t.slug, x.taxonomy AS type FROM {$wpdb->terms} t INNER JOIN {$wpdb->term_taxonomy} x ON x.term_id = t.term_id WHERE t.term_id > %d ORDER BY t.term_id ASC LIMIT %d", $after, $limit ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT t.term_id AS id, t.slug, x.taxonomy AS type FROM {$wpdb->terms} t INNER JOIN {$wpdb->term_taxonomy} x ON x.term_id = t.term_id WHERE t.term_id > %d ORDER BY t.term_id ASC LIMIT %d", $after, $limit ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 				break;
 			case 'user':
-				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID AS id, user_login AS login FROM {$wpdb->users} WHERE ID > %d ORDER BY ID ASC LIMIT %d", $after, $limit ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID AS id, user_login AS login FROM {$wpdb->users} WHERE ID > %d ORDER BY ID ASC LIMIT %d", $after, $limit ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 				break;
 			case 'comment':
-				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT comment_ID AS id, comment_post_ID AS post, comment_date_gmt AS date FROM {$wpdb->comments} WHERE comment_ID > %d ORDER BY comment_ID ASC LIMIT %d", $after, $limit ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT comment_ID AS id, comment_post_ID AS post, comment_date_gmt AS date FROM {$wpdb->comments} WHERE comment_ID > %d ORDER BY comment_ID ASC LIMIT %d", $after, $limit ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 				break;
 			default:
 				return array();

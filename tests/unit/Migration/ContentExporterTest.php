@@ -98,7 +98,7 @@ class ContentExporterTest extends WP_UnitTestCase {
 		$dir = get_temp_dir() . 'nf-t46d-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$only   = array( $a, $b );
-		$lister = static fn( string $t, int $after, int $limit ): array => 'post' === $t ? array_values( array_filter( ContentObjects::list( 'post', $after, 500 ), static fn( array $o ): bool => in_array( $o['id'], $only, true ) ) ) : array();
+		$lister = static fn( string $t, int $after, int $limit ): array => 'post' === $t ? array_values( array_filter( ContentObjects::list( 'post', $after, max( $limit, 500 ) ), static fn( array $o ): bool => in_array( $o['id'], $only, true ) ) ) : array();
 		$report = ( new ContentExporter( $this->store, fn(): array => $this->defs, $lister ) )->export( $dir, array( 'post' ) );
 
 		$this->assertSame( 2, $report['counts']['post']['objects'] );
@@ -113,7 +113,7 @@ class ContentExporterTest extends WP_UnitTestCase {
 		$this->assertSame( array( $a, $b ), array_column( $man, 'id' ) );
 		$this->assertSame( 't46d-a', $man[0]['slug'] );
 		$this->assertSame( get_post( $a )->guid, $man[0]['guid'] );
-		$meta = json_decode( (string) file_get_contents( $dir . '/manifest.json' ), true );
+		$meta = json_decode( (string) file_get_contents( $dir . '/manifest.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$this->assertSame( ContentExporter::VERSION, $meta['nf_content_version'] );
 		$this->assertContains( 'hero', array_column( $meta['fields'], 'name' ) );
 		$this->assertNotContains( 'values-terms.ndjson', $meta['files'] );

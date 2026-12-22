@@ -79,7 +79,7 @@ final class ContentExporter {
 				$ids    = array_map( static fn( array $o ): int => (int) $o['id'], $batch );
 				$values = $this->values( self::TYPES[ $type ], $ids, $defs );
 				foreach ( $batch as $o ) {
-					$id = (int) $o['id'];
+					$id   = (int) $o['id'];
 					$head = array(
 						't'  => $type,
 						'id' => $id,
