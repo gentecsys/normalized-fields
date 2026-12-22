@@ -37,6 +37,8 @@ final class AdapterRegistry {
 
 	/**
 	 * Whether register() already ran.
+	 *
+	 * @var bool
 	 */
 	private bool $registered = false;
 

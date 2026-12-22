@@ -19,6 +19,11 @@ class AdapterRegistryTest extends WP_UnitTestCase {
 
 	private function adapter( string $id, bool $active ): AdapterInterface {
 		return new class( $id, $active ) implements AdapterInterface {
+			/**
+			 * Times register() ran.
+			 *
+			 * @var int
+			 */
 			public int $registered = 0;
 			public function __construct( private string $id, private bool $active ) {}
 			public function id(): string {
