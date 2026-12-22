@@ -13,6 +13,8 @@ import {
 	actionBadge,
 	canImport,
 	chosenKeys,
+	downloadLabel,
+	exportKeys,
 	FORMATS,
 	MODES,
 	movesData,
@@ -21,6 +23,7 @@ import {
 	problemText,
 	reasonText,
 } from './schemaHelpers';
+import CollectionPicker, { useExportCollections } from './CollectionPicker';
 
 const PATH = '/nf/v1/admin/tools/schema';
 
@@ -54,11 +57,20 @@ function Problems( { items, label, role } ) {
 function ExportBox() {
 	const [ format, setFormat ] = useState( 'nf' );
 	const [ busy, setBusy ] = useState( false );
+	const [ unticked, setUnticked ] = useState( {} );
+	const { collections } = useExportCollections();
+	const keys = exportKeys( collections, unticked );
+	const none =
+		!! collections?.length &&
+		chosenKeys( collections, unticked ).length === 0;
 	const run = async () => {
 		setBusy( true );
 		try {
+			const only = keys.length
+				? `&collections=${ encodeURIComponent( keys.join( ',' ) ) }`
+				: '';
 			const file = await apiFetch( {
-				path: `${ PATH }/export?format=${ format }`,
+				path: `${ PATH }/export?format=${ format }${ only }`,
 			} );
 			download( file );
 			notify(
@@ -83,25 +95,39 @@ function ExportBox() {
 		setBusy( false );
 	};
 	return (
-		<div className="nf-tools__row">
-			<SelectControl
-				__nextHasNoMarginBottom
-				__next40pxDefaultSize
-				label={ __( 'Export format', 'normalized-fields' ) }
-				value={ format }
-				options={ FORMATS }
-				onChange={ setFormat }
+		<>
+			<p className="nf-muted">
+				{ __(
+					'A collections file holds structure only: the collections, their fields and settings. It holds no saved values. To move values to another site, use a content package (below).',
+					'normalized-fields'
+				) }
+			</p>
+			<CollectionPicker
+				collections={ collections }
+				unticked={ unticked }
+				onChange={ setUnticked }
 			/>
-			<Button
-				variant="secondary"
-				onClick={ run }
-				isBusy={ busy }
-				disabled={ busy }
-				accessibleWhenDisabled
-			>
-				{ __( 'Download all collections', 'normalized-fields' ) }
-			</Button>
-		</div>
+			<div className="nf-tools__row">
+				<SelectControl
+					__nextHasNoMarginBottom
+					__next40pxDefaultSize
+					label={ __( 'Export format', 'normalized-fields' ) }
+					value={ format }
+					options={ FORMATS }
+					onChange={ setFormat }
+				/>
+				<Button
+					variant="secondary"
+					__next40pxDefaultSize
+					onClick={ run }
+					isBusy={ busy }
+					disabled={ busy || none }
+					accessibleWhenDisabled
+				>
+					{ downloadLabel( 'collections', collections, unticked ) }
+				</Button>
+			</div>
+		</>
 	);
 }
 

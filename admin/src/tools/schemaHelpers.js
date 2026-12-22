@@ -219,3 +219,57 @@ export function planFor( plan, key ) {
 export function problemText( item ) {
 	return item.path ? `${ item.path }: ${ item.message }` : item.message;
 }
+
+/**
+ * Collection keys for an export: empty when every collection is ticked (the server's "all").
+ *
+ * @param {Array<{key:string}>}    collections Collections offered.
+ * @param {Object<string,boolean>} unticked    Keys the person unticked.
+ * @return {string[]} Keys to send.
+ */
+export function exportKeys( collections, unticked ) {
+	const keys = chosenKeys( collections, unticked );
+	return keys.length === ( collections ?? [] ).length ? [] : keys;
+}
+
+/**
+ * Label of a download button for the ticked collections.
+ *
+ * @param {string}                 what        'collections' or 'content'.
+ * @param {Array<{key:string}>}    collections Collections offered.
+ * @param {Object<string,boolean>} unticked    Keys the person unticked.
+ * @return {string} Label.
+ */
+export function downloadLabel( what, collections, unticked ) {
+	const total = ( collections ?? [] ).length;
+	const n = chosenKeys( collections, unticked ).length;
+	if ( total > 0 && n === 0 ) {
+		return __( 'Choose at least one collection', 'normalized-fields' );
+	}
+	if ( what === 'content' ) {
+		return n === total
+			? __( 'Download content package', 'normalized-fields' )
+			: sprintf(
+					/* translators: %d: number of collections. */
+					_n(
+						'Download content of %d collection',
+						'Download content of %d collections',
+						n,
+						'normalized-fields'
+					),
+					n
+				);
+	}
+	return n === total
+		? __( 'Download all collections', 'normalized-fields' )
+		: sprintf(
+				/* translators: %d: number of collections. */
+				_n(
+					'Download %d collection',
+					'Download %d collections',
+					n,
+					'normalized-fields'
+				),
+				n
+			);
+}

@@ -8,6 +8,7 @@ import { notify } from '../toasts/store';
 import { JOB_ERRORS } from './jobErrors';
 import SwitchPanel from './SwitchPanel';
 import SchemaPanel from './SchemaPanel';
+import ContentPanel from './ContentPanel';
 import {
 	advance,
 	collectionStatus,
@@ -586,6 +587,7 @@ export default function ToolsScreen() {
 		return (
 			<section className="nf-admin__panel nf-tools">
 				<SchemaPanel />
+				<ContentPanel />
 				<div className="nf-card nf-empty">
 					<Icon
 						className="nf-empty__icon"

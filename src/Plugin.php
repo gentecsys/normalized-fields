@@ -484,10 +484,11 @@ final class Plugin {
 	/**
 	 * Content package exporter over the NF store (WP 4.6d).
 	 *
+	 * @param string[] $only Collection keys whose fields are exported; every collection when empty.
 	 * @return Migration\ContentExporter
 	 */
-	public static function contentExporter(): Migration\ContentExporter {
-		return new Migration\ContentExporter( self::store(), static fn(): array => self::topLevelFields(), Migration\ContentObjects::list( ... ) );
+	public static function contentExporter( array $only = array() ): Migration\ContentExporter {
+		return new Migration\ContentExporter( self::store(), static fn(): array => self::topLevelFields( $only ), Migration\ContentObjects::list( ... ) );
 	}
 
 	/**
@@ -502,12 +503,16 @@ final class Plugin {
 	/**
 	 * Top-level fields of every collection, with `sub_fields` filled in (ACF when it is active, else NF's registry).
 	 *
+	 * @param string[] $only Collection keys to keep; every collection when empty.
 	 * @return array<int,array<string,mixed>>
 	 */
-	private static function topLevelFields(): array {
+	private static function topLevelFields( array $only = array() ): array {
 		$out = array();
 		if ( function_exists( 'acf_get_field_groups' ) && function_exists( 'acf_get_fields' ) ) {
 			foreach ( (array) acf_get_field_groups() as $group ) {
+				if ( array() !== $only && ! in_array( (string) ( $group['key'] ?? '' ), $only, true ) ) {
+					continue;
+				}
 				foreach ( (array) acf_get_fields( $group ) as $field ) {
 					$out[] = $field;
 				}
@@ -516,6 +521,9 @@ final class Plugin {
 		}
 		$registry = self::localRegistry();
 		foreach ( $registry->groups() as $group ) {
+			if ( array() !== $only && ! in_array( (string) $group['key'], $only, true ) ) {
+				continue;
+			}
 			foreach ( $registry->fields( (string) $group['key'] ) as $field ) {
 				$out[] = $field;
 			}
@@ -565,9 +573,12 @@ final class Plugin {
 			$services[]  = new Admin\ObjectFormScreens( self::localRegistry(), $object_form );
 			$services[]  = new Admin\OptionsPages( self::localRegistry() );
 		}
+		$services[] = new Compat\AdapterRegistry();
 		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
 		$services[] = new Rest\AdminToolsController( self::jobs(), new Migration\ScanReport() );
 		$services[] = new Rest\AdminSchemaController( self::localRegistry() );
+		$services[] = new Rest\AdminContentController();
+		$services[] = new Admin\ContentDownload();
 		$services[] = new Rest\AdminHealthController();
 		if ( self::standalone() ) {
 			$services[] = new Rest\AdminOptionsPagesController( self::optionsPageRegistry(), self::localRegistry() );
