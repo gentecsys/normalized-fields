@@ -140,7 +140,13 @@ class ContentExporterTest extends WP_UnitTestCase {
 				return array();
 			}
 			$ids = array_slice( array_filter( $all, static fn( int $i ): bool => $i > $after ), 0, $limit );
-			return array_map( static fn( int $i ): array => array( 'id' => $i, 'ref' => array( 'login' => 'u' . $i ) ), $ids );
+			return array_map(
+				static fn( int $i ): array => array(
+					'id'  => $i,
+					'ref' => array( 'login' => 'u' . $i ),
+				),
+				$ids
+			);
 		};
 		$report = ( new ContentExporter( $this->store, fn(): array => $this->defs, $lister ) )->export( $dir, array( 'user' ) );
 		$this->assertSame( 450, $report['counts']['user']['objects'] );

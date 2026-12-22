@@ -68,6 +68,7 @@ final class ContentExporter {
 			$name  = 'values-' . $type . 's.ndjson';
 			$vals  = fopen( $dir . '/' . $name, 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 			$after = 0;
+			$more  = false;
 			$n     = 0;
 			$with  = 0;
 			do {
@@ -79,15 +80,24 @@ final class ContentExporter {
 				$values = $this->values( self::TYPES[ $type ], $ids, $defs );
 				foreach ( $batch as $o ) {
 					$id = (int) $o['id'];
-					fwrite( $man, self::line( array( 't' => $type, 'id' => $id ) + (array) $o['ref'] ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+					$head = array(
+						't'  => $type,
+						'id' => $id,
+					);
+					fwrite( $man, self::line( $head + (array) $o['ref'] ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 					++$n;
 					if ( ! empty( $values[ $id ] ) ) {
-						fwrite( $vals, self::line( array( 'id' => $id, 'values' => $values[ $id ] ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+						$line = array(
+							'id'     => $id,
+							'values' => $values[ $id ],
+						);
+						fwrite( $vals, self::line( $line ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 						++$with;
 					}
 				}
 				$after = max( $ids );
-			} while ( count( $batch ) >= self::BATCH );
+				$more  = count( $batch ) >= self::BATCH;
+			} while ( $more );
 			fclose( $vals ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 			$count[ $type ] = array(
 				'objects'     => $n,
@@ -178,8 +188,8 @@ final class ContentExporter {
 	/**
 	 * Values of a batch of objects by field name: one read per field, whatever the batch size.
 	 *
-	 * @param ObjectType                       $type Object type.
-	 * @param int[]                            $ids  Object IDs.
+	 * @param ObjectType                      $type Object type.
+	 * @param int[]                           $ids  Object IDs.
 	 * @param array<int,array<string,string>> $defs Fields.
 	 * @return array<int,array<string,mixed>> Per object ID.
 	 */
