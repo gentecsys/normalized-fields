@@ -83,7 +83,10 @@ export function readBinding( nf, args, attribute ) {
 	}
 	let value = nf[ args.key ];
 	if ( args.row !== null || args.sub !== '' ) {
-		const row = Array.isArray( value ) ? value[ args.row ?? 0 ] : undefined;
+		const row =
+			Array.isArray( value ) && args.row !== null
+				? value[ args.row ]
+				: undefined;
 		value = row && args.sub !== '' ? row[ args.sub ] : undefined;
 	}
 	return attributeText( value, attribute );
@@ -101,8 +104,14 @@ export function isEditable( args, field ) {
 		return false;
 	}
 	if ( args.row !== null || args.sub !== '' ) {
+		const sub = ( field.sub_fields ?? [] ).find(
+			( f ) => f.name === args.sub
+		);
 		return (
-			args.row !== null && args.sub !== '' && field.type === 'repeater'
+			args.row !== null &&
+			field.type === 'repeater' &&
+			Boolean( sub ) &&
+			EDITABLE_TYPES.includes( sub.type )
 		);
 	}
 	return EDITABLE_TYPES.includes( field.type );

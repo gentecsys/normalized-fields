@@ -76,9 +76,10 @@ final class Source {
 			$described = $this->exposure->describeField( $field );
 			if ( null !== $described ) {
 				$fields[] = array(
-					'name'  => $described['name'],
-					'label' => $described['label'],
-					'type'  => $described['type'],
+					'name'       => $described['name'],
+					'label'      => $described['label'],
+					'type'       => $described['type'],
+					'sub_fields' =>  $described['sub_fields'] ?? array(),
 				);
 			}
 		}
@@ -86,7 +87,7 @@ final class Source {
 		$url   = plugins_url( 'admin/build/', dirname( __DIR__, 2 ) . '/normalized-fields.php' );
 		$deps  = array_merge( (array) $asset['dependencies'], array( 'wp-core-data' ) );
 		wp_enqueue_script( 'nf-bindings-editor', $url . 'bindings-editor.js', $deps, (string) $asset['version'], true );
-		wp_add_inline_script( 'nf-bindings-editor', 'window.nfBindings = ' . wp_json_encode( array( 'fields' => $fields ) ) . ';', 'before' );
+		wp_add_inline_script( 'nf-bindings-editor', 'window.nfBindings = ' . wp_json_encode( array( 'fields' => $fields ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
 		wp_set_script_translations( 'nf-bindings-editor', 'normalized-fields' );
 	}
 

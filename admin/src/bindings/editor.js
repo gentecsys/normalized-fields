@@ -48,7 +48,14 @@ registerBlockBindingsSource( {
 	},
 	setValues( { dispatch, select, context, bindings, values } ) {
 		const { postType, postId } = context ?? {};
-		const nf = record( select, context )?.nf ?? {};
+		// Only what was edited so far is sent with the post save, never the whole read map.
+		const pending =
+			select( 'core' ).getEntityRecordEdits?.(
+				'postType',
+				postType,
+				postId
+			)?.nf ?? {};
+		const nf = { ...( record( select, context )?.nf ?? {} ), ...pending };
 		let edits = {};
 		for ( const [ attribute, binding ] of Object.entries( bindings ) ) {
 			const args = bindingArgs( binding );
@@ -69,7 +76,7 @@ registerBlockBindingsSource( {
 		}
 		if ( postType && postId && Object.keys( edits ).length > 0 ) {
 			dispatch( 'core' ).editEntityRecord( 'postType', postType, postId, {
-				nf: { ...nf, ...edits },
+				nf: { ...pending, ...edits },
 			} );
 		}
 	},

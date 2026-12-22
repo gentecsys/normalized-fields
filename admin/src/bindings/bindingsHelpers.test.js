@@ -34,7 +34,14 @@ test( 'binding helpers', async () => {
 		h.isEditable( { ...args, object: 'user:3' }, { type: 'text' } ),
 		false
 	);
-	assert.equal( h.isEditable( rowArgs, { type: 'repeater' } ), true );
+	assert.equal(
+		h.isEditable( rowArgs, {
+			type: 'repeater',
+			sub_fields: [ { name: 'title', type: 'text' } ],
+		} ),
+		true
+	);
+	assert.equal( h.isEditable( rowArgs, { type: 'repeater' } ), false );
 	assert.equal( h.isEditable( args, undefined ), false );
 	assert.deepEqual(
 		h.fieldsList( [ { name: 'n', label: 'N', type: 'number' } ] ),
