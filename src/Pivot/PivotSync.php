@@ -22,6 +22,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * Never writes on an anonymous GET or HEAD (D-18) or while the schema is behind. Past MAX_OBJECTS in one request
  * (a bulk import) the remaining sets get a `pivot_rebuild` job instead of row-by-row syncs.
+ *
+ * During a WordPress (WXR) import (`import_start` to `import_end`) nothing is synced: objects are only marked, and the
+ * sync runs once when the import ends, so a big import costs one rebuild job per set, not one sync per post.
  */
 final class PivotSync {
 
@@ -49,6 +52,13 @@ final class PivotSync {
 	private bool $flushing = false;
 
 	/**
+	 * Whether an import is running (syncs wait for its end).
+	 *
+	 * @var bool
+	 */
+	private bool $bulk = false;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Pivot         $pivot     Pivot.
@@ -71,7 +81,9 @@ final class PivotSync {
 		add_action( 'user_register', array( $this, 'onUserSaved' ), 20, 1 );
 		add_action( 'profile_update', array( $this, 'onUserSaved' ), 20, 1 );
 		add_action( 'nf/query/before', array( $this, 'flush' ), 10, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		add_action( 'shutdown', array( $this, 'flush' ), 1, 0 );
+		add_action( 'shutdown', array( $this, 'onShutdown' ), 1, 0 );
+		add_action( 'import_start', array( $this, 'beginBulk' ), 10, 0 );
+		add_action( 'import_end', array( $this, 'endBulk' ), 20, 0 ); // After the reference remap (priority 10) so its writes are included.
 		add_action( 'nf/upgraded', array( $this, 'onUpgraded' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
@@ -88,6 +100,36 @@ final class PivotSync {
 				$this->queueRebuild( $set );
 			}
 		}
+	}
+
+	/**
+	 * Action `import_start`: hold every sync until the import ends.
+	 *
+	 * @return void
+	 */
+	public function beginBulk(): void {
+		$this->bulk = true;
+	}
+
+	/**
+	 * Action `import_end`: sync the imported objects once (one rebuild job per set past the per-request cap).
+	 *
+	 * @return void
+	 */
+	public function endBulk(): void {
+		$this->bulk = false;
+		$this->flush( true );
+	}
+
+	/**
+	 * Action `shutdown`: an import that stopped before `import_end` still gets its sync.
+	 *
+	 * @return void
+	 */
+	public function onShutdown(): void {
+		$bulk       = $this->bulk;
+		$this->bulk = false;
+		$this->flush( $bulk );
 	}
 
 	/**
@@ -159,10 +201,12 @@ final class PivotSync {
 	/**
 	 * Sync every marked object (or queue rebuilds past the cap).
 	 *
+	 * @param bool $bulk The end of an import: past the cap every set gets a rebuild at once, since the rebuild redoes
+	 *                   any row synced before it.
 	 * @return void
 	 */
-	public function flush(): void {
-		if ( array() === $this->pending || $this->flushing ) {
+	public function flush( bool $bulk = false ): void {
+		if ( array() === $this->pending || $this->flushing || $this->bulk ) {
 			return;
 		}
 		if ( $this->isAnonymousRead() || ! Upgrader::isCurrent() ) {
@@ -173,7 +217,7 @@ final class PivotSync {
 		$this->flushing = true;
 		$queue          = $this->pending;
 		$this->pending  = array();
-		$done           = 0;
+		$done           = $bulk && count( $queue ) > $this->max ? $this->max : 0;
 		$rebuild        = array();
 		try {
 			foreach ( $queue as [ $type, $id ] ) {

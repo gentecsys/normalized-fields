@@ -203,7 +203,7 @@ class PivotSyncTest extends WP_UnitTestCase {
 	 */
 	public function test_bulk_writes_queue_a_rebuild(): void {
 		$sync = $this->sync( 2 );
-		$this->assertSame( 1, has_action( 'shutdown', array( $sync, 'flush' ) ) );
+		$this->assertSame( 1, has_action( 'shutdown', array( $sync, 'onShutdown' ) ) );
 		$ids = self::factory()->post->create_many( 3, array( 'post_type' => self::TYPE ) );
 		$sync->flush();
 		$this->assertNotNull( $this->row( $ids[0] ) );
@@ -222,5 +222,43 @@ class PivotSyncTest extends WP_UnitTestCase {
 		set_post_type( $id, 'post' );
 		$this->assertFalse( $this->pivot->syncObject( $this->pivot_id, $id ) );
 		$this->assertNull( $this->row( $id ) );
+	}
+
+	/**
+	 * During an import nothing is synced; the end of the import syncs once, and past the cap one rebuild per set.
+	 */
+	public function test_import_defers_sync_to_import_end(): void {
+		$sync = $this->sync( 2 );
+		$sync->beginBulk();
+		$ids = self::factory()->post->create_many( 3, array( 'post_type' => self::TYPE ) );
+		$sync->flush();
+		$sync->flush(); // A query in the middle of the import.
+		$this->assertNull( $this->row( $ids[0] ), 'Held until the import ends.' );
+		$this->assertSame( array(), $this->rebuilt );
+		$this->assertGreaterThanOrEqual( 3, $sync->pending() );
+
+		$sync->endBulk();
+		$this->assertSame( 0, $sync->pending() );
+		$this->assertSame( array( $this->pivot_id ), $this->rebuilt, 'One rebuild for the set.' );
+		$this->assertNull( $this->row( $ids[0] ), 'Past the cap no row is synced one by one; the rebuild writes them.' );
+	}
+
+	/**
+	 * A small import is synced row by row at its end, and an import that stops early is synced at shutdown.
+	 */
+	public function test_small_import_and_shutdown_sync(): void {
+		$sync = $this->sync();
+		$sync->beginBulk();
+		$a = self::factory()->post->create( array( 'post_type' => self::TYPE ) );
+		$sync->endBulk();
+		$this->assertNotNull( $this->row( $a ) );
+		$this->assertSame( array(), $this->rebuilt );
+
+		$sync->beginBulk();
+		$b = self::factory()->post->create( array( 'post_type' => self::TYPE ) );
+		$sync->flush();
+		$this->assertNull( $this->row( $b ) );
+		$sync->onShutdown();
+		$this->assertNotNull( $this->row( $b ), 'Import never ended: shutdown still syncs.' );
 	}
 }
