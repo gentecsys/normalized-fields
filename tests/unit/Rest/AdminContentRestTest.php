@@ -1,0 +1,142 @@
+<?php
+/**
+ * `nf/v1/admin/tools/content/import` (WP 4.6f).
+ *
+ * @package NF
+ */
+
+use NF\Rest\AdminContentController;
+
+/**
+ * Upload, preview and permissions.
+ */
+class AdminContentRestTest extends WP_UnitTestCase {
+
+	/**
+	 * Zip files made by a test.
+	 *
+	 * @var string[]
+	 */
+	private array $zips = array();
+
+	/**
+	 * Reset state.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
+		if ( ! class_exists( \ZipArchive::class ) ) {
+			$this->markTestSkipped( 'The zip extension is missing.' );
+		}
+		( new AdminContentController() )->register();
+		$GLOBALS['wp_rest_server'] = null;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+	}
+
+	/**
+	 * Clean up.
+	 */
+	public function tear_down(): void {
+		foreach ( $this->zips as $zip ) {
+			wp_delete_file( $zip );
+		}
+		wp_set_current_user( 0 );
+		$GLOBALS['wp_rest_server'] = null;
+		parent::tear_down();
+	}
+
+	/**
+	 * Build a package zip.
+	 *
+	 * @param array<string,string> $entries File name => content.
+	 * @return string Path.
+	 */
+	private function zip( array $entries ): string {
+		$path = trailingslashit( get_temp_dir() ) . 'nf-test-' . wp_generate_password( 8, false ) . '.zip';
+		$zip  = new \ZipArchive();
+		$zip->open( $path, \ZipArchive::CREATE );
+		foreach ( $entries as $name => $content ) {
+			$zip->addFromString( $name, $content );
+		}
+		$zip->close();
+		$this->zips[] = $path;
+		return $path;
+	}
+
+	/**
+	 * Send an upload.
+	 *
+	 * @param string|null          $path  Zip path, or null for no file.
+	 * @param array<string,string> $query Extra parameters.
+	 * @return WP_REST_Response
+	 */
+	private function call( ?string $path, array $query = array() ): WP_REST_Response {
+		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/tools/content/import' );
+		$request->set_body_params( $query );
+		if ( null !== $path ) {
+			$request->set_file_params(
+				array(
+					'file' => array(
+						'name'     => 'package.zip',
+						'tmp_name' => $path,
+						'error'    => UPLOAD_ERR_OK,
+						'size'     => (int) filesize( $path ),
+					),
+				)
+			);
+		}
+		return rest_get_server()->dispatch( $request );
+	}
+
+	/**
+	 * Only administrators.
+	 */
+	public function test_administrators_only(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertSame( 403, $this->call( null )->get_status() );
+		wp_set_current_user( 0 );
+		$this->assertSame( 401, $this->call( null )->get_status() );
+	}
+
+	/**
+	 * No file, a bad type and a zip that is not a package are refused.
+	 */
+	public function test_refusals(): void {
+		$this->assertSame( 400, $this->call( null )->get_status() );
+		$good = $this->zip( array( 'manifest.json' => '{"nf_content_version":1}' ) );
+		$this->assertSame( 400, $this->call( $good, array( 'types' => 'post,bogus' ) )->get_status() );
+		$bad = $this->zip( array( 'readme.txt' => 'x' ) );
+		$response = $this->call( $bad );
+		$this->assertSame( 422, $response->get_status() );
+		$this->assertSame( 'nf_content_invalid', $response->get_data()['code'] );
+	}
+
+	/**
+	 * A schema that is behind blocks the import.
+	 */
+	public function test_schema_behind(): void {
+		update_option( \NF\Install\Upgrader::OPTION, 1 );
+		$good = $this->zip( array( 'manifest.json' => '{"nf_content_version":1}' ) );
+		$this->assertSame( 409, $this->call( $good )->get_status() );
+	}
+
+	/**
+	 * A package is matched by default as a dry run, and nothing is written.
+	 */
+	public function test_dry_run_is_the_default(): void {
+		$post = self::factory()->post->create( array( 'post_name' => 'nf-content-rest' ) );
+		$zip  = $this->zip(
+			array(
+				'manifest.json'   => '{"nf_content_version":1}',
+				'manifest.ndjson' => wp_json_encode( array( 't' => 'post', 'id' => 900, 'slug' => 'nf-content-rest', 'type' => 'post', 'guid' => get_post_field( 'guid', $post ) ) ) . "\n",
+			)
+		);
+		$response = $this->call( $zip );
+		$this->assertSame( 200, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertTrue( $data['dry_run'] );
+		$this->assertSame( 1, $data['matched']['post'] );
+		$this->assertSame( 0, $data['written'] );
+		$this->assertStringContainsString( 'no-store', (string) $response->get_headers()['Cache-Control'] );
+	}
+}
