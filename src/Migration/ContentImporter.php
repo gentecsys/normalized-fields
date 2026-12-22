@@ -33,6 +33,11 @@ final class ContentImporter {
 	public const LIST_MAX = 200;
 
 	/**
+	 * Largest unpacked size of one package file, in bytes.
+	 */
+	public const ENTRY_MAX = 536870912;
+
+	/**
 	 * Field types holding post IDs.
 	 *
 	 * @var string[]
@@ -74,7 +79,9 @@ final class ContentImporter {
 		$matched   = array();
 		$unmatched = array();
 		$lost      = array();
+		$taken     = array();
 		foreach ( array_keys( ContentExporter::TYPES ) as $type ) {
+			$taken[ $type ]     = array();
 			$maps[ $type ]      = array();
 			$matched[ $type ]   = 0;
 			$unmatched[ $type ] = 0;
@@ -96,8 +103,17 @@ final class ContentImporter {
 					$line['post'] = $maps['post'][ absint( $line['post'] ?? 0 ) ] ?? 0;
 				}
 				$new = $old > 0 ? (int) ( $this->resolver )( $type, $line ) : 0;
-				if ( $new > 0 ) {
-					$maps[ $type ][ $old ] = $new;
+				if ( $new > 0 && isset( $taken[ $type ][ $new ] ) && $taken[ $type ][ $new ] !== $old ) {
+					// Two old IDs resolve to one local object: keep the first, never let the second overwrite it.
+					++$unmatched[ $type ];
+					$lost[] = array(
+						'type'      => $type,
+						'old'       => $old,
+						'ambiguous' => $taken[ $type ][ $new ],
+					);
+				} elseif ( $new > 0 ) {
+					$taken[ $type ][ $new ] = $old;
+					$maps[ $type ][ $old ]  = $new;
 					++$matched[ $type ];
 				} else {
 					++$unmatched[ $type ];
@@ -134,8 +150,17 @@ final class ContentImporter {
 						$skipped[ (string) $name ] = true;
 						continue;
 					}
+					if ( 'repeater' === $def['type'] && ! is_array( $value ) ) {
+						$skipped[ (string) $name ] = true; // A non-array value would wipe the rows.
+						continue;
+					}
 					$miss = array();
-					$out  = $this->remap( $def, $value, $maps, $miss );
+					try {
+						$out = $this->remap( $def, $value, $maps, $miss );
+					} catch ( \Throwable ) {
+						$skipped[ (string) $name ] = true;
+						continue;
+					}
 					foreach ( $miss as $ref ) {
 						++$total;
 						if ( count( $unresolved ) < self::LIST_MAX ) {
@@ -158,8 +183,8 @@ final class ContentImporter {
 							$this->store->set( $object, $new, $def['key'], $out );
 						}
 						++$written;
-					} catch ( \InvalidArgumentException ) {
-						$skipped[ (string) $name ] = true; // The store does not know the field yet.
+					} catch ( \Throwable ) {
+						$skipped[ (string) $name ] = true; // The store does not know the field, or rejected this value; the rest go on.
 					}
 				}
 			}
@@ -351,9 +376,44 @@ final class ContentImporter {
 		}
 		$ok = true;
 		foreach ( $allowed as $name ) {
-			$data = $archive->getFromName( $name );
-			if ( false !== $data ) {
-				$ok = ( false !== file_put_contents( rtrim( $dir, '/\\' ) . '/' . $name, $data ) ) && $ok; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			$stat = $archive->statName( $name );
+			if ( false === $stat ) {
+				continue;
+			}
+			if ( $stat['size'] > self::ENTRY_MAX ) {
+				$ok = false;
+				continue;
+			}
+			$in  = $archive->getStream( $name );
+			$out = fopen( rtrim( $dir, '/\\' ) . '/' . $name, 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+			if ( false === $in || false === $out ) {
+				$ok = false;
+				if ( false !== $out ) {
+					fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+				}
+				continue;
+			}
+			// Copy in chunks and stop at the cap, whatever size the archive header claims.
+			$bytes = 0;
+			while ( ! feof( $in ) ) {
+				$chunk = fread( $in, 65536 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread
+				if ( false === $chunk || '' === $chunk ) {
+					break;
+				}
+				$bytes += strlen( $chunk );
+				if ( $bytes > self::ENTRY_MAX ) {
+					$ok = false;
+					break;
+				}
+				if ( strlen( $chunk ) !== fwrite( $out, $chunk ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+					$ok = false;
+					break;
+				}
+			}
+			fclose( $in ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+			fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+			if ( ! $ok ) {
+				wp_delete_file( rtrim( $dir, '/\\' ) . '/' . $name ); // A partial file is never left behind.
 			}
 		}
 		$archive->close();

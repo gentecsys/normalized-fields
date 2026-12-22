@@ -31,17 +31,32 @@ final class ContentResolver {
 			case 'post':
 				$guid = (string) ( $ref['guid'] ?? '' );
 				$pt   = (string) ( $ref['type'] ?? '' );
-				if ( '' !== $guid ) {
-					$id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE guid = %s AND post_type = %s ORDER BY ID ASC LIMIT 1", $guid, $pt ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-					if ( $id > 0 ) {
-						return $id;
+				$slug = (string) ( $ref['slug'] ?? '' );
+				if ( '' !== $slug && '' !== $pt ) {
+					// The slug is indexed; the GUID only picks between posts that share it.
+					$rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID, guid FROM {$wpdb->posts} WHERE post_name = %s AND post_type = %s AND post_status <> 'auto-draft' ORDER BY ID ASC LIMIT 20", $slug, $pt ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+					if ( is_array( $rows ) && array() !== $rows ) {
+						foreach ( $rows as $row ) {
+							if ( '' !== $guid && $row->guid === $guid ) {
+								return (int) $row->ID;
+							}
+						}
+						// No same-slug post has the package's GUID: a GUID match elsewhere is a renamed post and wins over a
+						// different post that merely shares the slug.
+						if ( '' !== $guid ) {
+							$by_guid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE guid = %s AND post_type = %s ORDER BY ID ASC LIMIT 1", $guid, $pt ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+							if ( $by_guid > 0 ) {
+								return $by_guid;
+							}
+						}
+						return (int) $rows[0]->ID;
 					}
 				}
-				$slug = (string) ( $ref['slug'] ?? '' );
-				if ( '' === $slug || '' === $pt ) {
+				if ( '' === $guid || '' === $pt ) {
 					return 0;
 				}
-				return (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_name = %s AND post_type = %s AND post_status <> 'auto-draft' ORDER BY ID ASC LIMIT 1", $slug, $pt ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+				// No post with that slug here: the post may have been renamed, so fall back to the GUID.
+				return (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE guid = %s AND post_type = %s ORDER BY ID ASC LIMIT 1", $guid, $pt ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			case 'term':
 				$term = get_term_by( 'slug', (string) ( $ref['slug'] ?? '' ), (string) ( $ref['type'] ?? '' ) );
 				return $term instanceof \WP_Term ? (int) $term->term_id : 0;
