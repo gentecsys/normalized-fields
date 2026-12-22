@@ -104,8 +104,10 @@ final class ContentImporter {
 		}
 
 		// Pass 2: values.
-		$written    = 0;
-		$skipped    = array();
+		$written = 0;
+
+		$skipped = array();
+
 		$unresolved = array();
 		$total      = 0;
 		foreach ( $types as $type ) {
@@ -170,10 +172,10 @@ final class ContentImporter {
 	/**
 	 * Rewrite the references of one field value.
 	 *
-	 * @param array<string,mixed>               $def  Field definition from definitions().
-	 * @param mixed                             $value Exported value.
-	 * @param array<string,array<int,int>>      $maps  Old to local IDs per object type.
-	 * @param array<int,array{old:int,sub:string}> $miss Out: references with no match.
+	 * @param array<string,mixed>                  $def   Field definition from definitions().
+	 * @param mixed                                $value Exported value.
+	 * @param array<string,array<int,int>>         $maps  Old to local IDs per object type.
+	 * @param array<int,array{old:int,sub:string}> $miss  Out: references with no match.
 	 * @return mixed
 	 */
 	private function remap( array $def, mixed $value, array $maps, array &$miss ): mixed {
@@ -244,9 +246,9 @@ final class ContentImporter {
 	/**
 	 * Add fields, expanding seamless clones.
 	 *
-	 * @param array<int|string,mixed>      $fields ACF-format fields.
+	 * @param array<int|string,mixed>           $fields ACF-format fields.
 	 * @param array<string,array<string,mixed>> $out    Definitions by name.
-	 * @param int                          $depth  Clone nesting so far.
+	 * @param int                               $depth  Clone nesting so far.
 	 * @return void
 	 */
 	private function collect( array $fields, array &$out, int $depth = 0 ): void {
@@ -289,7 +291,11 @@ final class ContentImporter {
 		if ( false === $handle ) {
 			return;
 		}
-		while ( false !== ( $line = fgets( $handle ) ) ) { // phpcs:ignore WordPress.CodeAnalysis.AssignmentInCondition.FoundInWhileCondition
+		while ( ! feof( $handle ) ) {
+			$line = fgets( $handle );
+			if ( false === $line ) {
+				break;
+			}
 			$data = json_decode( trim( $line ), true );
 			if ( is_array( $data ) ) {
 				yield $data;

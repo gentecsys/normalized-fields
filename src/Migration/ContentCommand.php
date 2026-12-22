@@ -105,6 +105,7 @@ final class ContentCommand {
 	 * @param string[]             $args  Positional arguments.
 	 * @param array<string,string> $assoc Flags.
 	 * @return void
+	 * @throws \RuntimeException Caught here and reported as a command error.
 	 */
 	public function import( array $args, array $assoc ): void {
 		$file = (string) ( $args[0] ?? '' );
