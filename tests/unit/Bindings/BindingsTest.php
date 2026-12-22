@@ -375,4 +375,15 @@ class BindingsTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '<script', $html );
 		$this->assertStringNotContainsString( 'onerror', $html );
 	}
+
+	/**
+	 * The editor script is hooked, and loads nothing without a build or a post (WP 4.11b).
+	 */
+	public function test_editor_script_hooked_and_quiet_without_build(): void {
+		$source = $this->source();
+		$source->register();
+		$this->assertNotFalse( has_action( 'enqueue_block_editor_assets', array( $source, 'enqueueEditor' ) ) );
+		$source->enqueueEditor();
+		$this->assertFalse( wp_script_is( 'nf-bindings-editor', 'enqueued' ) );
+	}
 }
