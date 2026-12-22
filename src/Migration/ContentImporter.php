@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace NF\Migration;
 
 use NF\Acf\TypeMap;
-use NF\Install\Upgrader;
 use NF\Storage\ObjectType;
 use NF\Storage\Store;
 
@@ -61,12 +60,9 @@ final class ContentImporter {
 	 * @param string[] $types  Types to import (post, term, user, comment, option); every type when empty.
 	 * @param bool     $dryRun Count only; write nothing.
 	 * @return array<string,mixed> Report: `matched`, `unmatched` (per type), `written`, `skipped_fields`, `unresolved_total`, `unresolved`.
-	 * @throws \RuntimeException When the package is missing or from a newer format, or the schema is behind (dry runs too).
+	 * @throws \RuntimeException When the package is missing or from a newer format.
 	 */
 	public function import( string $dir, array $types = array(), bool $dryRun = false ): array {
-		if ( ! Upgrader::isCurrent() ) {
-			throw new \RuntimeException( 'The Normalized Fields database needs updating before a package can be imported.' );
-		}
 		$dir  = rtrim( $dir, '/\\' );
 		$meta = json_decode( (string) @file_get_contents( $dir . '/manifest.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged
 		if ( ! is_array( $meta ) || ! isset( $meta['nf_content_version'] ) ) {
