@@ -208,7 +208,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 	public function test_round_trip_with_exporter(): void {
 		$post = self::factory()->post->create( array( 'post_name' => 't46e-round' ) );
 		$this->store->set( ObjectType::Post, $post, 'field_t46e_title', 'Round' );
-		$dir    = get_temp_dir() . 'nf-t46e-' . wp_generate_password( 8, false );
+		$dir = get_temp_dir() . 'nf-t46e-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$lister = static fn( string $t, int $after, int $limit ): array => 'post' === $t ? array_values( array_filter( ContentObjects::list( 'post', $after, max( $limit, 500 ) ), static fn( array $o ): bool => $o['id'] === $post ) ) : array();
 		( new ContentExporter( $this->store, fn(): array => $this->defs, $lister ) )->export( $dir, array( 'post' ) );
