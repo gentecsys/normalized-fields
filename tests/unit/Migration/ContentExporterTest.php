@@ -45,6 +45,10 @@ class ContentExporterTest extends WP_UnitTestCase {
 		$fields->register( 'field_t46d_hero', 'hero', DataTable::Int );
 		$s = $fields->register( 'field_t46d_rows', 'blocks', DataTable::Rows );
 		$fields->register( 'field_t46d_rows_txt', 'text', DataTable::Str, false, $s->id );
+		$l = $fields->register( 'field_t46d_link', 'link', DataTable::None );
+		$fields->register( 'field_t46d_link_url', 'url', DataTable::Str, false, $l->id );
+		$fields->register( 'field_t46d_link_title', 'title', DataTable::Str, false, $l->id );
+		$fields->register( 'field_t46d_clone_field_t46d_src', 'tagline', DataTable::Str );
 		$this->store = new Store( $db, $fields );
 		$this->defs  = array(
 			array(
@@ -151,5 +155,69 @@ class ContentExporterTest extends WP_UnitTestCase {
 		$report = ( new ContentExporter( $this->store, fn(): array => $this->defs, $lister ) )->export( $dir, array( 'user' ) );
 		$this->assertSame( 450, $report['counts']['user']['objects'] );
 		$this->assertCount( 450, $this->lines( $dir . '/manifest.ndjson' ) );
+	}
+
+	/**
+	 * Run an export of two posts with extra field definitions; values lines by post ID.
+	 *
+	 * @param int[]                          $posts Post IDs.
+	 * @param array<int,array<string,mixed>> $defs  Field definitions.
+	 * @return array{report:array<string,mixed>,values:array<int,array<string,mixed>>}
+	 */
+	private function exportPosts( array $posts, array $defs ): array {
+		$dir    = get_temp_dir() . 'nf-t46d-' . wp_generate_password( 8, false );
+		$lister = static fn( string $t, int $after, int $limit ): array => 'post' === $t ? array_values( array_filter( ContentObjects::list( 'post', $after, max( $limit, 500 ) ), static fn( array $o ): bool => in_array( $o['id'], $posts, true ) ) ) : array();
+		wp_mkdir_p( $dir );
+		$report = ( new ContentExporter( $this->store, static fn(): array => $defs, $lister ) )->export( $dir, array( 'post' ) );
+		$values = array();
+		foreach ( $this->lines( $dir . '/values-posts.ndjson' ) as $line ) {
+			$values[ (int) $line['id'] ] = $line['values'];
+		}
+		return array(
+			'report' => $report,
+			'values' => $values,
+		);
+	}
+
+	/**
+	 * A link (or map, or group) whose parts are all empty is no value: the object gets no line and is not counted.
+	 */
+	public function test_empty_group_like_values_are_left_out(): void {
+		$a = self::factory()->post->create();
+		$b = self::factory()->post->create();
+		$this->store->set( ObjectType::Post, $a, 'field_t46d_link_url', 'https://example.org/' );
+		$link = array(
+			'key'        => 'field_t46d_link',
+			'name'       => 'link',
+			'type'       => 'link',
+			'sub_fields' => array(),
+		);
+		$out  = $this->exportPosts( array( $a, $b ), array( $link ) );
+		$this->assertSame( 1, $out['report']['counts']['post']['with_values'] );
+		$this->assertSame( array( $a ), array_keys( $out['values'] ) );
+		$this->assertSame( 'https://example.org/', $out['values'][ $a ]['link']['url'] );
+	}
+
+	/**
+	 * A seamless clone's fields are exported under the names ACF gives them, from their clone-scoped keys.
+	 */
+	public function test_seamless_clone_fields_are_exported(): void {
+		$a = self::factory()->post->create();
+		$this->store->set( ObjectType::Post, $a, 'field_t46d_clone_field_t46d_src', 'Cloned' );
+		$clone = array(
+			'key'        => 'field_t46d_clone',
+			'name'       => 'shared',
+			'type'       => 'clone',
+			'display'    => 'seamless',
+			'sub_fields' => array(
+				array(
+					'key'  => 'field_t46d_src',
+					'name' => 'tagline',
+					'type' => 'text',
+				),
+			),
+		);
+		$out   = $this->exportPosts( array( $a ), array( $clone ) );
+		$this->assertSame( array( 'tagline' => 'Cloned' ), $out['values'][ $a ] );
 	}
 }

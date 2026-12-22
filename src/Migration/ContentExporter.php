@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Migration;
 
+use NF\Acf\TypeMap;
 use NF\Storage\ObjectType;
 use NF\Storage\Store;
 
@@ -56,17 +57,18 @@ final class ContentExporter {
 	 * @param string   $dir   Existing, empty directory.
 	 * @param string[] $types Object types to export (keys of TYPES); every type when empty.
 	 * @return array<string,mixed> Report: counts per type (`objects`, `with_values`) and `files`.
+	 * @throws \RuntimeException When a package file cannot be written.
 	 */
 	public function export( string $dir, array $types = array() ): array {
 		$dir   = rtrim( $dir, '/\\' );
 		$types = array() === $types ? array_keys( self::TYPES ) : array_values( array_intersect( array_keys( self::TYPES ), $types ) );
 		$defs  = $this->definitions();
-		$man   = fopen( $dir . '/manifest.ndjson', 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+		$man   = self::open( $dir . '/manifest.ndjson' );
 		$count = array();
 		$files = array( 'manifest.ndjson' );
 		foreach ( $types as $type ) {
 			$name  = 'values-' . $type . 's.ndjson';
-			$vals  = fopen( $dir . '/' . $name, 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+			$vals  = self::open( $dir . '/' . $name );
 			$after = 0;
 			$more  = false;
 			$n     = 0;
@@ -157,6 +159,39 @@ final class ContentExporter {
 	}
 
 	/**
+	 * Open a package file for writing.
+	 *
+	 * @param string $path File.
+	 * @return resource
+	 * @throws \RuntimeException When the file cannot be written.
+	 */
+	private static function open( string $path ) {
+		$handle = fopen( $path, 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+		if ( false === $handle ) {
+			throw new \RuntimeException( 'Could not write ' . esc_html( basename( $path ) ) );
+		}
+		return $handle;
+	}
+
+	/**
+	 * Whether a value holds anything: a link, map or group whose parts are all empty does not.
+	 *
+	 * @param mixed $value Value as the store returns it.
+	 * @return bool
+	 */
+	private static function filled( mixed $value ): bool {
+		if ( is_array( $value ) ) {
+			foreach ( $value as $part ) {
+				if ( self::filled( $part ) ) {
+					return true;
+				}
+			}
+			return false;
+		}
+		return null !== $value && '' !== $value;
+	}
+
+	/**
 	 * One JSON line.
 	 *
 	 * @param array<string,mixed> $data Data.
@@ -167,22 +202,46 @@ final class ContentExporter {
 	}
 
 	/**
-	 * Top-level fields that have a key and a name.
+	 * Top-level fields that have a key and a name. A seamless clone has no value of its own: the fields it adds at
+	 * its level take its place, under the keys and names their values are stored by.
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function definitions(): array {
 		$out = array();
-		foreach ( (array) ( $this->fields )() as $field ) {
-			if ( is_array( $field ) && ! empty( $field['key'] ) && ! empty( $field['name'] ) ) {
-				$out[ (string) $field['key'] ] = array(
-					'key'  => (string) $field['key'],
-					'name' => (string) $field['name'],
-					'type' => (string) ( $field['type'] ?? '' ),
-				);
-			}
-		}
+		$this->collect( (array) ( $this->fields )(), $out );
 		return array_values( $out );
+	}
+
+	/**
+	 * Add fields to the definitions, expanding seamless clones.
+	 *
+	 * @param array<int|string,mixed>            $fields ACF-format fields.
+	 * @param array<string,array<string,string>> $out    Definitions by key.
+	 * @param int                                $depth  Clone nesting so far.
+	 * @return void
+	 */
+	private function collect( array $fields, array &$out, int $depth = 0 ): void {
+		foreach ( $fields as $field ) {
+			if ( ! is_array( $field ) || empty( $field['key'] ) ) {
+				continue;
+			}
+			$seamless = TypeMap::seamlessFields( $field );
+			if ( array() !== $seamless ) {
+				if ( $depth < 5 ) {
+					$this->collect( $seamless, $out, $depth + 1 );
+				}
+				continue;
+			}
+			if ( empty( $field['name'] ) ) {
+				continue;
+			}
+			$out[ (string) $field['key'] ] = array(
+				'key'  => (string) $field['key'],
+				'name' => (string) $field['name'],
+				'type' => (string) ( $field['type'] ?? '' ),
+			);
+		}
 	}
 
 	/**
@@ -205,7 +264,7 @@ final class ContentExporter {
 					}
 				} else {
 					foreach ( $this->store->getMany( $type, $ids, $def['key'] ) as $id => $value ) {
-						if ( null !== $value && '' !== $value && array() !== $value ) {
+						if ( self::filled( $value ) ) {
 							$out[ (int) $id ][ $def['name'] ] = $value;
 						}
 					}

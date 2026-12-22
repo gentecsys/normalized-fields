@@ -53,17 +53,27 @@ final class ContentCommand {
 		if ( ! wp_mkdir_p( $dir ) ) {
 			\WP_CLI::error( 'Could not create a working directory.' );
 		}
-		$exporter = Plugin::contentExporter();
-		$report   = $exporter->export( $dir, $types );
-		$groups   = Plugin::standalone() ? SchemaExporter::fromRegistry( Plugin::localRegistry(), array() ) : SchemaExporter::fromAcf( array() );
-		file_put_contents( $dir . '/schema.json', SchemaExporter::encode( SchemaExporter::nf( $groups ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		$files = array_merge( array( 'schema.json' ), $report['files'] );
-		$ok    = ContentExporter::zip( $dir, $file, $files );
-		foreach ( $files as $name ) {
-			wp_delete_file( $dir . '/' . $name );
+		$report = null;
+		$ok     = false;
+		$failed = '';
+		try {
+			$report = Plugin::contentExporter()->export( $dir, $types );
+			$groups = Plugin::standalone() ? SchemaExporter::fromRegistry( Plugin::localRegistry(), array() ) : SchemaExporter::fromAcf( array() );
+			file_put_contents( $dir . '/schema.json', SchemaExporter::encode( SchemaExporter::nf( $groups ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			$ok = ContentExporter::zip( $dir, $file, array_merge( array( 'schema.json' ), $report['files'] ) );
+		} catch ( \RuntimeException $e ) {
+			$failed = $e->getMessage();
+		} finally {
+			// The working directory holds only what the export wrote; remove it whatever happened.
+			foreach ( (array) glob( $dir . '/*' ) as $path ) {
+				wp_delete_file( (string) $path );
+			}
+			rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 		}
-		rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
-		if ( ! $ok ) {
+		if ( '' !== $failed ) {
+			\WP_CLI::error( $failed );
+		}
+		if ( ! $ok || null === $report ) {
 			\WP_CLI::error( 'Could not write the zip file (is the zip extension loaded?).' );
 		}
 		foreach ( $report['counts'] as $type => $c ) {
