@@ -8,7 +8,7 @@ const defaultConfig = require( '@wordpress/scripts/config/webpack.config' );
 const MIB = 1024 * 1024;
 
 /*
- * Three entries: the admin page app (index), the edit form on the post edit screen (edit-form) and the block editor's Block Bindings source (bindings-editor).
+ * Four entries: the admin page app (index), the edit form on the post edit screen (edit-form), the block editor's Block Bindings source (bindings-editor) and the SEO content-analysis feed (seo-analysis).
  */
 const path = require( 'path' );
 
@@ -18,6 +18,7 @@ module.exports = {
 		index: path.resolve( __dirname, 'admin/src/index.js' ),
 		'edit-form': path.resolve( __dirname, 'admin/src/edit-form.js' ),
 		'bindings-editor': path.resolve( __dirname, 'admin/src/bindings/editor.js' ),
+		'seo-analysis': path.resolve( __dirname, 'admin/src/seoAnalysis/index.js' ),
 	},
 	performance: {
 		...defaultConfig.performance,

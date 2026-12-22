@@ -573,7 +573,7 @@ final class Plugin {
 			$services[]  = new Admin\ObjectFormScreens( self::localRegistry(), $object_form );
 			$services[]  = new Admin\OptionsPages( self::localRegistry() );
 		}
-		$services[] = new Compat\AdapterRegistry();
+		$services[] = new Compat\AdapterRegistry( array( new Compat\SeoAnalysisAdapter() ) );
 		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
 		$services[] = new Rest\AdminToolsController( self::jobs(), new Migration\ScanReport() );
 		$services[] = new Rest\AdminSchemaController( self::localRegistry() );
