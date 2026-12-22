@@ -1,25 +1,74 @@
-import { canRunImport, matchRows } from './contentHelpers';
+/* eslint-disable vitest/no-import-node-test -- plain node:test, no extra dev dependency. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as h from './contentHelpers.js';
 
-describe( 'matchRows', () => {
-	it( 'lists only types with objects', () => {
-		const rows = matchRows( {
-			matched: { post: 3, term: 0, user: 0, comment: 0 },
-			unmatched: { post: 1, term: 0, user: 0, comment: 0 },
-		} );
-		expect( rows.map( ( r ) => r.type ) ).toEqual( [ 'post' ] );
-		expect( rows[ 0 ].matched ).toBe( 3 );
-		expect( rows[ 0 ].unmatched ).toBe( 1 );
-	} );
-	it( 'copes with an empty report', () => {
-		expect( matchRows( null ) ).toEqual( [] );
-	} );
+const dry = {
+	dry_run: true,
+	written: 4,
+	matched: { post: 3, term: 0, user: 1, comment: 0 },
+	unmatched: { post: 1, term: 0, user: 0, comment: 0 },
+	unresolved_total: 2,
+};
+
+test( 'match rows list only types with objects', () => {
+	assert.deepEqual(
+		h.matchRows( dry ).map( ( r ) => [ r.type, r.matched, r.unmatched ] ),
+		[
+			[ 'post', 3, 1 ],
+			[ 'user', 1, 0 ],
+		]
+	);
+	assert.deepEqual( h.matchRows( null ), [] );
 } );
 
-describe( 'canRunImport', () => {
-	it( 'needs a dry run with values to write', () => {
-		expect( canRunImport( { dry_run: true, written: 4 } ) ).toBe( true );
-		expect( canRunImport( { dry_run: true, written: 0 } ) ).toBe( false );
-		expect( canRunImport( { dry_run: false, written: 4 } ) ).toBe( false );
-		expect( canRunImport( null ) ).toBe( false );
+test( 'summary tiles', () => {
+	const tiles = h.summaryTiles( dry );
+	assert.deepEqual(
+		tiles.map( ( t ) => [ t.key, t.value ] ),
+		[
+			[ 'written', 4 ],
+			[ 'post', 3 ],
+			[ 'user', 1 ],
+			[ 'missing', 1 ],
+			[ 'unresolved', 2 ],
+		]
+	);
+	assert.equal( tiles[ 0 ].label, 'Values to write' );
+	assert.equal( tiles[ 1 ].label, 'Posts found here' );
+	const done = h.summaryTiles( {
+		...dry,
+		dry_run: false,
+		unmatched: {},
+		unresolved_total: 0,
 	} );
+	assert.equal( done[ 0 ].label, 'Values written' );
+	assert.deepEqual(
+		done.map( ( t ) => t.key ),
+		[ 'written', 'post', 'user' ]
+	);
+	assert.deepEqual( h.summaryTiles( null ), [] );
+} );
+
+test( 'summary sentence', () => {
+	assert.match( h.summaryText( dry ), /^4 values would be written/ );
+	assert.match(
+		h.summaryText( { ...dry, written: 1 } ),
+		/^1 value would be written/
+	);
+	assert.match(
+		h.summaryText( { ...dry, written: 0 } ),
+		/nothing to import/
+	);
+	assert.equal(
+		h.summaryText( { dry_run: false, written: 1 } ),
+		'1 value written.'
+	);
+} );
+
+test( 'import needs a dry run with values to write', () => {
+	assert.equal( h.canRunImport( dry ), true );
+	assert.equal( h.canRunImport( { dry_run: true, written: 0 } ), false );
+	assert.equal( h.canRunImport( { dry_run: false, written: 4 } ), false );
+	assert.equal( h.canRunImport( null ), false );
 } );

@@ -4,72 +4,34 @@ import apiFetch from '@wordpress/api-fetch';
 import { Button, Spinner } from '@wordpress/components';
 import { speak } from '@wordpress/a11y';
 import { notify } from '../toasts/store';
-import { canRunImport, matchRows } from './contentHelpers';
+import { canRunImport, summaryText, summaryTiles } from './contentHelpers';
 
 const PATH = '/nf/v1/admin/tools/content/import';
 
 function Report( { report } ) {
-	const rows = matchRows( report );
 	return (
-		<div>
-			<table className="widefat striped">
-				<caption className="screen-reader-text">
-					{ __(
-						'Objects in the package found on this site',
-						'normalized-fields'
-					) }
-				</caption>
-				<thead>
-					<tr>
-						<th scope="col">
-							{ __( 'Type', 'normalized-fields' ) }
-						</th>
-						<th scope="col">
-							{ __( 'Found here', 'normalized-fields' ) }
-						</th>
-						<th scope="col">
-							{ __( 'Not found', 'normalized-fields' ) }
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					{ rows.map( ( row ) => (
-						<tr key={ row.type }>
-							<th scope="row">{ row.label }</th>
-							<td>{ row.matched }</td>
-							<td>{ row.unmatched }</td>
-						</tr>
-					) ) }
-				</tbody>
-			</table>
-			<p>
-				{ sprintf(
-					/* translators: 1: number of values, 2: number of references without a match. */
-					report.dry_run
-						? __(
-								'%1$d values would be written. %2$d references have no match.',
-								'normalized-fields'
-						  )
-						: __(
-								'%1$d values written. %2$d references have no match.',
-								'normalized-fields'
-						  ),
-					report.written,
-					report.unresolved_total
-				) }
-			</p>
+		<div className="nf-tools__report">
+			<div className="nf-stats nf-tools__stats">
+				{ summaryTiles( report ).map( ( tile ) => (
+					<div className="nf-stat" key={ tile.key }>
+						<span className="nf-stat__value">{ tile.value }</span>
+						<span className="nf-stat__label">{ tile.label }</span>
+					</div>
+				) ) }
+			</div>
+			<p>{ summaryText( report ) }</p>
 			{ report.skipped_fields.length > 0 && (
-				<div role="status">
-					<h4 className="nf-tools__subtitle">
+				<div className="nf-tools__block">
+					<h3 className="nf-tools__subtitle">
 						{ __( 'Fields skipped', 'normalized-fields' ) }
-					</h4>
+					</h3>
 					<p className="nf-muted">
 						{ __(
 							'This site does not have these fields, or several fields here share the name.',
 							'normalized-fields'
 						) }
 					</p>
-					<ul>
+					<ul className="nf-tools__chips">
 						{ report.skipped_fields.map( ( name ) => (
 							<li key={ name }>
 								<code>{ name }</code>
@@ -79,11 +41,20 @@ function Report( { report } ) {
 				</div>
 			) }
 			{ report.unresolved.length > 0 && (
-				<div>
-					<h4 className="nf-tools__subtitle">
-						{ __( 'References without a match', 'normalized-fields' ) }
-					</h4>
-					<ul>
+				<div className="nf-tools__block">
+					<h3 className="nf-tools__subtitle">
+						{ __(
+							'References without a match',
+							'normalized-fields'
+						) }
+					</h3>
+					<p className="nf-muted">
+						{ __(
+							'These values point to an image, file, post, user or term the package has no match for here. They are kept as they are.',
+							'normalized-fields'
+						) }
+					</p>
+					<ul className="nf-tools__refs">
 						{ report.unresolved.map( ( u, i ) => (
 							<li key={ i }>
 								{ sprintf(
@@ -133,19 +104,16 @@ export default function ContentPanel() {
 		data.append( 'file', chosen );
 		data.append( 'dry_run', dryRun ? '1' : '0' );
 		try {
-			const next = await apiFetch( { path: PATH, method: 'POST', body: data } );
+			const next = await apiFetch( {
+				path: PATH,
+				method: 'POST',
+				body: data,
+			} );
 			setReport( next );
 			if ( dryRun ) {
-				speak( __( 'The package was checked.', 'normalized-fields' ) );
+				speak( summaryText( next ) );
 			} else {
-				notify(
-					'success',
-					sprintf(
-						/* translators: %d: number of values. */
-						__( 'Imported %d values.', 'normalized-fields' ),
-						next.written
-					)
-				);
+				notify( 'success', summaryText( next ) );
 			}
 		} catch ( e ) {
 			setReport( null );
@@ -172,41 +140,59 @@ export default function ContentPanel() {
 				{ __( 'Import a content package', 'normalized-fields' ) }
 			</h2>
 			<div className="nf-card nf-tools__panel">
+				<h3 className="nf-tools__subtitle">
+					{ __( 'Values from another site', 'normalized-fields' ) }
+				</h3>
 				<p className="nf-muted">
 					{ __(
-						'A package holds the field values of another site. Import the posts, terms and users first (for example with the WordPress importer); values are then matched to them and stored here. Nothing is created or deleted, and the first step only checks.',
+						'Import the posts, terms and users first (for example with the WordPress importer). The package values are then matched to them and stored here. Nothing is created or deleted, and choosing a file only checks it.',
 						'normalized-fields'
 					) }
 				</p>
-				<span id={ labelId } className="nf-tools__label">
-					{ __( 'Package file', 'normalized-fields' ) }
-				</span>
-				<div className="nf-tools__file-row">
-					<Button
-						variant="secondary"
-						__next40pxDefaultSize
-						aria-describedby={ `${ labelId } ${ nameId }` }
-						onClick={ () => input.current?.click() }
-					>
-						{ file
-							? __( 'Choose another file', 'normalized-fields' )
-							: __( 'Choose a zip file', 'normalized-fields' ) }
-					</Button>
-					<span id={ nameId } className="nf-muted">
-						{ file?.name ||
-							__( 'No file chosen', 'normalized-fields' ) }
-					</span>
+				<div className="nf-tools__row">
+					<div className="nf-tools__file">
+						<span id={ labelId } className="nf-tools__label">
+							{ __( 'Package file', 'normalized-fields' ) }
+						</span>
+						<div className="nf-tools__file-row">
+							<Button
+								variant="secondary"
+								__next40pxDefaultSize
+								aria-describedby={ `${ labelId } ${ nameId }` }
+								onClick={ () => input.current?.click() }
+								disabled={ busy }
+								accessibleWhenDisabled
+							>
+								{ file
+									? __(
+											'Choose another file',
+											'normalized-fields'
+										)
+									: __(
+											'Choose a zip file',
+											'normalized-fields'
+										) }
+							</Button>
+							<span id={ nameId } className="nf-muted">
+								{ file?.name ||
+									__(
+										'No file chosen',
+										'normalized-fields'
+									) }
+							</span>
+							{ busy && <Spinner /> }
+						</div>
+						<input
+							ref={ input }
+							type="file"
+							className="screen-reader-text"
+							tabIndex={ -1 }
+							aria-hidden="true"
+							accept=".zip,application/zip"
+							onChange={ pick }
+						/>
+					</div>
 				</div>
-				<input
-					ref={ input }
-					type="file"
-					className="screen-reader-text"
-					tabIndex={ -1 }
-					aria-hidden="true"
-					accept=".zip,application/zip"
-					onChange={ pick }
-				/>
-				{ busy && <Spinner /> }
 				{ error && (
 					<p className="nf-muted" role="alert">
 						{ error }
@@ -217,6 +203,7 @@ export default function ContentPanel() {
 					<div className="nf-tools__actions">
 						<Button
 							variant="primary"
+							__next40pxDefaultSize
 							onClick={ () => send( file, false ) }
 							disabled={ busy }
 							accessibleWhenDisabled

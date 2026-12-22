@@ -1677,6 +1677,35 @@ a.nf-collection-title:focus-visible {
 	overflow-wrap: anywhere;
 }
 
+.nf-tools__stats {
+	margin: 20px 0 0;
+}
+
+.nf-tools__block {
+	margin-top: 20px;
+}
+
+.nf-tools__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nf-tools__chips li,
+.nf-tools__refs li {
+	margin: 0;
+}
+
+.nf-tools__refs {
+	margin: 8px 0 0;
+	padding-left: 20px;
+	list-style: disc;
+	overflow-wrap: anywhere;
+}
+
 .nf-tools__actions {
 	display: flex;
 	flex-direction: column;
