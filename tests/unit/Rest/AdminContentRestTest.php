@@ -105,7 +105,7 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		$this->assertSame( 400, $this->call( null )->get_status() );
 		$good = $this->zip( array( 'manifest.json' => '{"nf_content_version":1}' ) );
 		$this->assertSame( 400, $this->call( $good, array( 'types' => 'post,bogus' ) )->get_status() );
-		$bad = $this->zip( array( 'readme.txt' => 'x' ) );
+		$bad      = $this->zip( array( 'readme.txt' => 'x' ) );
 		$response = $this->call( $bad );
 		$this->assertSame( 422, $response->get_status() );
 		$this->assertSame( 'nf_content_invalid', $response->get_data()['code'] );
@@ -138,5 +138,27 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $data['matched']['post'] );
 		$this->assertSame( 0, $data['written'] );
 		$this->assertStringContainsString( 'no-store', (string) $response->get_headers()['Cache-Control'] );
+	}
+
+	/**
+	 * The dry_run flag is read from the form value.
+	 */
+	public function test_dry_run_flag_values(): void {
+		self::factory()->post->create( array( 'post_name' => 'nf-content-flag' ) );
+		$zip = $this->zip(
+			array(
+				'manifest.json'       => '{"nf_content_version":1}',
+				'manifest.ndjson'     => wp_json_encode( array( 't' => 'post', 'id' => 901, 'slug' => 'nf-content-flag', 'type' => 'post' ) ) . "\n",
+				'values-posts.ndjson' => wp_json_encode( array( 'id' => 901, 'values' => array( 'nf_no_such_field_rest' => 'x' ) ) ) . "\n",
+			)
+		);
+		foreach ( array( '1', 'true' ) as $flag ) {
+			$this->assertTrue( $this->call( $zip, array( 'dry_run' => $flag ) )->get_data()['dry_run'], $flag );
+		}
+		foreach ( array( '0', 'false' ) as $flag ) {
+			$data = $this->call( $zip, array( 'dry_run' => $flag ) )->get_data();
+			$this->assertFalse( $data['dry_run'], $flag );
+			$this->assertSame( 0, $data['written'] );
+		}
 	}
 }

@@ -74,6 +74,9 @@ final class AdminContentController {
 		$files = $request->get_file_params();
 		$file  = is_array( $files['file'] ?? null ) ? $files['file'] : array();
 		$tmp   = is_string( $file['tmp_name'] ?? null ) ? $file['tmp_name'] : '';
+		if ( in_array( (int) ( $file['error'] ?? 0 ), array( UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE ), true ) ) {
+			return new \WP_Error( 'nf_content_too_large', __( 'The package is too large for the admin. Use wp nf content import.', 'normalized-fields' ), array( 'status' => 413 ) );
+		}
 		if ( '' === $tmp || UPLOAD_ERR_OK !== (int) ( $file['error'] ?? UPLOAD_ERR_NO_FILE ) || ! is_readable( $tmp ) ) {
 			return new \WP_Error( 'nf_content_no_file', __( 'Choose a content package (a zip file) first.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
