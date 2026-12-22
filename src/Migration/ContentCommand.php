@@ -67,7 +67,7 @@ final class ContentCommand {
 	/**
 	 * Import field values from a content package onto objects already on this site.
 	 *
-	 * Posts are matched by GUID or slug, terms by slug, users by login comments by post and date, and options-page values go to the site's options. Image, file, relationship, post object, user and taxonomy values are rewritten to the local IDs; IDs with no match are kept and listed. Import the content with the WordPress importer first.
+	 * Posts are matched by GUID or slug, terms by slug, users by login, comments by post and date, and options-page values go to the site's options. Image, file, relationship, post object, user and taxonomy values are rewritten to the local IDs; IDs with no match are kept and listed. Import the content with the WordPress importer first.
 	 *
 	 * ## OPTIONS
 	 *
