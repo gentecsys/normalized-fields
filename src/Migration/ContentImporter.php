@@ -121,8 +121,9 @@ final class ContentImporter {
 				if ( $new <= 0 || ! is_array( $line['values'] ?? null ) ) {
 					continue;
 				}
+				$keys = is_array( $line['keys'] ?? null ) ? $line['keys'] : array();
 				foreach ( $line['values'] as $name => $value ) {
-					$def = $defs[ (string) $name ] ?? null;
+					$def = $this->pick( $defs, (string) $name, (string) ( $keys[ $name ] ?? '' ) );
 					if ( null === $def ) {
 						$skipped[ (string) $name ] = true;
 						continue;
@@ -167,6 +168,24 @@ final class ContentImporter {
 			'unresolved'       => $unresolved,
 			'dry_run'          => $dryRun,
 		);
+	}
+
+	/**
+	 * The local field a package value goes to: the field key the package recorded for a shared name when this site
+	 * has it, else the only field with that name. A name several fields here share, with no key to tell them apart,
+	 * is skipped rather than written to a field that may belong to another post type or object.
+	 *
+	 * @param array<string,array<string,array<string,mixed>>> $defs Fields by name, then by key.
+	 * @param string                                          $name Field name in the package.
+	 * @param string                                          $key  Field key the package recorded, or ''.
+	 * @return array<string,mixed>|null
+	 */
+	private function pick( array $defs, string $name, string $key ): ?array {
+		$same = $defs[ $name ] ?? array();
+		if ( '' !== $key && isset( $same[ $key ] ) ) {
+			return $same[ $key ];
+		}
+		return 1 === count( $same ) ? reset( $same ) : null;
 	}
 
 	/**
@@ -233,9 +252,9 @@ final class ContentImporter {
 	}
 
 	/**
-	 * Fields by name, with Series sub-fields; seamless clones are replaced by the fields they add.
+	 * Fields by name, then by key, with Series sub-fields; seamless clones are replaced by the fields they add.
 	 *
-	 * @return array<string,array<string,mixed>>
+	 * @return array<string,array<string,array<string,mixed>>>
 	 */
 	private function definitions(): array {
 		$out = array();
@@ -246,9 +265,9 @@ final class ContentImporter {
 	/**
 	 * Add fields, expanding seamless clones.
 	 *
-	 * @param array<int|string,mixed>           $fields ACF-format fields.
-	 * @param array<string,array<string,mixed>> $out    Definitions by name.
-	 * @param int                               $depth  Clone nesting so far.
+	 * @param array<int|string,mixed>                         $fields ACF-format fields.
+	 * @param array<string,array<string,array<string,mixed>>> $out    Definitions by name, then by key.
+	 * @param int                                             $depth  Clone nesting so far.
 	 * @return void
 	 */
 	private function collect( array $fields, array &$out, int $depth = 0 ): void {
@@ -272,7 +291,7 @@ final class ContentImporter {
 					$subs[ (string) $sub['name'] ] = array( 'type' => (string) ( $sub['type'] ?? '' ) );
 				}
 			}
-			$out[ (string) $field['name'] ] = array(
+			$out[ (string) $field['name'] ][ (string) $field['key'] ] = array(
 				'key'  => (string) $field['key'],
 				'type' => (string) ( $field['type'] ?? '' ),
 				'subs' => $subs,

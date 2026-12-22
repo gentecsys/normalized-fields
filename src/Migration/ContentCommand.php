@@ -146,7 +146,7 @@ final class ContentCommand {
 			\WP_CLI::line( sprintf( '%s: %d matched, %d not found here', $type, $n, $report['unmatched'][ $type ] ) );
 		}
 		if ( array() !== $report['skipped_fields'] ) {
-			\WP_CLI::warning( 'Fields not on this site, skipped: ' . implode( ', ', $report['skipped_fields'] ) );
+			\WP_CLI::warning( 'Fields not on this site, or a name several fields here share, skipped: ' . implode( ', ', $report['skipped_fields'] ) );
 		}
 		foreach ( $report['unresolved'] as $u ) {
 			\WP_CLI::line( sprintf( 'unresolved: %s %d field %s, old ID %d', $u['type'], $u['id'], $u['field'], $u['old'] ) );

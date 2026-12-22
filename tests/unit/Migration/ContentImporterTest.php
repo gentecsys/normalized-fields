@@ -44,6 +44,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t46e%' ) );
 		$fields->flush();
 		$fields->register( 'field_t46e_title', 'subtitle', DataTable::Str );
+		$fields->register( 'field_t46e_title2', 'subtitle', DataTable::Str );
 		$fields->register( 'field_t46e_hero', 'hero', DataTable::Int );
 		$fields->register( 'field_t46e_owner', 'owner', DataTable::Int );
 		$s = $fields->register( 'field_t46e_rows', 'blocks', DataTable::Rows );
@@ -217,5 +218,38 @@ class ContentImporterTest extends WP_UnitTestCase {
 		$this->importer()->import( $dir, array( 'post' ) );
 
 		$this->assertSame( 'Round', $this->store->get( ObjectType::Post, $post, 'field_t46e_title' ) );
+	}
+
+	/**
+	 * A name two fields share: the export records the key, and the import writes to that field only. Without the
+	 * key the value is skipped rather than written to a field that may belong elsewhere.
+	 */
+	public function test_shared_field_name_goes_to_the_recorded_field(): void {
+		$this->defs[] = array(
+			'key'  => 'field_t46e_title2',
+			'name' => 'subtitle',
+			'type' => 'text',
+		);
+		$post         = self::factory()->post->create( array( 'post_name' => 't46e-shared' ) );
+		$this->store->set( ObjectType::Post, $post, 'field_t46e_title2', 'Second' );
+		$dir = get_temp_dir() . 'nf-t46e-' . wp_generate_password( 8, false );
+		wp_mkdir_p( $dir );
+		$lister = static fn( string $t, int $after, int $limit ): array => 'post' === $t ? array_values( array_filter( ContentObjects::list( 'post', $after, max( $limit, 500 ) ), static fn( array $o ): bool => $o['id'] === $post ) ) : array();
+		( new ContentExporter( $this->store, fn(): array => $this->defs, $lister ) )->export( $dir, array( 'post' ) );
+		$line   = json_decode( trim( (string) file_get_contents( $dir . '/values-posts.ndjson' ) ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertSame( array( 'subtitle' => 'field_t46e_title2' ), $line['keys'] );
+		$this->store->delete( ObjectType::Post, $post, 'field_t46e_title2' );
+
+		$this->importer()->import( $dir, array( 'post' ) );
+		$this->assertSame( 'Second', $this->store->get( ObjectType::Post, $post, 'field_t46e_title2' ) );
+		$this->assertNull( $this->store->get( ObjectType::Post, $post, 'field_t46e_title' ) );
+
+		$this->store->delete( ObjectType::Post, $post, 'field_t46e_title2' );
+		unset( $line['keys'] );
+		file_put_contents( $dir . '/values-posts.ndjson', ContentExporter::line( $line ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$report = $this->importer()->import( $dir, array( 'post' ) );
+		$this->assertSame( array( 'subtitle' ), $report['skipped_fields'] );
+		$this->assertNull( $this->store->get( ObjectType::Post, $post, 'field_t46e_title2' ) );
+		$this->assertNull( $this->store->get( ObjectType::Post, $post, 'field_t46e_title' ) );
 	}
 }
