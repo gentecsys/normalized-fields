@@ -210,23 +210,29 @@ final class PostmetaMirror {
 		if ( is_array( $value ) ) {
 			return; // An off-type value (an array in a scalar field) is not mirrored.
 		}
+		// phpcs:disable WordPress.DB.SlowDBQuery -- Core meta tables are written by key, as core does.
+		$where = array(
+			$column    => $id,
+			'meta_key' => $def->name,
+		);
+		// phpcs:enable WordPress.DB.SlowDBQuery
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT meta_id, meta_value FROM {$table} WHERE {$column} = %d AND meta_key = %s ORDER BY meta_id", $id, $def->name ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$rows = is_array( $rows ) ? $rows : array();
 		if ( null === $value ) {
 			if ( array() === $rows ) {
 				return;
 			}
-			$wpdb->delete( $table, array( $column => $id, 'meta_key' => $def->name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->delete( $table, $where ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		} elseif ( 1 === count( $rows ) ) {
 			if ( (string) $rows[0]['meta_value'] === (string) $value ) {
 				return;
 			}
-			$wpdb->update( $table, array( 'meta_value' => (string) $value ), array( 'meta_id' => (int) $rows[0]['meta_id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->update( $table, array( 'meta_value' => (string) $value ), array( 'meta_id' => (int) $rows[0]['meta_id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 		} else {
 			if ( array() !== $rows ) {
-				$wpdb->delete( $table, array( $column => $id, 'meta_key' => $def->name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->delete( $table, $where ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			}
-			$wpdb->insert( $table, array( $column => $id, 'meta_key' => $def->name, 'meta_value' => (string) $value ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$wpdb->insert( $table, $where + array( 'meta_value' => (string) $value ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 		}
 		wp_cache_delete( $id, $meta . '_meta' );
 	}

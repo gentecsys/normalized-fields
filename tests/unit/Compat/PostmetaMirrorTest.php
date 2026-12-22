@@ -78,7 +78,10 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 		$this->mirror = new PostmetaMirror(
 			$this->store,
 			$fields,
-			static fn( string $k ): array|false => isset( $types[ $k ] ) ? array( 'type' => $types[ $k ], 'multiple' => 'field_t48x' === $k ? 1 : 0 ) : false,
+			static fn( string $k ): array|false => isset( $types[ $k ] ) ? array(
+				'type'     => $types[ $k ],
+				'multiple' => 'field_t48x' === $k ? 1 : 0,
+			) : false,
 			fn(): array => $this->chosen
 		);
 		$this->mirror->register();
@@ -161,8 +164,16 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 		$this->mirror->reset();
 		$this->store->set( ObjectType::Post, $this->post, 'field_t48t', 'two' );
 		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test edits the copy as raw SQL would.
-		$wpdb->update( $wpdb->postmeta, array( 'meta_value' => 'raw edit' ), array( 'post_id' => $this->post, 'meta_key' => 't48_text' ) );
+		// phpcs:disable WordPress.DB -- Test edits the copy as raw SQL would.
+		$wpdb->update(
+			$wpdb->postmeta,
+			array( 'meta_value' => 'raw edit' ),
+			array(
+				'post_id'  => $this->post,
+				'meta_key' => 't48_text',
+			)
+		);
+		// phpcs:enable WordPress.DB
 		$this->assertSame( 'two', $this->store->get( ObjectType::Post, $this->post, 'field_t48t' ) );
 	}
 
