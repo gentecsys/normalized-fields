@@ -88,7 +88,7 @@ final class AdminContentController {
 		if ( array() !== array_diff( $types, array_keys( ContentExporter::TYPES ) ) ) {
 			return new \WP_Error( 'nf_content_bad_type', __( 'The types must be post, term, user or comment.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
-		$dry = rest_sanitize_boolean( $request['dry_run'] ?? true );
+		$dry = rest_sanitize_boolean( (string) ( $request['dry_run'] ?? '1' ) );
 		$dir = trailingslashit( get_temp_dir() ) . 'nf-content-' . wp_generate_password( 12, false );
 		if ( ! wp_mkdir_p( $dir ) ) {
 			return new \WP_Error( 'nf_content_tmp', __( 'Could not create a working directory.', 'normalized-fields' ), array( 'status' => 500 ) );
