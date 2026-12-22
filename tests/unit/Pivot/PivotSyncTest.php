@@ -240,6 +240,7 @@ class PivotSyncTest extends WP_UnitTestCase {
 		$sync->endBulk();
 		$this->assertSame( 0, $sync->pending() );
 		$this->assertSame( array( $this->pivot_id ), $this->rebuilt, 'One rebuild for the set.' );
+		$this->assertNull( $this->row( $ids[0] ), 'Past the cap no row is synced one by one; the rebuild writes them.' );
 	}
 
 	/**

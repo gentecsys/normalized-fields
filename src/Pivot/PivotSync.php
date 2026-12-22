@@ -118,7 +118,7 @@ final class PivotSync {
 	 */
 	public function endBulk(): void {
 		$this->bulk = false;
-		$this->flush();
+		$this->flush( true );
 	}
 
 	/**
@@ -127,8 +127,9 @@ final class PivotSync {
 	 * @return void
 	 */
 	public function onShutdown(): void {
+		$bulk       = $this->bulk;
 		$this->bulk = false;
-		$this->flush();
+		$this->flush( $bulk );
 	}
 
 	/**
@@ -200,9 +201,11 @@ final class PivotSync {
 	/**
 	 * Sync every marked object (or queue rebuilds past the cap).
 	 *
+	 * @param bool $bulk The end of an import: past the cap every set gets a rebuild at once, since the rebuild redoes
+	 *                   any row synced before it.
 	 * @return void
 	 */
-	public function flush(): void {
+	public function flush( bool $bulk = false ): void {
 		if ( array() === $this->pending || $this->flushing || $this->bulk ) {
 			return;
 		}
@@ -214,7 +217,7 @@ final class PivotSync {
 		$this->flushing = true;
 		$queue          = $this->pending;
 		$this->pending  = array();
-		$done           = 0;
+		$done           = $bulk && count( $queue ) > $this->max ? $this->max : 0;
 		$rebuild        = array();
 		try {
 			foreach ( $queue as [ $type, $id ] ) {
