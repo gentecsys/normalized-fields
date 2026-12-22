@@ -79,7 +79,7 @@ final class Source {
 					'name'       => $described['name'],
 					'label'      => $described['label'],
 					'type'       => $described['type'],
-					'sub_fields' =>  $described['sub_fields'] ?? array(),
+					'sub_fields' => $described['sub_fields'] ?? array(),
 				);
 			}
 		}
