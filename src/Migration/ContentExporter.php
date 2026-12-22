@@ -79,7 +79,8 @@ final class ContentExporter {
 					break;
 				}
 				$ids    = array_map( static fn( array $o ): int => (int) $o['id'], $batch );
-				$values = $this->values( self::TYPES[ $type ], $ids, $defs );
+				$keys   = array();
+				$values = $this->values( self::TYPES[ $type ], $ids, $defs, $keys );
 				foreach ( $batch as $o ) {
 					$id   = (int) $o['id'];
 					$head = array(
@@ -93,6 +94,9 @@ final class ContentExporter {
 							'id'     => $id,
 							'values' => $values[ $id ],
 						);
+						if ( ! empty( $keys[ $id ] ) ) {
+							$line['keys'] = $keys[ $id ]; // Which field a shared name came from.
+						}
 						fwrite( $vals, self::line( $line ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
 						++$with;
 					}
@@ -247,25 +251,40 @@ final class ContentExporter {
 	/**
 	 * Values of a batch of objects by field name: one read per field, whatever the batch size.
 	 *
+	 * A name used by more than one field (say `subtitle` on posts and on pages) is not enough to find the field on
+	 * import, so for those names the field key is recorded per object in `$keys`. An object keeps the first value
+	 * found under a name.
+	 *
 	 * @param ObjectType                      $type Object type.
 	 * @param int[]                           $ids  Object IDs.
 	 * @param array<int,array<string,string>> $defs Fields.
+	 * @param array<int,array<string,string>> $keys Out: per object ID, field key by name, for shared names only.
 	 * @return array<int,array<string,mixed>> Per object ID.
 	 */
-	private function values( ObjectType $type, array $ids, array $defs ): array {
-		$out = array();
+	private function values( ObjectType $type, array $ids, array $defs, array &$keys ): array {
+		$out    = array();
+		$shared = array_filter( array_count_values( array_column( $defs, 'name' ) ), static fn( int $n ): bool => $n > 1 );
+		$put    = static function ( int $id, array $def, mixed $value ) use ( &$out, &$keys, $shared ): void {
+			if ( isset( $out[ $id ][ $def['name'] ] ) ) {
+				return;
+			}
+			$out[ $id ][ $def['name'] ] = $value;
+			if ( isset( $shared[ $def['name'] ] ) ) {
+				$keys[ $id ][ $def['name'] ] = $def['key'];
+			}
+		};
 		foreach ( $defs as $def ) {
 			try {
 				if ( 'repeater' === $def['type'] ) {
 					foreach ( $this->store->getRowsMany( $type, $ids, $def['key'] ) as $id => $rows ) {
 						if ( array() !== $rows ) {
-							$out[ (int) $id ][ $def['name'] ] = array_values( $rows );
+							$put( (int) $id, $def, array_values( $rows ) );
 						}
 					}
 				} else {
 					foreach ( $this->store->getMany( $type, $ids, $def['key'] ) as $id => $value ) {
 						if ( self::filled( $value ) ) {
-							$out[ (int) $id ][ $def['name'] ] = $value;
+							$put( (int) $id, $def, $value );
 						}
 					}
 				}

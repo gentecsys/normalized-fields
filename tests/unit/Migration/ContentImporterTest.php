@@ -1,0 +1,255 @@
+<?php
+/**
+ * Content package import (WP 4.6e).
+ *
+ * @package NF
+ */
+
+use NF\Migration\ContentExporter;
+use NF\Migration\ContentImporter;
+use NF\Migration\ContentObjects;
+use NF\Migration\ContentResolver;
+use NF\Storage\DataTable;
+use NF\Storage\FieldMap;
+use NF\Storage\ObjectType;
+use NF\Storage\Store;
+
+/**
+ * Matching by identity, ID remap in fields and Series sub-fields, unresolved list, dry run.
+ */
+class ContentImporterTest extends WP_UnitTestCase {
+
+	/**
+	 * Store.
+	 *
+	 * @var Store
+	 */
+	private Store $store;
+
+	/**
+	 * Field definitions.
+	 *
+	 * @var array<int,array<string,mixed>>
+	 */
+	private array $defs;
+
+	/**
+	 * Register fields.
+	 */
+	public function set_up() {
+		parent::set_up();
+		NF\Install\Schema::install();
+		$db     = nf_db();
+		$fields = new FieldMap( $db );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t46e%' ) );
+		$fields->flush();
+		$fields->register( 'field_t46e_title', 'subtitle', DataTable::Str );
+		$fields->register( 'field_t46e_title2', 'subtitle', DataTable::Str );
+		$fields->register( 'field_t46e_hero', 'hero', DataTable::Int );
+		$fields->register( 'field_t46e_owner', 'owner', DataTable::Int );
+		$s = $fields->register( 'field_t46e_rows', 'blocks', DataTable::Rows );
+		$fields->register( 'field_t46e_rows_img', 'img', DataTable::Int, false, $s->id );
+		$this->store = new Store( $db, $fields );
+		$this->defs  = array(
+			array(
+				'key'  => 'field_t46e_title',
+				'name' => 'subtitle',
+				'type' => 'text',
+			),
+			array(
+				'key'  => 'field_t46e_hero',
+				'name' => 'hero',
+				'type' => 'image',
+			),
+			array(
+				'key'  => 'field_t46e_owner',
+				'name' => 'owner',
+				'type' => 'user',
+			),
+			array(
+				'key'        => 'field_t46e_rows',
+				'name'       => 'blocks',
+				'type'       => 'repeater',
+				'sub_fields' => array(
+					array(
+						'key'  => 'field_t46e_rows_img',
+						'name' => 'img',
+						'type' => 'image',
+					),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Write a package by hand: manifest and values of one post that references another post and a user.
+	 *
+	 * @param int    $old_post   Old ID of the described post.
+	 * @param string $image_slug Slug of the referenced attachment.
+	 * @return string Directory.
+	 */
+	private function package( int $old_post, string $image_slug = 't46e-image' ): string {
+		$dir = get_temp_dir() . 'nf-t46e-' . wp_generate_password( 8, false );
+		wp_mkdir_p( $dir );
+		$man  = ContentExporter::line(
+			array(
+				't'    => 'post',
+				'id'   => $old_post,
+				'guid' => 'http://old.example/?p=' . $old_post,
+				'slug' => 't46e-target',
+				'type' => 'post',
+			)
+		);
+		$man .= ContentExporter::line(
+			array(
+				't'    => 'post',
+				'id'   => 900,
+				'guid' => 'http://old.example/?p=900',
+				'slug' => $image_slug,
+				'type' => 'attachment',
+			)
+		);
+		$man .= ContentExporter::line(
+			array(
+				't'     => 'user',
+				'id'    => 7,
+				'login' => 't46e_author',
+			)
+		);
+		file_put_contents( $dir . '/manifest.ndjson', $man ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			$dir . '/values-posts.ndjson',
+			ContentExporter::line(
+				array(
+					'id'     => $old_post,
+					'values' => array(
+						'subtitle' => 'Imported',
+						'hero'     => 900,
+						'owner'    => 7,
+						'blocks'   => array(
+							array( 'img' => 900 ),
+							array( 'img' => 555 ),
+						),
+						'unknown'  => 'x',
+					),
+				)
+			)
+		);
+		file_put_contents( $dir . '/manifest.json', (string) wp_json_encode( array( 'nf_content_version' => ContentExporter::VERSION ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		return $dir;
+	}
+
+	/**
+	 * Importer under test.
+	 *
+	 * @return ContentImporter
+	 */
+	private function importer(): ContentImporter {
+		return new ContentImporter( $this->store, fn(): array => $this->defs, ContentResolver::find( ... ) );
+	}
+
+	/**
+	 * Values land on the matching post with references remapped; a missing target is listed and kept.
+	 */
+	public function test_values_written_with_remapped_references(): void {
+		$target = self::factory()->post->create(
+			array(
+				'post_name' => 't46e-target',
+				'guid'      => 'http://old.example/?p=111',
+			)
+		);
+		$img    = self::factory()->attachment->create( array( 'post_name' => 't46e-image' ) );
+		$user   = self::factory()->user->create( array( 'user_login' => 't46e_author' ) );
+		$dir    = $this->package( 111 );
+
+		$report = $this->importer()->import( $dir );
+
+		$this->assertSame( 'Imported', $this->store->get( ObjectType::Post, $target, 'field_t46e_title' ) );
+		$this->assertSame( $img, (int) $this->store->get( ObjectType::Post, $target, 'field_t46e_hero' ) );
+		$this->assertSame( $user, (int) $this->store->get( ObjectType::Post, $target, 'field_t46e_owner' ) );
+		$rows = $this->store->getRows( ObjectType::Post, $target, 'field_t46e_rows' );
+		$this->assertSame( $img, (int) $rows[0]['img'] );
+		$this->assertSame( 555, (int) $rows[1]['img'] );
+		$this->assertSame( 2, $report['matched']['post'] );
+		$this->assertSame( 1, $report['matched']['user'] );
+		$this->assertSame( array( 'unknown' ), $report['skipped_fields'] );
+		$this->assertSame( 1, $report['unresolved_total'] );
+		$this->assertSame( 'blocks.img', $report['unresolved'][0]['field'] );
+		$this->assertSame( 555, $report['unresolved'][0]['old'] );
+	}
+
+	/**
+	 * A dry run matches and counts but writes nothing; an unmatched object is reported.
+	 */
+	public function test_dry_run_writes_nothing(): void {
+		$target = self::factory()->post->create( array( 'post_name' => 't46e-target' ) );
+		$dir    = $this->package( 112, 't46e-absent-image' );
+
+		$report = $this->importer()->import( $dir, array( 'post' ), true );
+
+		$this->assertTrue( $report['dry_run'] );
+		$this->assertGreaterThan( 0, $report['written'] );
+		$this->assertNull( $this->store->get( ObjectType::Post, $target, 'field_t46e_title' ) );
+		$this->assertSame( 1, $report['unmatched']['post'] ); // The image post is not on this site.
+	}
+
+	/**
+	 * Without a package manifest the import is refused.
+	 */
+	public function test_refuses_a_directory_without_manifest(): void {
+		$dir = get_temp_dir() . 'nf-t46e-' . wp_generate_password( 8, false );
+		wp_mkdir_p( $dir );
+		$this->expectException( RuntimeException::class );
+		$this->importer()->import( $dir );
+	}
+
+	/**
+	 * Round trip through the exporter: values exported by name come back on the matched post.
+	 */
+	public function test_round_trip_with_exporter(): void {
+		$post = self::factory()->post->create( array( 'post_name' => 't46e-round' ) );
+		$this->store->set( ObjectType::Post, $post, 'field_t46e_title', 'Round' );
+		$dir = get_temp_dir() . 'nf-t46e-' . wp_generate_password( 8, false );
+		wp_mkdir_p( $dir );
+		$lister = static fn( string $t, int $after, int $limit ): array => 'post' === $t ? array_values( array_filter( ContentObjects::list( 'post', $after, max( $limit, 500 ) ), static fn( array $o ): bool => $o['id'] === $post ) ) : array();
+		( new ContentExporter( $this->store, fn(): array => $this->defs, $lister ) )->export( $dir, array( 'post' ) );
+		$this->store->delete( ObjectType::Post, $post, 'field_t46e_title' );
+
+		$this->importer()->import( $dir, array( 'post' ) );
+
+		$this->assertSame( 'Round', $this->store->get( ObjectType::Post, $post, 'field_t46e_title' ) );
+	}
+
+	/**
+	 * A name two fields share: the export records the key, and the import writes to that field only. Without the
+	 * key the value is skipped rather than written to a field that may belong elsewhere.
+	 */
+	public function test_shared_field_name_goes_to_the_recorded_field(): void {
+		$this->defs[] = array(
+			'key'  => 'field_t46e_title2',
+			'name' => 'subtitle',
+			'type' => 'text',
+		);
+		$post         = self::factory()->post->create( array( 'post_name' => 't46e-shared' ) );
+		$this->store->set( ObjectType::Post, $post, 'field_t46e_title2', 'Second' );
+		$dir = get_temp_dir() . 'nf-t46e-' . wp_generate_password( 8, false );
+		wp_mkdir_p( $dir );
+		$lister = static fn( string $t, int $after, int $limit ): array => 'post' === $t ? array_values( array_filter( ContentObjects::list( 'post', $after, max( $limit, 500 ) ), static fn( array $o ): bool => $o['id'] === $post ) ) : array();
+		( new ContentExporter( $this->store, fn(): array => $this->defs, $lister ) )->export( $dir, array( 'post' ) );
+		$line   = json_decode( trim( (string) file_get_contents( $dir . '/values-posts.ndjson' ) ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertSame( array( 'subtitle' => 'field_t46e_title2' ), $line['keys'] );
+		$this->store->delete( ObjectType::Post, $post, 'field_t46e_title2' );
+
+		$this->importer()->import( $dir, array( 'post' ) );
+		$this->assertSame( 'Second', $this->store->get( ObjectType::Post, $post, 'field_t46e_title2' ) );
+		$this->assertNull( $this->store->get( ObjectType::Post, $post, 'field_t46e_title' ) );
+
+		$this->store->delete( ObjectType::Post, $post, 'field_t46e_title2' );
+		unset( $line['keys'] );
+		file_put_contents( $dir . '/values-posts.ndjson', ContentExporter::line( $line ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$report = $this->importer()->import( $dir, array( 'post' ) );
+		$this->assertSame( array( 'subtitle' ), $report['skipped_fields'] );
+		$this->assertNull( $this->store->get( ObjectType::Post, $post, 'field_t46e_title2' ) );
+		$this->assertNull( $this->store->get( ObjectType::Post, $post, 'field_t46e_title' ) );
+	}
+}

@@ -1,0 +1,61 @@
+<?php
+/**
+ * Finds the local object a content package entry stands for (WP 4.6e).
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Migration;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Matches an exported manifest entry to an object on this site by what identifies it: a post by GUID, then by slug and
+ * post type; a term by slug and taxonomy; a user by login; a comment by its (already matched) post and date. Reads
+ * WordPress core tables only.
+ */
+final class ContentResolver {
+
+	/**
+	 * Local ID for a manifest entry.
+	 *
+	 * @param string              $type post, term, user or comment.
+	 * @param array<string,mixed> $ref  Identity fields of the manifest line. For a comment, `post` is already the local post ID.
+	 * @return int 0 when nothing matches.
+	 */
+	public static function find( string $type, array $ref ): int {
+		global $wpdb;
+		switch ( $type ) {
+			case 'post':
+				$guid = (string) ( $ref['guid'] ?? '' );
+				$pt   = (string) ( $ref['type'] ?? '' );
+				if ( '' !== $guid ) {
+					$id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE guid = %s AND post_type = %s ORDER BY ID ASC LIMIT 1", $guid, $pt ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+					if ( $id > 0 ) {
+						return $id;
+					}
+				}
+				$slug = (string) ( $ref['slug'] ?? '' );
+				if ( '' === $slug || '' === $pt ) {
+					return 0;
+				}
+				return (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_name = %s AND post_type = %s AND post_status <> 'auto-draft' ORDER BY ID ASC LIMIT 1", $slug, $pt ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			case 'term':
+				$term = get_term_by( 'slug', (string) ( $ref['slug'] ?? '' ), (string) ( $ref['type'] ?? '' ) );
+				return $term instanceof \WP_Term ? (int) $term->term_id : 0;
+			case 'user':
+				$user = get_user_by( 'login', (string) ( $ref['login'] ?? '' ) );
+				return $user instanceof \WP_User ? (int) $user->ID : 0;
+			case 'comment':
+				$post = absint( $ref['post'] ?? 0 );
+				$date = (string) ( $ref['date'] ?? '' );
+				if ( $post <= 0 || '' === $date ) {
+					return 0;
+				}
+				return (int) $wpdb->get_var( $wpdb->prepare( "SELECT comment_ID FROM {$wpdb->comments} WHERE comment_post_ID = %d AND comment_date_gmt = %s ORDER BY comment_ID ASC LIMIT 1", $post, $date ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		}
+		return 0;
+	}
+}
