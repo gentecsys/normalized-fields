@@ -274,4 +274,134 @@ class ContentImporterTest extends WP_UnitTestCase {
 		$this->assertNull( $this->store->get( ObjectType::Post, $post, 'field_t46e_title2' ) );
 		$this->assertNull( $this->store->get( ObjectType::Post, $post, 'field_t46e_title' ) );
 	}
+
+	/**
+	 * Two old posts that resolve to one local post: the first keeps it, the second is reported and never overwrites.
+	 */
+	public function test_two_old_ids_for_one_local_object_are_reported(): void {
+		$post = self::factory()->post->create( array( 'post_name' => 't46g2-same' ) );
+		$dir  = get_temp_dir() . 'nf-t46g2-' . wp_generate_password( 8, false );
+		wp_mkdir_p( $dir );
+		file_put_contents( // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			$dir . '/manifest.ndjson',
+			ContentExporter::line(
+				array(
+					't'    => 'post',
+					'id'   => 11,
+					'slug' => 't46g2-same',
+					'type' => 'post',
+				)
+			) . ContentExporter::line(
+				array(
+					't'    => 'post',
+					'id'   => 12,
+					'slug' => 't46g2-same',
+					'type' => 'post',
+				)
+			)
+		);
+		file_put_contents( // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			$dir . '/values-posts.ndjson',
+			ContentExporter::line(
+				array(
+					'id'     => 11,
+					'values' => array( 'subtitle' => 'First' ),
+				)
+			) . ContentExporter::line(
+				array(
+					'id'     => 12,
+					'values' => array( 'subtitle' => 'Second' ),
+				)
+			)
+		);
+		file_put_contents( $dir . '/manifest.json', (string) wp_json_encode( array( 'nf_content_version' => ContentExporter::VERSION ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$report = $this->importer()->import( $dir, array( 'post' ) );
+		$this->assertSame( 1, $report['matched']['post'] );
+		$this->assertSame( 1, $report['unmatched']['post'] );
+		$this->assertSame( 11, $report['unmatched_list'][0]['ambiguous'] );
+		$this->assertSame( 'First', $this->store->get( ObjectType::Post, $post, 'field_t46e_title' ) );
+	}
+
+	/**
+	 * A non-array Series value leaves the existing rows alone.
+	 */
+	public function test_non_array_series_value_keeps_rows(): void {
+		$post = self::factory()->post->create( array( 'post_name' => 't46g2-series' ) );
+		$this->store->setRows( ObjectType::Post, $post, 'field_t46e_rows', array( array( 'img' => 0 ) ) );
+		$before = $this->store->getRows( ObjectType::Post, $post, 'field_t46e_rows' );
+		$dir    = get_temp_dir() . 'nf-t46g2-' . wp_generate_password( 8, false );
+		wp_mkdir_p( $dir );
+		$manifest = ContentExporter::line(
+			array(
+				't'    => 'post',
+				'id'   => 21,
+				'slug' => 't46g2-series',
+				'type' => 'post',
+			)
+		);
+		$values   = ContentExporter::line(
+			array(
+				'id'     => 21,
+				'values' => array( 'blocks' => 'oops' ),
+			)
+		);
+		file_put_contents( $dir . '/manifest.ndjson', $manifest ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $dir . '/values-posts.ndjson', $values ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $dir . '/manifest.json', (string) wp_json_encode( array( 'nf_content_version' => ContentExporter::VERSION ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$report = $this->importer()->import( $dir, array( 'post' ) );
+		$this->assertSame( array( 'blocks' ), $report['skipped_fields'] );
+		$this->assertSame( $before, $this->store->getRows( ObjectType::Post, $post, 'field_t46e_rows' ) );
+	}
+
+	/**
+	 * Posts that share a slug: the GUID picks the right one; with no GUID match the first is used.
+	 */
+	public function test_resolver_uses_guid_to_pick_between_shared_slugs(): void {
+		$a = self::factory()->post->create(
+			array(
+				'post_name' => 't46g2-dup',
+				'guid'      => 'http://a.example/?p=1',
+			)
+		);
+		$b = self::factory()->post->create(
+			array(
+				'post_name' => 't46g2-dup-2',
+				'guid'      => 'http://b.example/?p=2',
+			)
+		);
+		global $wpdb;
+		$wpdb->update( $wpdb->posts, array( 'post_name' => 't46g2-dup' ), array( 'ID' => $b ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$ref = array(
+			'slug' => 't46g2-dup',
+			'type' => 'post',
+		);
+		$this->assertSame( $b, ContentResolver::find( 'post', $ref + array( 'guid' => 'http://b.example/?p=2' ) ) );
+		$this->assertSame( $a, ContentResolver::find( 'post', $ref + array( 'guid' => 'http://nowhere/' ) ) );
+		$this->assertSame( $a, ContentResolver::find( 'post', array(
+					'type' => 'post',
+					'guid' => 'http://a.example/?p=1',
+				)
+			)
+		);
+	}
+
+	/**
+	 * Unzip streams the known files and ignores anything else in the archive.
+	 */
+	public function test_unzip_extracts_known_files_only(): void {
+		if ( ! class_exists( \ZipArchive::class ) ) {
+			$this->markTestSkipped( 'ZipArchive is not available.' );
+		}
+		$zip = get_temp_dir() . 'nf-t46g2-' . wp_generate_password( 8, false ) . '.zip';
+		$a   = new \ZipArchive();
+		$a->open( $zip, \ZipArchive::CREATE );
+		$a->addFromString( 'manifest.json', '{"nf_content_version":1}' );
+		$a->addFromString( '../evil.php', 'x' );
+		$a->close();
+		$dir = get_temp_dir() . 'nf-t46g2-' . wp_generate_password( 8, false );
+		wp_mkdir_p( $dir );
+		$this->assertTrue( ContentImporter::unzip( $zip, $dir ) );
+		$this->assertSame( '{"nf_content_version":1}', file_get_contents( $dir . '/manifest.json' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertSame( array( 'manifest.json' ), array_values( array_diff( scandir( $dir ), array( '.', '..' ) ) ) );
+	}
 }
