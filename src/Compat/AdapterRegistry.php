@@ -36,6 +36,11 @@ final class AdapterRegistry {
 	private array $active = array();
 
 	/**
+	 * Whether register() already ran.
+	 */
+	private bool $registered = false;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param AdapterInterface[] $adapters Built-in adapters.
@@ -87,12 +92,16 @@ final class AdapterRegistry {
 	 * Register every adapter that is enabled and whose target plugin is active.
 	 */
 	public function register(): void {
+		if ( $this->registered ) {
+			return;
+		}
+		$this->registered = true;
 		/**
-		 * Adapters added by other code.
+		 * Adapters added by other code. Fires once, during NF's boot on plugins_loaded, so hook it earlier.
 		 *
 		 * @param AdapterInterface[] $adapters Adapters.
 		 */
-		$extra = apply_filters( 'nf/compat/adapters', array() );
+		$extra = apply_filters( 'nf/compat/adapters', array() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		foreach ( is_array( $extra ) ? $extra : array() as $adapter ) {
 			if ( $adapter instanceof AdapterInterface ) {
 				$this->add( $adapter );
