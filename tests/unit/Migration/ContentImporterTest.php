@@ -83,10 +83,11 @@ class ContentImporterTest extends WP_UnitTestCase {
 	/**
 	 * Write a package by hand: manifest and values of one post that references another post and a user.
 	 *
-	 * @param int $old_post Old ID of the described post.
+	 * @param int    $old_post   Old ID of the described post.
+	 * @param string $image_slug Slug of the referenced attachment.
 	 * @return string Directory.
 	 */
-	private function package( int $old_post ): string {
+	private function package( int $old_post, string $image_slug = 't46e-image' ): string {
 		$dir = get_temp_dir() . 'nf-t46e-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$man  = ContentExporter::line(
@@ -103,7 +104,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 				't'    => 'post',
 				'id'   => 900,
 				'guid' => 'http://old.example/?p=900',
-				'slug' => 't46e-image',
+				'slug' => $image_slug,
 				'type' => 'attachment',
 			)
 		);
@@ -181,7 +182,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 	 */
 	public function test_dry_run_writes_nothing(): void {
 		$target = self::factory()->post->create( array( 'post_name' => 't46e-target' ) );
-		$dir    = $this->package( 112 );
+		$dir    = $this->package( 112, 't46e-absent-image' );
 
 		$report = $this->importer()->import( $dir, array( 'post' ), true );
 
