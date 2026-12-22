@@ -574,6 +574,7 @@ final class Plugin {
 			$services[]  = new Admin\OptionsPages( self::localRegistry() );
 		}
 		$services[] = new Compat\AdapterRegistry( array( new Compat\SeoAnalysisAdapter() ) );
+		$services[] = new Compat\PostmetaMirror( self::store(), self::fields(), static fn( string $key ): array|false => self::reader()->definition( $key ) );
 		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
 		$services[] = new Rest\AdminToolsController( self::jobs(), new Migration\ScanReport() );
 		$services[] = new Rest\AdminSchemaController( self::localRegistry() );
