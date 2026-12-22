@@ -491,6 +491,15 @@ final class Plugin {
 	}
 
 	/**
+	 * Content package importer over the NF store (WP 4.6e).
+	 *
+	 * @return Migration\ContentImporter
+	 */
+	public static function contentImporter(): Migration\ContentImporter {
+		return new Migration\ContentImporter( self::store(), static fn(): array => self::topLevelFields(), Migration\ContentResolver::find( ... ) );
+	}
+
+	/**
 	 * Top-level fields of every collection, with `sub_fields` filled in (ACF when it is active, else NF's registry).
 	 *
 	 * @return array<int,array<string,mixed>>
