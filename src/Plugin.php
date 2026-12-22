@@ -482,6 +482,15 @@ final class Plugin {
 	}
 
 	/**
+	 * Content package exporter over the NF store (WP 4.6d).
+	 *
+	 * @return Migration\ContentExporter
+	 */
+	public static function contentExporter(): Migration\ContentExporter {
+		return new Migration\ContentExporter( self::store(), static fn(): array => self::topLevelFields(), Migration\ContentObjects::list( ... ) );
+	}
+
+	/**
 	 * Top-level fields of every collection, with `sub_fields` filled in (ACF when it is active, else NF's registry).
 	 *
 	 * @return array<int,array<string,mixed>>
