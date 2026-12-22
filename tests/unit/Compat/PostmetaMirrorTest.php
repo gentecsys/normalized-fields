@@ -64,17 +64,21 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 		$fields->register( 'field_t48m', 't48_multi', DataTable::Str, true );
 		$fields->register( 'field_t48s', 't48_series', DataTable::Rows );
 		$fields->register( 'field_t48o', 't48_off', DataTable::Str );
+		$fields->register( 'field_t48x', 't48_select_multiple', DataTable::Str );
+		$fields->register( 'field_t48g', 't48_gallery', DataTable::Int );
 		$types        = array(
 			'field_t48n' => 'number',
 			'field_t48t' => 'text',
-			'field_t48m'  => 'select',
-			'field_t48s'  => 'repeater',
-			'field_t48o'  => 'text',
+			'field_t48m' => 'select',
+			'field_t48s' => 'repeater',
+			'field_t48o' => 'text',
+			'field_t48x' => 'select',
+			'field_t48g' => 'gallery',
 		);
 		$this->mirror = new PostmetaMirror(
 			$this->store,
 			$fields,
-			static fn( string $k ): array|false => isset( $types[ $k ] ) ? array( 'type' => $types[ $k ], 'multiple' => 1 ) : false,
+			static fn( string $k ): array|false => isset( $types[ $k ] ) ? array( 'type' => $types[ $k ], 'multiple' => 'field_t48x' === $k ? 1 : 0 ) : false,
 			fn(): array => $this->chosen
 		);
 		$this->mirror->register();
@@ -139,6 +143,8 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $this->rows( 't48_series' ) );
 		$this->assertNull( $this->mirror->mirrorable( 'field_t48m' ) );
 		$this->assertNull( $this->mirror->mirrorable( 'field_t48s' ) );
+		$this->assertNull( $this->mirror->mirrorable( 'field_t48x' ) ); // A select with multiple on.
+		$this->assertNull( $this->mirror->mirrorable( 'field_t48g' ) ); // Not a scalar type.
 		$this->assertNull( $this->mirror->mirrorable( 'field_missing' ) );
 		$this->assertNotNull( $this->mirror->mirrorable( 'field_t48t' ) );
 	}
@@ -166,6 +172,8 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 	public function test_skips_while_schema_is_behind(): void {
 		$this->store->set( ObjectType::Post, $this->post, 'field_t48t', 'kept' );
 		update_option( NF\Install\Upgrader::OPTION, 1 );
+		remove_action( 'nf/store/changed', array( $this->mirror, 'onStoreChanged' ), 20 );
+		$this->store->set( ObjectType::Post, $this->post, 'field_t48t', 'changed' );
 		$fired = 0;
 		add_action(
 			'nf/compat/mirror_schema_behind',
@@ -175,6 +183,7 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 		);
 		$this->mirror->onStoreChanged( ObjectType::Post->value, $this->post );
 		$this->assertSame( 1, $fired );
+		$this->assertSame( 'kept', $this->raw( 't48_text' ) );
 		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
 		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
 	}

@@ -13,6 +13,7 @@ use NF\Acf\TypeMap;
 use NF\Install\Upgrader;
 use NF\Migration\SwitchDecisions;
 use NF\Storage\DataTable;
+use NF\Storage\FieldDef;
 use NF\Storage\FieldMap;
 use NF\Storage\ObjectType;
 use NF\Storage\Store;
@@ -94,6 +95,7 @@ final class PostmetaMirror {
 	 * @return void
 	 */
 	public function register(): void {
+		add_action( 'update_option_' . self::OPTION, array( $this, 'reset' ) );
 		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 20, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
@@ -139,9 +141,9 @@ final class PostmetaMirror {
 	 * Whether a field may be mirrored: top level, one value, a scalar ACF type.
 	 *
 	 * @param string $key Field key.
-	 * @return \NF\Storage\FieldDef|null Its map entry, or null when it must not be mirrored.
+	 * @return FieldDef|null Its map entry, or null when it must not be mirrored.
 	 */
-	public function mirrorable( string $key ): ?\NF\Storage\FieldDef {
+	public function mirrorable( string $key ): ?FieldDef {
 		$def = $this->fields->byKey( $key );
 		if ( null === $def || $def->parentId > 0 || $def->multi || ! $def->table->hasValues() ) {
 			return null;
@@ -171,7 +173,9 @@ final class PostmetaMirror {
 			return;
 		}
 		if ( ! Upgrader::isCurrent() ) {
-			update_option( Upgrader::NEEDS_RESYNC, 1, false );
+			if ( false === get_option( Upgrader::NEEDS_RESYNC ) ) {
+				update_option( Upgrader::NEEDS_RESYNC, 1, false );
+			}
 			do_action( 'nf/compat/mirror_schema_behind', (int) $objectType, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
@@ -190,12 +194,12 @@ final class PostmetaMirror {
 	/**
 	 * Write one field's copy.
 	 *
-	 * @param ObjectType            $type Object type.
-	 * @param int                   $id   Object ID.
-	 * @param \NF\Storage\FieldDef  $def  Field.
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @param FieldDef   $def  Field.
 	 * @return void
 	 */
-	private function mirror( ObjectType $type, int $id, \NF\Storage\FieldDef $def ): void {
+	private function mirror( ObjectType $type, int $id, FieldDef $def ): void {
 		global $wpdb;
 		[ $meta, $suffix, $column ] = self::TARGETS[ $type->value ];
 		$table                      = $wpdb->$suffix;
