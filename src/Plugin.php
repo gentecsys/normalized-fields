@@ -569,6 +569,7 @@ final class Plugin {
 		if ( apply_filters( 'nf/meta/intercept', $owner->anyOwned() ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$services[] = new Acf\MetaInterceptor( self::store(), self::db(), $owner->anyOwned() ? null : static fn(): bool => true, null, $owner, self::loader() ); // A forced filter turns interception on; ownership still limits fields once a mode is stored.
 			$services[] = new Migration\ImportRemapper( self::store(), static fn(): array => self::topLevelFields() );
+			$services[] = new Migration\ExportMeta();
 		}
 		/**
 		 * Whether NF answers WP_Query objects on its fields from the pivot (full short-circuit, or hybrid with core).
