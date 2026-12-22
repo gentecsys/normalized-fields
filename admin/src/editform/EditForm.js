@@ -11,6 +11,7 @@ import {
 import { Notice, Spinner } from '@wordpress/components';
 import FieldControl from './FieldControl';
 import { holdSubmit, openMenuItem } from './submitHold';
+import { installAcfCompat } from '../acfCompat/acfCompat';
 import {
 	hostForm,
 	valuesToSend,
@@ -161,6 +162,20 @@ export default function EditForm( {
 			return false;
 		}
 	}, [ base, query, id, mounts ] );
+
+	// Content-analysis plugins read the fields through `window.acf` (unless ACF's own object is there).
+	useEffect( () => {
+		const compat = installAcfCompat( window );
+		if ( ! compat || ! form ) {
+			return undefined;
+		}
+		compat.set(
+			form.collections.flatMap( ( c ) => c.fields ),
+			values
+		);
+		return undefined;
+	}, [ form, values ] );
+	useEffect( () => () => window.nfAcfCompat?.clear(), [] );
 
 	// Block editor: save the fields when the post save completes.
 	const state = useSelect( saveState, [] );
