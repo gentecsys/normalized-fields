@@ -124,6 +124,7 @@ final class AdminPage {
 					'bridge'              => $this->bridge(),
 					'site'                => $this->siteChoices(),
 					'adminMenus'          => self::adminMenus(),
+					'contentExportUrl'    => current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) ? ContentDownload::url() : '',
 				)
 			) . ';',
 			'before'

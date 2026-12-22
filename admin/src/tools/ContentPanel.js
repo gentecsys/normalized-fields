@@ -5,6 +5,8 @@ import { Button, Spinner } from '@wordpress/components';
 import { speak } from '@wordpress/a11y';
 import { notify } from '../toasts/store';
 import { canRunImport, summaryText, summaryTiles } from './contentHelpers';
+import { chosenKeys, downloadLabel, exportKeys } from './schemaHelpers';
+import CollectionPicker, { useExportCollections } from './CollectionPicker';
 
 const PATH = '/nf/v1/admin/tools/content/import';
 
@@ -89,6 +91,18 @@ function Report( { report } ) {
  * Import of a content package (values of posts, terms, users and comments exported from another site).
  */
 export default function ContentPanel() {
+	const exportUrl =
+		( typeof window !== 'undefined' && window.nfAdmin?.contentExportUrl ) ||
+		'';
+	const [ unticked, setUnticked ] = useState( {} );
+	const { collections } = useExportCollections();
+	const keys = exportKeys( collections, unticked );
+	const none =
+		!! collections?.length &&
+		chosenKeys( collections, unticked ).length === 0;
+	const href = keys.length
+		? `${ exportUrl }&collections=${ encodeURIComponent( keys.join( ',' ) ) }`
+		: exportUrl;
 	const labelId = useId();
 	const nameId = useId();
 	const input = useRef( null );
@@ -137,18 +151,64 @@ export default function ContentPanel() {
 	return (
 		<section aria-labelledby="nf-tools-content">
 			<h2 id="nf-tools-content" className="nf-settings__title">
-				{ __( 'Import a content package', 'normalized-fields' ) }
+				{ __(
+					'Import and export content packages',
+					'normalized-fields'
+				) }
 			</h2>
+			{ exportUrl && (
+				<div className="nf-card nf-tools__panel">
+					<h3 className="nf-tools__subtitle">
+						{ __( 'Export', 'normalized-fields' ) }
+					</h3>
+					<p className="nf-muted">
+						{ __(
+							'A content package holds the saved field values of posts, terms, users and comments, with what identifies each of them on the other site (GUID, slug or login), plus the collections those values belong to. To copy only the structure (collections, fields and settings), use Import and export collections above. On very large sites, wp nf content export is faster.',
+							'normalized-fields'
+						) }
+					</p>
+					<CollectionPicker
+						collections={ collections }
+						unticked={ unticked }
+						onChange={ setUnticked }
+					/>
+					<div className="nf-tools__row">
+						{ none ? (
+							<Button
+								variant="secondary"
+								__next40pxDefaultSize
+								disabled
+								accessibleWhenDisabled
+							>
+								{ downloadLabel(
+									'content',
+									collections,
+									unticked
+								) }
+							</Button>
+						) : (
+							<Button
+								variant="secondary"
+								__next40pxDefaultSize
+								href={ href }
+							>
+								{ downloadLabel(
+									'content',
+									collections,
+									unticked
+								) }
+							</Button>
+						) }
+					</div>
+				</div>
+			) }
 			<div className="nf-card nf-tools__panel">
 				<h3 className="nf-tools__subtitle">
-					{ __(
-						'Field values from another Normalized Fields site',
-						'normalized-fields'
-					) }
+					{ __( 'Import', 'normalized-fields' ) }
 				</h3>
 				<p className="nf-muted">
 					{ __(
-						'A content package is the zip file that Normalized Fields exports on the other site (wp nf content export). It holds that site’s field values, not its posts, and it is not the XML file from Tools › Export.',
+						'A content package is the zip file that Normalized Fields exports on the other site (Export on its Tools screen, or wp nf content export). It holds that site’s saved field values, not its posts. It is not a collections file (structure only) and not the XML file from Tools › Export.',
 						'normalized-fields'
 					) }
 				</p>

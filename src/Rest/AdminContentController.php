@@ -97,7 +97,7 @@ final class AdminContentController {
 		$failed = '';
 		try {
 			if ( ! ContentImporter::unzip( $tmp, $dir ) ) {
-				throw new \RuntimeException( __( 'This file is not a Normalized Fields content package. Export one on the other site with wp nf content export.', 'normalized-fields' ) );
+				throw new \RuntimeException( __( 'This file is not a Normalized Fields content package. Export one on the other site (Normalized Fields › Tools, or wp nf content export).', 'normalized-fields' ) );
 			}
 			$report = Plugin::contentImporter()->import( $dir, $types, $dry );
 		} catch ( \RuntimeException $e ) {

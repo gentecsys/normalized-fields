@@ -1677,6 +1677,37 @@ a.nf-collection-title:focus-visible {
 	overflow-wrap: anywhere;
 }
 
+.nf-tools__pick {
+	margin: 20px 0 0;
+	padding: 0;
+	border: 0;
+}
+
+.nf-tools__pick-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 16px;
+}
+
+.nf-tools__pick-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+	gap: 8px 16px;
+	max-height: 280px;
+	margin: 12px 0 0;
+	padding: 12px 16px;
+	overflow-y: auto;
+	list-style: none;
+	border: 1px solid var(--nf-border);
+	border-radius: var(--nf-radius);
+}
+
+.nf-tools__pick-list li {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
 .nf-tools__stats {
 	margin: 20px 0 0;
 }

@@ -95,3 +95,30 @@ test( 'change summary lists only what differs', () => {
 		]
 	);
 } );
+
+test( 'export keys and download labels', () => {
+	const all = [ { key: 'a' }, { key: 'b' }, { key: 'c' } ];
+	assert.deepEqual( h.exportKeys( all, {} ), [] );
+	assert.deepEqual( h.exportKeys( all, { b: true } ), [ 'a', 'c' ] );
+	assert.deepEqual( h.exportKeys( all, { a: true, b: true, c: true } ), [] );
+	assert.equal(
+		h.downloadLabel( 'collections', all, {} ),
+		'Download all collections'
+	);
+	assert.equal(
+		h.downloadLabel( 'collections', all, { a: true, b: true } ),
+		'Download 1 collection'
+	);
+	assert.equal(
+		h.downloadLabel( 'content', all, { a: true } ),
+		'Download content of 2 collections'
+	);
+	assert.equal(
+		h.downloadLabel( 'content', all, {} ),
+		'Download content package'
+	);
+	assert.equal(
+		h.downloadLabel( 'content', all, { a: true, b: true, c: true } ),
+		'Choose at least one collection'
+	);
+} );
