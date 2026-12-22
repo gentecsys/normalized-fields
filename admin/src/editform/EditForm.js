@@ -163,7 +163,9 @@ export default function EditForm( {
 		}
 	}, [ base, query, id, mounts ] );
 
-	// Content-analysis plugins read the fields through `window.acf` (unless ACF's own object is there).
+	// Content-analysis plugins read the fields through `window.acf` (unless ACF's own object is there). Each form
+	// (a menu screen has several) publishes its own fields.
+	const compatSource = `${ type }:${ id }`;
 	useEffect( () => {
 		const compat = installAcfCompat( window );
 		if ( ! compat || ! form ) {
@@ -171,11 +173,15 @@ export default function EditForm( {
 		}
 		compat.set(
 			form.collections.flatMap( ( c ) => c.fields ),
-			values
+			values,
+			compatSource
 		);
 		return undefined;
-	}, [ form, values ] );
-	useEffect( () => () => window.nfAcfCompat?.clear(), [] );
+	}, [ form, values, compatSource ] );
+	useEffect(
+		() => () => window.nfAcfCompat?.clear( compatSource ),
+		[ compatSource ]
+	);
 
 	// Block editor: save the fields when the post save completes.
 	const state = useSelect( saveState, [] );

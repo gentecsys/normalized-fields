@@ -10,13 +10,16 @@
 /**
  * Create the compatibility object and the controller the edit form drives it with.
  *
- * @return {{acf: Object, controller: {set: (list: Object[], current: Object) => void, clear: () => void}}} The `acf` object and its controller.
+ * @return {{acf: Object, controller: {set: (list: Object[], current: Object, source?: string) => void, clear: (source?: string) => void}}} The `acf` object and its controller.
  */
 export function createAcfCompat() {
-	/** @type {Map<string, Object>} Field data by key, in form order. */
-	let fields = new Map();
-	/** @type {Map<string, Object>} Values by field key. */
-	let values = new Map();
+	/**
+	 * Each edit form on the page (a menu screen has one per menu and per item) is a source with its own fields and
+	 * values, so forms don't replace each other's fields.
+	 *
+	 * @type {Map<string, {fields: Map<string, Object>, values: Map<string, unknown>}>}
+	 */
+	const sources = new Map();
 	let ready = false;
 	/** @type {Object<string, Array<{callback: (...args: unknown[]) => unknown, priority: number}>>} */
 	const actions = {};
@@ -36,40 +39,39 @@ export function createAcfCompat() {
 			: [];
 	};
 
-	const field = ( key ) => {
-		const data = fields.get( key );
-		if ( ! data ) {
-			return null;
-		}
+	// A field object reads the state it was made from, so one passed to `remove` still has its last value.
+	const field = ( state, key ) => {
+		const data = state.fields.get( key );
 		return {
 			data,
 			key: data.key,
 			$el: null,
 			get: ( name ) =>
-				name === 'value' ? values.get( key ) : data[ name ],
-			val: () => values.get( key ),
+				name === 'value' ? state.values.get( key ) : data[ name ],
+			val: () => state.values.get( key ),
 		};
 	};
+	const all = () =>
+		[ ...sources.values() ].flatMap( ( state ) =>
+			[ ...state.fields.keys() ].map( ( key ) => field( state, key ) )
+		);
 
 	const acf = {
 		compat: 'nf',
 		getFields: ( args = {} ) =>
-			[ ...fields.keys() ]
-				.map( field )
-				.filter(
-					( f ) =>
-						( ! args.type || f.get( 'type' ) === args.type ) &&
-						( ! args.name || f.get( 'name' ) === args.name ) &&
-						( ! args.key || f.get( 'key' ) === args.key )
-				),
+			all().filter(
+				( f ) =>
+					( ! args.type || f.get( 'type' ) === args.type ) &&
+					( ! args.name || f.get( 'name' ) === args.name ) &&
+					( ! args.key || f.get( 'key' ) === args.key )
+			),
 		getField: ( key ) => {
-			if ( fields.has( key ) ) {
-				return field( key );
-			}
-			const byName = [ ...fields.values() ].find(
-				( d ) => d.name === key
+			const list = all();
+			return (
+				list.find( ( f ) => f.key === key ) ??
+				list.find( ( f ) => f.get( 'name' ) === key ) ??
+				false
 			);
-			return byName ? field( byName.key ) : false;
 		},
 		addAction: ( name, callback, priority ) =>
 			add( actions, name, callback, priority ),
@@ -102,33 +104,40 @@ export function createAcfCompat() {
 
 	const controller = {
 		/**
-		 * Publish the form's fields and current values; fires `append` for new fields and `change` for changed values.
+		 * Publish one form's fields and current values; fires `append` for new fields, `change` for changed values and
+		 * `remove` for fields the form no longer has.
 		 *
-		 * @param {Object[]} list    Fields: `{ key, name, label, type }`.
-		 * @param {Object}   current Values by field key.
+		 * @param {Object[]} list     Fields: `{ key, name, label, type }`.
+		 * @param {Object}   current  Values by field key.
+		 * @param {string}   [source] The form, e.g. `post:12`.
 		 */
-		set( list, current ) {
-			const before = values;
-			const known = fields;
-			fields = new Map( list.map( ( f ) => [ f.key, f ] ) );
-			values = new Map(
-				list
-					.filter( ( f ) => f.key in current )
-					.map( ( f ) => [ f.key, current[ f.key ] ] )
-			);
-			for ( const key of known.keys() ) {
-				if ( ! fields.has( key ) ) {
-					acf.doAction( 'remove', { key, ...known.get( key ) } );
+		set( list, current, source = '' ) {
+			const before = sources.get( source ) ?? {
+				fields: new Map(),
+				values: new Map(),
+			};
+			const state = {
+				fields: new Map( list.map( ( f ) => [ f.key, f ] ) ),
+				values: new Map(
+					list
+						.filter( ( f ) => f.key in current )
+						.map( ( f ) => [ f.key, current[ f.key ] ] )
+				),
+			};
+			sources.set( source, state );
+			for ( const key of before.fields.keys() ) {
+				if ( ! state.fields.has( key ) ) {
+					acf.doAction( 'remove', field( before, key ) );
 				}
 			}
-			for ( const key of fields.keys() ) {
-				if ( ! known.has( key ) ) {
-					acf.doAction( 'append', field( key ) );
+			for ( const key of state.fields.keys() ) {
+				if ( ! before.fields.has( key ) ) {
+					acf.doAction( 'append', field( state, key ) );
 				} else if (
-					JSON.stringify( before.get( key ) ) !==
-					JSON.stringify( values.get( key ) )
+					JSON.stringify( before.values.get( key ) ) !==
+					JSON.stringify( state.values.get( key ) )
 				) {
-					const f = field( key );
+					const f = field( state, key );
 					acf.doAction( 'change', f );
 					acf.doAction( 'change_field', f );
 					acf.doAction( `change_field/key=${ key }`, f );
@@ -139,13 +148,23 @@ export function createAcfCompat() {
 				acf.doAction( 'ready' );
 			}
 		},
-		/** Forget every field (the form was unmounted). */
-		clear() {
-			for ( const key of fields.keys() ) {
-				acf.doAction( 'remove', field( key ) );
+		/**
+		 * Forget a form's fields (the form was unmounted), or every form's when no source is given.
+		 *
+		 * @param {string} [source] The form, as passed to `set`.
+		 */
+		clear( source ) {
+			const gone =
+				undefined === source
+					? [ ...sources.keys() ]
+					: [ source ].filter( ( s ) => sources.has( s ) );
+			for ( const s of gone ) {
+				const state = sources.get( s );
+				sources.delete( s );
+				for ( const key of state.fields.keys() ) {
+					acf.doAction( 'remove', field( state, key ) );
+				}
 			}
-			fields = new Map();
-			values = new Map();
 		},
 	};
 

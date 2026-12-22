@@ -84,6 +84,30 @@ describe( 'acf compat object', () => {
 		assert.deepEqual( log, [ 'remove:field_b', 'change:field_a' ] );
 	} );
 
+	it( "keeps each form's fields apart", () => {
+		const { acf, controller } = createAcfCompat();
+		const log = [];
+		acf.addAction( 'append', ( f ) => log.push( 'append:' + f.key ) );
+		acf.addAction( 'remove', ( f ) =>
+			log.push( 'remove:' + f.key + '=' + f.val() )
+		);
+		controller.set( FIELDS.slice( 0, 1 ), { field_a: 'one' }, 'item:1' );
+		controller.set( FIELDS.slice( 1 ), { field_b: 'two' }, 'item:2' );
+		controller.set( FIELDS.slice( 0, 1 ), { field_a: 'one' }, 'item:1' );
+		assert.equal( acf.getFields().length, 2 );
+		assert.equal( acf.getField( 'body' ).val(), 'two' );
+		controller.clear( 'item:1' );
+		assert.deepEqual( log, [
+			'append:field_a',
+			'append:field_b',
+			'remove:field_a=one',
+		] );
+		assert.deepEqual(
+			acf.getFields().map( ( f ) => f.key ),
+			[ 'field_b' ]
+		);
+	} );
+
 	it( 'does not replace the real ACF object', () => {
 		const real = { fake: true };
 		const win = { acf: real };
