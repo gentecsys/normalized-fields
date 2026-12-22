@@ -32,6 +32,7 @@ final class ModeNotice {
 			\WP_CLI::add_command( 'nf mode', ModeCommand::class );
 			\WP_CLI::add_command( 'nf stage', StageCommand::class );
 			\WP_CLI::add_command( 'nf schema', \NF\SchemaIO\SchemaCommand::class );
+			\WP_CLI::add_command( 'nf content', \NF\Migration\ContentCommand::class );
 		}
 	}
 
