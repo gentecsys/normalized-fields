@@ -29,8 +29,13 @@ if ( config.yoast ) {
 	};
 	const refresh = () =>
 		window.YoastSEO?.app?.pluginReloaded?.( 'nfSeoAnalysis' );
+	let started = false;
 	const start = () => {
+		if ( started ) {
+			return;
+		}
 		if ( register() ) {
+			started = true;
 			window.acf?.addAction?.( 'change', refresh );
 		}
 	};
