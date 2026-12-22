@@ -5,6 +5,8 @@
  * @package NF
  */
 
+// phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, NormalizedArrays, Universal.WhiteSpace.PrecisionAlignment, PEAR.Functions.FunctionCallSignature, Generic.Formatting.MultipleStatementAlignment
+
 use NF\Rest\AdminContentController;
 
 /**

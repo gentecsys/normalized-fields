@@ -66,6 +66,7 @@ final class AdminContentController {
 	 *
 	 * @param \WP_REST_Request $request Request: file (zip upload), types (comma separated), dry_run.
 	 * @return \WP_REST_Response|\WP_Error
+	 * @throws \RuntimeException Caught here and returned as an error.
 	 */
 	public function import( \WP_REST_Request $request ) {
 		if ( ! Upgrader::isCurrent() ) {
