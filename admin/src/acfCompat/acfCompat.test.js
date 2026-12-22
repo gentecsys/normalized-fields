@@ -1,3 +1,4 @@
+/* eslint-disable no-console -- the test silences the expected error log. */
 /* eslint-disable vitest/no-import-node-test -- plain node:test, no extra dev dependency. */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -54,6 +55,33 @@ describe( 'acf compat object', () => {
 		controller.set( FIELDS, {} );
 		controller.clear();
 		assert.equal( n, 2 );
+	} );
+
+	it( 'keeps going when a handler throws, and fires ready once', () => {
+		const { acf, controller } = createAcfCompat();
+		const log = [];
+		const err = console.error;
+		console.error = () => {};
+		acf.addAction( 'append', () => {
+			throw new Error( 'x' );
+		} );
+		acf.addAction( 'append', ( f ) => log.push( f.key ) );
+		acf.addAction( 'ready', () => log.push( 'ready' ) );
+		controller.set( FIELDS, {} );
+		controller.set( FIELDS, {} );
+		console.error = err;
+		assert.deepEqual( log, [ 'field_a', 'field_b', 'ready' ] );
+	} );
+
+	it( 'compares array values by content and reports dropped fields', () => {
+		const { acf, controller } = createAcfCompat();
+		const log = [];
+		acf.addAction( 'change', ( f ) => log.push( 'change:' + f.key ) );
+		acf.addAction( 'remove', ( f ) => log.push( 'remove:' + f.key ) );
+		controller.set( FIELDS, { field_a: [ { x: 1 } ] } );
+		controller.set( FIELDS, { field_a: [ { x: 1 } ] } );
+		controller.set( FIELDS.slice( 0, 1 ), { field_a: [ { x: 2 } ] } );
+		assert.deepEqual( log, [ 'remove:field_b', 'change:field_a' ] );
 	} );
 
 	it( 'does not replace the real ACF object', () => {

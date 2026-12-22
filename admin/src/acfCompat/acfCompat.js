@@ -17,6 +17,7 @@ export function createAcfCompat() {
 	let fields = new Map();
 	/** @type {Map<string, Object>} Values by field key. */
 	let values = new Map();
+	let ready = false;
 	/** @type {Object<string, Array<{callback: (...args: unknown[]) => unknown, priority: number}>>} */
 	const actions = {};
 	const filters = {};
@@ -75,17 +76,28 @@ export function createAcfCompat() {
 		removeAction: ( name, callback ) => remove( actions, name, callback ),
 		doAction: ( name, ...args ) => {
 			for ( const { callback } of [ ...( actions[ name ] ?? [] ) ] ) {
-				callback( ...args );
+				// A failing third-party handler must not stop the others or the edit form.
+				try {
+					callback( ...args );
+				} catch ( e ) {
+					// eslint-disable-next-line no-console
+					console.error( e );
+				}
 			}
 		},
 		addFilter: ( name, callback, priority ) =>
 			add( filters, name, callback, priority ),
 		removeFilter: ( name, callback ) => remove( filters, name, callback ),
 		applyFilters: ( name, value, ...args ) =>
-			( filters[ name ] ?? [] ).reduce(
-				( v, { callback } ) => callback( v, ...args ),
-				value
-			),
+			( filters[ name ] ?? [] ).reduce( ( v, { callback } ) => {
+				try {
+					return callback( v, ...args );
+				} catch ( e ) {
+					// eslint-disable-next-line no-console
+					console.error( e );
+					return v;
+				}
+			}, value ),
 	};
 
 	const controller = {
@@ -104,15 +116,27 @@ export function createAcfCompat() {
 					.filter( ( f ) => f.key in current )
 					.map( ( f ) => [ f.key, current[ f.key ] ] )
 			);
+			for ( const key of known.keys() ) {
+				if ( ! fields.has( key ) ) {
+					acf.doAction( 'remove', { key, ...known.get( key ) } );
+				}
+			}
 			for ( const key of fields.keys() ) {
 				if ( ! known.has( key ) ) {
 					acf.doAction( 'append', field( key ) );
-				} else if ( before.get( key ) !== values.get( key ) ) {
+				} else if (
+					JSON.stringify( before.get( key ) ) !==
+					JSON.stringify( values.get( key ) )
+				) {
 					const f = field( key );
 					acf.doAction( 'change', f );
 					acf.doAction( 'change_field', f );
 					acf.doAction( `change_field/key=${ key }`, f );
 				}
+			}
+			if ( ! ready ) {
+				ready = true;
+				acf.doAction( 'ready' );
 			}
 		},
 		/** Forget every field (the form was unmounted). */
