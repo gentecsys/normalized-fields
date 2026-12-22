@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Writes field values and an identity manifest as files in a directory: `manifest.ndjson` (one line per object, with
- * its GUID, slug or login), `values-<type>.ndjson` (one line per object that holds values, keyed by field name, Series
+ * its GUID, slug or login), `values-<type>s.ndjson` (one line per object that holds values, keyed by field name, Series
  * rows as lists) and `manifest.json` (version, counts, the fields). Reads only; nothing is written to the site.
  */
 final class ContentExporter {
@@ -35,6 +35,7 @@ final class ContentExporter {
 		'term'    => ObjectType::Term,
 		'user'    => ObjectType::User,
 		'comment' => ObjectType::Comment,
+		'option'  => ObjectType::Option,
 	);
 
 	/**

@@ -163,7 +163,7 @@ export default function ContentPanel() {
 					</h3>
 					<p className="nf-muted">
 						{ __(
-							'A content package holds the saved field values of posts, terms, users and comments, with what identifies each of them on the other site (GUID, slug or login), plus the collections those values belong to. To copy only the structure (collections, fields and settings), use Import and export collections above. On very large sites, wp nf content export is faster.',
+							'A content package holds the saved field values of posts, terms, users, comments and options pages, with what identifies each of them on the other site (GUID, slug or login), plus the collections those values belong to. To copy only the structure (collections, fields and settings), use Import and export collections above. On very large sites, wp nf content export is faster.',
 							'normalized-fields'
 						) }
 					</p>

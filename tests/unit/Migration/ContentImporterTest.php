@@ -221,6 +221,28 @@ class ContentImporterTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Options-page values travel in the package: exported once under the options object and written back to it, and a
+	 * dry run writes nothing.
+	 */
+	public function test_options_values_round_trip(): void {
+		$this->store->set( ObjectType::Option, 0, 'field_t46e_title', 'Site wide' );
+		$dir = get_temp_dir() . 'nf-t46g-' . wp_generate_password( 8, false );
+		wp_mkdir_p( $dir );
+		$none   = static fn( string $t, int $after, int $limit ): array => 'option' === $t ? ContentObjects::list( 'option', $after, $limit ) : array();
+		$report = ( new ContentExporter( $this->store, fn(): array => $this->defs, $none ) )->export( $dir, array( 'option' ) );
+		$this->assertSame( 1, $report['counts']['option']['with_values'] );
+		$this->assertContains( 'values-options.ndjson', $report['files'] );
+		$this->store->delete( ObjectType::Option, 0, 'field_t46e_title' );
+
+		$dry = $this->importer()->import( $dir, array( 'option' ), true );
+		$this->assertSame( 1, $dry['matched']['option'] );
+		$this->assertNull( $this->store->get( ObjectType::Option, 0, 'field_t46e_title' ) );
+
+		$this->importer()->import( $dir, array( 'option' ) );
+		$this->assertSame( 'Site wide', $this->store->get( ObjectType::Option, 0, 'field_t46e_title' ) );
+	}
+
+	/**
 	 * A name two fields share: the export records the key, and the import writes to that field only. Without the
 	 * key the value is skipped rather than written to a field that may belong elsewhere.
 	 */

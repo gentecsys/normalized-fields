@@ -86,7 +86,7 @@ final class AdminContentController {
 		}
 		$types = array_values( array_filter( array_map( 'sanitize_key', explode( ',', (string) ( $request['types'] ?? '' ) ) ) ) );
 		if ( array() !== array_diff( $types, array_keys( ContentExporter::TYPES ) ) ) {
-			return new \WP_Error( 'nf_content_bad_type', __( 'The types must be post, term, user or comment.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nf_content_bad_type', __( 'The types must be post, term, user, comment or option.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$dry = rest_sanitize_boolean( (string) ( $request['dry_run'] ?? '1' ) );
 		$dir = trailingslashit( get_temp_dir() ) . 'nf-content-' . wp_generate_password( 12, false );

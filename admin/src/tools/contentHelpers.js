@@ -5,6 +5,7 @@ export const TYPE_LABELS = {
 	term: __( 'Terms', 'normalized-fields' ),
 	user: __( 'Users', 'normalized-fields' ),
 	comment: __( 'Comments', 'normalized-fields' ),
+	option: __( 'Options pages', 'normalized-fields' ),
 };
 
 /**

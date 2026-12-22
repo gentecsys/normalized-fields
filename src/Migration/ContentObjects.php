@@ -20,7 +20,7 @@ final class ContentObjects {
 	/**
 	 * Objects of one type above an ID.
 	 *
-	 * @param string $type  post, term, user or comment.
+	 * @param string $type  post, term, user, comment or option.
 	 * @param int    $after Last ID seen.
 	 * @param int    $limit Maximum objects.
 	 * @return array<int,array{id:int,ref:array<string,mixed>}>
@@ -42,6 +42,14 @@ final class ContentObjects {
 			case 'comment':
 				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT comment_ID AS id, comment_post_ID AS post, comment_date_gmt AS date FROM {$wpdb->comments} WHERE comment_ID > %d ORDER BY comment_ID ASC LIMIT %d", $after, $limit ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 				break;
+			case 'option':
+				// Every options page shares one object (ID 0); it is listed once.
+				return 0 === $after ? array(
+					array(
+						'id'  => 0,
+						'ref' => array( 'page' => 'options' ),
+					),
+				) : array();
 			default:
 				return array();
 		}

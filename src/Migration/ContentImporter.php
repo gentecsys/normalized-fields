@@ -52,7 +52,7 @@ final class ContentImporter {
 	 * Import a package directory.
 	 *
 	 * @param string   $dir    Directory holding manifest.ndjson and values-<type>s.ndjson files.
-	 * @param string[] $types  Types to import (post, term, user, comment); every type when empty.
+	 * @param string[] $types  Types to import (post, term, user, comment, option); every type when empty.
 	 * @param bool     $dryRun Count only; write nothing.
 	 * @return array<string,mixed> Report: `matched`, `unmatched` (per type), `written`, `skipped_fields`, `unresolved_total`, `unresolved`.
 	 * @throws \RuntimeException When the package is missing or from a newer format.
@@ -79,10 +79,16 @@ final class ContentImporter {
 			$matched[ $type ]   = 0;
 			$unmatched[ $type ] = 0;
 		}
-		$all = array( 'post', 'term', 'user', 'comment' );
+		$all = array( 'post', 'term', 'user', 'comment', 'option' );
 		foreach ( $all as $type ) {
 			foreach ( self::read( $dir . '/manifest.ndjson' ) as $line ) {
 				if ( ( $line['t'] ?? '' ) !== $type ) {
+					continue;
+				}
+				if ( 'option' === $type ) {
+					// The options object has the same ID (0) on every site: no lookup.
+					$maps['option'][0] = 0;
+					++$matched['option'];
 					continue;
 				}
 				$old = absint( $line['id'] ?? 0 );
@@ -118,7 +124,7 @@ final class ContentImporter {
 			$object = ContentExporter::TYPES[ $type ];
 			foreach ( self::read( $file ) as $line ) {
 				$new = $maps[ $type ][ absint( $line['id'] ?? 0 ) ] ?? 0;
-				if ( $new <= 0 || ! is_array( $line['values'] ?? null ) ) {
+				if ( ( $new <= 0 && 'option' !== $type ) || ! isset( $maps[ $type ][ absint( $line['id'] ?? 0 ) ] ) || ! is_array( $line['values'] ?? null ) ) {
 					continue;
 				}
 				$keys = is_array( $line['keys'] ?? null ) ? $line['keys'] : array();
