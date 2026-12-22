@@ -61,7 +61,7 @@ final class ContentImporter {
 		$dir  = rtrim( $dir, '/\\' );
 		$meta = json_decode( (string) @file_get_contents( $dir . '/manifest.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged
 		if ( ! is_array( $meta ) || ! isset( $meta['nf_content_version'] ) ) {
-			throw new \RuntimeException( 'This is not a content package (manifest.json is missing).' );
+			throw new \RuntimeException( 'This is not a Normalized Fields content package (its manifest.json is missing). Export one on the other site with wp nf content export.' );
 		}
 		if ( (int) $meta['nf_content_version'] > ContentExporter::VERSION ) {
 			throw new \RuntimeException( 'This package is from a newer version of the plugin.' );

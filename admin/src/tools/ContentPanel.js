@@ -141,18 +141,30 @@ export default function ContentPanel() {
 			</h2>
 			<div className="nf-card nf-tools__panel">
 				<h3 className="nf-tools__subtitle">
-					{ __( 'Values from another site', 'normalized-fields' ) }
+					{ __(
+						'Field values from another Normalized Fields site',
+						'normalized-fields'
+					) }
 				</h3>
 				<p className="nf-muted">
 					{ __(
-						'Import the posts, terms and users first (for example with the WordPress importer). The package values are then matched to them and stored here. Nothing is created or deleted, and choosing a file only checks it.',
+						'A content package is the zip file that Normalized Fields exports on the other site (wp nf content export). It holds that site’s field values, not its posts, and it is not the XML file from Tools › Export.',
+						'normalized-fields'
+					) }
+				</p>
+				<p className="nf-muted">
+					{ __(
+						'Import the posts, terms and users first (for example with the WordPress importer). The values are then matched to them and stored here. Nothing is created or deleted, and choosing a file only checks it.',
 						'normalized-fields'
 					) }
 				</p>
 				<div className="nf-tools__row">
 					<div className="nf-tools__file">
 						<span id={ labelId } className="nf-tools__label">
-							{ __( 'Package file', 'normalized-fields' ) }
+							{ __(
+								'Content package from Normalized Fields (.zip)',
+								'normalized-fields'
+							) }
 						</span>
 						<div className="nf-tools__file-row">
 							<Button
@@ -169,7 +181,7 @@ export default function ContentPanel() {
 											'normalized-fields'
 										)
 									: __(
-											'Choose a zip file',
+											'Choose a content package',
 											'normalized-fields'
 										) }
 							</Button>
