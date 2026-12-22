@@ -1,0 +1,144 @@
+/**
+ * Pure helpers of the `nf/field` editor binding source. The source reads the edited post's `nf` entity field, so a
+ * bound block shows unsaved edits and `setValues` joins the post save.
+ */
+
+/** Field types whose value is one plain string or number, so a bound attribute can be written back. */
+export const EDITABLE_TYPES = [
+	'text',
+	'textarea',
+	'number',
+	'range',
+	'email',
+	'url',
+	'wysiwyg',
+];
+
+/**
+ * Normalise the arguments of one binding.
+ *
+ * @param {Object} binding A binding entry: `{ source, args }`.
+ * @return {{key: string, object: string, row: ?number, sub: string}} Arguments with defaults.
+ */
+export function bindingArgs( binding ) {
+	const args = binding?.args ?? {};
+	const row = Number.isInteger( args.row ) && args.row >= 0 ? args.row : null;
+	return {
+		key: typeof args.key === 'string' ? args.key : '',
+		object: typeof args.object === 'string' ? args.object : 'current',
+		row,
+		sub: typeof args.sub === 'string' ? args.sub : '',
+	};
+}
+
+/**
+ * Turn a field value into what one block attribute takes.
+ *
+ * @param {unknown} value     Field value as the REST field returns it.
+ * @param {string}  attribute Bound attribute name.
+ * @return {string|undefined} Text, or undefined when the value does not fit (the block keeps its own text).
+ */
+export function attributeText( value, attribute ) {
+	if ( value === null || value === undefined ) {
+		return undefined;
+	}
+	if ( typeof value === 'string' ) {
+		return value;
+	}
+	if ( typeof value === 'number' ) {
+		return String( value );
+	}
+	if ( typeof value === 'boolean' ) {
+		return value ? '1' : '';
+	}
+	if ( Array.isArray( value ) ) {
+		return value.every(
+			( v ) => typeof v === 'string' || typeof v === 'number'
+		)
+			? value.join( ', ' )
+			: undefined;
+	}
+	if ( typeof value === 'object' ) {
+		const picked =
+			value[ attribute ] ??
+			( attribute === 'text' ? value.title : undefined );
+		return typeof picked === 'string' || typeof picked === 'number'
+			? String( picked )
+			: undefined;
+	}
+	return undefined;
+}
+
+/**
+ * Read the value a binding points at.
+ *
+ * @param {Object} nf        The `nf` map of the edited object.
+ * @param {Object} args      Result of bindingArgs().
+ * @param {string} attribute Bound attribute name.
+ * @return {string|undefined} Attribute text.
+ */
+export function readBinding( nf, args, attribute ) {
+	if ( ! nf || args.key === '' || ! Object.hasOwn( nf, args.key ) ) {
+		return undefined;
+	}
+	let value = nf[ args.key ];
+	if ( args.row !== null || args.sub !== '' ) {
+		const row = Array.isArray( value ) ? value[ args.row ?? 0 ] : undefined;
+		value = row && args.sub !== '' ? row[ args.sub ] : undefined;
+	}
+	return attributeText( value, attribute );
+}
+
+/**
+ * Whether a binding can be written back from the editor.
+ *
+ * @param {Object}  args  Result of bindingArgs().
+ * @param {?Object} field Exposed field description (`type`), or undefined when unknown.
+ * @return {boolean} True for a plain field of the edited post, or one sub-field of a Series row.
+ */
+export function isEditable( args, field ) {
+	if ( args.object !== 'current' || args.key === '' || ! field ) {
+		return false;
+	}
+	if ( args.row !== null || args.sub !== '' ) {
+		return (
+			args.row !== null && args.sub !== '' && field.type === 'repeater'
+		);
+	}
+	return EDITABLE_TYPES.includes( field.type );
+}
+
+/**
+ * The partial `nf` map to put into the entity edit for one written value.
+ *
+ * @param {Object} nf    Current `nf` map of the edited object.
+ * @param {Object} args  Result of bindingArgs().
+ * @param {string} value New attribute text.
+ * @return {Object} `{ [key]: value }`, with the Series rows copied when a sub-field is set.
+ */
+export function editedValue( nf, args, value ) {
+	if ( args.row === null ) {
+		return { [ args.key ]: value };
+	}
+	const rows = Array.isArray( nf?.[ args.key ] ) ? [ ...nf[ args.key ] ] : [];
+	rows[ args.row ] = { ...( rows[ args.row ] ?? {} ), [ args.sub ]: value };
+	return { [ args.key ]: rows };
+}
+
+/**
+ * Entries for the editor's field picker.
+ *
+ * @param {Object[]} fields Exposed fields: `{ name, label, type }`.
+ * @return {{label: string, type: string, args: Object}[]} Picker entries.
+ */
+export function fieldsList( fields ) {
+	return ( fields ?? [] )
+		.filter( ( f ) => f && typeof f.name === 'string' && f.name !== '' )
+		.map( ( f ) => ( {
+			label: f.label || f.name,
+			type: [ 'number', 'range' ].includes( f.type )
+				? 'number'
+				: 'string',
+			args: { key: f.name, object: 'current' },
+		} ) );
+}

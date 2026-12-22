@@ -55,6 +55,39 @@ final class Source {
 	 */
 	public function register(): void {
 		add_action( 'init', array( $this, 'registerSources' ) );
+		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueueEditor' ) );
+	}
+
+	/**
+	 * Load the editor side of `nf/field` in the block editor, with the fields the edited post exposes.
+	 *
+	 * @return void
+	 */
+	public function enqueueEditor(): void {
+		$dir       = dirname( __DIR__, 2 ) . '/admin/build/';
+		$assetFile = $dir . 'bindings-editor.asset.php';
+		$post      = get_post();
+		if ( ! $post instanceof \WP_Post || ! is_readable( $assetFile ) ) {
+			return;
+		}
+		$readable = $this->objects->readable( 'post', (string) $post->ID );
+		$fields   = array();
+		foreach ( null === $readable ? array() : $readable['fields'] as $field ) {
+			$described = $this->exposure->describeField( $field );
+			if ( null !== $described ) {
+				$fields[] = array(
+					'name'  => $described['name'],
+					'label' => $described['label'],
+					'type'  => $described['type'],
+				);
+			}
+		}
+		$asset = require $assetFile;
+		$url   = plugins_url( 'admin/build/', dirname( __DIR__, 2 ) . '/normalized-fields.php' );
+		$deps  = array_merge( (array) $asset['dependencies'], array( 'wp-core-data' ) );
+		wp_enqueue_script( 'nf-bindings-editor', $url . 'bindings-editor.js', $deps, (string) $asset['version'], true );
+		wp_add_inline_script( 'nf-bindings-editor', 'window.nfBindings = ' . wp_json_encode( array( 'fields' => $fields ) ) . ';', 'before' );
+		wp_set_script_translations( 'nf-bindings-editor', 'normalized-fields' );
 	}
 
 	/**
