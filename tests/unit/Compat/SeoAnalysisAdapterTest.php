@@ -26,13 +26,25 @@ class SeoAnalysisAdapterTest extends TestCase {
 	public function test_yoast_only(): void {
 		$adapter = new SeoAnalysisAdapter( array( 'wordpress-seo/wp-seo.php' ) );
 		$this->assertTrue( $adapter->targetActive() );
-		$this->assertSame( array( 'yoast' => true, 'rankMath' => false ), $adapter->settings() );
+		$this->assertSame(
+			array(
+				'yoast'    => true,
+				'rankMath' => false,
+			),
+			$adapter->settings()
+		);
 	}
 
 	public function test_rank_math_only(): void {
 		$adapter = new SeoAnalysisAdapter( array( 'seo-by-rank-math/rank-math.php' ) );
 		$this->assertTrue( $adapter->targetActive() );
-		$this->assertSame( array( 'yoast' => false, 'rankMath' => true ), $adapter->settings() );
+		$this->assertSame(
+			array(
+				'yoast'    => false,
+				'rankMath' => true,
+			),
+			$adapter->settings()
+		);
 	}
 
 	public function test_yoast_acf_addon_leaves_yoast_to_the_addon(): void {
