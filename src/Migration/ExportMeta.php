@@ -117,8 +117,8 @@ final class ExportMeta {
 			foreach ( $values as $value ) {
 				$meta = (object) array(
 					'post_id'    => $post_id,
-					'meta_key'   => $key,
-					'meta_value' => $value,
+					'meta_key'   => $key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'meta_value' => $value, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 				);
 				/** This filter is documented in wp-admin/includes/export.php */
 				if ( apply_filters( 'wxr_export_skip_postmeta', false, $key, $meta ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores

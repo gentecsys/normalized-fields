@@ -32,7 +32,11 @@ class ExportMetaTest extends WP_UnitTestCase {
 			'get_post_metadata',
 			static function ( $check, $object_id, $key ) use ( $id, &$calls ) {
 				// ExportMeta reads the full array first, then core's own rows: only the first read is faked.
-				if ( $object_id !== $id || '' !== $key || 0 === ++$calls % 2 ) {
+				if ( $object_id !== $id || '' !== $key ) {
+					return $check;
+				}
+				++$calls;
+				if ( 0 === $calls % 2 ) {
 					return $check;
 				}
 				return array(
