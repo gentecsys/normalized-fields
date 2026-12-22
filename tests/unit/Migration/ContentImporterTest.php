@@ -377,12 +377,20 @@ class ContentImporterTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( $b, ContentResolver::find( 'post', $ref + array( 'guid' => 'http://b.example/?p=2' ) ) );
 		$this->assertSame( $a, ContentResolver::find( 'post', $ref + array( 'guid' => 'http://nowhere/' ) ) );
-		$this->assertSame( $a, ContentResolver::find( 'post', array(
-					'type' => 'post',
-					'guid' => 'http://a.example/?p=1',
-				)
+		$guid_only = array(
+			'type' => 'post',
+			'guid' => 'http://a.example/?p=1',
+		);
+		$this->assertSame( $a, ContentResolver::find( 'post', $guid_only ) );
+
+		// A renamed post: its GUID matches a post with another slug, which wins over an unrelated post sharing the slug.
+		$c = self::factory()->post->create(
+			array(
+				'post_name' => 't46g2-renamed',
+				'guid'      => 'http://c.example/?p=3',
 			)
 		);
+		$this->assertSame( $c, ContentResolver::find( 'post', $ref + array( 'guid' => 'http://c.example/?p=3' ) ) );
 	}
 
 	/**

@@ -61,7 +61,7 @@ final class ContentImporter {
 	 * @param string[] $types  Types to import (post, term, user, comment, option); every type when empty.
 	 * @param bool     $dryRun Count only; write nothing.
 	 * @return array<string,mixed> Report: `matched`, `unmatched` (per type), `written`, `skipped_fields`, `unresolved_total`, `unresolved`.
-	 * @throws \RuntimeException When the package is missing or from a newer format.
+	 * @throws \RuntimeException When the package is missing or from a newer format, or the schema is behind (dry runs too).
 	 */
 	public function import( string $dir, array $types = array(), bool $dryRun = false ): array {
 		if ( ! Upgrader::isCurrent() ) {
@@ -392,6 +392,9 @@ final class ContentImporter {
 			$out = fopen( rtrim( $dir, '/\\' ) . '/' . $name, 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 			if ( false === $in || false === $out ) {
 				$ok = false;
+				if ( false !== $out ) {
+					fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+				}
 				continue;
 			}
 			// Copy in chunks and stop at the cap, whatever size the archive header claims.
@@ -406,10 +409,16 @@ final class ContentImporter {
 					$ok = false;
 					break;
 				}
-				fwrite( $out, $chunk ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+				if ( strlen( $chunk ) !== fwrite( $out, $chunk ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+					$ok = false;
+					break;
+				}
 			}
 			fclose( $in ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 			fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+			if ( ! $ok ) {
+				wp_delete_file( rtrim( $dir, '/\\' ) . '/' . $name ); // A partial file is never left behind.
+			}
 		}
 		$archive->close();
 		return $ok;

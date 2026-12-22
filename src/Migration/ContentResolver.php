@@ -41,6 +41,14 @@ final class ContentResolver {
 								return (int) $row->ID;
 							}
 						}
+						// No same-slug post has the package's GUID: a GUID match elsewhere is a renamed post and wins over a
+						// different post that merely shares the slug.
+						if ( '' !== $guid ) {
+							$by_guid = (int) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE guid = %s AND post_type = %s ORDER BY ID ASC LIMIT 1", $guid, $pt ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+							if ( $by_guid > 0 ) {
+								return $by_guid;
+							}
+						}
 						return (int) $rows[0]->ID;
 					}
 				}
