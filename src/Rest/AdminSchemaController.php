@@ -65,6 +65,15 @@ final class AdminSchemaController {
 		);
 		register_rest_route(
 			$ns,
+			'/admin/tools/schema/collections',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'collections' ),
+				'permission_callback' => array( $this, 'canManage' ),
+			)
+		);
+		register_rest_route(
+			$ns,
 			'/admin/tools/schema/preview',
 			array(
 				'methods'             => 'POST',
@@ -90,6 +99,24 @@ final class AdminSchemaController {
 	 */
 	public function canManage(): bool {
 		return current_user_can( AdminCollectionsController::CAPABILITY );
+	}
+
+	/**
+	 * The collections an export can include: key and title, from the same source as the export.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function collections(): \WP_REST_Response {
+		$groups = Plugin::standalone() ? SchemaExporter::fromRegistry( $this->registry ) : SchemaExporter::fromAcf();
+		$out    = array();
+		foreach ( $groups as $group ) {
+			$out[] = array(
+				'key'    => (string) ( $group['key'] ?? '' ),
+				'title'  => (string) ( $group['title'] ?? '' ),
+				'fields' => count( (array) ( $group['fields'] ?? array() ) ),
+			);
+		}
+		return $this->respond( array( 'collections' => $out ) );
 	}
 
 	/**
