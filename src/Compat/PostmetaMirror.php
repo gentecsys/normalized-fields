@@ -27,6 +27,9 @@ defined( 'ABSPATH' ) || exit;
  * `nf/compat/mirror_fields` filter, or has the `mirror` decision on the switch screen. Group, Series, link and
  * multi-valued fields are never mirrored. The copy is written after NF saved, straight to the core meta table (so
  * the meta API interception does not see it), and never read back: NF's tables stay the source of truth.
+ *
+ * Like ACF, each copy has a `_<name>` row holding the field key. The mirror removes a copy only when that row names
+ * the field, so a meta row of the same name that another plugin wrote (on an object NF has no value for) is left alone.
  */
 final class PostmetaMirror {
 
@@ -96,6 +99,8 @@ final class PostmetaMirror {
 	 */
 	public function register(): void {
 		add_action( 'update_option_' . self::OPTION, array( $this, 'reset' ) );
+		add_action( 'add_option_' . self::OPTION, array( $this, 'reset' ) );
+		add_action( 'delete_option_' . self::OPTION, array( $this, 'reset' ) );
 		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 20, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
@@ -192,7 +197,7 @@ final class PostmetaMirror {
 	}
 
 	/**
-	 * Write one field's copy.
+	 * Write one field's copy and its `_<name>` key row, or remove both when NF has no value and the key row is ours.
 	 *
 	 * @param ObjectType $type Object type.
 	 * @param int        $id   Object ID.
@@ -202,7 +207,7 @@ final class PostmetaMirror {
 	private function mirror( ObjectType $type, int $id, FieldDef $def ): void {
 		global $wpdb;
 		[ $meta, $suffix, $column ] = self::TARGETS[ $type->value ];
-		$table                      = $wpdb->$suffix;
+		$table                      = (string) $wpdb->$suffix;
 		$stored                     = $this->store->get( $type, $id, $def->key );
 		$field                      = ( $this->definition )( $def->key );
 		$acf_type                   = is_array( $field ) ? (string) ( $field['type'] ?? '' ) : '';
@@ -210,30 +215,75 @@ final class PostmetaMirror {
 		if ( is_array( $value ) ) {
 			return; // An off-type value (an array in a scalar field) is not mirrored.
 		}
+		$reference = '_' . $def->name;
+		if ( null === $value ) {
+			$rows = $this->rows( $table, $column, $id, $reference );
+			if ( array() === $rows || $def->key !== (string) $rows[0]['meta_value'] ) {
+				return; // Not a copy NF wrote: the rows belong to someone else.
+			}
+			$changed = $this->put( $table, $column, $id, $def->name, null );
+			$changed = $this->put( $table, $column, $id, $reference, null ) || $changed;
+		} else {
+			$changed = $this->put( $table, $column, $id, $def->name, (string) $value );
+			$changed = $this->put( $table, $column, $id, $reference, $def->key ) || $changed;
+		}
+		if ( $changed ) {
+			wp_cache_delete( $id, $meta . '_meta' );
+		}
+	}
+
+	/**
+	 * Raw meta rows of one key, oldest first.
+	 *
+	 * @param string $table  Meta table.
+	 * @param string $column Object column.
+	 * @param int    $id     Object ID.
+	 * @param string $key    Meta key.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function rows( string $table, string $column, int $id, string $key ): array {
+		global $wpdb;
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT meta_id, meta_value FROM {$table} WHERE {$column} = %d AND meta_key = %s ORDER BY meta_id", $id, $key ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Make one meta key hold exactly one row with this value, or none when the value is null.
+	 *
+	 * @param string      $table  Meta table.
+	 * @param string      $column Object column.
+	 * @param int         $id     Object ID.
+	 * @param string      $key    Meta key.
+	 * @param string|null $value  Value, null to remove.
+	 * @return bool Whether a row changed.
+	 */
+	private function put( string $table, string $column, int $id, string $key, ?string $value ): bool {
+		global $wpdb;
+		$rows = $this->rows( $table, $column, $id, $key );
 		// phpcs:disable WordPress.DB.SlowDBQuery -- Core meta tables are written by key, as core does.
 		$where = array(
 			$column    => $id,
-			'meta_key' => $def->name,
+			'meta_key' => $key,
 		);
 		// phpcs:enable WordPress.DB.SlowDBQuery
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT meta_id, meta_value FROM {$table} WHERE {$column} = %d AND meta_key = %s ORDER BY meta_id", $id, $def->name ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$rows = is_array( $rows ) ? $rows : array();
 		if ( null === $value ) {
 			if ( array() === $rows ) {
-				return;
+				return false;
 			}
 			$wpdb->delete( $table, $where ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-		} elseif ( 1 === count( $rows ) ) {
-			if ( (string) $rows[0]['meta_value'] === (string) $value ) {
-				return;
-			}
-			$wpdb->update( $table, array( 'meta_value' => (string) $value ), array( 'meta_id' => (int) $rows[0]['meta_id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-		} else {
-			if ( array() !== $rows ) {
-				$wpdb->delete( $table, $where ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			}
-			$wpdb->insert( $table, $where + array( 'meta_value' => (string) $value ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			return true;
 		}
-		wp_cache_delete( $id, $meta . '_meta' );
+		if ( 1 === count( $rows ) ) {
+			if ( (string) $rows[0]['meta_value'] === $value ) {
+				return false;
+			}
+			$wpdb->update( $table, array( 'meta_value' => $value ), array( 'meta_id' => (int) $rows[0]['meta_id'] ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			return true;
+		}
+		if ( array() !== $rows ) {
+			$wpdb->delete( $table, $where ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+		$wpdb->insert( $table, $where + array( 'meta_value' => $value ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+		return true;
 	}
 }

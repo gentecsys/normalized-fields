@@ -130,8 +130,58 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 		$this->store->set( ObjectType::Post, $this->post, 'field_t48n', 9 );
 		$this->assertSame( '9', $this->raw( 't48_num' ) );
 		$this->assertSame( 1, $this->rows( 't48_num' ) );
+		$this->assertSame( 'field_t48n', $this->raw( '_t48_num' ) );
 		$this->store->delete( ObjectType::Post, $this->post, 'field_t48n' );
 		$this->assertSame( 0, $this->rows( 't48_num' ) );
+		$this->assertSame( 0, $this->rows( '_t48_num' ) );
+	}
+
+	/**
+	 * A meta row of the same name that NF did not write is left alone when NF has no value for the field.
+	 */
+	public function test_leaves_rows_it_did_not_write(): void {
+		global $wpdb;
+		// phpcs:disable WordPress.DB -- Test writes rows as another plugin would.
+		$wpdb->insert(
+			$wpdb->postmeta,
+			array(
+				'post_id'    => $this->post,
+				'meta_key'   => 't48_num',
+				'meta_value' => 'foreign',
+			)
+		);
+		// phpcs:enable WordPress.DB
+		$this->store->set( ObjectType::Post, $this->post, 'field_t48t', 'another field' );
+		$this->assertSame( 'foreign', $this->raw( 't48_num' ) );
+		$this->assertSame( 0, $this->rows( '_t48_num' ) );
+	}
+
+	/**
+	 * A copy with ACF's key row (a site that came from ACF) is removed when NF's value is deleted.
+	 */
+	public function test_removes_a_copy_with_its_key_row(): void {
+		global $wpdb;
+		// phpcs:disable WordPress.DB -- Test writes the rows ACF left behind.
+		foreach ( array(
+			't48_num'  => '5',
+			'_t48_num' => 'field_t48n',
+		) as $key => $value ) {
+			$wpdb->insert(
+				$wpdb->postmeta,
+				array(
+					'post_id'    => $this->post,
+					'meta_key'   => $key,
+					'meta_value' => $value,
+				)
+			);
+		}
+		// phpcs:enable WordPress.DB
+		$this->store->set( ObjectType::Post, $this->post, 'field_t48n', 6 );
+		$this->assertSame( '6', $this->raw( 't48_num' ) );
+		$this->assertSame( 1, $this->rows( '_t48_num' ) );
+		$this->store->delete( ObjectType::Post, $this->post, 'field_t48n' );
+		$this->assertSame( 0, $this->rows( 't48_num' ) );
+		$this->assertSame( 0, $this->rows( '_t48_num' ) );
 	}
 
 	/**
