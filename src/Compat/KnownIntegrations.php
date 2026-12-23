@@ -46,7 +46,7 @@ final class KnownIntegrations {
 			'searchwp'       => self::entry( 'SearchWP', self::AREA_SEARCH, array( 'searchwp' ), array( 'meta', 'adapter' ), 'searchwp-index' ),
 			'relevanssi'     => self::entry( 'Relevanssi', self::AREA_SEARCH, array( 'relevanssi', 'relevanssi-premium' ), array( 'meta', 'adapter' ), 'search-index' ),
 			'search-filter'  => self::entry( 'Search & Filter Pro', self::AREA_SEARCH, array( 'search-filter-pro' ), array( 'meta', 'mirror' ), '' ),
-			'elasticpress'   => self::entry( 'ElasticPress', self::AREA_SEARCH, array( 'elasticpress' ), array( 'meta', 'adapter' ), 'search-index' ),
+			'elasticpress'   => self::entry( 'ElasticPress', self::AREA_SEARCH, array( 'elasticpress' ), array( 'meta', 'adapter' ), 'elasticpress' ),
 			'wp-all-import'  => self::entry( 'WP All Import', self::AREA_IMPORT, array( 'wp-all-import', 'wp-all-import-pro', 'wp-all-export', 'wp-all-export-pro' ), array( 'meta', 'adapter' ), 'bulk-import' ),
 			'woocommerce'    => self::entry( 'WooCommerce', self::AREA_COMMERCE, array( 'woocommerce' ), array( 'meta' ), '' ),
 			'gravityforms'   => self::entry( 'Gravity Forms', self::AREA_COMMERCE, array( 'gravityforms', 'gravityformsadvancedpostcreation' ), array( 'meta' ), '' ),

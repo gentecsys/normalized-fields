@@ -9,6 +9,7 @@ import { JOB_ERRORS } from './jobErrors';
 import SwitchPanel from './SwitchPanel';
 import SchemaPanel from './SchemaPanel';
 import ContentPanel from './ContentPanel';
+import IntegrationsPanel from './IntegrationsPanel';
 import {
 	advance,
 	collectionStatus,
@@ -588,6 +589,7 @@ export default function ToolsScreen() {
 			<section className="nf-admin__panel nf-tools">
 				<SchemaPanel />
 				<ContentPanel />
+				<IntegrationsPanel />
 				<div className="nf-card nf-empty">
 					<Icon
 						className="nf-empty__icon"
@@ -665,6 +667,7 @@ export default function ToolsScreen() {
 			) }
 			{ offtype.length > 0 && <OffType items={ offtype } /> }
 			<SwitchPanel />
+			<IntegrationsPanel />
 			<SchemaPanel canImportHere={ false } />
 			<section aria-labelledby="nf-tools-scan">
 				<h2 id="nf-tools-scan" className="nf-settings__title">
