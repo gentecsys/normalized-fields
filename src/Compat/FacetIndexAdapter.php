@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Compat;
 
+use NF\Acf\TypeMap;
 use NF\Install\Upgrader;
 use NF\Storage\DataTable;
 use NF\Storage\ObjectType;
@@ -21,6 +22,9 @@ defined( 'ABSPATH' ) || exit;
  * nothing. For such a source this adapter hands FacetWP the NF value (every value of a multi-value field) through its
  * indexer, and asks FacetWP to reindex a post once, at shutdown, after NF changed it. Only top-level fields are
  * handled. A field with no NF value falls through to FacetWP's own postmeta read. Reads only.
+ *
+ * Values are given in the form ACF keeps in `wp_postmeta` (a date picker as `Ymd`, a true / false as `0` or `1`), so
+ * facets built on a site's ACF data keep the same values after the move to NF.
  */
 final class FacetIndexAdapter implements AdapterInterface {
 
@@ -44,8 +48,9 @@ final class FacetIndexAdapter implements AdapterInterface {
 	 * @param \Closure|null $indexRow Writes one facet row (takes the FacetWP row array); null calls FacetWP.
 	 * @param \Closure|null $reindex  Reindexes one post; null calls FacetWP.
 	 * @param string[]|null $plugins  Active plugin files, or null to read them.
+	 * @param \Closure|null $definition ACF field definition by key: fn( string ): array|false (null: values as stored).
 	 */
-	public function __construct( private Store $store, private \Closure $fields, private ?\Closure $indexRow = null, private ?\Closure $reindex = null, private ?array $plugins = null ) {}
+	public function __construct( private Store $store, private \Closure $fields, private ?\Closure $indexRow = null, private ?\Closure $reindex = null, private ?array $plugins = null, private ?\Closure $definition = null ) {}
 
 	/**
 	 * Adapter id.
@@ -154,7 +159,8 @@ final class FacetIndexAdapter implements AdapterInterface {
 			if ( in_array( (string) $row['data_table'], array( DataTable::Rows->value, DataTable::None->value, DataTable::Json->value ), true ) ) {
 				return array();
 			}
-			$value = $this->store->get( ObjectType::Post, $id, (string) $row['field_key'] );
+			$key   = (string) $row['field_key'];
+			$value = $this->asMeta( $this->store->get( ObjectType::Post, $id, $key ), $key, (string) $row['data_table'], 1 === (int) $row['multi'] );
 			$out   = array();
 			foreach ( is_array( $value ) ? $value : array( $value ) as $item ) {
 				if ( is_scalar( $item ) && '' !== (string) $item ) {
@@ -164,6 +170,27 @@ final class FacetIndexAdapter implements AdapterInterface {
 			return $out;
 		}
 		return array();
+	}
+
+	/**
+	 * A stored value in the form ACF keeps in `wp_postmeta`, which is what FacetWP reads for a custom field source.
+	 *
+	 * @param mixed  $value Stored value.
+	 * @param string $key   Field key.
+	 * @param string $table Data table value.
+	 * @param bool   $multi Multi-value field.
+	 * @return mixed
+	 */
+	private function asMeta( mixed $value, string $key, string $table, bool $multi ): mixed {
+		$data = DataTable::tryFrom( $table );
+		if ( null === $value || null === $this->definition || null === $data ) {
+			return $value;
+		}
+		$field = ( $this->definition )( $key );
+		if ( ! is_array( $field ) ) {
+			return $value;
+		}
+		return TypeMap::fieldMeta( $value, (string) ( $field['type'] ?? '' ), $data, $multi );
 	}
 
 	/**

@@ -110,4 +110,23 @@ class FacetIndexAdapterTest extends WP_UnitTestCase {
 		$this->assertNotFalse( has_filter( 'facetwp_indexer_post_facet' ) );
 		$this->assertNotFalse( has_action( 'nf/store/changed' ) );
 	}
+
+	public function test_values_take_acfs_postmeta_form(): void {
+		$fields = new FieldMap( nf_db() );
+		$fields->register( 'field_t48hd', 't48h_date', DataTable::Date );
+		$this->store->set( ObjectType::Post, $this->post, 'field_t48hd', '20261223' );
+		$rows    = array();
+		$adapter = new FacetIndexAdapter(
+			$this->store,
+			static fn(): array => FieldMap::rows( nf_db() ),
+			static function ( array $row ) use ( &$rows ): void {
+				$rows[] = $row;
+			},
+			static function (): void {},
+			array( 'facetwp/index.php' ),
+			static fn( string $key ): array|false => 'field_t48hd' === $key ? array( 'type' => 'date_picker' ) : false
+		);
+		$this->assertTrue( $adapter->indexFacet( false, $this->params( 'cf/t48h_date' ) ) );
+		$this->assertSame( '20261223', $rows[0]['facet_value'] );
+	}
 }
