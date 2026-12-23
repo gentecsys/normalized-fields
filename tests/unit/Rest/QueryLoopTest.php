@@ -109,6 +109,7 @@ class QueryLoopTest extends WP_UnitTestCase {
 		$this->assertSame( array( 0 ), $vars['post__in'] );
 		$this->assertSame( 1, $fire );
 
+		QueryLoop::flush();
 		$this->matches = array( 3, 4, 5 );
 		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'post__in' => array( 4, 5, 6 ) ), $this->block( array( 'nf' => $spec ) ) );
 		$this->assertSame( array( 4, 5 ), $vars['post__in'] );
