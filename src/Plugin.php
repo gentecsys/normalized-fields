@@ -647,6 +647,8 @@ final class Plugin {
 				self::translationAdapter(),
 				new Compat\BulkImportAdapter( array( self::pivotSync(), 'beginBulk' ), array( self::pivotSync(), 'endBulk' ) ),
 				new Compat\SearchIndexAdapter( self::store(), static fn(): array => Storage\FieldMap::rows( self::db() ) ),
+				new Compat\FacetIndexAdapter( self::store(), static fn(): array => Storage\FieldMap::rows( self::db() ) ),
+				new Compat\SearchWpAdapter( self::store(), static fn(): array => Storage\FieldMap::rows( self::db() ) ),
 			)
 		);
 		$services[] = self::mirror();
