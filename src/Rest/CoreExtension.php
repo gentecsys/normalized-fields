@@ -23,6 +23,20 @@ final class CoreExtension {
 	private \WeakMap $matched;
 
 	/**
+	 * Requests whose `nf` parameter carries a sort, so the matched order is kept.
+	 *
+	 * @var \WeakMap<\WP_REST_Request,bool>
+	 */
+	private \WeakMap $sorted;
+
+	/**
+	 * Requests with a core-only sort in `nf`.
+	 *
+	 * @var \WeakMap<\WP_REST_Request,array{0:string,1:string}>
+	 */
+	private \WeakMap $coreSort;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param ObjectFieldsController $objects Field values reader and writer.
@@ -32,7 +46,9 @@ final class CoreExtension {
 		private readonly ObjectFieldsController $objects,
 		private readonly QueryController $query
 	) {
-		$this->matched = new \WeakMap();
+		$this->matched  = new \WeakMap();
+		$this->sorted   = new \WeakMap();
+		$this->coreSort = new \WeakMap();
 	}
 
 	/**
@@ -124,6 +140,12 @@ final class CoreExtension {
 		if ( ! is_array( $spec ) ) {
 			return $response;
 		}
+		$core = QueryLoop::coreSortOnly( $spec );
+		if ( null !== $core ) {
+			// Sort by a core field and no filter: no ID list, the collection query sorts itself.
+			$this->coreSort[ $request ] = $core;
+			return $response;
+		}
 		$type = $this->postTypeOfRoute( $request->get_route() );
 		if ( null === $type ) {
 			return $response;
@@ -138,6 +160,9 @@ final class CoreExtension {
 			return $ids;
 		}
 		$this->matched[ $request ] = $ids;
+		if ( '' !== trim( (string) ( is_scalar( $spec['orderby'] ?? null ) ? $spec['orderby'] : '' ) ) ) {
+			$this->sorted[ $request ] = true;
+		}
 		return $response;
 	}
 
@@ -149,6 +174,10 @@ final class CoreExtension {
 	 * @return array<string,mixed>
 	 */
 	public function narrow( array $args, $request ): array {
+		if ( $request instanceof \WP_REST_Request && isset( $this->coreSort[ $request ] ) ) {
+			list( $args['orderby'], $args['order'] ) = $this->coreSort[ $request ];
+			return $args;
+		}
 		if ( ! $request instanceof \WP_REST_Request || ! isset( $this->matched[ $request ] ) ) {
 			return $args;
 		}
@@ -157,6 +186,10 @@ final class CoreExtension {
 			$ids = array_values( array_intersect( $ids, array_map( 'intval', (array) $args['post__in'] ) ) );
 		}
 		$args['post__in'] = array() === $ids ? array( 0 ) : $ids;
+		if ( isset( $this->sorted[ $request ] ) ) {
+			$args['orderby'] = 'post__in';
+			unset( $args['order'] );
+		}
 		return $args;
 	}
 

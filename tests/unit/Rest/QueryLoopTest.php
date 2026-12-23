@@ -108,6 +108,59 @@ class QueryLoopTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A sorted `nf` attribute keeps the matched order, and the sort is passed to the ID query.
+	 */
+	public function test_sorted_attribute_keeps_matched_order(): void {
+		$map           = $this->mapper();
+		$this->matches = array( 9, 7, 8 );
+		$spec          = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ), 'orderby' => 'a', 'order' => 'desc' );
+		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'orderby' => 'date', 'order' => 'DESC' ), $this->block( array( 'nf' => $spec ) ) );
+		$this->assertSame( array( 9, 7, 8 ), $vars['post__in'] );
+		$this->assertSame( 'post__in', $vars['orderby'] );
+		$this->assertArrayNotHasKey( 'order', $vars );
+
+		$vars = $map->mapQueryVars( array( 'post_type' => 'page', 'orderby' => 'date' ), $this->block( array( 'nf' => array( 'where' => $spec['where'] ) ) ) );
+		$this->assertSame( 'date', $vars['orderby'] );
+	}
+
+	/**
+	 * A core-only sort needs no ID list, so a large post type never hits the match cap.
+	 */
+	public function test_core_sort_without_filter_skips_the_id_query(): void {
+		$map           = $this->mapper();
+		$this->matches = range( 1, 5 );
+		$vars          = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => array( 'orderby' => 'title', 'order' => 'desc' ) ) ) );
+		$this->assertArrayNotHasKey( 'post__in', $vars );
+		$this->assertSame( 'title', $vars['orderby'] );
+		$this->assertSame( 'DESC', $vars['order'] );
+	}
+
+	/**
+	 * The editor is offered only exposed, filterable fields of the post type.
+	 */
+	public function test_filterable_fields_for_the_editor(): void {
+		$r = new LocalRegistry();
+		$r->addGroup(
+			array(
+				'key'      => 'group_page',
+				'title'    => 'Page',
+				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'page' ) ) ),
+				'fields'   => array(
+					array( 'key' => 'field_a', 'name' => 'a', 'label' => 'A', 'type' => 'select', 'choices' => array( 'x' => 'X' ), 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => 1 ) ),
+					array( 'key' => 'field_b', 'name' => 'b', 'type' => 'text', 'show_in_rest' => 1 ),
+					array( 'key' => 'field_c', 'name' => 'c', 'type' => 'text', 'nf' => array( 'rest_filterable' => 1 ) ),
+				),
+			)
+		);
+		$query  = new QueryController( $r, new Exposure(), new Headers(), fn(): array => array(), null, null, null, null, null );
+		$fields = $query->filterableFields( 'page' );
+		$this->assertCount( 1, $fields );
+		$this->assertSame( 'a', $fields[0]['name'] );
+		$this->assertSame( array( 'x' => 'X' ), $fields[0]['choices'] );
+		$this->assertSame( array(), $query->filterableFields( 'post' ) );
+	}
+
+	/**
 	 * Blocks without the attribute are untouched.
 	 */
 	public function test_no_attribute_no_change(): void {

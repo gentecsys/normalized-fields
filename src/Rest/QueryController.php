@@ -570,7 +570,7 @@ final class QueryController {
 	public function matchingIds( array $spec, string $post_type, string $status = '', bool $trusted = false ): array|\WP_Error|\WP_REST_Response {
 		$anon   = ! $trusted && LimitScope::limited();
 		$fields = $this->fieldsFor( $post_type );
-		$params = array_intersect_key( $spec, array_flip( array( 'where', 'any', 'all', 'related', 'tax', 'row', 'search' ) ) );
+		$params = array_intersect_key( $spec, array_flip( array( 'where', 'any', 'all', 'related', 'tax', 'row', 'search', 'orderby', 'order' ) ) );
 		if ( $anon ) {
 			$mode = Guard::mode();
 			if ( 'off' === $mode ) {
@@ -987,6 +987,32 @@ final class QueryController {
 					$out[ $key ] = true;
 				}
 			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Fields the editor may offer as Query Loop filters and sorts: exposed and `rest_filterable`, for one post type.
+	 *
+	 * @param string $post_type Post type.
+	 * @return array<int,array{name:string,label:string,type:string,choices:array<string,string>}>
+	 */
+	public function filterableFields( string $post_type ): array {
+		$out = array();
+		foreach ( $this->fieldsFor( $post_type ) as $name => $field ) {
+			if ( ! $this->exposure->isFilterable( $field ) ) {
+				continue;
+			}
+			$choices = array();
+			foreach ( is_array( $field['choices'] ?? null ) ? $field['choices'] : array() as $value => $label ) {
+				$choices[ (string) $value ] = (string) $label;
+			}
+			$out[] = array(
+				'name'    => (string) $name,
+				'label'   => '' !== (string) ( $field['label'] ?? '' ) ? (string) $field['label'] : (string) $name,
+				'type'    => (string) ( $field['type'] ?? '' ),
+				'choices' => $choices,
+			);
 		}
 		return $out;
 	}

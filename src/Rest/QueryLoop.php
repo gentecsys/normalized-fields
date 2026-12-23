@@ -50,6 +50,14 @@ final class QueryLoop {
 		}
 		$status = $vars['post_status'] ?? '';
 
+		// A sort by a core field with no filter needs no ID list: leave it to the loop's own query.
+		$core = self::coreSortOnly( $spec );
+		if ( null !== $core ) {
+			$vars['orderby'] = $core[0];
+			$vars['order']   = $core[1];
+			return $vars;
+		}
+
 		// The spec is the block's saved attribute, not visitor input: match as the editor's preview does, so visitors
 		// see the same rows and a page view never counts against the visitor's REST rate limit.
 		$ids = $this->query->matchingIds( $spec, $type, is_string( $status ) ? $status : '', true );
@@ -63,6 +71,35 @@ final class QueryLoop {
 			$ids = array_values( array_intersect( $ids, array_map( 'intval', (array) $vars['post__in'] ) ) );
 		}
 		$vars['post__in'] = array() === $ids ? array( 0 ) : $ids;
+		if ( '' !== trim( is_scalar( $spec['orderby'] ?? null ) ? (string) $spec['orderby'] : '' ) ) {
+			// The matched IDs come back in the sort the attribute asked for; keep that order.
+			$vars['orderby'] = 'post__in';
+			unset( $vars['order'] );
+		}
 		return $vars;
+	}
+
+	/**
+	 * The core sort of a spec that has a sort by a core field and no filter, as `array( orderby, ORDER )`.
+	 *
+	 * @param array<string,mixed> $spec The `nf` attribute.
+	 * @return array{0:string,1:string}|null
+	 */
+	public static function coreSortOnly( array $spec ): ?array {
+		$by = is_scalar( $spec['orderby'] ?? null ) ? trim( (string) $spec['orderby'] ) : '';
+		if ( '' === $by || array() !== array_intersect_key( $spec, array_flip( array( 'where', 'any', 'all', 'related', 'tax', 'row', 'search' ) ) ) ) {
+			return null;
+		}
+		$map = array(
+			'date'       => 'date',
+			'modified'   => 'modified',
+			'title'      => 'title',
+			'menu_order' => 'menu_order',
+		);
+		if ( ! isset( $map[ $by ] ) ) {
+			return null;
+		}
+		$dir = is_scalar( $spec['order'] ?? null ) ? strtolower( (string) $spec['order'] ) : '';
+		return array( $map[ $by ], 'desc' === $dir ? 'DESC' : 'ASC' );
 	}
 }
