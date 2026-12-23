@@ -234,6 +234,7 @@ class JsonSyncTest extends WP_UnitTestCase {
 			array(
 				'imported' => array(),
 				'errors'   => array(),
+				'pending'  => array(),
 			),
 			$sync->import()
 		);
