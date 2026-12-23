@@ -9,9 +9,9 @@ declare(strict_types=1);
 
 namespace NF\Rest;
 
-use NF\Acf\FieldRegistrar;
 use NF\Acf\LocalRegistry;
 use NF\Collections\AcfAdopter;
+use NF\Collections\ChangeCheck;
 use NF\Collections\CollectionRepository;
 use NF\Collections\CollectionSanitizer;
 use NF\Plugin;
@@ -172,7 +172,7 @@ final class AdminCollectionsController {
 			return $conflict;
 		}
 		$this->repository->save( $group );
-		$this->applyTypeChanges( $group );
+		$this->applyChanges( $group );
 		$this->applyRenames( (array) ( $group['fields'] ?? array() ) );
 		return $this->respond( $group, 201 );
 	}
@@ -211,7 +211,7 @@ final class AdminCollectionsController {
 			return $conflict;
 		}
 		$this->repository->save( $group );
-		$this->applyTypeChanges( $group, $existing );
+		$this->applyChanges( $group, $existing );
 		$this->applyRenames( (array) ( $group['fields'] ?? array() ) );
 		return $this->respond( $group );
 	}
@@ -290,70 +290,10 @@ final class AdminCollectionsController {
 	 * @return \WP_Error|null
 	 */
 	private function keyConflict( array $group ): ?\WP_Error {
-		$mine = CollectionSanitizer::fieldKeys( $group );
-		foreach ( $this->repository?->all() ?? array() as $key => $other ) {
-			if ( $key !== $group['key'] && array() !== array_intersect( $mine, CollectionSanitizer::fieldKeys( $other ) ) ) {
-				return new \WP_Error( 'nf_field_key_taken', __( 'A field key is already used by another collection.', 'normalized-fields' ), array( 'status' => 409 ) );
-			}
+		if ( null !== $this->repository && ( new ChangeCheck( $this->repository ) )->keyTaken( $group ) ) {
+			return new \WP_Error( 'nf_field_key_taken', __( 'A field key is already used by another collection.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		return null;
-	}
-
-	/**
-	 * Field types by key, through sub-fields.
-	 *
-	 * @param array<int,mixed> $fields Fields.
-	 * @return array<string,array{type:string,label:string}>
-	 */
-	private static function typesByKey( array $fields ): array {
-		$out = array();
-		foreach ( $fields as $field ) {
-			if ( ! is_array( $field ) || empty( $field['key'] ) ) {
-				continue;
-			}
-			$label                         = (string) ( $field['label'] ?? '' );
-			$out[ (string) $field['key'] ] = array(
-				'type'  => (string) ( $field['type'] ?? '' ),
-				'label' => '' !== $label ? $label : (string) ( $field['name'] ?? $field['key'] ),
-			);
-			$out                          += self::typesByKey( (array) ( $field['sub_fields'] ?? array() ) );
-		}
-		return $out;
-	}
-
-	/**
-	 * Fields whose type changed: against the stored collection, and any whose registered storage no longer fits.
-	 * Each comes with the values it holds now, which the save removes.
-	 *
-	 * @param array<string,mixed>      $group    Sanitised collection.
-	 * @param array<string,mixed>|null $existing Stored collection before the save (null when new).
-	 * @return array<string,array{label:string,values:int}> Field key => label and saved values.
-	 */
-	private function typeChanges( array $group, ?array $existing ): array {
-		$registrar = new FieldRegistrar( Plugin::fields() );
-		$retype    = Plugin::retype();
-		$new       = self::typesByKey( (array) ( $group['fields'] ?? array() ) );
-		$old       = null === $existing ? array() : self::typesByKey( (array) ( $existing['fields'] ?? array() ) );
-		$labels    = array();
-		foreach ( $new as $key => $f ) {
-			if ( isset( $old[ $key ] ) && $old[ $key ]['type'] !== $f['type'] ) {
-				$labels[ $key ] = $f['label'];
-			}
-		}
-		foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
-			if ( is_array( $field ) ) {
-				$labels += $registrar->conflicts( $field );
-			}
-		}
-		$out = array();
-		foreach ( $labels as $key => $label ) {
-			$def         = Plugin::fields()->byKey( (string) $key );
-			$out[ $key ] = array(
-				'label'  => $label,
-				'values' => null === $def ? 0 : $retype->valueCount( $def ),
-			);
-		}
-		return $out;
 	}
 
 	/**
@@ -369,7 +309,7 @@ final class AdminCollectionsController {
 		if ( in_array( $request->get_param( 'confirm_type_change' ), array( true, 1, '1', 'true' ), true ) ) {
 			return null;
 		}
-		$lossy = array_filter( $this->typeChanges( $group, $existing ), static fn( array $c ): bool => $c['values'] > 0 );
+		$lossy = null === $this->repository ? array() : ( new ChangeCheck( $this->repository ) )->lossy( $group, $existing );
 		if ( array() === $lossy ) {
 			return null;
 		}
@@ -418,23 +358,9 @@ final class AdminCollectionsController {
 	 * @param array<string,mixed>|null $existing Stored collection before the save.
 	 * @return void
 	 */
-	private function applyTypeChanges( array $group, ?array $existing = null ): void {
-		$changes = $this->typeChanges( $group, $existing );
-		if ( array() === $changes ) {
-			return;
-		}
-		$retype = Plugin::retype();
-		foreach ( array_keys( $changes ) as $key ) {
-			$def = Plugin::fields()->byKey( (string) $key );
-			if ( null !== $def ) {
-				$retype->clear( $def );
-			}
-		}
-		$registrar = new FieldRegistrar( Plugin::fields() );
-		foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
-			if ( is_array( $field ) && array() !== $registrar->conflicts( $field ) ) {
-				$registrar->ensure( $field );
-			}
+	private function applyChanges( array $group, ?array $existing = null ): void {
+		if ( null !== $this->repository ) {
+			( new ChangeCheck( $this->repository ) )->apply( $group, $existing );
 		}
 	}
 

@@ -39,6 +39,16 @@ final class JsonSync {
 	public const MAX_BYTES = 1048576;
 
 	/**
+	 * Option with the files held back for confirmation: key => `{reason, hash, fields}`.
+	 */
+	public const PENDING = 'nf_json_sync_pending';
+
+	/**
+	 * Admin-post action that accepts or discards a held-back file.
+	 */
+	public const RESOLVE_ACTION = 'nf_json_sync_resolve';
+
+	/**
 	 * Create the sync.
 	 *
 	 * @param CollectionRepository $repository Database store.
@@ -54,6 +64,8 @@ final class JsonSync {
 		add_action( 'nf/collections/saved', array( $this, 'onSaved' ) );
 		add_action( 'nf/collections/deleted', array( $this, 'onDeleted' ) );
 		add_action( 'admin_init', array( $this, 'maybeImport' ) );
+		add_action( 'admin_notices', array( $this, 'notice' ) );
+		add_action( 'admin_post_' . self::RESOLVE_ACTION, array( $this, 'handleResolve' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			\WP_CLI::add_command( 'nf collections sync', array( $this, 'cli' ) );
 		}
@@ -196,13 +208,15 @@ final class JsonSync {
 	 * When the database also changed since, the file is reported as a conflict and left alone; so is a file for a
 	 * collection that exists with other content and has never been synced. Invalid files are reported too.
 	 *
-	 * @return array{imported:string[],errors:string[]}
+	 * @return array{imported:string[],errors:string[],pending:string[]}
 	 */
 	public function import(): array {
 		$result = array(
 			'imported' => array(),
 			'errors'   => array(),
+			'pending'  => array(),
 		);
+		$check  = new ChangeCheck( $this->repository );
 		if ( ! is_dir( $this->dir() ) ) {
 			return $result;
 		}
@@ -243,11 +257,187 @@ final class JsonSync {
 				$result['errors'][] = $name;
 				continue;
 			}
+			// A key used by another collection, or a type change that removes saved values, is never applied silently.
+			$held = $this->hold( $check, $clean, $current, $hash );
+			if ( null !== $held ) {
+				$this->setPending( $key, $held );
+				$result['pending'][] = $key;
+				continue;
+			}
+			$this->setPending( $key, null );
 			$this->repository->save( $clean, false );
 			$this->write( $clean ); // Sanitised form back to the file; remembers its hash.
 			$result['imported'][] = $key;
 		}
 		return $result;
+	}
+
+	/**
+	 * The reason a file cannot be imported without confirmation, or null when it can.
+	 *
+	 * @param ChangeCheck              $check   Checker.
+	 * @param array<string,mixed>      $clean   Sanitised collection from the file.
+	 * @param array<string,mixed>|null $current Stored collection.
+	 * @param string                   $hash    Hash of the file.
+	 * @return array{reason:string,hash:string,fields:array<int,array{key:string,label:string,values:int}>}|null
+	 */
+	private function hold( ChangeCheck $check, array $clean, ?array $current, string $hash ): ?array {
+		if ( $check->keyTaken( $clean ) ) {
+			return array(
+				'reason' => 'key',
+				'hash'   => $hash,
+				'fields' => array(),
+			);
+		}
+		$fields = array();
+		foreach ( $check->lossy( $clean, $current ) as $field_key => $c ) {
+			$fields[] = array(
+				'key'    => (string) $field_key,
+				'label'  => $c['label'],
+				'values' => $c['values'],
+			);
+		}
+		return array() === $fields ? null : array(
+			'reason' => 'type',
+			'hash'   => $hash,
+			'fields' => $fields,
+		);
+	}
+
+	/**
+	 * Files held back for confirmation.
+	 *
+	 * @return array<string,array{reason:string,hash:string,fields:array<int,array{key:string,label:string,values:int}>}>
+	 */
+	public function pending(): array {
+		$stored = get_option( self::PENDING, array() );
+		return is_array( $stored ) ? $stored : array();
+	}
+
+	/**
+	 * Record or forget a held-back file.
+	 *
+	 * @param string                    $key  Collection key.
+	 * @param array<string,mixed>|null $held Entry; null forgets it.
+	 * @return void
+	 */
+	private function setPending( string $key, ?array $held ): void {
+		$all = $this->pending();
+		if ( null === $held ) {
+			if ( ! isset( $all[ $key ] ) ) {
+				return;
+			}
+			unset( $all[ $key ] );
+		} else {
+			$all[ $key ] = $held;
+		}
+		update_option( self::PENDING, $all, false );
+	}
+
+	/**
+	 * Accept or discard a held-back file. Accepting a file with a key clash is refused; a type change goes ahead,
+	 * removing the values of the changed fields, as the collection editor does after its confirmation.
+	 *
+	 * @param string $key    Collection key.
+	 * @param bool   $accept True to apply the file; false to write the database version back over it.
+	 * @return bool Whether it was resolved.
+	 */
+	public function resolve( string $key, bool $accept ): bool {
+		$held = $this->pending()[ $key ] ?? null;
+		if ( null === $held || ! $this->validKey( $key ) ) {
+			return false;
+		}
+		$current = $this->repository->get( $key );
+		if ( $accept ) {
+			$path = $this->file( $key );
+			$raw  = is_file( $path ) ? (string) file_get_contents( $path ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			$data = json_decode( $raw, true );
+			$grp  = is_array( $data ) && is_array( $data['collections'][0] ?? null ) ? $data['collections'][0] : null;
+			$new  = null !== $grp && ( $grp['key'] ?? null ) === $key ? ( new CollectionSanitizer() )->sanitize( $grp, $key ) : null;
+			$chk  = new ChangeCheck( $this->repository );
+			if ( ! is_array( $new ) || md5( $raw ) !== $held['hash'] || $chk->keyTaken( $new ) ) {
+				return false; // The file changed since, or the key is still taken: leave it held.
+			}
+			$this->repository->save( $new, false );
+			$chk->apply( $new, $current );
+			$this->write( $new );
+		} elseif ( null !== $current ) {
+			$this->write( $current );
+		} else {
+			$file = $this->file( $key );
+			if ( is_file( $file ) ) {
+				wp_delete_file( $file );
+			}
+			$this->remember( $key, null );
+		}
+		$this->setPending( $key, null );
+		return true;
+	}
+
+	/**
+	 * Admin notice listing the files that wait for confirmation, with accept and discard buttons.
+	 *
+	 * @return void
+	 */
+	public function notice(): void {
+		$pending = $this->pending();
+		if ( array() === $pending || ! $this->enabled() || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Collection files need your confirmation.', 'normalized-fields' ) . '</strong></p>';
+		foreach ( $pending as $key => $held ) {
+			echo '<p>';
+			if ( 'key' === $held['reason'] ) {
+				printf(
+					/* translators: %s: file name. */
+					esc_html__( '%s uses a field key that another collection already has. Change the key in the file, or discard the file.', 'normalized-fields' ),
+					'<code>' . esc_html( $key ) . '.json</code>'
+				);
+			} else {
+				$list = array();
+				foreach ( $held['fields'] as $f ) {
+					$list[] = sprintf(
+						/* translators: 1: field label, 2: number of saved values. */
+						_n( '%1$s (%2$d saved value)', '%1$s (%2$d saved values)', $f['values'], 'normalized-fields' ),
+						$f['label'],
+						$f['values']
+					);
+				}
+				printf(
+					/* translators: 1: file name, 2: list of fields. */
+					esc_html__( '%1$s changes the type of fields that hold values, which removes them: %2$s.', 'normalized-fields' ),
+					'<code>' . esc_html( $key ) . '.json</code>',
+					esc_html( implode( ', ', $list ) )
+				);
+			}
+			echo '</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-bottom:1em">';
+			wp_nonce_field( self::RESOLVE_ACTION . $key );
+			echo '<input type="hidden" name="action" value="' . esc_attr( self::RESOLVE_ACTION ) . '" /><input type="hidden" name="key" value="' . esc_attr( (string) $key ) . '" />';
+			if ( 'type' === $held['reason'] ) {
+				echo '<button type="submit" name="decision" value="accept" class="button button-primary">' . esc_html__( 'Apply the file and remove the values', 'normalized-fields' ) . '</button> ';
+			}
+			echo '<button type="submit" name="decision" value="discard" class="button">' . esc_html__( 'Discard the file', 'normalized-fields' ) . '</button></form>';
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * Handle the notice's form.
+	 *
+	 * @return void
+	 */
+	public function handleResolve(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'normalized-fields' ), '', array( 'response' => 403 ) );
+		}
+		$key = isset( $_POST['key'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['key'] ) ) : '';
+		check_admin_referer( self::RESOLVE_ACTION . $key );
+		$decision = isset( $_POST['decision'] ) ? sanitize_key( wp_unslash( (string) $_POST['decision'] ) ) : '';
+		if ( $this->enabled() && in_array( $decision, array( 'accept', 'discard' ), true ) ) {
+			$this->resolve( $key, 'accept' === $decision );
+		}
+		wp_safe_redirect( wp_get_referer() ? (string) wp_get_referer() : admin_url() );
+		exit;
 	}
 
 	/**
@@ -267,16 +457,37 @@ final class JsonSync {
 	 * ## EXAMPLES
 	 *
 	 *     wp nf collections sync
+	 *     wp nf collections sync --accept=group_events
+	 *     wp nf collections sync --discard=group_events
 	 *
+	 * ## OPTIONS
+	 *
+	 * [--accept=<key>]
+	 * : Apply a file held back for confirmation, removing the values of fields whose type changed.
+	 *
+	 * [--discard=<key>]
+	 * : Drop a file held back for confirmation and write the database version over it.
+	 *
+	 * @param string[]              $args  Positional arguments.
+	 * @param array<string,string> $assoc Options.
 	 * @return void
 	 */
-	public function cli(): void {
+	public function cli( array $args = array(), array $assoc = array() ): void {
 		if ( ! $this->enabled() ) {
 			\WP_CLI::error( 'JSON sync is off. Set the nf_json_sync option to 1.' );
 		}
+		foreach ( array( 'accept', 'discard' ) as $verb ) {
+			if ( isset( $assoc[ $verb ] ) ) {
+				if ( ! $this->resolve( sanitize_text_field( (string) $assoc[ $verb ] ), 'accept' === $verb ) ) {
+					\WP_CLI::error( 'Nothing to resolve for that key, the file changed since, or its field key is still taken.' );
+				}
+				\WP_CLI::success( 'Done.' );
+				return;
+			}
+		}
 		$read = $this->import();
 		$out  = $this->exportAll( true );
-		\WP_CLI::success( sprintf( 'Read %d, wrote %d, skipped %d.', count( $read['imported'] ), $out, count( $read['errors'] ) ) );
+		\WP_CLI::success( sprintf( 'Read %d, wrote %d, skipped %d, waiting for confirmation %d (accept with `wp nf collections sync --accept=<key>`, discard with `--discard=<key>`).', count( $read['imported'] ), $out, count( $read['errors'] ), count( $read['pending'] ) ) );
 	}
 
 	/**
