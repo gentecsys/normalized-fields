@@ -157,4 +157,34 @@ class FieldRetypeTest extends WP_UnitTestCase {
 		$this->assertSame( 'saved after the change', Plugin::store()->get( ObjectType::Post, $post, $new->key ) );
 		$this->assertSame( 1, $this->rowsOf( 'nf_str', array( $new->id ) ) );
 	}
+
+	/**
+	 * A Series column changed on its own stays in its Series and keeps values saved during the purge.
+	 */
+	public function test_sub_field_keeps_its_parent(): void {
+		$series    = array(
+			'key'        => 'field_t42f6_sub',
+			'name'       => 't42f6_sub',
+			'type'       => 'repeater',
+			'sub_fields' => array(
+				array(
+					'key'  => 'field_t42f6_sub_c',
+					'name' => 'col',
+					'type' => 'number',
+				),
+			),
+		);
+		$registrar = new FieldRegistrar( Plugin::fields() );
+		$parent    = $registrar->ensure( $series );
+		$col       = Plugin::fields()->byKey( 'field_t42f6_sub_c' );
+		$retype    = Plugin::retype();
+		$old       = $retype->family( $col );
+		$retype->clear( $col );
+
+		$new = Plugin::fields()->byKey( 'field_t42f6_sub_c' );
+		$this->assertNotSame( $col->id, $new->id );
+		$this->assertSame( $parent->id, $new->parentId );
+		$this->assertContains( $new->id, array_map( static fn( $d ) => $d->id, Plugin::fields()->children( $parent->id ) ) );
+		$this->assertSame( 0, $this->rowsOf( 'nf_fields', $old ) );
+	}
 }

@@ -124,7 +124,7 @@ final class FieldRetype {
 		foreach ( $defs as $old ) {
 			$this->fields->retire( $old );
 		}
-		$renamed = array();
+		$renamed = array( $def->parentId => $def->parentId ); // A sub-field stays in its Series.
 		foreach ( $defs as $old ) {
 			$parent = $renamed[ $old->parentId ] ?? 0;
 			$fresh  = $this->fields->register( $old->key, $old->name, $old->table, $old->multi, $parent );
