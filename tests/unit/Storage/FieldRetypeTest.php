@@ -183,7 +183,7 @@ class FieldRetypeTest extends WP_UnitTestCase {
 
 		$new = Plugin::fields()->byKey( 'field_t42f6_sub_c' );
 		$this->assertNotSame( $col->id, $new->id );
-		$this->assertSame( $parent->id, $new->parentId );
+		$this->assertSame( $parent->id, $new->parentId ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 		$this->assertContains( $new->id, array_map( static fn( $d ) => $d->id, Plugin::fields()->children( $parent->id ) ) );
 		$this->assertSame( 0, $this->rowsOf( 'nf_fields', $old ) );
 	}
