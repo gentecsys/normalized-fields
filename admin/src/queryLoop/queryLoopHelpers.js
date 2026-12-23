@@ -122,3 +122,15 @@ export function variationFor( type ) {
 		},
 	};
 }
+
+/**
+ * The `query` attribute without its NF settings: they name fields of one post type, so a switch of post type drops
+ * them (they would otherwise empty the loop and, without filterable fields, leave no panel to remove them).
+ *
+ * @param {Object} query The block's `query` attribute.
+ * @return {Object} The query without `nf`.
+ */
+export function withoutNf( query ) {
+	const { nf, ...rest } = query ?? {};
+	return rest;
+}

@@ -137,6 +137,36 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * When the data step fails, the old definitions are put back, so they still match the stored values.
+	 */
+	public function test_failed_data_step_restores_the_definitions(): void {
+		$repo  = new CollectionRepository();
+		$field = $this->text( 'field_a', 'a' );
+		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $field ) ), 'group_a' ) );
+		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $field );
+		$before                    = get_option( CollectionRepository::OPTION );
+		$file                      = $this->group( array( $field ) );
+		$file['fields'][0]['type'] = 'checkbox';
+		$fail                      = static function ( string $sql ): string {
+			if ( str_starts_with( ltrim( $sql ), 'DELETE' ) && str_contains( $sql, 'nf_' ) ) {
+				throw new \RuntimeException( 'Lock wait timeout' );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $fail );
+		try {
+			( new SchemaApplier( $repo ) )->apply( array( $file ), array(), 'update', false, true );
+			$this->fail( 'The failure is not swallowed.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'Lock wait timeout', $e->getMessage() );
+		} finally {
+			remove_filter( 'query', $fail );
+		}
+		$this->assertSame( $before, get_option( CollectionRepository::OPTION ) );
+		$this->assertSame( 'text', $repo->get( 'group_a' )['fields'][0]['type'] );
+	}
+
+	/**
 	 * A field moved into a Series is always refused.
 	 */
 	public function test_moved_field_is_refused(): void {

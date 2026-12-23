@@ -189,6 +189,15 @@ class EditFormBoxTest extends WP_UnitTestCase {
 		$css = (string) ob_get_clean();
 		$this->assertStringContainsString( '#postdivrich', $css );
 		$this->assertStringNotContainsString( 'bogus', $css );
+
+		// Selectors with quotes stay valid CSS (a <style> element does not decode entities).
+		$box = new EditFormBox( $this->registry( true, array( 'hide_on_screen' => array( 'excerpt' ) ) ) );
+		$box->addBox( 'page', $page );
+		ob_start();
+		$box->hideStyles();
+		$css = (string) ob_get_clean();
+		$this->assertStringContainsString( 'label[for="postexcerpt-hide"]', $css );
+		$this->assertStringNotContainsString( '&quot;', $css );
 	}
 
 	/**
