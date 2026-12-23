@@ -36,7 +36,7 @@ function Suggestions( { suggested, busy, onApprove } ) {
 		return null;
 	}
 	return (
-		<div className="nf-tools__row">
+		<div className="nf-tools__row nf-integrations__suggest">
 			{ enable.length > 0 && (
 				<>
 					<p>
@@ -143,7 +143,11 @@ export default function IntegrationsPanel() {
 					onApprove={ approve }
 				/>
 				{ byArea( report.plugins ).map( ( [ area, plugins ] ) => (
-					<section key={ area } aria-label={ AREAS[ area ] ?? area }>
+					<section
+						key={ area }
+						className="nf-integrations__group"
+						aria-label={ AREAS[ area ] ?? area }
+					>
 						<h3 className="nf-tools__subtitle">
 							{ AREAS[ area ] ?? area }
 						</h3>
