@@ -99,6 +99,7 @@ final class QueryLoop {
 		if ( ! isset( $map[ $by ] ) ) {
 			return null;
 		}
-		return array( $map[ $by ], 'desc' === strtolower( is_scalar( $spec['order'] ?? null ) ? (string) $spec['order'] : '' ) ? 'DESC' : 'ASC' );
+		$dir = is_scalar( $spec['order'] ?? null ) ? strtolower( (string) $spec['order'] ) : '';
+		return array( $map[ $by ], 'desc' === $dir ? 'DESC' : 'ASC' );
 	}
 }

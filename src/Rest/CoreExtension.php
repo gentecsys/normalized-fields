@@ -46,8 +46,8 @@ final class CoreExtension {
 		private readonly ObjectFieldsController $objects,
 		private readonly QueryController $query
 	) {
-		$this->matched = new \WeakMap();
-		$this->sorted  = new \WeakMap();
+		$this->matched  = new \WeakMap();
+		$this->sorted   = new \WeakMap();
 		$this->coreSort = new \WeakMap();
 	}
 
