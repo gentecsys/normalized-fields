@@ -152,6 +152,7 @@ final class QueryLoop {
 	 * @return array<string,mixed>
 	 */
 	private function pagedVars( array $vars, array $spec, string $type, string $status ): array {
+		$spec     = self::withCoreSort( $spec, $vars['orderby'] ?? '', $vars['order'] ?? '' );
 		$per_page = isset( $vars['posts_per_page'] ) ? (int) $vars['posts_per_page'] : (int) get_option( 'posts_per_page', 10 );
 		$per_page = $per_page > 0 ? $per_page : (int) get_option( 'posts_per_page', 10 );
 		$offset   = isset( $vars['offset'] ) ? (int) $vars['offset'] : max( 0, ( (int) ( $vars['paged'] ?? 1 ) - 1 ) * $per_page );
@@ -172,6 +173,35 @@ final class QueryLoop {
 		$vars['no_found_rows']  = false;
 		unset( $vars['offset'], $vars['order'], $vars['paged'] );
 		return $vars;
+	}
+
+	/**
+	 * A spec without a sort of its own takes the loop's sort when the NF query can sort by it, so a paged match keeps
+	 * the order the block asks for.
+	 *
+	 * @param array<string,mixed> $spec    The `nf` attribute.
+	 * @param mixed               $orderby The loop's `orderby`.
+	 * @param mixed               $order   The loop's `order`.
+	 * @return array<string,mixed>
+	 */
+	public static function withCoreSort( array $spec, mixed $orderby, mixed $order ): array {
+		if ( '' !== trim( is_scalar( $spec['orderby'] ?? null ) ? (string) $spec['orderby'] : '' ) || ! is_string( $orderby ) ) {
+			return $spec;
+		}
+		$map = array(
+			'date'       => 'date',
+			'modified'   => 'modified',
+			'title'      => 'title',
+			'menu_order' => 'menu_order',
+			'id'         => 'id',
+		);
+		$by  = strtolower( trim( $orderby ) );
+		if ( ! isset( $map[ $by ] ) ) {
+			return $spec;
+		}
+		$spec['orderby'] = $map[ $by ];
+		$spec['order']   = is_string( $order ) && 'asc' === strtolower( $order ) ? 'asc' : 'desc';
+		return $spec;
 	}
 
 	/**

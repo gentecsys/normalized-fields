@@ -166,6 +166,7 @@ final class CoreExtension {
 		}
 		if ( $ids instanceof \WP_Error && 'nf_rest_limit_exceeded' === $ids->get_error_code() && 'matches' === ( $ids->get_error_data()['limit'] ?? '' ) && ! LimitScope::limited() ) {
 			// An editor's preview of a filter with more matches than the cap: page through the query itself.
+			$spec     = QueryLoop::withCoreSort( $spec, $request->get_param( 'orderby' ) ?? 'date', $request->get_param( 'order' ) ?? 'desc' );
 			$per_page = max( 1, min( 100, (int) ( $request->get_param( 'per_page' ) ?? 10 ) ) );
 			$offset   = null !== $request->get_param( 'offset' ) ? max( 0, (int) $request->get_param( 'offset' ) ) : max( 0, ( (int) ( $request->get_param( 'page' ) ?? 1 ) - 1 ) * $per_page );
 			$page     = $this->query->matchingPage( $spec, $type, is_array( $status ) ? implode( ',', array_map( 'strval', $status ) ) : (string) $status, $offset, $per_page );

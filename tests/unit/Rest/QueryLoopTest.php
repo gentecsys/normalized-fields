@@ -294,4 +294,19 @@ class QueryLoopTest extends WP_UnitTestCase {
 		remove_all_filters( 'nf/rest/core_nf_max_ids' );
 		$this->assertSame( 1, $runs );
 	}
+
+	/**
+	 * A spec without its own sort takes the loop's core sort, so a paged match keeps the block's order.
+	 */
+	public function test_paged_match_takes_the_loop_sort(): void {
+		$spec = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
+		$this->assertSame( array( 'date', 'asc' ), array_values( array_intersect_key( QueryLoop::withCoreSort( $spec, 'date', 'ASC' ), array_flip( array( 'orderby', 'order' ) ) ) ) );
+		$this->assertSame( array( 'title', 'desc' ), array_values( array_intersect_key( QueryLoop::withCoreSort( $spec, 'title', 'DESC' ), array_flip( array( 'orderby', 'order' ) ) ) ) );
+		$this->assertSame( $spec, QueryLoop::withCoreSort( $spec, 'rand', 'ASC' ), 'A sort the NF query cannot do is left out.' );
+		$own = $spec + array(
+			'orderby' => 'a',
+			'order'   => 'desc',
+		);
+		$this->assertSame( $own, QueryLoop::withCoreSort( $own, 'date', 'ASC' ), 'The spec\'s own sort wins.' );
+	}
 }
