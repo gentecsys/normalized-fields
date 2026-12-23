@@ -845,3 +845,100 @@ if ( ! function_exists( 'register_options_page' ) ) {
 		acf_add_options_sub_page( $page );
 	}
 }
+
+if ( ! function_exists( 'acf_register_block_type' ) ) {
+	/**
+	 * Register an ACF block type (a WordPress block `acf/<name>`, rendered on the server).
+	 *
+	 * @param array<string,mixed> $block Block type.
+	 * @return array<string,mixed>|false
+	 */
+	function acf_register_block_type( $block ) {
+		return \NF\Plugin::blocks()->add( (array) $block );
+	}
+}
+
+if ( ! function_exists( 'acf_register_block' ) ) {
+	/**
+	 * Register an ACF block type (ACF's older name for `acf_register_block_type()`).
+	 *
+	 * @param array<string,mixed> $block Block type.
+	 * @return array<string,mixed>|false
+	 */
+	function acf_register_block( $block ) {
+		return acf_register_block_type( $block );
+	}
+}
+
+if ( ! function_exists( 'acf_get_block_types' ) ) {
+	/**
+	 * Registered ACF block types by name.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	function acf_get_block_types() {
+		return \NF\Plugin::blocks()->all();
+	}
+}
+
+if ( ! function_exists( 'acf_get_block_type' ) ) {
+	/**
+	 * One ACF block type, or null.
+	 *
+	 * @param string $name Block name.
+	 * @return array<string,mixed>|null
+	 */
+	function acf_get_block_type( $name ) {
+		return \NF\Plugin::blocks()->get( (string) $name );
+	}
+}
+
+if ( ! function_exists( 'acf_has_block_type' ) ) {
+	/**
+	 * Whether an ACF block type is registered.
+	 *
+	 * @param string $name Block name.
+	 * @return bool
+	 */
+	function acf_has_block_type( $name ) {
+		return \NF\Plugin::blocks()->has( (string) $name );
+	}
+}
+
+if ( ! function_exists( 'acf_unregister_block_type' ) ) {
+	/**
+	 * Unregister an ACF block type.
+	 *
+	 * @param string $name Block name.
+	 * @return void
+	 */
+	function acf_unregister_block_type( $name ) {
+		\NF\Plugin::blocks()->remove( (string) $name );
+	}
+}
+
+if ( ! function_exists( 'acf_setup_meta' ) ) {
+	/**
+	 * Serve `$meta` (name => value, `_name` => field key) to `get_field()` for `$post_id`.
+	 *
+	 * @param array<string,mixed> $meta    Data.
+	 * @param mixed               $post_id Id, such as a block id.
+	 * @param bool                $is_main Also make it the id read when none is given.
+	 * @return void
+	 */
+	function acf_setup_meta( $meta = array(), $post_id = 0, $is_main = false ) {
+		\NF\Plugin::blockData()->setup( (array) $meta, (string) $post_id, (bool) $is_main );
+	}
+}
+
+if ( ! function_exists( 'acf_reset_meta' ) ) {
+	/**
+	 * Stop serving the data of `acf_setup_meta()`.
+	 *
+	 * @param mixed $post_id Id.
+	 * @return void
+	 */
+	function acf_reset_meta( $post_id = 0 ) {
+		\NF\Plugin::blockData()->reset( (string) $post_id );
+	}
+}

@@ -492,6 +492,38 @@ final class Plugin {
 	}
 
 	/**
+	 * Data of the ACF block being rendered.
+	 *
+	 * @var Acf\BlockData|null
+	 */
+	private static ?Acf\BlockData $blockData = null;
+
+	/**
+	 * ACF block types.
+	 *
+	 * @var Acf\Blocks|null
+	 */
+	private static ?Acf\Blocks $blocks = null;
+
+	/**
+	 * Data of the ACF block being rendered.
+	 *
+	 * @return Acf\BlockData
+	 */
+	public static function blockData(): Acf\BlockData {
+		return self::$blockData ??= new Acf\BlockData( self::reader() );
+	}
+
+	/**
+	 * ACF block types (`acf_register_block_type()`).
+	 *
+	 * @return Acf\Blocks
+	 */
+	public static function blocks(): Acf\Blocks {
+		return self::$blocks ??= new Acf\Blocks( self::blockData() );
+	}
+
+	/**
 	 * ACF settings store.
 	 *
 	 * @return Acf\Settings
@@ -611,6 +643,8 @@ final class Plugin {
 			$services[] = new Acf\Shortcode( self::reader(), self::settings(), self::fieldTypes() );
 			$services[] = self::localRegistry();
 			$services[] = new Acf\Formatters();
+			$services[] = self::blockData();
+			$services[] = self::blocks();
 			$services[] = new Acf\ComplexFormatters();
 			$services[] = new Acf\TaxonomyTerms();
 			$services[] = new Acf\FieldDescriber( self::localRegistry(), new Loading\Primer(), self::registry() );
