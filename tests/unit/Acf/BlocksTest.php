@@ -105,7 +105,7 @@ class BlocksTest extends WP_UnitTestCase {
 	 */
 	public function test_render_callback_reads_block_data(): void {
 		$post_id = self::factory()->post->create();
-		$seen = array();
+		$seen    = array();
 		$this->block(
 			array(
 				'name'            => 'nf-test-cb',
@@ -166,7 +166,6 @@ class BlocksTest extends WP_UnitTestCase {
 	 * The block.json `acf` key renders through the same path, with the template next to the block.json.
 	 */
 	public function test_block_json_acf_key(): void {
-
 		$settings = NF\Plugin::blocks()->metadataSettings(
 			array(),
 			array(
@@ -179,6 +178,7 @@ class BlocksTest extends WP_UnitTestCase {
 				),
 			)
 		);
+
 		$this->names[] = 'acf/nf-test-json';
 		$this->assertIsCallable( $settings['render_callback'] );
 		$this->assertArrayHasKey( 'data', $settings['attributes'] );

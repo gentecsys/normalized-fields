@@ -172,11 +172,9 @@ final class Blocks {
 		if ( ! is_array( $acf ) || empty( $metadata['name'] ) ) {
 			return $settings;
 		}
-		$name = (string) $metadata['name'];
-
 		$block = $this->defaults(
 			array(
-				'name'            => $name,
+				'name'            => (string) $metadata['name'],
 				'title'           => (string) ( $metadata['title'] ?? '' ),
 				'description'     => (string) ( $metadata['description'] ?? '' ),
 				'category'        => (string) ( $metadata['category'] ?? 'common' ),
@@ -189,6 +187,7 @@ final class Blocks {
 				'render_callback' => $acf['renderCallback'] ?? null,
 			)
 		);
+
 		$this->types[ $block['name'] ]      = $block;
 		$this->registered[ $block['name'] ] = true;
 		$settings['render_callback']        = array( $this, 'render' );
