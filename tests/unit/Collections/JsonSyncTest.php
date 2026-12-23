@@ -278,8 +278,8 @@ class JsonSyncTest extends WP_UnitTestCase {
 	 * @param array<string,mixed> $patch Top-level or first-field changes.
 	 */
 	private function edit_file( string $key, array $patch ): void {
-		$file = $this->dir . '/' . $key . '.json';
-		$doc  = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$file                               = $this->dir . '/' . $key . '.json';
+		$doc                                = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$doc['collections'][0]['fields'][0] = array_merge( $doc['collections'][0]['fields'][0], $patch );
 		file_put_contents( $file, wp_json_encode( $doc ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 	}

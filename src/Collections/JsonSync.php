@@ -318,7 +318,7 @@ final class JsonSync {
 	/**
 	 * Record or forget a held-back file.
 	 *
-	 * @param string                    $key  Collection key.
+	 * @param string                   $key  Collection key.
 	 * @param array<string,mixed>|null $held Entry; null forgets it.
 	 * @return void
 	 */
@@ -474,7 +474,7 @@ final class JsonSync {
 	 * [--discard=<key>]
 	 * : Drop a file held back for confirmation and write the database version over it.
 	 *
-	 * @param string[]              $args  Positional arguments.
+	 * @param string[]             $args  Positional arguments.
 	 * @param array<string,string> $assoc Options.
 	 * @return void
 	 */
