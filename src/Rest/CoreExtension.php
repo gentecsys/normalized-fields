@@ -23,6 +23,13 @@ final class CoreExtension {
 	private \WeakMap $matched;
 
 	/**
+	 * Requests whose `nf` parameter carries a sort, so the matched order is kept.
+	 *
+	 * @var \WeakMap<\WP_REST_Request,bool>
+	 */
+	private \WeakMap $sorted;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param ObjectFieldsController $objects Field values reader and writer.
@@ -33,6 +40,7 @@ final class CoreExtension {
 		private readonly QueryController $query
 	) {
 		$this->matched = new \WeakMap();
+		$this->sorted  = new \WeakMap();
 	}
 
 	/**
@@ -138,6 +146,9 @@ final class CoreExtension {
 			return $ids;
 		}
 		$this->matched[ $request ] = $ids;
+		if ( '' !== trim( (string) ( is_scalar( $spec['orderby'] ?? null ) ? $spec['orderby'] : '' ) ) ) {
+			$this->sorted[ $request ] = true;
+		}
 		return $response;
 	}
 
@@ -157,6 +168,10 @@ final class CoreExtension {
 			$ids = array_values( array_intersect( $ids, array_map( 'intval', (array) $args['post__in'] ) ) );
 		}
 		$args['post__in'] = array() === $ids ? array( 0 ) : $ids;
+		if ( isset( $this->sorted[ $request ] ) ) {
+			$args['orderby'] = 'post__in';
+			unset( $args['order'] );
+		}
 		return $args;
 	}
 

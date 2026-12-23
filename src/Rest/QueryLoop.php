@@ -63,6 +63,11 @@ final class QueryLoop {
 			$ids = array_values( array_intersect( $ids, array_map( 'intval', (array) $vars['post__in'] ) ) );
 		}
 		$vars['post__in'] = array() === $ids ? array( 0 ) : $ids;
+		if ( '' !== trim( is_scalar( $spec['orderby'] ?? null ) ? (string) $spec['orderby'] : '' ) ) {
+			// The matched IDs come back in the sort the attribute asked for; keep that order.
+			$vars['orderby'] = 'post__in';
+			unset( $vars['order'] );
+		}
 		return $vars;
 	}
 }

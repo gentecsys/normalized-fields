@@ -38,6 +38,7 @@ final class Server {
 		( new AnonymousPolicy( $this->query ) )->register();
 		( new CoreExtension( $this->objects, $this->query ) )->register();
 		( new QueryLoop( $this->query ) )->register();
+		( new QueryLoopEditor( $this->query ) )->register();
 	}
 
 	/**
