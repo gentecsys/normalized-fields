@@ -26,6 +26,11 @@ class QueryLoopTest extends WP_UnitTestCase {
 	private array $matches = array();
 
 	/**
+	 * Total the stubbed count returns.
+	 */
+	private int $total = 0;
+
+	/**
 	 * Reset state.
 	 */
 	public function tear_down(): void {
@@ -55,7 +60,7 @@ class QueryLoopTest extends WP_UnitTestCase {
 		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
 		update_option( 'nf_rest_anonymous_mode', $mode );
 		$ids = fn(): array => $this->matches;
-		return new QueryLoop( new QueryController( $r, new Exposure(), new Headers(), $ids, null, null, null, null, $load ) );
+		return new QueryLoop( new QueryController( $r, new Exposure(), new Headers(), $ids, fn(): int => $this->total, null, null, null, $load ) );
 	}
 
 	/**
@@ -225,5 +230,40 @@ class QueryLoopTest extends WP_UnitTestCase {
 			$this->assertSame( array( 5 ), $vars['post__in'] );
 		}
 		remove_filter( 'nf/rest/cost_budget', $budget );
+	}
+
+	/**
+	 * More matches than the cap: the loop gets its page and the total, not an empty list.
+	 */
+	public function test_over_cap_shows_a_page_and_the_total(): void {
+		add_filter( 'nf/rest/core_nf_max_ids', static fn() => 2 );
+		$map           = $this->mapper();
+		$this->matches = array( 7, 9, 11 );
+		$this->total   = 5;
+		$spec          = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
+		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'posts_per_page' => 3, 'offset' => 3 ), $this->block( array( 'nf' => $spec ) ) );
+		remove_all_filters( 'nf/rest/core_nf_max_ids' );
+		$this->assertSame( array( 7, 9, 11 ), $vars['post__in'] );
+		$this->assertSame( 5, $vars['nf_found_total'] );
+		$this->assertArrayNotHasKey( 'offset', $vars );
+		$q = new WP_Query( array( 'post_type' => 'page', 'post__in' => array( 0 ), 'nf_found_total' => 5, 'posts_per_page' => 3 ) );
+		$this->assertSame( 5, $map->foundPosts( 0, $q ) );
+		$this->assertSame( 0, $map->foundPosts( 0, new WP_Query() ) );
+	}
+
+	/**
+	 * The matched IDs are kept per spec and dropped when NF data changes.
+	 */
+	public function test_matches_are_cached_until_a_write(): void {
+		$map           = $this->mapper();
+		$spec          = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
+		$this->matches = array( 7 );
+		$args          = array( 'post_type' => 'page' );
+		$block         = $this->block( array( 'nf' => $spec ) );
+		$this->assertSame( array( 7 ), $map->mapQueryVars( $args, $block )['post__in'] );
+		$this->matches = array( 8 );
+		$this->assertSame( array( 7 ), $map->mapQueryVars( $args, $block )['post__in'] );
+		QueryLoop::flush();
+		$this->assertSame( array( 8 ), $map->mapQueryVars( $args, $block )['post__in'] );
 	}
 }
