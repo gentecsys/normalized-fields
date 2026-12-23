@@ -619,6 +619,41 @@ final class QueryController {
 	}
 
 	/**
+	 * One page of the IDs matching a saved spec, with the total, for a spec that matches more than the ID cap. Trusted
+	 * callers only (a saved block attribute), so no anonymous gate, rate limit or cold slot.
+	 *
+	 * @param array<string,mixed> $spec      The `nf` attribute.
+	 * @param string              $post_type Post type.
+	 * @param string              $status    Post status, or empty.
+	 * @param int                 $offset    Rows to skip.
+	 * @param int                 $per_page  Rows on the page.
+	 * @return array{ids:int[],total:int}|\WP_Error|\WP_REST_Response
+	 */
+	public function matchingPage( array $spec, string $post_type, string $status, int $offset, int $per_page ): array|\WP_Error|\WP_REST_Response {
+		$fields = $this->fieldsFor( $post_type );
+		$params = array_intersect_key( $spec, array_flip( array( 'where', 'any', 'all', 'related', 'tax', 'row', 'search', 'orderby', 'order' ) ) );
+		$inner  = new \WP_REST_Request( 'GET' );
+		$inner->set_query_params( $params + ( '' !== $status ? array( 'status' => $status ) : array() ) );
+		$builder = $this->build( $inner, $post_type, $fields, false );
+		if ( $builder instanceof \WP_Error ) {
+			return $builder;
+		}
+		try {
+			$total = max( 0, (int) ( $this->count )( $builder ) );
+			$builder->offset( max( 0, $offset ) )->limit( max( 1, $per_page ) );
+			$ids = ( $this->ids )( $builder );
+		} catch ( \NF\Query\QueryTimeoutException ) {
+			return LoadControl::busy();
+		} catch ( \InvalidArgumentException | \LogicException ) {
+			return $this->invalid( 'The query could not be run.' );
+		}
+		return array(
+			'ids'   => array_map( 'intval', $ids ),
+			'total' => $total,
+		);
+	}
+
+	/**
 	 * Translate the request into a builder, enforcing exposure and the condition cap.
 	 *
 	 * @param \WP_REST_Request                  $request   Request.

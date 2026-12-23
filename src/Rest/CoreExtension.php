@@ -37,6 +37,13 @@ final class CoreExtension {
 	private \WeakMap $coreSort;
 
 	/**
+	 * Requests whose matches are over the ID cap: one page of IDs and the total.
+	 *
+	 * @var \WeakMap<\WP_REST_Request,array{ids:int[],total:int}>
+	 */
+	private \WeakMap $paged;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param ObjectFieldsController $objects Field values reader and writer.
@@ -49,6 +56,7 @@ final class CoreExtension {
 		$this->matched  = new \WeakMap();
 		$this->sorted   = new \WeakMap();
 		$this->coreSort = new \WeakMap();
+		$this->paged    = new \WeakMap();
 	}
 
 	/**
@@ -156,6 +164,25 @@ final class CoreExtension {
 			$data = (array) $ids->get_data();
 			return new \WP_Error( (string) ( $data['code'] ?? 'nf_rest_busy' ), (string) ( $data['message'] ?? '' ), array( 'status' => $ids->get_status() ) );
 		}
+		if ( $ids instanceof \WP_Error && 'nf_rest_limit_exceeded' === $ids->get_error_code() && 'matches' === ( $ids->get_error_data()['limit'] ?? '' ) && ! LimitScope::limited() ) {
+			// An editor's preview of a filter with more matches than the cap: page through the query itself.
+			$spec     = QueryLoop::withCoreSort( $spec, $request->get_param( 'orderby' ) ?? 'date', $request->get_param( 'order' ) ?? 'desc' );
+			$per_page = max( 1, min( 100, (int) ( $request->get_param( 'per_page' ) ?? 10 ) ) );
+			$offset   = null !== $request->get_param( 'offset' ) ? max( 0, (int) $request->get_param( 'offset' ) ) : max( 0, ( (int) ( $request->get_param( 'page' ) ?? 1 ) - 1 ) * $per_page );
+			$page     = $this->query->matchingPage( $spec, $type, is_array( $status ) ? implode( ',', array_map( 'strval', $status ) ) : (string) $status, $offset, $per_page );
+			if ( is_array( $page ) ) {
+				$this->paged[ $request ] = $page;
+				if ( '' !== trim( (string) ( is_scalar( $spec['orderby'] ?? null ) ? $spec['orderby'] : '' ) ) ) {
+					$this->sorted[ $request ] = true;
+				}
+				return $response;
+			}
+			$ids = $page;
+			if ( $ids instanceof \WP_REST_Response ) {
+				$data = (array) $ids->get_data();
+				return new \WP_Error( (string) ( $data['code'] ?? 'nf_rest_busy' ), (string) ( $data['message'] ?? '' ), array( 'status' => $ids->get_status() ) );
+			}
+		}
 		if ( $ids instanceof \WP_Error ) {
 			return $ids;
 		}
@@ -176,6 +203,15 @@ final class CoreExtension {
 	public function narrow( array $args, $request ): array {
 		if ( $request instanceof \WP_REST_Request && isset( $this->coreSort[ $request ] ) ) {
 			list( $args['orderby'], $args['order'] ) = $this->coreSort[ $request ];
+			return $args;
+		}
+		if ( $request instanceof \WP_REST_Request && isset( $this->paged[ $request ] ) ) {
+			$page                   = $this->paged[ $request ];
+			$args['post__in']       = array() === $page['ids'] ? array( 0 ) : $page['ids'];
+			$args['orderby']        = 'post__in';
+			$args['nf_found_total'] = $page['total'];
+			$args['no_found_rows']  = false;
+			unset( $args['offset'], $args['order'], $args['paged'] );
 			return $args;
 		}
 		if ( ! $request instanceof \WP_REST_Request || ! isset( $this->matched[ $request ] ) ) {

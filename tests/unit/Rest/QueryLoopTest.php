@@ -26,6 +26,13 @@ class QueryLoopTest extends WP_UnitTestCase {
 	private array $matches = array();
 
 	/**
+	 * Total the stubbed count returns.
+	 *
+	 * @var int
+	 */
+	private int $total = 0;
+
+	/**
 	 * Reset state.
 	 */
 	public function tear_down(): void {
@@ -55,7 +62,7 @@ class QueryLoopTest extends WP_UnitTestCase {
 		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
 		update_option( 'nf_rest_anonymous_mode', $mode );
 		$ids = fn(): array => $this->matches;
-		return new QueryLoop( new QueryController( $r, new Exposure(), new Headers(), $ids, null, null, null, null, $load ) );
+		return new QueryLoop( new QueryController( $r, new Exposure(), new Headers(), $ids, fn(): int => $this->total, null, null, null, $load ) );
 	}
 
 	/**
@@ -102,6 +109,7 @@ class QueryLoopTest extends WP_UnitTestCase {
 		$this->assertSame( array( 0 ), $vars['post__in'] );
 		$this->assertSame( 1, $fire );
 
+		QueryLoop::flush();
 		$this->matches = array( 3, 4, 5 );
 		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'post__in' => array( 4, 5, 6 ) ), $this->block( array( 'nf' => $spec ) ) );
 		$this->assertSame( array( 4, 5 ), $vars['post__in'] );
@@ -225,5 +233,80 @@ class QueryLoopTest extends WP_UnitTestCase {
 			$this->assertSame( array( 5 ), $vars['post__in'] );
 		}
 		remove_filter( 'nf/rest/cost_budget', $budget );
+	}
+
+	/**
+	 * More matches than the cap: the loop gets its page and the total, not an empty list.
+	 */
+	public function test_over_cap_shows_a_page_and_the_total(): void {
+		add_filter( 'nf/rest/core_nf_max_ids', static fn() => 2 );
+		$map           = $this->mapper();
+		$this->matches = array( 7, 9, 11 );
+		$this->total   = 5;
+		$spec          = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
+		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'posts_per_page' => 3, 'offset' => 3 ), $this->block( array( 'nf' => $spec ) ) );
+		remove_all_filters( 'nf/rest/core_nf_max_ids' );
+		$this->assertSame( array( 7, 9, 11 ), $vars['post__in'] );
+		$this->assertSame( 5, $vars['nf_found_total'] );
+		$this->assertArrayNotHasKey( 'offset', $vars );
+		$q = new WP_Query( array( 'post_type' => 'page', 'post__in' => array( 0 ), 'nf_found_total' => 5, 'posts_per_page' => 3 ) );
+		$this->assertSame( 5, $map->foundPosts( 0, $q ) );
+		$this->assertSame( 0, $map->foundPosts( 0, new WP_Query() ) );
+	}
+
+	/**
+	 * The matched IDs are kept per spec and dropped when NF data changes.
+	 */
+	public function test_matches_are_cached_until_a_write(): void {
+		$map           = $this->mapper();
+		$spec          = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
+		$this->matches = array( 7 );
+		$args          = array( 'post_type' => 'page' );
+		$block         = $this->block( array( 'nf' => $spec ) );
+		$this->assertSame( array( 7 ), $map->mapQueryVars( $args, $block )['post__in'] );
+		$this->matches = array( 8 );
+		$this->assertSame( array( 7 ), $map->mapQueryVars( $args, $block )['post__in'] );
+		QueryLoop::flush();
+		$this->assertSame( array( 8 ), $map->mapQueryVars( $args, $block )['post__in'] );
+	}
+
+	/**
+	 * An over-cap spec runs the capped ID query once across views.
+	 */
+	public function test_over_cap_is_remembered(): void {
+		add_filter( 'nf/rest/core_nf_max_ids', static fn() => 2 );
+		$runs          = 0;
+		$map           = $this->mapper();
+		$this->matches = array( 7, 9, 11 );
+		$this->total   = 3;
+		add_filter(
+			'nf/rest/core_nf_max_ids',
+			static function ( $cap ) use ( &$runs ) {
+				++$runs;
+				return $cap;
+			},
+			20
+		);
+		$spec  = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
+		$block = $this->block( array( 'nf' => $spec ) );
+		$map->mapQueryVars( array( 'post_type' => 'page', 'posts_per_page' => 3, 'offset' => 0 ), $block );
+		$map->mapQueryVars( array( 'post_type' => 'page', 'posts_per_page' => 3, 'offset' => 3 ), $block );
+		remove_all_filters( 'nf/rest/core_nf_max_ids' );
+		$this->assertSame( 1, $runs );
+	}
+
+	/**
+	 * A spec without its own sort takes the loop's core sort, so a paged match keeps the block's order.
+	 */
+	public function test_paged_match_takes_the_loop_sort(): void {
+		$spec = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
+		$this->assertSame( array( 'date', 'asc' ), array_values( array_intersect_key( QueryLoop::withCoreSort( $spec, 'date', 'ASC' ), array_flip( array( 'orderby', 'order' ) ) ) ) );
+		$this->assertSame( array( 'title', 'desc' ), array_values( array_intersect_key( QueryLoop::withCoreSort( $spec, 'title', 'DESC' ), array_flip( array( 'orderby', 'order' ) ) ) ) );
+		$this->assertSame( $spec, QueryLoop::withCoreSort( $spec, 'rand', 'ASC' ), 'A sort the NF query cannot do is left out.' );
+		$own = $spec + array(
+			'orderby' => 'a',
+			'order'   => 'desc',
+		);
+		$this->assertSame( $own, QueryLoop::withCoreSort( $own, 'date', 'ASC' ), 'The spec\'s own sort wins.' );
 	}
 }
