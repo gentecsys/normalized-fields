@@ -306,4 +306,104 @@ class ImportRemapperTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( ImportRemapper::UNRESOLVED_OPTION ) );
 		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
 	}
+
+	/**
+	 * Group sub-fields and internal links are rewritten through the store, as top-level references are.
+	 */
+	public function test_group_and_link_references_are_rewritten(): void {
+		$db     = nf_db();
+		$fields = new FieldMap( $db );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t418b%' ) );
+		$fields->flush();
+		$group = $fields->register( 'field_t418b_hero', 'hero_box', DataTable::None );
+		$fields->register( 'field_t418b_hero_img', 'image', DataTable::Int, false, $group->id );
+		$fields->register( 'field_t418b_hero_txt', 'caption', DataTable::Str, false, $group->id );
+		$link = $fields->register( 'field_t418b_cta', 'cta', DataTable::None );
+		foreach ( array( 'url', 'title', 'target', 'type' ) as $part ) {
+			$fields->register( 'field_t418b_cta_' . $part, $part, DataTable::Str, false, $link->id );
+		}
+		$fields->register( 'field_t418b_cta_post_id', 'post_id', DataTable::Int, false, $link->id );
+		$store    = new Store( $db, $fields );
+		$defs     = array(
+			array(
+				'key'        => 'field_t418b_hero',
+				'name'       => 'hero_box',
+				'type'       => 'group',
+				'sub_fields' => array(
+					array(
+						'name' => 'image',
+						'type' => 'image',
+					),
+					array(
+						'name' => 'caption',
+						'type' => 'text',
+					),
+				),
+			),
+			array(
+				'key'  => 'field_t418b_cta',
+				'name' => 'cta',
+				'type' => 'link',
+			),
+		);
+		$remapper = new ImportRemapper( $store, static fn(): array => $defs );
+		$remapper->reset();
+		foreach ( array(
+			20 => 1020,
+			21 => 1021,
+		) as $old => $created ) {
+			$remapper->onRawPost(
+				array(
+					'post_id'   => $old,
+					'post_type' => 'post',
+				)
+			);
+			$remapper->onInsert( $created, (object) array( 'post_type' => 'post' ), false );
+			$remapper->onImported( $created, $old );
+		}
+		$store->set(
+			ObjectType::Post,
+			1020,
+			'field_t418b_hero',
+			array(
+				'image'   => 21,
+				'caption' => '21',
+			)
+		);
+		$store->set(
+			ObjectType::Post,
+			1020,
+			'field_t418b_cta',
+			array(
+				'url'     => 'https://old.example/b',
+				'title'   => 'B',
+				'target'  => '',
+				'type'    => 'internal',
+				'post_id' => 21,
+			)
+		);
+		$store->set(
+			ObjectType::Post,
+			1021,
+			'field_t418b_cta',
+			array(
+				'url'     => 'https://old.example/gone',
+				'title'   => 'Gone',
+				'target'  => '',
+				'type'    => 'internal',
+				'post_id' => 66,
+			)
+		);
+
+		$remapper->onEnd();
+
+		$hero = $store->get( ObjectType::Post, 1020, 'field_t418b_hero' );
+		$this->assertSame( 1021, $hero['image'] );
+		$this->assertSame( '21', $hero['caption'] );
+		$this->assertSame( 1021, $store->get( ObjectType::Post, 1020, 'field_t418b_cta' )['post_id'] );
+		$this->assertSame( 66, $store->get( ObjectType::Post, 1021, 'field_t418b_cta' )['post_id'] );
+		$report = get_option( ImportRemapper::UNRESOLVED_OPTION );
+		$this->assertContains( 66, array_column( $report['unresolved'], 'old' ) );
+		$this->assertContains( 'cta', array_column( $report['unresolved'], 'field' ) );
+	}
 }

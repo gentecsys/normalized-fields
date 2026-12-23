@@ -32,13 +32,6 @@ final class ImportRemapper {
 	public const LIST_MAX          = 200;
 
 	/**
-	 * Field types holding post IDs, as a single value or a list.
-	 *
-	 * @var string[]
-	 */
-	private const POST_TYPES = array( 'image', 'file', 'gallery', 'relationship', 'post_object', 'page_link' );
-
-	/**
 	 * Old post ID => new post ID for the import in progress.
 	 *
 	 * @var array<int,int>
@@ -250,47 +243,30 @@ final class ImportRemapper {
 			if ( ! is_array( $field ) || empty( $field['key'] ) ) {
 				continue;
 			}
-			$key  = (string) $field['key'];
-			$type = (string) ( $field['type'] ?? '' );
+			$key = (string) $field['key'];
+			if ( ! ReferenceMap::holds( $field, array( 'post' ) ) ) {
+				continue;
+			}
+			$name = (string) ( $field['name'] ?? $key );
+			$maps = array( 'post' => $map );
 			try {
-				if ( in_array( $type, self::POST_TYPES, true ) ) {
-					foreach ( $this->store->getMany( ObjectType::Post, $ids, $key ) as $id => $value ) {
+				if ( 'repeater' === ( $field['type'] ?? '' ) ) {
+					foreach ( $this->store->getRowsMany( ObjectType::Post, $ids, $key ) as $id => $rows ) {
 						$miss = array();
-						$new  = self::mapValue( $value, $map, $miss );
-						$this->note( $unresolved, $total, $miss, $id, (string) ( $field['name'] ?? $key ) );
-						if ( $new !== $value ) {
-							$this->store->set( ObjectType::Post, (int) $id, $key, $new );
+						$new  = ReferenceMap::value( $field, $rows, $maps, $miss );
+						$this->notePaths( $unresolved, $total, $miss, $id, $name );
+						if ( $new !== $rows ) {
+							$this->store->setRows( ObjectType::Post, (int) $id, $key, $new );
 							++$remapped;
 						}
 					}
-				} elseif ( 'repeater' === $type ) {
-					$subs = array();
-					foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
-						if ( is_array( $sub ) && in_array( (string) ( $sub['type'] ?? '' ), self::POST_TYPES, true ) && ! empty( $sub['name'] ) ) {
-							$subs[] = (string) $sub['name'];
-						}
-					}
-					if ( array() === $subs ) {
-						continue;
-					}
-					foreach ( $this->store->getRowsMany( ObjectType::Post, $ids, $key ) as $id => $rows ) {
-						$changed = false;
-						foreach ( $rows as $i => $row ) {
-							foreach ( $subs as $name ) {
-								if ( ! array_key_exists( $name, $row ) ) {
-									continue;
-								}
-								$miss = array();
-								$new  = self::mapValue( $row[ $name ], $map, $miss );
-								$this->note( $unresolved, $total, $miss, $id, (string) ( $field['name'] ?? $key ) . '.' . $name );
-								if ( $new !== $row[ $name ] ) {
-									$rows[ $i ][ $name ] = $new;
-									$changed             = true;
-								}
-							}
-						}
-						if ( $changed ) {
-							$this->store->setRows( ObjectType::Post, (int) $id, $key, $rows );
+				} else {
+					foreach ( $this->store->getMany( ObjectType::Post, $ids, $key ) as $id => $value ) {
+						$miss = array();
+						$new  = ReferenceMap::value( $field, $value, $maps, $miss );
+						$this->notePaths( $unresolved, $total, $miss, $id, $name );
+						if ( $new !== $value ) {
+							$this->store->set( ObjectType::Post, (int) $id, $key, $new );
 							++$remapped;
 						}
 					}
@@ -352,13 +328,29 @@ final class ImportRemapper {
 	}
 
 	/**
-	 * Add misses to the capped report list.
+	 * Note misses with their sub-field paths ({@see ReferenceMap::value()}).
 	 *
-	 * @param array<int,array<string,mixed>> $items Report list.
+	 * @param array<int,array<string,mixed>>       $items Report list.
+	 * @param int                                  $total Running total.
+	 * @param array<int,array{old:int,sub:string}> $miss  IDs not mapped, with the path below the field.
+	 * @param int|string                           $post  New post ID.
+	 * @param string                               $field Field name.
+	 * @return void
+	 */
+	private function notePaths( array &$items, int &$total, array $miss, int|string $post, string $field ): void {
+		foreach ( $miss as $one ) {
+			$this->note( $items, $total, array( $one['old'] ), $post, $field . ( '' !== $one['sub'] ? '.' . $one['sub'] : '' ) );
+		}
+	}
+
+	/**
+	 * Note misses of one field.
+	 *
+	 * @param array<int,array<string,mixed>> $items Capped list, appended to.
 	 * @param int                            $total Running total.
-	 * @param int[]                          $miss  IDs not mapped.
-	 * @param int|string                     $post  New post ID.
-	 * @param string                         $field Field name (Series sub-fields as series.sub).
+	 * @param int[]                          $miss  Old IDs with no match.
+	 * @param int|string                     $post  Post being rewritten.
+	 * @param string                         $field Field name, with the sub-field path.
 	 * @return void
 	 */
 	private function note( array &$items, int &$total, array $miss, int|string $post, string $field ): void {

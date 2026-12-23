@@ -38,13 +38,6 @@ final class ContentImporter {
 	public const ENTRY_MAX = 536870912;
 
 	/**
-	 * Field types holding post IDs.
-	 *
-	 * @var string[]
-	 */
-	private const POST_REFS = array( 'image', 'file', 'gallery', 'relationship', 'post_object', 'page_link' );
-
-	/**
 	 * Constructor.
 	 *
 	 * @param Store    $store    Value store.
@@ -220,7 +213,8 @@ final class ContentImporter {
 	}
 
 	/**
-	 * Rewrite the references of one field value.
+	 * Rewrite the references of one field value: posts, users and terms, internal links, and the same inside Group
+	 * sub-fields and Series rows ({@see ReferenceMap}).
 	 *
 	 * @param array<string,mixed>                  $def   Field definition from definitions().
 	 * @param mixed                                $value Exported value.
@@ -229,61 +223,11 @@ final class ContentImporter {
 	 * @return mixed
 	 */
 	private function remap( array $def, mixed $value, array $maps, array &$miss ): mixed {
-		if ( 'repeater' === $def['type'] ) {
-			if ( ! is_array( $value ) ) {
-				return $value;
-			}
-			foreach ( $value as $i => $row ) {
-				if ( ! is_array( $row ) ) {
-					continue;
-				}
-				foreach ( $def['subs'] as $name => $sub ) {
-					if ( ! array_key_exists( $name, $row ) ) {
-						continue;
-					}
-					$value[ $i ][ $name ] = $this->mapField( (string) $sub['type'], $row[ $name ], $maps, $miss, $name );
-				}
-			}
-			return $value;
-		}
-		return $this->mapField( (string) $def['type'], $value, $maps, $miss, '' );
+		return ReferenceMap::value( (array) $def['field'], $value, $maps, $miss );
 	}
 
 	/**
-	 * Map one value by its field type.
-	 *
-	 * @param string                               $type  Field type.
-	 * @param mixed                                $value Value.
-	 * @param array<string,array<int,int>>         $maps  Old to local IDs.
-	 * @param array<int,array{old:int,sub:string}> $miss  Misses, appended to.
-	 * @param string                               $sub   Sub-field name for the report.
-	 * @return mixed
-	 */
-	private function mapField( string $type, mixed $value, array $maps, array &$miss, string $sub ): mixed {
-		$key = null;
-		if ( in_array( $type, self::POST_REFS, true ) ) {
-			$key = 'post';
-		} elseif ( 'user' === $type ) {
-			$key = 'user';
-		} elseif ( 'taxonomy' === $type ) {
-			$key = 'term';
-		}
-		if ( null === $key ) {
-			return $value;
-		}
-		$lost = array();
-		$out  = ImportRemapper::mapValue( $value, $maps[ $key ], $lost );
-		foreach ( $lost as $old ) {
-			$miss[] = array(
-				'old' => $old,
-				'sub' => $sub,
-			);
-		}
-		return $out;
-	}
-
-	/**
-	 * Fields by name, then by key, with Series sub-fields; seamless clones are replaced by the fields they add.
+	 * Fields by name, then by key, each with its full definition (Group and Series sub-fields); seamless clones are replaced by the fields they add.
 	 *
 	 * @return array<string,array<string,array<string,mixed>>>
 	 */
@@ -316,16 +260,10 @@ final class ContentImporter {
 			if ( empty( $field['name'] ) ) {
 				continue;
 			}
-			$subs = array();
-			foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
-				if ( is_array( $sub ) && ! empty( $sub['name'] ) ) {
-					$subs[ (string) $sub['name'] ] = array( 'type' => (string) ( $sub['type'] ?? '' ) );
-				}
-			}
 			$out[ (string) $field['name'] ][ (string) $field['key'] ] = array(
-				'key'  => (string) $field['key'],
-				'type' => (string) ( $field['type'] ?? '' ),
-				'subs' => $subs,
+				'key'   => (string) $field['key'],
+				'type'  => (string) ( $field['type'] ?? '' ),
+				'field' => $field,
 			);
 		}
 	}
