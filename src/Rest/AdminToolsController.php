@@ -35,10 +35,11 @@ final class AdminToolsController {
 	/**
 	 * Constructor.
 	 *
-	 * @param JobRunner    $jobs   Job runner.
-	 * @param ScanReport   $scan   Scan report builder.
-	 * @param SlotSync     $slots  Assigns the slots of the ported field group.
-	 * @param SwitchReport $readiness What stands between a collection and standalone.
+	 * @param JobRunner            $jobs      Job runner.
+	 * @param ScanReport           $scan      Scan report builder.
+	 * @param SlotSync             $slots     Assigns the slots of the ported field group.
+	 * @param SwitchReport         $readiness What stands between a collection and standalone.
+	 * @param AdapterRegistry|null $adapters  Adapter registry, for the integrations report.
 	 */
 	public function __construct( private readonly JobRunner $jobs, private readonly ScanReport $scan, private readonly SlotSync $slots = new SlotSync(), private readonly SwitchReport $readiness = new SwitchReport(), private readonly ?AdapterRegistry $adapters = null ) {}
 
