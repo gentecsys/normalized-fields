@@ -19,6 +19,7 @@ import {
 	typeEntry,
 	variationFor,
 } from './queryLoopHelpers';
+import './query-loop.css';
 
 /*
  * Query Loop (core/query) for NF: one variation per post type that has filterable fields, and an inspector panel that
@@ -227,33 +228,37 @@ function NfPanel( { type, query, setAttributes } ) {
 			>
 				{ __( 'Add filter', 'normalized-fields' ) }
 			</Button>
-			<SelectControl
-				__nextHasNoMarginBottom
-				label={ __( 'Sort by', 'normalized-fields' ) }
-				value={ state.orderby }
-				options={ sortOptions }
-				onChange={ ( v ) => save( state.conditions, v, state.order ) }
-			/>
-			{ state.orderby !== '' && (
+			<div className="nf-query-loop__sort">
 				<SelectControl
 					__nextHasNoMarginBottom
-					label={ __( 'Sort order', 'normalized-fields' ) }
-					value={ state.order }
-					options={ [
-						{
-							value: 'asc',
-							label: __( 'Ascending', 'normalized-fields' ),
-						},
-						{
-							value: 'desc',
-							label: __( 'Descending', 'normalized-fields' ),
-						},
-					] }
+					label={ __( 'Sort by', 'normalized-fields' ) }
+					value={ state.orderby }
+					options={ sortOptions }
 					onChange={ ( v ) =>
-						save( state.conditions, state.orderby, v )
+						save( state.conditions, v, state.order )
 					}
 				/>
-			) }
+				{ state.orderby !== '' && (
+					<SelectControl
+						__nextHasNoMarginBottom
+						label={ __( 'Sort order', 'normalized-fields' ) }
+						value={ state.order }
+						options={ [
+							{
+								value: 'asc',
+								label: __( 'Ascending', 'normalized-fields' ),
+							},
+							{
+								value: 'desc',
+								label: __( 'Descending', 'normalized-fields' ),
+							},
+						] }
+						onChange={ ( v ) =>
+							save( state.conditions, state.orderby, v )
+						}
+					/>
+				) }
+			</div>
 		</PanelBody>
 	);
 }
