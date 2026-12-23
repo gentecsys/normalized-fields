@@ -86,9 +86,11 @@ final class TranslationAdapter implements AdapterInterface {
 	 * @param mixed $sync True when synchronising an existing translation, false when creating one.
 	 * @param mixed $from Source post ID.
 	 * @param mixed $to   Target post ID.
+	 * @param mixed $lang Target language (unused).
 	 * @return mixed
 	 */
-	public function onPolylangCopy( mixed $keys, mixed $sync = false, mixed $from = 0, mixed $to = 0 ): mixed {
+	public function onPolylangCopy( mixed $keys, mixed $sync = false, mixed $from = 0, mixed $to = 0, mixed $lang = '' ): mixed {
+		unset( $lang );
 		$this->copy( (int) $from, (int) $to, $sync ? self::CONTEXT_SYNC : self::CONTEXT_CREATE );
 		return $keys;
 	}
