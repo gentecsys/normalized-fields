@@ -234,6 +234,7 @@ class JsonSyncTest extends WP_UnitTestCase {
 			array(
 				'imported' => array(),
 				'errors'   => array(),
+				'pending'  => array(),
 			),
 			$sync->import()
 		);
@@ -251,5 +252,119 @@ class JsonSyncTest extends WP_UnitTestCase {
 		$result = $sync->import();
 		$this->assertSame( array( 'group_events.json' ), $result['errors'] );
 		$this->assertSame( 'Db', $repo->get( 'group_events' )['title'] );
+	}
+
+	/**
+	 * A collection with one number field.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function priced(): array {
+		$group           = $this->group( 'Prices' );
+		$group['key']    = 'group_prices';
+		$group['fields'] = array(
+			array(
+				'key'  => 'field_syncprice',
+				'name' => 'price',
+				'type' => 'number',
+			),
+		);
+		return $group;
+	}
+
+	/**
+	 * Edit a collection's file on disk.
+	 *
+	 * @param string              $key   Collection key.
+	 * @param array<string,mixed> $patch Top-level or first-field changes.
+	 */
+	private function edit_file( string $key, array $patch ): void {
+		$file                               = $this->dir . '/' . $key . '.json';
+		$doc                                = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$doc['collections'][0]['fields'][0] = array_merge( $doc['collections'][0]['fields'][0], $patch );
+		file_put_contents( $file, wp_json_encode( $doc ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+	}
+
+	/**
+	 * A file whose field key belongs to another collection is held, never imported.
+	 */
+	public function test_import_holds_a_file_with_a_key_used_elsewhere(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync, $repo ) = $this->sync();
+		$repo->save( $this->group() );
+		wp_mkdir_p( $this->dir );
+		$other        = $this->group( 'Other' );
+		$other['key'] = 'group_other';
+		file_put_contents( $this->dir . '/group_other.json', wp_json_encode( JsonSync::document( $other ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$res = $sync->import();
+		$this->assertSame( array( 'group_other' ), $res['pending'] );
+		$this->assertSame( array(), $res['imported'] );
+		$this->assertNull( $repo->get( 'group_other' ) );
+		$this->assertSame( 'key', $sync->pending()['group_other']['reason'] );
+		$this->assertFalse( $sync->resolve( 'group_other', true ), 'A taken key cannot be accepted.' );
+		$this->assertTrue( $sync->resolve( 'group_other', false ) );
+		$this->assertSame( array(), $sync->pending() );
+		$this->assertFileDoesNotExist( $this->dir . '/group_other.json' );
+	}
+
+	/**
+	 * A type change over saved values waits for confirmation; accepting clears them, discarding keeps them.
+	 */
+	public function test_type_change_over_values_is_held_until_confirmed(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync, $repo ) = $this->sync();
+		$repo->save( $this->priced() );
+		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
+		$def  = \NF\Plugin::fields()->byKey( 'field_syncprice' );
+		$post = self::factory()->post->create();
+		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '3' ) );
+
+		$this->edit_file( 'group_prices', array( 'type' => 'text' ) );
+		$res = $sync->import();
+		$this->assertSame( array( 'group_prices' ), $res['pending'] );
+		$this->assertSame( 'number', $repo->get( 'group_prices' )['fields'][0]['type'] );
+		$held = $sync->pending()['group_prices'];
+		$this->assertSame( 'type', $held['reason'] );
+		$this->assertSame( 1, $held['fields'][0]['values'] );
+		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $def ), 'Values are still there.' );
+		$this->assertSame( array( 'group_prices' ), $sync->import()['pending'], 'Held again on the next read.' );
+
+		$this->assertTrue( $sync->resolve( 'group_prices', true ) );
+		$this->assertSame( 'text', $repo->get( 'group_prices' )['fields'][0]['type'] );
+		$this->assertSame( \NF\Storage\DataTable::Str, \NF\Plugin::fields()->byKey( 'field_syncprice' )->table );
+		$this->assertSame( 0, (int) nf_db()->select( 'SELECT COUNT(*) AS n FROM ' . nf_db()->table( 'nf_dec' ) . ' WHERE field_id = ?', array( $def->id ) )[0]['n'] );
+		$this->assertSame( array(), $sync->pending() );
+	}
+
+	/**
+	 * Discarding a held type change rewrites the file from the database and keeps the values.
+	 */
+	public function test_discard_restores_the_file(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync, $repo ) = $this->sync();
+		$repo->save( $this->priced() );
+		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
+		$def  = \NF\Plugin::fields()->byKey( 'field_syncprice' );
+		$post = self::factory()->post->create();
+		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '3' ) );
+		$this->edit_file( 'group_prices', array( 'type' => 'text' ) );
+		$sync->import();
+		$this->assertTrue( $sync->resolve( 'group_prices', false ) );
+		$this->assertSame( array(), $sync->import()['pending'] );
+		$this->assertSame( 'number', $repo->get( 'group_prices' )['fields'][0]['type'] );
+		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $def ) );
+	}
+
+	/**
+	 * A type change over a field with no values is applied straight away.
+	 */
+	public function test_type_change_without_values_imports(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync, $repo ) = $this->sync();
+		$repo->save( $this->priced() );
+		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
+		$this->edit_file( 'group_prices', array( 'type' => 'text' ) );
+		$this->assertSame( array( 'group_prices' ), $sync->import()['imported'] );
+		$this->assertSame( \NF\Storage\DataTable::Str, \NF\Plugin::fields()->byKey( 'field_syncprice' )->table );
 	}
 }
