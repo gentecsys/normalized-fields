@@ -266,6 +266,7 @@ final class JsonSync {
 			}
 			$this->setPending( $key, null );
 			$this->repository->save( $clean, false );
+			$check->apply( $clean, $current );
 			$this->write( $clean ); // Sanitised form back to the file; remembers its hash.
 			$result['imported'][] = $key;
 		}
@@ -357,6 +358,11 @@ final class JsonSync {
 			$chk  = new ChangeCheck( $this->repository );
 			if ( ! is_array( $new ) || md5( $raw ) !== $held['hash'] || $chk->keyTaken( $new ) ) {
 				return false; // The file changed since, or the key is still taken: leave it held.
+			}
+			$again = $this->hold( $chk, $new, $current, $held['hash'] );
+			if ( null !== $again && 'type' === $again['reason'] && $again['fields'] !== $held['fields'] ) {
+				$this->setPending( $key, $again ); // What would be removed differs from what was shown: confirm again.
+				return false;
 			}
 			$this->repository->save( $new, false );
 			$chk->apply( $new, $current );

@@ -361,7 +361,9 @@ class JsonSyncTest extends WP_UnitTestCase {
 		update_option( JsonSync::OPTION, '1' );
 		list( $sync, $repo ) = $this->sync();
 		$repo->save( $this->priced() );
+		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
 		$this->edit_file( 'group_prices', array( 'type' => 'text' ) );
 		$this->assertSame( array( 'group_prices' ), $sync->import()['imported'] );
+		$this->assertSame( \NF\Storage\DataTable::Str, \NF\Plugin::fields()->byKey( 'field_syncprice' )->table );
 	}
 }
