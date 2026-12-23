@@ -49,6 +49,15 @@ test( 'query loop helpers', async () => {
 		h.parseNf( like ).conditions.map( ( c ) => c.value ),
 		[ 'Var', '50' ]
 	);
+	assert.deepEqual(
+		h.withoutNf( {
+			postType: 'post',
+			perPage: 3,
+			nf: { orderby: 'price' },
+		} ),
+		{ postType: 'post', perPage: 3 }
+	);
+	assert.deepEqual( h.withoutNf( undefined ), {} );
 	assert.equal( h.typeEntry( [ { name: 'event' } ], 'event' ).name, 'event' );
 	assert.equal( h.typeEntry( [], 'event' ), null );
 	assert.equal(

@@ -136,7 +136,9 @@ final class EditFormBox {
 			return;
 		}
 		$selectors = array_map( static fn( string $item ): string => Presentation::HIDE[ $item ], $this->hide );
-		echo '<style id="nf-hide-on-screen">' . esc_html( implode( ', ', $selectors ) ) . ' { display: none !important; }</style>';
+		// Fixed selectors from Presentation::HIDE only. Not esc_html(): a <style> element is raw text, so encoded quotes
+		// (label[for="..."]) would make the whole rule invalid.
+		echo '<style id="nf-hide-on-screen">' . wp_strip_all_tags( implode( ', ', $selectors ) ) . ' { display: none !important; }</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	/**

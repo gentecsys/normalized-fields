@@ -50,6 +50,7 @@ final class SchemaApplier {
 	 * @param string                         $fallback Mode for collections not in $modes.
 	 * @param bool                           $dryRun   Report only; write nothing.
 	 * @param bool                           $allowDataChanges Allow type changes that move data and moves between parents.
+	 * @throws \Throwable When the data step fails; the old definitions are restored first.
 	 * @return array{results:array<int,array<string,mixed>>,written:int,diff:array<string,mixed>}|\WP_Error The diff it worked from, and each result: key, title, action
 	 *         (created, updated, replaced, unchanged, skipped, refused), reasons (string[]).
 	 */
@@ -117,16 +118,27 @@ final class SchemaApplier {
 			foreach ( $write as $key => $clean ) {
 				$all[ $key ] = $clean;
 			}
+			$before = get_option( CollectionRepository::OPTION, null );
 			update_option( CollectionRepository::OPTION, $all, false );
-			nf_db()->transaction(
-				function () use ( $write, $byKey ): bool {
-					foreach ( $write as $key => $clean ) {
-						self::retype( $clean, (array) ( $byKey[ $key ]['type_changes'] ?? array() ) );
-						self::rename( (array) ( $clean['fields'] ?? array() ) );
+			try {
+				nf_db()->transaction(
+					function () use ( $write, $byKey ): bool {
+						foreach ( $write as $key => $clean ) {
+							self::retype( $clean, (array) ( $byKey[ $key ]['type_changes'] ?? array() ) );
+							self::rename( (array) ( $clean['fields'] ?? array() ) );
+						}
+						return true;
 					}
-					return true;
+				);
+			} catch ( \Throwable $e ) {
+				// The data step rolled back: put the old definitions back, so they still match the stored values.
+				if ( null === $before ) {
+					delete_option( CollectionRepository::OPTION );
+				} else {
+					update_option( CollectionRepository::OPTION, $before, false );
 				}
-			);
+				throw $e;
+			}
 			foreach ( $write as $clean ) {
 				/** This action is documented in src/Collections/CollectionRepository.php. */
 				do_action( 'nf/collections/saved', $clean ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores

@@ -7,7 +7,7 @@ import {
 	TextControl,
 } from '@wordpress/components';
 import { createHigherOrderComponent } from '@wordpress/compose';
-import { useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { addFilter } from '@wordpress/hooks';
 import { __, sprintf } from '@wordpress/i18n';
 import {
@@ -18,6 +18,7 @@ import {
 	parseNf,
 	typeEntry,
 	variationFor,
+	withoutNf,
 } from './queryLoopHelpers';
 import './query-loop.css';
 
@@ -263,24 +264,55 @@ function NfPanel( { type, query, setAttributes } ) {
 	);
 }
 
+/**
+ * The NF part of a Query Loop block's editor: drops the NF settings when the post type changes, and shows the panel
+ * for post types with filterable fields.
+ *
+ * @param {Object}   props               Block edit props.
+ * @param {Object}   props.attributes    Block attributes.
+ * @param {Function} props.setAttributes Block setAttributes.
+ * @return {?Element} Inspector panel.
+ */
+function NfQueryLoopControls( { attributes, setAttributes } ) {
+	const postType = attributes?.query?.postType;
+	const previous = useRef( postType );
+	useEffect( () => {
+		if ( previous.current === postType ) {
+			return;
+		}
+		previous.current = postType;
+		if ( attributes?.query?.nf ) {
+			setAttributes( { query: withoutNf( attributes.query ) } );
+		}
+	}, [ postType, attributes?.query, setAttributes ] );
+	const type = typeEntry( postTypes, postType );
+	if ( ! type ) {
+		return null;
+	}
+	return (
+		<InspectorControls>
+			<NfPanel
+				key={ type.name }
+				type={ type }
+				query={ attributes.query }
+				setAttributes={ setAttributes }
+			/>
+		</InspectorControls>
+	);
+}
+
 const withNfPanel = createHigherOrderComponent(
 	( BlockEdit ) => ( props ) => {
 		if ( props.name !== 'core/query' ) {
 			return <BlockEdit { ...props } />;
 		}
-		const type = typeEntry( postTypes, props.attributes?.query?.postType );
 		return (
 			<>
 				<BlockEdit { ...props } />
-				{ type && (
-					<InspectorControls>
-						<NfPanel
-							type={ type }
-							query={ props.attributes.query }
-							setAttributes={ props.setAttributes }
-						/>
-					</InspectorControls>
-				) }
+				<NfQueryLoopControls
+					attributes={ props.attributes }
+					setAttributes={ props.setAttributes }
+				/>
 			</>
 		);
 	},
