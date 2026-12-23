@@ -43,6 +43,7 @@ export function buildChecks( health ) {
 		cache = {},
 		limits = {},
 		slots = [],
+		mirror = {},
 	} = health;
 	const counts = jobCounts( health.jobs );
 	const checks = [];
@@ -186,6 +187,9 @@ export function buildChecks( health ) {
 	checks.push( cronCheck );
 
 	checks.push( limitsCheck( cache, limits ), slotsCheck( slots ) );
+	if ( mirror.fields && mirror.fields.length > 0 ) {
+		checks.push( mirrorCheck( mirror ) );
+	}
 	return checks;
 }
 
@@ -331,5 +335,75 @@ function slotsCheck( slots ) {
 			),
 			sum( 'used' )
 		),
+	};
+}
+
+/**
+ * Mirrored fields with their row counts, and the last drift check.
+ *
+ * @param {Object} mirror Mirror part of the answer: `fields` ({ key, name, rows }) and `last` (or null).
+ * @return {Object} Check.
+ */
+function mirrorCheck( mirror ) {
+	const { fields, last } = mirror;
+	const list = fields
+		.map( ( field ) =>
+			sprintf(
+				/* translators: 1: meta key, 2: number of rows. */
+				__( '%1$s (%2$d rows)', 'normalized-fields' ),
+				field.name,
+				field.rows
+			)
+		)
+		.join( ', ' );
+	const check = {
+		id: 'mirror',
+		title: __( 'Postmeta mirror', 'normalized-fields' ),
+		tone: 'neutral',
+		label: __( 'On', 'normalized-fields' ),
+		text: sprintf(
+			/* translators: %s: list of meta keys with row counts. */
+			__(
+				'These fields are copied to the WordPress meta table: %s.',
+				'normalized-fields'
+			),
+			list
+		),
+	};
+	if ( ! last ) {
+		return {
+			...check,
+			text: `${ check.text } ${ __( 'The daily drift check has not run yet.', 'normalized-fields' ) }`,
+		};
+	}
+	if ( last.drifted > 0 ) {
+		return {
+			...check,
+			tone: 'warning',
+			label: __( 'Drift found', 'normalized-fields' ),
+			text: `${ check.text } ${ sprintf(
+				/* translators: 1: number of copies, 2: date and time. */
+				__(
+					'%1$d copies differ from NF (checked %2$s). To rewrite them, run: wp nf job run mirror_drift --args=\'{"fix":true}\'',
+					'normalized-fields'
+				),
+				last.drifted,
+				whenSeconds( last.time )
+			) }`,
+		};
+	}
+	return {
+		...check,
+		tone: 'success',
+		label: __( 'In step', 'normalized-fields' ),
+		text: `${ check.text } ${ sprintf(
+			/* translators: 1: number of copies checked, 2: date and time. */
+			__(
+				'Last check: %1$d copies match NF (%2$s).',
+				'normalized-fields'
+			),
+			last.checked,
+			whenSeconds( last.time )
+		) }`,
 	};
 }

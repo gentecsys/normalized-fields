@@ -36,6 +36,16 @@ final class PostmetaMirror {
 	public const OPTION = 'nf_mirror_fields';
 
 	/**
+	 * Option holding the result of the last drift check.
+	 */
+	public const DRIFT_OPTION = 'nf_mirror_drift';
+
+	/**
+	 * Cron event of the scheduled drift check.
+	 */
+	public const CRON_EVENT = 'nf_mirror_drift_check';
+
+	/**
 	 * ACF types that hold one scalar (or one ID).
 	 *
 	 * @var string[]
@@ -89,8 +99,9 @@ final class PostmetaMirror {
 	 * @param FieldMap      $fields     Field map.
 	 * @param \Closure      $definition Field definition by key: fn( string ): array|false.
 	 * @param \Closure|null $configured Keys chosen to mirror: fn(): string[] (default: the option, the filter, switch decisions).
+	 * @param \Closure|null $start      Queues the drift job: fn( array $args ): string (default: nothing is queued).
 	 */
-	public function __construct( private Store $store, private FieldMap $fields, private \Closure $definition, private ?\Closure $configured = null ) {}
+	public function __construct( private Store $store, private FieldMap $fields, private \Closure $definition, private ?\Closure $configured = null, private ?\Closure $start = null ) {}
 
 	/**
 	 * Add the hooks.
@@ -102,6 +113,163 @@ final class PostmetaMirror {
 		add_action( 'add_option_' . self::OPTION, array( $this, 'reset' ) );
 		add_action( 'delete_option_' . self::OPTION, array( $this, 'reset' ) );
 		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 20, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'admin_init', array( $this, 'syncSchedule' ) );
+		add_action( self::CRON_EVENT, array( $this, 'queueCheck' ) );
+	}
+
+	/**
+	 * Keep the daily drift check scheduled while fields are mirrored, and unscheduled when none are. Runs only in the
+	 * admin, so a visitor request never writes the cron option.
+	 *
+	 * @return void
+	 */
+	public function syncSchedule(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$next = wp_next_scheduled( self::CRON_EVENT );
+		if ( array() !== $this->configured() ) {
+			if ( false === $next ) {
+				wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::CRON_EVENT );
+			}
+		} elseif ( false !== $next ) {
+			wp_clear_scheduled_hook( self::CRON_EVENT );
+		}
+	}
+
+	/**
+	 * Cron event: queue a read-only drift check. The job does the work in slices; nothing is changed unless the
+	 * `nf/compat/mirror_drift_fix` filter returns true.
+	 *
+	 * @return void
+	 */
+	public function queueCheck(): void {
+		if ( null === $this->start || array() === $this->configured() || ! Upgrader::isCurrent() ) {
+			return;
+		}
+		/**
+		 * Whether the scheduled drift check rewrites copies that differ from NF's value (default: only report).
+		 *
+		 * @param bool $fix Reconcile.
+		 */
+		$fix = (bool) apply_filters( 'nf/compat/mirror_drift_fix', false ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		( $this->start )( array( 'fix' => $fix ) );
+	}
+
+	/**
+	 * Mirrored field keys the mirror can write, in order.
+	 *
+	 * @return string[]
+	 */
+	public function mirroredKeys(): array {
+		return array_values( array_filter( $this->configured(), fn( string $key ): bool => null !== $this->mirrorable( $key ) ) );
+	}
+
+	/**
+	 * Mirrored fields with the number of copies each has in the core meta tables (rows whose `_<name>` row holds its key).
+	 *
+	 * @return array<int,array{key:string,name:string,rows:int}>
+	 */
+	public function usage(): array {
+		global $wpdb;
+		$out = array();
+		foreach ( $this->mirroredKeys() as $key ) {
+			$def = $this->mirrorable( $key );
+			if ( null === $def ) {
+				continue;
+			}
+			$rows = 0;
+			foreach ( self::TARGETS as [ , $suffix ] ) {
+				$table = (string) $wpdb->$suffix;
+				$rows += (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE meta_key = %s AND meta_value = %s", '_' . $def->name, $key ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			}
+			$out[] = array(
+				'key'  => $key,
+				'name' => $def->name,
+				'rows' => $rows,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Compare one batch of a field's copies with NF's values. A copy is a row whose `_<name>` row holds the field key.
+	 *
+	 * @param string $key    Field key.
+	 * @param int    $target Index into the meta tables (1 post, 2 term, 3 user, 4 comment).
+	 * @param int    $after  Last `_<name>` meta ID seen in this table.
+	 * @param int    $limit  Most copies to look at.
+	 * @param bool   $fix    Rewrite copies that differ.
+	 * @return array{checked:int,drifted:int,fixed:int,last:int,more:bool}
+	 */
+	public function checkBatch( string $key, int $target, int $after, int $limit, bool $fix ): array {
+		global $wpdb;
+		$result = array(
+			'checked' => 0,
+			'drifted' => 0,
+			'fixed'   => 0,
+			'last'    => $after,
+			'more'    => false,
+		);
+		$def    = $this->mirrorable( $key );
+		$type   = ObjectType::tryFrom( $target );
+		if ( null === $def || null === $type || ! isset( self::TARGETS[ $target ] ) ) {
+			return $result;
+		}
+		[ , $suffix, $column ] = self::TARGETS[ $target ];
+		$table                 = (string) $wpdb->$suffix;
+		$references            = $wpdb->get_results( $wpdb->prepare( "SELECT meta_id, {$column} AS object_id FROM {$table} WHERE meta_key = %s AND meta_value = %s AND meta_id > %d ORDER BY meta_id LIMIT %d", '_' . $def->name, $key, $after, $limit + 1 ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+		$references            = is_array( $references ) ? $references : array();
+		$result['more']        = count( $references ) > $limit;
+		foreach ( array_slice( $references, 0, $limit ) as $row ) {
+			$id                = (int) $row['object_id'];
+			$result['last']    = (int) $row['meta_id'];
+			$expected          = $this->expected( $type, $id, $def );
+			$actual            = $this->rows( $table, $column, $id, $def->name );
+			$result['checked'] = $result['checked'] + 1;
+			if ( false === $expected || $this->matches( $expected, $actual ) ) {
+				continue;
+			}
+			$result['drifted'] = $result['drifted'] + 1;
+			if ( $fix ) {
+				$this->mirror( $type, $id, $def );
+				$result['fixed'] = $result['fixed'] + 1;
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * Whether the copy rows hold what NF holds.
+	 *
+	 * @param string|null                    $expected NF's value as meta text, null when NF has none.
+	 * @param array<int,array<string,mixed>> $actual   The copy's rows.
+	 * @return bool
+	 */
+	private function matches( ?string $expected, array $actual ): bool {
+		if ( null === $expected ) {
+			return array() === $actual;
+		}
+		return 1 === count( $actual ) && (string) $actual[0]['meta_value'] === $expected;
+	}
+
+	/**
+	 * What the copy of a field should hold.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @param FieldDef   $def  Field.
+	 * @return string|null|false Meta text, null when NF has no value, false when the value cannot be mirrored.
+	 */
+	private function expected( ObjectType $type, int $id, FieldDef $def ): string|null|false {
+		$stored   = $this->store->get( $type, $id, $def->key );
+		$field    = ( $this->definition )( $def->key );
+		$acf_type = is_array( $field ) ? (string) ( $field['type'] ?? '' ) : '';
+		$value    = null === $stored ? null : TypeMap::fieldMeta( $stored, $acf_type, $def->table, false );
+		if ( is_array( $value ) ) {
+			return false;
+		}
+		return null === $value ? null : (string) $value;
 	}
 
 	/**
@@ -208,11 +376,8 @@ final class PostmetaMirror {
 		global $wpdb;
 		[ $meta, $suffix, $column ] = self::TARGETS[ $type->value ];
 		$table                      = (string) $wpdb->$suffix;
-		$stored                     = $this->store->get( $type, $id, $def->key );
-		$field                      = ( $this->definition )( $def->key );
-		$acf_type                   = is_array( $field ) ? (string) ( $field['type'] ?? '' ) : '';
-		$value                      = null === $stored ? null : TypeMap::fieldMeta( $stored, $acf_type, $def->table, false );
-		if ( is_array( $value ) ) {
+		$value                      = $this->expected( $type, $id, $def );
+		if ( false === $value ) {
 			return; // An off-type value (an array in a scalar field) is not mirrored.
 		}
 		$reference = '_' . $def->name;
@@ -224,7 +389,7 @@ final class PostmetaMirror {
 			$changed = $this->put( $table, $column, $id, $def->name, null );
 			$changed = $this->put( $table, $column, $id, $reference, null ) || $changed;
 		} else {
-			$changed = $this->put( $table, $column, $id, $def->name, (string) $value );
+			$changed = $this->put( $table, $column, $id, $def->name, $value );
 			$changed = $this->put( $table, $column, $id, $reference, $def->key ) || $changed;
 		}
 		if ( $changed ) {

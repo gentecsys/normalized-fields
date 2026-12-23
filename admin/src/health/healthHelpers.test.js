@@ -108,3 +108,25 @@ test( 'query columns', () => {
 	assert.equal( missing.command, 'wp nf pivot sync' );
 	assert.equal( missing.tone, 'warning' );
 } );
+
+test( 'no mirror check when no field is mirrored', () => {
+	assert.equal(
+		h
+			.buildChecks( { ...base(), mirror: {} } )
+			.some( ( c ) => c.id === 'mirror' ),
+		false
+	);
+} );
+
+test( 'mirror check lists fields with rows and warns on drift', () => {
+	const fields = [ { key: 'field_a', name: 'book_title', rows: 12 } ];
+	const check = ( last ) =>
+		h
+			.buildChecks( { ...base(), mirror: { fields, last } } )
+			.find( ( c ) => c.id === 'mirror' );
+	assert.match( check( null ).text, /book_title \(12 rows\)/ );
+	assert.equal( check( null ).tone, 'neutral' );
+	const clean = { time: 1, fix: false, checked: 12, drifted: 0, fixed: 0 };
+	assert.equal( check( clean ).tone, 'success' );
+	assert.equal( check( { ...clean, drifted: 2 } ).tone, 'warning' );
+} );
