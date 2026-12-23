@@ -266,4 +266,29 @@ class QueryLoopTest extends WP_UnitTestCase {
 		QueryLoop::flush();
 		$this->assertSame( array( 8 ), $map->mapQueryVars( $args, $block )['post__in'] );
 	}
+
+	/**
+	 * An over-cap spec runs the capped ID query once across views.
+	 */
+	public function test_over_cap_is_remembered(): void {
+		add_filter( 'nf/rest/core_nf_max_ids', static fn() => 2 );
+		$runs          = 0;
+		$map           = $this->mapper();
+		$this->matches = array( 7, 9, 11 );
+		$this->total   = 3;
+		add_filter(
+			'nf/rest/core_nf_max_ids',
+			static function ( $cap ) use ( &$runs ) {
+				++$runs;
+				return $cap;
+			},
+			20
+		);
+		$spec  = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
+		$block = $this->block( array( 'nf' => $spec ) );
+		$map->mapQueryVars( array( 'post_type' => 'page', 'posts_per_page' => 3, 'offset' => 0 ), $block );
+		$map->mapQueryVars( array( 'post_type' => 'page', 'posts_per_page' => 3, 'offset' => 3 ), $block );
+		remove_all_filters( 'nf/rest/core_nf_max_ids' );
+		$this->assertSame( 1, $runs );
+	}
 }

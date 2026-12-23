@@ -74,7 +74,7 @@ final class QueryLoop {
 	 */
 	private static function key( array $parts ): string {
 		$ver = wp_cache_get( 'ql_ver', self::GROUP );
-		return md5( (string) wp_json_encode( array( $parts, is_string( $ver ) ? $ver : '', wp_cache_get_last_changed( 'posts' ), (int) \NF\Storage\FieldMap::generation() ) ) );
+		return md5( (string) wp_json_encode( array( $parts, is_string( $ver ) ? $ver : '', wp_cache_get_last_changed( 'posts' ), wp_cache_get_last_changed( 'terms' ), (int) \NF\Storage\FieldMap::generation() ) ) );
 	}
 
 	/**
@@ -109,10 +109,15 @@ final class QueryLoop {
 		$status = is_string( $status ) ? $status : '';
 		$key    = self::key( array( 'ids', $spec, $type, $status ) );
 		$ids    = wp_cache_get( $key, self::GROUP );
+		if ( 'over' === $ids ) {
+			return $this->pagedVars( $vars, $spec, $type, $status );
+		}
 		if ( ! is_array( $ids ) ) {
 			$ids = $this->query->matchingIds( $spec, $type, $status, true );
 			if ( is_array( $ids ) ) {
 				wp_cache_set( $key, $ids, self::GROUP, 300 );
+			} elseif ( $ids instanceof \WP_Error && 'nf_rest_limit_exceeded' === $ids->get_error_code() && 'matches' === ( $ids->get_error_data()['limit'] ?? '' ) ) {
+				wp_cache_set( $key, 'over', self::GROUP, 300 );
 			}
 		}
 		if ( $ids instanceof \WP_Error && 'nf_rest_limit_exceeded' === $ids->get_error_code() && 'matches' === ( $ids->get_error_data()['limit'] ?? '' ) ) {
