@@ -24,6 +24,11 @@ defined( 'ABSPATH' ) || exit;
 final class SearchIndexAdapter implements AdapterInterface {
 
 	/**
+	 * Most posts reindexed at shutdown in one request; Relevanssi's own batch indexer covers the rest.
+	 */
+	private const MAX_REINDEX = 50;
+
+	/**
 	 * Posts whose NF values changed in this request.
 	 *
 	 * @var array<int,true>
@@ -95,7 +100,7 @@ final class SearchIndexAdapter implements AdapterInterface {
 	 * Reindex the changed posts once.
 	 */
 	public function flush(): void {
-		$ids          = array_keys( $this->queued );
+		$ids          = array_slice( array_keys( $this->queued ), 0, self::MAX_REINDEX );
 		$this->queued = array();
 		foreach ( $ids as $id ) {
 			if ( null !== $this->reindex ) {

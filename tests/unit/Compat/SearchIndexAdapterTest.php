@@ -78,4 +78,19 @@ class SearchIndexAdapterTest extends WP_UnitTestCase {
 		$adapter->flush();
 		$this->assertSame( array( $this->post ), $done );
 	}
+
+	public function test_register_adds_the_hooks(): void {
+		$this->adapter()->register();
+		$this->assertNotFalse( has_filter( 'relevanssi_content_to_index' ) );
+		$this->assertNotFalse( has_action( 'nf/store/changed' ) );
+	}
+
+	public function test_reindex_is_capped_per_request(): void {
+		$adapter = $this->adapter( $done );
+		for ( $i = 1; $i <= 80; $i++ ) {
+			$adapter->onStoreChanged( ObjectType::Post->value, $i );
+		}
+		$adapter->flush();
+		$this->assertCount( 50, $done );
+	}
 }
