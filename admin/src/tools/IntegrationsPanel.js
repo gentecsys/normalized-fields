@@ -14,10 +14,21 @@ import {
 
 const PATH = '/nf/v1/admin/tools/integrations';
 
+/**
+ * Whether an answer has the scanner report's shape (anything else is shown as a load error, never rendered).
+ *
+ * @param {Object|undefined} data Answer.
+ * @return {boolean} Whether it is a report.
+ */
+const isReport = ( data ) =>
+	Array.isArray( data?.plugins ) &&
+	typeof data?.suggested === 'object' &&
+	data.suggested !== null;
+
 function Plugin( { plugin } ) {
 	const [ tone, label ] = STATUS[ pluginStatus( plugin ) ];
 	return (
-		<li className="nf-card nf-tools__card">
+		<li className="nf-card nf-integrations__card">
 			<div className="nf-tools__head">
 				<h4 className="nf-tools__subtitle">{ plugin.label }</h4>
 				<span className={ `nf-badge nf-badge--${ tone }` }>
@@ -88,7 +99,9 @@ export default function IntegrationsPanel() {
 
 	useEffect( () => {
 		apiFetch( { path: PATH } )
-			.then( setReport )
+			.then( ( data ) =>
+				isReport( data ) ? setReport( data ) : setFailed( true )
+			)
 			.catch( () => setFailed( true ) );
 	}, [] );
 
@@ -96,6 +109,9 @@ export default function IntegrationsPanel() {
 		setBusy( true );
 		try {
 			const next = await apiFetch( { path: PATH, method: 'POST' } );
+			if ( ! isReport( next ) ) {
+				throw new Error( 'nf_bad_report' );
+			}
 			setReport( next );
 			const message = __( 'The adapters are on.', 'normalized-fields' );
 			notify( 'success', message );

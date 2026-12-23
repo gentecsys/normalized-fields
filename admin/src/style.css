@@ -1664,6 +1664,11 @@ a.nf-collection-title:focus-visible {
 	margin: 0;
 }
 
+.nf-integrations__card {
+	margin: 0;
+	padding: 16px 20px;
+}
+
 .nf-integrations__group {
 	margin-top: 24px;
 }
