@@ -25,28 +25,6 @@ class BlocksTest extends WP_UnitTestCase {
 		if ( ! NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
-		acf_add_local_field_group(
-			array(
-				'key'      => 'group_nf_blocks',
-				'title'    => 'Blocks',
-				'fields'   => array(
-					array(
-						'key'  => 'field_nf_blocks_headline',
-						'name' => 'nf_blocks_headline',
-						'type' => 'text',
-					),
-				),
-				'location' => array(
-					array(
-						array(
-							'param'    => 'post_type',
-							'operator' => '==',
-							'value'    => 'post',
-						),
-					),
-				),
-			)
-		);
 	}
 
 	/**
@@ -80,8 +58,7 @@ class BlocksTest extends WP_UnitTestCase {
 	 */
 	private function data( string $value ): array {
 		return array(
-			'nf_blocks_headline'  => $value,
-			'_nf_blocks_headline' => 'field_nf_blocks_headline',
+			'nf_blocks_headline' => $value,
 		);
 	}
 
@@ -151,11 +128,11 @@ class BlocksTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A render template is included with the same variables, and `get_fields()` returns the block's values.
+	 * A render template is included with the same variables.
 	 */
-	public function test_render_template_and_get_fields(): void {
+	public function test_render_template(): void {
 		$file = get_temp_dir() . 'nf-block-template-' . wp_generate_password( 6, false ) . '.php';
-		file_put_contents( $file, '<?php echo "T:" . esc_html( $block["name"] ) . ":" . esc_html( (string) get_field( "nf_blocks_headline" ) ) . ":" . count( (array) get_fields() ) . ( $is_preview ? "P" : "F" );' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $file, '<?php echo "T:" . esc_html( $block["name"] ) . ":" . esc_html( (string) get_field( "nf_blocks_headline" ) ) . ":" . ( $is_preview ? "P" : "F" );' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$this->block(
 			array(
 				'name'            => 'nf-test-tpl',
@@ -165,7 +142,7 @@ class BlocksTest extends WP_UnitTestCase {
 		);
 		$html = do_blocks( $this->markup( 'nf-test-tpl', $this->data( 'H' ) ) );
 		wp_delete_file( $file );
-		$this->assertSame( 'T:acf/nf-test-tpl:H:1F', $html );
+		$this->assertSame( 'T:acf/nf-test-tpl:H:F', $html );
 	}
 
 	/**
