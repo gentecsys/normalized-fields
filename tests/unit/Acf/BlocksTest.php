@@ -18,13 +18,46 @@ class BlocksTest extends WP_UnitTestCase {
 	private array $names = array();
 
 	/**
-	 * Skip when real ACF is loaded: it has its own blocks.
+	 * Local registry state before the test, by property name.
+	 *
+	 * @var array<string,mixed>
+	 */
+	private array $registry = array();
+
+	/**
+	 * Skip when real ACF is loaded: it has its own blocks. Register the headline field in memory only.
 	 */
 	public function set_up() {
 		parent::set_up();
 		if ( ! NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
+		$local = NF\Plugin::localRegistry();
+		foreach ( array( 'groups', 'fields', 'aliases', 'children' ) as $name ) {
+			$this->registry[ $name ] = ( new ReflectionProperty( $local, $name ) )->getValue( $local );
+		}
+		acf_add_local_field_group(
+			array(
+				'key'      => 'group_nf_blocks',
+				'title'    => 'Blocks',
+				'fields'   => array(
+					array(
+						'key'  => 'field_nf_blocks_headline',
+						'name' => 'nf_blocks_headline',
+						'type' => 'text',
+					),
+				),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'post_type',
+							'operator' => '==',
+							'value'    => 'nf_blocks_none',
+						),
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -33,6 +66,13 @@ class BlocksTest extends WP_UnitTestCase {
 	public function tear_down() {
 		foreach ( $this->names as $name ) {
 			acf_unregister_block_type( $name );
+		}
+		if ( array() !== $this->registry ) {
+			$local = NF\Plugin::localRegistry();
+			foreach ( $this->registry as $name => $value ) {
+				( new ReflectionProperty( $local, $name ) )->setValue( $local, $value );
+			}
+			$this->registry = array();
 		}
 		parent::tear_down();
 	}
@@ -58,7 +98,8 @@ class BlocksTest extends WP_UnitTestCase {
 	 */
 	private function data( string $value ): array {
 		return array(
-			'nf_blocks_headline' => $value,
+			'nf_blocks_headline'  => $value,
+			'_nf_blocks_headline' => 'field_nf_blocks_headline',
 		);
 	}
 
