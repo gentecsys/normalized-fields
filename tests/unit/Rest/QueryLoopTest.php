@@ -89,7 +89,12 @@ class QueryLoopTest extends WP_UnitTestCase {
 
 		$bad  = array( 'where' => array( 'nope' => array( 'eq' => 'x' ) ) );
 		$fire = 0;
-		add_action( 'nf/query_loop/refused', function () use ( &$fire ) { ++$fire; } );
+		add_action(
+			'nf/query_loop/refused',
+			function () use ( &$fire ) {
+				++$fire;
+			}
+		);
 		$vars = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => $bad ) ) );
 		$this->assertSame( array( 0 ), $vars['post__in'] );
 		$this->assertSame( 1, $fire );
