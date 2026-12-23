@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace NF\Compat;
 
 use NF\Install\Upgrader;
-use NF\Storage\DataTable;
 use NF\Storage\ObjectType;
 use NF\Storage\Store;
 
@@ -18,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Relevanssi builds its index from post content and `wp_postmeta`, so NF-only values are missing from it. This adapter
- * adds the post's top-level text and textarea values to the content Relevanssi indexes, and asks it to reindex a post
+ * adds the post's text and textarea values (top level, inside groups and inside Series rows) to the content Relevanssi indexes, and asks it to reindex a post
  * once, at shutdown, after NF changed that post's values. Reads only; it never writes an NF table.
  *
  * It follows Relevanssi's custom field setting (`relevanssi_index_fields`), as Relevanssi does for values in
@@ -125,19 +124,10 @@ final class SearchIndexAdapter implements AdapterInterface {
 		if ( array() === $names ) {
 			return '';
 		}
-		$rows  = ( $this->fields )();
 		$parts = array();
-		foreach ( array_keys( $this->store->topLevelWithValues( ObjectType::Post, $id ) ) as $field_id ) {
-			$row = $rows[ $field_id ] ?? null;
-			if ( null === $row || ! in_array( (string) $row['data_table'], array( DataTable::Str->value, DataTable::Text->value ), true ) || 1 === (int) $row['multi'] ) {
-				continue;
-			}
-			if ( null !== $names && ! isset( $names[ (string) $row['field_name'] ] ) ) {
-				continue;
-			}
-			$value = $this->store->get( ObjectType::Post, $id, (string) $row['field_key'] );
-			if ( is_string( $value ) && '' !== trim( $value ) ) {
-				$parts[] = wp_strip_all_tags( $value );
+		foreach ( ( new SearchableText( $this->store, $this->fields ) )->values( $id ) as $entry ) {
+			if ( null === $names || isset( $names[ $entry['name'] ] ) ) {
+				$parts[] = $entry['value'];
 			}
 		}
 		return implode( ' ', $parts );
