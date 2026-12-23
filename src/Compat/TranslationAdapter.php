@@ -179,7 +179,8 @@ final class TranslationAdapter implements AdapterInterface {
 			if ( $once && array() !== $have ) {
 				return false;
 			}
-			if ( $rows === array_map( static fn( array $row ): array => array_intersect_key( $row, $names ), $have ) ) {
+			$same = array_map( static fn( array $row ): array => array_intersect_key( $row, $names ), $have );
+			if ( $same === $rows ) {
 				return false;
 			}
 			$this->store->setRows( $post, $to, $key, $rows );

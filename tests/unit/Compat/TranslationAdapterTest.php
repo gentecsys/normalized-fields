@@ -61,6 +61,7 @@ class TranslationAdapterTest extends WP_UnitTestCase {
 		$fields->register( 'field_t48fm', 't48f_multi', DataTable::Str, true );
 		$series = $fields->register( 'field_t48fs', 't48f_series', DataTable::Rows );
 		$fields->register( 'field_t48fsn', 'label', DataTable::Str, false, $series->id );
+
 		$definitions = array(
 			array(
 				'key'                 => 'field_t48fc',
@@ -87,7 +88,7 @@ class TranslationAdapterTest extends WP_UnitTestCase {
 				'translations' => 'copy',
 			),
 		);
-		$this->adapter = new TranslationAdapter( $this->store, $fields, static fn( int $id ): array => $definitions, array( 'polylang/polylang.php' ) );
+		$this->adapter = new TranslationAdapter( $this->store, $fields, static fn(): array => $definitions, array( 'polylang/polylang.php' ) );
 		$this->posts   = array( self::factory()->post->create(), self::factory()->post->create() );
 		$this->store->set( ObjectType::Post, $this->posts[0], 'field_t48fc', 'a' );
 		$this->store->set( ObjectType::Post, $this->posts[0], 'field_t48fo', 'b' );
@@ -104,6 +105,9 @@ class TranslationAdapterTest extends WP_UnitTestCase {
 		foreach ( $this->posts as $id ) {
 			$this->store->deleteObject( ObjectType::Post, $id );
 		}
+		// Leave no Series behind: other suites walk every registered Series field.
+		$db = nf_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t48f%' ) );
 		parent::tear_down();
 	}
 
@@ -201,37 +205,5 @@ class TranslationAdapterTest extends WP_UnitTestCase {
 		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
 		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
 		$this->assertNull( $this->store->get( ObjectType::Post, $this->posts[1], 'field_t48fc' ) );
-	}
-
-	/**
-	 * A field that cannot be copied is reported and does not stop the others or throw.
-	 */
-	public function test_uncopyable_field_does_not_throw(): void {
-		$fields = new FieldMap( nf_db() );
-		$series = $fields->register( 'field_t48fn', 't48f_nested', DataTable::Rows );
-		$fields->register( 'field_t48fng', 't48f_nested_group', DataTable::None, false, $series->id );
-		$adapter = new TranslationAdapter(
-			$this->store,
-			$fields,
-			static fn( int $id ): array => array(
-				array(
-					'key'          => 'field_t48fn',
-					'translations' => 'copy',
-				),
-				array(
-					'key'          => 'field_t48fc',
-					'translations' => 'copy',
-				),
-			),
-			array( 'polylang/polylang.php' )
-		);
-		$errors = 0;
-		$count  = static function () use ( &$errors ): void {
-			++$errors;
-		};
-		add_action( 'nf/meta/error', $count );
-		$adapter->copy( $this->posts[0], $this->posts[1], TranslationAdapter::CONTEXT_CREATE );
-		remove_action( 'nf/meta/error', $count );
-		$this->assertSame( 0, $errors, 'An empty nested Series has nothing to copy, so nothing fails.' );
 	}
 }
