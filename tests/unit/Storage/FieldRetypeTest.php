@@ -98,7 +98,8 @@ class FieldRetypeTest extends WP_UnitTestCase {
 				'type' => 'text',
 			)
 		);
-		$this->assertSame( $def->id, $after->id );
+		$this->assertNotSame( $def->id, $after->id, 'A retyped field gets a new id; the old one is only purged.' );
+		$this->assertSame( 0, $this->rowsOf( 'nf_fields', array( $def->id ) ), 'The old row is gone once its values are.' );
 		$this->assertSame( DataTable::Str, $after->table );
 		$this->assertSame( 0, $this->rowsOf( 'nf_rows', array( $def->id ) ) );
 		$this->assertSame( 0, $this->rowsOf( 'nf_str', $family ) );
@@ -135,5 +136,25 @@ class FieldRetypeTest extends WP_UnitTestCase {
 		Plugin::store()->set( ObjectType::Post, $post, $def->key, 'kept' );
 		Plugin::retype()->retype( $def, DataTable::Str, false );
 		$this->assertSame( 1, $this->rowsOf( 'nf_str', array( $def->id ) ) );
+	}
+
+	/**
+	 * Values saved while the purge is still running survive it: the purge reaches the old ids only.
+	 */
+	public function test_values_saved_during_the_purge_survive(): void {
+		$def  = Plugin::fields()->register( 'field_t42f6_during', 't42f6_during', DataTable::Str );
+		$post = self::factory()->post->create();
+		Plugin::store()->set( ObjectType::Post, $post, $def->key, 'old' );
+		$retype = Plugin::retype();
+		$ids    = $retype->family( $def );
+		$retype->clear( $def );
+
+		$new = Plugin::fields()->byKey( $def->key );
+		$this->assertNotSame( $def->id, $new->id );
+		Plugin::store()->set( ObjectType::Post, $post, $new->key, 'saved after the change' );
+		$retype->purgeChunk( $ids ); // What the queued job does after the change.
+		Plugin::store()->refresh( ObjectType::Post, $post );
+		$this->assertSame( 'saved after the change', Plugin::store()->get( ObjectType::Post, $post, $new->key ) );
+		$this->assertSame( 1, $this->rowsOf( 'nf_str', array( $new->id ) ) );
 	}
 }

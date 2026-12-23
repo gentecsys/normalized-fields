@@ -115,9 +115,22 @@ final class FieldRetype {
 	 * @return void
 	 */
 	public function clear( FieldDef $def ): void {
-		$ids = $this->family( $def );
+		$defs = $this->familyDefs( $def );
+		$ids  = array_map( static fn( FieldDef $d ): int => $d->id, $defs );
 		$this->releaseSlots( $ids );
 		$this->clearSide( $ids );
+		// The old ids leave the map and only the purge touches them; the fields come back under new ids, so values
+		// saved from now on are never in the purge's reach.
+		foreach ( $defs as $old ) {
+			$this->fields->retire( $old );
+		}
+		$renamed = array();
+		foreach ( $defs as $old ) {
+			$parent = $renamed[ $old->parentId ] ?? 0;
+			$fresh  = $this->fields->register( $old->key, $old->name, $old->table, $old->multi, $parent );
+
+			$renamed[ $old->id ] = $fresh->id;
+		}
 		$done = $this->purgeChunk( $ids );
 		if ( ! $done ) {
 			if ( null !== $this->queue ) {
@@ -128,6 +141,27 @@ final class FieldRetype {
 				} while ( ! $done );
 			}
 		}
+	}
+
+	/**
+	 * The field and its registered sub-fields, parents before children.
+	 *
+	 * @param FieldDef $def Field.
+	 * @return FieldDef[]
+	 */
+	private function familyDefs( FieldDef $def ): array {
+		$defs = array( $def->id => $def );
+		$todo = array( $def->id );
+		while ( array() !== $todo ) {
+			$id = array_shift( $todo );
+			foreach ( $this->fields->children( $id ) as $child ) {
+				if ( ! isset( $defs[ $child->id ] ) ) {
+					$defs[ $child->id ] = $child;
+					$todo[]             = $child->id;
+				}
+			}
+		}
+		return array_values( $defs );
 	}
 
 	/**
@@ -147,6 +181,9 @@ final class FieldRetype {
 			if ( $gone >= self::CHUNK ) {
 				$done = false;
 			}
+		}
+		if ( $done ) {
+			$this->fields->discardRetired( $ids );
 		}
 		return $done;
 	}

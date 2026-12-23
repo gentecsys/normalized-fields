@@ -186,7 +186,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $res->get_status() );
 		$after = \NF\Plugin::fields()->byKey( $price['key'] );
 		$this->assertSame( \NF\Storage\DataTable::Str, $after->table );
-		$this->assertSame( $def->id, $after->id, 'The field keeps its id.' );
+		$this->assertNotSame( $def->id, $after->id, 'A retyped field gets a new id; the old one is only purged.' );
 		$this->assertSame( 0, (int) nf_db()->select( 'SELECT COUNT(*) AS n FROM ' . nf_db()->table( 'nf_dec' ) . ' WHERE field_id = ?', array( $def->id ) )[0]['n'] );
 
 		// No values: changes straight away.
