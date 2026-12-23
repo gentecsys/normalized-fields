@@ -27,6 +27,8 @@ class QueryLoopTest extends WP_UnitTestCase {
 
 	/**
 	 * Total the stubbed count returns.
+	 *
+	 * @var int
 	 */
 	private int $total = 0;
 
