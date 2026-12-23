@@ -8,7 +8,7 @@ const defaultConfig = require( '@wordpress/scripts/config/webpack.config' );
 const MIB = 1024 * 1024;
 
 /*
- * Five entries: the admin page app (index), the edit form on the post edit screen (edit-form), the block editor's Block Bindings source (bindings-editor) the SEO content-analysis feed (seo-analysis) and the Query Loop variations and inspector (query-loop).
+ * Five entries: the admin page app (index), the edit form on the post edit screen (edit-form), the block editor's Block Bindings source (bindings-editor), the SEO content-analysis feed (seo-analysis) and the Query Loop variations and inspector (query-loop).
  */
 const path = require( 'path' );
 

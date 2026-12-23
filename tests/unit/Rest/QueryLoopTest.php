@@ -124,6 +124,18 @@ class QueryLoopTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A core-only sort needs no ID list, so a large post type never hits the match cap.
+	 */
+	public function test_core_sort_without_filter_skips_the_id_query(): void {
+		$map           = $this->mapper();
+		$this->matches = range( 1, 5 );
+		$vars          = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => array( 'orderby' => 'title', 'order' => 'desc' ) ) ) );
+		$this->assertArrayNotHasKey( 'post__in', $vars );
+		$this->assertSame( 'title', $vars['orderby'] );
+		$this->assertSame( 'DESC', $vars['order'] );
+	}
+
+	/**
 	 * The editor is offered only exposed, filterable fields of the post type.
 	 */
 	public function test_filterable_fields_for_the_editor(): void {

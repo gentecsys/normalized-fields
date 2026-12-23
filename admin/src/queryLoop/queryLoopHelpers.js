@@ -92,6 +92,19 @@ export function variationFor( type ) {
 	return {
 		name: `nf-query-${ type.name }`,
 		namespace: `nf/query-${ type.name }`,
-		query: { postType: type.name, nf: {} },
+		query: {
+			perPage: 3,
+			pages: 0,
+			offset: 0,
+			postType: type.name,
+			order: 'desc',
+			orderBy: 'date',
+			author: '',
+			search: '',
+			exclude: [],
+			sticky: '',
+			inherit: false,
+			nf: {},
+		},
 	};
 }
