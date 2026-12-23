@@ -218,7 +218,7 @@ final class Blocks {
 		$block = array_merge(
 			$type,
 			array(
-				'id'    => '' !== (string) ( $attributes['id'] ?? '' ) ? (string) $attributes['id'] : 'block_' . $post_id . '_' . ( ++$this->counter ),
+				'id'    => '' !== (string) ( $attributes['id'] ?? '' ) ? (string) $attributes['id'] : self::generatedId( $attributes, $post_id, ++$this->counter ),
 				'name'  => $name,
 				'data'  => (array) ( $attributes['data'] ?? array() ),
 				'align' => (string) ( $attributes['align'] ?? $type['align'] ),
@@ -248,6 +248,19 @@ final class Blocks {
 			$html = (string) ob_get_clean();
 		}
 		return $html;
+	}
+
+	/**
+	 * Id of a block that saved none, shaped like ACF's (`block_` and a hash, no other underscore), so the id decodes as
+	 * a block and `get_field()` reads its data.
+	 *
+	 * @param array<string,mixed> $attributes Saved block attributes.
+	 * @param int                 $post_id    Post being rendered.
+	 * @param int                 $position   Position of the block in this request.
+	 * @return string
+	 */
+	private static function generatedId( array $attributes, int $post_id, int $position ): string {
+		return 'block_' . md5( (string) wp_json_encode( array( $attributes, $post_id, $position ) ) );
 	}
 
 	/**

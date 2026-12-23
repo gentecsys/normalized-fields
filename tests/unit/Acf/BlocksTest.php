@@ -169,6 +169,32 @@ class BlocksTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A block that saved no id gets an ACF-shaped one, so `get_field()` reads its data even for a field no group defines.
+	 */
+	public function test_block_without_id_serves_its_data(): void {
+		$seen = array();
+		$this->block(
+			array(
+				'name'            => 'nf-test-noid',
+				'title'           => 'No id',
+				'render_callback' => static function ( $block ) use ( &$seen ) {
+					$seen = array( $block['id'], \NF\Acf\PostId::decode( $block['id'] )['type'] );
+					echo esc_html( (string) get_field( 'nf_blocks_free' ) );
+				},
+			)
+		);
+		$markup = '<!-- wp:acf/nf-test-noid ' . wp_json_encode(
+			array(
+				'name' => 'acf/nf-test-noid',
+				'data' => array( 'nf_blocks_free' => 'Free text' ),
+			)
+		) . ' /-->';
+		$this->assertSame( 'Free text', do_blocks( $markup ) );
+		$this->assertMatchesRegularExpression( '/^block_[a-f0-9]{32}$/', $seen[0] );
+		$this->assertSame( 'block', $seen[1] );
+	}
+
+	/**
 	 * A render template is included with the same variables.
 	 */
 	public function test_render_template(): void {
