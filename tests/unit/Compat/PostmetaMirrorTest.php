@@ -85,6 +85,10 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 			fn(): array => $this->chosen
 		);
 		$this->mirror->register();
+		// The DDL above commits, so copies left by earlier tests stay: start from none.
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test clears its own meta keys.
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s OR meta_key LIKE %s", $wpdb->esc_like( 't48_' ) . '%', $wpdb->esc_like( '_t48_' ) . '%' ) );
 		$this->post = self::factory()->post->create();
 	}
 
