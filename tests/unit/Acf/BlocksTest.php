@@ -1,6 +1,6 @@
 <?php
 /**
- * ACF Blocks: registration and server rendering (WP 4.7a).
+ * ACF Blocks: registration and server rendering.
  *
  * @package NF
  */

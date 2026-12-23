@@ -114,7 +114,7 @@ final class BlockData {
 			return $pre;
 		}
 		$key = ( $hidden ? '_' : '' ) . (string) $name;
-		return array_key_exists( $key, $this->meta[ $post_id ] ) ? $this->meta[ $post_id ][ $key ] : '__return_null';
+		return $this->meta[ $post_id ][ $key ] ?? '__return_null';
 	}
 
 	/**

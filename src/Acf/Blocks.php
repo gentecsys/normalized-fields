@@ -53,6 +53,7 @@ final class Blocks {
 	 */
 	public function register(): void {
 		add_action( 'init', array( $this, 'registerPending' ), 20 );
+		add_action( 'init', array( $this, 'registerPending' ), 99 );
 		add_filter( 'block_type_metadata_settings', array( $this, 'metadataSettings' ), 10, 2 );
 	}
 

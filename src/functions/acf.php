@@ -923,11 +923,11 @@ if ( ! function_exists( 'acf_setup_meta' ) ) {
 	 *
 	 * @param array<string,mixed> $meta    Data.
 	 * @param mixed               $post_id Id, such as a block id.
-	 * @param bool                $reset   Also make it the id read when none is given.
+	 * @param bool                $is_main Also make it the id read when none is given.
 	 * @return void
 	 */
-	function acf_setup_meta( $meta = array(), $post_id = 0, $reset = false ) {
-		\NF\Plugin::blockData()->setup( (array) $meta, (string) $post_id, (bool) $reset );
+	function acf_setup_meta( $meta = array(), $post_id = 0, $is_main = false ) {
+		\NF\Plugin::blockData()->setup( (array) $meta, (string) $post_id, (bool) $is_main );
 	}
 }
 
