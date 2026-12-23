@@ -75,11 +75,11 @@ final class MirrorDriftJob implements JobInterface {
 		if ( ! isset( $keys[ $k ] ) ) {
 			return $this->finish( $state );
 		}
-		$batch             = $this->mirror->checkBatch( $keys[ $k ], absint( $state['target'] ), absint( $state['after'] ), self::BATCH, ! empty( $state['fix'] ) );
-		$state['checked']  = absint( $state['checked'] ) + $batch['checked'];
-		$state['drifted']  = absint( $state['drifted'] ) + $batch['drifted'];
-		$state['fixed']    = absint( $state['fixed'] ) + $batch['fixed'];
-		$state['after']    = $batch['last'];
+		$batch            = $this->mirror->checkBatch( $keys[ $k ], absint( $state['target'] ), absint( $state['after'] ), self::BATCH, ! empty( $state['fix'] ) );
+		$state['checked'] = absint( $state['checked'] ) + $batch['checked'];
+		$state['drifted'] = absint( $state['drifted'] ) + $batch['drifted'];
+		$state['fixed']   = absint( $state['fixed'] ) + $batch['fixed'];
+		$state['after']   = $batch['last'];
 		if ( $batch['more'] ) {
 			return $state;
 		}

@@ -250,14 +250,43 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Change or remove a copy the way raw SQL would, behind the mirror's back.
+	 *
+	 * @param int         $id    Post ID.
+	 * @param string      $key   Meta key.
+	 * @param string|null $value New value, null to delete the row.
+	 */
+	private function rawSet( int $id, string $key, ?string $value ): void {
+		global $wpdb;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery -- Test writes the core table directly.
+		if ( null === $value ) {
+			$wpdb->delete(
+				$wpdb->postmeta,
+				array(
+					'post_id'  => $id,
+					'meta_key' => $key,
+				)
+			);
+			return;
+		}
+		$wpdb->update(
+			$wpdb->postmeta,
+			array( 'meta_value' => $value ),
+			array(
+				'post_id'  => $id,
+				'meta_key' => $key,
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery
+	}
+
+	/**
 	 * Raw SQL changes to a copy are counted, and rewritten only when asked.
 	 */
 	public function test_drift_check_reports_and_fixes(): void {
-		global $wpdb;
 		$this->store->set( ObjectType::Post, $this->post, 'field_t48n', 7 );
 		$this->store->set( ObjectType::Post, $this->post, 'field_t48t', 'same' );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test changes the copy the way raw SQL would.
-		$wpdb->update( $wpdb->postmeta, array( 'meta_value' => '99' ), array( 'post_id' => $this->post, 'meta_key' => 't48_num' ) ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+		$this->rawSet( $this->post, 't48_num', '99' );
 		$report = $this->mirror->checkBatch( 'field_t48n', 1, 0, 100, false );
 		$this->assertSame( 1, $report['checked'] );
 		$this->assertSame( 1, $report['drifted'] );
@@ -274,12 +303,10 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 	 * A copy deleted by raw SQL while its key row stays is drift; batches page by meta ID.
 	 */
 	public function test_drift_check_finds_a_deleted_copy_and_pages(): void {
-		global $wpdb;
 		$other = self::factory()->post->create();
 		$this->store->set( ObjectType::Post, $this->post, 'field_t48n', 1 );
 		$this->store->set( ObjectType::Post, $other, 'field_t48n', 2 );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test removes the copy the way raw SQL would.
-		$wpdb->delete( $wpdb->postmeta, array( 'post_id' => $other, 'meta_key' => 't48_num' ) ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+		$this->rawSet( $other, 't48_num', null );
 		$first = $this->mirror->checkBatch( 'field_t48n', 1, 0, 1, false );
 		$this->assertTrue( $first['more'] );
 		$this->assertSame( 0, $first['drifted'] );
@@ -293,11 +320,9 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 	 * The job walks every mirrored field and keeps its result.
 	 */
 	public function test_drift_job_records_its_result(): void {
-		global $wpdb;
 		delete_option( PostmetaMirror::DRIFT_OPTION );
 		$this->store->set( ObjectType::Post, $this->post, 'field_t48n', 7 );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test changes the copy the way raw SQL would.
-		$wpdb->update( $wpdb->postmeta, array( 'meta_value' => '5' ), array( 'post_id' => $this->post, 'meta_key' => 't48_num' ) ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+		$this->rawSet( $this->post, 't48_num', '5' );
 		$job   = new NF\Compat\MirrorDriftJob( $this->mirror );
 		$state = $job->init( array() );
 		$steps = 0;
@@ -340,10 +365,16 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 		);
 		$mirror->queueCheck();
 		$this->assertSame( array( array( 'fix' => false ) ), $started );
-		$none = new PostmetaMirror( $this->store, new FieldMap( nf_db() ), static fn(): array|false => false, static fn(): array => array(), static function () use ( &$started ): string {
-			$started[] = 'none';
-			return '';
-		} );
+		$none = new PostmetaMirror(
+			$this->store,
+			new FieldMap( nf_db() ),
+			static fn(): array|false => false,
+			static fn(): array => array(),
+			static function () use ( &$started ): string {
+				$started[] = 'none';
+				return '';
+			}
+		);
 		$none->queueCheck();
 		$this->assertCount( 1, $started );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
