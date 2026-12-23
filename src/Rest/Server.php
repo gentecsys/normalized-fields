@@ -37,6 +37,7 @@ final class Server {
 		( new UrlOnlyReads() )->register();
 		( new AnonymousPolicy( $this->query ) )->register();
 		( new CoreExtension( $this->objects, $this->query ) )->register();
+		( new QueryLoop( $this->query ) )->register();
 	}
 
 	/**
