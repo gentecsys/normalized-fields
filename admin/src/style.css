@@ -1653,6 +1653,30 @@ a.nf-collection-title:focus-visible {
 	margin-top: 20px;
 }
 
+.nf-integrations__suggest {
+	align-items: center;
+	padding: 12px 16px;
+	border-radius: 8px;
+	background: var(--nf-stone-50);
+}
+
+.nf-integrations__suggest p {
+	margin: 0;
+}
+
+.nf-integrations__card {
+	margin: 0;
+	padding: 16px 20px;
+}
+
+.nf-integrations__group {
+	margin-top: 24px;
+}
+
+.nf-integrations__group .nf-tools__subtitle {
+	margin: 0;
+}
+
 .nf-tools__row .components-base-control {
 	flex: 0 1 320px;
 }

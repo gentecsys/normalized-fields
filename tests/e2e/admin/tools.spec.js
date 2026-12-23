@@ -75,6 +75,31 @@ const switchDoc = () => ( {
 } );
 
 /**
+ * The scanner report for the given plugins; after the approve POST every available adapter is on.
+ *
+ * @param {Object[]} plugins  Plugins.
+ * @param {boolean}  approved Whether the admin approved.
+ * @return {Object} Report.
+ */
+const integrations = ( plugins, approved ) => {
+	const list = plugins.map( ( plugin ) => ( {
+		...plugin,
+		enabled: plugin.available && ( approved || plugin.enabled ),
+	} ) );
+	return {
+		plugins: list,
+		suggested: {
+			shim: false,
+			adapters_enable: list
+				.filter( ( plugin ) => plugin.available && ! plugin.enabled )
+				.map( ( plugin ) => plugin.adapter ),
+			mirror_fields: [],
+			unsupported: [],
+		},
+	};
+};
+
+/**
  * Answer the tools routes.
  *
  * @param {import('@playwright/test').Page} page  Page.
@@ -110,6 +135,14 @@ async function answer( page, state ) {
 					state.switchDoc.collections[ 0 ].blockers = [];
 				}
 				return route.fulfill( { json: state.switchDoc } );
+			}
+			if ( url.includes( '/tools/integrations' ) ) {
+				if ( route.request().method() === 'POST' ) {
+					state.approved = true;
+				}
+				return route.fulfill( {
+					json: integrations( state.plugins ?? [], state.approved ),
+				} );
 			}
 			if ( url.includes( '/tools/port' ) ) {
 				const { action, group } = route.request().postDataJSON();
@@ -295,4 +328,58 @@ test( 'the switch panel shows blockers and stores a decision', async ( {
 		'The decision could not be saved.'
 	);
 	await expect( decision ).toHaveValue( 'unsupported' );
+} );
+
+test( 'the plugin panel lists known plugins and switches adapters on', async ( {
+	page,
+} ) => {
+	const plugin = ( key, label, area, rest ) => ( {
+		key,
+		label,
+		area,
+		cover: [ 'meta', 'adapter' ],
+		adapter: '',
+		available: false,
+		enabled: false,
+		...rest,
+	} );
+	const state = {
+		switchDoc: switchDoc(),
+		started: [],
+		plugins: [
+			plugin( 'relevanssi', 'Relevanssi', 'search', {
+				adapter: 'search-index',
+				available: true,
+			} ),
+			plugin( 'elasticpress', 'ElasticPress', 'search', {
+				adapter: 'elasticpress',
+			} ),
+			plugin( 'yoast', 'Yoast SEO', 'seo', {
+				adapter: 'seo-analysis',
+				available: true,
+				enabled: true,
+			} ),
+		],
+	};
+	await login( page );
+	await answer( page, state );
+	await page.goto( TOOLS );
+
+	const panel = page.getByRole( 'region', {
+		name: 'Other plugins on this site',
+	} );
+	const cards = panel.locator( '.nf-integrations__card' );
+	await expect( cards ).toHaveCount( 3 );
+	// SEO comes before search, whatever the order of the answer.
+	await expect( cards.nth( 0 ) ).toContainText( 'Yoast SEO' );
+	await expect( cards.nth( 0 ) ).toContainText( 'Adapter on' );
+	await expect( cards.nth( 1 ) ).toContainText( 'Adapter off' );
+	await expect( cards.nth( 2 ) ).toContainText( 'No adapter yet' );
+
+	await panel.getByRole( 'button', { name: 'Switch it on' } ).click();
+	await expect( cards.nth( 1 ) ).toContainText( 'Adapter on' );
+	await expect(
+		panel.getByRole( 'button', { name: 'Switch it on' } )
+	).toHaveCount( 0 );
+	expect( state.approved ).toBe( true );
 } );
