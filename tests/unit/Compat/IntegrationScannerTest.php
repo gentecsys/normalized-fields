@@ -28,7 +28,7 @@ class IntegrationScannerTest extends TestCase {
 			array( 'facet-index' ),
 			array( 'field_a', 'field_a', 'field_b' )
 		);
-		$by_key  = array_column( $report['plugins'], null, 'key' );
+		$by_key = array_column( $report['plugins'], null, 'key' );
 		$this->assertSame( array( 'yoast', 'facetwp' ), array_keys( $by_key ) );
 		$this->assertTrue( $by_key['yoast']['enabled'] );
 		$this->assertTrue( $by_key['facetwp']['available'] );
