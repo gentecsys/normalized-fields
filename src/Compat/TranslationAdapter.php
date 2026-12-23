@@ -139,8 +139,13 @@ final class TranslationAdapter implements AdapterInterface {
 			if ( '' === $key || null === $mode || ! in_array( $mode, self::APPLIES[ $context ], true ) ) {
 				continue;
 			}
-			if ( $this->copyField( $from, $to, $key, TranslationMode::CopyOnce === $mode ) ) {
-				$written[] = $key;
+			try {
+				if ( $this->copyField( $from, $to, $key, TranslationMode::CopyOnce === $mode ) ) {
+					$written[] = $key;
+				}
+			} catch ( \Throwable $e ) {
+				// A field NF cannot copy (for example a nested Series) must not break the translation plugin's save.
+				do_action( 'nf/meta/error', $e, $key, $to ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			}
 		}
 		if ( array() !== $written ) {
