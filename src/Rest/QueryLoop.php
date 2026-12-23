@@ -11,7 +11,7 @@ namespace NF\Rest;
 
 /**
  * Maps `query.nf` of a `core/query` block to the same matching IDs the REST preview uses
- * (`CoreExtension::narrow()`), under the same limits as `/query`.
+ * (`CoreExtension::narrow()`), with the editor's rules: the attribute is saved content, not visitor input.
  */
 final class QueryLoop {
 
@@ -49,7 +49,10 @@ final class QueryLoop {
 			return $vars;
 		}
 		$status = $vars['post_status'] ?? '';
-		$ids    = $this->query->matchingIds( $spec, $type, is_string( $status ) ? $status : '' );
+
+		// The spec is the block's saved attribute, not visitor input: match as the editor's preview does, so visitors
+		// see the same rows and a page view never counts against the visitor's REST rate limit.
+		$ids = $this->query->matchingIds( $spec, $type, is_string( $status ) ? $status : '', true );
 		if ( ! is_array( $ids ) ) {
 			// Refused or busy: show no rows rather than an unfiltered list.
 			do_action( 'nf/query_loop/refused', $ids, $type ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores

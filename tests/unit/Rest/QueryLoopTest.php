@@ -36,8 +36,11 @@ class QueryLoopTest extends WP_UnitTestCase {
 
 	/**
 	 * Mapper with a private registry and a stubbed ID query.
+	 *
+	 * @param string                    $mode Anonymous REST mode.
+	 * @param \NF\Rest\LoadControl|null $load Load control (rate limit and cold slots).
 	 */
-	private function mapper(): QueryLoop {
+	private function mapper( string $mode = 'open', ?\NF\Rest\LoadControl $load = null ): QueryLoop {
 		$r = new LocalRegistry();
 		$r->addGroup(
 			array(
@@ -50,9 +53,9 @@ class QueryLoopTest extends WP_UnitTestCase {
 			)
 		);
 		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
-		update_option( 'nf_rest_anonymous_mode', 'open' );
+		update_option( 'nf_rest_anonymous_mode', $mode );
 		$ids = fn(): array => $this->matches;
-		return new QueryLoop( new QueryController( $r, new Exposure(), new Headers(), $ids ) );
+		return new QueryLoop( new QueryController( $r, new Exposure(), new Headers(), $ids, null, null, null, null, $load ) );
 	}
 
 	/**
@@ -124,5 +127,50 @@ class QueryLoopTest extends WP_UnitTestCase {
 		$spec          = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
 		$front         = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => $spec ) ) );
 		$this->assertSame( array( 11, 12 ), $front['post__in'] );
+	}
+
+	/**
+	 * Visitors see the rows the editor's preview shows, whatever the anonymous REST mode: the attribute is saved
+	 * content, not visitor input.
+	 */
+	public function test_visitors_get_the_editors_rows(): void {
+		$spec = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
+		foreach ( array( 'profiles', 'off' ) as $mode ) {
+			$map           = $this->mapper( $mode );
+			$this->matches = array( 21, 22 );
+			wp_set_current_user( 0 );
+			$visitor = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => $spec ) ) );
+			wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+			$editor = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => $spec ) ) );
+			$this->assertSame( array( 21, 22 ), $visitor['post__in'], $mode );
+			$this->assertSame( $editor['post__in'], $visitor['post__in'], $mode );
+		}
+	}
+
+	/**
+	 * A visitor's page views are not charged against the REST rate limit.
+	 */
+	public function test_page_views_are_not_rate_limited(): void {
+		$budget = static fn(): array => array(
+			'tight'  => 1,
+			'loose'  => 1,
+			'window' => 60,
+		);
+		add_filter( 'nf/rest/cost_budget', $budget );
+		$totals  = array();
+		$counter = static function ( string $key, int $cost ) use ( &$totals ): int {
+			$totals[ $key ] = ( $totals[ $key ] ?? 0 ) + $cost;
+			return $totals[ $key ];
+		};
+		$load          = new \NF\Rest\LoadControl( new \NF\Rest\ColdSlots(), new \NF\Rest\RateLimiter( $counter ), static fn(): string => '203.0.113.9' );
+		$map           = $this->mapper( 'profiles', $load );
+		$this->matches = array( 5 );
+		wp_set_current_user( 0 );
+		$this->assertNotNull( $load->admit( 5 ), 'the budget is spent' );
+		for ( $i = 0; $i < 5; $i++ ) {
+			$vars = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) ) );
+			$this->assertSame( array( 5 ), $vars['post__in'] );
+		}
+		remove_filter( 'nf/rest/cost_budget', $budget );
 	}
 }

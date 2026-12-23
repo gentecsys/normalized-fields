@@ -563,10 +563,12 @@ final class QueryController {
 	 * @param array<string,mixed> $spec      The `nf` parameter: where, any, all, related, tax, row, search.
 	 * @param string              $post_type Post type.
 	 * @param string              $status    Core `status` parameter (authenticated requests only).
+	 * @param bool                $trusted   The spec comes from saved content, not from the visitor (a Query Loop
+	 *                                       block on the front end): no anonymous gate and no rate limit, as for an editor.
 	 * @return int[]|\WP_Error|\WP_REST_Response IDs, or the refusal.
 	 */
-	public function matchingIds( array $spec, string $post_type, string $status = '' ): array|\WP_Error|\WP_REST_Response {
-		$anon   = LimitScope::limited();
+	public function matchingIds( array $spec, string $post_type, string $status = '', bool $trusted = false ): array|\WP_Error|\WP_REST_Response {
+		$anon   = ! $trusted && LimitScope::limited();
 		$fields = $this->fieldsFor( $post_type );
 		$params = array_intersect_key( $spec, array_flip( array( 'where', 'any', 'all', 'related', 'tax', 'row', 'search' ) ) );
 		if ( $anon ) {
