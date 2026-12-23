@@ -181,6 +181,35 @@ final class Plugin {
 	private static ?Core\Jobs\JobRunner $jobs = null;
 
 	/**
+	 * The translation adapter (Polylang, WPML).
+	 *
+	 * @return Compat\TranslationAdapter
+	 */
+	public static function translationAdapter(): Compat\TranslationAdapter {
+		return new Compat\TranslationAdapter(
+			self::store(),
+			self::fields(),
+			static function ( int $post_id ): array {
+				$out = array();
+				foreach ( self::localRegistry()->groups(
+					array(
+						'post'      => $post_id,
+						'post_type' => (string) get_post_type( $post_id ),
+					)
+				) as $group ) {
+					if ( isset( $group['active'] ) && ! $group['active'] ) {
+						continue;
+					}
+					foreach ( self::localRegistry()->fields( (string) $group['key'] ) as $field ) {
+						$out[] = $field;
+					}
+				}
+				return $out;
+			}
+		);
+	}
+
+	/**
 	 * The postmeta mirror (Layer 4).
 	 *
 	 * @var Compat\PostmetaMirror|null
@@ -615,6 +644,7 @@ final class Plugin {
 		$services[] = new Compat\AdapterRegistry(
 			array(
 				new Compat\SeoAnalysisAdapter(),
+				self::translationAdapter(),
 				new Compat\BulkImportAdapter( array( self::pivotSync(), 'beginBulk' ), array( self::pivotSync(), 'endBulk' ) ),
 				new Compat\SearchIndexAdapter( self::store(), static fn(): array => Storage\FieldMap::rows( self::db() ) ),
 			)

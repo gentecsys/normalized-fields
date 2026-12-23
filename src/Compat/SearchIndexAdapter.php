@@ -20,6 +20,10 @@ defined( 'ABSPATH' ) || exit;
  * Relevanssi builds its index from post content and `wp_postmeta`, so NF-only values are missing from it. This adapter
  * adds the post's top-level text and textarea values to the content Relevanssi indexes, and asks it to reindex a post
  * once, at shutdown, after NF changed that post's values. Reads only; it never writes an NF table.
+ *
+ * It follows Relevanssi's custom field setting (`relevanssi_index_fields`), as Relevanssi does for values in
+ * `wp_postmeta`: none (the default) adds nothing, `all` and `visible` add every NF text field, and a comma-separated
+ * list adds only the fields named in it.
  */
 final class SearchIndexAdapter implements AdapterInterface {
 
@@ -117,11 +121,18 @@ final class SearchIndexAdapter implements AdapterInterface {
 	 * @param int $id Post ID.
 	 */
 	public function text( int $id ): string {
+		$names = $this->indexedNames();
+		if ( array() === $names ) {
+			return '';
+		}
 		$rows  = ( $this->fields )();
 		$parts = array();
 		foreach ( array_keys( $this->store->topLevelWithValues( ObjectType::Post, $id ) ) as $field_id ) {
 			$row = $rows[ $field_id ] ?? null;
 			if ( null === $row || ! in_array( (string) $row['data_table'], array( DataTable::Str->value, DataTable::Text->value ), true ) || 1 === (int) $row['multi'] ) {
+				continue;
+			}
+			if ( null !== $names && ! isset( $names[ (string) $row['field_name'] ] ) ) {
 				continue;
 			}
 			$value = $this->store->get( ObjectType::Post, $id, (string) $row['field_key'] );
@@ -130,6 +141,29 @@ final class SearchIndexAdapter implements AdapterInterface {
 			}
 		}
 		return implode( ' ', $parts );
+	}
+
+	/**
+	 * Field names Relevanssi's custom field setting asks for: null for every field, an empty array for none.
+	 *
+	 * @return array<string,true>|null
+	 */
+	private function indexedNames(): ?array {
+		$setting = trim( (string) get_option( 'relevanssi_index_fields', '' ) );
+		if ( '' === $setting || 'none' === $setting ) {
+			return array();
+		}
+		if ( 'all' === $setting || 'visible' === $setting ) {
+			return null;
+		}
+		$names = array();
+		foreach ( explode( ',', $setting ) as $name ) {
+			$name = trim( $name );
+			if ( '' !== $name ) {
+				$names[ $name ] = true;
+			}
+		}
+		return $names;
 	}
 
 	/**

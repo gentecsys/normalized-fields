@@ -12,9 +12,11 @@ namespace NF\Compat;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * WP All Import saves posts without WordPress's importer actions, so NF's bulk path would not start. This adapter starts
- * it on the plugin's own before and after actions; pivots and rollups are then rebuilt once at the end. Values still go
- * through the ACF API (update_field), so they land in NF. A request that stops early is flushed on shutdown.
+ * WP All Import saves posts without WordPress's importer actions, so NF's bulk path would not start. WP All Import runs
+ * an import in several requests, and its only per-request signal is the per-record action, so the bulk path starts on
+ * the import's first action and on each record (starting is idempotent) and ends only when the whole import completes.
+ * Each batch request in between is synced once at shutdown (past the per-request cap, as rebuild jobs), never record by
+ * record. Values still go through the ACF API (update_field), so they land in NF.
  */
 final class BulkImportAdapter implements AdapterInterface {
 
@@ -45,19 +47,20 @@ final class BulkImportAdapter implements AdapterInterface {
 	 * Add the hooks.
 	 */
 	public function register(): void {
-		add_action( 'pmxi_before_post_import', array( $this, 'start' ), 10, 0 );
-		add_action( 'pmxi_after_post_import', array( $this, 'finish' ), 20, 0 );
+		add_action( 'pmxi_before_xml_import', array( $this, 'start' ), 10, 0 );
+		add_action( 'pmxi_before_post_import', array( $this, 'start' ), 10, 0 ); // Fires per record: keeps later batch requests in bulk.
+		add_action( 'pmxi_after_xml_import', array( $this, 'finish' ), 20, 0 ); // Once, when the whole import is complete.
 	}
 
 	/**
-	 * Import started.
+	 * Import or record started.
 	 */
 	public function start(): void {
 		( $this->begin )();
 	}
 
 	/**
-	 * Import ended.
+	 * Whole import ended.
 	 */
 	public function finish(): void {
 		( $this->end )();

@@ -48,6 +48,12 @@ class SearchIndexAdapterTest extends WP_UnitTestCase {
 		$fields->register( 'field_t48gn', 't48g_num', DataTable::Int );
 		$fields->register( 'field_t48gm', 't48g_multi', DataTable::Str, true );
 		$this->post = self::factory()->post->create();
+		update_option( 'relevanssi_index_fields', 'all' );
+	}
+
+	public function tear_down() {
+		delete_option( 'relevanssi_index_fields' );
+		parent::tear_down();
 	}
 
 	private function adapter( ?array &$reindexed = null ): SearchIndexAdapter {
@@ -102,5 +108,19 @@ class SearchIndexAdapterTest extends WP_UnitTestCase {
 		}
 		$adapter->flush();
 		$this->assertCount( 50, $done );
+	}
+
+	public function test_follows_relevanssis_custom_field_setting(): void {
+		$fields = new FieldMap( nf_db() );
+		$fields->register( 'field_t48gs', 't48g_second', DataTable::Str );
+		$this->store->set( ObjectType::Post, $this->post, 'field_t48gt', 'Alpha' );
+		$this->store->set( ObjectType::Post, $this->post, 'field_t48gs', 'Beta' );
+		$post = get_post( $this->post );
+		update_option( 'relevanssi_index_fields', '' );
+		$this->assertSame( 'Body', $this->adapter()->content( 'Body', $post ), 'none: nothing added' );
+		update_option( 'relevanssi_index_fields', 'visible' );
+		$this->assertSame( 'Body Alpha Beta', $this->adapter()->content( 'Body', $post ) );
+		update_option( 'relevanssi_index_fields', 'other, t48g_second' );
+		$this->assertSame( 'Body Beta', $this->adapter()->content( 'Body', $post ), 'list: only the named fields' );
 	}
 }
