@@ -287,6 +287,45 @@ final class FieldMap {
 	}
 
 	/**
+	 * Key prefix of a field that left the map: its values wait for the purge job, and the key and name are free
+	 * for the field's next registration.
+	 */
+	public const RETIRED_PREFIX = 'retired:';
+
+	/**
+	 * Take a field out of the map under a retired key, name and parent, keeping its field_id for the purge.
+	 *
+	 * @param FieldDef $def Field.
+	 * @return void
+	 */
+	public function retire( FieldDef $def ): void {
+		$retired = self::RETIRED_PREFIX . $def->id;
+		$this->db->execute(
+			'UPDATE ' . $this->db->table( 'nf_fields' ) . ' SET field_key = ?, field_name = ?, parent_id = 0, row_count = 0, distinct_count = 0 WHERE field_id = ?',
+			array( $retired, $retired, $def->id )
+		);
+		++self::$generation; // Every map and the shared copy read the fields again.
+	}
+
+	/**
+	 * Delete retired fields whose values are gone. Live fields are never deleted here.
+	 *
+	 * @param int[] $ids Field ids.
+	 * @return void
+	 */
+	public function discardRetired( array $ids ): void {
+		if ( array() === $ids ) {
+			return;
+		}
+		$in = implode( ',', array_fill( 0, count( $ids ), '?' ) );
+		$this->db->execute(
+			'DELETE FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_id IN (' . $in . ') AND field_key LIKE ?',
+			array_merge( array_map( 'absint', $ids ), array( self::RETIRED_PREFIX . '%' ) )
+		);
+		++self::$generation;
+	}
+
+	/**
 	 * Rename a registered field (its name changed in the definition). Values are kept: they belong to the field id.
 	 *
 	 * @param string $key  Field key.
