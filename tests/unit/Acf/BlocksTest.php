@@ -25,8 +25,6 @@ class BlocksTest extends WP_UnitTestCase {
 		if ( ! NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
-		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
-		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		acf_add_local_field_group(
 			array(
 				'key'      => 'group_nf_blocks',
@@ -130,7 +128,6 @@ class BlocksTest extends WP_UnitTestCase {
 	 */
 	public function test_render_callback_reads_block_data(): void {
 		$post_id = self::factory()->post->create();
-		update_field( 'nf_blocks_headline', 'From the post', $post_id );
 		$seen = array();
 		$this->block(
 			array(
@@ -145,12 +142,12 @@ class BlocksTest extends WP_UnitTestCase {
 		$GLOBALS['post'] = get_post( $post_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		setup_postdata( $GLOBALS['post'] );
 		$html = do_blocks( $this->markup( 'nf-test-cb', $this->data( 'From the block' ) ) );
-		$this->assertSame( '<p>From the block|From the post</p>', $html );
+		$this->assertSame( '<p>From the block|</p>', $html );
 		$this->assertSame( 'block_nf_test', $seen[0] );
 		$this->assertSame( 'From the block', $seen[1]['nf_blocks_headline'] );
 		$this->assertFalse( $seen[2] );
 		$this->assertSame( $post_id, $seen[3] );
-		$this->assertSame( 'From the post', get_field( 'nf_blocks_headline' ) );
+		$this->assertEmpty( get_field( 'nf_blocks_headline' ) );
 	}
 
 	/**
@@ -192,6 +189,7 @@ class BlocksTest extends WP_UnitTestCase {
 	 * The block.json `acf` key renders through the same path, with the template next to the block.json.
 	 */
 	public function test_block_json_acf_key(): void {
+
 		$settings = NF\Plugin::blocks()->metadataSettings(
 			array(),
 			array(

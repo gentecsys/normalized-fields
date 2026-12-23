@@ -172,7 +172,8 @@ final class Blocks {
 		if ( ! is_array( $acf ) || empty( $metadata['name'] ) ) {
 			return $settings;
 		}
-		$name  = (string) $metadata['name'];
+		$name = (string) $metadata['name'];
+
 		$block = $this->defaults(
 			array(
 				'name'            => $name,
@@ -198,9 +199,9 @@ final class Blocks {
 	/**
 	 * Server render of an ACF block.
 	 *
-	 * @param array<string,mixed>  $attributes Saved block attributes.
-	 * @param string               $content    Inner blocks markup.
-	 * @param \WP_Block|null       $wp_block   Block instance.
+	 * @param array<string,mixed> $attributes Saved block attributes.
+	 * @param string              $content    Inner blocks markup.
+	 * @param \WP_Block|null      $wp_block   Block instance.
 	 * @return string
 	 */
 	public function render( array $attributes, string $content = '', ?\WP_Block $wp_block = null ): string {
@@ -282,6 +283,7 @@ final class Blocks {
 				'acf_block_version' => 2,
 			)
 		);
+
 		$block['name']       = self::prefixed( sanitize_key( str_replace( 'acf/', '', (string) $block['name'] ) ) );
 		$block['name']       = 'acf/' === $block['name'] ? '' : $block['name'];
 		$block['keywords']   = is_string( $block['keywords'] ) ? array_filter( explode( ' ', $block['keywords'] ) ) : (array) $block['keywords'];
@@ -360,13 +362,13 @@ final class Blocks {
 	/**
 	 * Include the block's template with ACF's variables in scope.
 	 *
-	 * @param string               $path       Template path, absolute or relative to the theme.
-	 * @param array<string,mixed>  $block      Block.
-	 * @param string               $content    Inner blocks markup.
-	 * @param bool                 $is_preview Editor preview.
-	 * @param int                  $post_id    Post being edited or viewed.
-	 * @param \WP_Block|null       $wp_block   Block instance.
-	 * @param array<string,mixed>  $context    Block context.
+	 * @param string              $path       Template path, absolute or relative to the theme.
+	 * @param array<string,mixed> $block      Block.
+	 * @param string              $content    Inner blocks markup.
+	 * @param bool                $is_preview Editor preview.
+	 * @param int                 $post_id    Post being edited or viewed.
+	 * @param \WP_Block|null      $wp_block   Block instance.
+	 * @param array<string,mixed> $context    Block context.
 	 * @return void
 	 */
 	private function template( string $path, array $block, string $content, bool $is_preview, int $post_id, ?\WP_Block $wp_block, array $context ): void {
