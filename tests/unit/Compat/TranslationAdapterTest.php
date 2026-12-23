@@ -62,7 +62,7 @@ class TranslationAdapterTest extends WP_UnitTestCase {
 		$series = $fields->register( 'field_t48fs', 't48f_series', DataTable::Rows );
 		$fields->register( 'field_t48fsn', 'label', DataTable::Str, false, $series->id );
 
-		$definitions = array(
+		$definitions   = array(
 			array(
 				'key'                 => 'field_t48fc',
 				'wpml_cf_preferences' => 1,
