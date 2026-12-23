@@ -36,6 +36,19 @@ test( 'query loop helpers', async () => {
 		orderby: '',
 		order: 'asc',
 	} );
+	// "Starts with" is saved as the prefix grammar ("abc%") and read back as typed.
+	const like = h.buildNf( [
+		{ field: 'city', op: 'like', value: 'Var' },
+		{ field: 'code', op: 'like', value: '50%' },
+		{ field: 'name', op: 'like', value: '%' },
+	] );
+	assert.deepEqual( like, {
+		where: { city: { like: 'Var%' }, code: { like: '50%' } },
+	} );
+	assert.deepEqual(
+		h.parseNf( like ).conditions.map( ( c ) => c.value ),
+		[ 'Var', '50' ]
+	);
 	assert.equal( h.typeEntry( [ { name: 'event' } ], 'event' ).name, 'event' );
 	assert.equal( h.typeEntry( [], 'event' ), null );
 	assert.equal(

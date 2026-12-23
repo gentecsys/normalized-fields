@@ -36,7 +36,16 @@ export function buildNf( conditions, orderby = '', order = 'asc' ) {
 			continue;
 		}
 		const op = OPERATORS.includes( c.op ) ? c.op : 'eq';
-		where[ c.field ] = { ...( where[ c.field ] ?? {} ), [ op ]: value };
+		let saved = value;
+		if ( op === 'like' ) {
+			// "Starts with": the grammar takes a prefix ending in one `%` and no other `%`.
+			const stem = value.replaceAll( '%', '' );
+			if ( stem === '' ) {
+				continue;
+			}
+			saved = `${ stem }%`;
+		}
+		where[ c.field ] = { ...( where[ c.field ] ?? {} ), [ op ]: saved };
 	}
 	const nf = {};
 	if ( Object.keys( where ).length ) {
@@ -61,7 +70,12 @@ export function parseNf( nf ) {
 		nf && typeof nf.where === 'object' && nf.where ? nf.where : {};
 	for ( const [ field, ops ] of Object.entries( where ) ) {
 		for ( const [ op, value ] of Object.entries( ops ?? {} ) ) {
-			conditions.push( { field, op, value: String( value ) } );
+			const text = String( value );
+			conditions.push( {
+				field,
+				op,
+				value: op === 'like' ? text.replace( /%$/, '' ) : text,
+			} );
 		}
 	}
 	return {
