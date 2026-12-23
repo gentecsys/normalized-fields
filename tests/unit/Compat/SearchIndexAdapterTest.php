@@ -20,8 +20,18 @@ use NF\Storage\Store;
  */
 class SearchIndexAdapterTest extends WP_UnitTestCase {
 
+	/**
+	 * Value store.
+	 *
+	 * @var Store
+	 */
 	private Store $store;
 
+	/**
+	 * Post under test.
+	 *
+	 * @var int
+	 */
 	private int $post;
 
 	public function set_up() {
