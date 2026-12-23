@@ -23,6 +23,13 @@ defined( 'ABSPATH' ) || exit;
 final class SearchableText {
 
 	/**
+	 * Values read in this request, by post ID (one instance serves one request's indexing pass).
+	 *
+	 * @var array<int,array<int,array{name:string,key:string,value:string}>>
+	 */
+	private array $memo = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Store    $store  Value store.
@@ -37,6 +44,19 @@ final class SearchableText {
 	 * @return array<int,array{name:string,key:string,value:string}> One entry per value, in field order.
 	 */
 	public function values( int $id ): array {
+		if ( isset( $this->memo[ $id ] ) ) {
+			return $this->memo[ $id ];
+		}
+		return $this->memo[ $id ] = $this->read( $id );
+	}
+
+	/**
+	 * Read a post's values.
+	 *
+	 * @param int $id Post ID.
+	 * @return array<int,array{name:string,key:string,value:string}>
+	 */
+	private function read( int $id ): array {
 		$rows     = ( $this->fields )();
 		$children = array();
 		foreach ( $rows as $row ) {
@@ -52,7 +72,7 @@ final class SearchableText {
 			$table = (string) $row['data_table'];
 			if ( DataTable::Rows->value === $table ) {
 				foreach ( $this->store->getRows( ObjectType::Post, $id, (string) $row['field_key'] ) as $series_row ) {
-					$this->collectRow( $series_row, $name, (string) $row['field_key'], $out );
+					$this->collectRow( $series_row, $children[ $field_id ] ?? array(), $children, $name, $out );
 				}
 			} elseif ( DataTable::None->value === $table ) {
 				foreach ( $children[ $field_id ] ?? array() as $child ) {
@@ -82,19 +102,26 @@ final class SearchableText {
 	}
 
 	/**
-	 * Collect the string values of one Series row (sub-fields keyed by name; nested rows are walked too).
+	 * Collect the single-value text of one Series row, using the sub-fields' storage types; nested Series are walked.
 	 *
-	 * @param array<string,mixed>                                    $series_row Row values.
+	 * @param array<string,mixed>                                    $series_row Row values keyed by sub-field name.
+	 * @param array<int,array<string,mixed>>                         $subs       Sub-field rows of the Series.
+	 * @param array<int,array<int,array<string,mixed>>>              $children   Field rows by parent field ID.
 	 * @param string                                                 $name       Top-level field name.
-	 * @param string                                                 $key        Series field key.
 	 * @param array<int,array{name:string,key:string,value:string}> $out        Collected values.
 	 */
-	private function collectRow( array $series_row, string $name, string $key, array &$out ): void {
-		foreach ( $series_row as $value ) {
-			if ( is_array( $value ) ) {
-				$this->collectRow( $value, $name, $key, $out );
-			} else {
-				$this->push( $value, $name, $key, $out );
+	private function collectRow( array $series_row, array $subs, array $children, string $name, array &$out ): void {
+		foreach ( $subs as $sub ) {
+			$value = $series_row[ (string) $sub['field_name'] ] ?? null;
+			$table = (string) $sub['data_table'];
+			if ( DataTable::Rows->value === $table && is_array( $value ) ) {
+				foreach ( $value as $inner ) {
+					if ( is_array( $inner ) ) {
+						$this->collectRow( $inner, $children[ (int) ( $sub['field_id'] ?? 0 ) ] ?? array(), $children, $name, $out );
+					}
+				}
+			} elseif ( in_array( $table, array( DataTable::Str->value, DataTable::Text->value ), true ) && 1 !== (int) $sub['multi'] ) {
+				$this->push( $value, $name, (string) $sub['field_key'], $out );
 			}
 		}
 	}

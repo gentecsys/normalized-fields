@@ -23,6 +23,13 @@ defined( 'ABSPATH' ) || exit;
 final class SearchWpAdapter implements AdapterInterface {
 
 	/**
+	 * Shared collector.
+	 *
+	 * @var SearchableText|null
+	 */
+	private ?SearchableText $text = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Store         $store   Value store.
@@ -56,6 +63,14 @@ final class SearchWpAdapter implements AdapterInterface {
 	 */
 	public function register(): void {
 		add_filter( 'searchwp\source\post\attributes\meta', array( $this, 'meta' ), 10, 2 );
+		add_action( 'nf/store/changed', array( $this, 'forget' ), 30, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	}
+
+	/**
+	 * Drop the values read so far (NF changed a value).
+	 */
+	public function forget(): void {
+		$this->text = null;
 	}
 
 	/**
@@ -76,12 +91,19 @@ final class SearchWpAdapter implements AdapterInterface {
 			return $value;
 		}
 		$parts = array();
-		foreach ( ( new SearchableText( $this->store, $this->fields ) )->values( $id ) as $entry ) {
+		foreach ( $this->text()->values( $id ) as $entry ) {
 			if ( $entry['name'] === $key ) {
 				$parts[] = $entry['value'];
 			}
 		}
 		return array() === $parts ? $value : implode( ' ', $parts );
+	}
+
+	/**
+	 * The collector, kept so one post's values are read once for all the keys SearchWP asks for.
+	 */
+	private function text(): SearchableText {
+		return $this->text ??= new SearchableText( $this->store, $this->fields );
 	}
 
 	/**

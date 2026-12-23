@@ -38,6 +38,8 @@ class SearchWpAdapterTest extends WP_UnitTestCase {
 		$fields->register( 'field_t48wt', 't48w_text', DataTable::Str );
 		$series = $fields->register( 'field_t48wr', 't48w_rows', DataTable::Rows );
 		$fields->register( 'field_t48wrs', 'title', DataTable::Str, false, $series->id );
+		$fields->register( 'field_t48wrn', 'count', DataTable::Int, false, $series->id );
+		$fields->register( 'field_t48wrm', 'tags', DataTable::Str, true, $series->id );
 		$this->post = self::factory()->post->create();
 	}
 
@@ -79,6 +81,22 @@ class SearchWpAdapterTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( 'First Second', $this->adapter()->meta( '', array( 'post' => $this->post, 'meta_key' => 't48w_rows' ) ) );
+	}
+
+	public function test_series_rows_skip_numbers_and_multi_value_sub_fields(): void {
+		$this->store->setRows(
+			ObjectType::Post,
+			$this->post,
+			'field_t48wr',
+			array(
+				array(
+					'title' => 'Only',
+					'count' => 7,
+					'tags'  => array( 'x', 'y' ),
+				),
+			)
+		);
+		$this->assertSame( 'Only', $this->adapter()->meta( '', array( 'post' => $this->post, 'meta_key' => 't48w_rows' ) ) );
 	}
 
 	public function test_register_adds_the_filter(): void {
