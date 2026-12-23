@@ -103,7 +103,10 @@ final class SearchWpAdapter implements AdapterInterface {
 	 * The collector, kept so one post's values are read once for all the keys SearchWP asks for.
 	 */
 	private function text(): SearchableText {
-		return $this->text ??= new SearchableText( $this->store, $this->fields );
+		if ( null === $this->text ) {
+			$this->text = new SearchableText( $this->store, $this->fields );
+		}
+		return $this->text;
 	}
 
 	/**

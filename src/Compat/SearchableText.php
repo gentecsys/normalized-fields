@@ -47,7 +47,8 @@ final class SearchableText {
 		if ( isset( $this->memo[ $id ] ) ) {
 			return $this->memo[ $id ];
 		}
-		return $this->memo[ $id ] = $this->read( $id );
+		$this->memo[ $id ] = $this->read( $id );
+		return $this->memo[ $id ];
 	}
 
 	/**
@@ -88,9 +89,9 @@ final class SearchableText {
 	/**
 	 * Collect one field's value when it is single-value text.
 	 *
-	 * @param int                                                    $id   Post ID.
-	 * @param array<string,mixed>                                    $row  Field row.
-	 * @param string                                                 $name Top-level field name.
+	 * @param int                                                   $id   Post ID.
+	 * @param array<string,mixed>                                   $row  Field row.
+	 * @param string                                                $name Top-level field name.
 	 * @param array<int,array{name:string,key:string,value:string}> $out  Collected values.
 	 */
 	private function collectField( int $id, array $row, string $name, array &$out ): void {
@@ -104,10 +105,10 @@ final class SearchableText {
 	/**
 	 * Collect the single-value text of one Series row, using the sub-fields' storage types; nested Series are walked.
 	 *
-	 * @param array<string,mixed>                                    $series_row Row values keyed by sub-field name.
-	 * @param array<int,array<string,mixed>>                         $subs       Sub-field rows of the Series.
-	 * @param array<int,array<int,array<string,mixed>>>              $children   Field rows by parent field ID.
-	 * @param string                                                 $name       Top-level field name.
+	 * @param array<string,mixed>                                   $series_row Row values keyed by sub-field name.
+	 * @param array<int,array<string,mixed>>                        $subs       Sub-field rows of the Series.
+	 * @param array<int,array<int,array<string,mixed>>>             $children   Field rows by parent field ID.
+	 * @param string                                                $name       Top-level field name.
 	 * @param array<int,array{name:string,key:string,value:string}> $out        Collected values.
 	 */
 	private function collectRow( array $series_row, array $subs, array $children, string $name, array &$out ): void {
@@ -129,9 +130,9 @@ final class SearchableText {
 	/**
 	 * Add a non-empty string value.
 	 *
-	 * @param mixed                                                  $value Value.
-	 * @param string                                                 $name  Top-level field name.
-	 * @param string                                                 $key   Field key.
+	 * @param mixed                                                 $value Value.
+	 * @param string                                                $name  Top-level field name.
+	 * @param string                                                $key   Field key.
 	 * @param array<int,array{name:string,key:string,value:string}> $out   Collected values.
 	 */
 	private function push( mixed $value, string $name, string $key, array &$out ): void {

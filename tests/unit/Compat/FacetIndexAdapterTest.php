@@ -5,7 +5,7 @@
  * @package NF
  */
 
-// phpcs:disable Squiz.Commenting.FunctionComment.Missing
+// phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.VariableComment.Missing, WordPress.DB.SlowDBQuery, WordPress.Arrays.ArrayDeclarationSpacing
 
 use NF\Compat\FacetIndexAdapter;
 use NF\Storage\DataTable;
