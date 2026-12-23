@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Rest;
 
+use NF\Compat\PostmetaMirror;
 use NF\Core\Jobs\JobRunner;
 use NF\Core\Jobs\Scheduler;
 use NF\Install\Upgrader;
@@ -91,10 +92,39 @@ final class AdminHealthController {
 				'list'  => $slots->size( ColdSlots::LIST ),
 			),
 			'slots'  => $this->slots(),
+			'mirror' => $this->mirror(),
 		);
 		$response = new \WP_REST_Response( $data );
 		$response->header( 'Cache-Control', 'private, no-store' );
 		return $response;
+	}
+
+	/**
+	 * Mirrored fields with their row counts, and the result of the last drift check. Empty while the schema is behind
+	 * or nothing is mirrored.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function mirror(): array {
+		if ( ! Upgrader::isCurrent() ) {
+			return array();
+		}
+		$fields = Plugin::mirror()->usage();
+		if ( array() === $fields ) {
+			return array();
+		}
+		$last = get_option( PostmetaMirror::DRIFT_OPTION, array() );
+		$last = is_array( $last ) ? $last : array();
+		return array(
+			'fields' => $fields,
+			'last'   => array() === $last ? null : array(
+				'time'    => absint( $last['time'] ?? 0 ),
+				'fix'     => ! empty( $last['fix'] ),
+				'checked' => absint( $last['checked'] ?? 0 ),
+				'drifted' => absint( $last['drifted'] ?? 0 ),
+				'fixed'   => absint( $last['fixed'] ?? 0 ),
+			),
+		);
 	}
 
 	/**

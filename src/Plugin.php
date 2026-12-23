@@ -181,6 +181,28 @@ final class Plugin {
 	private static ?Core\Jobs\JobRunner $jobs = null;
 
 	/**
+	 * The postmeta mirror (Layer 4).
+	 *
+	 * @var Compat\PostmetaMirror|null
+	 */
+	private static ?Compat\PostmetaMirror $mirror = null;
+
+	/**
+	 * The postmeta mirror.
+	 *
+	 * @return Compat\PostmetaMirror
+	 */
+	public static function mirror(): Compat\PostmetaMirror {
+		return self::$mirror ??= new Compat\PostmetaMirror(
+			self::store(),
+			self::fields(),
+			static fn( string $key ): array|false => self::reader()->definition( $key ),
+			null,
+			static fn( array $args ): string => self::jobs()->start( 'mirror_drift', $args )
+		);
+	}
+
+	/**
 	 * The background job runner.
 	 *
 	 * @return Core\Jobs\JobRunner
@@ -190,6 +212,7 @@ final class Plugin {
 			array(
 				new Core\Jobs\PivotRebuildJob( new Pivot\Pivot( self::db(), self::fields(), self::store() ) ),
 				new Core\Jobs\CountCacheCleanupJob( self::db() ),
+				new Compat\MirrorDriftJob( self::mirror() ),
 				new Core\Jobs\FieldPurgeJob( self::retype() ),
 				self::countRecomputeJob(),
 				new Migration\PostPortJob( new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ) ),
@@ -574,7 +597,7 @@ final class Plugin {
 			$services[]  = new Admin\OptionsPages( self::localRegistry() );
 		}
 		$services[] = new Compat\AdapterRegistry( array( new Compat\SeoAnalysisAdapter() ) );
-		$services[] = new Compat\PostmetaMirror( self::store(), self::fields(), static fn( string $key ): array|false => self::reader()->definition( $key ) );
+		$services[] = self::mirror();
 		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
 		$services[] = new Rest\AdminToolsController( self::jobs(), new Migration\ScanReport() );
 		$services[] = new Rest\AdminSchemaController( self::localRegistry() );

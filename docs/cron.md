@@ -85,6 +85,10 @@ A collection can keep chosen filter combinations warm (the `nf/count/combination
 
 Sites without a persistent object cache keep cached totals in the `nf_count_cache` table. A logged-in request or WP-CLI that writes a row queues the `count_cache_cleanup` job, at most once a day. It runs on the next cron firing in one short step and deletes expired rows (24 hours, filter `nf/count_cache/ttl`) and rows from older versions. Anonymous requests never write to the table or queue the job. If cron doesn't fire, stale rows stay until it does; they are never read, because a row is a hit only at the current version.
 
+## Postmeta mirror drift check
+
+While at least one field is mirrored to the WordPress meta table (the `nf_mirror_fields` option, the `nf/compat/mirror_fields` filter or a `mirror` decision on the switch screen), an administrator's page load schedules the daily WP-Cron event `nf_mirror_drift_check`. When no field is mirrored the event is removed. Each firing queues the `mirror_drift` job, which compares the mirrored copies with NF's values in steps of 100 copies and keeps the result (time, copies checked, copies that differ) for the Health tab. It only reports by default; the filter `nf/compat/mirror_drift_fix` makes it rewrite differing copies from NF. It writes no NF table, and it is skipped while the schema is behind. On a large site it needs cron to fire every few minutes, like any job. To check now: `wp nf job run mirror_drift`, or with the rewrite: `wp nf job run mirror_drift --args='{"fix":true}'`.
+
 ## Running and checking jobs
 
 ```bash
