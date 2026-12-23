@@ -232,6 +232,22 @@ final class Plugin {
 	}
 
 	/**
+	 * Pivot sync, shared so adapters can hold and release it.
+	 *
+	 * @var Pivot\PivotSync|null
+	 */
+	private static ?Pivot\PivotSync $pivot_sync = null;
+
+	/**
+	 * The pivot sync service.
+	 *
+	 * @return Pivot\PivotSync
+	 */
+	public static function pivotSync(): Pivot\PivotSync {
+		return self::$pivot_sync ??= new Pivot\PivotSync( new Pivot\Pivot( self::db(), self::fields(), self::store() ) );
+	}
+
+	/**
 	 * The background job runner.
 	 *
 	 * @return Core\Jobs\JobRunner
@@ -589,7 +605,7 @@ final class Plugin {
 	 * @return object[]
 	 */
 	private function services(): array {
-		$services = array( new Install\Upgrader(), new Core\ModeNotice(), new Admin\AdminPage( static fn(): bool => self::standalone(), self::localRegistry() ), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), new Pivot\PivotSync( new Pivot\Pivot( self::db(), self::fields(), self::store() ) ), new Pivot\LocalSync( self::localRegistry() ), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), new Loading\MenuItems( self::store() ), self::loader(), self::with(), self::bindings() );
+		$services = array( new Install\Upgrader(), new Core\ModeNotice(), new Admin\AdminPage( static fn(): bool => self::standalone(), self::localRegistry() ), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), self::pivotSync(), new Pivot\LocalSync( self::localRegistry() ), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), new Loading\MenuItems( self::store() ), self::loader(), self::with(), self::bindings() );
 		if ( self::standalone() ) {
 			$services[] = self::fieldTypes();
 			$services[] = new Acf\Shortcode( self::reader(), self::settings(), self::fieldTypes() );
@@ -625,7 +641,14 @@ final class Plugin {
 			$services[]  = new Admin\ObjectFormScreens( self::localRegistry(), $object_form );
 			$services[]  = new Admin\OptionsPages( self::localRegistry() );
 		}
-		$services[] = new Compat\AdapterRegistry( array( new Compat\SeoAnalysisAdapter(), self::translationAdapter() ) );
+		$services[] = new Compat\AdapterRegistry(
+			array(
+				new Compat\SeoAnalysisAdapter(),
+				self::translationAdapter(),
+				new Compat\BulkImportAdapter( array( self::pivotSync(), 'beginBulk' ), array( self::pivotSync(), 'endBulk' ) ),
+				new Compat\SearchIndexAdapter( self::store(), static fn(): array => Storage\FieldMap::rows( self::db() ) ),
+			)
+		);
 		$services[] = self::mirror();
 		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
 		$services[] = new Rest\AdminToolsController( self::jobs(), new Migration\ScanReport() );
