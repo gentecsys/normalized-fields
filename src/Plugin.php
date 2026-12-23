@@ -641,7 +641,7 @@ final class Plugin {
 			$services[]  = new Admin\ObjectFormScreens( self::localRegistry(), $object_form );
 			$services[]  = new Admin\OptionsPages( self::localRegistry() );
 		}
-		$services[] = new Compat\AdapterRegistry(
+		$adapters   = new Compat\AdapterRegistry(
 			array(
 				new Compat\SeoAnalysisAdapter(),
 				self::translationAdapter(),
@@ -651,9 +651,10 @@ final class Plugin {
 				new Compat\SearchWpAdapter( self::store(), static fn(): array => Storage\FieldMap::rows( self::db() ) ),
 			)
 		);
+		$services[] = $adapters;
 		$services[] = self::mirror();
 		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
-		$services[] = new Rest\AdminToolsController( self::jobs(), new Migration\ScanReport() );
+		$services[] = new Rest\AdminToolsController( self::jobs(), new Migration\ScanReport(), adapters: $adapters );
 		$services[] = new Rest\AdminSchemaController( self::localRegistry() );
 		$services[] = new Rest\AdminContentController();
 		$services[] = new Admin\ContentDownload();

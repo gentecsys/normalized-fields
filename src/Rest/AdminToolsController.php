@@ -13,6 +13,8 @@ use NF\Core\Jobs\JobRunner;
 use NF\Install\Upgrader;
 use NF\Migration\GroupPortJob;
 use NF\Migration\ScanReport;
+use NF\Compat\AdapterRegistry;
+use NF\Compat\IntegrationScanner;
 use NF\Migration\SwitchReport;
 use NF\Pivot\SlotSync;
 use NF\Plugin;
@@ -38,7 +40,7 @@ final class AdminToolsController {
 	 * @param SlotSync     $slots  Assigns the slots of the ported field group.
 	 * @param SwitchReport $readiness What stands between a collection and standalone.
 	 */
-	public function __construct( private readonly JobRunner $jobs, private readonly ScanReport $scan, private readonly SlotSync $slots = new SlotSync(), private readonly SwitchReport $readiness = new SwitchReport() ) {}
+	public function __construct( private readonly JobRunner $jobs, private readonly ScanReport $scan, private readonly SlotSync $slots = new SlotSync(), private readonly SwitchReport $readiness = new SwitchReport(), private readonly ?AdapterRegistry $adapters = null ) {}
 
 	/**
 	 * Hook route registration.
@@ -92,6 +94,22 @@ final class AdminToolsController {
 				array(
 					'methods'             => 'POST',
 					'callback'            => array( $this, 'decide' ),
+					'permission_callback' => array( $this, 'canManage' ),
+				),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/admin/tools/integrations',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'integrations' ),
+					'permission_callback' => array( $this, 'canManage' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'approveIntegrations' ),
 					'permission_callback' => array( $this, 'canManage' ),
 				),
 			)
@@ -208,6 +226,43 @@ final class AdminToolsController {
 			return new \WP_Error( 'nf_bad_decision', __( 'The decision must be mirror, adapter or unsupported.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		return $this->switchState( $request );
+	}
+
+	/**
+	 * Active known plugins, the cover each needs and the suggested configuration. Changes nothing.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function integrations() {
+		$ids      = null === $this->adapters ? array() : $this->adapters->ids();
+		$disabled = array_map( 'strval', (array) get_option( AdapterRegistry::DISABLED_OPTION, array() ) );
+		$active   = array_map( 'strval', (array) get_option( 'active_plugins', array() ) );
+		if ( is_multisite() ) {
+			$active = array_merge( $active, array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) );
+		}
+		$sql = array();
+		if ( $this->scan->available() ) {
+			foreach ( $this->readiness->build()['collections'] as $collection ) {
+				foreach ( $collection['fields'] as $field ) {
+					if ( in_array( SwitchReport::SQL, $field['reasons'], true ) && '' === $field['decision'] ) {
+						$sql[] = $field['key'];
+					}
+				}
+			}
+		}
+		return $this->respond( IntegrationScanner::report( $active, $ids, $disabled, $sql ) );
+	}
+
+	/**
+	 * The admin approves the suggestion: the adapters it names are switched on. Shim and mirror decisions stay with their own screens.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function approveIntegrations() {
+		$report   = $this->integrations()->get_data();
+		$disabled = array_map( 'strval', (array) get_option( AdapterRegistry::DISABLED_OPTION, array() ) );
+		update_option( AdapterRegistry::DISABLED_OPTION, IntegrationScanner::approve( $disabled, $report['suggested']['adapters_enable'] ), false );
+		return $this->integrations();
 	}
 
 	/**
