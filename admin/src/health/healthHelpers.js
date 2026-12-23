@@ -349,8 +349,13 @@ function mirrorCheck( mirror ) {
 	const list = fields
 		.map( ( field ) =>
 			sprintf(
-				/* translators: 1: meta key, 2: number of rows. */
-				__( '%1$s (%2$d rows)', 'normalized-fields' ),
+				/* translators: 1: meta key, 2: number of copies. */
+				_n(
+					'%1$s (%2$d copy)',
+					'%1$s (%2$d copies)',
+					field.rows,
+					'normalized-fields'
+				),
 				field.name,
 				field.rows
 			)
@@ -362,7 +367,7 @@ function mirrorCheck( mirror ) {
 		tone: 'neutral',
 		label: __( 'On', 'normalized-fields' ),
 		text: sprintf(
-			/* translators: %s: list of meta keys with row counts. */
+			/* translators: %s: list of meta keys with copy counts. */
 			__(
 				'These fields are copied to the WordPress meta table: %s.',
 				'normalized-fields'
@@ -376,34 +381,55 @@ function mirrorCheck( mirror ) {
 			text: `${ check.text } ${ __( 'The daily drift check has not run yet.', 'normalized-fields' ) }`,
 		};
 	}
-	if ( last.drifted > 0 ) {
+	const when = whenSeconds( last.time );
+	const unfixed = Math.max( 0, last.drifted - ( last.fix ? last.fixed : 0 ) );
+	if ( unfixed > 0 ) {
 		return {
 			...check,
 			tone: 'warning',
 			label: __( 'Drift found', 'normalized-fields' ),
 			text: `${ check.text } ${ sprintf(
 				/* translators: 1: number of copies, 2: date and time. */
-				__(
-					'%1$d copies differ from NF (checked %2$s). To rewrite them, run: wp nf job run mirror_drift --args=\'{"fix":true}\'',
+				_n(
+					'%1$d copy differs from NF (checked %2$s). To rewrite it from NF, run:',
+					'%1$d copies differ from NF (checked %2$s). To rewrite them from NF, run:',
+					unfixed,
 					'normalized-fields'
 				),
-				last.drifted,
-				whenSeconds( last.time )
+				unfixed,
+				when
 			) }`,
+			command: 'wp nf job run mirror_drift --args=\'{"fix":true}\'',
 		};
 	}
+	const matched = sprintf(
+		/* translators: 1: number of copies checked, 2: date and time. */
+		_n(
+			'Last check: %1$d copy checked (%2$s).',
+			'Last check: %1$d copies checked (%2$s).',
+			last.checked,
+			'normalized-fields'
+		),
+		last.checked,
+		when
+	);
+	const rewritten =
+		last.fixed > 0
+			? ` ${ sprintf(
+					/* translators: %d: number of copies. */
+					_n(
+						'%d copy that differed was rewritten from NF.',
+						'%d copies that differed were rewritten from NF.',
+						last.fixed,
+						'normalized-fields'
+					),
+					last.fixed
+				) }`
+			: ` ${ __( 'All match NF.', 'normalized-fields' ) }`;
 	return {
 		...check,
 		tone: 'success',
 		label: __( 'In step', 'normalized-fields' ),
-		text: `${ check.text } ${ sprintf(
-			/* translators: 1: number of copies checked, 2: date and time. */
-			__(
-				'Last check: %1$d copies match NF (%2$s).',
-				'normalized-fields'
-			),
-			last.checked,
-			whenSeconds( last.time )
-		) }`,
+		text: `${ check.text } ${ matched }${ rewritten }`,
 	};
 }

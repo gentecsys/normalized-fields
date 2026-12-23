@@ -11,6 +11,7 @@ const JOB_NAMES = {
 	pivot_rebuild: __( 'Fill query columns', 'normalized-fields' ),
 	count_recompute: __( 'Refresh counts', 'normalized-fields' ),
 	count_cache_cleanup: __( 'Clean up old counts', 'normalized-fields' ),
+	mirror_drift: __( 'Check postmeta mirror', 'normalized-fields' ),
 	field_purge: __( 'Delete values of removed fields', 'normalized-fields' ),
 	port_group: __( 'Port from ACF', 'normalized-fields' ),
 	port_posts: __( 'Port from ACF', 'normalized-fields' ),

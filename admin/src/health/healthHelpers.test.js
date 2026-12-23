@@ -124,9 +124,33 @@ test( 'mirror check lists fields with rows and warns on drift', () => {
 		h
 			.buildChecks( { ...base(), mirror: { fields, last } } )
 			.find( ( c ) => c.id === 'mirror' );
-	assert.match( check( null ).text, /book_title \(12 rows\)/ );
+	assert.match( check( null ).text, /book_title \(12 copies\)/ );
 	assert.equal( check( null ).tone, 'neutral' );
 	const clean = { time: 1, fix: false, checked: 12, drifted: 0, fixed: 0 };
 	assert.equal( check( clean ).tone, 'success' );
-	assert.equal( check( { ...clean, drifted: 2 } ).tone, 'warning' );
+	assert.equal( check( clean ).command, undefined );
+	const drift = check( { ...clean, drifted: 2 } );
+	assert.equal( drift.tone, 'warning' );
+	assert.match( drift.text, /2 copies differ/ );
+	assert.match( drift.command, /mirror_drift --args='\{"fix":true\}'/ );
+} );
+
+test( 'mirror check counts one copy in the singular', () => {
+	const fields = [ { key: 'field_a', name: 'book_title', rows: 1 } ];
+	const last = { time: 1, fix: false, checked: 1, drifted: 1, fixed: 0 };
+	const c = h
+		.buildChecks( { ...base(), mirror: { fields, last } } )
+		.find( ( x ) => x.id === 'mirror' );
+	assert.match( c.text, /book_title \(1 copy\)/ );
+	assert.match( c.text, /1 copy differs/ );
+} );
+
+test( 'mirror check is in step after a run that rewrote the copies', () => {
+	const fields = [ { key: 'field_a', name: 'book_title', rows: 3 } ];
+	const last = { time: 1, fix: true, checked: 3, drifted: 2, fixed: 2 };
+	const c = h
+		.buildChecks( { ...base(), mirror: { fields, last } } )
+		.find( ( x ) => x.id === 'mirror' );
+	assert.equal( c.tone, 'success' );
+	assert.match( c.text, /2 copies that differed were rewritten/ );
 } );
