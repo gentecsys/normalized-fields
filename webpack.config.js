@@ -25,7 +25,7 @@ module.exports = {
 	performance: {
 		...defaultConfig.performance,
 		hints: 'warning',
-		maxAssetSize: 2 * MIB,
-		maxEntrypointSize: 2 * MIB,
+		maxAssetSize: 2.25 * MIB,
+		maxEntrypointSize: 2.25 * MIB,
 	},
 };

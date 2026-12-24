@@ -1,0 +1,27 @@
+<?php
+/**
+ * The model call through core's AI Client.
+ *
+ * @package NF
+ */
+
+/**
+ * With no AI provider connected, the call says so instead of passing on core's generic error.
+ */
+class AiCoreModelTest extends WP_UnitTestCase {
+
+	/**
+	 * No provider is connected in the test site, so the call reports nf_ai_unavailable and does not send.
+	 */
+	public function test_no_provider_is_reported(): void {
+		$result = ( new NF\Ai\CoreModel() )->generate(
+			'An event with a price',
+			array(
+				'type'       => 'object',
+				'properties' => array( 'title' => array( 'type' => 'string' ) ),
+			)
+		);
+		$this->assertWPError( $result );
+		$this->assertSame( 'nf_ai_unavailable', $result->get_error_code() );
+	}
+}

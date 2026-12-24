@@ -27,6 +27,10 @@ final class CoreModel implements ModelInterface {
 		}
 		$builder = wp_ai_client_prompt( $prompt );
 		$builder->as_json_response( $schema );
+		// Without a connected provider core only answers "invalid argument"; say what is actually missing.
+		if ( ! $builder->is_supported_for_text_generation() ) {
+			return new \WP_Error( 'nf_ai_unavailable', __( 'No AI provider is connected. Connect one under Settings, Connectors in WordPress.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
 		$text = $builder->generate_text();
 		if ( is_wp_error( $text ) ) {
 			return $text;

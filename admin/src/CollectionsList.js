@@ -8,6 +8,8 @@ import {
 import apiFetch from '@wordpress/api-fetch';
 import { Button, Notice } from '@wordpress/components';
 import { notify } from './toasts/store';
+import CreateWithAi from './ai/CreateWithAi';
+import { clearPendingDraft } from './ai/aiHelpers';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { arrowRight, copy, pencil, trash } from '@wordpress/icons';
@@ -527,6 +529,8 @@ function EmptyState() {
 }
 
 export default function CollectionsList( { onOpen } ) {
+	// A generated collection nobody opened must not show up in a later "Add collection".
+	useEffect( () => clearPendingDraft(), [] );
 	const [ state, setState ] = useState( { status: 'loading', items: [] } );
 	const [ view, setView ] = useState( initialView );
 	const [ attempt, setAttempt ] = useState( 0 );
@@ -718,6 +722,9 @@ export default function CollectionsList( { onOpen } ) {
 						{ __( 'Add collection', 'normalized-fields' ) }
 					</Button>
 				</div>
+				{ editable && window.nfAdmin?.ai && (
+					<CreateWithAi onOpen={ onOpen } />
+				) }
 				{ state.status === 'ready' && state.items.length > 0 && (
 					<Summary items={ state.items } />
 				) }

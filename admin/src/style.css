@@ -1907,3 +1907,53 @@ a.nf-collection-title:focus-visible {
 	margin-top: 4px;
 	color: var(--nf-red-700);
 }
+
+/* AI: Create with AI card, follow-up panel */
+.nf-ai {
+	padding: 16px;
+	margin-bottom: 16px;
+}
+
+.nf-ai__title {
+	margin: 0 0 12px;
+	font-size: 14px;
+}
+
+.nf-ai__subtitle {
+	margin: 12px 0 4px;
+	font-size: 13px;
+}
+
+.nf-ai__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+	margin-top: 12px;
+}
+
+.nf-ai__count,
+.nf-ai__note {
+	color: var(--nf-muted, #50575e);
+	font-size: 12px;
+}
+
+.nf-ai__note {
+	margin: 12px 0 0;
+}
+
+.nf-ai__banner {
+	margin: 0 0 16px;
+	padding: 10px 14px;
+	border: 1px solid var(--nf-border);
+	border-left-width: 4px;
+	border-radius: var(--nf-radius);
+	background: var(--nf-surface);
+}
+
+.nf-ai__changes ul,
+.nf-ai__warnings {
+	margin: 0;
+	padding-left: 18px;
+	list-style: disc;
+}
