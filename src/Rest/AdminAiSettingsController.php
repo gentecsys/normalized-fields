@@ -12,10 +12,11 @@ namespace NF\Rest;
 use NF\Ai\AiSettings;
 use NF\Ai\CallLog;
 use NF\Ai\CoreModel;
+use NF\Core\PluginSettings;
 
 /**
- * Administrators only. Reads and saves the `nf_ai_settings` option and lists the latest call-log entries. The log holds
- * no prompts or values.
+ * Administrators only. Reads and saves the `nf_ai_settings` option and the AI agents' write switch, and lists the latest
+ * call-log entries. The log holds no prompts or values.
  */
 final class AdminAiSettingsController {
 
@@ -27,10 +28,15 @@ final class AdminAiSettingsController {
 	/**
 	 * Constructor.
 	 *
-	 * @param AiSettings $settings AI settings.
-	 * @param CallLog    $log      Call log.
+	 * @param AiSettings     $settings AI settings.
+	 * @param CallLog        $log      Call log.
+	 * @param PluginSettings $plugin   Plugin settings, for the AI agents' write switch (`ai_writes`).
 	 */
-	public function __construct( private readonly AiSettings $settings, private readonly CallLog $log ) {}
+	public function __construct(
+		private readonly AiSettings $settings,
+		private readonly CallLog $log,
+		private readonly PluginSettings $plugin = new PluginSettings()
+	) {}
 
 	/**
 	 * Hook route registration.
@@ -86,12 +92,15 @@ final class AdminAiSettingsController {
 	/**
 	 * Save settings from the JSON body. Only the known keys are used.
 	 *
-	 * @param \WP_REST_Request $request Request: enabled, post_types, exclude.
+	 * @param \WP_REST_Request $request Request: enabled, post_types, exclude, ai_writes.
 	 * @return \WP_REST_Response
 	 */
 	public function save( \WP_REST_Request $request ): \WP_REST_Response {
 		$body = $request->get_json_params();
 		$body = is_array( $body ) ? $body : array();
+		if ( array_key_exists( 'ai_writes', $body ) ) {
+			$this->plugin->update( array( 'ai_writes' => $body['ai_writes'] ) );
+		}
 		if ( array_key_exists( 'post_types', $body ) && is_array( $body['post_types'] ) ) {
 			$known   = array_keys( $this->postTypes() );
 			$chosen  = $body['post_types'];
@@ -117,6 +126,7 @@ final class AdminAiSettingsController {
 		$response = new \WP_REST_Response(
 			array(
 				'settings'   => $settings,
+				'ai_writes'  => $this->plugin->all()['ai_writes'],
 				'post_types' => array_values( $this->postTypes() ),
 				'provider'   => CoreModel::connected(),
 				'log'        => $this->entries(),

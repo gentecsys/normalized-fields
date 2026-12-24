@@ -12,7 +12,7 @@ test( 'AI settings save and load again', async ( { page } ) => {
 	await page.goto( SETTINGS );
 	const card = page.locator( '#nf-ai-settings' );
 	await expect(
-		card.getByRole( 'heading', { name: 'AI features' } )
+		card.getByRole( 'heading', { name: 'AI', exact: true } )
 	).toBeVisible();
 
 	await card.getByLabel( 'Turn on AI features' ).check();
