@@ -11,6 +11,7 @@ namespace NF\Ai;
 
 /**
  * One property per supported field. Fields of other types are left out, so a model is never asked for them.
+ * Patterns use the syntax JSON Schema shares with ECMA-262 (`^`, `$`, `\d`), which every provider understands.
  */
 final class SchemaBuilder {
 
@@ -37,7 +38,7 @@ final class SchemaBuilder {
 				return array(
 					'type'      => 'string',
 					'maxLength' => 2048,
-					'pattern'   => '^https?://[^\s]+\z',
+					'pattern'   => '^https?://[^\s]+$',
 				);
 			case 'number':
 			case 'range':
@@ -83,17 +84,17 @@ final class SchemaBuilder {
 			case 'date_picker':
 				return array(
 					'type'    => 'string',
-					'pattern' => '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\z',
+					'pattern' => '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$',
 				);
 			case 'date_time_picker':
 				return array(
 					'type'    => 'string',
-					'pattern' => '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]) ([01]\d|2[0-3]):[0-5]\d:[0-5]\d\z',
+					'pattern' => '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]) ([01]\d|2[0-3]):[0-5]\d:[0-5]\d$',
 				);
 			case 'time_picker':
 				return array(
 					'type'    => 'string',
-					'pattern' => '^([01]\d|2[0-3]):[0-5]\d:[0-5]\d\z',
+					'pattern' => '^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$',
 				);
 		}
 		return null;

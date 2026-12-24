@@ -309,6 +309,68 @@ class AiFoundationTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Patterns use only syntax JSON Schema shares with ECMA-262, so a provider reads them as PHP does: no PCRE-only
+	 * anchors such as \z, and `$` still refuses a trailing newline.
+	 */
+	public function test_patterns_are_portable(): void {
+		$b = new SchemaBuilder();
+		$v = new ResponseValidator();
+		foreach ( array( 'url', 'date_picker', 'date_time_picker', 'time_picker' ) as $type ) {
+			$schema = $b->forField( array( 'type' => $type ) );
+			$this->assertIsArray( $schema );
+			$this->assertDoesNotMatchRegularExpression( '/\\\\[zZA]/', (string) $schema['pattern'], $type );
+			$this->assertStringEndsWith( '$', (string) $schema['pattern'], $type );
+		}
+		$this->assertTrue( $v->valid( '12:30:00', $b->forField( array( 'type' => 'time_picker' ) ) ) );
+		$this->assertFalse( $v->valid( "12:30:00\n", $b->forField( array( 'type' => 'time_picker' ) ) ) );
+		$this->assertFalse( $v->valid( "https://example.com/\n", $b->forField( array( 'type' => 'url' ) ) ) );
+	}
+
+	/**
+	 * Model output is data: a rich-text answer keeps only post-content HTML, and HTML in a plain field rejects the
+	 * answer.
+	 */
+	public function test_markup_in_model_output(): void {
+		$fields      = array(
+			array(
+				'name' => 'intro',
+				'type' => 'wysiwyg',
+			),
+			array(
+				'name' => 'headline',
+				'type' => 'text',
+			),
+		);
+		$settings_on = array(
+			'enabled'    => '1',
+			'post_types' => array( 'post' ),
+		);
+		set_current_screen( 'dashboard' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		list( $service, , $settings ) = $this->service(
+			wp_json_encode(
+				array(
+					'intro'    => '<p>Hi</p><script>alert(1)</script><img src=x onerror=alert(2)>',
+					'headline' => 'Fish & chips < 5',
+				)
+			)
+		);
+		$settings->update( $settings_on );
+		$result = $service->fill( 'fill', 'post', 'post:1', 'p', $fields );
+		$this->assertIsArray( $result );
+		$this->assertStringNotContainsString( '<script', $result['intro'] );
+		$this->assertStringNotContainsString( 'onerror', $result['intro'] );
+		$this->assertStringContainsString( '<p>Hi</p>', $result['intro'] );
+		$this->assertSame( 'Fish & chips < 5', $result['headline'] );
+
+		list( $service ) = $this->service( wp_json_encode( array( 'headline' => 'Hi <script>alert(1)</script>' ) ) );
+		$error           = $service->fill( 'fill', 'post', 'post:1', 'p', $fields );
+		$this->assertWPError( $error );
+		$this->assertSame( 'nf_ai_invalid_output', $error->get_error_code() );
+	}
+
+	/**
 	 * The log keeps only the latest entries.
 	 */
 	public function test_log_is_capped(): void {

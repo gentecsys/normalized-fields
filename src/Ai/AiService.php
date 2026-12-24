@@ -64,6 +64,9 @@ final class AiService {
 			return $result;
 		}
 		$values = $this->validator->parse( $result['text'], $schema );
+		if ( ! is_wp_error( $values ) ) {
+			$values = $this->validator->markup( $values, $allowed );
+		}
 		$this->log->record( $feature, get_current_user_id(), $target, $result['tokens'], is_wp_error( $values ) ? $values->get_error_code() : 'ok' );
 		return $values;
 	}

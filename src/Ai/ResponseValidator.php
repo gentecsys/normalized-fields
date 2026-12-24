@@ -42,6 +42,34 @@ final class ResponseValidator {
 	}
 
 	/**
+	 * Markup in validated values: rich-text fields keep only the HTML allowed in post content; any HTML in a plain
+	 * text, textarea or URL field rejects the answer.
+	 *
+	 * @param array<string,mixed>            $values Validated values by field name.
+	 * @param array<int,array<string,mixed>> $fields Field definitions the values are for.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public function markup( array $values, array $fields ): array|\WP_Error {
+		$types = array();
+		foreach ( $fields as $field ) {
+			$types[ (string) ( $field['name'] ?? '' ) ] = (string) ( $field['type'] ?? '' );
+		}
+		foreach ( $values as $name => $value ) {
+			$type = $types[ (string) $name ] ?? '';
+			if ( ! is_string( $value ) ) {
+				continue;
+			}
+			if ( 'wysiwyg' === $type ) {
+				$values[ $name ] = wp_kses_post( $value );
+			} elseif ( in_array( $type, array( 'text', 'textarea', 'url' ), true ) && 1 === preg_match( '/<\s*\/?\s*[a-z!?]/i', $value ) ) {
+				/* translators: %s: field name. */
+				return new \WP_Error( 'nf_ai_invalid_output', sprintf( __( 'The value for "%s" contains HTML, which the field does not take.', 'normalized-fields' ), (string) $name ) );
+			}
+		}
+		return $values;
+	}
+
+	/**
 	 * Whether a value fits a field schema.
 	 *
 	 * @param mixed               $value  Value.
@@ -60,7 +88,8 @@ final class ResponseValidator {
 				if ( isset( $schema['enum'] ) && is_array( $schema['enum'] ) && ! in_array( $value, $schema['enum'], true ) ) {
 					return false;
 				}
-				return ! isset( $schema['pattern'] ) || 1 === preg_match( '/' . str_replace( '/', '\/', (string) $schema['pattern'] ) . '/', $value );
+				// D: `$` matches only at the very end, so a trailing newline is not accepted.
+				return ! isset( $schema['pattern'] ) || 1 === preg_match( '/' . str_replace( '/', '\/', (string) $schema['pattern'] ) . '/Du', $value );
 			case 'number':
 				if ( ! is_int( $value ) && ! is_float( $value ) ) {
 					return false;
