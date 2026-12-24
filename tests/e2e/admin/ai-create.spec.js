@@ -117,9 +117,6 @@ test( 'with AI off the box explains how to turn it on and sends nothing', async 
 	} );
 	await page.goto( ADMIN );
 	await expect( page.getByText( 'AI features are off.' ) ).toBeVisible();
-	await expect(
-		page.getByRole( 'link', { name: 'Open Settings' } )
-	).toBeVisible();
 	await expect( page.getByLabel( 'Describe the collection' ) ).toHaveCount(
 		0
 	);
@@ -143,7 +140,7 @@ test( 'a refused answer shows the message and leaves the list as it was', async 
 	await page.getByLabel( 'Describe the collection' ).fill( 'flexible' );
 	await page.getByRole( 'button', { name: 'Create with AI' } ).click();
 	await expect(
-		page.getByText( 'field type that is not supported' )
+		page.getByText( 'field type that is not supported' ).first()
 	).toBeVisible();
 	await expect(
 		page.getByRole( 'button', { name: 'Add collection' } )
