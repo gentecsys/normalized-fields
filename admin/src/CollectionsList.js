@@ -8,6 +8,7 @@ import {
 import apiFetch from '@wordpress/api-fetch';
 import { Button, Notice } from '@wordpress/components';
 import { notify } from './toasts/store';
+import CreateWithAi from './ai/CreateWithAi';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { arrowRight, copy, pencil, trash } from '@wordpress/icons';
@@ -718,6 +719,9 @@ export default function CollectionsList( { onOpen } ) {
 						{ __( 'Add collection', 'normalized-fields' ) }
 					</Button>
 				</div>
+				{ editable && window.nfAdmin?.ai && (
+					<CreateWithAi onOpen={ onOpen } />
+				) }
 				{ state.status === 'ready' && state.items.length > 0 && (
 					<Summary items={ state.items } />
 				) }

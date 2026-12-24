@@ -37,6 +37,8 @@ import { settingsForType, validateSettings } from './builder/fieldSettings';
 import { followRenames } from './builder/seriesSortHelpers';
 import { typeFamily } from './builder/typeFamilies';
 import { notify } from './toasts/store';
+import RefineWithAi from './ai/RefineWithAi';
+import { clearPendingDraft, peekPendingDraft, toDraft } from './ai/aiHelpers';
 
 const TYPE_OPTIONS = [
 	[ 'text', __( 'Text', 'normalized-fields' ) ],
@@ -392,6 +394,8 @@ export default function CollectionBuilder( {
 		saved: blank(),
 	} );
 	const [ draft, setDraft ] = useState( blank );
+	// A collection from "Create with AI" waiting to open as an unsaved new one.
+	const [ seed ] = useState( () => ( isNew ? peekPendingDraft() : null ) );
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( '' );
 	// Fields whose type change would remove saved values, waiting for the editor's confirmation.
@@ -406,7 +410,16 @@ export default function CollectionBuilder( {
 	useEffect( () => {
 		if ( isNew ) {
 			setState( { status: 'ready', saved: blank() } );
-			setDraft( blank() );
+			if ( seed ) {
+				const fromAi = toDraft( seed.collection );
+				manualNames.current = new Set(
+					manualNameKeys( fromAi.fields )
+				);
+				setDraft( fromAi );
+				clearPendingDraft();
+			} else {
+				setDraft( blank() );
+			}
 			return undefined;
 		}
 		let live = true;
@@ -444,7 +457,7 @@ export default function CollectionBuilder( {
 		return () => {
 			live = false;
 		};
-	}, [ collection, isNew, attempt ] );
+	}, [ collection, isNew, attempt, seed ] );
 
 	const dirty = useMemo(
 		() => JSON.stringify( draft ) !== JSON.stringify( state.saved ),
@@ -787,6 +800,14 @@ export default function CollectionBuilder( {
 			<p className="screen-reader-text" role="status" aria-live="polite">
 				{ announcement }
 			</p>
+			{ seed && (
+				<p className="nf-ai__banner" role="note">
+					{ __(
+						'This collection was made by AI and is not saved. Check every field, edit what you need, then save.',
+						'normalized-fields'
+					) }
+				</p>
+			) }
 			<div className="nf-builder__layout">
 				<div className="nf-builder__main">
 					<div className="nf-card nf-builder__card">
@@ -850,6 +871,28 @@ export default function CollectionBuilder( {
 						'normalized-fields'
 					) }
 				>
+					{ window.nfAdmin?.ai && (
+						<RefineWithAi
+							getDraft={ () => ( {
+								...draft,
+								fields: cleanConditions( draft.fields ),
+								location: cleanLocation(
+									toGroups( draft.location )
+								),
+							} ) }
+							onResult={ ( result ) => {
+								const next = toDraft(
+									result.collection,
+									! isNew
+								);
+								manualNames.current = new Set(
+									manualNameKeys( next.fields )
+								);
+								setDraft( next );
+							} }
+							speak={ speak }
+						/>
+					) }
 					<div className="nf-card nf-builder__card">
 						<h3 className="nf-builder__subheading">
 							{ __( 'Location', 'normalized-fields' ) }
