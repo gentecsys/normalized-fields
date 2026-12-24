@@ -1520,6 +1520,11 @@ a.nf-collection-title:focus-visible {
 	margin-top: 24px;
 }
 
+/* The AI card follows the main settings form and its Save button. */
+.nf-admin__panel > form + .nf-settings {
+	margin-top: 32px;
+}
+
 /* Link field: Internal / External switch and the picked post. */
 .nf-admin .nf-link-kind,
 .nf-edit-field .nf-link-kind {
