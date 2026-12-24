@@ -153,7 +153,8 @@ final class AdminPostTypesController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function update( \WP_REST_Request $request ) {
-		$old   = (string) $request['key'];
+		// The URL key, not `$request['key']`: a JSON body that carries a new `key` would shadow it.
+		$old   = (string) ( $request->get_url_params()['key'] ?? $request['key'] );
 		$input = $this->input( $request );
 		if ( isset( $input['key'] ) && (string) $input['key'] !== $old ) {
 			return $this->changeKey( $old, $input );

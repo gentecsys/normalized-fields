@@ -236,7 +236,7 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 		$request    = new WP_REST_Request( 'PUT', '/nf/v1/admin/post-types/nf_event' );
 		$request->set_header( 'content-type', 'application/json' );
 		$request->set_body( wp_json_encode( array( 'key' => 'nf_show' ) ) );
-		$request->set_param( 'key', 'nf_event' );
+		$request->set_url_params( array( 'key' => 'nf_event' ) );
 		$data = $controller->update( $request )->get_data();
 		$this->assertSame( 'nf_show', $data['key'] );
 		$this->assertSame( 'nf_event', $data['renamed_from'] );
