@@ -24,6 +24,11 @@ final class Registrar {
 	public const CATEGORY = 'nf';
 
 	/**
+	 * Keys of the JSON spec that map to REST /query parameters.
+	 */
+	private const SPEC_KEYS = array( 'where', 'any', 'all', 'related', 'row', 'tax', 'search', 'status', 'orderby', 'order', 'fields', 'embed' );
+
+	/**
 	 * Constructor.
 	 *
 	 * @param CollectionsController $collections Source of the exposed schema.
@@ -100,6 +105,84 @@ final class Registrar {
 			)
 		);
 		wp_register_ability(
+			'nf/get-fields',
+			array(
+				'label'               => __( 'Read the fields of one object', 'normalized-fields' ),
+				'description'         => __( 'Reads the exposed field values of one post, term, user, comment or options page, as the REST API does.', 'normalized-fields' ),
+				'category'            => self::CATEGORY,
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'type'   => array(
+							'type' => 'string',
+							'enum' => array( 'post', 'term', 'user', 'comment', 'options' ),
+						),
+						'id'     => array( 'type' => array( 'string', 'integer' ) ),
+						'fields' => array(
+							'type'        => 'array',
+							'items'       => array( 'type' => 'string' ),
+							'maxItems'    => 50,
+							'description' => 'Field names; sub.name reads one sub field. Default: all exposed fields.',
+						),
+					),
+					'required'             => array( 'type', 'id' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'id'     => array( 'type' => array( 'string', 'integer' ) ),
+						'type'   => array( 'type' => 'string' ),
+						'fields' => array( 'type' => array( 'object', 'array' ) ),
+					),
+				),
+				'execute_callback'    => array( $this, 'getFields' ),
+				'permission_callback' => array( $this, 'canUse' ),
+				'meta'                => self::meta(),
+			)
+		);
+		wp_register_ability(
+			'nf/query',
+			array(
+				'label'               => __( 'Query posts by field values', 'normalized-fields' ),
+				'description'         => __( 'Runs the same JSON query as the REST /query route: filters on exposed fields, sorting, paging. Never SQL.', 'normalized-fields' ),
+				'category'            => self::CATEGORY,
+				'input_schema'        => self::querySchema( true ),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'items'        => array( 'type' => 'array' ),
+						'total'        => array( 'type' => array( 'integer', 'null' ) ),
+						'total_capped' => array( 'type' => 'boolean' ),
+						'next'         => array( 'type' => array( 'string', 'null' ) ),
+					),
+				),
+				'execute_callback'    => array( $this, 'query' ),
+				'permission_callback' => array( $this, 'canUse' ),
+				'meta'                => self::meta(),
+			)
+		);
+		wp_register_ability(
+			'nf/count',
+			array(
+				'label'               => __( 'Count posts by field values', 'normalized-fields' ),
+				'description'         => __( 'Counts the posts that match the same JSON filters as nf/query.', 'normalized-fields' ),
+				'category'            => self::CATEGORY,
+				'input_schema'        => self::querySchema( false ),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'total'        => array( 'type' => array( 'integer', 'null' ) ),
+						'total_capped' => array( 'type' => 'boolean' ),
+					),
+					'required'   => array( 'total' ),
+				),
+				'execute_callback'    => array( $this, 'count' ),
+				'permission_callback' => array( $this, 'canUse' ),
+				'meta'                => self::meta(),
+			)
+		);
+		wp_register_ability(
 			'nf/health',
 			array(
 				'label'               => __( 'Report NF health', 'normalized-fields' ),
@@ -137,6 +220,15 @@ final class Registrar {
 	}
 
 	/**
+	 * Any logged-in user; the REST route behind each ability decides what that user may see.
+	 *
+	 * @return bool
+	 */
+	public function canUse(): bool {
+		return is_user_logged_in();
+	}
+
+	/**
 	 * Administrators only. Never true for a visitor.
 	 *
 	 * @return bool
@@ -163,6 +255,194 @@ final class Registrar {
 	public function health(): array {
 		$data = $this->health->health()->get_data();
 		return is_array( $data ) ? $data : array();
+	}
+
+	/**
+	 * `GET /nf/v1/{type}/{id}/fields`.
+	 *
+	 * @param mixed $input Ability input.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public function getFields( mixed $input = null ): array|\WP_Error {
+		$in   = is_array( $input ) ? $input : array();
+		$type = isset( $in['type'] ) && is_string( $in['type'] ) ? $in['type'] : '';
+		$id   = isset( $in['id'] ) && is_scalar( $in['id'] ) ? (string) $in['id'] : '';
+		if ( ! in_array( $type, array( 'post', 'term', 'user', 'comment', 'options' ), true ) || 1 !== preg_match( '/^[A-Za-z0-9_\-]+$/', $id ) ) {
+			return new \WP_Error( 'nf_rest_invalid_param', __( 'type and id are required.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		$params = array();
+		if ( isset( $in['fields'] ) && is_array( $in['fields'] ) ) {
+			$names = array_filter( array_map( static fn( $n ): string => is_string( $n ) ? trim( $n ) : '', $in['fields'] ), 'strlen' );
+			if ( array() !== $names ) {
+				$params['fields'] = implode( ',', $names );
+			}
+		}
+		return $this->dispatch( '/nf/v1/' . $type . '/' . $id . '/fields', $params );
+	}
+
+	/**
+	 * `GET /nf/v1/query/{post_type}`.
+	 *
+	 * @param mixed $input Ability input.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public function query( mixed $input = null ): array|\WP_Error {
+		$params = $this->queryParams( is_array( $input ) ? $input : array(), false );
+		return $params instanceof \WP_Error ? $params : $this->dispatch( '/nf/v1/query/' . $params['post_type'], $params['params'] );
+	}
+
+	/**
+	 * The total of `GET /nf/v1/query/{post_type}`, without items.
+	 *
+	 * @param mixed $input Ability input.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public function count( mixed $input = null ): array|\WP_Error {
+		$params = $this->queryParams( is_array( $input ) ? $input : array(), true );
+		if ( $params instanceof \WP_Error ) {
+			return $params;
+		}
+		$data = $this->dispatch( '/nf/v1/query/' . $params['post_type'], $params['params'] );
+		if ( $data instanceof \WP_Error ) {
+			return $data;
+		}
+		return array(
+			'total'        => isset( $data['total'] ) ? (int) $data['total'] : null,
+			'total_capped' => ! empty( $data['total_capped'] ),
+		);
+	}
+
+	/**
+	 * Turn the JSON spec into REST parameters. Only the documented keys pass; the route validates the rest.
+	 *
+	 * @param array<mixed> $in    Ability input.
+	 * @param bool         $count True for a count: one item, exact total, no projection.
+	 * @return array{post_type:string,params:array<string,mixed>}|\WP_Error
+	 */
+	private function queryParams( array $in, bool $count ): array|\WP_Error {
+		$post_type = isset( $in['post_type'] ) && is_string( $in['post_type'] ) ? $in['post_type'] : '';
+		if ( 1 !== preg_match( '/^[a-z0-9_\-]+$/', $post_type ) ) {
+			return new \WP_Error( 'nf_rest_invalid_param', __( 'post_type is required.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		$spec   = isset( $in['spec'] ) && is_array( $in['spec'] ) ? $in['spec'] : array();
+		$params = array();
+		foreach ( self::SPEC_KEYS as $key ) {
+			if ( isset( $spec[ $key ] ) ) {
+				$value = self::plain( $spec[ $key ], 4 );
+				if ( null === $value ) {
+					return new \WP_Error( 'nf_rest_invalid_param', __( 'The spec holds a value that is not plain JSON.', 'normalized-fields' ), array( 'status' => 400 ) );
+				}
+				$params[ $key ] = $value;
+			}
+		}
+		if ( $count ) {
+			unset( $params['fields'], $params['embed'], $params['orderby'], $params['order'] );
+			$params['per_page'] = 1;
+			$params['count']    = 'exact';
+			return array(
+				'post_type' => $post_type,
+				'params'    => $params,
+			);
+		}
+		$params['per_page'] = isset( $in['limit'] ) && is_numeric( $in['limit'] ) ? (int) $in['limit'] : 10;
+		if ( isset( $in['page'] ) && is_numeric( $in['page'] ) ) {
+			$params['page'] = (int) $in['page'];
+		}
+		if ( isset( $in['after'] ) && is_string( $in['after'] ) && '' !== $in['after'] ) {
+			$params['after'] = $in['after'];
+		}
+		if ( isset( $in['count'] ) && is_string( $in['count'] ) ) {
+			$params['count'] = $in['count'];
+		}
+		return array(
+			'post_type' => $post_type,
+			'params'    => $params,
+		);
+	}
+
+	/**
+	 * Keep scalars and arrays of scalars only, to a depth.
+	 *
+	 * @param mixed $value Value.
+	 * @param int   $depth Remaining depth.
+	 * @return mixed Null when the value is not plain.
+	 */
+	private static function plain( mixed $value, int $depth ): mixed {
+		if ( is_string( $value ) || is_int( $value ) || is_float( $value ) ) {
+			return (string) $value;
+		}
+		if ( is_bool( $value ) ) {
+			return $value ? '1' : '0';
+		}
+		if ( ! is_array( $value ) || $depth < 1 || count( $value ) > 100 ) {
+			return null;
+		}
+		$out = array();
+		foreach ( $value as $k => $v ) {
+			$v = self::plain( $v, $depth - 1 );
+			if ( null === $v ) {
+				return null;
+			}
+			$out[ $k ] = $v;
+		}
+		return $out;
+	}
+
+	/**
+	 * Run an internal GET on an NF route as the current user.
+	 *
+	 * @param string              $route  Route.
+	 * @param array<string,mixed> $params Parameters.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	private function dispatch( string $route, array $params ): array|\WP_Error {
+		$request = new \WP_REST_Request( 'GET', $route );
+		$request->set_query_params( $params );
+		$response = rest_do_request( $request );
+		if ( $response->is_error() ) {
+			return $response->as_error();
+		}
+		$data = $response->get_data();
+		return is_array( $data ) ? $data : array();
+	}
+
+	/**
+	 * Input schema shared by nf/query and nf/count.
+	 *
+	 * @param bool $paged True for nf/query (adds limit, page, after, count).
+	 * @return array<string,mixed>
+	 */
+	private static function querySchema( bool $paged ): array {
+		$props = array(
+			'post_type' => array( 'type' => 'string' ),
+			'spec'      => array(
+				'type'        => 'object',
+				'description' => 'Same keys as the REST /query parameters: where, any, all, related, row, tax, search, status' . ( $paged ? ', orderby, order, fields, embed' : '' ) . '.',
+			),
+		);
+		if ( $paged ) {
+			$props['limit'] = array(
+				'type'    => 'integer',
+				'minimum' => 1,
+				'maximum' => 100,
+				'default' => 10,
+			);
+			$props['page']  = array(
+				'type'    => 'integer',
+				'minimum' => 1,
+			);
+			$props['after'] = array( 'type' => 'string' );
+			$props['count'] = array(
+				'type' => 'string',
+				'enum' => array( 'exact', 'capped', 'none' ),
+			);
+		}
+		return array(
+			'type'                 => 'object',
+			'properties'           => $props,
+			'required'             => array( 'post_type' ),
+			'additionalProperties' => false,
+		);
 	}
 
 	/**

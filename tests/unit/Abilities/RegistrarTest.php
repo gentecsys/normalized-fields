@@ -99,4 +99,75 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		$this->assertNotFalse( has_action( 'wp_abilities_api_init', array( $registrar, 'registerAbilities' ) ) );
 		$this->assertNotFalse( has_action( 'wp_abilities_api_categories_init', array( $registrar, 'registerCategory' ) ) );
 	}
+
+	/**
+	 * Read abilities refuse visitors and bad input, and equal the REST routes.
+	 */
+	public function test_query_count_and_get_fields_match_rest(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$ids = self::factory()->post->create_many( 3, array( 'post_status' => 'publish' ) );
+
+		$rest = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/query/post' ) )->get_data();
+		$got  = $this->registrar()->query( array( 'post_type' => 'post' ) );
+		$this->assertSame( $rest['items'], $got['items'] );
+		$this->assertSame( $rest['total'], $got['total'] );
+
+		$count = $this->registrar()->count( array( 'post_type' => 'post' ) );
+		$this->assertSame( $rest['total'], $count['total'] );
+		$this->assertFalse( $count['total_capped'] );
+
+		$limited = $this->registrar()->query(
+			array(
+				'post_type' => 'post',
+				'limit'     => 2,
+			)
+		);
+		$this->assertCount( 2, $limited['items'] );
+
+		$fields = $this->registrar()->getFields(
+			array(
+				'type' => 'post',
+				'id'   => $ids[0],
+			)
+		);
+		$route  = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/post/' . $ids[0] . '/fields' ) )->get_data();
+		$this->assertSame( $route, $fields );
+	}
+
+	/**
+	 * Over the cap, unknown fields, unknown post types and malformed input come back as errors; nothing runs as SQL.
+	 */
+	public function test_bad_input_is_refused(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertWPError( $this->registrar()->query( array() ) );
+		$this->assertWPError( $this->registrar()->query( array( 'post_type' => 'post; DROP' ) ) );
+		$this->assertWPError(
+			$this->registrar()->query(
+				array(
+					'post_type' => 'post',
+					'limit'     => 5000,
+				)
+			)
+		);
+		$this->assertWPError(
+			$this->registrar()->query(
+				array(
+					'post_type' => 'post',
+					'spec'      => array( 'where' => array( 'no_such_field' => '1' ) ),
+				)
+			)
+		);
+		$this->assertWPError( $this->registrar()->query( array( 'post_type' => 'nope' ) ) );
+		$this->assertWPError( $this->registrar()->getFields( array( 'type' => 'post' ) ) );
+		$this->assertWPError(
+			$this->registrar()->getFields(
+				array(
+					'type' => 'post',
+					'id'   => '../x',
+				)
+			)
+		);
+		wp_set_current_user( 0 );
+		$this->assertFalse( $this->registrar()->canUse() );
+	}
 }
