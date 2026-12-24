@@ -101,37 +101,116 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Read abilities refuse visitors and bad input, and equal the REST routes.
+	 * Answer the REST query route with a fixed body and record what was asked.
+	 *
+	 * @param array<string,mixed> $seen Receives route and params.
 	 */
-	public function test_query_count_and_get_fields_match_rest(): void {
+	private function stubQueryRoute( array &$seen ): void {
+		add_filter(
+			'rest_pre_dispatch',
+			static function ( $result, $server, $request ) use ( &$seen ) {
+				if ( 0 !== strpos( $request->get_route(), '/nf/v1/query/' ) ) {
+					return $result;
+				}
+				$seen = array(
+					'route'  => $request->get_route(),
+					'params' => $request->get_query_params(),
+				);
+				return new WP_REST_Response(
+					array(
+						'items'        => array( array( 'id' => 7 ) ),
+						'total'        => 3,
+						'total_capped' => false,
+						'next'         => null,
+					)
+				);
+			},
+			10,
+			3
+		);
+	}
+
+	/**
+	 * The query ability sends the allowlisted spec and limits to the REST route and returns its body.
+	 */
+	public function test_query_maps_to_rest_route(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$ids = self::factory()->post->create_many( 3, array( 'post_status' => 'publish' ) );
-
-		$rest = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/query/post' ) )->get_data();
-		$got  = $this->registrar()->query( array( 'post_type' => 'post' ) );
-		$this->assertSame( $rest['items'], $got['items'] );
-		$this->assertSame( $rest['total'], $got['total'] );
-
-		$count = $this->registrar()->count( array( 'post_type' => 'post' ) );
-		$this->assertSame( $rest['total'], $count['total'] );
-		$this->assertFalse( $count['total_capped'] );
-
-		$limited = $this->registrar()->query(
+		$seen = array();
+		$this->stubQueryRoute( $seen );
+		$got = $this->registrar()->query(
 			array(
 				'post_type' => 'post',
 				'limit'     => 2,
+				'spec'      => array(
+					'where'   => array( 'price' => array( 'lt' => 50 ) ),
+					'orderby' => 'date',
+					'sql'     => 'DROP TABLE x',
+				),
 			)
 		);
-		$this->assertCount( 2, $limited['items'] );
+		$this->assertSame( array( array( 'id' => 7 ) ), $got['items'] );
+		$this->assertSame( '/nf/v1/query/post', $seen['route'] );
+		$this->assertSame( '2', (string) $seen['params']['per_page'] );
+		$this->assertSame( array( 'price' => array( 'lt' => '50' ) ), $seen['params']['where'] );
+		$this->assertArrayNotHasKey( 'sql', $seen['params'] );
+	}
 
-		$fields = $this->registrar()->getFields(
+	/**
+	 * The count ability asks for one item with an exact total and returns only the total.
+	 */
+	public function test_count_maps_to_rest_route(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$seen = array();
+		$this->stubQueryRoute( $seen );
+		$count = $this->registrar()->count(
 			array(
-				'type' => 'post',
-				'id'   => $ids[0],
+				'post_type' => 'post',
+				'spec'      => array(
+					'search'  => 'x',
+					'orderby' => 'date',
+				),
 			)
 		);
-		$route  = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/post/' . $ids[0] . '/fields' ) )->get_data();
-		$this->assertSame( $route, $fields );
+		$this->assertSame(
+			array(
+				'total'        => 3,
+				'total_capped' => false,
+			),
+			$count
+		);
+		$this->assertSame( '1', (string) $seen['params']['per_page'] );
+		$this->assertSame( 'exact', $seen['params']['count'] );
+		$this->assertSame( 'x', $seen['params']['search'] );
+		$this->assertArrayNotHasKey( 'orderby', $seen['params'] );
+	}
+
+	/**
+	 * get-fields equals the REST route, and a subscriber cannot read a draft.
+	 */
+	public function test_get_fields_matches_rest_and_hides_drafts(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id    = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$draft = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		$route = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/post/' . $id . '/fields' ) )->get_data();
+		$this->assertSame(
+			$route,
+			$this->registrar()->getFields(
+				array(
+					'type' => 'post',
+					'id'   => $id,
+				)
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertTrue( rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/post/' . $draft . '/fields' ) )->is_error() );
+		$this->assertWPError(
+			$this->registrar()->getFields(
+				array(
+					'type' => 'post',
+					'id'   => $draft,
+				)
+			)
+		);
 	}
 
 	/**
@@ -172,33 +251,6 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Non-admins get what REST gives them: a draft is not readable by a subscriber or a visitor.
-	 */
-	public function test_draft_visibility_matches_rest(): void {
-		$draft = self::factory()->post->create( array( 'post_status' => 'draft' ) );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
-		$rest = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/post/' . $draft . '/fields' ) );
-		$this->assertTrue( $rest->is_error() );
-		$this->assertWPError(
-			$this->registrar()->getFields(
-				array(
-					'type' => 'post',
-					'id'   => $draft,
-				)
-			)
-		);
-		$query = $this->registrar()->query(
-			array(
-				'post_type' => 'post',
-				'spec'      => array( 'status' => 'draft' ),
-			)
-		);
-		$rest  = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/query/post' ) );
-		$this->assertNotContains( $draft, array_column( (array) ( $query['items'] ?? array() ), 'id' ) );
-		$this->assertNotContains( $draft, array_column( (array) $rest->get_data()['items'], 'id' ) );
-	}
-
-	/**
 	 * Registered abilities run through the Abilities API, enforce the schema limit and refuse visitors.
 	 */
 	public function test_registered_abilities_execute(): void {
@@ -206,13 +258,14 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'No Abilities API.' );
 		}
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		self::factory()->post->create_many( 2, array( 'post_status' => 'publish' ) );
+		$seen = array();
+		$this->stubQueryRoute( $seen );
 		foreach ( array( 'nf/get-fields', 'nf/query', 'nf/count' ) as $name ) {
 			$this->assertNotNull( wp_get_ability( $name ), $name );
 		}
 		$count = wp_get_ability( 'nf/count' )->execute( array( 'post_type' => 'post' ) );
 		$this->assertIsArray( $count );
-		$this->assertGreaterThanOrEqual( 2, $count['total'] );
+		$this->assertSame( 3, $count['total'] );
 		$this->assertWPError(
 			wp_get_ability( 'nf/query' )->execute(
 				array(

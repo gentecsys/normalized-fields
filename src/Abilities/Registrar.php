@@ -272,7 +272,7 @@ final class Registrar {
 		}
 		$params = array();
 		if ( isset( $in['fields'] ) && is_array( $in['fields'] ) ) {
-			$names = array_filter( array_map( static fn( $n ): string => is_string( $n ) && ! str_contains( $n, ',' ) ? trim( $n ) : '', $in['fields'] ), 'strlen' );
+			$names = array_filter( array_map( static fn( $n ): string => is_string( $n ) && ! str_contains( $n, ',' ) ? trim( $n ) : '', $in['fields'] ), static fn( string $n ): bool => '' !== $n );
 			if ( array() !== $names ) {
 				$params['fields'] = implode( ',', $names );
 			}
