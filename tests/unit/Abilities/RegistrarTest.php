@@ -186,28 +186,34 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 
 	/**
 	 * A user under the visitor limits (no edit_posts) can query and count without a limit, as over REST: the
-	 * abilities do not add page-size or count parameters the visitor query profile may refuse.
+	 * abilities send no page-size or count parameter the visitor query profile may refuse, and the count comes from
+	 * the route's plain answer.
 	 */
 	public function test_limited_user_query_and_count(): void {
-		self::factory()->post->create_many( 3 );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$this->assertTrue( NF\Rest\LimitScope::limited() );
 		$seen = array();
 		$this->stubQueryRoute( $seen );
-		$this->registrar()->count( array( 'post_type' => 'post' ) );
+		$count = $this->registrar()->count( array( 'post_type' => 'post' ) );
 		$this->assertArrayNotHasKey( 'per_page', $seen['params'] );
 		$this->assertArrayNotHasKey( 'count', $seen['params'] );
-		$this->registrar()->query( array( 'post_type' => 'post' ) );
-		$this->assertArrayNotHasKey( 'per_page', $seen['params'] );
-		remove_all_filters( 'rest_pre_dispatch' );
-		$rest  = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/query/post' ) );
-		$count = $this->registrar()->count( array( 'post_type' => 'post' ) );
+		$this->assertSame(
+			array(
+				'total'        => 3,
+				'total_capped' => false,
+			),
+			$count
+		);
 		$query = $this->registrar()->query( array( 'post_type' => 'post' ) );
-		$this->assertFalse( $rest->is_error(), 'plain REST query' );
-		$this->assertIsArray( $count, 'count' );
-		$this->assertIsArray( $query, 'query' );
-		$this->assertSame( $rest->get_data()['total'], $count['total'] );
-		$this->assertSame( wp_list_pluck( $rest->get_data()['items'], 'id' ), wp_list_pluck( $query['items'], 'id' ) );
+		$this->assertArrayNotHasKey( 'per_page', $seen['params'] );
+		$this->assertSame( array( array( 'id' => 7 ) ), $query['items'] );
+		$this->registrar()->query(
+			array(
+				'post_type' => 'post',
+				'limit'     => 5,
+			)
+		);
+		$this->assertSame( '5', (string) $seen['params']['per_page'] );
 	}
 
 	/**
