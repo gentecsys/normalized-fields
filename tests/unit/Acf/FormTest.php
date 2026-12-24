@@ -266,6 +266,79 @@ class FormTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An invalid email is reported and not saved as an empty value.
+	 */
+	public function test_invalid_email_is_reported(): void {
+		acf_add_local_field(
+			array(
+				'key'    => 'field_nf_form_mail',
+				'name'   => 'nf_form_mail',
+				'label'  => 'Mail',
+				'type'   => 'email',
+				'parent' => 'group_nf_form',
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id = self::factory()->post->create();
+		update_field( 'field_nf_form_mail', 'old@example.com', $id );
+		$errors = $this->submit(
+			$this->render( $id ),
+			array(
+				'field_nf_form_name' => 'x',
+				'field_nf_form_mail' => 'nope',
+			)
+		);
+		$this->assertArrayHasKey( 'field_nf_form_mail', $errors );
+		$this->assertSame( 'old@example.com', get_field( 'nf_form_mail', $id ) );
+	}
+
+	/**
+	 * `post_id => 'option'` saves to and shows the options object, as `'options'` does.
+	 */
+	public function test_option_id_shows_saved_value(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$args = array(
+			'post_id' => 'option',
+			'fields'  => array( 'field_nf_form_name' ),
+		);
+		ob_start();
+		acf_form( $args );
+		$html = (string) ob_get_clean();
+		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		$this->submit( $html, array( 'field_nf_form_name' => 'Site wide' ) );
+		$this->assertSame( 'Site wide', get_field( 'nf_form_name', 'options' ) );
+		$_POST = array();
+		unset( $_SERVER['REQUEST_METHOD'] );
+		ob_start();
+		( new NF\Acf\Form( NF\Plugin::localRegistry() ) )->render( $args );
+		$this->assertStringContainsString( 'value="Site wide"', (string) ob_get_clean() );
+	}
+
+	/**
+	 * A save that does not redirect shows the updated message on the same request.
+	 */
+	public function test_save_without_redirect_shows_message(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id   = self::factory()->post->create();
+		$html = $this->render( $id );
+		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$_POST                     = array(
+			'_acf_nonce'   => $this->hidden( $html, '_acf_nonce' ),
+			'_acf_post_id' => $this->hidden( $html, '_acf_post_id' ),
+			'_acf_fields'  => $this->hidden( $html, '_acf_fields' ),
+			'_acf_sig'     => $this->hidden( $html, '_acf_sig' ),
+			'acf'          => array( 'field_nf_form_name' => 'Kept' ),
+		);
+		$form                      = new NF\Acf\Form( NF\Plugin::localRegistry() );
+		ob_start();
+		$form->render( array( 'post_id' => $id ) );
+		$out = (string) ob_get_clean();
+		$this->assertSame( 'Kept', get_field( 'nf_form_name', $id ) );
+		$this->assertStringContainsString( 'Post updated', $out );
+	}
+
+	/**
 	 * A bad nonce or a tampered field list is refused.
 	 */
 	public function test_tampered_submission_refused(): void {

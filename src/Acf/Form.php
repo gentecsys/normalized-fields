@@ -47,6 +47,13 @@ final class Form {
 	private bool $processed = false;
 
 	/**
+	 * Whether this request saved the form without redirecting.
+	 *
+	 * @var bool
+	 */
+	private bool $saved = false;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param LocalRegistry $registry Collection registry.
@@ -179,7 +186,9 @@ final class Form {
 		 * @param string $return URL.
 		 */
 		$return = (string) apply_filters( 'nf/acf_form_redirect', $return ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
-		if ( '' === $return ) {
+		if ( '' === $return || headers_sent() ) {
+			// No redirect (filtered out, or `acf_form()` ran without `acf_form_head()` after output began).
+			$this->saved = true;
 			return;
 		}
 		wp_safe_redirect( $return );
@@ -322,7 +331,8 @@ final class Form {
 		foreach ( (array) $args['form_attributes'] as $name => $value ) {
 			$attrs .= ' ' . esc_attr( sanitize_key( (string) $name ) ) . '="' . esc_attr( (string) $value ) . '"';
 		}
-		if ( isset( $_GET['updated'] ) && 'true' === $_GET['updated'] && '' !== (string) $args['updated_message'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$updated = $this->saved || ( isset( $_GET['updated'] ) && 'true' === $_GET['updated'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( $updated && '' !== (string) $args['updated_message'] ) {
 			echo wp_kses_post( sprintf( (string) $args['html_updated_message'], (string) $args['updated_message'] ) );
 		}
 		if ( array() !== $this->errors ) {
@@ -488,7 +498,7 @@ final class Form {
 		if ( 'options' === $post_id || 'option' === $post_id ) {
 			return array(
 				'type' => 'options',
-				'id'   => 'option' === $post_id ? 'acf-options' : $post_id,
+				'id'   => 'options',
 			);
 		}
 		if ( preg_match( '/^(?:(post|term|user)_)?(\d+)$/', $post_id, $m ) ) {
@@ -601,7 +611,8 @@ final class Form {
 			case 'url':
 				return esc_url_raw( (string) $value );
 			case 'email':
-				return sanitize_email( (string) $value );
+				$email = is_scalar( $value ) ? trim( (string) $value ) : '';
+				return is_email( $email ) ? sanitize_email( $email ) : sanitize_text_field( $email );
 			case 'textarea':
 				$text = is_scalar( $value ) ? (string) $value : '';
 				return ( $kses || ! current_user_can( 'unfiltered_html' ) ) ? wp_kses_post( $text ) : $text;
