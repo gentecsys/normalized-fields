@@ -68,8 +68,8 @@ final class CollectionGenerator {
 	/**
 	 * Generate a collection, or change the current one.
 	 *
-	 * @param string                    $prompt  What the user asked for.
-	 * @param array<string,mixed>|null  $current The collection being refined (ACF JSON), or null for a new one.
+	 * @param string                   $prompt  What the user asked for.
+	 * @param array<string,mixed>|null $current The collection being refined (ACF JSON), or null for a new one.
 	 * @return array{collection:array<string,mixed>,changes:array<string,string[]>}|\WP_Error
 	 */
 	public function generate( string $prompt, ?array $current = null ): array|\WP_Error {
@@ -332,7 +332,7 @@ final class CollectionGenerator {
 		if ( is_array( $current ) && is_array( $current['location'] ?? null ) && $this->sameSet( $this->postTypes( $current ), $types ) ) {
 			$location = $current['location'];
 		}
-		$fields    = $this->fields( $raw, $group_key, '', $known, true );
+		$fields = $this->fields( $raw, $group_key, '', $known, true );
 		if ( is_wp_error( $fields ) ) {
 			return $fields;
 		}
@@ -348,11 +348,11 @@ final class CollectionGenerator {
 	/**
 	 * Build ACF fields from validated answer items.
 	 *
-	 * @param array<int,mixed>      $items  Answer items.
-	 * @param string                $group  Collection key, for new field keys.
-	 * @param string                $prefix Path of the parent field.
-	 * @param array<string,array<string,mixed>> $known Existing fields by path.
-	 * @param bool                  $top    Top level (repeaters allowed).
+	 * @param array<int,mixed>                  $items  Answer items.
+	 * @param string                            $group  Collection key, for new field keys.
+	 * @param string                            $prefix Path of the parent field.
+	 * @param array<string,array<string,mixed>> $known  Existing fields by path.
+	 * @param bool                              $top    Top level (repeaters allowed).
 	 * @return array<int,array<string,mixed>>|\WP_Error
 	 */
 	private function fields( array $items, string $group, string $prefix, array $known, bool $top ): array|\WP_Error {
@@ -376,11 +376,11 @@ final class CollectionGenerator {
 	/**
 	 * Build one ACF field.
 	 *
-	 * @param mixed                $item   Answer item.
-	 * @param string               $group  Collection key.
-	 * @param string               $prefix Parent path.
-	 * @param array<string,array<string,mixed>> $known Existing fields by path.
-	 * @param bool                 $top    Top level.
+	 * @param mixed                             $item   Answer item.
+	 * @param string                            $group  Collection key.
+	 * @param string                            $prefix Parent path.
+	 * @param array<string,array<string,mixed>> $known  Existing fields by path.
+	 * @param bool                              $top    Top level.
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	private function field( mixed $item, string $group, string $prefix, array $known, bool $top ): array|\WP_Error {
