@@ -1,0 +1,174 @@
+<?php
+/**
+ * `GET|PUT /nf/v1/admin/ai/settings`: the AI settings and the call log, for the Settings screen.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Rest;
+
+use NF\Ai\AiSettings;
+use NF\Ai\CallLog;
+
+/**
+ * Administrators only. Reads and saves the `nf_ai_settings` option and lists the latest call-log entries. The log holds
+ * no prompts or values.
+ */
+final class AdminAiSettingsController {
+
+	/**
+	 * Most log entries returned.
+	 */
+	public const LOG_LIMIT = 50;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param AiSettings $settings AI settings.
+	 * @param CallLog    $log      Call log.
+	 */
+	public function __construct( private readonly AiSettings $settings, private readonly CallLog $log ) {}
+
+	/**
+	 * Hook route registration.
+	 *
+	 * @return void
+	 */
+	public function register(): void {
+		add_action( 'rest_api_init', array( $this, 'registerRoutes' ) );
+	}
+
+	/**
+	 * Register the routes.
+	 *
+	 * @return void
+	 */
+	public function registerRoutes(): void {
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			'/admin/ai/settings',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'show' ),
+					'permission_callback' => array( $this, 'canManage' ),
+				),
+				array(
+					'methods'             => 'PUT',
+					'callback'            => array( $this, 'save' ),
+					'permission_callback' => array( $this, 'canManage' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Whether the caller may manage settings.
+	 *
+	 * @return bool
+	 */
+	public function canManage(): bool {
+		return current_user_can( AdminCollectionsController::CAPABILITY );
+	}
+
+	/**
+	 * Current settings, the post types to choose from and the latest log entries.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function show(): \WP_REST_Response {
+		return $this->respond( $this->settings->all() );
+	}
+
+	/**
+	 * Save settings from the JSON body. Only the known keys are used.
+	 *
+	 * @param \WP_REST_Request $request Request: enabled, post_types, exclude.
+	 * @return \WP_REST_Response
+	 */
+	public function save( \WP_REST_Request $request ): \WP_REST_Response {
+		$body = $request->get_json_params();
+		$body = is_array( $body ) ? $body : array();
+		if ( isset( $body['post_types'] ) ) {
+			$known   = array_keys( $this->postTypes() );
+			$chosen  = is_array( $body['post_types'] ) ? $body['post_types'] : array();
+			$allowed = array();
+			foreach ( $chosen as $type ) {
+				if ( is_string( $type ) && in_array( $type, $known, true ) ) {
+					$allowed[] = $type;
+				}
+			}
+			$body['post_types'] = $allowed;
+		}
+		$changes = array_intersect_key( $body, array_flip( array( 'enabled', 'post_types', 'exclude' ) ) );
+		return $this->respond( $this->settings->update( $changes ) );
+	}
+
+	/**
+	 * Response body.
+	 *
+	 * @param array{enabled:string,post_types:string[],exclude:string[]} $settings Stored settings.
+	 * @return \WP_REST_Response
+	 */
+	private function respond( array $settings ): \WP_REST_Response {
+		$response = new \WP_REST_Response(
+			array(
+				'settings'   => $settings,
+				'post_types' => array_values( $this->postTypes() ),
+				'provider'   => function_exists( 'wp_ai_client_prompt' ),
+				'log'        => $this->entries(),
+			)
+		);
+		$response->header( 'Cache-Control', 'private, no-store' );
+		return $response;
+	}
+
+	/**
+	 * Post types an admin can allow, by name.
+	 *
+	 * @return array<string,array{name:string,label:string}>
+	 */
+	private function postTypes(): array {
+		$out = array();
+		foreach ( get_post_types( array( 'show_ui' => true ), 'objects' ) as $name => $type ) {
+			if ( in_array( $name, array( 'attachment', 'wp_block', 'wp_template', 'wp_template_part', 'wp_navigation', 'wp_font_family', 'wp_font_face', 'wp_global_styles' ), true ) ) {
+				continue;
+			}
+			$out[ $name ] = array(
+				'name'  => (string) $name,
+				'label' => wp_strip_all_tags( (string) ( $type->labels->name ?? $name ) ),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * The latest log entries, newest first, with the user's display name.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function entries(): array {
+		$rows  = array_reverse( array_slice( $this->log->entries(), -self::LOG_LIMIT ) );
+		$names = array();
+		$out   = array();
+		foreach ( $rows as $row ) {
+			$id = (int) ( $row['user'] ?? 0 );
+			if ( $id > 0 && ! isset( $names[ $id ] ) ) {
+				$user         = get_userdata( $id );
+				$names[ $id ] = $user ? (string) $user->display_name : '';
+			}
+			$out[] = array(
+				'time'      => (int) ( $row['time'] ?? 0 ),
+				'feature'   => (string) ( $row['feature'] ?? '' ),
+				'user'      => $id,
+				'user_name' => $names[ $id ] ?? '',
+				'object'    => (string) ( $row['object'] ?? '' ),
+				'tokens'    => isset( $row['tokens'] ) ? (int) $row['tokens'] : null,
+				'status'    => (string) ( $row['status'] ?? '' ),
+			);
+		}
+		return $out;
+	}
+}

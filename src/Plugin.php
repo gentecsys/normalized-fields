@@ -710,6 +710,7 @@ final class Plugin {
 		$services[] = new Rest\AdminToolsController( self::jobs(), new Migration\ScanReport(), adapters: $adapters );
 		$services[] = new Rest\AdminSchemaController( self::localRegistry() );
 		$services[] = new Rest\AdminAiController( new Ai\CollectionGenerator( new Ai\AiSettings(), new Ai\CallLog(), new Ai\CoreModel() ) );
+		$services[] = new Rest\AdminAiSettingsController( new Ai\AiSettings(), new Ai\CallLog() );
 		$services[] = new Rest\AdminContentController();
 		$services[] = new Admin\ContentDownload();
 		$services[] = new Rest\AdminHealthController();
