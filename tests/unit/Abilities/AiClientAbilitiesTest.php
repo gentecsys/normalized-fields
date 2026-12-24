@@ -94,6 +94,22 @@ class AiClientAbilitiesTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$resolver = new WP_AI_Client_Ability_Function_Resolver( ...self::READ );
 
+		// The query route needs an exposed collection; a fixed body keeps this test on the resolver path.
+		$stub = static function ( $result, $server, $request ) {
+			if ( 0 !== strpos( $request->get_route(), '/nf/v1/query/' ) ) {
+				return $result;
+			}
+			return new WP_REST_Response(
+				array(
+					'items'        => array( array( 'id' => 7 ) ),
+					'total'        => 3,
+					'total_capped' => false,
+					'next'         => null,
+				)
+			);
+		};
+		add_filter( 'rest_pre_dispatch', $stub, 10, 3 );
+
 		$inputs = array(
 			'nf/describe-schema' => array(),
 			'nf/get-fields'      => array(
@@ -111,7 +127,8 @@ class AiClientAbilitiesTest extends WP_UnitTestCase {
 			$this->assertEquals( $direct, $response, $name . ' returns the same data as the ability.' );
 		}
 		$count = $this->call( $resolver, 'nf/count', array( 'post_type' => 'post' ) );
-		$this->assertGreaterThanOrEqual( 2, $count['total'] );
+		remove_filter( 'rest_pre_dispatch', $stub, 10 );
+		$this->assertSame( 3, $count['total'] );
 	}
 
 	/**
