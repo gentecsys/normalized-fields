@@ -48,6 +48,7 @@ final class LocalRegistry {
 		'options_page'      => 'options',
 		'nav_menu'          => 'menu',
 		'nav_menu_item'     => 'menu_item',
+		'block'             => 'block',
 		'current_user_role' => 'any',
 		'current_user'      => 'any',
 	);
@@ -65,6 +66,7 @@ final class LocalRegistry {
 		'options_page'  => 'options',
 		'nav_menu'      => 'menu',
 		'nav_menu_item' => 'menu_item',
+		'block'         => 'block',
 	);
 
 	/**

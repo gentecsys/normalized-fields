@@ -102,6 +102,23 @@ final class Blocks {
 	}
 
 	/**
+	 * Names of the registered blocks this class renders (those from `acf_register_block_type()` and from a block.json
+	 * `acf` key).
+	 *
+	 * @return string[]
+	 */
+	public function names(): array {
+		$out = array();
+		foreach ( \WP_Block_Type_Registry::get_instance()->get_all_registered() as $name => $type ) {
+			$callback = $type->render_callback;
+			if ( is_array( $callback ) && ( $callback[0] ?? null ) === $this ) {
+				$out[] = (string) $name;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * `acf_has_block_type()`.
 	 *
 	 * @param string $name Block name.
