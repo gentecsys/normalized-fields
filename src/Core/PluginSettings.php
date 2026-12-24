@@ -97,7 +97,17 @@ final class PluginSettings {
 		$keep                          = isset( $input['options_history_keep'] ) && is_scalar( $input['options_history_keep'] ) ? absint( $input['options_history_keep'] ) : self::HISTORY_KEEP;
 		$clean['options_history_keep'] = (string) ( $keep < 1 ? self::HISTORY_KEEP : min( $keep, self::HISTORY_KEEP_MAX ) );
 		$clean['allow_guest_forms']    = in_array( $input['allow_guest_forms'] ?? '0', array( '1', 1, true ), true ) ? '1' : '0';
+		$clean['ai_writes']            = in_array( $input['ai_writes'] ?? '0', array( '1', 1, true ), true ) ? '1' : '0';
 		return $clean;
+	}
+
+	/**
+	 * Whether AI agents may write field values through the `nf/update-fields` ability (off by default).
+	 *
+	 * @return bool
+	 */
+	public static function aiWritesAllowed(): bool {
+		return '1' === ( ( new self() )->all()['ai_writes'] ?? '0' );
 	}
 
 	/**

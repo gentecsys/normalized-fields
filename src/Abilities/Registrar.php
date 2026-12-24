@@ -1,6 +1,6 @@
 <?php
 /**
- * Registers NF's read-only abilities with the WordPress Abilities API.
+ * Registers NF's abilities with the WordPress Abilities API.
  *
  * @package NF
  */
@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Abilities;
 
+use NF\Core\PluginSettings;
 use NF\Rest\AdminHealthController;
 use NF\Rest\CollectionsController;
 use NF\Rest\LimitScope;
@@ -184,6 +185,53 @@ final class Registrar {
 			)
 		);
 		wp_register_ability(
+			'nf/update-fields',
+			array(
+				'label'               => __( 'Save field values of one object', 'normalized-fields' ),
+				'description'         => __( 'Saves field values of one post, term, user, comment or options page, as PATCH on the REST fields route does: the user needs the edit capability, every value is validated, and nothing is saved if one fails. Off until an administrator allows AI writes in the NF settings.', 'normalized-fields' ),
+				'category'            => self::CATEGORY,
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'type'   => array(
+							'type' => 'string',
+							'enum' => array( 'post', 'term', 'user', 'comment', 'options' ),
+						),
+						'id'     => array( 'type' => array( 'string', 'integer' ) ),
+						'fields' => array(
+							'type'          => 'object',
+							'minProperties' => 1,
+							'description'   => 'Field name to new value.',
+						),
+					),
+					'required'             => array( 'type', 'id', 'fields' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'id'     => array( 'type' => array( 'string', 'integer' ) ),
+						'type'   => array( 'type' => 'string' ),
+						'fields' => array( 'type' => array( 'object', 'array' ) ),
+					),
+				),
+				'execute_callback'    => array( $this, 'updateFields' ),
+				'permission_callback' => array( $this, 'canWrite' ),
+				'meta'                => array(
+					'annotations'  => array(
+						'readonly'    => false,
+						'destructive' => false,
+						'idempotent'  => true,
+					),
+					'show_in_rest' => true,
+					'mcp'          => array(
+						'public' => true,
+						'type'   => 'tool',
+					),
+				),
+			)
+		);
+		wp_register_ability(
 			'nf/health',
 			array(
 				'label'               => __( 'Report NF health', 'normalized-fields' ),
@@ -227,6 +275,15 @@ final class Registrar {
 	 */
 	public function canUse(): bool {
 		return is_user_logged_in();
+	}
+
+	/**
+	 * Logged-in users, and only while the "AI agents" setting allows writes. The route behind the ability checks the edit capability.
+	 *
+	 * @return bool
+	 */
+	public function canWrite(): bool {
+		return is_user_logged_in() && PluginSettings::aiWritesAllowed();
 	}
 
 	/**
@@ -279,6 +336,44 @@ final class Registrar {
 			}
 		}
 		return $this->dispatch( '/nf/v1/' . $type . '/' . $id . '/fields', $params );
+	}
+
+	/**
+	 * `PATCH /nf/v1/{type}/{id}/fields`: same permission, validation and all-or-nothing write as the route.
+	 *
+	 * @param mixed $input Ability input.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	public function updateFields( mixed $input = null ): array|\WP_Error {
+		if ( ! PluginSettings::aiWritesAllowed() ) {
+			return new \WP_Error( 'nf_abilities_writes_off', __( 'AI writes are off.', 'normalized-fields' ), array( 'status' => 403 ) );
+		}
+		$in     = is_array( $input ) ? $input : array();
+		$type   = isset( $in['type'] ) && is_string( $in['type'] ) ? $in['type'] : '';
+		$id     = isset( $in['id'] ) && ( is_string( $in['id'] ) || is_int( $in['id'] ) ) ? (string) $in['id'] : '';
+		$fields = $in['fields'] ?? null;
+		if ( ! in_array( $type, array( 'post', 'term', 'user', 'comment', 'options' ), true ) || 1 !== preg_match( '/^[A-Za-z0-9_\-]+$/', $id ) || ! is_array( $fields ) || array() === $fields || array_is_list( $fields ) ) {
+			return new \WP_Error( 'nf_rest_invalid_param', __( 'type, id and a non-empty fields object are required.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		$request = new \WP_REST_Request( 'PATCH', '/nf/v1/' . $type . '/' . $id . '/fields' );
+		$request->set_header( 'Content-Type', 'application/json' );
+		$request->set_body( (string) wp_json_encode( array( 'fields' => $fields ) ) );
+		$response = rest_do_request( $request );
+		if ( $response->is_error() ) {
+			return $response->as_error();
+		}
+		$data = $response->get_data();
+		$data = is_array( $data ) ? $data : array();
+		/**
+		 * Fires after an AI agent saved field values through the `nf/update-fields` ability.
+		 *
+		 * @param int                 $user_id User who wrote.
+		 * @param string              $type    Object type.
+		 * @param string              $id      Object ID.
+		 * @param array<string,mixed> $fields  Submitted values by field name.
+		 */
+		do_action( 'nf/abilities/write', get_current_user_id(), $type, $id, $fields );
+		return $data;
 	}
 
 	/**

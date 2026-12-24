@@ -314,4 +314,61 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 			$this->assertContains( $response->get_status(), array( 401, 403 ), $name );
 		}
 	}
+
+	/**
+	 * The write ability needs a logged-in user and the AI writes setting.
+	 */
+	public function test_write_permission_needs_setting_and_login(): void {
+		wp_set_current_user( 0 );
+		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
+		$this->assertFalse( $this->registrar()->canWrite() );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertTrue( $this->registrar()->canWrite() );
+		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '0' ) );
+		$this->assertFalse( $this->registrar()->canWrite() );
+		$this->assertWPError( $this->registrar()->updateFields( array() ) );
+		delete_option( NF\Core\PluginSettings::OPTION );
+	}
+
+	/**
+	 * With writes on, the ability sends a PATCH to the fields route and fires the write action; bad input is refused first.
+	 */
+	public function test_update_fields_patches_route_and_fires_action(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
+		$seen = array();
+		$stub = static function ( $result, $server, $request ) use ( &$seen ) {
+			if ( 0 === strpos( $request->get_route(), '/nf/v1/post/' ) ) {
+				$seen = array(
+					'method' => $request->get_method(),
+					'route'  => $request->get_route(),
+					'body'   => $request->get_json_params(),
+				);
+				return new WP_REST_Response( array( 'id' => 7 ) );
+			}
+			return $result;
+		};
+		add_filter( 'rest_pre_dispatch', $stub, 10, 3 );
+		$fired = array();
+		add_action(
+			'nf/abilities/write',
+			static function ( $user, $type, $id, $fields ) use ( &$fired ) {
+				$fired = array( $user, $type, $id, $fields );
+			},
+			10,
+			4
+		);
+		$this->assertWPError( $this->registrar()->updateFields( array( 'type' => 'post', 'id' => '7', 'fields' => array() ) ) );
+		$this->assertSame( array(), $seen );
+		$this->assertWPError( $this->registrar()->updateFields( array( 'type' => 'post', 'id' => '7', 'fields' => array( 'a', 'b' ) ) ) );
+		$this->assertSame( array(), $fired );
+		$out = $this->registrar()->updateFields( array( 'type' => 'post', 'id' => 7, 'fields' => array( 'title2' => 'x' ) ) );
+		remove_filter( 'rest_pre_dispatch', $stub, 10 );
+		$this->assertSame( array( 'id' => 7 ), $out );
+		$this->assertSame( 'PATCH', $seen['method'] );
+		$this->assertSame( '/nf/v1/post/7/fields', $seen['route'] );
+		$this->assertSame( array( 'fields' => array( 'title2' => 'x' ) ), $seen['body'] );
+		$this->assertSame( array( get_current_user_id(), 'post', '7', array( 'title2' => 'x' ) ), $fired );
+		delete_option( NF\Core\PluginSettings::OPTION );
+	}
 }
