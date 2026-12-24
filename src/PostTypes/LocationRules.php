@@ -42,7 +42,7 @@ final class LocationRules {
 			$hit = false;
 			foreach ( $location as $i => $and ) {
 				foreach ( is_array( $and ) ? $and : array() as $j => $rule ) {
-					if ( is_array( $rule ) && 'post_type' === ( $rule['param'] ?? '' ) && $from === ( $rule['value'] ?? '' ) ) {
+					if ( is_array( $rule ) && 'post_type' === ( $rule['param'] ?? '' ) && ( $rule['value'] ?? '' ) === $from ) {
 						$location[ $i ][ $j ]['value'] = $to;
 						$hit                           = true;
 					}
