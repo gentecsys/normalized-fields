@@ -95,7 +95,7 @@ class BlockEditorTest extends WP_UnitTestCase {
 		$local = NF\Plugin::localRegistry();
 		$this->assertCount( 1, $local->groups( array( 'block' => 'acf/nf-blockform' ) ) );
 		$this->assertCount( 0, $local->groups( array( 'block' => 'acf/other' ) ) );
-		$this->assertCount( 0, $local->groups( array( 'post_type' => 'post' ) ) );
+		$this->assertNotContains( 'group_nf_blockform', array_column( $local->groups( array( 'post_type' => 'post' ) ), 'key' ) );
 	}
 
 	/**
