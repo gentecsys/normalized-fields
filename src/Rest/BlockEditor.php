@@ -69,10 +69,14 @@ final class BlockEditor {
 		if ( ! in_array( $name, $this->blocks->names(), true ) ) {
 			return new \WP_Error( 'nf_rest_block_not_found', __( 'Block not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
-		return $this->headers->respond( array(
+		return $this->headers->respond(
+			array(
 				'name'        => $name,
 				'collections' => $this->collections( $name ),
-			), array(), true );
+			),
+			array(),
+			true
+		);
 	}
 
 	/**

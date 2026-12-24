@@ -20,6 +20,7 @@ import {
 } from '@wordpress/components';
 import { RawHTML, useEffect, useRef, useState } from '@wordpress/element';
 import { useSelect } from '@wordpress/data';
+import { addFilter } from '@wordpress/hooks';
 import FieldControl from '../editform/FieldControl';
 import {
 	blockMode,
@@ -79,7 +80,14 @@ function Fields( { name, data, onChange, idBase } ) {
 	}, [ name ] );
 
 	if ( state.loading ) {
-		return <Spinner />;
+		return (
+			<>
+				<Spinner />
+				<span className="screen-reader-text">
+					{ __( 'Loading fields…', 'normalized-fields' ) }
+				</span>
+			</>
+		);
 	}
 	if ( state.failed ) {
 		return (
@@ -235,9 +243,7 @@ function Edit( { name, clientId, attributes, setAttributes } ) {
 							onClick={ () => setEditing( ! editing ) }
 							isPressed={ editing }
 						>
-							{ editing
-								? __( 'Preview', 'normalized-fields' )
-								: __( 'Edit fields', 'normalized-fields' ) }
+							{ __( 'Edit fields', 'normalized-fields' ) }
 						</ToolbarButton>
 					</ToolbarGroup>
 				</BlockControls>
@@ -282,15 +288,26 @@ function install() {
 		}
 		const { name: _unused, ...settings } = type;
 		unregisterBlockType( name );
-		const component = ( props ) => <Edit { ...props } name={ name } />;
-		component.nfAcf = true;
-		registerBlockType( name, {
-			...settings,
-			edit: component,
-			save: () => null,
-		} );
+		registerBlockType( name, settings );
 	}
 }
+
+/**
+ * Registration filter: runs for blocks registered after this script loads, whatever the order.
+ *
+ * @param {Object} settings Block settings.
+ * @param {string} name     Block name.
+ * @return {Object} Settings with the NF editor component.
+ */
+function withEditor( settings, name ) {
+	if ( ! window.nfAcfBlocks?.modes?.[ name ] || settings.edit?.nfAcf ) {
+		return settings;
+	}
+	const component = ( props ) => <Edit { ...props } name={ name } />;
+	component.nfAcf = true;
+	return { ...settings, edit: component, save: () => null };
+}
+addFilter( 'blocks.registerBlockType', 'nf/acf-blocks', withEditor );
 
 // The server registered the blocks before the editor scripts run; wait until the page's blocks are in the store.
 if ( 'loading' === document.readyState ) {
