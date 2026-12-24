@@ -211,7 +211,7 @@ class AiFoundationTest extends WP_UnitTestCase {
 		$this->assertWPError( $result );
 		$this->assertSame( 'nf_ai_off', $result->get_error_code() );
 		$this->assertSame( 0, $model->calls );
-		$this->assertSame( 'nf_ai_off', ( new CallLog() )->entries()[0]['status'] );
+		$this->assertSame( array(), ( new CallLog() )->entries() );
 	}
 
 	/**
@@ -233,6 +233,37 @@ class AiFoundationTest extends WP_UnitTestCase {
 		wp_set_current_user( 0 );
 		$this->assertSame( 'nf_ai_forbidden', $service->fill( 't', 'post', 'post:1', 'p', $this->fields() )->get_error_code() );
 		$this->assertSame( 0, $model->calls );
+	}
+
+	/**
+	 * A capable user outside the admin is refused; a queued job passes the context check.
+	 */
+	public function test_front_end_refused_queued_allowed(): void {
+		list( $service, $model, $settings ) = $this->service( '{"headline":"Hi"}' );
+		$settings->update(
+			array(
+				'enabled'    => '1',
+				'post_types' => array( 'post' ),
+			)
+		);
+		set_current_screen( 'front' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( 'nf_ai_context', $service->fill( 't', 'post', 'post:1', 'p', $this->fields() )->get_error_code() );
+		$this->assertSame( 0, $model->calls );
+		$this->assertIsArray( $service->fill( 't', 'post', 'post:1', 'p', $this->fields(), true ) );
+	}
+
+	/**
+	 * URLs need http(s); dates must be real and have no trailing newline.
+	 */
+	public function test_url_and_date_strictness(): void {
+		$v = new ResponseValidator();
+		$b = new SchemaBuilder();
+		$this->assertTrue( $v->valid( 'https://example.com/a', $b->forField( array( 'type' => 'url' ) ) ) );
+		$this->assertFalse( $v->valid( 'javascript:alert(1)', $b->forField( array( 'type' => 'url' ) ) ) );
+		$date = $b->forField( array( 'type' => 'date_picker' ) );
+		$this->assertFalse( $v->valid( "2026-12-24\n", $date ) );
+		$this->assertFalse( $v->valid( '2026-99-99', $date ) );
 	}
 
 	/**

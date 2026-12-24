@@ -37,6 +37,7 @@ final class SchemaBuilder {
 				return array(
 					'type'      => 'string',
 					'maxLength' => 2048,
+					'pattern'   => '^https?://[^\s]+\z',
 				);
 			case 'number':
 			case 'range':
@@ -82,17 +83,17 @@ final class SchemaBuilder {
 			case 'date_picker':
 				return array(
 					'type'    => 'string',
-					'pattern' => '^\d{4}-\d{2}-\d{2}$',
+					'pattern' => '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\z',
 				);
 			case 'date_time_picker':
 				return array(
 					'type'    => 'string',
-					'pattern' => '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$',
+					'pattern' => '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]) ([01]\d|2[0-3]):[0-5]\d:[0-5]\d\z',
 				);
 			case 'time_picker':
 				return array(
 					'type'    => 'string',
-					'pattern' => '^\d{2}:\d{2}:\d{2}$',
+					'pattern' => '^([01]\d|2[0-3]):[0-5]\d:[0-5]\d\z',
 				);
 		}
 		return null;

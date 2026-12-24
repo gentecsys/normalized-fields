@@ -23,7 +23,7 @@ final class ResponseValidator {
 	 */
 	public function parse( string $json, array $schema ): array|\WP_Error {
 		$data = json_decode( $json, true );
-		if ( ! is_array( $data ) || array_is_list( $data ) && array() !== $data ) {
+		if ( ! is_array( $data ) || ( array_is_list( $data ) && array() !== $data ) ) {
 			return new \WP_Error( 'nf_ai_invalid_output', __( 'The model did not return a JSON object.', 'normalized-fields' ) );
 		}
 		$properties = isset( $schema['properties'] ) && is_array( $schema['properties'] ) ? $schema['properties'] : array();

@@ -55,7 +55,7 @@ final class AiService {
 			}
 		}
 		if ( null !== $error ) {
-			$this->log->record( $feature, get_current_user_id(), $object, null, $error->get_error_code() );
+			// Refusals are not logged: a denied or anonymous request must not write.
 			return $error;
 		}
 		$result = $this->model->generate( $prompt, $schema );
