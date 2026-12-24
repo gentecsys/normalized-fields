@@ -4,6 +4,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { Button, CheckboxControl, Modal } from '@wordpress/components';
 import { notify } from '../toasts/store';
 import { formatDate } from './formatDate';
+import AiSettingsCard from '../ai/AiSettingsCard';
 
 const CUSTOM = '__custom';
 
@@ -439,6 +440,7 @@ export default function SettingsScreen() {
 					</button>
 				</div>
 			</form>
+			<AiSettingsCard />
 			{ asking && (
 				<Modal
 					title={ __( 'Delete the history', 'normalized-fields' ) }

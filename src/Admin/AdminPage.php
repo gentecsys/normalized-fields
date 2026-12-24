@@ -126,7 +126,7 @@ final class AdminPage {
 					'adminMenus'          => self::adminMenus(),
 					'ai'                  => current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) ? array(
 						'enabled' => ( new \NF\Ai\AiSettings() )->enabled(),
-						'client'  => function_exists( 'wp_ai_client_prompt' ),
+						'client'  => \NF\Ai\CoreModel::connected(),
 					) : null,
 					'contentExportUrl'    => current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) ? ContentDownload::url() : '',
 				)

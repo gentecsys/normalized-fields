@@ -5,6 +5,7 @@ import {
 	hasRestProfile,
 	restProfile,
 } from './restProfileHelpers';
+import { aiProfile, applyAiExclude } from '../ai/aiSettingsHelpers';
 
 /**
  * Every field that can be exposed, depth first, with its path in the tree.
@@ -50,7 +51,7 @@ export default function RestCard( { fields, onChange } ) {
 		<>
 			<p className="nf-muted nf-rest__intro">
 				{ __(
-					'Fields are left out of REST responses unless shown. Filterable lets REST filter, sort and facet by the field; it needs Show.',
+					'Fields are left out of REST responses unless shown. Filterable lets REST filter, sort and facet by the field; it needs Show. Keep from AI stops AI features from reading or filling the field; passwords, users and emails are always kept out.',
 					'normalized-fields'
 				) }
 			</p>
@@ -66,11 +67,15 @@ export default function RestCard( { fields, onChange } ) {
 						<th scope="col" className="nf-rest__flag">
 							{ __( 'Filterable', 'normalized-fields' ) }
 						</th>
+						<th scope="col" className="nf-rest__flag">
+							{ __( 'Keep from AI', 'normalized-fields' ) }
+						</th>
 					</tr>
 				</thead>
 				<tbody>
 					{ rows.map( ( { field, path, depth } ) => {
 						const { exposed, filterable } = restProfile( field );
+						const ai = aiProfile( field );
 						const label =
 							field.label ||
 							field.name ||
@@ -132,6 +137,26 @@ export default function RestCard( { fields, onChange } ) {
 												applyRestProfile( field, {
 													filterable: ! filterable,
 												} )
+											)
+										}
+									/>
+								</td>
+								<td className="nf-rest__flag">
+									<FormToggle
+										checked={ ai.excluded }
+										disabled={ ai.blocked }
+										aria-label={ sprintf(
+											/* translators: %s: field label. */
+											__(
+												'Keep %s from AI',
+												'normalized-fields'
+											),
+											label
+										) }
+										onChange={ () =>
+											onChange(
+												path,
+												applyAiExclude( ! ai.excluded )
 											)
 										}
 									/>

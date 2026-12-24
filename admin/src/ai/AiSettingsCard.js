@@ -1,0 +1,276 @@
+import { useEffect, useState } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
+import apiFetch from '@wordpress/api-fetch';
+import { CheckboxControl, TextareaControl } from '@wordpress/components';
+import { notify } from '../toasts/store';
+import { parseNames, toggleIn } from './aiSettingsHelpers';
+
+const PATH = '/nf/v1/admin/ai/settings';
+
+/**
+ * Settings card for the AI features: on or off, the post types they may use, field names kept out, and the call log.
+ * It saves on its own, so the rest of the Settings form is not touched.
+ */
+export default function AiSettingsCard() {
+	const [ data, setData ] = useState( null );
+	const [ values, setValues ] = useState( null );
+	const [ exclude, setExclude ] = useState( '' );
+	const [ saving, setSaving ] = useState( false );
+	const [ failed, setFailed ] = useState( false );
+
+	useEffect( () => {
+		apiFetch( { path: PATH } )
+			.then( ( response ) => {
+				setData( response );
+				setValues( response.settings );
+				setExclude( response.settings.exclude.join( '\n' ) );
+			} )
+			.catch( () => setFailed( true ) );
+	}, [] );
+
+	if ( failed ) {
+		return (
+			<div className="nf-card nf-settings">
+				<h2 className="nf-settings__title">
+					{ __( 'AI features', 'normalized-fields' ) }
+				</h2>
+				<p role="alert">
+					{ __(
+						'The AI settings could not be loaded.',
+						'normalized-fields'
+					) }
+				</p>
+			</div>
+		);
+	}
+	if ( ! data || ! values ) {
+		return (
+			<div className="nf-card nf-settings" aria-busy="true">
+				<h2 className="nf-settings__title">
+					{ __( 'AI features', 'normalized-fields' ) }
+				</h2>
+				<p className="nf-muted">
+					{ __( 'Loading…', 'normalized-fields' ) }
+				</p>
+			</div>
+		);
+	}
+
+	const save = async () => {
+		setSaving( true );
+		try {
+			const response = await apiFetch( {
+				path: PATH,
+				method: 'PUT',
+				data: { ...values, exclude: parseNames( exclude ) },
+			} );
+			setData( response );
+			setValues( response.settings );
+			setExclude( response.settings.exclude.join( '\n' ) );
+			notify(
+				'success',
+				__( 'AI settings saved.', 'normalized-fields' )
+			);
+		} catch ( error ) {
+			notify(
+				'error',
+				error?.message ||
+					__( 'The AI settings were not saved.', 'normalized-fields' )
+			);
+		}
+		setSaving( false );
+	};
+
+	const enabled = values.enabled === '1';
+	const formatter = new Intl.DateTimeFormat( undefined, {
+		dateStyle: 'medium',
+		timeStyle: 'short',
+	} );
+
+	return (
+		<div className="nf-card nf-settings" id="nf-ai-settings">
+			<h2 className="nf-settings__title">
+				{ __( 'AI features', 'normalized-fields' ) }
+			</h2>
+			<p className="nf-muted">
+				{ __(
+					'AI features use the AI provider connected in WordPress; NF stores no keys. They run only from this admin and WP-CLI, never for visitors. Passwords, users and emails are never sent.',
+					'normalized-fields'
+				) }
+			</p>
+			{ ! data.provider && (
+				<p
+					className="nf-ai__banner nf-ai__banner--settings"
+					role="note"
+				>
+					{ __(
+						'No AI provider is connected. Connect one under Settings, Connectors in WordPress; until then AI features cannot run, even when turned on here.',
+						'normalized-fields'
+					) }
+				</p>
+			) }
+			<div className="nf-settings__group">
+				<CheckboxControl
+					__nextHasNoMarginBottom
+					label={ __( 'Turn on AI features', 'normalized-fields' ) }
+					checked={ enabled }
+					onChange={ ( on ) =>
+						setValues( ( prev ) => ( {
+							...prev,
+							enabled: on ? '1' : '0',
+						} ) )
+					}
+				/>
+			</div>
+			<fieldset className="nf-settings__group">
+				<legend className="nf-settings__sub">
+					{ __(
+						'Post types AI may read and fill',
+						'normalized-fields'
+					) }
+				</legend>
+				{ data.post_types.map( ( type ) => (
+					<CheckboxControl
+						key={ type.name }
+						__nextHasNoMarginBottom
+						label={ type.label }
+						checked={ values.post_types.includes( type.name ) }
+						onChange={ ( on ) =>
+							setValues( ( prev ) => ( {
+								...prev,
+								post_types: toggleIn(
+									prev.post_types,
+									type.name,
+									on
+								),
+							} ) )
+						}
+					/>
+				) ) }
+			</fieldset>
+			<div className="nf-settings__group">
+				<TextareaControl
+					__nextHasNoMarginBottom
+					label={ __(
+						'Field names kept from AI',
+						'normalized-fields'
+					) }
+					help={ __(
+						'One field name per line. A field can also be kept out in the collection builder, under REST.',
+						'normalized-fields'
+					) }
+					value={ exclude }
+					rows={ 4 }
+					onChange={ setExclude }
+				/>
+			</div>
+			<div className="nf-settings__actions">
+				<button
+					type="button"
+					className="button button-primary"
+					aria-disabled={ saving }
+					onClick={ () => ! saving && save() }
+				>
+					{ saving
+						? __( 'Saving…', 'normalized-fields' )
+						: __( 'Save AI settings', 'normalized-fields' ) }
+				</button>
+			</div>
+			<div className="nf-settings__group">
+				<h3 className="nf-settings__sub">
+					{ __( 'Recent AI calls', 'normalized-fields' ) }
+				</h3>
+				{ data.log.length === 0 ? (
+					<p className="nf-muted">
+						{ __(
+							'No AI call has been made yet.',
+							'normalized-fields'
+						) }
+					</p>
+				) : (
+					<div
+						className="nf-settings__scroll"
+						style={ { overflowX: 'auto' } }
+						tabIndex={ 0 }
+						role="region"
+						aria-label={ __(
+							'Recent AI calls',
+							'normalized-fields'
+						) }
+					>
+						<table className="nf-rest">
+							<caption className="nf-muted">
+								{ sprintf(
+									/* translators: %d: number of log entries shown. */
+									__(
+										'The latest %d calls, newest first. Prompts and values are not recorded.',
+										'normalized-fields'
+									),
+									data.log.length
+								) }
+							</caption>
+							<thead>
+								<tr>
+									<th scope="col">
+										{ __( 'When', 'normalized-fields' ) }
+									</th>
+									<th scope="col">
+										{ __( 'Feature', 'normalized-fields' ) }
+									</th>
+									<th scope="col">
+										{ __( 'User', 'normalized-fields' ) }
+									</th>
+									<th scope="col">
+										{ __( 'Object', 'normalized-fields' ) }
+									</th>
+									<th scope="col">
+										{ __( 'Tokens', 'normalized-fields' ) }
+									</th>
+									<th scope="col">
+										{ __( 'Result', 'normalized-fields' ) }
+									</th>
+								</tr>
+							</thead>
+							<tbody>
+								{ data.log.map( ( row, i ) => (
+									<tr key={ i }>
+										<td>
+											{ formatter.format(
+												row.time * 1000
+											) }
+										</td>
+										<td>{ row.feature }</td>
+										<td>
+											{ row.user_name ||
+												__(
+													'WP-CLI or a job',
+													'normalized-fields'
+												) }
+										</td>
+										<td>{ row.object }</td>
+										<td>{ row.tokens ?? '—' }</td>
+										<td>
+											{ row.status === 'ok'
+												? __(
+														'Done',
+														'normalized-fields'
+													)
+												: sprintf(
+														/* translators: %s: error code. */
+														__(
+															'Refused or failed (%s)',
+															'normalized-fields'
+														),
+														row.status
+													) }
+										</td>
+									</tr>
+								) ) }
+							</tbody>
+						</table>
+					</div>
+				) }
+			</div>
+		</div>
+	);
+}

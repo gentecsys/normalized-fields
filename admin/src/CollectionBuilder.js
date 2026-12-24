@@ -917,7 +917,7 @@ export default function CollectionBuilder( {
 					</div>
 					<div className="nf-card nf-builder__card">
 						<h3 className="nf-builder__subheading">
-							{ __( 'REST', 'normalized-fields' ) }
+							{ __( 'REST and AI', 'normalized-fields' ) }
 						</h3>
 						<RestCard
 							fields={ draft.fields }
