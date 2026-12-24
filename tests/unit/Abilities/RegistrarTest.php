@@ -326,7 +326,9 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		$this->assertTrue( $this->registrar()->canWrite() );
 		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '0' ) );
 		$this->assertFalse( $this->registrar()->canWrite() );
-		$this->assertWPError( $this->registrar()->updateFields( array() ) );
+		$off = $this->registrar()->updateFields( array( 'type' => 'post', 'id' => '7', 'fields' => array( 'a' => 'b' ) ) );
+		$this->assertWPError( $off );
+		$this->assertSame( 'nf_abilities_writes_off', $off->get_error_code() );
 		delete_option( NF\Core\PluginSettings::OPTION );
 	}
 
@@ -369,6 +371,25 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		$this->assertSame( '/nf/v1/post/7/fields', $seen['route'] );
 		$this->assertSame( array( 'fields' => array( 'title2' => 'x' ) ), $seen['body'] );
 		$this->assertSame( array( get_current_user_id(), 'post', '7', array( 'title2' => 'x' ) ), $fired );
+		delete_option( NF\Core\PluginSettings::OPTION );
+	}
+
+	/**
+	 * A route error is returned as is and the write action does not fire.
+	 */
+	public function test_route_error_does_not_fire_action(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
+		$stub = static fn( $result, $server, $request ) => 0 === strpos( $request->get_route(), '/nf/v1/post/' )
+			? new WP_Error( 'nf_rest_validation_failed', 'no', array( 'status' => 422 ) )
+			: $result;
+		add_filter( 'rest_pre_dispatch', $stub, 10, 3 );
+		$count = did_action( 'nf/abilities/write' );
+		$out   = $this->registrar()->updateFields( array( 'type' => 'post', 'id' => '7', 'fields' => array( 'a' => 'b' ) ) );
+		remove_filter( 'rest_pre_dispatch', $stub, 10 );
+		$this->assertWPError( $out );
+		$this->assertSame( 'nf_rest_validation_failed', $out->get_error_code() );
+		$this->assertSame( $count, did_action( 'nf/abilities/write' ) );
 		delete_option( NF\Core\PluginSettings::OPTION );
 	}
 }
