@@ -103,7 +103,12 @@ class AdminAiSettingsRestTest extends WP_UnitTestCase {
 	 * The log lists the newest first and carries no prompt or value.
 	 */
 	public function test_log_newest_first(): void {
-		$admin = self::factory()->user->create( array( 'role' => 'administrator', 'display_name' => 'Ada Admin' ) );
+		$admin = self::factory()->user->create(
+			array(
+				'role'         => 'administrator',
+				'display_name' => 'Ada Admin',
+			)
+		);
 		$log   = new CallLog();
 		$log->record( 'fill', $admin, 'post:1', 12, 'ok' );
 		$log->record( 'collection', 0, 'collection', null, 'nf_ai_off' );
