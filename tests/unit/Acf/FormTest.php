@@ -116,13 +116,15 @@ class FormTest extends WP_UnitTestCase {
 	 * @param array<string,mixed> $values Field values by key.
 	 * @return array<string,string>
 	 */
-	private function submit( string $html, array $values ): array {
+	private function submit( string $html, array $values, ?NF\Acf\GuestLimiter $limiter = null ): array {
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 		$_POST                     = array(
 			'_acf_nonce'   => $this->hidden( $html, '_acf_nonce' ),
 			'_acf_post_id' => $this->hidden( $html, '_acf_post_id' ),
 			'_acf_fields'  => $this->hidden( $html, '_acf_fields' ),
 			'_acf_sig'     => $this->hidden( $html, '_acf_sig' ),
+			'_acf_new'     => $this->hidden( $html, '_acf_new' ),
+			'_acf_new_sig' => $this->hidden( $html, '_acf_new_sig' ),
 			'_acf_meta'    => array(
 				'return' => '',
 				'kses'   => '1',
@@ -130,7 +132,7 @@ class FormTest extends WP_UnitTestCase {
 			'acf'          => $values,
 		);
 
-		$form = new NF\Acf\Form( NF\Plugin::localRegistry() );
+		$form = new NF\Acf\Form( NF\Plugin::localRegistry(), $limiter );
 		$form->head();
 		return $form->errors();
 	}
@@ -349,5 +351,85 @@ class FormTest extends WP_UnitTestCase {
 		$errors = $this->submit( $html, array( 'field_nf_form_size' => 's' ) );
 		$this->assertArrayHasKey( '', $errors );
 		$this->assertEmpty( get_field( 'nf_form_size', $id ) );
+	}
+
+	/**
+	 * Output of a guest `new_post` form.
+	 *
+	 * @return string
+	 */
+	private function guestForm(): string {
+		ob_start();
+		acf_form(
+			array(
+				'post_id'  => 'new_post',
+				'new_post' => array(
+					'post_type'   => 'post',
+					'post_status' => 'publish',
+				),
+			)
+		);
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * A counter that always has room, or none at all.
+	 *
+	 * @param int|null $total Value returned, or null for no counter store.
+	 * @return NF\Acf\GuestLimiter
+	 */
+	private function limiter( ?int $total ): NF\Acf\GuestLimiter {
+		return new NF\Acf\GuestLimiter( static fn( string $key, int $ttl ): ?int => $total );
+	}
+
+	/**
+	 * Guest forms are off by default: no form, and a posted one is refused.
+	 */
+	public function test_guest_form_off_by_default(): void {
+		$this->assertSame( '', $this->guestForm() );
+		add_filter( 'nf_allow_guest_forms', '__return_true' );
+		$html = $this->guestForm();
+		remove_filter( 'nf_allow_guest_forms', '__return_true' );
+		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'Guest' ), $this->limiter( 1 ) );
+		$this->assertArrayHasKey( '', $errors );
+		$this->assertCount( 0, get_posts( array( 'post_status' => 'any' ) ) );
+	}
+
+	/**
+	 * With guest forms on, a guest creates a pending post and the page view writes nothing.
+	 */
+	public function test_guest_form_creates_pending_post(): void {
+		add_filter( 'nf_allow_guest_forms', '__return_true' );
+		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		global $wpdb;
+		$before = $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options}" );
+		$html   = $this->guestForm();
+		$this->assertSame( $before, $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options}" ) );
+		$this->assertStringContainsString( 'name="_acf_new_sig"', $html );
+		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'Guest' ), $this->limiter( 1 ) );
+		$this->assertSame( array(), $errors );
+		$posts = get_posts( array( 'post_status' => 'any', 'numberposts' => 1 ) );
+		$this->assertCount( 1, $posts );
+		$this->assertSame( 'pending', $posts[0]->post_status );
+		$this->assertSame( 'Guest', get_field( 'nf_form_name', $posts[0]->ID ) );
+	}
+
+	/**
+	 * A guest cannot change the signed arguments, edit an existing post, or go over the per-address limit.
+	 */
+	public function test_guest_form_limits(): void {
+		add_filter( 'nf_allow_guest_forms', '__return_true' );
+		$html = $this->guestForm();
+		$errors    = $this->submit( str_replace( 'post_status', 'post_statu_', $html ), array( 'field_nf_form_name' => 'x' ), $this->limiter( 1 ) );
+		$this->assertArrayHasKey( '', $errors, 'tampered arguments' );
+		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'x' ), $this->limiter( 6 ) );
+		$this->assertArrayHasKey( '', $errors, 'over the limit' );
+		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'x' ), $this->limiter( null ) );
+		$this->assertArrayHasKey( '', $errors, 'no counter store' );
+		$id = self::factory()->post->create();
+		ob_start();
+		acf_form( array( 'post_id' => $id ) );
+		$this->assertSame( '', (string) ob_get_clean(), 'existing post' );
+		$this->assertCount( 1, get_posts( array( 'post_status' => 'any' ) ) );
 	}
 }
