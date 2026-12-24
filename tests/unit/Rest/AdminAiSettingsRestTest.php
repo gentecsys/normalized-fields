@@ -22,6 +22,7 @@ class AdminAiSettingsRestTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null;
 		delete_option( AiSettings::OPTION );
 		delete_option( CallLog::OPTION );
+		delete_option( NF\Core\PluginSettings::OPTION );
 		parent::tear_down();
 	}
 
@@ -131,5 +132,25 @@ class AdminAiSettingsRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'Ada Admin', $rows[1]['user_name'] );
 		$this->assertSame( 12, $rows[1]['tokens'] );
 		$this->assertSame( array( 'time', 'feature', 'user', 'user_name', 'object', 'tokens', 'status' ), array_keys( $rows[0] ) );
+	}
+
+	/**
+	 * The AI agents' write switch lives in the AI block: GET shows it, PUT saves it, and a save without it leaves it alone.
+	 */
+	public function test_agents_write_switch(): void {
+		$this->boot();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( '0', $this->call( 'GET' )->get_data()['ai_writes'] );
+
+		$saved = $this->call( 'PUT', array( 'ai_writes' => '1' ) );
+		$this->assertSame( 200, $saved->get_status() );
+		$this->assertSame( '1', $saved->get_data()['ai_writes'] );
+		$this->assertTrue( NF\Core\PluginSettings::aiWritesAllowed() );
+
+		$this->call( 'PUT', array( 'enabled' => '1' ) );
+		$this->assertTrue( NF\Core\PluginSettings::aiWritesAllowed() );
+
+		$this->call( 'PUT', array( 'ai_writes' => '0' ) );
+		$this->assertFalse( NF\Core\PluginSettings::aiWritesAllowed() );
 	}
 }

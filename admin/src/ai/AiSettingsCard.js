@@ -8,13 +8,14 @@ import { parseNames, toggleIn } from './aiSettingsHelpers';
 const PATH = '/nf/v1/admin/ai/settings';
 
 /**
- * Settings card for the AI features: on or off, the post types they may use, field names kept out, and the call log.
- * It saves on its own, so the rest of the Settings form is not touched.
+ * One card for everything AI: the admin's AI features (on or off, post types, field names kept out), whether AI agents
+ * may change field values, and the call log. It saves on its own, so the rest of the Settings form is not touched.
  */
 export default function AiSettingsCard() {
 	const [ data, setData ] = useState( null );
 	const [ values, setValues ] = useState( null );
 	const [ exclude, setExclude ] = useState( '' );
+	const [ writes, setWrites ] = useState( false );
 	const [ saving, setSaving ] = useState( false );
 	const [ failed, setFailed ] = useState( false );
 
@@ -24,6 +25,7 @@ export default function AiSettingsCard() {
 				setData( response );
 				setValues( response.settings );
 				setExclude( response.settings.exclude.join( '\n' ) );
+				setWrites( response.ai_writes === '1' );
 			} )
 			.catch( () => setFailed( true ) );
 	}, [] );
@@ -32,7 +34,7 @@ export default function AiSettingsCard() {
 		return (
 			<div className="nf-card nf-settings">
 				<h2 className="nf-settings__title">
-					{ __( 'AI features', 'normalized-fields' ) }
+					{ __( 'AI', 'normalized-fields' ) }
 				</h2>
 				<p role="alert">
 					{ __(
@@ -47,7 +49,7 @@ export default function AiSettingsCard() {
 		return (
 			<div className="nf-card nf-settings" aria-busy="true">
 				<h2 className="nf-settings__title">
-					{ __( 'AI features', 'normalized-fields' ) }
+					{ __( 'AI', 'normalized-fields' ) }
 				</h2>
 				<p className="nf-muted">
 					{ __( 'Loading…', 'normalized-fields' ) }
@@ -62,11 +64,16 @@ export default function AiSettingsCard() {
 			const response = await apiFetch( {
 				path: PATH,
 				method: 'PUT',
-				data: { ...values, exclude: parseNames( exclude ) },
+				data: {
+					...values,
+					exclude: parseNames( exclude ),
+					ai_writes: writes ? '1' : '0',
+				},
 			} );
 			setData( response );
 			setValues( response.settings );
 			setExclude( response.settings.exclude.join( '\n' ) );
+			setWrites( response.ai_writes === '1' );
 			notify(
 				'success',
 				__( 'AI settings saved.', 'normalized-fields' )
@@ -90,8 +97,11 @@ export default function AiSettingsCard() {
 	return (
 		<div className="nf-card nf-settings" id="nf-ai-settings">
 			<h2 className="nf-settings__title">
-				{ __( 'AI features', 'normalized-fields' ) }
+				{ __( 'AI', 'normalized-fields' ) }
 			</h2>
+			<h3 className="nf-settings__sub">
+				{ __( 'AI features in this admin', 'normalized-fields' ) }
+			</h3>
 			<p className="nf-muted">
 				{ __(
 					'AI features use the AI provider connected in WordPress; NF stores no keys. They run only from this admin and WP-CLI, never for visitors. Passwords, users and emails are never sent.',
@@ -163,6 +173,32 @@ export default function AiSettingsCard() {
 					rows={ 4 }
 					onChange={ setExclude }
 				/>
+			</div>
+			<div className="nf-settings__group">
+				<h3 className="nf-settings__sub">
+					{ __( 'AI agents', 'normalized-fields' ) }
+				</h3>
+				<p className="nf-muted">
+					{ __(
+						'Logged-in AI agents that use the WordPress Abilities API can always read fields and run queries, within what their user may see. Changing values is off until you allow it here.',
+						'normalized-fields'
+					) }
+				</p>
+				<CheckboxControl
+					__nextHasNoMarginBottom
+					label={ __(
+						'Let AI agents change field values',
+						'normalized-fields'
+					) }
+					checked={ writes }
+					onChange={ setWrites }
+				/>
+				<p className="nf-muted">
+					{ __(
+						'When this is on, agents can save field values only where their user may edit, and every value is checked as in the editor. Each save fires the nf/abilities/write action, so an activity log plugin can record it.',
+						'normalized-fields'
+					) }
+				</p>
 			</div>
 			<div className="nf-settings__actions">
 				<button
