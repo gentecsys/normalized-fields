@@ -394,6 +394,39 @@ export default function SettingsScreen() {
 						</p>
 					</div>
 				</div>
+				<div className="nf-card nf-settings">
+					<h2 className="nf-settings__title">
+						{ __( 'AI agents', 'normalized-fields' ) }
+					</h2>
+					<p className="nf-muted">
+						{ __(
+							'Logged-in AI agents that use the WordPress Abilities API or MCP can always read fields and run queries, within what their user may see. Changing values is off until you allow it here.',
+							'normalized-fields'
+						) }
+					</p>
+					<div className="nf-settings__group">
+						<CheckboxControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Let AI agents change field values',
+								'normalized-fields'
+							) }
+							checked={ values.ai_writes === '1' }
+							onChange={ ( on ) =>
+								setValues( ( prev ) => ( {
+									...prev,
+									ai_writes: on ? '1' : '0',
+								} ) )
+							}
+						/>
+						<p className="nf-muted">
+							{ __(
+								'When this is on, agents can save field values only where their user may edit, and every value is checked as in the editor. Each save fires the nf/abilities/write action, so an activity log plugin can record it.',
+								'normalized-fields'
+							) }
+						</p>
+					</div>
+				</div>
 				<div className="nf-settings__actions">
 					<button
 						type="submit"
