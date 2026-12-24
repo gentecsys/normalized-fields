@@ -179,8 +179,20 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$rest = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/post/' . $draft . '/fields' ) );
 		$this->assertTrue( $rest->is_error() );
-		$this->assertWPError( $this->registrar()->getFields( array( 'type' => 'post', 'id' => $draft ) ) );
-		$query = $this->registrar()->query( array( 'post_type' => 'post', 'spec' => array( 'status' => 'draft' ) ) );
+		$this->assertWPError(
+			$this->registrar()->getFields(
+				array(
+					'type' => 'post',
+					'id'   => $draft,
+				)
+			)
+		);
+		$query = $this->registrar()->query(
+			array(
+				'post_type' => 'post',
+				'spec'      => array( 'status' => 'draft' ),
+			)
+		);
 		$rest  = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/query/post' ) );
 		$this->assertNotContains( $draft, array_column( (array) ( $query['items'] ?? array() ), 'id' ) );
 		$this->assertNotContains( $draft, array_column( (array) $rest->get_data()['items'], 'id' ) );
@@ -201,7 +213,14 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		$count = wp_get_ability( 'nf/count' )->execute( array( 'post_type' => 'post' ) );
 		$this->assertIsArray( $count );
 		$this->assertGreaterThanOrEqual( 2, $count['total'] );
-		$this->assertWPError( wp_get_ability( 'nf/query' )->execute( array( 'post_type' => 'post', 'limit' => 5000 ) ) );
+		$this->assertWPError(
+			wp_get_ability( 'nf/query' )->execute(
+				array(
+					'post_type' => 'post',
+					'limit'     => 5000,
+				)
+			)
+		);
 		wp_set_current_user( 0 );
 		foreach ( array( 'nf/query', 'nf/count' ) as $name ) {
 			$response = rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/' . $name . '/run' ) );
