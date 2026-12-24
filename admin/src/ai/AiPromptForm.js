@@ -22,18 +22,13 @@ function Unavailable( { code } ) {
 		<p className="nf-ai__note">
 			{ off
 				? __(
-						'AI features are off. Turn them on in Settings, and connect an AI provider under Settings, Connectors in WordPress.',
+						'AI features are off. An administrator can turn them on in the plugin settings, and an AI provider must be connected under Settings, Connectors in WordPress.',
 						'normalized-fields'
 					)
 				: __(
 						'No AI provider is connected. Connect one under Settings, Connectors in WordPress, then try again.',
 						'normalized-fields'
-					) }{ ' ' }
-			{ off && (
-				<a href="admin.php?page=nf&tab=settings">
-					{ __( 'Open Settings', 'normalized-fields' ) }
-				</a>
-			) }
+					) }
 		</p>
 	);
 }
@@ -77,6 +72,24 @@ export default function AiPromptForm( {
 				method: 'POST',
 				data: buildBody( prompt.trim() ),
 			} );
+			if ( result?.ok === false ) {
+				const errors = ( result.errors ?? [] )
+					.map( ( e ) =>
+						typeof e === 'string' ? e : String( e?.message ?? '' )
+					)
+					.filter( Boolean );
+				setError( {
+					code: 'nf_ai_invalid_output',
+					message:
+						errors.join( ' ' ) ||
+						__(
+							'The collection did not pass the schema check, so it was not used.',
+							'normalized-fields'
+						),
+				} );
+				setBusy( false );
+				return;
+			}
 			if ( clearOnResult ) {
 				setPrompt( '' );
 			}
