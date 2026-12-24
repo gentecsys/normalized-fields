@@ -398,6 +398,12 @@ export default function SettingsScreen() {
 					<h2 className="nf-settings__title">
 						{ __( 'AI agents', 'normalized-fields' ) }
 					</h2>
+					<p className="nf-muted">
+						{ __(
+							'Logged-in AI agents that use the WordPress Abilities API or MCP can always read fields and run queries, within what their user may see. Changing values is off until you allow it here.',
+							'normalized-fields'
+						) }
+					</p>
 					<div className="nf-settings__group">
 						<CheckboxControl
 							__nextHasNoMarginBottom
@@ -415,7 +421,7 @@ export default function SettingsScreen() {
 						/>
 						<p className="nf-muted">
 							{ __(
-								'When this is on, logged-in agents that use the WordPress Abilities API or MCP can save field values with the nf/update-fields ability, within what their user may edit. Reading is always allowed within what the user may see. Every agent write is logged by an action hook.',
+								'When this is on, agents can save field values only where their user may edit, and every value is checked as in the editor. Each save fires the nf/abilities/write action, so an activity log plugin can record it.',
 								'normalized-fields'
 							) }
 						</p>
