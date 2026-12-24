@@ -407,7 +407,7 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 	public function test_route_error_does_not_fire_action(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
-		$stub = static fn( $result, $server, $request ) => 0 === strpos( $request->get_route(), '/nf/v1/post/' )
+		$stub  = static fn( $result, $server, $request ) => 0 === strpos( $request->get_route(), '/nf/v1/post/' )
 			? new WP_Error( 'nf_rest_validation_failed', 'no', array( 'status' => 422 ) )
 			: $result;
 		add_filter( 'rest_pre_dispatch', $stub, 10, 3 );
