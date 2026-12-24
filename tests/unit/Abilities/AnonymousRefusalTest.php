@@ -78,11 +78,11 @@ class AbilitiesAnonymousRefusalTest extends WP_UnitTestCase {
 	private function snapshot(): array {
 		global $wpdb;
 		$counts = array();
-		foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'nf_' ) . '%' ) ) as $table ) {
+		foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'nf_' ) . '%' ) ) as $table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test snapshot.
 			$counts[ $table ] = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM `' . esc_sql( $table ) . '`' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Table name comes from SHOW TABLES.
 		}
 		ksort( $counts );
-		$options = $wpdb->get_results( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE 'nf\_%' OR option_name LIKE '%transient%' ORDER BY option_name", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$options = $wpdb->get_results( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE 'nf\_%' OR option_name LIKE '%transient%' ORDER BY option_name", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery -- Test snapshot.
 		return array(
 			'tables'  => $counts,
 			'options' => $options,
