@@ -48,8 +48,8 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 	/**
 	 * Run a job until it reports done.
 	 *
-	 * @param PostTypePostsJob    $job   Job.
-	 * @param array<string,mixed> $args  Arguments.
+	 * @param PostTypePostsJob    $job  Job.
+	 * @param array<string,mixed> $args Arguments.
 	 * @return array<string,mixed>
 	 */
 	private function run_job( PostTypePostsJob $job, array $args ): array {
@@ -130,7 +130,7 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 	 * The job moves posts of every status, in several steps, and fires the moved action.
 	 */
 	public function test_job_moves_every_status(): void {
-		$ids = self::factory()->post->create_many( 3, array( 'post_type' => 'nf_event' ) );
+		$ids   = self::factory()->post->create_many( 3, array( 'post_type' => 'nf_event' ) );
 		$ids[] = self::factory()->post->create(
 			array(
 				'post_type'   => 'nf_event',
@@ -183,6 +183,31 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 'trash', get_post_status( $mine ) );
 		$this->assertSame( 'publish', get_post_status( $other ) );
+	}
+
+	/**
+	 * A post a plugin refuses to trash is skipped and counted; the job still finishes.
+	 */
+	public function test_job_trash_skips_blocked_posts(): void {
+		$stuck = self::factory()->post->create( array( 'post_type' => 'nf_event' ) );
+		$free  = self::factory()->post->create( array( 'post_type' => 'nf_event' ) );
+		add_filter(
+			'pre_trash_post',
+			static fn( $pre, $post ) => $post->ID === $stuck ? false : $pre,
+			10,
+			2
+		);
+		$state = $this->run_job(
+			new PostTypePostsJob(),
+			array(
+				'action' => 'trash',
+				'from'   => 'nf_event',
+			)
+		);
+		$this->assertTrue( $state['done'] );
+		$this->assertSame( 1, $state['failed'] );
+		$this->assertSame( 'publish', get_post_status( $stuck ) );
+		$this->assertSame( 'trash', get_post_status( $free ) );
 	}
 
 	/**

@@ -53,6 +53,7 @@ final class PostTypePostsJob implements JobInterface {
 			'from'   => sanitize_key( (string) ( $args['from'] ?? '' ) ),
 			'to'     => sanitize_key( (string) ( $args['to'] ?? '' ) ),
 			'count'  => 0,
+			'after'  => 0,
 			'done'   => false,
 		);
 	}
@@ -72,10 +73,11 @@ final class PostTypePostsJob implements JobInterface {
 			$state['done'] = true;
 			return $state;
 		}
+		$after = (int) ( $state['after'] ?? 0 );
 		if ( $trash ) {
-			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status <> 'trash' ORDER BY ID LIMIT %d", $from, self::TRASH_CHUNK ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status <> 'trash' AND ID > %d ORDER BY ID LIMIT %d", $from, $after, self::TRASH_CHUNK ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		} else {
-			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s ORDER BY ID LIMIT %d", $from, self::MOVE_CHUNK ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND ID > %d ORDER BY ID LIMIT %d", $from, $after, self::MOVE_CHUNK ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		}
 		$ids = array_map( 'intval', is_array( $ids ) ? $ids : array() );
 		if ( array() === $ids ) {
@@ -83,9 +85,14 @@ final class PostTypePostsJob implements JobInterface {
 			return $state;
 		}
 		if ( $trash ) {
+			$failed = 0;
 			foreach ( $ids as $id ) {
-				wp_trash_post( $id );
+				if ( ! wp_trash_post( $id ) ) {
+					++$failed;
+				}
 			}
+			$state['failed'] = (int) ( $state['failed'] ?? 0 ) + $failed;
+			$ids             = array_map( 'intval', $ids );
 		} else {
 			$marks = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 			$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->posts} SET post_type = %s WHERE ID IN ({$marks})", array_merge( array( $to ), $ids ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
@@ -101,7 +108,9 @@ final class PostTypePostsJob implements JobInterface {
 			 */
 			do_action( 'nf/post_types/posts_moved', $ids, $from, $to ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
-		$state['count'] = (int) ( $state['count'] ?? 0 ) + count( $ids );
+		// The cursor always moves forward, so a post that cannot be trashed or moved never stalls the job.
+		$state['after'] = max( $ids );
+		$state['count'] = (int) ( $state['count'] ?? 0 ) + count( $ids ) - ( $trash ? $failed : 0 );
 		return $state;
 	}
 }

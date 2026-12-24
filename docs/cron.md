@@ -89,6 +89,10 @@ Sites without a persistent object cache keep cached totals in the `nf_count_cach
 
 While at least one field is mirrored to the WordPress meta table (the `nf_mirror_fields` option, the `nf/compat/mirror_fields` filter or a `mirror` decision on the switch screen), an administrator's page load schedules the daily WP-Cron event `nf_mirror_drift_check`. When no field is mirrored the event is removed. Each firing queues the `mirror_drift` job, which compares the mirrored copies with NF's values in steps of 100 copies and keeps the result (time, copies checked, copies that differ) for the Health tab. It only reports by default; the filter `nf/compat/mirror_drift_fix` makes it rewrite differing copies from NF. It writes no NF table, and it is skipped while the schema is behind. On a large site it needs cron to fire every few minutes, like any job. To check now: `wp nf job run mirror_drift`, or with the rewrite: `wp nf job run mirror_drift --args='{"fix":true}'`.
 
+## Post type key change and delete
+
+Changing the key of a post type, or deleting a type with the move or trash choice, queues the job `post_type_posts`. Only an administrator action queues it, never a visitor. It handles 200 posts per step when moving (all statuses) and 50 per step when trashing, so on cron it moves as fast as cron fires. A post that cannot be trashed (a plugin blocks it) is skipped and counted in the job state as `failed`. It waits while the NF database update is pending. Run it to the end without cron with `wp nf job run post_type_posts --args='{"action":"move","from":"old_key","to":"new_key"}'`.
+
 ## Running and checking jobs
 
 ```bash
