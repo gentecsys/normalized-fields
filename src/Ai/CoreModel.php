@@ -1,0 +1,39 @@
+<?php
+/**
+ * The model call through core's WordPress AI Client.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Ai;
+
+/**
+ * Providers and keys come from WordPress Connectors; NF stores none.
+ */
+final class CoreModel implements ModelInterface {
+
+	/**
+	 * Run a prompt that must answer in JSON matching a schema.
+	 *
+	 * @param string              $prompt Prompt text.
+	 * @param array<string,mixed> $schema JSON schema of the answer.
+	 * @return array{text:string,tokens:?int}|\WP_Error
+	 */
+	public function generate( string $prompt, array $schema ): array|\WP_Error {
+		if ( ! function_exists( 'wp_ai_client_prompt' ) ) {
+			return new \WP_Error( 'nf_ai_unavailable', __( 'The WordPress AI Client is not available.', 'normalized-fields' ) );
+		}
+		$builder = wp_ai_client_prompt( $prompt );
+		$builder->as_json_response( $schema );
+		$text = $builder->generate_text();
+		if ( is_wp_error( $text ) ) {
+			return $text;
+		}
+		return array(
+			'text'   => is_string( $text ) ? $text : '',
+			'tokens' => null,
+		);
+	}
+}
