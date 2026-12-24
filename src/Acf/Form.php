@@ -173,6 +173,15 @@ final class Form {
 		$return = (string) ( $meta['return'] ?? '' );
 		$return = '' === $return ? self::currentUrl() : str_replace( '%post_url%', (string) get_permalink( (int) $post_id ), $return );
 		$return = add_query_arg( 'updated', 'true', remove_query_arg( 'updated', $return ) );
+		/**
+		 * Filters the URL the form redirects to after a save; return an empty string to skip the redirect.
+		 *
+		 * @param string $return URL.
+		 */
+		$return = (string) apply_filters( 'nf/acf_form_redirect', $return );
+		if ( '' === $return ) {
+			return;
+		}
 		wp_safe_redirect( $return );
 		exit;
 	}
@@ -216,22 +225,33 @@ final class Form {
 	 * @return int|string|null
 	 */
 	private function persist( array $target, string $post_id, array $values ): int|string|null {
-		$id = $post_id;
-		if ( 'new_post' === $target['type'] ) {
-			$args = apply_filters( 'acf/pre_save_post', self::newPostArgs( $post_id ), $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
-			$args = is_array( $args ) ? $args : array();
-			$new  = wp_insert_post( wp_slash( $args ), true );
+		$filtered = apply_filters( 'acf/pre_save_post', 'new_post' === $target['type'] ? 'new_post' : $post_id, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+		$id       = $filtered;
+		if ( 'new_post' === $target['type'] && ( ! is_scalar( $filtered ) || 'new_post' === $filtered ) ) {
+			$args = self::newPostArgs( $post_id );
+			if ( null === $args ) {
+				return null;
+			}
+			$new = wp_insert_post( wp_slash( $args ), true );
 			if ( is_wp_error( $new ) || ! $new ) {
 				return null;
 			}
 			$id = (int) $new;
-		} else {
-			$id = apply_filters( 'acf/pre_save_post', $post_id, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+		} elseif ( is_scalar( $filtered ) && ctype_digit( (string) $filtered ) ) {
+			$id = (int) $filtered;
 		}
-		foreach ( $values as $key => $value ) {
-			update_field( $key, wp_slash( $value ), $id );
+		if ( ! is_scalar( $id ) ) {
+			return null;
 		}
+		// The save runs as a priority 10 callback, as in ACF: earlier callbacks see the old values.
+		$save = static function ( $save_id ) use ( $values ): void {
+			foreach ( $values as $key => $value ) {
+				update_field( $key, wp_slash( $value ), $save_id );
+			}
+		};
+		add_action( 'acf/save_post', $save, 10 );
 		do_action( 'acf/save_post', $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+		remove_action( 'acf/save_post', $save, 10 );
 		return $id;
 	}
 
@@ -239,11 +259,16 @@ final class Form {
 	 * Post arguments for a `new_post` form (`post_id => 'new_post'`, `new_post => array(...)`), signed into the form.
 	 *
 	 * @param string $post_id Submitted ID (`new_post` or `new_post:<hash>`).
-	 * @return array<string,mixed>
+	 * @return array<string,mixed>|null Null when the form expired or the user may not create the post.
 	 */
-	private static function newPostArgs( string $post_id ): array {
-		$stored = get_transient( 'nf_form_' . get_current_user_id() . '_' . substr( $post_id, 9 ) );
-		$args   = is_array( $stored ) ? $stored : array();
+	private static function newPostArgs( string $post_id ): ?array {
+		$name   = 'nf_form_' . get_current_user_id() . '_' . substr( $post_id, 9 );
+		$stored = get_transient( $name );
+		if ( ! is_array( $stored ) ) {
+			return null;
+		}
+		delete_transient( $name );
+		$args   = $stored;
 		$args   = wp_parse_args(
 			$args,
 			array(
@@ -253,6 +278,13 @@ final class Form {
 		);
 		if ( ! post_type_exists( (string) $args['post_type'] ) ) {
 			$args['post_type'] = 'post';
+		}
+		$type = get_post_type_object( (string) $args['post_type'] );
+		if ( ! $type instanceof \WP_Post_Type || ! current_user_can( $type->cap->create_posts ) ) {
+			return null;
+		}
+		if ( 'publish' === ( $args['post_status'] ?? '' ) && ! current_user_can( $type->cap->publish_posts ) ) {
+			$args['post_status'] = 'draft';
 		}
 		return $args;
 	}

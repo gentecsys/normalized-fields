@@ -177,7 +177,7 @@ class FormTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id   = self::factory()->post->create();
 		$html = $this->render( $id );
-		add_filter( 'wp_redirect', '__return_false' );
+		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
 		$this->submit(
 			$html,
 			array(
@@ -188,6 +188,42 @@ class FormTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 'Saved', get_field( 'nf_form_name', $id ) );
 		$this->assertEmpty( get_field( 'nf_form_size', $id ) );
+	}
+
+	/**
+	 * `acf/save_post` at priority 5 runs before the values are stored.
+	 */
+	public function test_early_save_post_hook_sees_old_values(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id = self::factory()->post->create();
+		update_field( 'field_nf_form_name', 'Old', $id );
+		$html = $this->render( $id );
+		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		$seen = array();
+		add_action(
+			'acf/save_post',
+			static function ( $post_id ) use ( &$seen ): void {
+				$seen[] = get_field( 'nf_form_name', $post_id );
+			},
+			5
+		);
+		$this->submit( $html, array( 'field_nf_form_name' => 'New' ) );
+		$this->assertSame( array( 'Old' ), $seen );
+		$this->assertSame( 'New', get_field( 'nf_form_name', $id ) );
+	}
+
+	/**
+	 * A `new_post` form creates the post; a handler on `acf/pre_save_post` may create it instead.
+	 */
+	public function test_new_post_form(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		acf_form( array( 'post_id' => 'new_post' ) );
+		$html = (string) ob_get_clean();
+		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		$this->submit( $html, array( 'field_nf_form_name' => 'Fresh' ) );
+		$posts = get_posts( array( 'post_status' => 'draft', 'numberposts' => 1 ) );
+		$this->assertCount( 1, $posts );
 	}
 
 	/**
