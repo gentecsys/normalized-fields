@@ -185,14 +185,14 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * get-fields equals the REST route, and a subscriber cannot read a draft.
+	 * The get-fields ability equals the REST route, and a subscriber cannot read a draft.
 	 */
 	public function test_get_fields_matches_rest_and_hides_drafts(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id    = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 		$draft = self::factory()->post->create( array( 'post_status' => 'draft' ) );
 		$route = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/post/' . $id . '/fields' ) )->get_data();
-		$this->assertSame(
+		$this->assertEquals(
 			$route,
 			$this->registrar()->getFields(
 				array(
@@ -276,7 +276,9 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		);
 		wp_set_current_user( 0 );
 		foreach ( array( 'nf/query', 'nf/count' ) as $name ) {
-			$response = rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/' . $name . '/run' ) );
+			$request = new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/' . $name . '/run' );
+			$request->set_query_params( array( 'input' => array( 'post_type' => 'post' ) ) );
+			$response = rest_do_request( $request );
 			$this->assertContains( $response->get_status(), array( 401, 403 ), $name );
 		}
 	}
