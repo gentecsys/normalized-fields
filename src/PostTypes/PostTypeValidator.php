@@ -139,8 +139,8 @@ final class PostTypeValidator {
 	/**
 	 * Validate and normalise a definition.
 	 *
-	 * @param array<string,mixed> $input   Raw input.
-	 * @param string[]            $taken   Keys of the other NF definitions.
+	 * @param array<string,mixed>    $input   Raw input.
+	 * @param string[]               $taken   Keys of the other NF definitions.
 	 * @param array<string,callable> $lookups Where to look for clashes: pages, slugs, rest_bases, query_vars (lists of names) and exists (a bool).
 	 * @return array<string,mixed>|\WP_Error Normalised definition, or an error whose data holds `errors` by field.
 	 */
@@ -183,6 +183,7 @@ final class PostTypeValidator {
 			$errors['supports'] = __( 'Unknown feature.', 'normalized-fields' );
 		}
 		$d['supports'] = array_values( array_intersect( self::SUPPORTS, $supports ) );
+
 		$icon = (string) ( $input['menu_icon'] ?? $d['menu_icon'] );
 
 		$d['menu_icon'] = preg_match( '/^(dashicons-[a-z0-9-]+|data:image\/svg\+xml;base64,[A-Za-z0-9+\/=]+)$/', $icon ) ? $icon : 'dashicons-admin-post';

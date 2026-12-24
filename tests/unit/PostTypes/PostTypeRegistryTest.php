@@ -55,30 +55,37 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 	 * The rewrite slug may not be a page's slug or another type's.
 	 */
 	public function test_slug_clashes(): void {
-		self::factory()->post->create( array(
+		$args1 = array(
 			'post_type'  => 'page',
 			'post_title' => 'Events',
 			'post_name'  => 'events',
-		) );
+		);
+		self::factory()->post->create( $args1 );
 		$registry = new PostTypeRegistry();
-		$result   = $registry->save( array(
+
+		$args2 = array(
 			'key'          => 'nf_event',
 			'singular'     => 'Event',
 			'rewrite_slug' => 'events',
-		) );
+		);
+		$result = $registry->save( $args2 );
 		$this->assertSame( 'nf_post_type_invalid', $result->get_error_code() );
 		$this->assertArrayHasKey( 'rewrite_slug', $result->get_error_data()['errors'] );
-		$other = $registry->save( array(
+
+		$args3 = array(
 			'key'          => 'nf_event',
 			'singular'     => 'Event',
 			'rewrite_slug' => 'category',
-		) );
+		);
+		$other = $registry->save( $args3 );
 		$this->assertArrayHasKey( 'rewrite_slug', $other->get_error_data()['errors'] );
-		$this->assertIsArray( $registry->save( array(
+
+		$args4 = array(
 			'key'          => 'nf_event',
 			'singular'     => 'Event',
 			'rewrite_slug' => 'happenings',
-		) ) );
+		);
+		$this->assertIsArray( $registry->save( $args4 ) );
 	}
 
 	/**
@@ -114,18 +121,22 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 	 */
 	public function test_inactive_and_private(): void {
 		$registry = new PostTypeRegistry();
-		$registry->save( array(
+
+		$args5 = array(
 			'key'      => 'nf_event',
 			'singular' => 'Event',
 			'active'   => false,
-		) );
+		);
+		$registry->save( $args5 );
 		$this->assertArrayHasKey( 'nf_event', $registry->all() );
 		$this->assertSame( array(), PostTypeRegistry::compiled() );
-		$registry->save( array(
+
+		$args6 = array(
 			'key'    => 'nf_event',
 			'public' => false,
 			'active' => true,
-		), 'nf_event' );
+		);
+		$registry->save( $args6, 'nf_event' );
 		$this->assertFalse( PostTypeRegistry::compiled()['nf_event']['rewrite'] );
 	}
 
@@ -134,16 +145,20 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 	 */
 	public function test_flush_once(): void {
 		$registry = new PostTypeRegistry();
-		$registry->save( array(
+
+		$args7 = array(
 			'key'      => 'nf_event',
 			'singular' => 'Event',
-		) );
+		);
+		$registry->save( $args7 );
 		$this->assertSame( 1, (int) get_option( PostTypeRegistry::FLUSH ) );
 		delete_option( PostTypeRegistry::FLUSH );
-		$registry->save( array(
+
+		$args8 = array(
 			'singular'  => 'Happening',
 			'menu_icon' => 'dashicons-calendar',
-		), 'nf_event' );
+		);
+		$registry->save( $args8, 'nf_event' );
 		$this->assertFalse( get_option( PostTypeRegistry::FLUSH ) );
 		$registry->save( array( 'rewrite_slug' => 'happenings' ), 'nf_event' );
 		$this->assertSame( 1, (int) get_option( PostTypeRegistry::FLUSH ) );
@@ -157,10 +172,12 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 	 */
 	public function test_key_locked_and_duplicate(): void {
 		$registry = new PostTypeRegistry();
-		$registry->save( array(
+
+		$args9 = array(
 			'key'      => 'nf_event',
 			'singular' => 'Event',
-		) );
+		);
+		$registry->save( $args9 );
 		$this->assertSame( 'nf_post_type_key_locked', $registry->save( array( 'key' => 'other' ), 'nf_event' )->get_error_code() );
 		$copy = $registry->duplicate( 'nf_event' );
 		$this->assertSame( 'nf_event_2', $copy['key'] );
@@ -183,26 +200,32 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 
 		$create = new WP_REST_Request( 'POST', '/nf/v1/admin/post-types' );
 		$create->set_header( 'content-type', 'application/json' );
-		$create->set_body( wp_json_encode( array(
+
+		$args10 = array(
 			'key'      => 'nf_event',
 			'singular' => 'Event',
-		) ) );
+		);
+		$create->set_body( wp_json_encode( $args10 ) );
 		$response = $controller->create( $create );
 		$this->assertSame( 201, $response->get_status() );
 		$this->assertSame( 'private, no-store', $response->get_headers()['Cache-Control'] );
 		( new PostTypeRegistrar() )->registerTypes();
 		self::factory()->post->create_many( 2, array( 'post_type' => 'nf_event' ) );
-		self::factory()->post->create( array(
+
+		$args11 = array(
 			'post_type'   => 'nf_event',
 			'post_status' => 'draft',
-		) );
+		);
+		self::factory()->post->create( $args11 );
 		$delete = new WP_REST_Request( 'DELETE', '/nf/v1/admin/post-types/nf_event' );
 		$delete->set_param( 'key', 'nf_event' );
 		$data = $controller->delete( $delete )->get_data();
-		$this->assertSame( array(
+
+		$args12 = array(
 			'draft'   => 1,
 			'publish' => 2,
-		), $data['kept'] );
+		);
+		$this->assertSame( $args12, $data['kept'] );
 		$this->assertSame( array(), ( new PostTypeRegistry() )->all() );
 		$this->assertSame( 'nf_post_type_not_found', $controller->delete( $delete )->get_error_code() );
 	}
