@@ -160,7 +160,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$delete = new WP_REST_Request( 'DELETE', '/nf/v1/admin/post-types/nf_event' );
 		$delete->set_param( 'key', 'nf_event' );
 		$data = $controller->delete( $delete )->get_data();
-		$this->assertSame( array( 'publish' => 2, 'draft' => 1 ), $data['kept'] );
+		$this->assertSame( array( 'draft' => 1, 'publish' => 2 ), $data['kept'] );
 		$this->assertSame( array(), ( new PostTypeRegistry() )->all() );
 		$this->assertSame( 'nf_post_type_not_found', $controller->delete( $delete )->get_error_code() );
 	}
