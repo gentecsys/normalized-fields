@@ -39,13 +39,13 @@ final class AiService {
 	 *
 	 * @param string                         $feature   Feature slug, for the log.
 	 * @param string                         $post_type Post type of the object.
-	 * @param string                         $object    Object label for the log, such as `post:12`.
+	 * @param string                         $target    Object label for the log, such as `post:12`.
 	 * @param string                         $prompt    Prompt text. Never include excluded values.
 	 * @param array<int,array<string,mixed>> $fields    Target field definitions.
 	 * @param bool                           $queued    True when run by a job a capable user queued.
 	 * @return array<string,mixed>|\WP_Error Validated values by field name.
 	 */
-	public function fill( string $feature, string $post_type, string $object, string $prompt, array $fields, bool $queued = false ): array|\WP_Error {
+	public function fill( string $feature, string $post_type, string $target, string $prompt, array $fields, bool $queued = false ): array|\WP_Error {
 		$error = $this->precheck( $post_type, $queued );
 		if ( null === $error ) {
 			$allowed = $this->guard->filter( $fields );
@@ -60,11 +60,11 @@ final class AiService {
 		}
 		$result = $this->model->generate( $prompt, $schema );
 		if ( is_wp_error( $result ) ) {
-			$this->log->record( $feature, get_current_user_id(), $object, null, $result->get_error_code() );
+			$this->log->record( $feature, get_current_user_id(), $target, null, $result->get_error_code() );
 			return $result;
 		}
 		$values = $this->validator->parse( $result['text'], $schema );
-		$this->log->record( $feature, get_current_user_id(), $object, $result['tokens'], is_wp_error( $values ) ? $values->get_error_code() : 'ok' );
+		$this->log->record( $feature, get_current_user_id(), $target, $result['tokens'], is_wp_error( $values ) ? $values->get_error_code() : 'ok' );
 		return $values;
 	}
 

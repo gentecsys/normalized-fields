@@ -30,18 +30,18 @@ final class CallLog {
 	 *
 	 * @param string   $feature Feature slug.
 	 * @param int      $user_id Acting user, 0 for WP-CLI or a job.
-	 * @param string   $object  Object the call was about, such as `post:12`.
+	 * @param string   $target  Object the call was about, such as `post:12`.
 	 * @param int|null $tokens  Token count when the provider gave one.
 	 * @param string   $status  `ok` or an error code.
 	 * @return void
 	 */
-	public function record( string $feature, int $user_id, string $object, ?int $tokens, string $status ): void {
+	public function record( string $feature, int $user_id, string $target, ?int $tokens, string $status ): void {
 		$entries   = $this->entries();
 		$entries[] = array(
 			'time'    => time(),
 			'feature' => sanitize_key( $feature ),
 			'user'    => $user_id,
-			'object'  => sanitize_text_field( $object ),
+			'object'  => sanitize_text_field( $target ),
 			'tokens'  => $tokens,
 			'status'  => sanitize_text_field( $status ),
 		);

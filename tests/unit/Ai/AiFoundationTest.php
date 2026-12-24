@@ -14,49 +14,6 @@ use NF\Ai\ResponseValidator;
 use NF\Ai\SchemaBuilder;
 
 /**
- * Mock provider: returns a fixed text and counts calls.
- */
-class NfAiMockModel implements ModelInterface {
-
-	/**
-	 * Calls made.
-	 *
-	 * @var int
-	 */
-	public int $calls = 0;
-
-	/**
-	 * Last schema received.
-	 *
-	 * @var array<string,mixed>
-	 */
-	public array $schema = array();
-
-	/**
-	 * Constructor.
-	 *
-	 * @param string $text Text to return.
-	 */
-	public function __construct( private string $text ) {}
-
-	/**
-	 * Return the fixed text.
-	 *
-	 * @param string              $prompt Prompt.
-	 * @param array<string,mixed> $schema Schema.
-	 * @return array{text:string,tokens:?int}
-	 */
-	public function generate( string $prompt, array $schema ): array {
-		++$this->calls;
-		$this->schema = $schema;
-		return array(
-			'text'   => $this->text,
-			'tokens' => 42,
-		);
-	}
-}
-
-/**
  * The AI helpers.
  */
 class AiFoundationTest extends WP_UnitTestCase {
@@ -69,8 +26,8 @@ class AiFoundationTest extends WP_UnitTestCase {
 	private function fields(): array {
 		return array(
 			array(
-				'name' => 'headline',
-				'type' => 'text',
+				'name'      => 'headline',
+				'type'      => 'text',
 				'maxlength' => 10,
 			),
 			array(
@@ -86,13 +43,13 @@ class AiFoundationTest extends WP_UnitTestCase {
 				'type' => 'user',
 			),
 			array(
-				'name' => 'notes',
-				'type' => 'textarea',
+				'name'          => 'notes',
+				'type'          => 'textarea',
 				'nf_ai_exclude' => 1,
 			),
 			array(
-				'name' => 'kind',
-				'type' => 'select',
+				'name'    => 'kind',
+				'type'    => 'select',
 				'choices' => array(
 					'a' => 'A',
 					'b' => 'B',
@@ -101,12 +58,12 @@ class AiFoundationTest extends WP_UnitTestCase {
 			array(
 				'name' => 'score',
 				'type' => 'number',
-				'min' => 1,
-				'max' => 5,
+				'min'  => 1,
+				'max'  => 5,
 			),
 			array(
-				'name' => 'tags',
-				'type' => 'checkbox',
+				'name'    => 'tags',
+				'type'    => 'checkbox',
 				'choices' => array( 'x' => 'X' ),
 			),
 			array(
@@ -120,11 +77,48 @@ class AiFoundationTest extends WP_UnitTestCase {
 	 * Build the service with a mock model.
 	 *
 	 * @param string $text Model output.
-	 * @return array{0:AiService,1:NfAiMockModel,2:AiSettings}
+	 * @return array{0:AiService,1:object,2:AiSettings}
 	 */
 	private function service( string $text ): array {
 		$settings = new AiSettings();
-		$model    = new NfAiMockModel( $text );
+		$model    = new class( $text ) implements ModelInterface {
+			/**
+			 * Calls made.
+			 *
+			 * @var int
+			 */
+			public int $calls = 0;
+
+			/**
+			 * Last schema received.
+			 *
+			 * @var array<string,mixed>
+			 */
+			public array $schema = array();
+
+			/**
+			 * Constructor.
+			 *
+			 * @param string $text Text to return.
+			 */
+			public function __construct( private string $text ) {}
+
+			/**
+			 * Return the fixed text.
+			 *
+			 * @param string              $prompt Prompt.
+			 * @param array<string,mixed> $schema Schema.
+			 * @return array{text:string,tokens:?int}
+			 */
+			public function generate( string $prompt, array $schema ): array {
+				++$this->calls;
+				$this->schema = $schema;
+				return array(
+					'text'   => $this->text,
+					'tokens' => 42,
+				);
+			}
+		};
 		return array( new AiService( $settings, new FieldGuard( $settings ), new SchemaBuilder(), new ResponseValidator(), new CallLog(), $model ), $model, $settings );
 	}
 
