@@ -524,6 +524,22 @@ final class Plugin {
 	}
 
 	/**
+	 * Front-end ACF form.
+	 *
+	 * @var Acf\Form|null
+	 */
+	private static ?Acf\Form $form = null;
+
+	/**
+	 * Front-end ACF form (`acf_form()`).
+	 *
+	 * @return Acf\Form
+	 */
+	public static function form(): Acf\Form {
+		return self::$form ??= new Acf\Form( self::localRegistry() );
+	}
+
+	/**
 	 * ACF settings store.
 	 *
 	 * @return Acf\Settings

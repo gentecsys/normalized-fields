@@ -942,3 +942,39 @@ if ( ! function_exists( 'acf_reset_meta' ) ) {
 		\NF\Plugin::blockData()->reset( (string) $post_id );
 	}
 }
+
+if ( ! function_exists( 'acf_form_head' ) ) {
+	/**
+	 * Process a front-end form submission; call before any output.
+	 *
+	 * @return void
+	 */
+	function acf_form_head() {
+		\NF\Plugin::form()->head();
+	}
+}
+
+if ( ! function_exists( 'acf_form' ) ) {
+	/**
+	 * Echo a front-end form for a post, term, user or options page (logged-in users).
+	 *
+	 * @param array<string,mixed> $args Form arguments.
+	 * @return void
+	 */
+	function acf_form( $args = array() ) {
+		\NF\Plugin::form()->render( (array) $args );
+	}
+}
+
+if ( ! function_exists( 'acf_add_validation_error' ) ) {
+	/**
+	 * Add a validation error while `acf/validate_save_post` runs.
+	 *
+	 * @param string $input   Input name (`acf[field_key]`) or empty for the whole form.
+	 * @param string $message Error message.
+	 * @return void
+	 */
+	function acf_add_validation_error( $input = '', $message = '' ) {
+		\NF\Acf\Form::addError( (string) $input, (string) $message );
+	}
+}

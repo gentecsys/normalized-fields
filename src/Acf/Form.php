@@ -1,0 +1,692 @@
+<?php
+/**
+ * `acf_form_head()` and `acf_form()`: a server-rendered front-end form for logged-in users.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Acf;
+
+use NF\Rest\NumberLimits;
+
+/**
+ * Renders the fields of one or more collections for a post, term, user or options object, and saves the
+ * submission through `update_field()` (so it lands in the NF store) after NF's own validation and a nonce check.
+ * Guest submissions are not handled here: a logged-out request is refused.
+ */
+final class Form {
+
+	/**
+	 * Field types the form renders.
+	 *
+	 * @var string[]
+	 */
+	public const TYPES = array( 'text', 'textarea', 'number', 'range', 'email', 'url', 'password', 'select', 'radio', 'checkbox', 'button_group', 'true_false' );
+
+	/**
+	 * Validation errors of the current request, keyed by field key (`''` for form-level errors).
+	 *
+	 * @var array<string,string>
+	 */
+	private array $errors = array();
+
+	/**
+	 * Submitted values of a failed submission, by field key.
+	 *
+	 * @var array<string,mixed>
+	 */
+	private array $submitted = array();
+
+	/**
+	 * Whether the head has already processed this request.
+	 *
+	 * @var bool
+	 */
+	private bool $processed = false;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param LocalRegistry $registry Collection registry.
+	 */
+	public function __construct( private readonly LocalRegistry $registry ) {}
+
+	/**
+	 * Default `acf_form()` arguments.
+	 *
+	 * @param array<string,mixed> $args Caller arguments.
+	 * @return array<string,mixed>
+	 */
+	public static function args( array $args ): array {
+		$args = wp_parse_args(
+			$args,
+			array(
+				'id'                 => 'acf-form',
+				'post_id'            => false,
+				'new_post'           => false,
+				'field_groups'       => false,
+				'fields'             => false,
+				'form'               => true,
+				'form_attributes'    => array(),
+				'return'             => '',
+				'html_before_fields' => '',
+				'html_after_fields'  => '',
+				'submit_value'       => __( 'Update', 'normalized-fields' ),
+				'updated_message'    => __( 'Post updated', 'normalized-fields' ),
+				'label_placement'    => 'top',
+				'instruction_placement' => 'label',
+				'html_updated_message'  => '<div id="message" class="updated"><p>%s</p></div>',
+				'html_submit_button'    => '<input type="submit" class="acf-button button button-primary button-large" value="%s" />',
+				'html_submit_spinner'   => '',
+				'kses'               => true,
+			)
+		);
+		if ( false === $args['post_id'] ) {
+			$args['post_id'] = (int) get_the_ID();
+		}
+		return $args;
+	}
+
+	/**
+	 * Process a submission. Call before any output (ACF templates call `acf_form_head()` ahead of `get_header()`).
+	 *
+	 * @return void
+	 */
+	public function head(): void {
+		if ( $this->processed ) {
+			return;
+		}
+		$this->processed = true;
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in submit().
+		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || empty( $_POST['_acf_nonce'] ) ) {
+			return;
+		}
+		$this->submit();
+	}
+
+	/**
+	 * Validate and save the posted form.
+	 *
+	 * @return void
+	 */
+	private function submit(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified below.
+		$post_id = isset( $_POST['_acf_post_id'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_acf_post_id'] ) ) : '';
+		$nonce   = sanitize_text_field( wp_unslash( (string) ( $_POST['_acf_nonce'] ?? '' ) ) );
+		$list    = isset( $_POST['_acf_fields'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_acf_fields'] ) ) : '';
+		$sig     = isset( $_POST['_acf_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_acf_sig'] ) ) : '';
+		$raw     = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? wp_unslash( $_POST['acf'] ) : array();
+		$meta    = isset( $_POST['_acf_meta'] ) && is_array( $_POST['_acf_meta'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['_acf_meta'] ) ) : array();
+		// phpcs:enable
+		if ( ! is_user_logged_in() ) {
+			$this->errors[''] = __( 'You must be logged in to submit this form.', 'normalized-fields' );
+			return;
+		}
+		if ( '' === $post_id || ! wp_verify_nonce( $nonce, self::nonceAction( $post_id ) ) || ! hash_equals( self::sign( $post_id, $list ), $sig ) ) {
+			$this->errors[''] = __( 'The form has expired. Reload the page and try again.', 'normalized-fields' );
+			return;
+		}
+		$target = self::target( $post_id );
+		if ( null === $target || ! self::canEdit( $target ) ) {
+			$this->errors[''] = __( 'You are not allowed to edit this.', 'normalized-fields' );
+			return;
+		}
+		$fields = array();
+		foreach ( array_filter( explode( ',', $list ) ) as $key ) {
+			$field = $this->registry->field( $key );
+			if ( is_array( $field ) ) {
+				$fields[ $key ] = $field;
+			}
+		}
+		$values = array();
+		foreach ( $fields as $key => $field ) {
+			$value          = $raw[ $key ] ?? null;
+			$values[ $key ] = $this->clean( $field, $value, ! empty( $meta['kses'] ) );
+		}
+		$this->submitted = $values;
+		foreach ( $fields as $key => $field ) {
+			$message = $this->validate( $field, $values[ $key ] );
+			if ( null !== $message ) {
+				$this->errors[ $key ] = $message;
+			}
+		}
+		/**
+		 * Fires after NF's field checks; add errors with `acf_add_validation_error()`.
+		 *
+		 * @param int|string $post_id Object ID as submitted.
+		 */
+		do_action( 'acf/validate_save_post', $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+		foreach ( self::$extra as $input => $message ) {
+			$this->errors[ (string) $input ] = $message;
+		}
+		self::$extra = array();
+		if ( array() !== $this->errors ) {
+			return;
+		}
+		$post_id = $this->persist( $target, $post_id, $values );
+		if ( null === $post_id ) {
+			$this->errors[''] = __( 'Saving failed.', 'normalized-fields' );
+			return;
+		}
+		$return = (string) ( $meta['return'] ?? '' );
+		$return = '' === $return ? self::currentUrl() : str_replace( '%post_url%', (string) get_permalink( (int) $post_id ), $return );
+		$return = add_query_arg( 'updated', 'true', remove_query_arg( 'updated', $return ) );
+		wp_safe_redirect( $return );
+		exit;
+	}
+
+	/**
+	 * Errors added by `acf_add_validation_error()` during a submission.
+	 *
+	 * @var array<string,string>
+	 */
+	private static array $extra = array();
+
+	/**
+	 * Record a validation error (`acf_add_validation_error()`).
+	 *
+	 * @param string $input   Input name or key (`''` for the whole form).
+	 * @param string $message Message.
+	 * @return void
+	 */
+	public static function addError( string $input = '', string $message = '' ): void {
+		if ( preg_match( '/^acf\[([^\]]+)\]/', $input, $m ) ) {
+			$input = $m[1];
+		}
+		self::$extra[ $input ] = '' === $message ? __( 'Validation failed', 'normalized-fields' ) : $message;
+	}
+
+	/**
+	 * Errors of the current request.
+	 *
+	 * @return array<string,string>
+	 */
+	public function errors(): array {
+		return $this->errors;
+	}
+
+	/**
+	 * Save the checked values and the post title / content; returns the (possibly new) object ID.
+	 *
+	 * @param array{type:string,id:int|string} $target  Target.
+	 * @param string                           $post_id Submitted object ID.
+	 * @param array<string,mixed>              $values  Cleaned values by field key.
+	 * @return int|string|null
+	 */
+	private function persist( array $target, string $post_id, array $values ): int|string|null {
+		$id = $post_id;
+		if ( 'new_post' === $target['type'] ) {
+			$args = apply_filters( 'acf/pre_save_post', self::newPostArgs( $post_id ), $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+			$args = is_array( $args ) ? $args : array();
+			$new  = wp_insert_post( wp_slash( $args ), true );
+			if ( is_wp_error( $new ) || ! $new ) {
+				return null;
+			}
+			$id = (int) $new;
+		} else {
+			$id = apply_filters( 'acf/pre_save_post', $post_id, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+		}
+		foreach ( $values as $key => $value ) {
+			update_field( $key, wp_slash( $value ), $id );
+		}
+		do_action( 'acf/save_post', $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+		return $id;
+	}
+
+	/**
+	 * Post arguments for a `new_post` form (`post_id => 'new_post'`, `new_post => array(...)`), signed into the form.
+	 *
+	 * @param string $post_id Submitted ID (`new_post` or `new_post:<hash>`).
+	 * @return array<string,mixed>
+	 */
+	private static function newPostArgs( string $post_id ): array {
+		$stored = get_transient( 'nf_form_' . get_current_user_id() . '_' . substr( $post_id, 9 ) );
+		$args   = is_array( $stored ) ? $stored : array();
+		$args   = wp_parse_args(
+			$args,
+			array(
+				'post_type'   => 'post',
+				'post_status' => 'draft',
+			)
+		);
+		if ( ! post_type_exists( (string) $args['post_type'] ) ) {
+			$args['post_type'] = 'post';
+		}
+		return $args;
+	}
+
+	/**
+	 * Echo the form (`acf_form()`).
+	 *
+	 * @param array<string,mixed> $args Arguments.
+	 * @return void
+	 */
+	public function render( array $args ): void {
+		$this->head();
+		$args = self::args( $args );
+		if ( ! is_user_logged_in() ) {
+			return;
+		}
+		$post_id = $args['post_id'];
+		if ( 'new_post' === $post_id ) {
+			$hash    = wp_generate_password( 12, false );
+			$new     = is_array( $args['new_post'] ) ? $args['new_post'] : array();
+			$post_id = 'new_post:' . $hash;
+			set_transient( 'nf_form_' . get_current_user_id() . '_' . $hash, self::newPostFields( $new ), HOUR_IN_SECONDS );
+		}
+		$post_id = (string) $post_id;
+		$target  = self::target( $post_id );
+		if ( null === $target || ! self::canEdit( $target ) ) {
+			return;
+		}
+		$fields = $this->fieldsFor( $args, $target );
+		$keys   = array_keys( $fields );
+		$list   = implode( ',', $keys );
+		$id     = sanitize_html_class( (string) $args['id'] );
+		$attrs  = '';
+		foreach ( (array) $args['form_attributes'] as $name => $value ) {
+			$attrs .= ' ' . esc_attr( sanitize_key( (string) $name ) ) . '="' . esc_attr( (string) $value ) . '"';
+		}
+		if ( isset( $_GET['updated'] ) && 'true' === $_GET['updated'] && '' !== (string) $args['updated_message'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			echo wp_kses_post( sprintf( (string) $args['html_updated_message'], (string) $args['updated_message'] ) );
+		}
+		if ( array() !== $this->errors ) {
+			echo '<div class="acf-error-message" role="alert"><ul>';
+			foreach ( $this->errors as $key => $message ) {
+				$label = isset( $fields[ $key ] ) ? (string) ( $fields[ $key ]['label'] ?? '' ) : '';
+				echo '<li>' . esc_html( '' !== $label ? $label . ': ' . $message : $message ) . '</li>';
+			}
+			echo '</ul></div>';
+		}
+		if ( $args['form'] ) {
+			echo '<form id="' . esc_attr( $id ) . '" class="acf-form" method="post"' . $attrs . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+			wp_nonce_field( self::nonceAction( $post_id ), '_acf_nonce' );
+			echo '<input type="hidden" name="_acf_post_id" value="' . esc_attr( $post_id ) . '" />';
+			echo '<input type="hidden" name="_acf_fields" value="' . esc_attr( $list ) . '" />';
+			echo '<input type="hidden" name="_acf_sig" value="' . esc_attr( self::sign( $post_id, $list ) ) . '" />';
+			echo '<input type="hidden" name="_acf_meta[return]" value="' . esc_attr( (string) $args['return'] ) . '" />';
+			echo '<input type="hidden" name="_acf_meta[kses]" value="' . esc_attr( $args['kses'] ? '1' : '' ) . '" />';
+		}
+		echo wp_kses_post( (string) $args['html_before_fields'] );
+		echo '<div class="acf-fields acf-form-fields -' . esc_attr( sanitize_html_class( (string) $args['label_placement'] ) ) . '">';
+		foreach ( $fields as $key => $field ) {
+			$value = array_key_exists( $key, $this->submitted ) ? $this->submitted[ $key ] : $this->current( $field, $target );
+			echo $this->renderField( $field, $value, $this->errors[ $key ] ?? '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in renderField().
+		}
+		echo '</div>';
+		echo wp_kses_post( (string) $args['html_after_fields'] );
+		if ( $args['form'] ) {
+			echo '<div class="acf-form-submit">';
+			echo wp_kses( sprintf( (string) $args['html_submit_button'], esc_attr( (string) $args['submit_value'] ) ), array( 'input' => array( 'type' => true, 'class' => true, 'value' => true ), 'button' => array( 'type' => true, 'class' => true ) ) );
+			echo wp_kses_post( (string) $args['html_submit_spinner'] );
+			echo '</div></form>';
+		}
+	}
+
+	/**
+	 * The `new_post` arguments kept for the submission: only post type, status and author-safe values.
+	 *
+	 * @param array<string,mixed> $new Caller's `new_post` array.
+	 * @return array<string,mixed>
+	 */
+	private static function newPostFields( array $new ): array {
+		$out = array();
+		foreach ( array( 'post_type', 'post_status', 'post_title', 'post_content', 'post_parent' ) as $key ) {
+			if ( isset( $new[ $key ] ) ) {
+				$out[ $key ] = is_int( $new[ $key ] ) ? $new[ $key ] : (string) $new[ $key ];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Fields the form shows: the `fields` argument (keys or names), or the fields of the `field_groups` argument, or
+	 * of the collections that match the object. Only types the form can render are kept.
+	 *
+	 * @param array<string,mixed> $args   Form arguments.
+	 * @param array<string,mixed> $target Resolved target.
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function fieldsFor( array $args, array $target ): array {
+		$out = array();
+		if ( is_array( $args['fields'] ) && array() !== $args['fields'] ) {
+			foreach ( $args['fields'] as $selector ) {
+				$field = $this->registry->field( (string) $selector );
+				if ( is_array( $field ) ) {
+					$out[ (string) $field['key'] ] = $field;
+				}
+			}
+		} else {
+			$groups = array();
+			if ( is_array( $args['field_groups'] ) && array() !== $args['field_groups'] ) {
+				foreach ( $args['field_groups'] as $key ) {
+					$group = $this->registry->group( (string) $key );
+					if ( is_array( $group ) ) {
+						$groups[] = $group;
+					}
+				}
+			} else {
+				$groups = $this->registry->groups( self::screen( $target ) );
+			}
+			foreach ( $groups as $group ) {
+				if ( isset( $group['active'] ) && ! $group['active'] ) {
+					continue;
+				}
+				foreach ( $this->registry->fields( (string) $group['key'] ) as $field ) {
+					$out[ (string) $field['key'] ] = $field;
+				}
+			}
+		}
+		return array_filter( $out, static fn( array $field ): bool => in_array( $field['type'] ?? '', self::TYPES, true ) );
+	}
+
+	/**
+	 * Screen params used to find the collections for an object.
+	 *
+	 * @param array<string,mixed> $target Resolved target.
+	 * @return array<string,mixed>
+	 */
+	private static function screen( array $target ): array {
+		switch ( $target['type'] ) {
+			case 'post':
+				$post = get_post( (int) $target['id'] );
+				return $post instanceof \WP_Post ? array(
+					'post_type'   => $post->post_type,
+					'post'        => (string) $post->ID,
+					'post_status' => $post->post_status,
+				) : array( 'post_type' => 'post' );
+			case 'new_post':
+				return array( 'post_type' => 'post' );
+			case 'term':
+				$term = get_term( (int) $target['id'] );
+				return array( 'taxonomy' => $term instanceof \WP_Term ? $term->taxonomy : 'category' );
+			case 'user':
+				$user = get_userdata( (int) $target['id'] );
+				return array(
+					'user_form' => 'edit',
+					'user_role' => $user instanceof \WP_User ? (string) ( $user->roles[0] ?? '' ) : '',
+				);
+			default:
+				return array( 'options_page' => (string) $target['id'] );
+		}
+	}
+
+	/**
+	 * Stored value of a field for the object (unformatted).
+	 *
+	 * @param array<string,mixed> $field  Field.
+	 * @param array<string,mixed> $target Target.
+	 * @return mixed
+	 */
+	private function current( array $field, array $target ): mixed {
+		if ( 'new_post' === $target['type'] ) {
+			return $field['default_value'] ?? '';
+		}
+		$value = get_field( (string) $field['key'], self::acfId( $target ), false );
+		return ( null === $value || ( false === $value && 'true_false' !== $field['type'] ) ) ? ( $field['default_value'] ?? '' ) : $value;
+	}
+
+	/**
+	 * Resolve a submitted object ID.
+	 *
+	 * @param string $post_id `123`, `post_123`, `term_5`, `user_2`, `options`, `option`, or `new_post:<hash>`.
+	 * @return array{type:string,id:int|string}|null
+	 */
+	private static function target( string $post_id ): ?array {
+		if ( str_starts_with( $post_id, 'new_post' ) ) {
+			return array(
+				'type' => 'new_post',
+				'id'   => 0,
+			);
+		}
+		if ( 'options' === $post_id || 'option' === $post_id ) {
+			return array(
+				'type' => 'options',
+				'id'   => 'option' === $post_id ? 'acf-options' : $post_id,
+			);
+		}
+		if ( preg_match( '/^(?:(post|term|user)_)?(\d+)$/', $post_id, $m ) ) {
+			$type = '' === $m[1] ? 'post' : $m[1];
+			$num  = (int) $m[2];
+			$ok   = match ( $type ) {
+				'post' => get_post( $num ) instanceof \WP_Post,
+				'term' => get_term( $num ) instanceof \WP_Term,
+				default => get_userdata( $num ) instanceof \WP_User,
+			};
+			return $ok && $num > 0 ? array(
+				'type' => $type,
+				'id'   => $num,
+			) : null;
+		}
+		return null;
+	}
+
+	/**
+	 * Capability check for the object.
+	 *
+	 * @param array<string,mixed> $target Target.
+	 * @return bool
+	 */
+	private static function canEdit( array $target ): bool {
+		switch ( $target['type'] ) {
+			case 'post':
+				return current_user_can( 'edit_post', (int) $target['id'] );
+			case 'new_post':
+				return current_user_can( 'edit_posts' );
+			case 'term':
+				return current_user_can( 'edit_term', (int) $target['id'] );
+			case 'user':
+				return current_user_can( 'edit_user', (int) $target['id'] );
+			default:
+				return current_user_can( 'manage_options' );
+		}
+	}
+
+	/**
+	 * ACF-style object ID for `get_field()`.
+	 *
+	 * @param array<string,mixed> $target Target.
+	 * @return int|string
+	 */
+	private static function acfId( array $target ): int|string {
+		return match ( $target['type'] ) {
+			'post'    => (int) $target['id'],
+			'term'    => 'term_' . $target['id'],
+			'user'    => 'user_' . $target['id'],
+			default   => (string) $target['id'],
+		};
+	}
+
+	/**
+	 * Nonce action for an object.
+	 *
+	 * @param string $post_id Submitted ID.
+	 * @return string
+	 */
+	private static function nonceAction( string $post_id ): string {
+		return 'nf_acf_form_' . $post_id;
+	}
+
+	/**
+	 * Signature binding the field list to the object and the user.
+	 *
+	 * @param string $post_id Submitted ID.
+	 * @param string $list    Comma separated field keys.
+	 * @return string
+	 */
+	private static function sign( string $post_id, string $list ): string {
+		return wp_hash( 'nf_acf_form|' . get_current_user_id() . '|' . $post_id . '|' . $list );
+	}
+
+	/**
+	 * URL of the current request.
+	 *
+	 * @return string
+	 */
+	private static function currentUrl(): string {
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) ) : '';
+		return home_url( $uri );
+	}
+
+	/**
+	 * Sanitize a submitted value by field type.
+	 *
+	 * @param array<string,mixed> $field Field.
+	 * @param mixed               $value Raw value.
+	 * @param bool                $kses  Whether to strip markup the user may not save.
+	 * @return mixed
+	 */
+	private function clean( array $field, mixed $value, bool $kses ): mixed {
+		$type    = (string) $field['type'];
+		$choices = is_array( $field['choices'] ?? null ) ? array_map( 'strval', array_keys( $field['choices'] ) ) : array();
+		switch ( $type ) {
+			case 'true_false':
+				return empty( $value ) ? 0 : 1;
+			case 'checkbox':
+				$list = is_array( $value ) ? $value : array();
+				return array_values( array_filter( array_map( 'strval', $list ), static fn( string $v ): bool => in_array( $v, $choices, true ) ) );
+			case 'select':
+			case 'radio':
+			case 'button_group':
+				if ( is_array( $value ) ) {
+					return array_values( array_filter( array_map( 'strval', $value ), static fn( string $v ): bool => in_array( $v, $choices, true ) ) );
+				}
+				return in_array( (string) $value, $choices, true ) ? (string) $value : '';
+			case 'url':
+				return esc_url_raw( (string) $value );
+			case 'email':
+				return sanitize_email( (string) $value );
+			case 'textarea':
+				$text = is_scalar( $value ) ? (string) $value : '';
+				return ( $kses || ! current_user_can( 'unfiltered_html' ) ) ? wp_kses_post( $text ) : $text;
+			case 'number':
+			case 'range':
+				return is_scalar( $value ) ? trim( (string) $value ) : '';
+			default:
+				$text = is_scalar( $value ) ? (string) $value : '';
+				return ( $kses || ! current_user_can( 'unfiltered_html' ) ) ? wp_kses_post( $text ) : $text;
+		}
+	}
+
+	/**
+	 * Required rule, number limits, `acf/validate_value`.
+	 *
+	 * @param array<string,mixed> $field Field.
+	 * @param mixed               $value Cleaned value.
+	 * @return string|null Error message, or null when valid.
+	 */
+	private function validate( array $field, mixed $value ): ?string {
+		if ( ! empty( $field['required'] ) && ( null === $value || '' === $value || array() === $value || ( 'true_false' === $field['type'] && 0 === $value ) ) ) {
+			/* translators: %s: field label. */
+			return sprintf( __( '%s value is required', 'normalized-fields' ), (string) ( $field['label'] ?? $field['name'] ) );
+		}
+		if ( 'email' === $field['type'] && '' !== $value && ! is_email( (string) $value ) ) {
+			return __( 'Value must be a valid email address', 'normalized-fields' );
+		}
+		$number = NumberLimits::error( $field, $value );
+		if ( null !== $number ) {
+			return $number;
+		}
+		$input = 'acf[' . (string) $field['key'] . ']';
+		$valid = true;
+		foreach ( array( 'acf/validate_value', 'acf/validate_value/type=' . (string) $field['type'], 'acf/validate_value/key=' . (string) $field['key'], 'acf/validate_value/name=' . (string) $field['name'] ) as $hook ) {
+			$valid = apply_filters( $hook, $valid, $value, $field, $input ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+		}
+		if ( true === $valid ) {
+			return null;
+		}
+		return is_string( $valid ) && '' !== $valid ? wp_strip_all_tags( $valid ) : __( 'Invalid value.', 'normalized-fields' );
+	}
+
+	/**
+	 * HTML of one field wrapper, label and input.
+	 *
+	 * @param array<string,mixed> $field Field.
+	 * @param mixed               $value Value.
+	 * @param string              $error Error message, if any.
+	 * @return string Escaped HTML.
+	 */
+	private function renderField( array $field, mixed $value, string $error ): string {
+		$key   = (string) $field['key'];
+		$name  = 'acf[' . $key . ']';
+		$dom   = 'acf-' . sanitize_html_class( $key );
+		$label = esc_html( (string) ( $field['label'] ?? $field['name'] ) );
+		$req   = ! empty( $field['required'] ) ? ' <span class="acf-required" aria-hidden="true">*</span>' : '';
+		$instr = '' !== (string) ( $field['instructions'] ?? '' ) ? '<p class="description" id="' . esc_attr( $dom ) . '-desc">' . wp_kses_post( (string) $field['instructions'] ) . '</p>' : '';
+		$wrap  = isset( $field['wrapper'] ) && is_array( $field['wrapper'] ) ? $field['wrapper'] : array();
+		$class = 'acf-field acf-field-' . sanitize_html_class( (string) $field['type'] ) . ( '' !== $error ? ' acf-error' : '' ) . ( '' !== (string) ( $wrap['class'] ?? '' ) ? ' ' . esc_attr( implode( ' ', array_map( 'sanitize_html_class', explode( ' ', (string) $wrap['class'] ) ) ) ) : '' );
+		$desc  = '' !== $instr ? $dom . '-desc' : '';
+		$input = $this->renderInput( $field, $value, $name, $dom, $desc, '' !== $error );
+		$group = in_array( $field['type'], array( 'radio', 'checkbox', 'button_group' ), true );
+		$head  = $group ? '<span class="acf-label" id="' . esc_attr( $dom ) . '-label">' . $label . $req . '</span>' : '<label for="' . esc_attr( $dom ) . '">' . $label . $req . '</label>';
+		return '<div class="' . $class . '" data-key="' . esc_attr( $key ) . '" data-name="' . esc_attr( (string) $field['name'] ) . '">' . $head . $instr . $input . ( '' !== $error ? '<p class="acf-error-text">' . esc_html( $error ) . '</p>' : '' ) . '</div>';
+	}
+
+	/**
+	 * HTML of one input.
+	 *
+	 * @param array<string,mixed> $field   Field.
+	 * @param mixed               $value   Value.
+	 * @param string              $name    Input name.
+	 * @param string              $dom     DOM id.
+	 * @param string              $desc    Id of the instructions element.
+	 * @param bool                $invalid Whether the field has an error.
+	 * @return string Escaped HTML.
+	 */
+	private function renderInput( array $field, mixed $value, string $name, string $dom, string $desc, bool $invalid ): string {
+		$type    = (string) $field['type'];
+		$common  = ' id="' . esc_attr( $dom ) . '"' . ( ! empty( $field['required'] ) ? ' required aria-required="true"' : '' ) . ( '' !== $desc ? ' aria-describedby="' . esc_attr( $desc ) . '"' : '' ) . ( $invalid ? ' aria-invalid="true"' : '' );
+		$choices = is_array( $field['choices'] ?? null ) ? $field['choices'] : array();
+		$scalar  = is_scalar( $value ) ? (string) $value : '';
+		switch ( $type ) {
+			case 'textarea':
+				$rows = (int) ( $field['rows'] ?? 0 );
+				return '<textarea name="' . esc_attr( $name ) . '"' . $common . ( $rows > 0 ? ' rows="' . $rows . '"' : '' ) . '>' . esc_textarea( $scalar ) . '</textarea>';
+			case 'number':
+			case 'range':
+				$attrs = '';
+				foreach ( array( 'min', 'max', 'step' ) as $attr ) {
+					if ( isset( $field[ $attr ] ) && is_numeric( $field[ $attr ] ) ) {
+						$attrs .= ' ' . $attr . '="' . esc_attr( (string) $field[ $attr ] ) . '"';
+					}
+				}
+				return '<input type="' . ( 'range' === $type ? 'range' : 'number' ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $scalar ) . '"' . $common . $attrs . ' />';
+			case 'email':
+			case 'url':
+			case 'password':
+			case 'text':
+				$ph = '' !== (string) ( $field['placeholder'] ?? '' ) ? ' placeholder="' . esc_attr( (string) $field['placeholder'] ) . '"' : '';
+				$ml = (int) ( $field['maxlength'] ?? 0 );
+				return '<input type="' . esc_attr( $type ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( 'password' === $type ? '' : $scalar ) . '"' . $common . $ph . ( $ml > 0 ? ' maxlength="' . $ml . '"' : '' ) . ' />';
+			case 'true_false':
+				$message = '' !== (string) ( $field['message'] ?? '' ) ? ' ' . esc_html( (string) $field['message'] ) : '';
+				return '<input type="hidden" name="' . esc_attr( $name ) . '" value="0" /><label><input type="checkbox" name="' . esc_attr( $name ) . '" value="1"' . $common . checked( ! empty( $value ), true, false ) . ' />' . $message . '</label>';
+			case 'select':
+				$multiple = ! empty( $field['multiple'] );
+				$chosen   = array_map( 'strval', (array) $value );
+				$html     = '<select name="' . esc_attr( $name . ( $multiple ? '[]' : '' ) ) . '"' . $common . ( $multiple ? ' multiple' : '' ) . '>';
+				if ( ! $multiple && ! empty( $field['allow_null'] ) ) {
+					$html .= '<option value="">' . esc_html__( '- Select -', 'normalized-fields' ) . '</option>';
+				}
+				foreach ( $choices as $val => $text ) {
+					$html .= '<option value="' . esc_attr( (string) $val ) . '"' . selected( in_array( (string) $val, $chosen, true ), true, false ) . '>' . esc_html( (string) $text ) . '</option>';
+				}
+				return $html . '</select>';
+			default: // Radio, checkbox, button group.
+				$multi  = 'checkbox' === $type;
+				$chosen = array_map( 'strval', (array) $value );
+				$html   = '<div role="' . ( $multi ? 'group' : 'radiogroup' ) . '" aria-labelledby="' . esc_attr( $dom ) . '-label"' . ( '' !== $desc ? ' aria-describedby="' . esc_attr( $desc ) . '"' : '' ) . ' id="' . esc_attr( $dom ) . '">';
+				if ( $multi ) {
+					$html .= '<input type="hidden" name="' . esc_attr( $name ) . '" value="" />';
+				}
+				$i = 0;
+				foreach ( $choices as $val => $text ) {
+					$html .= '<label><input type="' . ( $multi ? 'checkbox' : 'radio' ) . '" name="' . esc_attr( $name . ( $multi ? '[]' : '' ) ) . '" value="' . esc_attr( (string) $val ) . '"' . checked( in_array( (string) $val, $chosen, true ), true, false ) . ( ! $multi && 0 === $i && ! empty( $field['required'] ) ? ' required' : '' ) . ' /> ' . esc_html( (string) $text ) . '</label> ';
+					++$i;
+				}
+				return $html . '</div>';
+		}
+	}
+}

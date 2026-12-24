@@ -1,0 +1,243 @@
+<?php
+/**
+ * `acf_form()` and `acf_form_head()`: rendering, validation and saving.
+ *
+ * @package NF
+ */
+
+/**
+ * Front-end form for logged-in users.
+ */
+class FormTest extends WP_UnitTestCase {
+
+	/**
+	 * Local registry state before the test, by property name.
+	 *
+	 * @var array<string,mixed>
+	 */
+	private array $registry = array();
+
+	/**
+	 * Skip when real ACF is loaded; register a collection with a few fields in memory.
+	 */
+	public function set_up() {
+		parent::set_up();
+		if ( ! NF\Plugin::standalone() ) {
+			$this->markTestSkipped( 'ACF is loaded.' );
+		}
+		$local = NF\Plugin::localRegistry();
+		foreach ( array( 'groups', 'fields', 'aliases', 'children' ) as $name ) {
+			$this->registry[ $name ] = ( new ReflectionProperty( $local, $name ) )->getValue( $local );
+		}
+		acf_add_local_field_group(
+			array(
+				'key'      => 'group_nf_form',
+				'title'    => 'Form',
+				'fields'   => array(
+					array(
+						'key'      => 'field_nf_form_name',
+						'name'     => 'nf_form_name',
+						'label'    => 'Name',
+						'type'     => 'text',
+						'required' => 1,
+					),
+					array(
+						'key'     => 'field_nf_form_size',
+						'name'    => 'nf_form_size',
+						'label'   => 'Size',
+						'type'    => 'select',
+						'choices' => array(
+							's' => 'Small',
+							'l' => 'Large',
+						),
+					),
+					array(
+						'key'     => 'field_nf_form_flag',
+						'name'    => 'nf_form_flag',
+						'label'   => 'Flag',
+						'type'    => 'true_false',
+					),
+				),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'post_type',
+							'operator' => '==',
+							'value'    => 'post',
+						),
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Restore the registry and the request.
+	 */
+	public function tear_down() {
+		$local = NF\Plugin::localRegistry();
+		foreach ( $this->registry as $name => $value ) {
+			( new ReflectionProperty( $local, $name ) )->setValue( $local, $value );
+		}
+		$_POST = array();
+		unset( $_SERVER['REQUEST_METHOD'] );
+		wp_set_current_user( 0 );
+		parent::tear_down();
+	}
+
+	/**
+	 * Output of `acf_form()` for a post.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	private function render( int $post_id ): string {
+		ob_start();
+		acf_form( array( 'post_id' => $post_id ) );
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Read a hidden input value from the form HTML.
+	 *
+	 * @param string $html Form HTML.
+	 * @param string $name Input name.
+	 * @return string
+	 */
+	private function hidden( string $html, string $name ): string {
+		preg_match( '/name="' . preg_quote( $name, '/' ) . '" value="([^"]*)"/', $html, $m );
+		return html_entity_decode( $m[1] ?? '' );
+	}
+
+	/**
+	 * Post the form as the current user; returns the form object's errors.
+	 *
+	 * @param string              $html   Rendered form.
+	 * @param array<string,mixed> $values Field values by key.
+	 * @return array<string,string>
+	 */
+	private function submit( string $html, array $values ): array {
+		$_SERVER['REQUEST_METHOD'] = 'POST';
+		$_POST                     = array(
+			'_acf_nonce'   => $this->hidden( $html, '_acf_nonce' ),
+			'_acf_post_id' => $this->hidden( $html, '_acf_post_id' ),
+			'_acf_fields'  => $this->hidden( $html, '_acf_fields' ),
+			'_acf_sig'     => $this->hidden( $html, '_acf_sig' ),
+			'_acf_meta'    => array(
+				'return' => '',
+				'kses'   => '1',
+			),
+			'acf'          => $values,
+		);
+		$form = new NF\Acf\Form( NF\Plugin::localRegistry() );
+		try {
+			$form->head();
+		} catch ( Throwable $e ) {
+			// A redirect ends in exit(); not reachable in tests, errors are what we read.
+			unset( $e );
+		}
+		return $form->errors();
+	}
+
+	/**
+	 * Guests get no form.
+	 */
+	public function test_guest_sees_nothing(): void {
+		$id = self::factory()->post->create();
+		$this->assertSame( '', $this->render( $id ) );
+	}
+
+	/**
+	 * The form shows the collection's fields with labels and a nonce.
+	 */
+	public function test_renders_fields_for_editor(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id   = self::factory()->post->create();
+		update_field( 'field_nf_form_name', 'Hello', $id );
+		$html = $this->render( $id );
+		$this->assertStringContainsString( 'name="acf[field_nf_form_name]"', $html );
+		$this->assertStringContainsString( 'value="Hello"', $html );
+		$this->assertStringContainsString( '<option value="l">Large</option>', $html );
+		$this->assertStringContainsString( 'name="_acf_nonce"', $html );
+	}
+
+	/**
+	 * A user who cannot edit the post gets no form.
+	 */
+	public function test_subscriber_cannot_edit_others_post(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$id = self::factory()->post->create();
+		$this->assertSame( '', $this->render( $id ) );
+	}
+
+	/**
+	 * A valid submission lands in the store; a select value outside the choices is dropped.
+	 */
+	public function test_valid_submission_saves(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id   = self::factory()->post->create();
+		$html = $this->render( $id );
+		add_filter( 'wp_redirect', '__return_false' );
+		$this->submit(
+			$html,
+			array(
+				'field_nf_form_name' => 'Saved',
+				'field_nf_form_size' => 'xl',
+				'field_nf_form_flag' => '1',
+			)
+		);
+		$this->assertSame( 'Saved', get_field( 'nf_form_name', $id ) );
+		$this->assertEmpty( get_field( 'nf_form_size', $id ) );
+	}
+
+	/**
+	 * A missing required value fails, writes nothing and fires `acf/validate_save_post`.
+	 */
+	public function test_required_field_blocks_save(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id    = self::factory()->post->create();
+		$html  = $this->render( $id );
+		$fired = 0;
+		add_action(
+			'acf/validate_save_post',
+			static function () use ( &$fired ): void {
+				++$fired;
+			}
+		);
+		$errors = $this->submit( $html, array( 'field_nf_form_name' => '' ) );
+		$this->assertArrayHasKey( 'field_nf_form_name', $errors );
+		$this->assertSame( 1, $fired );
+		$this->assertEmpty( get_field( 'nf_form_name', $id ) );
+	}
+
+	/**
+	 * `acf_add_validation_error()` blocks the save.
+	 */
+	public function test_custom_validation_error(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id   = self::factory()->post->create();
+		$html = $this->render( $id );
+		add_action(
+			'acf/validate_save_post',
+			static function (): void {
+				acf_add_validation_error( 'acf[field_nf_form_name]', 'Nope' );
+			}
+		);
+		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'x' ) );
+		$this->assertSame( 'Nope', $errors['field_nf_form_name'] ?? '' );
+		$this->assertEmpty( get_field( 'nf_form_name', $id ) );
+	}
+
+	/**
+	 * A bad nonce or a tampered field list is refused.
+	 */
+	public function test_tampered_submission_refused(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id   = self::factory()->post->create();
+		$html = $this->render( $id );
+		$html = str_replace( 'field_nf_form_name', 'field_nf_form_size', $html );
+		$errors = $this->submit( $html, array( 'field_nf_form_size' => 's' ) );
+		$this->assertArrayHasKey( '', $errors );
+		$this->assertEmpty( get_field( 'nf_form_size', $id ) );
+	}
+}
