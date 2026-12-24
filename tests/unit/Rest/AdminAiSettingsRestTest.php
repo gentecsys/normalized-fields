@@ -109,7 +109,7 @@ class AdminAiSettingsRestTest extends WP_UnitTestCase {
 				'display_name' => 'Ada Admin',
 			)
 		);
-		$log   = new CallLog();
+		$log = new CallLog();
 		$log->record( 'fill', $admin, 'post:1', 12, 'ok' );
 		$log->record( 'collection', 0, 'collection', null, 'nf_ai_off' );
 		$this->boot();
