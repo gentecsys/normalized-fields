@@ -1951,6 +1951,12 @@ a.nf-collection-title:focus-visible {
 	background: var(--nf-surface);
 }
 
+.nf-ai__banner--settings {
+	margin: 12px 0 0;
+	border-left-color: var(--nf-orange-500);
+	background: var(--nf-orange-50);
+}
+
 .nf-ai__changes ul,
 .nf-ai__warnings {
 	margin: 0;

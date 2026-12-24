@@ -100,6 +100,17 @@ class AdminAiSettingsRestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * With no AI provider connected, the response says so: the AI Client existing is not enough.
+	 */
+	public function test_provider_needs_a_connected_provider(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/admin/ai/settings' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertTrue( function_exists( 'wp_ai_client_prompt' ) );
+		$this->assertFalse( $response->get_data()['provider'] );
+	}
+
+	/**
 	 * The log lists the newest first and carries no prompt or value.
 	 */
 	public function test_log_newest_first(): void {

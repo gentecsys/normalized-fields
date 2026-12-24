@@ -11,6 +11,7 @@ namespace NF\Rest;
 
 use NF\Ai\AiSettings;
 use NF\Ai\CallLog;
+use NF\Ai\CoreModel;
 
 /**
  * Administrators only. Reads and saves the `nf_ai_settings` option and lists the latest call-log entries. The log holds
@@ -117,7 +118,7 @@ final class AdminAiSettingsController {
 			array(
 				'settings'   => $settings,
 				'post_types' => array_values( $this->postTypes() ),
-				'provider'   => function_exists( 'wp_ai_client_prompt' ),
+				'provider'   => CoreModel::connected(),
 				'log'        => $this->entries(),
 			)
 		);

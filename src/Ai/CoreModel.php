@@ -15,6 +15,19 @@ namespace NF\Ai;
 final class CoreModel implements ModelInterface {
 
 	/**
+	 * Whether core's AI Client exists and a connected provider can generate text. The AI Client existing is not
+	 * enough: without a provider every call fails.
+	 *
+	 * @return bool
+	 */
+	public static function connected(): bool {
+		if ( ! function_exists( 'wp_ai_client_prompt' ) ) {
+			return false;
+		}
+		return (bool) wp_ai_client_prompt( 'ping' )->is_supported_for_text_generation();
+	}
+
+	/**
 	 * Run a prompt that must answer in JSON matching a schema.
 	 *
 	 * @param string              $prompt Prompt text.
