@@ -274,6 +274,7 @@ final class Form {
 			array(
 				'post_type'   => 'post',
 				'post_status' => 'draft',
+				'post_title'  => __( 'Untitled', 'normalized-fields' ),
 			)
 		);
 		if ( ! post_type_exists( (string) $args['post_type'] ) ) {
@@ -351,7 +352,7 @@ final class Form {
 		echo wp_kses_post( (string) $args['html_after_fields'] );
 		if ( $args['form'] ) {
 			echo '<div class="acf-form-submit">';
-			echo wp_kses( sprintf( (string) $args['html_submit_button'], esc_attr( (string) $args['submit_value'] ) ), array(
+			$allowed = array(
 				'input'  => array(
 					'type'  => true,
 					'class' => true,
@@ -361,8 +362,8 @@ final class Form {
 					'type'  => true,
 					'class' => true,
 				),
-			)
-		);
+			);
+			echo wp_kses( sprintf( (string) $args['html_submit_button'], esc_attr( (string) $args['submit_value'] ) ), $allowed );
 			echo wp_kses_post( (string) $args['html_submit_spinner'] );
 			echo '</div></form>';
 		}

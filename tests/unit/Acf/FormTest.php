@@ -218,11 +218,13 @@ class FormTest extends WP_UnitTestCase {
 		$html = (string) ob_get_clean();
 		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
 		$this->submit( $html, array( 'field_nf_form_name' => 'Fresh' ) );
-		$posts = get_posts( array(
-				'post_status' => 'draft',
-				'numberposts' => 1,
-			) );
+		$query = array(
+			'post_status' => 'draft',
+			'numberposts' => 1,
+		);
+		$posts = get_posts( $query );
 		$this->assertCount( 1, $posts );
+		$this->assertSame( 'Fresh', get_field( 'nf_form_name', $posts[0]->ID ) );
 	}
 
 	/**
