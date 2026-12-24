@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace NF\Acf;
 
+use NF\Core\PluginSettings;
+use NF\Install\Upgrader;
+use NF\Rest\ClientIp;
 use NF\Rest\NumberLimits;
 
 /**
@@ -56,9 +59,63 @@ final class Form {
 	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry $registry Collection registry.
+	 * @param LocalRegistry     $registry Collection registry.
+	 * @param GuestLimiter|null $limiter  Guest submission limiter; null builds the default one.
 	 */
-	public function __construct( private readonly LocalRegistry $registry ) {}
+	public function __construct( private readonly LocalRegistry $registry, private ?GuestLimiter $limiter = null ) {}
+
+	/**
+	 * Signed `new_post` arguments of a guest submission.
+	 *
+	 * @var array<string,mixed>|null
+	 */
+	private ?array $signedNew = null;
+
+	/**
+	 * Whether guests may submit forms: the "Guest forms" checkbox in NF's settings screen (off by default), or the
+	 * `nf_allow_guest_forms` filter.
+	 *
+	 * @return bool
+	 */
+	public static function guestsAllowed(): bool {
+		$on = '1' === ( ( new PluginSettings() )->all()['allow_guest_forms'] ?? '0' );
+		return (bool) apply_filters( 'nf_allow_guest_forms', $on );
+	}
+
+	/**
+	 * Client address, using the same trusted header and proxies as the REST guard.
+	 *
+	 * @return string
+	 */
+	private static function clientIp(): string {
+		$header  = defined( 'NF_TRUSTED_IP_HEADER' ) ? (string) constant( 'NF_TRUSTED_IP_HEADER' ) : '';
+		$proxies = defined( 'NF_TRUSTED_PROXIES' ) ? constant( 'NF_TRUSTED_PROXIES' ) : array();
+		$proxies = is_array( $proxies ) ? $proxies : explode( ',', (string) $proxies );
+		return ClientIp::resolve( $_SERVER, $header, array_values( array_filter( array_map( 'trim', array_map( 'strval', $proxies ) ) ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	}
+
+	/**
+	 * Ask for a full re-copy after the upgrade, as the bridge does.
+	 *
+	 * @return void
+	 */
+	public static function flagResync(): void {
+		$flag = get_option( Upgrader::NEEDS_RESYNC );
+		if ( false === $flag ) {
+			update_option(
+				Upgrader::NEEDS_RESYNC,
+				array(
+					'since'    => time(),
+					'objects'  => array(),
+					'overflow' => true,
+				),
+				false
+			);
+		} elseif ( is_array( $flag ) && empty( $flag['overflow'] ) ) {
+			$flag['overflow'] = true;
+			update_option( Upgrader::NEEDS_RESYNC, $flag, false );
+		}
+	}
 
 	/**
 	 * Default `acf_form()` arguments.
@@ -127,7 +184,8 @@ final class Form {
 		$raw     = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? wp_unslash( $_POST['acf'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned per field type in clean().
 		$meta    = isset( $_POST['_acf_meta'] ) && is_array( $_POST['_acf_meta'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['_acf_meta'] ) ) : array();
 		// phpcs:enable
-		if ( ! is_user_logged_in() ) {
+		$guest = ! is_user_logged_in();
+		if ( $guest && ( ! self::guestsAllowed() || ! str_starts_with( $post_id, 'new_post' ) ) ) {
 			$this->errors[''] = __( 'You must be logged in to submit this form.', 'normalized-fields' );
 			return;
 		}
@@ -136,8 +194,36 @@ final class Form {
 			return;
 		}
 		$target = self::target( $post_id );
-		if ( null === $target || ! self::canEdit( $target ) ) {
+		if ( null === $target || ( ! $guest && ! self::canEdit( $target ) ) ) {
 			$this->errors[''] = __( 'You are not allowed to edit this.', 'normalized-fields' );
+			return;
+		}
+		if ( $guest ) {
+			// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Nonce checked above; the arguments carry their own signature.
+			$json = isset( $_POST['_acf_new'] ) ? wp_unslash( (string) $_POST['_acf_new'] ) : '';
+			$nsig = isset( $_POST['_acf_new_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_acf_new_sig'] ) ) : '';
+			// phpcs:enable
+			$decoded = json_decode( $json, true );
+			if ( ! is_array( $decoded ) || ! hash_equals( self::sign( 'new_post', 'new:' . $json ), $nsig ) ) {
+				$this->errors[''] = __( 'The form has expired. Reload the page and try again.', 'normalized-fields' );
+				return;
+			}
+			$this->signedNew = self::newPostFields( $decoded );
+			$this->limiter ??= new GuestLimiter();
+			if ( ! $this->limiter->hasStore() ) {
+				$this->errors[''] = __( 'Guest submissions are not available on this site right now.', 'normalized-fields' );
+				return;
+			}
+			if ( ! $this->limiter->allow( self::clientIp() ) ) {
+				$this->errors[''] = __( 'Too many submissions. Try again later.', 'normalized-fields' );
+				return;
+			}
+		}
+		if ( ! Upgrader::isCurrent() ) {
+			// NF tables may lag behind the plugin: write nothing, ask for a re-copy after the upgrade.
+			self::flagResync();
+			do_action( 'nf/acf_form/schema_behind', $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$this->errors[''] = __( 'Saving is paused while the database is being updated. Try again later.', 'normalized-fields' );
 			return;
 		}
 		$fields = array();
@@ -237,7 +323,7 @@ final class Form {
 		$filtered = apply_filters( 'acf/pre_save_post', 'new_post' === $target['type'] ? 'new_post' : $post_id, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
 		$id       = $filtered;
 		if ( 'new_post' === $target['type'] && ( ! is_scalar( $filtered ) || 'new_post' === $filtered ) ) {
-			$args = self::newPostArgs( $post_id );
+			$args = self::newPostArgs( $post_id, $this->signedNew );
 			if ( null === $args ) {
 				return null;
 			}
@@ -267,16 +353,21 @@ final class Form {
 	/**
 	 * Post arguments for a `new_post` form (`post_id => 'new_post'`, `new_post => array(...)`), signed into the form.
 	 *
-	 * @param string $post_id Submitted ID (`new_post` or `new_post:<hash>`).
+	 * @param string                   $post_id Submitted ID (`new_post` or `new_post:<hash>`).
+	 * @param array<string,mixed>|null $signed  Arguments carried (and signed) in a guest form; null reads the stored ones.
 	 * @return array<string,mixed>|null Null when the form expired or the user may not create the post.
 	 */
-	private static function newPostArgs( string $post_id ): ?array {
-		$name   = 'nf_form_' . get_current_user_id() . '_' . substr( $post_id, 9 );
-		$stored = get_transient( $name );
-		if ( ! is_array( $stored ) ) {
-			return null;
+	private static function newPostArgs( string $post_id, ?array $signed = null ): ?array {
+		if ( null !== $signed ) {
+			$stored = $signed;
+		} else {
+			$name   = 'nf_form_' . get_current_user_id() . '_' . substr( $post_id, 9 );
+			$stored = get_transient( $name );
+			if ( ! is_array( $stored ) ) {
+				return null;
+			}
+			delete_transient( $name );
 		}
-		delete_transient( $name );
 		$args = $stored;
 		$args = wp_parse_args(
 			$args,
@@ -290,6 +381,15 @@ final class Form {
 			$args['post_type'] = 'post';
 		}
 		$type = get_post_type_object( (string) $args['post_type'] );
+		if ( null !== $signed ) {
+			// A guest: public post types only, never published, no author.
+			if ( ! $type instanceof \WP_Post_Type || ! $type->public ) {
+				return null;
+			}
+			$args['post_status'] = 'draft' === $args['post_status'] ? 'draft' : 'pending';
+			$args['post_author'] = 0;
+			return $args;
+		}
 		if ( ! $type instanceof \WP_Post_Type || ! current_user_can( $type->cap->create_posts ) ) {
 			return null;
 		}
@@ -300,6 +400,72 @@ final class Form {
 	}
 
 	/**
+	 * Fields of the collections that match a screen, limited to the types the form renders.
+	 *
+	 * @param array<string,mixed> $screen Screen params.
+	 * @return array<string,array<string,mixed>>
+	 */
+	public function fieldsForScreen( array $screen ): array {
+		$out = array();
+		foreach ( $this->registry->groups( $screen ) as $group ) {
+			if ( isset( $group['active'] ) && ! $group['active'] ) {
+				continue;
+			}
+			foreach ( $this->registry->fields( (string) $group['key'] ) as $field ) {
+				if ( in_array( $field['type'] ?? '', self::TYPES, true ) ) {
+					$out[ (string) $field['key'] ] = $field;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * A field by key, when the form renders its type.
+	 *
+	 * @param string $key Field key.
+	 * @return array<string,mixed>|null
+	 */
+	public function formField( string $key ): ?array {
+		$field = $this->registry->field( $key );
+		return is_array( $field ) && in_array( $field['type'] ?? '', self::TYPES, true ) ? $field : null;
+	}
+
+	/**
+	 * Markup of one field.
+	 *
+	 * @param array<string,mixed> $field Field.
+	 * @param mixed               $value Value shown.
+	 * @param string              $error Error message.
+	 * @return string
+	 */
+	public function fieldHtml( array $field, mixed $value, string $error = '' ): string {
+		return $this->renderField( $field, $value, $error );
+	}
+
+	/**
+	 * Clean a submitted value by field type.
+	 *
+	 * @param array<string,mixed> $field Field.
+	 * @param mixed               $value Raw value.
+	 * @return mixed
+	 */
+	public function cleanValue( array $field, mixed $value ): mixed {
+		return $this->clean( $field, $value, true );
+	}
+
+	/**
+	 * Check a cleaned value (required, type limits).
+	 *
+	 * @param array<string,mixed> $field Field.
+	 * @param mixed               $value Cleaned value.
+	 * @return string|null Message, or null when valid.
+	 */
+	public function checkValue( array $field, mixed $value ): ?string {
+		return $this->validate( $field, $value );
+	}
+
+	/**
 	 * Echo the form (`acf_form()`).
 	 *
 	 * @param array<string,mixed> $args Arguments.
@@ -307,12 +473,17 @@ final class Form {
 	 */
 	public function render( array $args ): void {
 		$this->head();
-		$args = self::args( $args );
-		if ( ! is_user_logged_in() ) {
+		$args  = self::args( $args );
+		$guest = ! is_user_logged_in();
+		if ( $guest && ( ! self::guestsAllowed() || 'new_post' !== $args['post_id'] ) ) {
 			return;
 		}
 		$post_id = $args['post_id'];
-		if ( 'new_post' === $post_id ) {
+		$new_raw = '';
+		if ( 'new_post' === $post_id && $guest ) {
+			// No write on a visitor's page view: the arguments travel in the form, signed.
+			$new_raw = (string) wp_json_encode( self::newPostFields( is_array( $args['new_post'] ) ? $args['new_post'] : array() ) );
+		} elseif ( 'new_post' === $post_id ) {
 			$hash    = wp_generate_password( 12, false );
 			$new     = is_array( $args['new_post'] ) ? $args['new_post'] : array();
 			$post_id = 'new_post:' . $hash;
@@ -320,7 +491,7 @@ final class Form {
 		}
 		$post_id = (string) $post_id;
 		$target  = self::target( $post_id );
-		if ( null === $target || ! self::canEdit( $target ) ) {
+		if ( null === $target || ( ! $guest && ! self::canEdit( $target ) ) ) {
 			return;
 		}
 		$fields = $this->fieldsFor( $args, $target );
@@ -349,6 +520,10 @@ final class Form {
 			echo '<input type="hidden" name="_acf_post_id" value="' . esc_attr( $post_id ) . '" />';
 			echo '<input type="hidden" name="_acf_fields" value="' . esc_attr( $list ) . '" />';
 			echo '<input type="hidden" name="_acf_sig" value="' . esc_attr( self::sign( $post_id, $list ) ) . '" />';
+			if ( $guest ) {
+				echo '<input type="hidden" name="_acf_new" value="' . esc_attr( $new_raw ) . '" />';
+				echo '<input type="hidden" name="_acf_new_sig" value="' . esc_attr( self::sign( 'new_post', 'new:' . $new_raw ) ) . '" />';
+			}
 			echo '<input type="hidden" name="_acf_meta[return]" value="' . esc_attr( (string) $args['return'] ) . '" />';
 			echo '<input type="hidden" name="_acf_meta[kses]" value="' . esc_attr( $args['kses'] ? '1' : '' ) . '" />';
 		}

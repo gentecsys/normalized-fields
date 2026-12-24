@@ -659,6 +659,7 @@ final class Plugin {
 			$services[] = new Acf\Shortcode( self::reader(), self::settings(), self::fieldTypes() );
 			$services[] = self::localRegistry();
 			$services[] = new Acf\Formatters();
+			$services[] = new Acf\CommentFields( self::form() );
 			$services[] = self::blockData();
 			$services[] = self::blocks();
 			$services[] = new Acf\ComplexFormatters();

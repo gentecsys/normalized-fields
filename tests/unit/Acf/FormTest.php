@@ -25,6 +25,7 @@ class FormTest extends WP_UnitTestCase {
 		if ( ! NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
 		$local = NF\Plugin::localRegistry();
 		foreach ( array( 'groups', 'fields', 'aliases', 'children' ) as $name ) {
 			$this->registry[ $name ] = ( new ReflectionProperty( $local, $name ) )->getValue( $local );
@@ -112,17 +113,20 @@ class FormTest extends WP_UnitTestCase {
 	/**
 	 * Post the form as the current user; returns the form object's errors.
 	 *
-	 * @param string              $html   Rendered form.
-	 * @param array<string,mixed> $values Field values by key.
+	 * @param string                   $html    Rendered form.
+	 * @param array<string,mixed>      $values  Field values by key.
+	 * @param NF\Acf\GuestLimiter|null $limiter Guest limiter.
 	 * @return array<string,string>
 	 */
-	private function submit( string $html, array $values ): array {
+	private function submit( string $html, array $values, ?NF\Acf\GuestLimiter $limiter = null ): array {
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 		$_POST                     = array(
 			'_acf_nonce'   => $this->hidden( $html, '_acf_nonce' ),
 			'_acf_post_id' => $this->hidden( $html, '_acf_post_id' ),
 			'_acf_fields'  => $this->hidden( $html, '_acf_fields' ),
 			'_acf_sig'     => $this->hidden( $html, '_acf_sig' ),
+			'_acf_new'     => $this->hidden( $html, '_acf_new' ),
+			'_acf_new_sig' => $this->hidden( $html, '_acf_new_sig' ),
 			'_acf_meta'    => array(
 				'return' => '',
 				'kses'   => '1',
@@ -130,7 +134,7 @@ class FormTest extends WP_UnitTestCase {
 			'acf'          => $values,
 		);
 
-		$form = new NF\Acf\Form( NF\Plugin::localRegistry() );
+		$form = new NF\Acf\Form( NF\Plugin::localRegistry(), $limiter );
 		$form->head();
 		return $form->errors();
 	}
@@ -349,5 +353,144 @@ class FormTest extends WP_UnitTestCase {
 		$errors = $this->submit( $html, array( 'field_nf_form_size' => 's' ) );
 		$this->assertArrayHasKey( '', $errors );
 		$this->assertEmpty( get_field( 'nf_form_size', $id ) );
+	}
+
+	/**
+	 * Output of a guest `new_post` form.
+	 *
+	 * @return string
+	 */
+	private function guestForm(): string {
+		ob_start();
+		acf_form(
+			array(
+				'post_id'  => 'new_post',
+				'new_post' => array(
+					'post_type'   => 'post',
+					'post_status' => 'publish',
+				),
+			)
+		);
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * A counter that always has room, or none at all.
+	 *
+	 * @param int|null $total Value returned, or null for no counter store.
+	 * @return NF\Acf\GuestLimiter
+	 */
+	private function limiter( ?int $total ): NF\Acf\GuestLimiter {
+		return new NF\Acf\GuestLimiter(
+			static function ( string $key, int $ttl ) use ( $total ): ?int {
+				unset( $key, $ttl );
+				return $total;
+			}
+		);
+	}
+
+	/**
+	 * Guest forms are off by default: no form, and a posted one is refused.
+	 */
+	public function test_guest_form_off_by_default(): void {
+		$this->assertSame( '', $this->guestForm() );
+		add_filter( 'nf_allow_guest_forms', '__return_true' );
+		$html = $this->guestForm();
+		remove_filter( 'nf_allow_guest_forms', '__return_true' );
+		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'Guest' ), $this->limiter( 1 ) );
+		$this->assertArrayHasKey( '', $errors );
+		$this->assertCount( 0, get_posts( array( 'post_status' => 'any' ) ) );
+	}
+
+	/**
+	 * With guest forms on, a guest creates a pending post and the page view writes nothing.
+	 */
+	public function test_guest_form_creates_pending_post(): void {
+		add_filter( 'nf_allow_guest_forms', '__return_true' );
+		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		global $wpdb;
+		$before = $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
+		$html   = $this->guestForm();
+		$this->assertSame( $before, $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options}" ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
+		$this->assertStringContainsString( 'name="_acf_new_sig"', $html );
+		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'Guest' ), $this->limiter( 1 ) );
+		$this->assertSame( array(), $errors );
+		$posts = get_posts(
+			array(
+				'post_status' => 'any',
+				'numberposts' => 1,
+			)
+		);
+		$this->assertCount( 1, $posts );
+		$this->assertSame( 'pending', $posts[0]->post_status );
+		$this->assertSame( 'Guest', get_field( 'nf_form_name', $posts[0]->ID ) );
+	}
+
+	/**
+	 * A guest cannot change the signed arguments, edit an existing post, or go over the per-address limit.
+	 */
+	public function test_guest_form_limits(): void {
+		add_filter( 'nf_allow_guest_forms', '__return_true' );
+		$html   = $this->guestForm();
+		$errors = $this->submit( str_replace( 'post_status', 'post_statu_', $html ), array( 'field_nf_form_name' => 'x' ), $this->limiter( 1 ) );
+		$this->assertArrayHasKey( '', $errors, 'tampered arguments' );
+		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'x' ), $this->limiter( 6 ) );
+		$this->assertArrayHasKey( '', $errors, 'over the limit' );
+		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'x' ), $this->limiter( null ) );
+		$this->assertArrayHasKey( '', $errors, 'no counter store' );
+		$id = self::factory()->post->create();
+		ob_start();
+		acf_form( array( 'post_id' => $id ) );
+		$this->assertSame( '', (string) ob_get_clean(), 'existing post' );
+		$this->assertCount( 1, get_posts( array( 'post_status' => 'any' ) ) );
+	}
+
+	/**
+	 * The settings screen checkbox turns guest forms on.
+	 */
+	public function test_guest_forms_setting(): void {
+		$this->assertFalse( NF\Acf\Form::guestsAllowed() );
+		( new NF\Core\PluginSettings() )->update( array( 'allow_guest_forms' => '1' ) );
+		$this->assertTrue( NF\Acf\Form::guestsAllowed() );
+		$this->assertStringContainsString( 'name="_acf_new_sig"', $this->guestForm() );
+		delete_option( NF\Core\PluginSettings::OPTION );
+		$this->assertFalse( NF\Acf\Form::guestsAllowed() );
+	}
+
+	/**
+	 * Without an object cache or APCu a guest submission is refused with its own message, not as over the limit.
+	 */
+	public function test_guest_form_without_counter_store(): void {
+		if ( NF\Acf\GuestLimiter::available() ) {
+			$this->markTestSkipped( 'This environment has a counter store.' );
+		}
+		add_filter( 'nf_allow_guest_forms', '__return_true' );
+		$errors = $this->submit( $this->guestForm(), array( 'field_nf_form_name' => 'x' ), new NF\Acf\GuestLimiter() );
+		$this->assertStringContainsString( 'not available', $errors[''] ?? '' );
+		$this->assertCount( 0, get_posts( array( 'post_status' => 'any' ) ) );
+	}
+
+	/**
+	 * While the schema is behind nothing is written, a re-copy is asked for and an action fires.
+	 */
+	public function test_schema_behind_skips_write(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id   = self::factory()->post->create();
+		$html = $this->render( $id );
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
+		$fired = 0;
+		add_action(
+			'nf/acf_form/schema_behind',
+			static function () use ( &$fired ): void {
+				++$fired;
+			}
+		);
+		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'Late' ) );
+		$this->assertArrayHasKey( '', $errors );
+		$this->assertSame( 1, $fired );
+		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		$this->assertEmpty( get_field( 'nf_form_name', $id ) );
 	}
 }
