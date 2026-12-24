@@ -662,6 +662,7 @@ final class Plugin {
 			$services[] = new Acf\CommentFields( self::form() );
 			$services[] = self::blockData();
 			$services[] = self::blocks();
+			$services[] = new Rest\BlockEditor( self::blocks(), self::localRegistry(), new Rest\Headers() );
 			$services[] = new Acf\ComplexFormatters();
 			$services[] = new Acf\TaxonomyTerms();
 			$services[] = new Acf\FieldDescriber( self::localRegistry(), new Loading\Primer(), self::registry() );

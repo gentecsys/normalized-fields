@@ -1,0 +1,7 @@
+.nf-acf-block {
+	min-height: 2em;
+}
+
+.nf-acf-block-preview {
+	pointer-events: none;
+}
