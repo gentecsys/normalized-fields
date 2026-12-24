@@ -266,13 +266,13 @@ final class Registrar {
 	public function getFields( mixed $input = null ): array|\WP_Error {
 		$in   = is_array( $input ) ? $input : array();
 		$type = isset( $in['type'] ) && is_string( $in['type'] ) ? $in['type'] : '';
-		$id   = isset( $in['id'] ) && is_scalar( $in['id'] ) ? (string) $in['id'] : '';
+		$id   = isset( $in['id'] ) && ( is_string( $in['id'] ) || is_int( $in['id'] ) ) ? (string) $in['id'] : '';
 		if ( ! in_array( $type, array( 'post', 'term', 'user', 'comment', 'options' ), true ) || 1 !== preg_match( '/^[A-Za-z0-9_\-]+$/', $id ) ) {
 			return new \WP_Error( 'nf_rest_invalid_param', __( 'type and id are required.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$params = array();
 		if ( isset( $in['fields'] ) && is_array( $in['fields'] ) ) {
-			$names = array_filter( array_map( static fn( $n ): string => is_string( $n ) ? trim( $n ) : '', $in['fields'] ), 'strlen' );
+			$names = array_filter( array_map( static fn( $n ): string => is_string( $n ) && ! str_contains( $n, ',' ) ? trim( $n ) : '', $in['fields'] ), 'strlen' );
 			if ( array() !== $names ) {
 				$params['fields'] = implode( ',', $names );
 			}

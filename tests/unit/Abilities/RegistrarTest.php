@@ -170,4 +170,42 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		wp_set_current_user( 0 );
 		$this->assertFalse( $this->registrar()->canUse() );
 	}
+
+	/**
+	 * Non-admins get what REST gives them: a draft is not readable by a subscriber or a visitor.
+	 */
+	public function test_draft_visibility_matches_rest(): void {
+		$draft = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$rest = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/post/' . $draft . '/fields' ) );
+		$this->assertTrue( $rest->is_error() );
+		$this->assertWPError( $this->registrar()->getFields( array( 'type' => 'post', 'id' => $draft ) ) );
+		$query = $this->registrar()->query( array( 'post_type' => 'post', 'spec' => array( 'status' => 'draft' ) ) );
+		$rest  = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/query/post' ) );
+		$this->assertNotContains( $draft, array_column( (array) ( $query['items'] ?? array() ), 'id' ) );
+		$this->assertNotContains( $draft, array_column( (array) $rest->get_data()['items'], 'id' ) );
+	}
+
+	/**
+	 * Registered abilities run through the Abilities API, enforce the schema limit and refuse visitors.
+	 */
+	public function test_registered_abilities_execute(): void {
+		if ( ! function_exists( 'wp_get_ability' ) ) {
+			$this->markTestSkipped( 'No Abilities API.' );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		self::factory()->post->create_many( 2, array( 'post_status' => 'publish' ) );
+		foreach ( array( 'nf/get-fields', 'nf/query', 'nf/count' ) as $name ) {
+			$this->assertNotNull( wp_get_ability( $name ), $name );
+		}
+		$count = wp_get_ability( 'nf/count' )->execute( array( 'post_type' => 'post' ) );
+		$this->assertIsArray( $count );
+		$this->assertGreaterThanOrEqual( 2, $count['total'] );
+		$this->assertWPError( wp_get_ability( 'nf/query' )->execute( array( 'post_type' => 'post', 'limit' => 5000 ) ) );
+		wp_set_current_user( 0 );
+		foreach ( array( 'nf/query', 'nf/count' ) as $name ) {
+			$response = rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/' . $name . '/run' ) );
+			$this->assertContains( $response->get_status(), array( 401, 403 ), $name );
+		}
+	}
 }
