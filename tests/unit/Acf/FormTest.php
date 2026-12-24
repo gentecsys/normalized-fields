@@ -446,6 +446,31 @@ class FormTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The settings screen checkbox turns guest forms on.
+	 */
+	public function test_guest_forms_setting(): void {
+		$this->assertFalse( NF\Acf\Form::guestsAllowed() );
+		( new NF\Core\PluginSettings() )->update( array( 'allow_guest_forms' => '1' ) );
+		$this->assertTrue( NF\Acf\Form::guestsAllowed() );
+		$this->assertStringContainsString( 'name="_acf_new_sig"', $this->guestForm() );
+		delete_option( NF\Core\PluginSettings::OPTION );
+		$this->assertFalse( NF\Acf\Form::guestsAllowed() );
+	}
+
+	/**
+	 * Without an object cache or APCu a guest submission is refused with its own message, not as over the limit.
+	 */
+	public function test_guest_form_without_counter_store(): void {
+		if ( NF\Acf\GuestLimiter::available() ) {
+			$this->markTestSkipped( 'This environment has a counter store.' );
+		}
+		add_filter( 'nf_allow_guest_forms', '__return_true' );
+		$errors = $this->submit( $this->guestForm(), array( 'field_nf_form_name' => 'x' ), new NF\Acf\GuestLimiter() );
+		$this->assertStringContainsString( 'not available', $errors[''] ?? '' );
+		$this->assertCount( 0, get_posts( array( 'post_status' => 'any' ) ) );
+	}
+
+	/**
 	 * While the schema is behind nothing is written, a re-copy is asked for and an action fires.
 	 */
 	public function test_schema_behind_skips_write(): void {

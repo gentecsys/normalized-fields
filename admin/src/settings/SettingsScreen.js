@@ -356,6 +356,44 @@ export default function SettingsScreen() {
 						</div>
 					</div>
 				) }
+				<div className="nf-card nf-settings">
+					<h2 className="nf-settings__title">
+						{ __( 'Guest forms', 'normalized-fields' ) }
+					</h2>
+					<p className="nf-muted">
+						{ __(
+							'Front-end forms (acf_form) are for logged-in users. When this is on, visitors who are not logged in can also send a form that creates a new post. Their posts wait for review and never publish on their own.',
+							'normalized-fields'
+						) }
+					</p>
+					<div className="nf-settings__group">
+						<CheckboxControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Let visitors who are not logged in submit front-end forms',
+								'normalized-fields'
+							) }
+							checked={ values.allow_guest_forms === '1' }
+							onChange={ ( on ) =>
+								setValues( ( prev ) => ( {
+									...prev,
+									allow_guest_forms: on ? '1' : '0',
+								} ) )
+							}
+						/>
+						<p className="nf-muted">
+							{ data.guest_counter
+								? __(
+										'Each visitor address can send 5 forms every 10 minutes.',
+										'normalized-fields'
+									)
+								: __(
+										'This site has no object cache or APCu to count submissions, so guest forms are refused until one is set up.',
+										'normalized-fields'
+									) }
+						</p>
+					</div>
+				</div>
 				<div className="nf-settings__actions">
 					<button
 						type="submit"

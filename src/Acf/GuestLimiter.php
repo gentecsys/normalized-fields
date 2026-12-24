@@ -33,6 +33,33 @@ final class GuestLimiter {
 	}
 
 	/**
+	 * Whether the site has a store for the counters: an external object cache or APCu (or a test counter).
+	 *
+	 * @return bool
+	 */
+	public function hasStore(): bool {
+		return null !== $this->counter || self::available();
+	}
+
+	/**
+	 * Whether an external object cache or APCu is available for the counters.
+	 *
+	 * @return bool
+	 */
+	public static function available(): bool {
+		return ( function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache() ) || self::apcu();
+	}
+
+	/**
+	 * Whether APCu is loaded and enabled.
+	 *
+	 * @return bool
+	 */
+	private static function apcu(): bool {
+		return function_exists( 'apcu_inc' ) && function_exists( 'apcu_add' ) && filter_var( ini_get( 'apc.enabled' ), FILTER_VALIDATE_BOOLEAN );
+	}
+
+	/**
 	 * Count one submission for an address.
 	 *
 	 * @param string $ip Client address.
@@ -72,7 +99,7 @@ final class GuestLimiter {
 			$total = wp_cache_incr( $key, 1, 'nf_guest_form' );
 			return is_int( $total ) ? $total : null;
 		}
-		if ( function_exists( 'apcu_inc' ) && function_exists( 'apcu_add' ) && filter_var( ini_get( 'apc.enabled' ), FILTER_VALIDATE_BOOLEAN ) ) {
+		if ( self::apcu() ) {
 			apcu_add( $key, 0, $ttl );
 			$total = apcu_inc( $key );
 			return is_int( $total ) ? $total : null;

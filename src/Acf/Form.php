@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Acf;
 
+use NF\Core\PluginSettings;
 use NF\Install\Upgrader;
 use NF\Rest\ClientIp;
 use NF\Rest\NumberLimits;
@@ -71,12 +72,14 @@ final class Form {
 	private ?array $signedNew = null;
 
 	/**
-	 * Whether guests may submit forms (`nf_allow_guest_forms`, off by default).
+	 * Whether guests may submit forms: the "Guest forms" checkbox in NF's settings screen (off by default), or the
+	 * `nf_allow_guest_forms` filter.
 	 *
 	 * @return bool
 	 */
 	public static function guestsAllowed(): bool {
-		return (bool) apply_filters( 'nf_allow_guest_forms', (bool) get_option( 'nf_allow_guest_forms', false ) );
+		$on = '1' === ( ( new PluginSettings() )->all()['allow_guest_forms'] ?? '0' );
+		return (bool) apply_filters( 'nf_allow_guest_forms', $on );
 	}
 
 	/**
@@ -207,6 +210,10 @@ final class Form {
 			}
 			$this->signedNew = self::newPostFields( $decoded );
 			$this->limiter ??= new GuestLimiter();
+			if ( ! $this->limiter->hasStore() ) {
+				$this->errors[''] = __( 'Guest submissions are not available on this site right now.', 'normalized-fields' );
+				return;
+			}
 			if ( ! $this->limiter->allow( self::clientIp() ) ) {
 				$this->errors[''] = __( 'Too many submissions. Try again later.', 'normalized-fields' );
 				return;

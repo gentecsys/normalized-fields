@@ -118,6 +118,7 @@ final class AdminSettingsController {
 			array(
 				'settings'      => $settings,
 				'history_saves' => ( new OptionsHistory( $this->settings ) )->count(),
+				'guest_counter' => \NF\Acf\GuestLimiter::available(),
 				'defaults'      => PluginSettings::DEFAULTS,
 				'wp'            => array(
 					'date' => (string) get_option( 'date_format' ),
