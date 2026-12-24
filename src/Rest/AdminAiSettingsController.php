@@ -91,9 +91,9 @@ final class AdminAiSettingsController {
 	public function save( \WP_REST_Request $request ): \WP_REST_Response {
 		$body = $request->get_json_params();
 		$body = is_array( $body ) ? $body : array();
-		if ( isset( $body['post_types'] ) ) {
+		if ( array_key_exists( 'post_types', $body ) && is_array( $body['post_types'] ) ) {
 			$known   = array_keys( $this->postTypes() );
-			$chosen  = is_array( $body['post_types'] ) ? $body['post_types'] : array();
+			$chosen  = $body['post_types'];
 			$allowed = array();
 			foreach ( $chosen as $type ) {
 				if ( is_string( $type ) && in_array( $type, $known, true ) ) {

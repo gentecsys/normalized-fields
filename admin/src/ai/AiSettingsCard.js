@@ -184,69 +184,79 @@ export default function AiSettingsCard() {
 					) }
 				</p>
 			) : (
-				<table className="nf-rest">
-					<caption className="nf-muted">
-						{ sprintf(
-							/* translators: %d: number of log entries shown. */
-							__(
-								'The latest %d calls, newest first. Prompts and values are not recorded.',
-								'normalized-fields'
-							),
-							data.log.length
-						) }
-					</caption>
-					<thead>
-						<tr>
-							<th scope="col">
-								{ __( 'When', 'normalized-fields' ) }
-							</th>
-							<th scope="col">
-								{ __( 'Feature', 'normalized-fields' ) }
-							</th>
-							<th scope="col">
-								{ __( 'User', 'normalized-fields' ) }
-							</th>
-							<th scope="col">
-								{ __( 'Object', 'normalized-fields' ) }
-							</th>
-							<th scope="col">
-								{ __( 'Tokens', 'normalized-fields' ) }
-							</th>
-							<th scope="col">
-								{ __( 'Result', 'normalized-fields' ) }
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						{ data.log.map( ( row, i ) => (
-							<tr key={ i }>
-								<td>{ formatter.format( row.time * 1000 ) }</td>
-								<td>{ row.feature }</td>
-								<td>
-									{ row.user_name ||
-										__(
-											'WP-CLI or a job',
-											'normalized-fields'
-										) }
-								</td>
-								<td>{ row.object }</td>
-								<td>{ row.tokens ?? '—' }</td>
-								<td>
-									{ row.status === 'ok'
-										? __( 'Done', 'normalized-fields' )
-										: sprintf(
-												/* translators: %s: error code. */
-												__(
-													'Refused or failed (%s)',
-													'normalized-fields'
-												),
-												row.status
-											) }
-								</td>
+				<div
+					className="nf-settings__scroll"
+					style={ { overflowX: 'auto' } }
+					tabIndex={ 0 }
+					role="region"
+					aria-label={ __( 'Recent AI calls', 'normalized-fields' ) }
+				>
+					<table className="nf-rest">
+						<caption className="nf-muted">
+							{ sprintf(
+								/* translators: %d: number of log entries shown. */
+								__(
+									'The latest %d calls, newest first. Prompts and values are not recorded.',
+									'normalized-fields'
+								),
+								data.log.length
+							) }
+						</caption>
+						<thead>
+							<tr>
+								<th scope="col">
+									{ __( 'When', 'normalized-fields' ) }
+								</th>
+								<th scope="col">
+									{ __( 'Feature', 'normalized-fields' ) }
+								</th>
+								<th scope="col">
+									{ __( 'User', 'normalized-fields' ) }
+								</th>
+								<th scope="col">
+									{ __( 'Object', 'normalized-fields' ) }
+								</th>
+								<th scope="col">
+									{ __( 'Tokens', 'normalized-fields' ) }
+								</th>
+								<th scope="col">
+									{ __( 'Result', 'normalized-fields' ) }
+								</th>
 							</tr>
-						) ) }
-					</tbody>
-				</table>
+						</thead>
+						<tbody>
+							{ data.log.map( ( row, i ) => (
+								<tr key={ i }>
+									<td>
+										{ formatter.format( row.time * 1000 ) }
+									</td>
+									<td>{ row.feature }</td>
+									<td>
+										{ row.user_name ||
+											__(
+												'WP-CLI or a job',
+												'normalized-fields'
+											) }
+									</td>
+									<td>{ row.object }</td>
+									<td>{ row.tokens ?? '—' }</td>
+									<td>
+										{ row.status === 'ok'
+											? __( 'Done', 'normalized-fields' )
+											: sprintf(
+													/* translators: %s: error code. */
+													__(
+														'Refused or failed (%s)',
+														'normalized-fields'
+													),
+													row.status
+												) }
+									</td>
+								</tr>
+							) ) }
+						</tbody>
+					</table>
+				</div>
 			) }
 		</div>
 	);
