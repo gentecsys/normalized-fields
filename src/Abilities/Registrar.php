@@ -11,6 +11,7 @@ namespace NF\Abilities;
 
 use NF\Rest\AdminHealthController;
 use NF\Rest\CollectionsController;
+use NF\Rest\LimitScope;
 
 /**
  * Category `nf`, abilities `nf/health` and `nf/describe-schema`. Nothing here writes: both abilities only read what
@@ -337,14 +338,21 @@ final class Registrar {
 		}
 		if ( $count ) {
 			unset( $params['fields'], $params['embed'], $params['orderby'], $params['order'] );
-			$params['per_page'] = 1;
-			$params['count']    = 'exact';
+			if ( ! LimitScope::limited() ) {
+				// One item and an exact total. A user under the visitor limits gets the route's plain answer instead:
+				// its query profile may not allow these parameters, and that answer carries the total too.
+				$params['per_page'] = 1;
+				$params['count']    = 'exact';
+			}
 			return array(
 				'post_type' => $post_type,
 				'params'    => $params,
 			);
 		}
-		$params['per_page'] = isset( $in['limit'] ) && is_numeric( $in['limit'] ) ? (int) $in['limit'] : 10;
+		if ( isset( $in['limit'] ) && is_numeric( $in['limit'] ) ) {
+			// Only when asked: without it the route's default page size applies, which a visitor-limited user may use.
+			$params['per_page'] = (int) $in['limit'];
+		}
 		if ( isset( $in['page'] ) && is_numeric( $in['page'] ) ) {
 			$params['page'] = (int) $in['page'];
 		}
@@ -422,10 +430,10 @@ final class Registrar {
 		);
 		if ( $paged ) {
 			$props['limit'] = array(
-				'type'    => 'integer',
-				'minimum' => 1,
-				'maximum' => 100,
-				'default' => 10,
+				'type'        => 'integer',
+				'minimum'     => 1,
+				'maximum'     => 100,
+				'description' => 'Items per page. Default: the REST route default.',
 			);
 			$props['page']  = array(
 				'type'    => 'integer',
