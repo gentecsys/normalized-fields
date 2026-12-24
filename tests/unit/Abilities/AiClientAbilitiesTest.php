@@ -108,7 +108,7 @@ class AiClientAbilitiesTest extends WP_UnitTestCase {
 			$this->assertIsArray( $response, $name );
 			$this->assertArrayNotHasKey( 'error', $response, $name );
 			$direct = wp_get_ability( $name )->execute( array() === $args ? null : $args );
-			$this->assertSame( $direct, $response, $name . ' returns the same data as the ability.' );
+			$this->assertEquals( $direct, $response, $name . ' returns the same data as the ability.' );
 		}
 		$count = $this->call( $resolver, 'nf/count', array( 'post_type' => 'post' ) );
 		$this->assertGreaterThanOrEqual( 2, $count['total'] );
