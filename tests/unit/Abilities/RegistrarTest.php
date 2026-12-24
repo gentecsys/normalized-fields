@@ -99,4 +99,219 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		$this->assertNotFalse( has_action( 'wp_abilities_api_init', array( $registrar, 'registerAbilities' ) ) );
 		$this->assertNotFalse( has_action( 'wp_abilities_api_categories_init', array( $registrar, 'registerCategory' ) ) );
 	}
+
+	/**
+	 * Answer the REST query route with a fixed body and record what was asked.
+	 *
+	 * @param array<string,mixed> $seen Receives route and params.
+	 */
+	private function stubQueryRoute( array &$seen ): void {
+		add_filter(
+			'rest_pre_dispatch',
+			static function ( $result, $server, $request ) use ( &$seen ) {
+				if ( 0 !== strpos( $request->get_route(), '/nf/v1/query/' ) ) {
+					return $result;
+				}
+				$seen = array(
+					'route'  => $request->get_route(),
+					'params' => $request->get_query_params(),
+				);
+				return new WP_REST_Response(
+					array(
+						'items'        => array( array( 'id' => 7 ) ),
+						'total'        => 3,
+						'total_capped' => false,
+						'next'         => null,
+					)
+				);
+			},
+			10,
+			3
+		);
+	}
+
+	/**
+	 * The query ability sends the allowlisted spec and limits to the REST route and returns its body.
+	 */
+	public function test_query_maps_to_rest_route(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$seen = array();
+		$this->stubQueryRoute( $seen );
+		$got = $this->registrar()->query(
+			array(
+				'post_type' => 'post',
+				'limit'     => 2,
+				'spec'      => array(
+					'where'   => array( 'price' => array( 'lt' => 50 ) ),
+					'orderby' => 'date',
+					'sql'     => 'DROP TABLE x',
+				),
+			)
+		);
+		$this->assertSame( array( array( 'id' => 7 ) ), $got['items'] );
+		$this->assertSame( '/nf/v1/query/post', $seen['route'] );
+		$this->assertSame( '2', (string) $seen['params']['per_page'] );
+		$this->assertSame( array( 'price' => array( 'lt' => '50' ) ), $seen['params']['where'] );
+		$this->assertArrayNotHasKey( 'sql', $seen['params'] );
+	}
+
+	/**
+	 * The count ability asks for one item with an exact total and returns only the total.
+	 */
+	public function test_count_maps_to_rest_route(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$seen = array();
+		$this->stubQueryRoute( $seen );
+		$count = $this->registrar()->count(
+			array(
+				'post_type' => 'post',
+				'spec'      => array(
+					'search'  => 'x',
+					'orderby' => 'date',
+				),
+			)
+		);
+		$this->assertSame(
+			array(
+				'total'        => 3,
+				'total_capped' => false,
+			),
+			$count
+		);
+		$this->assertSame( '1', (string) $seen['params']['per_page'] );
+		$this->assertSame( 'exact', $seen['params']['count'] );
+		$this->assertSame( 'x', $seen['params']['search'] );
+		$this->assertArrayNotHasKey( 'orderby', $seen['params'] );
+	}
+
+	/**
+	 * A user under the visitor limits (no edit_posts) can query and count without a limit, as over REST: the
+	 * abilities send no page-size or count parameter the visitor query profile may refuse, and the count comes from
+	 * the route's plain answer.
+	 */
+	public function test_limited_user_query_and_count(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertTrue( NF\Rest\LimitScope::limited() );
+		$seen = array();
+		$this->stubQueryRoute( $seen );
+		$count = $this->registrar()->count( array( 'post_type' => 'post' ) );
+		$this->assertArrayNotHasKey( 'per_page', $seen['params'] );
+		$this->assertArrayNotHasKey( 'count', $seen['params'] );
+		$this->assertSame(
+			array(
+				'total'        => 3,
+				'total_capped' => false,
+			),
+			$count
+		);
+		$query = $this->registrar()->query( array( 'post_type' => 'post' ) );
+		$this->assertArrayNotHasKey( 'per_page', $seen['params'] );
+		$this->assertSame( array( array( 'id' => 7 ) ), $query['items'] );
+		$this->registrar()->query(
+			array(
+				'post_type' => 'post',
+				'limit'     => 5,
+			)
+		);
+		$this->assertSame( '5', (string) $seen['params']['per_page'] );
+	}
+
+	/**
+	 * The get-fields ability equals the REST route, and a subscriber cannot read a draft.
+	 */
+	public function test_get_fields_matches_rest_and_hides_drafts(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id    = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$draft = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		$route = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/post/' . $id . '/fields' ) )->get_data();
+		$this->assertEquals(
+			$route,
+			$this->registrar()->getFields(
+				array(
+					'type' => 'post',
+					'id'   => $id,
+				)
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertTrue( rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/post/' . $draft . '/fields' ) )->is_error() );
+		$this->assertWPError(
+			$this->registrar()->getFields(
+				array(
+					'type' => 'post',
+					'id'   => $draft,
+				)
+			)
+		);
+	}
+
+	/**
+	 * Over the cap, unknown fields, unknown post types and malformed input come back as errors; nothing runs as SQL.
+	 */
+	public function test_bad_input_is_refused(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertWPError( $this->registrar()->query( array() ) );
+		$this->assertWPError( $this->registrar()->query( array( 'post_type' => 'post; DROP' ) ) );
+		$this->assertWPError(
+			$this->registrar()->query(
+				array(
+					'post_type' => 'post',
+					'limit'     => 5000,
+				)
+			)
+		);
+		$this->assertWPError(
+			$this->registrar()->query(
+				array(
+					'post_type' => 'post',
+					'spec'      => array( 'where' => array( 'no_such_field' => '1' ) ),
+				)
+			)
+		);
+		$this->assertWPError( $this->registrar()->query( array( 'post_type' => 'nope' ) ) );
+		$this->assertWPError( $this->registrar()->getFields( array( 'type' => 'post' ) ) );
+		$this->assertWPError(
+			$this->registrar()->getFields(
+				array(
+					'type' => 'post',
+					'id'   => '../x',
+				)
+			)
+		);
+		wp_set_current_user( 0 );
+		$this->assertFalse( $this->registrar()->canUse() );
+	}
+
+	/**
+	 * Registered abilities run through the Abilities API, enforce the schema limit and refuse visitors.
+	 */
+	public function test_registered_abilities_execute(): void {
+		if ( ! function_exists( 'wp_get_ability' ) ) {
+			$this->markTestSkipped( 'No Abilities API.' );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$seen = array();
+		$this->stubQueryRoute( $seen );
+		foreach ( array( 'nf/get-fields', 'nf/query', 'nf/count' ) as $name ) {
+			$this->assertNotNull( wp_get_ability( $name ), $name );
+		}
+		$count = wp_get_ability( 'nf/count' )->execute( array( 'post_type' => 'post' ) );
+		$this->assertIsArray( $count );
+		$this->assertSame( 3, $count['total'] );
+		$this->assertWPError(
+			wp_get_ability( 'nf/query' )->execute(
+				array(
+					'post_type' => 'post',
+					'limit'     => 5000,
+				)
+			)
+		);
+		wp_set_current_user( 0 );
+		foreach ( array( 'nf/query', 'nf/count' ) as $name ) {
+			$request = new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/' . $name . '/run' );
+			$request->set_query_params( array( 'input' => array( 'post_type' => 'post' ) ) );
+			$response = rest_do_request( $request );
+			$this->assertContains( $response->get_status(), array( 401, 403 ), $name );
+		}
+	}
 }
