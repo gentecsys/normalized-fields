@@ -72,7 +72,7 @@ final class PostTypeRegistry {
 				return new \WP_Error( 'nf_post_type_not_found', __( 'Post type not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 			}
 			if ( isset( $input['key'] ) && $input['key'] !== $existing ) {
-				return new \WP_Error( 'nf_post_type_key_locked', __( 'The key of a post type cannot be changed here.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nf_post_type_key_locked', __( 'Use a key change to rename a post type.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			$input = $input + $stored[ $existing ];
 		}
@@ -85,6 +85,36 @@ final class PostTypeRegistry {
 
 		$stored[ $def['key'] ] = $def;
 		$this->persist( $stored, $this->urlChanged( $old, $def ) );
+		return $def;
+	}
+
+	/**
+	 * Change the key of a stored definition. The posts are moved by the caller (PostTypePostsJob); until then they
+	 * keep the old key.
+	 *
+	 * @param string              $old   Current key.
+	 * @param array<string,mixed> $input Raw input carrying the new `key`.
+	 * @return array<string,mixed>|\WP_Error The stored definition under its new key.
+	 */
+	public function rekey( string $old, array $input ): array|\WP_Error {
+		$stored = $this->all();
+		if ( ! isset( $stored[ $old ] ) ) {
+			return new \WP_Error( 'nf_post_type_not_found', __( 'Post type not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$input = $input + $stored[ $old ];
+		$taken = array_map( 'strval', array_keys( array_diff_key( $stored, array( $old => 1 ) ) ) );
+		$def   = PostTypeValidator::validate( $input, $taken, $this->lookups( $input ) );
+		if ( is_wp_error( $def ) ) {
+			return $def;
+		}
+		if ( $def['key'] === $old ) {
+			return $this->save( $input, $old );
+		}
+		$next = array();
+		foreach ( $stored as $key => $existing ) {
+			$next[ $key === $old ? $def['key'] : $key ] = $key === $old ? $def : $existing;
+		}
+		$this->persist( $next, true );
 		return $def;
 	}
 

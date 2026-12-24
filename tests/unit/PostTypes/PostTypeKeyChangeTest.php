@@ -1,0 +1,241 @@
+<?php
+/**
+ * Tests for post type key changes, the post move and trash job, and delete choices.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+use NF\Collections\CollectionRepository;
+use NF\PostTypes\LocationRules;
+use NF\PostTypes\PostTypePostsJob;
+use NF\PostTypes\PostTypeRegistrar;
+use NF\PostTypes\PostTypeRegistry;
+use NF\Rest\AdminPostTypesController;
+
+/**
+ * Key change, move job and delete choices.
+ */
+class PostTypeKeyChangeTest extends WP_UnitTestCase {
+
+	/**
+	 * Clean the options and register the first type.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		foreach ( array( PostTypeRegistry::OPTION, PostTypeRegistry::COMPILED, PostTypeRegistry::FLUSH, CollectionRepository::OPTION ) as $option ) {
+			delete_option( $option );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$def = array(
+			'key'      => 'nf_event',
+			'singular' => 'Event',
+		);
+		( new PostTypeRegistry() )->save( $def );
+		( new PostTypeRegistrar() )->registerTypes();
+	}
+
+	/**
+	 * Remove types registered by a test.
+	 */
+	public function tear_down(): void {
+		unregister_post_type( 'nf_event' );
+		unregister_post_type( 'nf_show' );
+		parent::tear_down();
+	}
+
+	/**
+	 * Run a job until it reports done.
+	 *
+	 * @param PostTypePostsJob    $job   Job.
+	 * @param array<string,mixed> $args  Arguments.
+	 * @return array<string,mixed>
+	 */
+	private function run_job( PostTypePostsJob $job, array $args ): array {
+		$state = $job->init( $args );
+		for ( $i = 0; $i < 20 && empty( $state['done'] ); $i++ ) {
+			$state = $job->step( $state );
+		}
+		return $state;
+	}
+
+	/**
+	 * A key change keeps the settings under the new key and refuses taken keys.
+	 */
+	public function test_rekey(): void {
+		$registry = new PostTypeRegistry();
+		$def      = $registry->rekey( 'nf_event', array( 'key' => 'nf_show' ) );
+		$this->assertSame( 'nf_show', $def['key'] );
+		$this->assertSame( array( 'nf_show' ), array_keys( $registry->all() ) );
+		$this->assertArrayHasKey( 'nf_show', PostTypeRegistry::compiled() );
+		$this->assertSame( 1, (int) get_option( PostTypeRegistry::FLUSH ) );
+		$this->assertSame( 'nf_post_type_invalid', $registry->rekey( 'nf_show', array( 'key' => 'page' ) )->get_error_code() );
+		$this->assertSame( 'nf_post_type_not_found', $registry->rekey( 'missing', array( 'key' => 'other' ) )->get_error_code() );
+	}
+
+	/**
+	 * Location rules naming the old key follow the rename; others are untouched.
+	 */
+	public function test_location_rules_follow_rename(): void {
+		$repo = new CollectionRepository();
+		$repo->save(
+			array(
+				'key'      => 'group_a',
+				'title'    => 'A',
+				'fields'   => array(),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'post_type',
+							'operator' => '==',
+							'value'    => 'nf_event',
+						),
+					),
+					array(
+						array(
+							'param'    => 'post_type',
+							'operator' => '==',
+							'value'    => 'page',
+						),
+					),
+				),
+			)
+		);
+		$repo->save(
+			array(
+				'key'      => 'group_b',
+				'title'    => 'B',
+				'fields'   => array(),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'post_type',
+							'operator' => '==',
+							'value'    => 'page',
+						),
+					),
+				),
+			)
+		);
+		$changed = ( new LocationRules( $repo ) )->rename( 'nf_event', 'nf_show' );
+		$this->assertSame( array( 'group_a' ), $changed );
+		$location = $repo->get( 'group_a' )['location'];
+		$this->assertSame( 'nf_show', $location[0][0]['value'] );
+		$this->assertSame( 'page', $location[1][0]['value'] );
+		$this->assertSame( 'page', $repo->get( 'group_b' )['location'][0][0]['value'] );
+	}
+
+	/**
+	 * The job moves posts of every status, in several steps, and fires the moved action.
+	 */
+	public function test_job_moves_every_status(): void {
+		$ids = self::factory()->post->create_many( 3, array( 'post_type' => 'nf_event' ) );
+		$ids[] = self::factory()->post->create(
+			array(
+				'post_type'   => 'nf_event',
+				'post_status' => 'draft',
+			)
+		);
+		$ids[] = self::factory()->post->create(
+			array(
+				'post_type'   => 'nf_event',
+				'post_status' => 'trash',
+			)
+		);
+		$seen  = array();
+		add_action(
+			'nf/post_types/posts_moved',
+			static function ( array $moved ) use ( &$seen ): void {
+				$seen = array_merge( $seen, $moved );
+			}
+		);
+		$state = $this->run_job(
+			new PostTypePostsJob(),
+			array(
+				'action' => 'move',
+				'from'   => 'nf_event',
+				'to'     => 'page',
+			)
+		);
+		$this->assertTrue( $state['done'] );
+		$this->assertSame( 5, $state['count'] );
+		foreach ( $ids as $id ) {
+			$this->assertSame( 'page', get_post_type( $id ) );
+		}
+		sort( $seen );
+		sort( $ids );
+		$this->assertSame( $ids, $seen );
+	}
+
+	/**
+	 * The trash action trashes posts and leaves other types alone.
+	 */
+	public function test_job_trashes(): void {
+		$mine  = self::factory()->post->create( array( 'post_type' => 'nf_event' ) );
+		$other = self::factory()->post->create();
+		$this->run_job(
+			new PostTypePostsJob(),
+			array(
+				'action' => 'trash',
+				'from'   => 'nf_event',
+			)
+		);
+		$this->assertSame( 'trash', get_post_status( $mine ) );
+		$this->assertSame( 'publish', get_post_status( $other ) );
+	}
+
+	/**
+	 * A job without a target or with the same type ends without touching anything.
+	 */
+	public function test_job_without_target_does_nothing(): void {
+		$id    = self::factory()->post->create( array( 'post_type' => 'nf_event' ) );
+		$state = $this->run_job(
+			new PostTypePostsJob(),
+			array(
+				'action' => 'move',
+				'from'   => 'nf_event',
+				'to'     => 'nf_event',
+			)
+		);
+		$this->assertTrue( $state['done'] );
+		$this->assertSame( 'nf_event', get_post_type( $id ) );
+	}
+
+	/**
+	 * Without a job runner a key change lists the orphaned posts, and the update route no longer refuses it.
+	 */
+	public function test_rest_key_change_lists_orphans(): void {
+		self::factory()->post->create_many( 2, array( 'post_type' => 'nf_event' ) );
+		$controller = new AdminPostTypesController( new PostTypeRegistry(), null, new LocationRules( new CollectionRepository() ) );
+		$request    = new WP_REST_Request( 'PUT', '/nf/v1/admin/post-types/nf_event' );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body( wp_json_encode( array( 'key' => 'nf_show' ) ) );
+		$request->set_param( 'key', 'nf_event' );
+		$data = $controller->update( $request )->get_data();
+		$this->assertSame( 'nf_show', $data['key'] );
+		$this->assertSame( 'nf_event', $data['renamed_from'] );
+		$this->assertSame( '', $data['job'] );
+		$this->assertSame( array( 'publish' => 2 ), $data['orphaned'] );
+	}
+
+	/**
+	 * Delete refuses unknown choices, a missing move target and the trash when it is off.
+	 */
+	public function test_delete_choices_validated(): void {
+		$controller = new AdminPostTypesController( new PostTypeRegistry() );
+		$delete     = new WP_REST_Request( 'DELETE', '/nf/v1/admin/post-types/nf_event' );
+		$delete->set_param( 'key', 'nf_event' );
+		$delete->set_param( 'posts', 'burn' );
+		$this->assertSame( 'nf_post_type_invalid', $controller->delete( $delete )->get_error_code() );
+		$delete->set_param( 'posts', 'move' );
+		$this->assertSame( 'nf_post_type_invalid', $controller->delete( $delete )->get_error_code() );
+		$delete->set_param( 'move_to', 'nf_event' );
+		$this->assertSame( 'nf_post_type_invalid', $controller->delete( $delete )->get_error_code() );
+		$this->assertNotEmpty( ( new PostTypeRegistry() )->all(), 'A refused delete keeps the definition.' );
+		$delete->set_param( 'move_to', 'page' );
+		$data = $controller->delete( $delete )->get_data();
+		$this->assertSame( 'move', $data['posts'] );
+		$this->assertSame( array(), ( new PostTypeRegistry() )->all() );
+	}
+}

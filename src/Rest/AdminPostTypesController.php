@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace NF\Rest;
 
+use NF\Core\Jobs\JobRunner;
+use NF\PostTypes\LocationRules;
+use NF\PostTypes\PostTypePostsJob;
 use NF\PostTypes\PostTypeRegistry;
 use NF\PostTypes\PostTypeValidator;
 
@@ -23,8 +26,14 @@ final class AdminPostTypesController {
 	 * Constructor.
 	 *
 	 * @param PostTypeRegistry $types Definitions.
+	 * @param JobRunner|null   $jobs  Runner for the post move and trash jobs; without one, posts are only reported.
+	 * @param LocationRules    $rules Location rule rewriter for key changes.
 	 */
-	public function __construct( private readonly PostTypeRegistry $types ) {}
+	public function __construct(
+		private readonly PostTypeRegistry $types,
+		private readonly ?JobRunner $jobs = null,
+		private readonly ?LocationRules $rules = null
+	) {}
 
 	/**
 	 * Hook route registration.
@@ -144,8 +153,49 @@ final class AdminPostTypesController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function update( \WP_REST_Request $request ) {
-		$def = $this->types->save( $this->input( $request ), (string) $request['key'] );
+		$old   = (string) $request['key'];
+		$input = $this->input( $request );
+		if ( isset( $input['key'] ) && (string) $input['key'] !== $old ) {
+			return $this->changeKey( $old, $input );
+		}
+		$def = $this->types->save( $input, $old );
 		return is_wp_error( $def ) ? $def : $this->respond( $this->shape( $def ) );
+	}
+
+	/**
+	 * Rename a post type: store the new key, point collection location rules at it and queue the job that moves the
+	 * posts. When no job can run (schema behind), the answer lists the posts left under the old key.
+	 *
+	 * @param string              $old   Current key.
+	 * @param array<string,mixed> $input New settings with the new `key`.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	private function changeKey( string $old, array $input ) {
+		$def = $this->types->rekey( $old, $input );
+		if ( is_wp_error( $def ) ) {
+			return $def;
+		}
+		$new     = (string) $def['key'];
+		$changed = null === $this->rules ? array() : $this->rules->rename( $old, $new );
+		$job     = '';
+		if ( null !== $this->jobs && array() !== $this->counts( $old ) ) {
+			$job = $this->jobs->start(
+				'post_type_posts',
+				array(
+					'action' => PostTypePostsJob::MOVE,
+					'from'   => $old,
+					'to'     => $new,
+				)
+			);
+		}
+		return $this->respond(
+			$this->shape( $def ) + array(
+				'renamed_from' => $old,
+				'collections'  => $changed,
+				'job'          => $job,
+				'orphaned'     => '' === $job ? $this->counts( $old ) : array(),
+			)
+		);
 	}
 
 	/**
@@ -168,13 +218,37 @@ final class AdminPostTypesController {
 	public function delete( \WP_REST_Request $request ) {
 		$key    = (string) $request['key'];
 		$counts = $this->counts( $key );
+		$choice = (string) ( $request['posts'] ?? 'keep' );
+		$target = sanitize_key( (string) ( $request['move_to'] ?? '' ) );
+		if ( ! in_array( $choice, array( 'keep', 'move', 'trash' ), true ) ) {
+			return new \WP_Error( 'nf_post_type_invalid', __( 'Choose keep, move or trash for the posts.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		if ( 'move' === $choice && ( '' === $target || $target === $key || ! post_type_exists( $target ) ) ) {
+			return new \WP_Error( 'nf_post_type_invalid', __( 'Choose a registered post type to move the posts to.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		if ( 'trash' === $choice && ( ! defined( 'EMPTY_TRASH_DAYS' ) || (int) EMPTY_TRASH_DAYS <= 0 ) ) {
+			return new \WP_Error( 'nf_trash_disabled', __( 'The trash is turned off on this site, so the posts cannot be trashed.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
 		if ( ! $this->types->delete( $key ) ) {
 			return $this->notFound();
+		}
+		$job = '';
+		if ( 'keep' !== $choice && null !== $this->jobs && array() !== $counts ) {
+			$job = $this->jobs->start(
+				'post_type_posts',
+				array(
+					'action' => 'move' === $choice ? PostTypePostsJob::MOVE : PostTypePostsJob::TRASH,
+					'from'   => $key,
+					'to'     => $target,
+				)
+			);
 		}
 		return $this->respond(
 			array(
 				'deleted' => $key,
-				'kept'    => $counts,
+				'kept'    => '' === $job ? $counts : array(),
+				'posts'   => $choice,
+				'job'     => $job,
 			)
 		);
 	}

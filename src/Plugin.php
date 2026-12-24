@@ -259,6 +259,7 @@ final class Plugin {
 				new Core\Jobs\CountCacheCleanupJob( self::db() ),
 				new Compat\MirrorDriftJob( self::mirror() ),
 				new Core\Jobs\FieldPurgeJob( self::retype() ),
+				new PostTypes\PostTypePostsJob(),
 				self::countRecomputeJob(),
 				new Migration\PostPortJob( new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ) ),
 				new Migration\ObjectPortJob( new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ) ),
@@ -719,7 +720,7 @@ final class Plugin {
 		}
 		if ( self::standalone() ) {
 			$services[] = new PostTypes\PostTypeRegistrar();
-			$services[] = new Rest\AdminPostTypesController( new PostTypes\PostTypeRegistry() );
+			$services[] = new Rest\AdminPostTypesController( new PostTypes\PostTypeRegistry(), self::jobs(), new PostTypes\LocationRules( new Collections\CollectionRepository() ) );
 		}
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),
