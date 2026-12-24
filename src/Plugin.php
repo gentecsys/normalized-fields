@@ -677,6 +677,7 @@ final class Plugin {
 				$objects,
 				new Rest\QueryController( self::localRegistry(), $exposure, new Rest\Headers(), null, null, null, null, null, Rest\LoadControl::fromEnvironment() )
 			);
+			$services[] = new Abilities\Registrar( new Rest\CollectionsController( self::localRegistry(), $exposure ), new Rest\AdminHealthController() );
 		}
 		if ( self::standalone() ) {
 			$json_sync  = new Collections\JsonSync( new Collections\CollectionRepository() );
