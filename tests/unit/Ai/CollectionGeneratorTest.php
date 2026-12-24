@@ -27,6 +27,14 @@ class CollectionGeneratorTest extends WP_UnitTestCase {
 	private $model;
 
 	/**
+	 * Controller under test, built with the mock model. The plugin registers its own copy of the route with the
+	 * core model, so calls that reach the model go to this one directly.
+	 *
+	 * @var AdminAiController
+	 */
+	private $controller;
+
+	/**
 	 * Reset state.
 	 */
 	public function set_up(): void {
@@ -73,7 +81,7 @@ class CollectionGeneratorTest extends WP_UnitTestCase {
 				);
 			}
 		};
-		( new AdminAiController( new CollectionGenerator( new AiSettings(), new CallLog(), $this->model ) ) )->register();
+		$this->controller          = new AdminAiController( new CollectionGenerator( new AiSettings(), new CallLog(), $this->model ) );
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 	}
@@ -126,7 +134,11 @@ class CollectionGeneratorTest extends WP_UnitTestCase {
 		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/ai/collection' );
 		$request->set_header( 'Content-Type', 'application/json' );
 		$request->set_body( (string) wp_json_encode( $body ) );
-		return rest_get_server()->dispatch( $request );
+		if ( ! $this->controller->canManage() ) {
+			return rest_get_server()->dispatch( $request ); // The route's own permission check answers.
+		}
+		$result = $this->controller->collection( $request );
+		return is_wp_error( $result ) ? rest_convert_error_to_response( $result ) : $result;
 	}
 
 	/**
