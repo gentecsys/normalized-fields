@@ -74,6 +74,23 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Both abilities run over REST without an `input` value, as core's own read-only abilities do; visitors are refused.
+	 */
+	public function test_rest_run_without_input(): void {
+		if ( ! function_exists( 'wp_get_ability' ) ) {
+			$this->markTestSkipped( 'No Abilities API.' );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		foreach ( array( 'nf/describe-schema', 'nf/health' ) as $name ) {
+			$response = rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/' . $name . '/run' ) );
+			$this->assertSame( 200, $response->get_status(), $name );
+		}
+		wp_set_current_user( 0 );
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/nf/describe-schema/run' ) );
+		$this->assertNotSame( 200, $response->get_status() );
+	}
+
+	/**
 	 * The service hooks both registration actions.
 	 */
 	public function test_register_hooks_actions(): void {

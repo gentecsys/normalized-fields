@@ -81,6 +81,8 @@ final class Registrar {
 					'type'                 => 'object',
 					'properties'           => new \stdClass(),
 					'additionalProperties' => false,
+					// A call without input (GET .../run with no `input`, an MCP tool call with no arguments) is valid.
+					'default'              => array(),
 				),
 				'output_schema'       => array(
 					'type'       => 'object',
@@ -107,6 +109,8 @@ final class Registrar {
 					'type'                 => 'object',
 					'properties'           => new \stdClass(),
 					'additionalProperties' => false,
+					// A call without input (GET .../run with no `input`, an MCP tool call with no arguments) is valid.
+					'default'              => array(),
 				),
 				'output_schema'       => array(
 					'type'       => 'object',
