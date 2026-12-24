@@ -79,6 +79,18 @@ final class Form {
 	}
 
 	/**
+	 * Client address, using the same trusted header and proxies as the REST guard.
+	 *
+	 * @return string
+	 */
+	private static function clientIp(): string {
+		$header  = defined( 'NF_TRUSTED_IP_HEADER' ) ? (string) constant( 'NF_TRUSTED_IP_HEADER' ) : '';
+		$proxies = defined( 'NF_TRUSTED_PROXIES' ) ? constant( 'NF_TRUSTED_PROXIES' ) : array();
+		$proxies = is_array( $proxies ) ? $proxies : explode( ',', (string) $proxies );
+		return ClientIp::resolve( $_SERVER, $header, array_values( array_filter( array_map( 'trim', array_map( 'strval', $proxies ) ) ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	}
+
+	/**
 	 * Ask for a full re-copy after the upgrade, as the bridge does.
 	 *
 	 * @return void
@@ -194,7 +206,7 @@ final class Form {
 			}
 			$this->signedNew = self::newPostFields( $decoded );
 			$this->limiter ??= new GuestLimiter();
-			if ( ! $this->limiter->allow( ClientIp::resolve( $_SERVER ) ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read as a string and validated as an address.
+			if ( ! $this->limiter->allow( self::clientIp() ) ) {
 				$this->errors[''] = __( 'Too many submissions. Try again later.', 'normalized-fields' );
 				return;
 			}
