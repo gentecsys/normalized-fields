@@ -73,12 +73,11 @@ final class CollectionGenerator {
 	 * @return array{collection:array<string,mixed>,changes:array<string,string[]>}|\WP_Error
 	 */
 	public function generate( string $prompt, ?array $current = null ): array|\WP_Error {
-		$prompt = trim( wp_strip_all_tags( $prompt ) );
+		$prompt = trim( str_ireplace( array( '<request>', '</request>', '<current>', '</current>' ), '', wp_strip_all_tags( $prompt ) ) );
 		if ( ! $this->settings->enabled() ) {
 			return new \WP_Error( 'nf_ai_off', __( 'AI features are off.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
-		$cli = defined( 'WP_CLI' ) && WP_CLI;
-		if ( ! $cli && ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) ) {
 			return new \WP_Error( 'nf_ai_forbidden', __( 'You are not allowed to use AI features.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		if ( '' === $prompt || mb_strlen( $prompt ) > self::MAX_PROMPT ) {
@@ -195,7 +194,7 @@ final class CollectionGenerator {
 	 */
 	private function brief( array $current ): array|\WP_Error {
 		$encoded = wp_json_encode( $current );
-		if ( ! is_string( $encoded ) || strlen( $encoded ) > self::MAX_CURRENT || ! is_array( $current['fields'] ?? null ) ) {
+		if ( ! is_string( $encoded ) || strlen( $encoded ) > self::MAX_CURRENT || ! is_string( $current['title'] ?? '' ) || ! is_array( $current['fields'] ?? null ) || ! $this->briefable( $current['fields'] ) ) {
 			return new \WP_Error( 'nf_ai_bad_current', __( 'The collection to refine is not valid or is too large.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		return array(
@@ -203,6 +202,24 @@ final class CollectionGenerator {
 			'post_types' => $this->postTypes( $current ),
 			'fields'     => array_values( array_map( fn( $f ) => $this->briefField( (array) $f ), $current['fields'] ) ),
 		);
+	}
+
+	/**
+	 * Whether every field of a list (and its sub fields) has string label, name and type.
+	 *
+	 * @param array<mixed> $fields ACF fields.
+	 * @return bool
+	 */
+	private function briefable( array $fields ): bool {
+		foreach ( $fields as $field ) {
+			if ( ! is_array( $field ) || ! is_string( $field['label'] ?? '' ) || ! is_string( $field['name'] ?? null ) || ! is_string( $field['type'] ?? null ) ) {
+				return false;
+			}
+			if ( isset( $field['sub_fields'] ) && ( ! is_array( $field['sub_fields'] ) || ! $this->briefable( $field['sub_fields'] ) ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -219,6 +236,9 @@ final class CollectionGenerator {
 		);
 		if ( ! empty( $field['required'] ) ) {
 			$out['required'] = true;
+		}
+		if ( is_string( $field['instructions'] ?? null ) && '' !== $field['instructions'] ) {
+			$out['instructions'] = $field['instructions'];
 		}
 		if ( is_array( $field['choices'] ?? null ) ) {
 			$out['choices'] = array_values( array_map( 'strval', array_filter( $field['choices'], 'is_scalar' ) ) );
@@ -308,7 +328,10 @@ final class CollectionGenerator {
 		$group_key = is_array( $current ) && is_string( $current['key'] ?? null ) && 1 === preg_match( '/^group_[a-z0-9_]+$/', $current['key'] )
 			? $current['key']
 			: 'group_' . substr( md5( wp_generate_uuid4() ), 0, 13 );
-		$known     = is_array( $current ) ? $this->keysByPath( (array) ( $current['fields'] ?? array() ) ) : array();
+		$known     = is_array( $current ) ? $this->existingByPath( (array) ( $current['fields'] ?? array() ) ) : array();
+		if ( is_array( $current ) && is_array( $current['location'] ?? null ) && $this->sameSet( $this->postTypes( $current ), $types ) ) {
+			$location = $current['location'];
+		}
 		$fields    = $this->fields( $raw, $group_key, '', $known, true );
 		if ( is_wp_error( $fields ) ) {
 			return $fields;
@@ -328,7 +351,7 @@ final class CollectionGenerator {
 	 * @param array<int,mixed>      $items  Answer items.
 	 * @param string                $group  Collection key, for new field keys.
 	 * @param string                $prefix Path of the parent field.
-	 * @param array<string,string>  $known  Existing field keys by path.
+	 * @param array<string,array<string,mixed>> $known Existing fields by path.
 	 * @param bool                  $top    Top level (repeaters allowed).
 	 * @return array<int,array<string,mixed>>|\WP_Error
 	 */
@@ -356,7 +379,7 @@ final class CollectionGenerator {
 	 * @param mixed                $item   Answer item.
 	 * @param string               $group  Collection key.
 	 * @param string               $prefix Parent path.
-	 * @param array<string,string> $known  Existing keys by path.
+	 * @param array<string,array<string,mixed>> $known Existing fields by path.
 	 * @param bool                 $top    Top level.
 	 * @return array<string,mixed>|\WP_Error
 	 */
@@ -378,13 +401,15 @@ final class CollectionGenerator {
 			/* translators: %s: field name. */
 			return $this->invalid( sprintf( __( 'The field "%s" has a type NF cannot create.', 'normalized-fields' ), $name ) );
 		}
-		$path  = $prefix . $name;
+		$path     = $prefix . $name;
+		$existing = isset( $known[ $path ] ) && ( $known[ $path ]['type'] ?? null ) === $type ? $known[ $path ] : array();
+		unset( $existing['sub_fields'] ); // Rebuilt below, each sub field merged the same way.
 		$field = array(
-			'key'   => $known[ $path ] ?? 'field_' . substr( md5( $group . '/' . $path ), 0, 13 ),
+			'key'   => is_string( $known[ $path ]['key'] ?? null ) ? $known[ $path ]['key'] : 'field_' . substr( md5( $group . '/' . $path ), 0, 13 ),
 			'label' => sanitize_text_field( $label ),
 			'name'  => $name,
 			'type'  => $type,
-		);
+		) + $existing;
 		if ( isset( $item['instructions'] ) ) {
 			if ( ! is_string( $item['instructions'] ) || mb_strlen( $item['instructions'] ) > 200 || $this->hasMarkup( $item['instructions'] ) ) {
 				return $this->invalid( __( 'A field has instructions that are not valid.', 'normalized-fields' ) );
@@ -401,7 +426,16 @@ final class CollectionGenerator {
 		if ( is_wp_error( $extra ) ) {
 			return $extra;
 		}
-		$field += $extra;
+		if ( isset( $extra['choices'] ) && is_array( $existing['choices'] ?? null ) ) {
+			// Keep the stored value of a choice whose label did not change.
+			$by_label = array_flip( array_map( 'strval', array_filter( $existing['choices'], 'is_scalar' ) ) );
+			$kept     = array();
+			foreach ( $extra['choices'] as $value => $choice_label ) {
+				$kept[ isset( $by_label[ $choice_label ] ) ? (string) $by_label[ $choice_label ] : $value ] = $choice_label;
+			}
+			$extra['choices'] = $kept;
+		}
+		$field = $extra + $field;
 		if ( 'repeater' === $type ) {
 			$sub = $item['sub_fields'] ?? null;
 			if ( ! $top || ! is_array( $sub ) || ! array_is_list( $sub ) || array() === $sub || count( $sub ) > 20 ) {
@@ -482,25 +516,43 @@ final class CollectionGenerator {
 	}
 
 	/**
-	 * Existing field keys by path (`name` or `parent/name`).
+	 * Existing fields by path (`name` or `parent/name`) that have a valid key.
 	 *
 	 * @param array<int,mixed> $fields ACF fields.
 	 * @param string           $prefix Parent path.
-	 * @return array<string,string>
+	 * @return array<string,array<string,mixed>>
 	 */
-	private function keysByPath( array $fields, string $prefix = '' ): array {
+	private function existingByPath( array $fields, string $prefix = '' ): array {
 		$out = array();
 		foreach ( $fields as $field ) {
 			if ( ! is_array( $field ) || ! is_string( $field['name'] ?? null ) || ! is_string( $field['key'] ?? null ) || 1 !== preg_match( '/^field_[a-z0-9_]+$/', $field['key'] ) ) {
 				continue;
 			}
-			$path         = $prefix . $field['name'];
-			$out[ $path ] = $field['key'];
+			$path = $prefix . $field['name'];
+			if ( isset( $out[ $path ] ) || in_array( $field['key'], array_column( $out, 'key' ), true ) ) {
+				continue; // A repeated name or key keeps the first.
+			}
+			$out[ $path ] = $field;
 			if ( is_array( $field['sub_fields'] ?? null ) ) {
-				$out += $this->keysByPath( $field['sub_fields'], $path . '/' );
+				$out += $this->existingByPath( $field['sub_fields'], $path . '/' );
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether two lists hold the same strings, in any order.
+	 *
+	 * @param array<int,mixed> $a First.
+	 * @param array<int,mixed> $b Second.
+	 * @return bool
+	 */
+	private function sameSet( array $a, array $b ): bool {
+		$a = array_values( array_unique( $a ) );
+		$b = array_values( array_unique( $b ) );
+		sort( $a );
+		sort( $b );
+		return $a === $b;
 	}
 
 	/**

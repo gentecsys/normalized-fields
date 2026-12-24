@@ -71,6 +71,9 @@ final class AdminAiController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function collection( \WP_REST_Request $request ) {
+		if ( ! Plugin::standalone() ) {
+			return new \WP_Error( 'nf_schema_acf', __( 'ACF still holds the collections. Switch to standalone first.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
 		$body    = $request->get_json_params();
 		$body    = is_array( $body ) ? $body : array();
 		$prompt  = is_string( $body['prompt'] ?? null ) ? $body['prompt'] : '';
