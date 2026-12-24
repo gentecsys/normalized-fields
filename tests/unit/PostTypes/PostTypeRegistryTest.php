@@ -1,0 +1,166 @@
+<?php
+/**
+ * Tests for post type definitions: validation, registration arguments, flush-once and REST permissions.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+use NF\PostTypes\PostTypeRegistrar;
+use NF\PostTypes\PostTypeRegistry;
+use NF\PostTypes\PostTypeValidator;
+use NF\Rest\AdminPostTypesController;
+
+/**
+ * Post type registry tests.
+ */
+class PostTypeRegistryTest extends WP_UnitTestCase {
+
+	/**
+	 * Clean the options.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		foreach ( array( PostTypeRegistry::OPTION, PostTypeRegistry::COMPILED, PostTypeRegistry::FLUSH ) as $option ) {
+			delete_option( $option );
+		}
+	}
+
+	/**
+	 * Remove types registered by a test.
+	 */
+	public function tear_down(): void {
+		unregister_post_type( 'nf_event' );
+		parent::tear_down();
+	}
+
+	/**
+	 * Key rules: characters, length, reserved, taken, already registered.
+	 */
+	public function test_key_validation(): void {
+		$base = array( 'singular' => 'Event' );
+		$this->assertSame( 'nf_post_type_invalid', PostTypeValidator::validate( array( 'key' => 'Bad Key' ) + $base )->get_error_code() );
+		$long = PostTypeValidator::validate( array( 'key' => str_repeat( 'a', 21 ) ) + $base );
+		$this->assertArrayHasKey( 'key', $long->get_error_data()['errors'] );
+		$this->assertArrayHasKey( 'key', PostTypeValidator::validate( array( 'key' => 'post' ) + $base, array(), array( 'exists' => 'post_type_exists' ) )->get_error_data()['errors'] );
+		$this->assertArrayHasKey( 'key', PostTypeValidator::validate( array( 'key' => 'term' ) + $base )->get_error_data()['errors'] );
+		$this->assertArrayHasKey( 'key', PostTypeValidator::validate( array( 'key' => 'event' ) + $base, array( 'event' ) )->get_error_data()['errors'] );
+		$this->assertArrayHasKey( 'singular', PostTypeValidator::validate( array( 'key' => 'event' ) )->get_error_data()['errors'] );
+		$this->assertSame( 'event', PostTypeValidator::validate( array( 'key' => 'event' ) + $base )['key'] );
+	}
+
+	/**
+	 * The rewrite slug may not be a page's slug or another type's.
+	 */
+	public function test_slug_clashes(): void {
+		self::factory()->post->create( array( 'post_type' => 'page', 'post_title' => 'Events', 'post_name' => 'events' ) );
+		$registry = new PostTypeRegistry();
+		$result   = $registry->save( array( 'key' => 'nf_event', 'singular' => 'Event', 'rewrite_slug' => 'events' ) );
+		$this->assertSame( 'nf_post_type_invalid', $result->get_error_code() );
+		$this->assertArrayHasKey( 'rewrite_slug', $result->get_error_data()['errors'] );
+		$other = $registry->save( array( 'key' => 'nf_event', 'singular' => 'Event', 'rewrite_slug' => 'category' ) );
+		$this->assertArrayHasKey( 'rewrite_slug', $other->get_error_data()['errors'] );
+		$this->assertIsArray( $registry->save( array( 'key' => 'nf_event', 'singular' => 'Event', 'rewrite_slug' => 'happenings' ) ) );
+	}
+
+	/**
+	 * A stored definition compiles to register_post_type arguments and registers on init.
+	 */
+	public function test_registration_args_and_register(): void {
+		$registry = new PostTypeRegistry();
+		$registry->save(
+			array(
+				'key'          => 'nf_event',
+				'singular'     => 'Event',
+				'plural'       => 'Events',
+				'has_archive'  => true,
+				'rewrite_slug' => 'happenings',
+				'supports'     => array( 'title', 'excerpt' ),
+				'rest_base'    => 'happenings',
+			)
+		);
+		$args = PostTypeRegistry::compiled()['nf_event'];
+		$this->assertSame( 'Events', $args['labels']['name'] );
+		$this->assertSame( 'Add new Event', $args['labels']['add_new_item'] );
+		$this->assertSame( 'happenings', $args['rewrite']['slug'] );
+		$this->assertTrue( $args['has_archive'] );
+		$this->assertSame( array( 'title', 'excerpt' ), $args['supports'] );
+		$this->assertSame( 'happenings', $args['rest_base'] );
+		( new PostTypeRegistrar() )->registerTypes();
+		$this->assertTrue( post_type_exists( 'nf_event' ) );
+		$this->assertSame( 'Events', get_post_type_object( 'nf_event' )->label );
+	}
+
+	/**
+	 * Inactive definitions are stored but not compiled; a private type has no rewrite.
+	 */
+	public function test_inactive_and_private(): void {
+		$registry = new PostTypeRegistry();
+		$registry->save( array( 'key' => 'nf_event', 'singular' => 'Event', 'active' => false ) );
+		$this->assertArrayHasKey( 'nf_event', $registry->all() );
+		$this->assertSame( array(), PostTypeRegistry::compiled() );
+		$registry->save( array( 'key' => 'nf_event', 'public' => false, 'active' => true ), 'nf_event' );
+		$this->assertFalse( PostTypeRegistry::compiled()['nf_event']['rewrite'] );
+	}
+
+	/**
+	 * Only a change to a URL setting marks the rewrite rules stale, and a flush clears the mark once.
+	 */
+	public function test_flush_once(): void {
+		$registry = new PostTypeRegistry();
+		$registry->save( array( 'key' => 'nf_event', 'singular' => 'Event' ) );
+		$this->assertSame( 1, (int) get_option( PostTypeRegistry::FLUSH ) );
+		delete_option( PostTypeRegistry::FLUSH );
+		$registry->save( array( 'singular' => 'Happening', 'menu_icon' => 'dashicons-calendar' ), 'nf_event' );
+		$this->assertFalse( get_option( PostTypeRegistry::FLUSH ) );
+		$registry->save( array( 'rewrite_slug' => 'happenings' ), 'nf_event' );
+		$this->assertSame( 1, (int) get_option( PostTypeRegistry::FLUSH ) );
+		set_current_screen( 'dashboard' );
+		( new PostTypeRegistrar() )->flushOnce();
+		$this->assertFalse( get_option( PostTypeRegistry::FLUSH ) );
+	}
+
+	/**
+	 * The key of a stored definition cannot change; duplicates are inactive with a new key.
+	 */
+	public function test_key_locked_and_duplicate(): void {
+		$registry = new PostTypeRegistry();
+		$registry->save( array( 'key' => 'nf_event', 'singular' => 'Event' ) );
+		$this->assertSame( 'nf_post_type_key_locked', $registry->save( array( 'key' => 'other' ), 'nf_event' )->get_error_code() );
+		$copy = $registry->duplicate( 'nf_event' );
+		$this->assertSame( 'nf_event_2', $copy['key'] );
+		$this->assertFalse( $copy['active'] );
+		$this->assertTrue( $registry->delete( 'nf_event_2' ) );
+		$this->assertFalse( $registry->delete( 'nf_event_2' ) );
+	}
+
+	/**
+	 * Only administrators reach the routes; delete keeps the posts and reports counts.
+	 */
+	public function test_rest_permissions_and_delete(): void {
+		$controller = new AdminPostTypesController( new PostTypeRegistry() );
+		wp_set_current_user( 0 );
+		$this->assertFalse( $controller->canManage() );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertFalse( $controller->canManage() );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertTrue( $controller->canManage() );
+
+		$create = new WP_REST_Request( 'POST', '/nf/v1/admin/post-types' );
+		$create->set_header( 'content-type', 'application/json' );
+		$create->set_body( wp_json_encode( array( 'key' => 'nf_event', 'singular' => 'Event' ) ) );
+		$response = $controller->create( $create );
+		$this->assertSame( 201, $response->get_status() );
+		$this->assertSame( 'private, no-store', $response->get_headers()['Cache-Control'] );
+		( new PostTypeRegistrar() )->registerTypes();
+		self::factory()->post->create_many( 2, array( 'post_type' => 'nf_event' ) );
+		self::factory()->post->create( array( 'post_type' => 'nf_event', 'post_status' => 'draft' ) );
+		$delete = new WP_REST_Request( 'DELETE', '/nf/v1/admin/post-types/nf_event' );
+		$delete->set_param( 'key', 'nf_event' );
+		$data = $controller->delete( $delete )->get_data();
+		$this->assertSame( array( 'publish' => 2, 'draft' => 1 ), $data['kept'] );
+		$this->assertSame( array(), ( new PostTypeRegistry() )->all() );
+		$this->assertSame( 'nf_post_type_not_found', $controller->delete( $delete )->get_error_code() );
+	}
+}
