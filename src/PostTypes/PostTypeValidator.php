@@ -25,12 +25,73 @@ final class PostTypeValidator {
 	 * Keys and query variables WordPress itself uses.
 	 */
 	private const RESERVED = array(
-		'action', 'author', 'order', 'theme', 'type', 'attachment', 'attachment_id', 'category', 'custom_css', 'customize_changeset',
-		'depth', 'embed', 'feed', 'link_category', 'more', 'name', 'nav_menu', 'nav_menu_item', 'oembed_cache', 'page', 'pagename',
-		'paged', 'pb', 'post', 'post_format', 'post_tag', 'post_type', 'posts', 'preview', 'revision', 's', 'search', 'term', 'terms',
-		'tag', 'taxonomy', 'user_request', 'wp_block', 'wp_font_face', 'wp_font_family', 'wp_global_styles', 'wp_navigation',
-		'wp_template', 'wp_template_part', 'rest_route', 'static', 'subpost', 'year', 'monthnum', 'day', 'hour', 'minute', 'second',
-		'cat', 'p', 'm', 'w', 'orderby', 'fields', 'offset', 'comments', 'withcomments', 'withoutcomments', 'error', 'exact', 'sentence', 'calendar',
+		'action',
+		'author',
+		'order',
+		'theme',
+		'type',
+		'attachment',
+		'attachment_id',
+		'category',
+		'custom_css',
+		'customize_changeset',
+		'depth',
+		'embed',
+		'feed',
+		'link_category',
+		'more',
+		'name',
+		'nav_menu',
+		'nav_menu_item',
+		'oembed_cache',
+		'page',
+		'pagename',
+		'paged',
+		'pb',
+		'post',
+		'post_format',
+		'post_tag',
+		'post_type',
+		'posts',
+		'preview',
+		'revision',
+		's',
+		'search',
+		'term',
+		'terms',
+		'tag',
+		'taxonomy',
+		'user_request',
+		'wp_block',
+		'wp_font_face',
+		'wp_font_family',
+		'wp_global_styles',
+		'wp_navigation',
+		'wp_template',
+		'wp_template_part',
+		'rest_route',
+		'static',
+		'subpost',
+		'year',
+		'monthnum',
+		'day',
+		'hour',
+		'minute',
+		'second',
+		'cat',
+		'p',
+		'm',
+		'w',
+		'orderby',
+		'fields',
+		'offset',
+		'comments',
+		'withcomments',
+		'withoutcomments',
+		'error',
+		'exact',
+		'sentence',
+		'calendar',
 	);
 
 	/**
@@ -78,9 +139,9 @@ final class PostTypeValidator {
 	/**
 	 * Validate and normalise a definition.
 	 *
-	 * @param array<string,mixed>                $input      Raw input.
-	 * @param string[]                           $taken      Keys of the other NF definitions.
-	 * @param array{pages?:callable,slugs?:callable,rest_bases?:callable,query_vars?:callable,exists?:callable} $lookups Where to look for clashes; each takes no or one argument and returns a bool or a list of slugs.
+	 * @param array<string,mixed> $input   Raw input.
+	 * @param string[]            $taken   Keys of the other NF definitions.
+	 * @param array<string,callable> $lookups Where to look for clashes: pages, slugs, rest_bases, query_vars (lists of names) and exists (a bool).
 	 * @return array<string,mixed>|\WP_Error Normalised definition, or an error whose data holds `errors` by field.
 	 */
 	public static function validate( array $input, array $taken = array(), array $lookups = array() ): array|\WP_Error {
@@ -173,7 +234,14 @@ final class PostTypeValidator {
 			$errors['query_var'] = __( 'This query variable is already in use.', 'normalized-fields' );
 		}
 		if ( array() !== $errors ) {
-			return new \WP_Error( 'nf_post_type_invalid', __( 'The post type is not valid.', 'normalized-fields' ), array( 'status' => 400, 'errors' => $errors ) );
+			return new \WP_Error(
+				'nf_post_type_invalid',
+				__( 'The post type is not valid.', 'normalized-fields' ),
+				array(
+					'status' => 400,
+					'errors' => $errors,
+				)
+			);
 		}
 		return $d;
 	}

@@ -119,12 +119,12 @@ final class PostTypeRegistry {
 		$stored = $this->all();
 		$n      = 2;
 		do {
-			$suffix = '_' . $n++;
-			$new    = substr( $key, 0, PostTypeValidator::MAX_KEY - strlen( $suffix ) ) . $suffix;
-		} while ( isset( $stored[ $new ] ) || post_type_exists( $new ) );
+			$suffix = '_' . ( $n++ );
+			$next   = substr( $key, 0, PostTypeValidator::MAX_KEY - strlen( $suffix ) ) . $suffix;
+		} while ( isset( $stored[ $next ] ) || post_type_exists( $next ) );
 		return $this->save(
 			array(
-				'key'          => $new,
+				'key'          => $next,
 				'singular'     => sprintf(
 					/* translators: %s: post type label. */
 					__( '%s (copy)', 'normalized-fields' ),
@@ -234,15 +234,15 @@ final class PostTypeRegistry {
 	 * Whether a setting that changes URLs differs between two versions of a definition.
 	 *
 	 * @param array<string,mixed>|null $old Previous definition, null for a new one.
-	 * @param array<string,mixed>      $new New definition.
+	 * @param array<string,mixed>      $next New definition.
 	 * @return bool
 	 */
-	private function urlChanged( ?array $old, array $new ): bool {
+	private function urlChanged( ?array $old, array $next ): bool {
 		if ( null === $old ) {
-			return ! empty( $new['active'] );
+			return ! empty( $next['active'] );
 		}
 		foreach ( PostTypeValidator::urlFields() as $field ) {
-			if ( ( $old[ $field ] ?? null ) !== ( $new[ $field ] ?? null ) ) {
+			if ( ( $old[ $field ] ?? null ) !== ( $next[ $field ] ?? null ) ) {
 				return true;
 			}
 		}
@@ -283,7 +283,7 @@ final class PostTypeRegistry {
 				$bases = array();
 				foreach ( get_post_types( array( 'show_in_rest' => true ), 'objects' ) as $type ) {
 					if ( $type->name !== $key ) {
-						$bases[] = (string) ( $type->rest_base ?: $type->name );
+						$bases[] = (string) ( '' !== (string) $type->rest_base ? $type->rest_base : $type->name );
 					}
 				}
 				return $bases;
