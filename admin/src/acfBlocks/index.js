@@ -276,14 +276,20 @@ function Edit( { name, clientId, attributes, setAttributes } ) {
 }
 
 /**
- * Give every ACF-style block this editor component. The blocks are registered by the server; they are registered
- * again here with `edit` and a null `save`.
+ * Give every ACF-style block this editor component. The server registers the blocks and the editor receives only
+ * their definitions, so a block nothing has registered in the editor yet is registered here (the server definition
+ * fills in its title, icon and attributes, and the filter below adds `edit` and a null `save`); one that is already
+ * registered is registered again with them.
  */
 function install() {
 	const names = Object.keys( window.nfAcfBlocks?.modes ?? {} );
 	for ( const name of names ) {
 		const type = getBlockType( name );
-		if ( ! type || type.edit?.nfAcf ) {
+		if ( type?.edit?.nfAcf ) {
+			continue;
+		}
+		if ( ! type ) {
+			registerBlockType( name, {} );
 			continue;
 		}
 		const { name: _unused, ...settings } = type;
@@ -309,9 +315,6 @@ function withEditor( settings, name ) {
 }
 addFilter( 'blocks.registerBlockType', 'nf/acf-blocks', withEditor );
 
-// The server registered the blocks before the editor scripts run; wait until the page's blocks are in the store.
-if ( 'loading' === document.readyState ) {
-	document.addEventListener( 'DOMContentLoaded', install );
-} else {
-	install();
-}
+// Right away, not on DOMContentLoaded: the editor parses the post's content when the DOM is ready, and a block
+// that is not registered by then shows as unsupported.
+install();
