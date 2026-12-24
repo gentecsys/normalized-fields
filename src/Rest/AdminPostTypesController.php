@@ -187,7 +187,7 @@ final class AdminPostTypesController {
 	 */
 	private function counts( string $key ): array {
 		global $wpdb;
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT post_status, COUNT(*) AS n FROM {$wpdb->posts} WHERE post_type = %s GROUP BY post_status", $key ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT post_status, COUNT(*) AS n FROM {$wpdb->posts} WHERE post_type = %s GROUP BY post_status ORDER BY post_status", $key ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$out  = array();
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
 			$out[ (string) $row->post_status ] = (int) $row->n;

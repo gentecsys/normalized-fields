@@ -185,12 +185,13 @@ final class PostTypeRegistry {
 			'public'          => $public,
 			'hierarchical'    => (bool) $def['hierarchical'],
 			'has_archive'     => $public && $def['has_archive'],
-			'supports'        => $def['supports'],
+			'supports'        => array() === $def['supports'] ? false : $def['supports'],
 			'menu_icon'       => $def['menu_icon'],
 			'show_in_rest'    => (bool) $def['show_in_rest'],
 			'rewrite'         => $rewrite,
 			'query_var'       => '' !== $def['query_var'] ? $def['query_var'] : $public,
 			'capability_type' => $def['capability_type'],
+			'map_meta_cap'    => true,
 			'taxonomies'      => $def['taxonomies'],
 		);
 		if ( null !== $def['menu_position'] ) {

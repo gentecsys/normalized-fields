@@ -32,6 +32,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		unregister_post_type( 'nf_event' );
+		set_current_screen( 'front' );
 		parent::tear_down();
 	}
 
@@ -43,7 +44,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$this->assertSame( 'nf_post_type_invalid', PostTypeValidator::validate( array( 'key' => 'Bad Key' ) + $base )->get_error_code() );
 		$long = PostTypeValidator::validate( array( 'key' => str_repeat( 'a', 21 ) ) + $base );
 		$this->assertArrayHasKey( 'key', $long->get_error_data()['errors'] );
-		$this->assertArrayHasKey( 'key', PostTypeValidator::validate( array( 'key' => 'post' ) + $base, array(), array( 'exists' => 'post_type_exists' ) )->get_error_data()['errors'] );
+		$this->assertArrayHasKey( 'key', PostTypeValidator::validate( array( 'key' => 'attachmnt' ) + $base, array(), array( 'exists' => static fn(): bool => true ) )->get_error_data()['errors'] );
 		$this->assertArrayHasKey( 'key', PostTypeValidator::validate( array( 'key' => 'term' ) + $base )->get_error_data()['errors'] );
 		$this->assertArrayHasKey( 'key', PostTypeValidator::validate( array( 'key' => 'event' ) + $base, array( 'event' ) )->get_error_data()['errors'] );
 		$this->assertArrayHasKey( 'singular', PostTypeValidator::validate( array( 'key' => 'event' ) )->get_error_data()['errors'] );
