@@ -113,8 +113,8 @@ class FormTest extends WP_UnitTestCase {
 	/**
 	 * Post the form as the current user; returns the form object's errors.
 	 *
-	 * @param string              $html   Rendered form.
-	 * @param array<string,mixed> $values  Field values by key.
+	 * @param string                   $html    Rendered form.
+	 * @param array<string,mixed>      $values  Field values by key.
 	 * @param NF\Acf\GuestLimiter|null $limiter Guest limiter.
 	 * @return array<string,string>
 	 */
@@ -431,8 +431,8 @@ class FormTest extends WP_UnitTestCase {
 	 */
 	public function test_guest_form_limits(): void {
 		add_filter( 'nf_allow_guest_forms', '__return_true' );
-		$html = $this->guestForm();
-		$errors    = $this->submit( str_replace( 'post_status', 'post_statu_', $html ), array( 'field_nf_form_name' => 'x' ), $this->limiter( 1 ) );
+		$html   = $this->guestForm();
+		$errors = $this->submit( str_replace( 'post_status', 'post_statu_', $html ), array( 'field_nf_form_name' => 'x' ), $this->limiter( 1 ) );
 		$this->assertArrayHasKey( '', $errors, 'tampered arguments' );
 		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'x' ), $this->limiter( 6 ) );
 		$this->assertArrayHasKey( '', $errors, 'over the limit' );

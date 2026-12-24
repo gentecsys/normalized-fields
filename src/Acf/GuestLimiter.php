@@ -43,8 +43,8 @@ final class GuestLimiter {
 		if ( false === $packed ) {
 			return false;
 		}
-		$limits = apply_filters( // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-			'nf/acf_form/guest_limit',
+		$limits = apply_filters(
+			'nf/acf_form/guest_limit', // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			array(
 				'max'    => 5,
 				'window' => 600,

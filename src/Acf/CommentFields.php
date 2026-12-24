@@ -127,8 +127,8 @@ final class CommentFields {
 	private function submitted(): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Core's comment form has no nonce; the field list is signed.
 		$names = isset( $_POST['_nf_comment_fields'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nf_comment_fields'] ) ) : '';
-		$sig  = isset( $_POST['_nf_comment_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nf_comment_sig'] ) ) : '';
-		$raw  = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? wp_unslash( $_POST['acf'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned per field type in Form::cleanValue().
+		$sig   = isset( $_POST['_nf_comment_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nf_comment_sig'] ) ) : '';
+		$raw   = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? wp_unslash( $_POST['acf'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned per field type in Form::cleanValue().
 		// phpcs:enable
 		if ( '' === $names || ! hash_equals( self::sign( $names ), $sig ) ) {
 			return array();
