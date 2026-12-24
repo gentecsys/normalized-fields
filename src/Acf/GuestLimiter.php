@@ -43,13 +43,13 @@ final class GuestLimiter {
 		if ( false === $packed ) {
 			return false;
 		}
-		$limits = apply_filters(
+		$limits = apply_filters( // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			'nf/acf_form/guest_limit',
 			array(
 				'max'    => 5,
 				'window' => 600,
 			)
-		); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		);
 		$max    = max( 1, (int) ( $limits['max'] ?? 5 ) );
 		$window = max( 1, (int) ( $limits['window'] ?? 600 ) );
 		$total  = $this->increment( 'nf_guest_form_' . md5( $packed ), $window );

@@ -25,6 +25,7 @@ class FormTest extends WP_UnitTestCase {
 		if ( ! NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
 		$local = NF\Plugin::localRegistry();
 		foreach ( array( 'groups', 'fields', 'aliases', 'children' ) as $name ) {
 			$this->registry[ $name ] = ( new ReflectionProperty( $local, $name ) )->getValue( $local );
@@ -113,7 +114,8 @@ class FormTest extends WP_UnitTestCase {
 	 * Post the form as the current user; returns the form object's errors.
 	 *
 	 * @param string              $html   Rendered form.
-	 * @param array<string,mixed> $values Field values by key.
+	 * @param array<string,mixed> $values  Field values by key.
+	 * @param NF\Acf\GuestLimiter|null $limiter Guest limiter.
 	 * @return array<string,string>
 	 */
 	private function submit( string $html, array $values, ?NF\Acf\GuestLimiter $limiter = null ): array {
@@ -379,7 +381,12 @@ class FormTest extends WP_UnitTestCase {
 	 * @return NF\Acf\GuestLimiter
 	 */
 	private function limiter( ?int $total ): NF\Acf\GuestLimiter {
-		return new NF\Acf\GuestLimiter( static fn( string $key, int $ttl ): ?int => $total );
+		return new NF\Acf\GuestLimiter(
+			static function ( string $key, int $ttl ) use ( $total ): ?int {
+				unset( $key, $ttl );
+				return $total;
+			}
+		);
 	}
 
 	/**
@@ -402,13 +409,18 @@ class FormTest extends WP_UnitTestCase {
 		add_filter( 'nf_allow_guest_forms', '__return_true' );
 		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
 		global $wpdb;
-		$before = $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options}" );
+		$before = $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
 		$html   = $this->guestForm();
-		$this->assertSame( $before, $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options}" ) );
+		$this->assertSame( $before, $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options}" ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
 		$this->assertStringContainsString( 'name="_acf_new_sig"', $html );
 		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'Guest' ), $this->limiter( 1 ) );
 		$this->assertSame( array(), $errors );
-		$posts = get_posts( array( 'post_status' => 'any', 'numberposts' => 1 ) );
+		$posts = get_posts(
+			array(
+				'post_status' => 'any',
+				'numberposts' => 1,
+			)
+		);
 		$this->assertCount( 1, $posts );
 		$this->assertSame( 'pending', $posts[0]->post_status );
 		$this->assertSame( 'Guest', get_field( 'nf_form_name', $posts[0]->ID ) );
@@ -431,5 +443,29 @@ class FormTest extends WP_UnitTestCase {
 		acf_form( array( 'post_id' => $id ) );
 		$this->assertSame( '', (string) ob_get_clean(), 'existing post' );
 		$this->assertCount( 1, get_posts( array( 'post_status' => 'any' ) ) );
+	}
+
+	/**
+	 * While the schema is behind nothing is written, a re-copy is asked for and an action fires.
+	 */
+	public function test_schema_behind_skips_write(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id   = self::factory()->post->create();
+		$html = $this->render( $id );
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
+		$fired = 0;
+		add_action(
+			'nf/acf_form/schema_behind',
+			static function () use ( &$fired ): void {
+				++$fired;
+			}
+		);
+		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'Late' ) );
+		$this->assertArrayHasKey( '', $errors );
+		$this->assertSame( 1, $fired );
+		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		$this->assertEmpty( get_field( 'nf_form_name', $id ) );
 	}
 }

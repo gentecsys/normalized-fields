@@ -47,14 +47,14 @@ final class CommentFields {
 		if ( array() === $fields ) {
 			return;
 		}
-		$list = implode( ',', array_keys( $fields ) );
+		$names = implode( ',', array_keys( $fields ) );
 		echo '<div class="acf-fields acf-comment-fields">';
 		foreach ( $fields as $field ) {
 			echo $this->form->fieldHtml( $field, $field['default_value'] ?? '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Form::renderField().
 		}
 		echo '</div>';
-		echo '<input type="hidden" name="_nf_comment_fields" value="' . esc_attr( $list ) . '" />';
-		echo '<input type="hidden" name="_nf_comment_sig" value="' . esc_attr( self::sign( $list ) ) . '" />';
+		echo '<input type="hidden" name="_nf_comment_fields" value="' . esc_attr( $names ) . '" />';
+		echo '<input type="hidden" name="_nf_comment_sig" value="' . esc_attr( self::sign( $names ) ) . '" />';
 	}
 
 	/**
@@ -126,15 +126,15 @@ final class CommentFields {
 	 */
 	private function submitted(): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Core's comment form has no nonce; the field list is signed.
-		$list = isset( $_POST['_nf_comment_fields'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nf_comment_fields'] ) ) : '';
+		$names = isset( $_POST['_nf_comment_fields'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nf_comment_fields'] ) ) : '';
 		$sig  = isset( $_POST['_nf_comment_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nf_comment_sig'] ) ) : '';
 		$raw  = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? wp_unslash( $_POST['acf'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned per field type in Form::cleanValue().
 		// phpcs:enable
-		if ( '' === $list || ! hash_equals( self::sign( $list ), $sig ) ) {
+		if ( '' === $names || ! hash_equals( self::sign( $names ), $sig ) ) {
 			return array();
 		}
 		$out = array();
-		foreach ( array_filter( explode( ',', $list ) ) as $key ) {
+		foreach ( array_filter( explode( ',', $names ) ) as $key ) {
 			$field = $this->form->formField( $key );
 			if ( null !== $field ) {
 				$out[ $key ] = $this->form->cleanValue( $field, $raw[ $key ] ?? null );
@@ -146,10 +146,10 @@ final class CommentFields {
 	/**
 	 * Signature of a field list.
 	 *
-	 * @param string $list Comma separated field keys.
+	 * @param string $names Comma separated field keys.
 	 * @return string
 	 */
-	private static function sign( string $list ): string {
-		return wp_hash( 'nf_comment_fields|' . $list );
+	private static function sign( string $names ): string {
+		return wp_hash( 'nf_comment_fields|' . $names );
 	}
 }

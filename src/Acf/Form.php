@@ -58,7 +58,8 @@ final class Form {
 	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry $registry Collection registry.
+	 * @param LocalRegistry     $registry Collection registry.
+	 * @param GuestLimiter|null $limiter  Guest submission limiter; null builds the default one.
 	 */
 	public function __construct( private readonly LocalRegistry $registry, private ?GuestLimiter $limiter = null ) {}
 
@@ -195,7 +196,7 @@ final class Form {
 			return;
 		}
 		if ( $guest ) {
-			// phpcs:disable WordPress.Security.NonceVerification.Missing -- Nonce checked above; the arguments carry their own signature.
+			// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Nonce checked above; the arguments carry their own signature.
 			$json = isset( $_POST['_acf_new'] ) ? wp_unslash( (string) $_POST['_acf_new'] ) : '';
 			$nsig = isset( $_POST['_acf_new_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_acf_new_sig'] ) ) : '';
 			// phpcs:enable
