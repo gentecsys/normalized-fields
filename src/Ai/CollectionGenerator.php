@@ -329,20 +329,61 @@ final class CollectionGenerator {
 			? $current['key']
 			: 'group_' . substr( md5( wp_generate_uuid4() ), 0, 13 );
 		$known     = is_array( $current ) ? $this->existingByPath( (array) ( $current['fields'] ?? array() ) ) : array();
-		if ( is_array( $current ) && is_array( $current['location'] ?? null ) && $this->sameSet( $this->postTypes( $current ), $types ) ) {
-			$location = $current['location'];
+		if ( is_array( $current ) && is_array( $current['location'] ?? null ) ) {
+			$location = $this->mergeLocation( $current['location'], $this->postTypes( $current ), $types );
 		}
 		$fields = $this->fields( $raw, $group_key, '', $known, true );
 		if ( is_wp_error( $fields ) ) {
 			return $fields;
 		}
-		return array(
-			'key'      => $group_key,
-			'title'    => sanitize_text_field( $title ),
-			'fields'   => $fields,
-			'location' => $location,
-			'active'   => true,
+		// Collection settings the model was not shown (position, style, menu order, hidden screen items, active ...)
+		// stay as they are; only the parts the model answers for are replaced.
+		$kept = is_array( $current ) ? array_diff_key( $current, array_flip( array( 'key', 'title', 'fields', 'location', 'ID', 'id' ) ) ) : array();
+		return array_merge(
+			array( 'active' => true ),
+			$kept,
+			array(
+				'key'      => $group_key,
+				'title'    => sanitize_text_field( $title ),
+				'fields'   => $fields,
+				'location' => $location,
+			)
 		);
+	}
+
+	/**
+	 * The current location with only its post-type rules changed: a rule group that names a post type the answer
+	 * dropped goes, a post type the answer added gets its own group, and every other rule and group stays.
+	 *
+	 * @param array<int,mixed> $current Current location (OR groups of AND rules).
+	 * @param string[]         $before  Post types the current location names.
+	 * @param string[]         $after   Post types in the answer.
+	 * @return array<int,mixed>
+	 */
+	private function mergeLocation( array $current, array $before, array $after ): array {
+		$removed  = array_values( array_diff( $before, $after ) );
+		$location = array();
+		foreach ( $current as $group ) {
+			$drop = false;
+			foreach ( (array) $group as $rule ) {
+				if ( is_array( $rule ) && 'post_type' === ( $rule['param'] ?? '' ) && '==' === ( $rule['operator'] ?? '' ) && in_array( $rule['value'] ?? '', $removed, true ) ) {
+					$drop = true;
+				}
+			}
+			if ( ! $drop ) {
+				$location[] = $group;
+			}
+		}
+		foreach ( array_values( array_diff( $after, $before ) ) as $type ) {
+			$location[] = array(
+				array(
+					'param'    => 'post_type',
+					'operator' => '==',
+					'value'    => $type,
+				),
+			);
+		}
+		return $location;
 	}
 
 	/**
@@ -538,21 +579,6 @@ final class CollectionGenerator {
 			}
 		}
 		return $out;
-	}
-
-	/**
-	 * Whether two lists hold the same strings, in any order.
-	 *
-	 * @param array<int,mixed> $a First.
-	 * @param array<int,mixed> $b Second.
-	 * @return bool
-	 */
-	private function sameSet( array $a, array $b ): bool {
-		$a = array_values( array_unique( $a ) );
-		$b = array_values( array_unique( $b ) );
-		sort( $a );
-		sort( $b );
-		return $a === $b;
 	}
 
 	/**

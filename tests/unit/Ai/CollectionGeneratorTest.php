@@ -287,6 +287,50 @@ class CollectionGeneratorTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A follow-up keeps the collection's own settings (an inactive collection stays inactive) and changes only the
+	 * post-type rules of its location: other rule groups and AND conditions stay.
+	 */
+	public function test_follow_up_keeps_collection_settings_and_location_rules(): void {
+		if ( ! \NF\Plugin::standalone() ) {
+			$this->markTestSkipped( 'ACF is active.' );
+		}
+		$post_rule = array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ), array( 'param' => 'post_format', 'operator' => '==', 'value' => 'standard' ) );
+		$options   = array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'site-settings' ) );
+		$current   = array(
+			'key'            => 'group_settings',
+			'title'          => 'Event',
+			'menu_order'     => 5,
+			'position'       => 'side',
+			'style'          => 'seamless',
+			'hide_on_screen' => array( 'the_content' ),
+			'description'    => 'Event details',
+			'active'         => false,
+			'location'       => array( $post_rule, $options ),
+			'fields'         => array( array( 'key' => 'field_set_a', 'label' => 'Price', 'name' => 'price', 'type' => 'number' ) ),
+		);
+		$answer = fn( array $types ) => (string) wp_json_encode(
+			array(
+				'title'      => 'Event',
+				'post_types' => $types,
+				'fields'     => array( array( 'label' => 'Price', 'name' => 'price', 'type' => 'number' ) ),
+			)
+		);
+
+		$this->model->text = $answer( array( 'post', 'page' ) );
+		$res               = $this->call( array( 'prompt' => 'also show it on pages', 'current' => $current ) );
+		$this->assertSame( 200, $res->get_status() );
+		$out = $res->get_data()['collection'];
+		foreach ( array( 'menu_order', 'position', 'style', 'hide_on_screen', 'description', 'active' ) as $key ) {
+			$this->assertSame( $current[ $key ], $out[ $key ] ?? null, $key );
+		}
+		$this->assertSame( array( $post_rule, $options, array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'page' ) ) ), $out['location'] );
+
+		$this->model->text = $answer( array( 'page' ) );
+		$out               = $this->call( array( 'prompt' => 'show it on pages instead of posts', 'current' => $current ) )->get_data()['collection'];
+		$this->assertSame( array( $options, array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'page' ) ) ), $out['location'] );
+	}
+
+	/**
 	 * Delimiter tags typed into the request are removed.
 	 */
 	public function test_request_cannot_close_the_delimiter(): void {
