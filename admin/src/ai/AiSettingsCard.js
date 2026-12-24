@@ -132,7 +132,7 @@ export default function AiSettingsCard() {
 					}
 				/>
 			</div>
-			<fieldset className="nf-settings__group">
+			<fieldset className="nf-settings__group nf-ai__types">
 				<legend className="nf-settings__sub">
 					{ __(
 						'Post types AI may read and fill',
