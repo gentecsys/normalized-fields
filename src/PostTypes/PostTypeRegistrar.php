@@ -41,12 +41,13 @@ final class PostTypeRegistrar {
 	}
 
 	/**
-	 * Flush the rewrite rules once, in an admin request, after a URL-affecting change.
+	 * Flush the rewrite rules once, on the next request of any kind, after a URL-affecting change.
 	 *
 	 * @return void
 	 */
 	public function flushOnce(): void {
-		if ( is_admin() && get_option( PostTypeRegistry::FLUSH ) ) {
+		// Any request, not only the admin: a type saved over REST must have working URLs on the next page view.
+		if ( get_option( PostTypeRegistry::FLUSH ) ) {
 			delete_option( PostTypeRegistry::FLUSH );
 			flush_rewrite_rules( false );
 		}

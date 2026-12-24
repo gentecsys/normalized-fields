@@ -141,6 +141,23 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The stale mark is cleared on the next request of any kind, so a type saved over REST has working URLs on the
+	 * next front-end page view, before anyone loads an admin page.
+	 */
+	public function test_flush_on_a_front_end_request(): void {
+		( new PostTypeRegistry() )->save(
+			array(
+				'key'      => 'nf_venue',
+				'singular' => 'Venue',
+			)
+		);
+		$this->assertSame( 1, (int) get_option( PostTypeRegistry::FLUSH ) );
+		$this->assertFalse( is_admin() );
+		( new PostTypeRegistrar() )->flushOnce();
+		$this->assertFalse( get_option( PostTypeRegistry::FLUSH ) );
+	}
+
+	/**
 	 * Only a change to a URL setting marks the rewrite rules stale, and a flush clears the mark once.
 	 */
 	public function test_flush_once(): void {
