@@ -717,6 +717,10 @@ final class Plugin {
 		if ( self::standalone() ) {
 			$services[] = new Rest\AdminOptionsPagesController( self::optionsPageRegistry(), self::localRegistry() );
 		}
+		if ( self::standalone() ) {
+			$services[] = new PostTypes\PostTypeRegistrar();
+			$services[] = new Rest\AdminPostTypesController( new PostTypes\PostTypeRegistry() );
+		}
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),
 			self::standalone() ? null : static fn(): array => self::acfFieldGroups(),
