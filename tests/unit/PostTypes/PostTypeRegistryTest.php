@@ -63,7 +63,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		self::factory()->post->create( $args1 );
 		$registry = new PostTypeRegistry();
 
-		$args2    = array(
+		$args2  = array(
 			'key'          => 'nf_event',
 			'singular'     => 'Event',
 			'rewrite_slug' => 'events',
