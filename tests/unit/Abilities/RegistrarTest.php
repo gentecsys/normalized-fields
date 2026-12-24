@@ -326,7 +326,12 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		$this->assertTrue( $this->registrar()->canWrite() );
 		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '0' ) );
 		$this->assertFalse( $this->registrar()->canWrite() );
-		$off = $this->registrar()->updateFields( array( 'type' => 'post', 'id' => '7', 'fields' => array( 'a' => 'b' ) ) );
+		$in  = array(
+			'type'   => 'post',
+			'id'     => '7',
+			'fields' => array( 'a' => 'b' ),
+		);
+		$off = $this->registrar()->updateFields( $in );
 		$this->assertWPError( $off );
 		$this->assertSame( 'nf_abilities_writes_off', $off->get_error_code() );
 		delete_option( NF\Core\PluginSettings::OPTION );
@@ -360,11 +365,33 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 			10,
 			4
 		);
-		$this->assertWPError( $this->registrar()->updateFields( array( 'type' => 'post', 'id' => '7', 'fields' => array() ) ) );
+		$this->assertWPError(
+			$this->registrar()->updateFields(
+				array(
+					'type'   => 'post',
+					'id'     => '7',
+					'fields' => array(),
+				)
+			)
+		);
 		$this->assertSame( array(), $seen );
-		$this->assertWPError( $this->registrar()->updateFields( array( 'type' => 'post', 'id' => '7', 'fields' => array( 'a', 'b' ) ) ) );
+		$this->assertWPError(
+			$this->registrar()->updateFields(
+				array(
+					'type'   => 'post',
+					'id'     => '7',
+					'fields' => array( 'a', 'b' ),
+				)
+			)
+		);
 		$this->assertSame( array(), $fired );
-		$out = $this->registrar()->updateFields( array( 'type' => 'post', 'id' => 7, 'fields' => array( 'title2' => 'x' ) ) );
+		$out = $this->registrar()->updateFields(
+			array(
+				'type'   => 'post',
+				'id'     => 7,
+				'fields' => array( 'title2' => 'x' ),
+			)
+		);
 		remove_filter( 'rest_pre_dispatch', $stub, 10 );
 		$this->assertSame( array( 'id' => 7 ), $out );
 		$this->assertSame( 'PATCH', $seen['method'] );
@@ -385,7 +412,12 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 			: $result;
 		add_filter( 'rest_pre_dispatch', $stub, 10, 3 );
 		$count = did_action( 'nf/abilities/write' );
-		$out   = $this->registrar()->updateFields( array( 'type' => 'post', 'id' => '7', 'fields' => array( 'a' => 'b' ) ) );
+		$in    = array(
+			'type'   => 'post',
+			'id'     => '7',
+			'fields' => array( 'a' => 'b' ),
+		);
+		$out   = $this->registrar()->updateFields( $in );
 		remove_filter( 'rest_pre_dispatch', $stub, 10 );
 		$this->assertWPError( $out );
 		$this->assertSame( 'nf_rest_validation_failed', $out->get_error_code() );

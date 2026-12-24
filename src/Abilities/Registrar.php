@@ -372,7 +372,7 @@ final class Registrar {
 		 * @param string              $id      Object ID.
 		 * @param array<string,mixed> $fields  Submitted values by field name.
 		 */
-		do_action( 'nf/abilities/write', get_current_user_id(), $type, $id, $fields );
+		do_action( 'nf/abilities/write', get_current_user_id(), $type, $id, $fields ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return $data;
 	}
 
