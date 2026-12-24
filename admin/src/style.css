@@ -1520,6 +1520,15 @@ a.nf-collection-title:focus-visible {
 	margin-top: 24px;
 }
 
+/* Post types in the AI card: one per line, with room between them. */
+.nf-ai__types legend {
+	margin-bottom: 12px;
+}
+
+.nf-ai__types .components-checkbox-control + .components-checkbox-control {
+	margin-top: 12px;
+}
+
 /* The AI card follows the main settings form and its Save button. */
 .nf-admin__panel > form + .nf-settings {
 	margin-top: 32px;
