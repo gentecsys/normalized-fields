@@ -164,6 +164,7 @@ class AiClientAbilitiesTest extends WP_UnitTestCase {
 		$listed = $this->call( new WP_AI_Client_Ability_Function_Resolver( 'nf/update-fields' ), 'nf/update-fields', $args );
 		$this->assertIsArray( $listed );
 		$this->assertArrayHasKey( 'error', $listed, 'AI writes are off.' );
+		$this->assertSame( 'ability_invalid_permissions', $listed['code'] ?? null, 'The refusal comes from the permission check, not from the input.' );
 		$this->assertSame( $before, $this->snapshot() );
 	}
 }
