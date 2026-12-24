@@ -20,6 +20,29 @@ class AbilitiesAnonymousRefusalTest extends WP_UnitTestCase {
 	);
 
 	/**
+	 * A schema-valid input per ability, so a refusal can only come from the permission check.
+	 *
+	 * @param string $name    Ability name.
+	 * @param int    $post_id Post id.
+	 * @return array<string,mixed>
+	 */
+	private function valid_input( string $name, int $post_id ): array {
+		return match ( $name ) {
+			'nf/get-fields'    => array(
+				'type' => 'post',
+				'id'   => (string) $post_id,
+			),
+			'nf/query', 'nf/count' => array( 'post_type' => 'post' ),
+			'nf/update-fields' => array(
+				'type'   => 'post',
+				'id'     => (string) $post_id,
+				'fields' => array( 'title' => 'x' ),
+			),
+			default            => array(),
+		};
+	}
+
+	/**
 	 * Reset the user and the setting.
 	 */
 	public function tear_down(): void {
@@ -70,25 +93,18 @@ class AbilitiesAnonymousRefusalTest extends WP_UnitTestCase {
 	 * Every ability refuses a visitor, even with the write setting on, and nothing is written.
 	 */
 	public function test_visitor_is_refused_and_nothing_is_written(): void {
-		if ( ! function_exists( 'wp_get_ability' ) ) {
-			$this->markTestSkipped( 'No Abilities API.' );
-		}
+		$this->assertTrue( function_exists( 'wp_get_ability' ), 'The Abilities API is core from WordPress 6.9.' );
 		$post_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
 		wp_set_current_user( 0 );
 		$before = $this->snapshot();
+		// Positive control: an administrator reaches the read routes, so a refusal is not a broken setup.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( 200, $this->run_ability( 'nf/describe-schema', 'GET', array() )->get_status() );
+		wp_set_current_user( 0 );
+		$before = $this->snapshot();
 		foreach ( self::ABILITIES as $name => $method ) {
-			$input = 'nf/update-fields' === $name
-				? array(
-					'type'   => 'post',
-					'id'     => (string) $post_id,
-					'fields' => array( 'title' => 'x' ),
-				)
-				: array(
-					'post_type' => 'post',
-					'type'      => 'post',
-					'id'        => (string) $post_id,
-				);
+			$input    = $this->valid_input( $name, $post_id );
 			$response = $this->run_ability( $name, $method, $input );
 			$this->assertContains( $response->get_status(), array( 401, 403 ), $name . ' must refuse a visitor' );
 			$this->assertArrayNotHasKey( 'collections', (array) $response->get_data(), $name );
@@ -97,19 +113,23 @@ class AbilitiesAnonymousRefusalTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A visitor cannot see the abilities listed, and every ability keeps the MCP flag only as a tool, not as a resource.
+	 * Every ability is an MCP tool, and its permission callback refuses a visitor but admits an administrator.
 	 */
-	public function test_listing_hides_nothing_writable_from_visitors(): void {
-		if ( ! function_exists( 'wp_get_ability' ) ) {
-			$this->markTestSkipped( 'No Abilities API.' );
+	public function test_permission_callbacks_refuse_visitors(): void {
+		$registrar = new NF\Abilities\Registrar( new NF\Rest\CollectionsController( new NF\Acf\LocalRegistry(), new NF\Rest\Exposure() ), new NF\Rest\AdminHealthController() );
+		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
+		wp_set_current_user( 0 );
+		foreach ( array( 'canRead', 'canUse', 'canWrite', 'canManage' ) as $check ) {
+			$this->assertFalse( $registrar->$check(), $check . ' as a visitor' );
 		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		foreach ( array( 'canRead', 'canUse', 'canWrite', 'canManage' ) as $check ) {
+			$this->assertTrue( $registrar->$check(), $check . ' as an administrator' );
+		}
+		$this->assertTrue( function_exists( 'wp_get_ability' ), 'The Abilities API is core from WordPress 6.9.' );
 		foreach ( array_keys( self::ABILITIES ) as $name ) {
-			$ability = wp_get_ability( $name );
-			$this->assertNotNull( $ability, $name );
-			$meta = $ability->get_meta();
+			$meta = wp_get_ability( $name )->get_meta();
 			$this->assertSame( 'tool', $meta['mcp']['type'] ?? null, $name );
-			wp_set_current_user( 0 );
-			$this->assertFalse( $ability->check_permissions( array() ) === true, $name . ' must not allow a visitor' );
 		}
 	}
 
@@ -117,21 +137,11 @@ class AbilitiesAnonymousRefusalTest extends WP_UnitTestCase {
 	 * Writes stay off for a logged-in user until the setting is on, and the refusal writes nothing.
 	 */
 	public function test_update_fields_refused_while_writes_are_off(): void {
-		if ( ! function_exists( 'wp_get_ability' ) ) {
-			$this->markTestSkipped( 'No Abilities API.' );
-		}
+		$this->assertTrue( function_exists( 'wp_get_ability' ), 'The Abilities API is core from WordPress 6.9.' );
 		$post_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$before   = $this->snapshot();
-		$response = $this->run_ability(
-			'nf/update-fields',
-			'POST',
-			array(
-				'type'   => 'post',
-				'id'     => (string) $post_id,
-				'fields' => array( 'title' => 'x' ),
-			)
-		);
+		$response = $this->run_ability( 'nf/update-fields', 'POST', $this->valid_input( 'nf/update-fields', $post_id ) );
 		$this->assertContains( $response->get_status(), array( 401, 403 ) );
 		$this->assertSame( $before, $this->snapshot() );
 	}
