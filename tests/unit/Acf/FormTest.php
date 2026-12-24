@@ -52,10 +52,10 @@ class FormTest extends WP_UnitTestCase {
 						),
 					),
 					array(
-						'key'     => 'field_nf_form_flag',
-						'name'    => 'nf_form_flag',
-						'label'   => 'Flag',
-						'type'    => 'true_false',
+						'key'   => 'field_nf_form_flag',
+						'name'  => 'nf_form_flag',
+						'label' => 'Flag',
+						'type'  => 'true_false',
 					),
 				),
 				'location' => array(
@@ -129,13 +129,9 @@ class FormTest extends WP_UnitTestCase {
 			),
 			'acf'          => $values,
 		);
+
 		$form = new NF\Acf\Form( NF\Plugin::localRegistry() );
-		try {
-			$form->head();
-		} catch ( Throwable $e ) {
-			// A redirect ends in exit(); not reachable in tests, errors are what we read.
-			unset( $e );
-		}
+		$form->head();
 		return $form->errors();
 	}
 
@@ -152,7 +148,7 @@ class FormTest extends WP_UnitTestCase {
 	 */
 	public function test_renders_fields_for_editor(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$id   = self::factory()->post->create();
+		$id = self::factory()->post->create();
 		update_field( 'field_nf_form_name', 'Hello', $id );
 		$html = $this->render( $id );
 		$this->assertStringContainsString( 'name="acf[field_nf_form_name]"', $html );
@@ -222,7 +218,10 @@ class FormTest extends WP_UnitTestCase {
 		$html = (string) ob_get_clean();
 		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
 		$this->submit( $html, array( 'field_nf_form_name' => 'Fresh' ) );
-		$posts = get_posts( array( 'post_status' => 'draft', 'numberposts' => 1 ) );
+		$posts = get_posts( array(
+				'post_status' => 'draft',
+				'numberposts' => 1,
+			) );
 		$this->assertCount( 1, $posts );
 	}
 
@@ -269,9 +268,9 @@ class FormTest extends WP_UnitTestCase {
 	 */
 	public function test_tampered_submission_refused(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$id   = self::factory()->post->create();
-		$html = $this->render( $id );
-		$html = str_replace( 'field_nf_form_name', 'field_nf_form_size', $html );
+		$id     = self::factory()->post->create();
+		$html   = $this->render( $id );
+		$html   = str_replace( 'field_nf_form_name', 'field_nf_form_size', $html );
 		$errors = $this->submit( $html, array( 'field_nf_form_size' => 's' ) );
 		$this->assertArrayHasKey( '', $errors );
 		$this->assertEmpty( get_field( 'nf_form_size', $id ) );

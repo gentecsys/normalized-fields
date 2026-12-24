@@ -63,24 +63,24 @@ final class Form {
 		$args = wp_parse_args(
 			$args,
 			array(
-				'id'                 => 'acf-form',
-				'post_id'            => false,
-				'new_post'           => false,
-				'field_groups'       => false,
-				'fields'             => false,
-				'form'               => true,
-				'form_attributes'    => array(),
-				'return'             => '',
-				'html_before_fields' => '',
-				'html_after_fields'  => '',
-				'submit_value'       => __( 'Update', 'normalized-fields' ),
-				'updated_message'    => __( 'Post updated', 'normalized-fields' ),
-				'label_placement'    => 'top',
+				'id'                    => 'acf-form',
+				'post_id'               => false,
+				'new_post'              => false,
+				'field_groups'          => false,
+				'fields'                => false,
+				'form'                  => true,
+				'form_attributes'       => array(),
+				'return'                => '',
+				'html_before_fields'    => '',
+				'html_after_fields'     => '',
+				'submit_value'          => __( 'Update', 'normalized-fields' ),
+				'updated_message'       => __( 'Post updated', 'normalized-fields' ),
+				'label_placement'       => 'top',
 				'instruction_placement' => 'label',
 				'html_updated_message'  => '<div id="message" class="updated"><p>%s</p></div>',
 				'html_submit_button'    => '<input type="submit" class="acf-button button button-primary button-large" value="%s" />',
 				'html_submit_spinner'   => '',
-				'kses'               => true,
+				'kses'                  => true,
 			)
 		);
 		if ( false === $args['post_id'] ) {
@@ -100,7 +100,7 @@ final class Form {
 		}
 		$this->processed = true;
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in submit().
-		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || empty( $_POST['_acf_nonce'] ) ) {
+		if ( 'POST' !== sanitize_text_field( wp_unslash( (string) ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) || empty( $_POST['_acf_nonce'] ) ) {
 			return;
 		}
 		$this->submit();
@@ -117,7 +117,7 @@ final class Form {
 		$nonce   = sanitize_text_field( wp_unslash( (string) ( $_POST['_acf_nonce'] ?? '' ) ) );
 		$list    = isset( $_POST['_acf_fields'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_acf_fields'] ) ) : '';
 		$sig     = isset( $_POST['_acf_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_acf_sig'] ) ) : '';
-		$raw     = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? wp_unslash( $_POST['acf'] ) : array();
+		$raw     = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? wp_unslash( $_POST['acf'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned per field type in clean().
 		$meta    = isset( $_POST['_acf_meta'] ) && is_array( $_POST['_acf_meta'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['_acf_meta'] ) ) : array();
 		// phpcs:enable
 		if ( ! is_user_logged_in() ) {
@@ -178,7 +178,7 @@ final class Form {
 		 *
 		 * @param string $return URL.
 		 */
-		$return = (string) apply_filters( 'nf/acf_form_redirect', $return );
+		$return = (string) apply_filters( 'nf/acf_form_redirect', $return ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
 		if ( '' === $return ) {
 			return;
 		}
@@ -268,8 +268,8 @@ final class Form {
 			return null;
 		}
 		delete_transient( $name );
-		$args   = $stored;
-		$args   = wp_parse_args(
+		$args = $stored;
+		$args = wp_parse_args(
 			$args,
 			array(
 				'post_type'   => 'post',
@@ -351,7 +351,18 @@ final class Form {
 		echo wp_kses_post( (string) $args['html_after_fields'] );
 		if ( $args['form'] ) {
 			echo '<div class="acf-form-submit">';
-			echo wp_kses( sprintf( (string) $args['html_submit_button'], esc_attr( (string) $args['submit_value'] ) ), array( 'input' => array( 'type' => true, 'class' => true, 'value' => true ), 'button' => array( 'type' => true, 'class' => true ) ) );
+			echo wp_kses( sprintf( (string) $args['html_submit_button'], esc_attr( (string) $args['submit_value'] ) ), array(
+				'input'  => array(
+					'type'  => true,
+					'class' => true,
+					'value' => true,
+				),
+				'button' => array(
+					'type'  => true,
+					'class' => true,
+				),
+			)
+		);
 			echo wp_kses_post( (string) $args['html_submit_spinner'] );
 			echo '</div></form>';
 		}
@@ -360,14 +371,14 @@ final class Form {
 	/**
 	 * The `new_post` arguments kept for the submission: only post type, status and author-safe values.
 	 *
-	 * @param array<string,mixed> $new Caller's `new_post` array.
+	 * @param array<string,mixed> $fields Caller's `new_post` array.
 	 * @return array<string,mixed>
 	 */
-	private static function newPostFields( array $new ): array {
+	private static function newPostFields( array $fields ): array {
 		$out = array();
 		foreach ( array( 'post_type', 'post_status', 'post_title', 'post_content', 'post_parent' ) as $key ) {
-			if ( isset( $new[ $key ] ) ) {
-				$out[ $key ] = is_int( $new[ $key ] ) ? $new[ $key ] : (string) $new[ $key ];
+			if ( isset( $fields[ $key ] ) ) {
+				$out[ $key ] = is_int( $fields[ $key ] ) ? $fields[ $key ] : (string) $fields[ $key ];
 			}
 		}
 		return $out;
@@ -545,11 +556,11 @@ final class Form {
 	 * Signature binding the field list to the object and the user.
 	 *
 	 * @param string $post_id Submitted ID.
-	 * @param string $list    Comma separated field keys.
+	 * @param string $fields  Comma separated field keys.
 	 * @return string
 	 */
-	private static function sign( string $post_id, string $list ): string {
-		return wp_hash( 'nf_acf_form|' . get_current_user_id() . '|' . $post_id . '|' . $list );
+	private static function sign( string $post_id, string $fields ): string {
+		return wp_hash( 'nf_acf_form|' . get_current_user_id() . '|' . $post_id . '|' . $fields );
 	}
 
 	/**
