@@ -238,7 +238,10 @@ export function validateForm( form ) {
 		errors.singular = 'required';
 	}
 	const position = String( form.menu_position ?? '' ).trim();
-	if ( position !== '' && ! /^\d+$/.test( position ) ) {
+	if (
+		position !== '' &&
+		( ! /^\d+$/.test( position ) || +position < 1 || +position > 100 )
+	) {
 		errors.menu_position = 'number';
 	}
 	return errors;

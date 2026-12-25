@@ -108,28 +108,28 @@ final class PostTypeValidator {
 	 */
 	public static function generatedLabels( string $singular, string $plural ): array {
 		return array(
-			'name'                  => $plural,
-			'singular_name'         => $singular,
+			'name'               => $plural,
+			'singular_name'      => $singular,
 			/* translators: %s: singular label. */
-			'add_new_item'          => sprintf( __( 'Add new %s', 'normalized-fields' ), $singular ),
+			'add_new_item'       => sprintf( __( 'Add new %s', 'normalized-fields' ), $singular ),
 			/* translators: %s: singular label. */
-			'edit_item'             => sprintf( __( 'Edit %s', 'normalized-fields' ), $singular ),
+			'edit_item'          => sprintf( __( 'Edit %s', 'normalized-fields' ), $singular ),
 			/* translators: %s: singular label. */
-			'new_item'              => sprintf( __( 'New %s', 'normalized-fields' ), $singular ),
+			'new_item'           => sprintf( __( 'New %s', 'normalized-fields' ), $singular ),
 			/* translators: %s: singular label. */
-			'view_item'             => sprintf( __( 'View %s', 'normalized-fields' ), $singular ),
+			'view_item'          => sprintf( __( 'View %s', 'normalized-fields' ), $singular ),
 			/* translators: %s: plural label. */
-			'search_items'          => sprintf( __( 'Search %s', 'normalized-fields' ), $plural ),
+			'search_items'       => sprintf( __( 'Search %s', 'normalized-fields' ), $plural ),
 			/* translators: %s: plural label. */
-			'not_found'             => sprintf( __( 'No %s found', 'normalized-fields' ), $plural ),
+			'not_found'          => sprintf( __( 'No %s found', 'normalized-fields' ), $plural ),
 			/* translators: %s: plural label. */
-			'not_found_in_trash'    => sprintf( __( 'No %s found in the trash', 'normalized-fields' ), $plural ),
-			'all_items'             => $plural,
-			'menu_name'             => $plural,
+			'not_found_in_trash' => sprintf( __( 'No %s found in the trash', 'normalized-fields' ), $plural ),
+			'all_items'          => $plural,
+			'menu_name'          => $plural,
 			/* translators: %s: singular label. */
-			'archives'              => sprintf( __( '%s archives', 'normalized-fields' ), $singular ),
+			'archives'           => sprintf( __( '%s archives', 'normalized-fields' ), $singular ),
 			/* translators: %s: plural label. */
-			'items_list'            => sprintf( __( '%s list', 'normalized-fields' ), $plural ),
+			'items_list'         => sprintf( __( '%s list', 'normalized-fields' ), $plural ),
 		);
 	}
 
@@ -208,7 +208,7 @@ final class PostTypeValidator {
 		if ( '' === $d['plural'] ) {
 			$d['plural'] = $d['singular'];
 		}
-		$d['labels']      = self::labels( $input['labels'] ?? array(), $d['singular'], $d['plural'] );
+		$d['labels'] = self::labels( $input['labels'] ?? array(), $d['singular'], $d['plural'] );
 
 		$d['description'] = sanitize_textarea_field( (string) ( $input['description'] ?? '' ) );
 		foreach ( array( 'public', 'hierarchical', 'has_archive', 'show_in_rest', 'rewrite_with_front', 'active' ) as $flag ) {
