@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace NF\Admin;
 
+use NF\Definitions\DefinitionKind;
+use NF\Definitions\DefinitionReader;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -209,10 +212,9 @@ final class OptionsPageRegistry {
 	 * @return array<string,array<string,mixed>>
 	 */
 	public function stored(): array {
-		$raw = get_option( self::OPTION, array() );
 		$out = array();
-		foreach ( is_array( $raw ) ? $raw : array() as $slug => $page ) {
-			if ( is_array( $page ) && '' !== $slug ) {
+		foreach ( DefinitionReader::all( DefinitionKind::OptionsPage ) as $slug => $page ) {
+			if ( '' !== (string) $slug ) {
 				// PHP turns a slug such as `2026` into an integer key.
 				$out[ $slug ] = self::normalise( $page + array( 'slug' => (string) $slug ) );
 			}
@@ -336,7 +338,7 @@ final class OptionsPageRegistry {
 	 * @return void
 	 */
 	private function persist( array $stored, bool $notify = true ): void {
-		update_option( self::OPTION, array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $stored ), false );
+		DefinitionReader::replace( DefinitionKind::OptionsPage, array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $stored ) );
 		if ( $notify ) {
 			/**
 			 * Fires after the stored options pages changed.

@@ -32,6 +32,9 @@ final class DefinitionReader {
 	private const LEGACY = array(
 		'post_type' => array( 'nf_post_types', 'nf_post_types_compiled' ),
 		'taxonomy'  => array( 'nf_taxonomies', 'nf_taxonomies_compiled' ),
+		// These two never had an autoloaded compiled copy: the stored option itself is the signal.
+		'collection'   => array( 'nf_collections', '' ),
+		'options_page' => array( 'nf_options_pages', '' ),
 	);
 
 	/**
@@ -127,6 +130,36 @@ final class DefinitionReader {
 	}
 
 	/**
+	 * Create or replace one definition. Definitions an earlier version kept in options are moved into the table first.
+	 *
+	 * @param DefinitionKind      $kind     Kind.
+	 * @param string              $key      Definition key.
+	 * @param array<string,mixed> $settings Settings; `active` says whether it is on (default on).
+	 * @return bool False when the write was skipped or failed.
+	 */
+	public static function put( DefinitionKind $kind, string $key, array $settings ): bool {
+		$defs         = self::all( $kind );
+		$defs[ $key ] = array( 'active' => $settings['active'] ?? true ) + $settings;
+		return self::replace( $kind, $defs );
+	}
+
+	/**
+	 * Delete one definition.
+	 *
+	 * @param DefinitionKind $kind Kind.
+	 * @param string         $key  Definition key.
+	 * @return bool False when it did not exist or the write failed.
+	 */
+	public static function remove( DefinitionKind $kind, string $key ): bool {
+		$defs = self::all( $kind );
+		if ( ! isset( $defs[ $key ] ) ) {
+			return false;
+		}
+		unset( $defs[ $key ] );
+		return self::replace( $kind, $defs );
+	}
+
+	/**
 	 * Drop what this request and the object cache hold, after a write or when a test changes the table directly.
 	 *
 	 * @return void
@@ -187,7 +220,7 @@ final class DefinitionReader {
 	 */
 	private static function legacy( DefinitionKind $kind ): array {
 		$names = self::LEGACY[ $kind->value ] ?? null;
-		if ( null === $names || ! array_key_exists( $names[1], wp_load_alloptions() ) ) {
+		if ( null === $names || ( '' !== $names[1] && ! array_key_exists( $names[1], wp_load_alloptions() ) ) ) {
 			return array();
 		}
 		$raw = get_option( $names[0], array() );

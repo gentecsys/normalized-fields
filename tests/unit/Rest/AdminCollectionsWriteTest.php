@@ -16,11 +16,14 @@ use NF\Rest\AdminCollectionsController;
  */
 class AdminCollectionsWriteTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
 	/**
 	 * Reset state.
 	 */
 	public function tear_down(): void {
-		delete_option( CollectionRepository::OPTION );
+		$this->tear_down_definitions();
+		$this->reset_definitions();
 		wp_set_current_user( 0 );
 		$GLOBALS['wp_rest_server'] = null;
 		parent::tear_down();

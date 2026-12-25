@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
+
 use NF\Acf\LocalRegistry;
 use NF\Admin\OptionsPageRegistry;
 use NF\Admin\OptionsPages;
@@ -16,12 +18,22 @@ use NF\Admin\OptionsPages;
  */
 class OptionsPageRegistryTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
+	/**
+	 * Empty the definitions table.
+	 */
+	public function tear_down(): void {
+		$this->tear_down_definitions();
+		parent::tear_down();
+	}
+
 	/**
 	 * Clean the stored option.
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		delete_option( OptionsPageRegistry::OPTION );
+		$this->reset_definitions();
 	}
 
 	/**

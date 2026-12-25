@@ -13,6 +13,8 @@ use NF\Collections\JsonSync;
  */
 class JsonSyncTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
 	/**
 	 * Temporary folder.
 	 *
@@ -33,6 +35,7 @@ class JsonSyncTest extends WP_UnitTestCase {
 	 * Clean up.
 	 */
 	public function tear_down(): void {
+		$this->tear_down_definitions();
 		$files = glob( $this->dir . '/*' );
 		foreach ( is_array( $files ) ? $files : array() as $f ) {
 			wp_delete_file( $f );
@@ -40,7 +43,7 @@ class JsonSyncTest extends WP_UnitTestCase {
 		if ( is_dir( $this->dir ) ) {
 			rmdir( $this->dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 		}
-		delete_option( CollectionRepository::OPTION );
+		$this->reset_definitions();
 		delete_option( JsonSync::OPTION );
 		delete_option( JsonSync::HASHES );
 		remove_all_actions( 'nf/collections/saved' );

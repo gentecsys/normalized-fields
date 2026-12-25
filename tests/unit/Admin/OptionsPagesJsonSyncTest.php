@@ -16,6 +16,8 @@ use NF\Collections\OptionsPageRules;
  */
 class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
 	/**
 	 * Temporary folder.
 	 *
@@ -55,6 +57,7 @@ class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
 	 * Clean up.
 	 */
 	public function tear_down(): void {
+		$this->tear_down_definitions();
 		$files = glob( $this->dir . '/*' );
 		foreach ( is_array( $files ) ? $files : array() as $f ) {
 			wp_delete_file( $f );
@@ -62,10 +65,10 @@ class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
 		if ( is_dir( $this->dir ) ) {
 			rmdir( $this->dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 		}
-		delete_option( OptionsPageRegistry::OPTION );
+		$this->reset_definitions();
 		delete_option( OptionsPagesJsonSync::HASH );
 		delete_option( JsonSync::OPTION );
-		delete_option( CollectionRepository::OPTION );
+		$this->reset_definitions();
 		remove_all_actions( 'nf/options_pages/saved' );
 		remove_all_actions( 'nf/options_pages/renamed' );
 		remove_all_actions( 'admin_init' );

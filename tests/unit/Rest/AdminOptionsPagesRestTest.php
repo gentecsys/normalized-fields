@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
+
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray
 
 use NF\Admin\OptionsPageRegistry;
@@ -16,6 +18,8 @@ use NF\Rest\AdminOptionsPagesController;
  * Options pages REST CRUD.
  */
 class AdminOptionsPagesRestTest extends WP_UnitTestCase {
+
+	use ResetsDefinitions;
 
 	/**
 	 * Registry under test.
@@ -36,7 +40,7 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		delete_option( OptionsPageRegistry::OPTION );
+		$this->reset_definitions();
 		$this->pages       = new OptionsPageRegistry();
 		$this->collections = new NF\Acf\LocalRegistry();
 	}
@@ -45,9 +49,10 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	 * Reset the REST server and user.
 	 */
 	public function tear_down(): void {
+		$this->tear_down_definitions();
 		wp_set_current_user( 0 );
 		$GLOBALS['wp_rest_server'] = null;
-		delete_option( OptionsPageRegistry::OPTION );
+		$this->reset_definitions();
 		// The ACF function tests fill the plugin's shared registry: start the next test clean.
 		$prop = new ReflectionProperty( NF\Plugin::class, 'optionsPages' );
 		$prop->setValue( null, null );

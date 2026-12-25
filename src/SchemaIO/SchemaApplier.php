@@ -114,12 +114,14 @@ final class SchemaApplier {
 			$results[] = $out;
 		}
 		if ( ! $dryRun && array() !== $write ) {
-			$all = $this->repository->all();
+			$before = $this->repository->all();
+			$all    = $before;
 			foreach ( $write as $key => $clean ) {
 				$all[ $key ] = $clean;
 			}
-			$before = get_option( CollectionRepository::OPTION, null );
-			update_option( CollectionRepository::OPTION, $all, false );
+			if ( ! $this->repository->replaceAll( $all ) ) {
+				throw new \RuntimeException( 'The collections could not be stored.' );
+			}
 			try {
 				nf_db()->transaction(
 					function () use ( $write, $byKey ): bool {
@@ -132,11 +134,7 @@ final class SchemaApplier {
 				);
 			} catch ( \Throwable $e ) {
 				// The data step rolled back: put the old definitions back, so they still match the stored values.
-				if ( null === $before ) {
-					delete_option( CollectionRepository::OPTION );
-				} else {
-					update_option( CollectionRepository::OPTION, $before, false );
-				}
+				$this->repository->replaceAll( $before );
 				throw $e;
 			}
 			foreach ( $write as $clean ) {
