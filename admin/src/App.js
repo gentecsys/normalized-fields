@@ -12,6 +12,7 @@ import CollectionBuilder from './CollectionBuilder';
 import NoticeBar from './NoticeBar';
 import OptionsPageEditor from './optionspages/OptionsPageEditor';
 import OptionsPagesScreen from './optionspages/OptionsPagesScreen';
+import PostTypeEditor from './posttypes/PostTypeEditor';
 import PostTypesScreen from './posttypes/PostTypesScreen';
 import SettingsScreen from './settings/SettingsScreen';
 import ToastRegion from './toasts/ToastRegion';
@@ -323,7 +324,19 @@ export default function App() {
 	}
 
 	if ( current === 'post-types' ) {
-		screen = <PostTypesScreen />;
+		screen = item ? (
+			<PostTypeEditor
+				key={ item }
+				typeKey={ item }
+				onBack={ () => navigate( 'post-types' ) }
+				onSaved={ ( key ) => navigate( 'post-types', key, true ) }
+				onDirty={ setDirty }
+			/>
+		) : (
+			<PostTypesScreen
+				onOpen={ ( key ) => navigate( 'post-types', key ) }
+			/>
+		);
 	}
 
 	if ( current === 'tools' ) {

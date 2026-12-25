@@ -100,6 +100,40 @@ final class PostTypeValidator {
 	public const SUPPORTS = array( 'title', 'editor', 'author', 'thumbnail', 'excerpt', 'trackbacks', 'custom-fields', 'comments', 'revisions', 'page-attributes', 'post-formats' );
 
 	/**
+	 * Label keys a definition may override, with the text generated from the singular and plural labels.
+	 *
+	 * @param string $singular Singular label.
+	 * @param string $plural   Plural label.
+	 * @return array<string,string>
+	 */
+	public static function generatedLabels( string $singular, string $plural ): array {
+		return array(
+			'name'                  => $plural,
+			'singular_name'         => $singular,
+			/* translators: %s: singular label. */
+			'add_new_item'          => sprintf( __( 'Add new %s', 'normalized-fields' ), $singular ),
+			/* translators: %s: singular label. */
+			'edit_item'             => sprintf( __( 'Edit %s', 'normalized-fields' ), $singular ),
+			/* translators: %s: singular label. */
+			'new_item'              => sprintf( __( 'New %s', 'normalized-fields' ), $singular ),
+			/* translators: %s: singular label. */
+			'view_item'             => sprintf( __( 'View %s', 'normalized-fields' ), $singular ),
+			/* translators: %s: plural label. */
+			'search_items'          => sprintf( __( 'Search %s', 'normalized-fields' ), $plural ),
+			/* translators: %s: plural label. */
+			'not_found'             => sprintf( __( 'No %s found', 'normalized-fields' ), $plural ),
+			/* translators: %s: plural label. */
+			'not_found_in_trash'    => sprintf( __( 'No %s found in the trash', 'normalized-fields' ), $plural ),
+			'all_items'             => $plural,
+			'menu_name'             => $plural,
+			/* translators: %s: singular label. */
+			'archives'              => sprintf( __( '%s archives', 'normalized-fields' ), $singular ),
+			/* translators: %s: plural label. */
+			'items_list'            => sprintf( __( '%s list', 'normalized-fields' ), $plural ),
+		);
+	}
+
+	/**
 	 * Definition with every setting at its default.
 	 *
 	 * @return array<string,mixed>
@@ -110,6 +144,7 @@ final class PostTypeValidator {
 			'singular'           => '',
 			'plural'             => '',
 			'description'        => '',
+			'labels'             => array(),
 			'public'             => true,
 			'hierarchical'       => false,
 			'has_archive'        => false,
@@ -173,6 +208,8 @@ final class PostTypeValidator {
 		if ( '' === $d['plural'] ) {
 			$d['plural'] = $d['singular'];
 		}
+		$d['labels']      = self::labels( $input['labels'] ?? array(), $d['singular'], $d['plural'] );
+
 		$d['description'] = sanitize_textarea_field( (string) ( $input['description'] ?? '' ) );
 		foreach ( array( 'public', 'hierarchical', 'has_archive', 'show_in_rest', 'rewrite_with_front', 'active' ) as $flag ) {
 			$d[ $flag ] = array_key_exists( $flag, $input ) ? (bool) filter_var( $input[ $flag ], FILTER_VALIDATE_BOOLEAN ) : $d[ $flag ];
@@ -245,5 +282,26 @@ final class PostTypeValidator {
 			);
 		}
 		return $d;
+	}
+
+	/**
+	 * Keep only the labels a person changed: known keys whose text differs from the generated one.
+	 *
+	 * @param mixed  $input    Raw `labels` value.
+	 * @param string $singular Singular label.
+	 * @param string $plural   Plural label.
+	 * @return array<string,string>
+	 */
+	private static function labels( mixed $input, string $singular, string $plural ): array {
+		$out       = array();
+		$generated = self::generatedLabels( $singular, $plural );
+		foreach ( is_array( $input ) ? $input : array() as $name => $text ) {
+			$name = (string) $name;
+			$text = is_scalar( $text ) ? trim( sanitize_text_field( (string) $text ) ) : '';
+			if ( isset( $generated[ $name ] ) && '' !== $text && $text !== $generated[ $name ] ) {
+				$out[ $name ] = $text;
+			}
+		}
+		return $out;
 	}
 }

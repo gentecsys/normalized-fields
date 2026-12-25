@@ -1992,3 +1992,42 @@ a.nf-collection-title:focus-visible {
 	padding-left: 18px;
 	list-style: disc;
 }
+
+.nf-post-type-editor {
+	display: grid;
+	gap: 16px;
+	max-width: 880px;
+}
+
+.nf-post-type-editor__title {
+	margin: 0;
+}
+
+.nf-post-type-panel {
+	display: grid;
+	gap: 16px;
+	padding: 20px;
+}
+
+.nf-post-type-panel__title {
+	margin: 0;
+	font-size: 16px;
+}
+
+.nf-post-type-labels,
+.nf-post-type-supports {
+	display: grid;
+	gap: 12px 24px;
+	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.nf-post-type-supports {
+	border: 0;
+	margin: 0;
+	padding: 0;
+}
+
+.nf-post-type-editor__actions {
+	display: flex;
+	gap: 8px;
+}

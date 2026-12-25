@@ -10,7 +10,7 @@ import {
 } from '@wordpress/components';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { copy, trash, unseen } from '@wordpress/icons';
+import { copy, pencil, trash, unseen } from '@wordpress/icons';
 import { notify } from '../toasts/store';
 import {
 	errorText,
@@ -315,7 +315,7 @@ function DeleteModal( { items, closeModal, onDeleted, moveTo } ) {
 	);
 }
 
-export default function PostTypesScreen() {
+export default function PostTypesScreen( { onOpen } ) {
 	const [ state, setState ] = useState( {
 		status: 'loading',
 		items: [],
@@ -399,6 +399,14 @@ export default function PostTypesScreen() {
 	const actions = useMemo(
 		() => [
 			{
+				id: 'edit',
+				label: __( 'Edit', 'normalized-fields' ),
+				icon: pencil,
+				isPrimary: true,
+				isEligible: stored,
+				callback: ( items ) => onOpen( items[ 0 ].key ),
+			},
+			{
 				id: 'toggle',
 				label: ( items ) =>
 					items[ 0 ]?.active
@@ -453,7 +461,7 @@ export default function PostTypesScreen() {
 			},
 		],
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[ state.moveTo ]
+		[ state.moveTo, onOpen ]
 	);
 
 	const fields = useMemo(

@@ -243,23 +243,7 @@ final class PostTypeRegistry {
 		) : false;
 		$args     = array(
 			'label'           => $plural,
-			'labels'          => array(
-				'name'          => $plural,
-				'singular_name' => $singular,
-				/* translators: %s: singular label. */
-				'add_new_item'  => sprintf( __( 'Add new %s', 'normalized-fields' ), $singular ),
-				/* translators: %s: singular label. */
-				'edit_item'     => sprintf( __( 'Edit %s', 'normalized-fields' ), $singular ),
-				/* translators: %s: singular label. */
-				'new_item'      => sprintf( __( 'New %s', 'normalized-fields' ), $singular ),
-				/* translators: %s: singular label. */
-				'view_item'     => sprintf( __( 'View %s', 'normalized-fields' ), $singular ),
-				/* translators: %s: plural label. */
-				'search_items'  => sprintf( __( 'Search %s', 'normalized-fields' ), $plural ),
-				/* translators: %s: plural label. */
-				'not_found'     => sprintf( __( 'No %s found', 'normalized-fields' ), $plural ),
-				'all_items'     => $plural,
-			),
+			'labels'          => array_merge( PostTypeValidator::generatedLabels( $singular, $plural ), (array) ( $def['labels'] ?? array() ) ),
 			'description'     => $def['description'],
 			'public'          => $public,
 			'hierarchical'    => (bool) $def['hierarchical'],
