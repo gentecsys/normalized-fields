@@ -6,12 +6,13 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Icon, category, cog, page, tool } from '@wordpress/icons';
+import { Icon, category, cog, page, postList, tool } from '@wordpress/icons';
 import CollectionsList from './CollectionsList';
 import CollectionBuilder from './CollectionBuilder';
 import NoticeBar from './NoticeBar';
 import OptionsPageEditor from './optionspages/OptionsPageEditor';
 import OptionsPagesScreen from './optionspages/OptionsPagesScreen';
+import PostTypesScreen from './posttypes/PostTypesScreen';
 import SettingsScreen from './settings/SettingsScreen';
 import ToastRegion from './toasts/ToastRegion';
 import ToolsScreen from './tools/ToolsScreen';
@@ -40,6 +41,12 @@ const SECTIONS = [
 		name: 'options-pages',
 		title: __( 'Options pages', 'normalized-fields' ),
 		icon: page,
+		standaloneOnly: true,
+	},
+	{
+		name: 'post-types',
+		title: __( 'Post types', 'normalized-fields' ),
+		icon: postList,
 		standaloneOnly: true,
 	},
 	{ name: 'tools', title: __( 'Tools', 'normalized-fields' ), icon: tool },
@@ -313,6 +320,10 @@ export default function App() {
 				onOpen={ ( slug ) => navigate( 'options-pages', slug ) }
 			/>
 		);
+	}
+
+	if ( current === 'post-types' ) {
+		screen = <PostTypesScreen />;
 	}
 
 	if ( current === 'tools' ) {

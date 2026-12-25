@@ -12,6 +12,7 @@ namespace NF\Rest;
 use NF\Core\Jobs\JobRunner;
 use NF\PostTypes\LocationRules;
 use NF\PostTypes\PostTypePostsJob;
+use NF\PostTypes\PostTypeRegistrar;
 use NF\PostTypes\PostTypeRegistry;
 use NF\PostTypes\PostTypeValidator;
 
@@ -119,6 +120,8 @@ final class AdminPostTypesController {
 		return $this->respond(
 			array(
 				'post_types' => array_values( array_map( array( $this, 'shape' ), $this->types->all() ) ),
+				'code_types' => $this->codeTypes(),
+				'move_to'    => $this->moveChoices(),
 				'supports'   => PostTypeValidator::SUPPORTS,
 			)
 		);
@@ -292,8 +295,58 @@ final class AdminPostTypesController {
 		return $def + array(
 			'source'     => 'nf',
 			'registered' => post_type_exists( (string) $def['key'] ),
+			'runtime'    => PostTypeRegistrar::state( $def ),
 			'counts'     => $this->counts( (string) $def['key'] ),
 		);
+	}
+
+	/**
+	 * Post types a theme or plugin registered (not WordPress, not stored here), read-only, with an admin screen.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function codeTypes(): array {
+		$stored = array_keys( $this->types->all() );
+		$out    = array();
+		foreach ( get_post_types( array( '_builtin' => false ), 'objects' ) as $key => $object ) {
+			if ( in_array( $key, $stored, true ) || ! $object->show_ui ) {
+				continue;
+			}
+			$counts = array();
+			foreach ( (array) wp_count_posts( (string) $key ) as $status => $n ) {
+				if ( (int) $n > 0 ) {
+					$counts[ (string) $status ] = (int) $n;
+				}
+			}
+			$out[] = array(
+				'key'      => (string) $key,
+				'plural'   => (string) $object->label,
+				'singular' => (string) ( $object->labels->singular_name ?? $object->label ),
+				'public'   => (bool) $object->public,
+				'source'   => 'code',
+				'active'   => true,
+				'counts'   => $counts,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Content post types posts can be moved to when a type is deleted.
+	 *
+	 * @return array<int,array{key:string,label:string}>
+	 */
+	private function moveChoices(): array {
+		$out = array();
+		foreach ( get_post_types( array( 'show_ui' => true ), 'objects' ) as $key => $object ) {
+			if ( self::moveTarget( (string) $key ) ) {
+				$out[] = array(
+					'key'   => (string) $key,
+					'label' => (string) $object->label,
+				);
+			}
+		}
+		return $out;
 	}
 
 	/**

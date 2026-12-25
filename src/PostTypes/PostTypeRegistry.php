@@ -204,6 +204,11 @@ final class PostTypeRegistry {
 					__( '%s (copy)', 'normalized-fields' ),
 					$def['singular']
 				),
+				'plural'       => sprintf(
+					/* translators: %s: post type plural label. */
+					__( '%s (copy)', 'normalized-fields' ),
+					$def['plural']
+				),
 				'rewrite_slug' => '',
 				'rest_base'    => '',
 				'query_var'    => '',
