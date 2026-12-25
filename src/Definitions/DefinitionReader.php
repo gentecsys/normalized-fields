@@ -79,22 +79,24 @@ final class DefinitionReader {
 	/**
 	 * Every definition of one kind, active or not.
 	 *
-	 * @param DefinitionKind $kind Kind.
-	 * @return array<string,array<string,mixed>> Settings by key; `active` is the stored column.
+	 * @param DefinitionKind $kind       Kind.
+	 * @param bool           $withActive Add the stored `active` column to each definition; false returns the settings exactly as saved.
+	 * @return array<string,array<string,mixed>> Settings by key.
 	 */
-	public static function all( DefinitionKind $kind ): array {
-		$blog = get_current_blog_id();
-		if ( isset( self::$all[ $blog ][ $kind->value ] ) ) {
-			return self::$all[ $blog ][ $kind->value ];
+	public static function all( DefinitionKind $kind, bool $withActive = true ): array {
+		$blog  = get_current_blog_id();
+		$cache = $kind->value . ( $withActive ? '' : ':raw' );
+		if ( isset( self::$all[ $blog ][ $cache ] ) ) {
+			return self::$all[ $blog ][ $cache ];
 		}
 		$out = array();
 		foreach ( self::store()->all( $kind ) as $key => $row ) {
-			$out[ $key ] = array( 'active' => $row['active'] ) + $row['settings'];
+			$out[ $key ] = $withActive ? array( 'active' => $row['active'] ) + $row['settings'] : $row['settings'];
 		}
 		if ( array() === $out ) {
 			$out = self::legacy( $kind );
 		}
-		self::$all[ $blog ][ $kind->value ] = $out;
+		self::$all[ $blog ][ $cache ] = $out;
 		return $out;
 	}
 
@@ -110,7 +112,7 @@ final class DefinitionReader {
 		$current = $store->all( $kind );
 		$ok      = true;
 		foreach ( $defs as $key => $settings ) {
-			$active = ! empty( $settings['active'] );
+			$active = (bool) ( $settings['active'] ?? true );
 			$old    = $current[ (string) $key ] ?? null;
 			if ( null !== $old && $old['active'] === $active && wp_json_encode( $old['settings'] ) === wp_json_encode( $settings ) ) {
 				continue;
@@ -139,7 +141,7 @@ final class DefinitionReader {
 	 */
 	public static function put( DefinitionKind $kind, string $key, array $settings ): bool {
 		$defs         = self::all( $kind );
-		$defs[ $key ] = array( 'active' => $settings['active'] ?? true ) + $settings;
+		$defs[ $key ] = $settings;
 		return self::replace( $kind, $defs );
 	}
 
@@ -227,7 +229,7 @@ final class DefinitionReader {
 		$out = array();
 		foreach ( is_array( $raw ) ? $raw : array() as $key => $def ) {
 			if ( is_array( $def ) ) {
-				$out[ (string) $key ] = $def + array( 'active' => true );
+				$out[ (string) $key ] = $def;
 			}
 		}
 		return $out;

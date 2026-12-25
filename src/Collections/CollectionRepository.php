@@ -31,7 +31,7 @@ final class CollectionRepository {
 	 * @return array<string,array<string,mixed>>
 	 */
 	public function all(): array {
-		$stored = DefinitionReader::all( DefinitionKind::Collection );
+		$stored = DefinitionReader::all( DefinitionKind::Collection, false );
 		$out    = array();
 		foreach ( $stored as $key => $group ) {
 			if ( '' !== (string) $key ) {
@@ -80,7 +80,7 @@ final class CollectionRepository {
 	 * @return bool False when a write failed.
 	 */
 	public function replaceAll( array $groups ): bool {
-		return DefinitionReader::replace( DefinitionKind::Collection, array_map( static fn( array $g ): array => array( 'active' => $g['active'] ?? true ) + $g, $groups ) );
+		return DefinitionReader::replace( DefinitionKind::Collection, $groups );
 	}
 
 	/**
