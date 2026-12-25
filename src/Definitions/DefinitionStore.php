@@ -19,16 +19,21 @@ defined( 'ABSPATH' ) || exit;
  * One row per (kind, key) in `nf_definitions`, reached only through the backend adapter. The settings array is stored
  * as JSON text and read back as the same array, including integer keys and nested maps.
  *
- * Every write bumps a version token in `nf_meta`, in the same transaction, so a cache can key on `version()`. While the
+ * Every write replaces a version token, kept as the row (`meta`, `version`) of the same table, in the same transaction, so a cache can key on `version()`. While the
  * schema is behind nothing is read or written: reads are empty, writes return false and fire
  * `nf/definitions/write_skipped`.
  */
 final class DefinitionStore {
 
 	/**
-	 * Meta key holding the version token.
+	 * Kind and key of the row holding the version token. It is inactive and never listed.
 	 */
-	public const VERSION_KEY = 'definitions_version';
+	public const VERSION_KIND = 'meta';
+
+	/**
+	 * Key of the version row.
+	 */
+	public const VERSION_KEY = 'version';
 
 	/**
 	 * Constructor.
@@ -120,7 +125,7 @@ final class DefinitionStore {
 			do_action( 'nf/definitions/write_skipped', $kind->value, $key ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
-		$json = wp_json_encode( $settings, JSON_PARTIAL_OUTPUT_ON_ERROR );
+		$json = wp_json_encode( $settings );
 		if ( ! is_string( $json ) ) {
 			return false;
 		}
@@ -181,20 +186,24 @@ final class DefinitionStore {
 		if ( ! $this->isCurrent() ) {
 			return '';
 		}
-		$rows = $this->db->select( 'SELECT meta_value FROM ' . $this->db->table( 'nf_meta' ) . ' WHERE meta_key = ?', array( self::VERSION_KEY ) );
-		return isset( $rows[0]['meta_value'] ) ? (string) $rows[0]['meta_value'] : '';
+		$rows  = $this->db->select(
+			'SELECT settings FROM ' . $this->db->table( 'nf_definitions' ) . ' WHERE kind = ? AND def_key = ?',
+			array( self::VERSION_KIND, self::VERSION_KEY )
+		);
+		$token = isset( $rows[0]['settings'] ) ? json_decode( (string) $rows[0]['settings'], true ) : '';
+		return is_string( $token ) ? $token : '';
 	}
 
 	/**
-	 * Replace the version token (inside the writer's transaction). A random token, not a counter: two writers can never
-	 * end on the same value.
+	 * Replace the version token (inside the writer's transaction). A random token, stored as a JSON string
+	 * because the PostgreSQL column is `json`; two writers can never end on the same value.
 	 *
 	 * @return void
 	 */
 	private function bump(): void {
 		$this->db->execute(
-			$this->db->dialect()->upsert( $this->db->table( 'nf_meta' ), array( 'meta_key' ), array( 'meta_value' ) ),
-			array( self::VERSION_KEY, bin2hex( random_bytes( 8 ) ) )
+			$this->db->dialect()->upsert( $this->db->table( 'nf_definitions' ), array( 'kind', 'def_key' ), array( 'active', 'settings', 'updated', 'updated_by' ) ),
+			array( self::VERSION_KIND, self::VERSION_KEY, 0, '"' . bin2hex( random_bytes( 8 ) ) . '"', gmdate( 'Y-m-d H:i:s' ), 0 )
 		);
 	}
 

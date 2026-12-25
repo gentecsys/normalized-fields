@@ -36,7 +36,7 @@ final class P005Definitions implements PgsqlMigrationInterface {
 		return array(
 			"CREATE TABLE nf_definitions (
   site_id integer NOT NULL,
-  kind varchar(20) NOT NULL CHECK (kind IN ('collection','post_type','taxonomy','options_page')),
+  kind varchar(20) NOT NULL CHECK (kind IN ('collection','post_type','taxonomy','options_page','meta')),
   def_key varchar(191) NOT NULL COLLATE {$c},
   active smallint NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
   settings json NOT NULL,

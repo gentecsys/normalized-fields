@@ -31,8 +31,7 @@ class DefinitionStoreTest extends WP_UnitTestCase {
 		NF\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_definitions' ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_meta' ) . ' WHERE meta_key = ?', array( DefinitionStore::VERSION_KEY ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_definitions' ) ); // Also clears the version row.
 		$this->store = new DefinitionStore( $db );
 	}
 
