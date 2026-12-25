@@ -33,6 +33,11 @@ final class Upgrader {
 	public const OPTION = 'nf_db_version';
 
 	/**
+	 * Option holding which PostgreSQL schema (host, database, schema, migration count) the migrator last completed.
+	 */
+	public const PGSQL_OPTION = 'nf_pgsql_schema';
+
+	/**
 	 * Migrations, run in version order.
 	 *
 	 * @var MigrationInterface[]
@@ -190,7 +195,7 @@ final class Upgrader {
 		if ( function_exists( 'set_time_limit' ) ) {
 			set_time_limit( 0 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged
 		}
-		if ( self::isCurrent() ) {
+		if ( self::isCurrent() && ! $this->pgsqlPending() ) {
 			return 'current';
 		}
 		if ( $this->maybe_upgrade() ) {
@@ -298,7 +303,7 @@ final class Upgrader {
 	 */
 	private function runUpgrade(): bool {
 		$this->error = null;
-		if ( self::isCurrent() ) {
+		if ( self::isCurrent() && ! $this->pgsqlPending() ) {
 			return false;
 		}
 		if ( ! $this->acquireLock() ) {
@@ -309,34 +314,18 @@ final class Upgrader {
 			wp_cache_delete( self::OPTION, 'options' );
 			wp_cache_delete( 'alloptions', 'options' );
 			$stored = (int) get_option( self::OPTION, 0 );
-			if ( $stored >= self::SCHEMA_VERSION ) {
+			$mysql  = $stored < self::SCHEMA_VERSION;
+			if ( ! $mysql && ! $this->pgsqlPending() ) {
 				return false;
 			}
-			$due = array_values(
-				array_filter(
-					$this->migrations,
-					static fn( MigrationInterface $m ): bool => $m->version() > $stored && $m->version() <= self::SCHEMA_VERSION
-				)
-			);
-			// Multi-column changes first, so dbDelta finds nothing left to alter column by column.
-			foreach ( $due as $migration ) {
-				if ( $migration instanceof Migrations\BeforeSchemaInterface ) {
-					$migration->up();
-				}
-			}
-			Schema::install();
-			foreach ( $due as $migration ) {
-				if ( ! $migration instanceof Migrations\BeforeSchemaInterface ) {
-					$migration->up();
-				}
+			if ( $mysql ) {
+				$this->upgradeMysql( $stored );
 			}
 			// With PostgreSQL configured its schema is brought up to date in the same run; a failure keeps the version behind.
 			$this->migratePgsql();
-			// An option that doesn't exist costs a query in every request that asks for it.
-			foreach ( array( Store::OFF_TYPE_OPTION, Store::EMPTY_ROWS_OPTION, Pivot::BORROWED_OPTION ) as $option ) {
-				add_option( $option, array(), '', true );
+			if ( $mysql ) {
+				update_option( self::OPTION, self::SCHEMA_VERSION, true );
 			}
-			update_option( self::OPTION, self::SCHEMA_VERSION, true );
 			delete_option( self::FAILED );
 			return true;
 		} catch ( \Throwable $e ) {
@@ -377,6 +366,51 @@ final class Upgrader {
 	}
 
 	/**
+	 * Run the MySQL side of the upgrade from the stored version.
+	 *
+	 * @param int $stored Stored schema version.
+	 * @return void
+	 */
+	private function upgradeMysql( int $stored ): void {
+		$due = array_values(
+			array_filter(
+				$this->migrations,
+				static fn( MigrationInterface $m ): bool => $m->version() > $stored && $m->version() <= self::SCHEMA_VERSION
+			)
+		);
+		// Multi-column changes first, so dbDelta finds nothing left to alter column by column.
+		foreach ( $due as $migration ) {
+			if ( $migration instanceof Migrations\BeforeSchemaInterface ) {
+				$migration->up();
+			}
+		}
+		Schema::install();
+		foreach ( $due as $migration ) {
+			if ( ! $migration instanceof Migrations\BeforeSchemaInterface ) {
+				$migration->up();
+			}
+		}
+		// An option that doesn't exist costs a query in every request that asks for it.
+		foreach ( array( Store::OFF_TYPE_OPTION, Store::EMPTY_ROWS_OPTION, Pivot::BORROWED_OPTION ) as $option ) {
+			add_option( $option, array(), '', true );
+		}
+	}
+
+	/**
+	 * Whether PostgreSQL is configured and its schema has not been brought to the current version. Tracked apart from
+	 * the MySQL version so a site that is already current can adopt PostgreSQL; reads constants and one option only,
+	 * never connects.
+	 *
+	 * @return bool
+	 */
+	private function pgsqlPending(): bool {
+		if ( null !== $this->pgsqlMigrate ) {
+			return false;
+		}
+		return \NF\Backend\BackendFactory::isPgsql() && get_option( self::PGSQL_OPTION, '' ) !== \NF\Backend\BackendFactory::pgsqlFingerprint();
+	}
+
+	/**
 	 * Run the PostgreSQL migrations when that backend is configured.
 	 *
 	 * @return void
@@ -386,6 +420,10 @@ final class Upgrader {
 			( $this->pgsqlMigrate )();
 			return;
 		}
-		\NF\Backend\BackendFactory::migrator()?->run();
+		$migrator = \NF\Backend\BackendFactory::migrator();
+		if ( null !== $migrator ) {
+			$migrator->run();
+			update_option( self::PGSQL_OPTION, \NF\Backend\BackendFactory::pgsqlFingerprint(), true );
+		}
 	}
 }

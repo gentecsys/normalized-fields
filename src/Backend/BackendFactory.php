@@ -82,6 +82,19 @@ final class BackendFactory {
 	}
 
 	/**
+	 * Identifies the configured PostgreSQL schema and how far NF migrates it; changes when either does. Empty on MySQL.
+	 *
+	 * @return string
+	 */
+	public static function pgsqlFingerprint(): string {
+		$config = self::config();
+		if ( null === $config ) {
+			return '';
+		}
+		return md5( $config->host . '|' . $config->port . '|' . $config->dbname . '|' . $config->schema . '|' . count( PgsqlMigrator::defaults() ) );
+	}
+
+	/**
 	 * Forget the cached settings and connection (tests).
 	 *
 	 * @return void
