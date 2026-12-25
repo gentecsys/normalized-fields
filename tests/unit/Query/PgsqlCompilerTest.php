@@ -155,16 +155,17 @@ class PgsqlCompilerTest extends TestCase {
 	public function test_seek_cursor(): void {
 		$all = $this->ids( $this->spec( array(), array( array( 'price', 'ASC' ) ) ) );
 		$q   = new QuerySpec( ObjectType::Post, 'event', array(), array(), array( array( 'price', 'ASC' ) ), 2, 0, array(), array(), array( '10.5', 101 ) );
-		$this->assertSame( array_slice( $all, array_search( 101, $all, true ) + 1, 2 ), $this->ids( $q ) );
+		$this->assertSame( array( 106, 105 ), $this->ids( $q ) );
+		$this->assertSame( array( 103, 101, 106, 105, 102 ), $all );
 	}
 
 	public function test_title_sort(): void {
 		$ids = $this->ids( $this->spec( array(), array( array( 'title', 'ASC' ) ) ) );
-		$this->assertSame( 105, $ids[0], 'A post without a title sorts first ascending.' );
+		$this->assertSame( array( 105, 101, 106, 102, 103 ), $ids, 'No title first, then ties on the lower-case title by id.' );
 	}
 
 	/**
-	 * Bitmask tests: any, all and none, including bit 63 (the sign bit of a signed bigint).
+	 * Bitmask tests: any, all and none on bits 0 to 2 (bit 63 is covered by PgsqlBackendTest).
 	 */
 	public function test_bitmask_any_all_none(): void {
 		$dict  = new Dictionary( $this->db );
