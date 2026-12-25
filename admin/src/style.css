@@ -1870,11 +1870,37 @@ a.nf-collection-title:focus-visible {
 }
 
 .nf-health__checks {
+	/* Cards share each row, so a short last row has no empty slots */
+	display: flex;
+	flex-wrap: wrap;
 	margin-bottom: 24px;
 }
 
+.nf-health__checks > .nf-tools__card {
+	flex: 1 1 300px;
+	margin: 0;
+}
+
+.nf-health__jobs :is(th, td) {
+	padding-block: 10px;
+	vertical-align: middle;
+}
+
 .nf-health__jobs :is(th, td):first-child {
-	width: 46%;
+	width: 40%;
+}
+
+.nf-health__jobs :is(th, td):nth-child(2) {
+	width: 18%;
+}
+
+.nf-health__jobs :is(th, td):nth-child(3) {
+	width: 12%;
+}
+
+.nf-health__jobs :is(th, td):last-child {
+	white-space: nowrap;
+	overflow-wrap: normal;
 }
 
 @media (max-width: 600px) {
