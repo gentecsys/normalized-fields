@@ -88,12 +88,12 @@ final class PgsqlMigrator {
 	 * @return int
 	 */
 	public function installed(): int {
-		$stmt = $this->pdo->prepare( 'SELECT to_regclass(:name) IS NOT NULL' );
+		$stmt = $this->statement( 'SELECT to_regclass(:name) IS NOT NULL' );
 		$stmt->execute( array( 'name' => '"' . $this->schema . '".nf_meta' ) );
 		if ( ! $stmt->fetchColumn() ) {
 			return 0;
 		}
-		$stmt = $this->pdo->prepare( 'SELECT meta_value FROM "' . $this->schema . '".nf_meta WHERE site_id = 0 AND meta_key = :k' );
+		$stmt = $this->statement( 'SELECT meta_value FROM "' . $this->schema . '".nf_meta WHERE site_id = 0 AND meta_key = :k' );
 		$stmt->execute( array( 'k' => self::VERSION_KEY ) );
 		$value = $stmt->fetchColumn();
 		return false === $value ? 0 : (int) $value;
@@ -106,6 +106,17 @@ final class PgsqlMigrator {
 	 */
 	public function isCurrent(): bool {
 		return $this->installed() >= $this->target();
+	}
+
+	/**
+	 * Prepare a statement on the client side: a server-side prepared statement is bound to one backend, which a
+	 * transaction-mode pooler does not guarantee outside a transaction.
+	 *
+	 * @param string $sql Statement with named placeholders.
+	 * @return \PDOStatement
+	 */
+	private function statement( string $sql ): \PDOStatement {
+		return $this->pdo->prepare( $sql, array( PDO::ATTR_EMULATE_PREPARES => true ) );
 	}
 
 	/**
@@ -137,7 +148,7 @@ final class PgsqlMigrator {
 		try {
 			// A transaction-level advisory lock is released with the transaction, on the same backend,
 			// so it is safe behind a transaction-mode pooler.
-			$lock = $this->pdo->prepare( 'SELECT pg_try_advisory_xact_lock(:k)' );
+			$lock = $this->statement( 'SELECT pg_try_advisory_xact_lock(:k)' );
 			$lock->execute( array( 'k' => self::LOCK_KEY ) );
 			if ( ! $lock->fetchColumn() ) {
 				throw new RuntimeException( 'Another PostgreSQL upgrade is running.' );
@@ -150,7 +161,7 @@ final class PgsqlMigrator {
 			foreach ( $migration->statements() as $statement ) {
 				$this->pdo->exec( $statement );
 			}
-			$stmt = $this->pdo->prepare(
+			$stmt = $this->statement(
 				'INSERT INTO nf_meta (site_id, meta_key, meta_value) VALUES (0, :k, :v)
 				ON CONFLICT (site_id, meta_key) DO UPDATE SET meta_value = EXCLUDED.meta_value'
 			);

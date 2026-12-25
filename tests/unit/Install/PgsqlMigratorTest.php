@@ -248,4 +248,36 @@ class PgsqlMigratorTest extends TestCase {
 			}
 		};
 	}
+
+	/**
+	 * Every statement the migrator prepares is emulated, so no server-side prepared statement is left to a pooler.
+	 */
+	public function test_prepares_on_the_client_side(): void {
+		$this->needServer();
+		$pdo      = new class( (string) getenv( 'NF_PGSQL_DSN' ), (string) getenv( 'NF_PGSQL_USER' ), (string) getenv( 'NF_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) ) extends PDO {
+			/**
+			 * Whether each prepare() asked for emulation.
+			 *
+			 * @var bool[]
+			 */
+			public array $emulated = array();
+
+			/**
+			 * Record the options, then prepare.
+			 *
+			 * @param string $query   Statement.
+			 * @param array  $options Driver options.
+			 * @return PDOStatement|false
+			 */
+			public function prepare( string $query, array $options = array() ): PDOStatement|false {
+				$this->emulated[] = true === ( $options[ PDO::ATTR_EMULATE_PREPARES ] ?? false );
+				return parent::prepare( $query, $options );
+			}
+		};
+		$migrator = new PgsqlMigrator( $pdo, $this->schema );
+		$migrator->run();
+		$this->assertTrue( $migrator->isCurrent() );
+		$this->assertNotEmpty( $pdo->emulated );
+		$this->assertNotContains( false, $pdo->emulated );
+	}
 }
