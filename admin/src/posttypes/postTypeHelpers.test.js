@@ -12,6 +12,7 @@ import {
 	toggleRole,
 	validateForm,
 	keyFromLabel,
+	linkPayload,
 	listItems,
 	pluralFromSingular,
 	runtimeState,
@@ -199,4 +200,26 @@ test( 'form: own capabilities detected from the stored capability type', () => {
 		false
 	);
 	assert.equal( formFromType().capability_own, false );
+} );
+
+test( 'linkPayload builds create and attach bodies and ignores incomplete choices', () => {
+	assert.equal( linkPayload( null ), null );
+	assert.equal( linkPayload( { action: 'none' } ), null );
+	assert.equal( linkPayload( { action: 'create', template: '' } ), null );
+	assert.equal( linkPayload( { action: 'attach', collection: '' } ), null );
+	assert.deepEqual(
+		linkPayload( { action: 'create', template: 'details', title: ' ' } ),
+		{ action: 'create', template: 'details' }
+	);
+	assert.deepEqual(
+		linkPayload( { action: 'create', template: 'link', title: ' Hi ' } ),
+		{ action: 'create', template: 'link', title: 'Hi' }
+	);
+	assert.deepEqual(
+		linkPayload( { action: 'attach', collection: 'group_a' } ),
+		{
+			action: 'attach',
+			collection: 'group_a',
+		}
+	);
 } );

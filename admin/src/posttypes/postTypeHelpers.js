@@ -283,3 +283,26 @@ export function toggleRole( roles, role, on ) {
 	}
 	return [ 'administrator', ...rest ];
 }
+
+/**
+ * The request body for linking a collection, or null when nothing is chosen or the choice is incomplete.
+ *
+ * @param {{action?:string, template?:string, collection?:string, title?:string}|null} choice Form choice.
+ * @return {Object|null} Body with `action` and `template` or `collection`.
+ */
+export function linkPayload( choice ) {
+	if ( ! choice ) {
+		return null;
+	}
+	if ( choice.action === 'create' && choice.template ) {
+		const body = { action: 'create', template: choice.template };
+		if ( choice.title && choice.title.trim() ) {
+			body.title = choice.title.trim();
+		}
+		return body;
+	}
+	if ( choice.action === 'attach' && choice.collection ) {
+		return { action: 'attach', collection: choice.collection };
+	}
+	return null;
+}

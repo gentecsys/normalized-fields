@@ -10,12 +10,14 @@ import {
 } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { notify } from '../toasts/store';
+import CollectionLink from './CollectionLink';
 import {
 	LABEL_FIELDS,
 	errorText,
 	formFromType,
 	generatedLabels,
 	keyChanged,
+	linkPayload,
 	payloadFromForm,
 	toggleRole,
 	validateForm,
@@ -107,6 +109,8 @@ export default function PostTypeEditor( {
 	const [ busy, setBusy ] = useState( false );
 	const [ attempt, setAttempt ] = useState( 0 );
 	const formRef = useRef( null );
+	const [ link, setLink ] = useState( { action: 'create' } );
+	const [ linking, setLinking ] = useState( false );
 
 	useEffect( () => {
 		let live = true;
@@ -128,6 +132,61 @@ export default function PostTypeEditor( {
 			live = false;
 		};
 	}, [ typeKey, attempt ] );
+
+	// The selects show their first option before anything is picked; send that one too.
+	const attachable = ( stored?.collection_choices || [] ).filter(
+		( c ) =>
+			! ( stored?.collections || [] ).some( ( x ) => x.key === c.key )
+	);
+	const effectiveLink = {
+		...link,
+		template: link.template || stored?.templates?.[ 0 ]?.key || '',
+		collection: link.collection || attachable[ 0 ]?.key || '',
+	};
+
+	const addLink = async () => {
+		const body = linkPayload( effectiveLink );
+		if ( ! body ) {
+			return;
+		}
+		setLinking( true );
+		try {
+			const res = await apiFetch( {
+				path: `${ BASE }/${ typeKey }/collections`,
+				method: 'POST',
+				data: body,
+			} );
+			setStored( ( def ) => ( {
+				...def,
+				collections: res.collections,
+				collection_choices: res.collection_choices,
+			} ) );
+			setLink( { action: 'create' } );
+			notify(
+				'success',
+				sprintf(
+					/* translators: %s: collection title. */
+					__(
+						'Collection “%s” now applies to these posts.',
+						'normalized-fields'
+					),
+					res.collection?.title || ''
+				)
+			);
+		} catch ( e ) {
+			notify(
+				'error',
+				errorText(
+					e,
+					__(
+						'The collection could not be added.',
+						'normalized-fields'
+					)
+				)
+			);
+		}
+		setLinking( false );
+	};
 
 	const dirty =
 		state.status === 'ready' &&
@@ -580,6 +639,51 @@ export default function PostTypeEditor( {
 							</p>
 						</fieldset>
 					) }
+				</Panel>
+				<Panel title={ __( 'Collections', 'normalized-fields' ) }>
+					{ ( stored?.collections || [] ).length === 0 ? (
+						<p className="description">
+							{ __(
+								'No collection applies to these posts yet.',
+								'normalized-fields'
+							) }
+						</p>
+					) : (
+						<ul className="nf-post-type-collections">
+							{ stored.collections.map( ( c ) => (
+								<li key={ c.key }>
+									<a
+										href={ `?page=nf&collection=${ encodeURIComponent( c.key ) }` }
+									>
+										{ c.title }
+									</a>
+									{ ! c.active && (
+										<span className="nf-badge nf-badge--neutral">
+											{ __( 'Off', 'normalized-fields' ) }
+										</span>
+									) }
+								</li>
+							) ) }
+						</ul>
+					) }
+					<CollectionLink
+						withNone={ false }
+						value={ effectiveLink }
+						onChange={ setLink }
+						templates={ stored?.templates || [] }
+						choices={ attachable }
+					/>
+					<Button
+						variant="secondary"
+						onClick={ addLink }
+						isBusy={ linking }
+						disabled={ linking || ! linkPayload( effectiveLink ) }
+						accessibleWhenDisabled
+					>
+						{ link.action === 'attach'
+							? __( 'Attach collection', 'normalized-fields' )
+							: __( 'Create collection', 'normalized-fields' ) }
+					</Button>
 				</Panel>
 				<div className="nf-post-type-editor__actions">
 					{ saveButton }
