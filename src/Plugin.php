@@ -720,6 +720,7 @@ final class Plugin {
 		}
 		if ( self::standalone() ) {
 			$services[] = new PostTypes\PostTypeRegistrar();
+			$services[] = new PostTypes\PostTypesJsonSync( new PostTypes\PostTypeRegistry(), $json_sync );
 			$services[] = new Rest\AdminPostTypesController( new PostTypes\PostTypeRegistry(), self::jobs(), new PostTypes\LocationRules( new Collections\CollectionRepository() ) );
 		}
 		$services[] = new Rest\AdminCollectionsController(

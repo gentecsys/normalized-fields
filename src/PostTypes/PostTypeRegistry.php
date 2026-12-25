@@ -119,6 +119,50 @@ final class PostTypeRegistry {
 	}
 
 	/**
+	 * Replace every stored definition, as when a JSON file is read back. When one definition fails validation nothing is
+	 * stored, so a mistake in the file cannot remove post types.
+	 *
+	 * @param array<int,mixed> $defs Raw definitions.
+	 * @return array{saved:string[],errors:string[]} Keys stored, or the keys (or positions) that are not valid.
+	 */
+	public function replaceAll( array $defs ): array {
+		$before = $this->all();
+		$out    = array();
+		$errors = array();
+		foreach ( $defs as $i => $raw ) {
+			$raw = is_array( $raw ) ? $raw : array();
+			$def = PostTypeValidator::validate( $raw, array_map( 'strval', array_keys( $out ) ), $this->lookups( $raw, true ) );
+			if ( is_wp_error( $def ) ) {
+				$key      = sanitize_key( (string) ( $raw['key'] ?? '' ) );
+				$errors[] = '' === $key ? (string) $i : $key;
+				continue;
+			}
+			$out[ $def['key'] ] = $def;
+		}
+		if ( array() !== $errors ) {
+			return array(
+				'saved'  => array(),
+				'errors' => $errors,
+			);
+		}
+		$stale = false;
+		foreach ( $out + $before as $key => $_ ) {
+			$old = $before[ $key ] ?? null;
+			$new = $out[ $key ] ?? null;
+			if ( null === $new ) {
+				$stale = $stale || ! empty( $old['active'] );
+			} else {
+				$stale = $stale || $this->urlChanged( $old, $new );
+			}
+		}
+		$this->persist( $out, $stale, false );
+		return array(
+			'saved'  => array_map( 'strval', array_keys( $out ) ),
+			'errors' => array(),
+		);
+	}
+
+	/**
 	 * Remove a definition. Posts stay in the database.
 	 *
 	 * @param string $key Post type.
@@ -238,9 +282,10 @@ final class PostTypeRegistry {
 	 *
 	 * @param array<string,array<string,mixed>> $stored Definitions by key.
 	 * @param bool                              $stale  Whether a URL-affecting setting changed.
+	 * @param bool                              $notify Fire `nf/post_types/saved`; false when reading a file back.
 	 * @return void
 	 */
-	private function persist( array $stored, bool $stale ): void {
+	private function persist( array $stored, bool $stale, bool $notify = true ): void {
 		update_option( self::OPTION, $stored, false );
 		$compiled = array();
 		foreach ( $stored as $key => $def ) {
@@ -251,6 +296,9 @@ final class PostTypeRegistry {
 		update_option( self::COMPILED, $compiled, true );
 		if ( $stale ) {
 			update_option( self::FLUSH, 1, false );
+		}
+		if ( ! $notify ) {
+			return;
 		}
 		/**
 		 * Fires after the stored post types changed.

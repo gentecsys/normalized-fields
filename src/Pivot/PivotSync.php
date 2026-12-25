@@ -84,6 +84,7 @@ final class PivotSync {
 		add_action( 'shutdown', array( $this, 'onShutdown' ), 1, 0 );
 		add_action( 'import_start', array( $this, 'beginBulk' ), 10, 0 );
 		add_action( 'import_end', array( $this, 'endBulk' ), 20, 0 ); // After the reference remap (priority 10) so its writes are included.
+		add_action( 'nf/post_types/posts_moved', array( $this, 'onPostsMoved' ), 10, 3 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_action( 'nf/upgraded', array( $this, 'onUpgraded' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
@@ -154,6 +155,29 @@ final class PivotSync {
 	 */
 	public function onPostSaved( mixed $post_id ): void {
 		$this->mark( ObjectType::Post, (int) $post_id );
+	}
+
+	/**
+	 * A chunk of posts changed post type. Their rows sit in the pivot set of the old type, so both sets are rebuilt
+	 * (a rebuild that is already queued or running is not started twice).
+	 *
+	 * @param mixed $ids  Post ids moved.
+	 * @param mixed $from Previous post type.
+	 * @param mixed $to   New post type.
+	 * @return void
+	 */
+	public function onPostsMoved( mixed $ids, mixed $from, mixed $to ): void {
+		unset( $ids );
+		if ( ! Upgrader::isCurrent() ) {
+			return;
+		}
+		foreach ( array( (string) $from, (string) $to ) as $subtype ) {
+			$set = '' === $subtype ? null : $this->pivot->findSetId( ObjectType::Post, $subtype );
+			if ( null !== $set ) {
+				$this->queueRebuild( $set );
+			}
+		}
+		$this->sets = array(); // A set may have been created or dropped meanwhile.
 	}
 
 	/**
