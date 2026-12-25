@@ -223,7 +223,8 @@ final class PostTypeBenchmark {
 	 * @return string|null Error message.
 	 */
 	private function loadAcf(): ?string {
-		$instance = call_user_func( 'acf_get_internal_post_type_instance', 'acf-post-type' );
+		$loader   = 'acf_get_internal_post_type_instance';
+		$instance = is_callable( $loader ) ? $loader( 'acf-post-type' ) : null;
 		if ( ! is_object( $instance ) || ! method_exists( $instance, 'register_post_types' ) ) {
 			return 'This ACF version has no post type loader.';
 		}
