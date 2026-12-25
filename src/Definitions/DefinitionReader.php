@@ -227,7 +227,7 @@ final class DefinitionReader {
 		$out = array();
 		foreach ( is_array( $raw ) ? $raw : array() as $key => $def ) {
 			if ( is_array( $def ) ) {
-				$out[ (string) $key ] = $def;
+				$out[ (string) $key ] = $def + array( 'active' => true );
 			}
 		}
 		return $out;

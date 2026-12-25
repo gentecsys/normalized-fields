@@ -74,7 +74,7 @@ final class CollectionRepository {
 	}
 
 	/**
-	 * Make the table hold exactly these collections (one transaction-free pass; unchanged rows are not written).
+	 * Make the table hold exactly these collections (not atomic across rows; unchanged rows are not written).
 	 *
 	 * @param array<string,array<string,mixed>> $groups Collections by key.
 	 * @return bool False when a write failed.

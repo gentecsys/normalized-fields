@@ -192,7 +192,19 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 		$repo->save( array( 'key' => 'group_new', 'title' => 'New', 'fields' => array() ) );
 		$this->assertFalse( get_option( 'nf_collections' ) );
 		$this->assertSame( array( 'group_new', 'group_old' ), array_keys( $repo->all() ) );
+		$this->assertNotEmpty( $repo->all()['group_old']['active'] );
 		$this->assertTrue( $repo->delete( 'group_old' ) );
 		$this->assertNull( $repo->get( 'group_old' ) );
+	}
+
+	/**
+	 * With the schema behind, saving a collection or an options page reports failure instead of success.
+	 */
+	public function test_saves_fail_when_the_schema_is_behind(): void {
+		update_option( Upgrader::OPTION, 1 );
+		$this->assertFalse( ( new \NF\Collections\CollectionRepository() )->save( array( 'key' => 'group_z', 'title' => 'Z', 'fields' => array() ) ) );
+		$page = ( new \NF\Admin\OptionsPageRegistry() )->save( array( 'title' => 'Blocked' ) );
+		$this->assertWPError( $page );
+		$this->assertSame( 'nf_definitions_unavailable', $page->get_error_code() );
 	}
 }

@@ -267,7 +267,9 @@ final class OptionsPageRegistry {
 			}
 		}
 		$stored[ $page['slug'] ] = $page;
-		$this->persist( $stored );
+		if ( ! $this->persist( $stored ) ) {
+			return new \WP_Error( 'nf_definitions_unavailable', __( 'The options page could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
 		if ( '' !== $existing && $page['slug'] !== $existing ) {
 			/**
 			 * Fires after a stored options page got a new menu slug.
@@ -292,8 +294,7 @@ final class OptionsPageRegistry {
 			return false;
 		}
 		unset( $stored[ $slug ], $this->changed[ $slug ] );
-		$this->persist( $stored );
-		return true;
+		return $this->persist( $stored );
 	}
 
 	/**
@@ -335,11 +336,11 @@ final class OptionsPageRegistry {
 	 *
 	 * @param array<string,array<string,mixed>> $stored Normalised pages.
 	 * @param bool                              $notify Fire `nf/options_pages/saved`; false when reading a file back.
-	 * @return void
+	 * @return bool False when the table could not be written.
 	 */
-	private function persist( array $stored, bool $notify = true ): void {
-		DefinitionReader::replace( DefinitionKind::OptionsPage, array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $stored ) );
-		if ( $notify ) {
+	private function persist( array $stored, bool $notify = true ): bool {
+		$ok = DefinitionReader::replace( DefinitionKind::OptionsPage, array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $stored ) );
+		if ( $notify && $ok ) {
 			/**
 			 * Fires after the stored options pages changed.
 			 *
@@ -347,6 +348,7 @@ final class OptionsPageRegistry {
 			 */
 			do_action( 'nf/options_pages/saved', $stored ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
+		return $ok;
 	}
 
 	/**
