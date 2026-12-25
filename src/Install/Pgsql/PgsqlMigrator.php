@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Applies PgsqlMigrationInterface steps in version order on a PDO connection and records the schema version in
  * nf_meta (site_id 0, key `schema_version`). Each step and its version bump are one transaction, so a failed step
- * leaves the database at the previous version. A session advisory lock keeps two runs apart.
+ * leaves the database at the previous version. A transaction-level advisory lock keeps two runs apart.
  *
  * Like the MySQL upgrade it is called only from activation, the update button and `wp nf upgrade`, never from a
  * request. It uses `SET LOCAL search_path` and no server-side prepared statements, so it works through a
@@ -115,25 +115,12 @@ final class PgsqlMigrator {
 	 * @throws RuntimeException When another run holds the lock, or a step fails (the failed step is rolled back).
 	 */
 	public function run(): int {
-		$lock = $this->pdo->prepare( 'SELECT pg_try_advisory_lock(:k)' );
-		$lock->execute( array( 'k' => self::LOCK_KEY ) );
-		if ( ! $lock->fetchColumn() ) {
-			throw new RuntimeException( 'Another PostgreSQL upgrade is running.' );
-		}
 		$applied = 0;
-		try {
-			$this->pdo->exec( 'CREATE SCHEMA IF NOT EXISTS "' . $this->schema . '"' );
-			$from = $this->installed();
-			foreach ( $this->migrations as $migration ) {
-				if ( $migration->version() <= $from ) {
-					continue;
-				}
-				$this->apply( $migration );
+		$this->pdo->exec( 'CREATE SCHEMA IF NOT EXISTS "' . $this->schema . '"' );
+		foreach ( $this->migrations as $migration ) {
+			if ( $this->apply( $migration ) ) {
 				++$applied;
 			}
-		} finally {
-			$unlock = $this->pdo->prepare( 'SELECT pg_advisory_unlock(:k)' );
-			$unlock->execute( array( 'k' => self::LOCK_KEY ) );
 		}
 		return $applied;
 	}
@@ -142,12 +129,23 @@ final class PgsqlMigrator {
 	 * Run one migration and record its version in one transaction.
 	 *
 	 * @param PgsqlMigrationInterface $migration Migration.
-	 * @return void
-	 * @throws RuntimeException When a statement fails.
+	 * @return bool False when the database was already at or past this version.
+	 * @throws RuntimeException When another run holds the lock or a statement fails.
 	 */
-	private function apply( PgsqlMigrationInterface $migration ): void {
+	private function apply( PgsqlMigrationInterface $migration ): bool {
 		$this->pdo->beginTransaction();
 		try {
+			// A transaction-level advisory lock is released with the transaction, on the same backend,
+			// so it is safe behind a transaction-mode pooler.
+			$lock = $this->pdo->prepare( 'SELECT pg_try_advisory_xact_lock(:k)' );
+			$lock->execute( array( 'k' => self::LOCK_KEY ) );
+			if ( ! $lock->fetchColumn() ) {
+				throw new RuntimeException( 'Another PostgreSQL upgrade is running.' );
+			}
+			if ( $this->installed() >= $migration->version() ) {
+				$this->pdo->commit();
+				return false;
+			}
 			$this->pdo->exec( 'SET LOCAL search_path TO "' . $this->schema . '"' );
 			foreach ( $migration->statements() as $statement ) {
 				$this->pdo->exec( $statement );
@@ -163,11 +161,12 @@ final class PgsqlMigrator {
 				)
 			);
 			$this->pdo->commit();
+			return true;
 		} catch ( \Throwable $e ) {
 			if ( $this->pdo->inTransaction() ) {
 				$this->pdo->rollBack();
 			}
-			throw new RuntimeException( sprintf( 'PostgreSQL migration %d failed: %s', $migration->version(), $e->getMessage() ), 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			throw $e instanceof RuntimeException && str_contains( $e->getMessage(), 'running' ) ? $e : new RuntimeException( sprintf( 'PostgreSQL migration %d failed: %s', $migration->version(), $e->getMessage() ), 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		}
 	}
 }
