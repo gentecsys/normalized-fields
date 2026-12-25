@@ -2061,3 +2061,62 @@ a.nf-collection-title:focus-visible {
 .nf-post-type-panel > .components-button {
 	justify-self: start;
 }
+
+.nf-icon-picker {
+	border: 0;
+	margin: 0 0 16px;
+	padding: 0;
+}
+
+.nf-icon-picker__legend {
+	font-weight: 600;
+	margin-bottom: 8px;
+	padding: 0;
+}
+
+.nf-icon-picker__current {
+	margin: 8px 0;
+}
+
+.nf-icon-picker__list {
+	display: grid;
+	gap: 4px;
+	grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+	margin: 0;
+	max-height: 220px;
+	overflow-y: auto;
+	padding: 2px;
+}
+
+.nf-icon-picker__list li {
+	margin: 0;
+}
+
+.nf-icon-picker__icon {
+	align-items: center;
+	background: #fff;
+	border: 1px solid #949494;
+	border-radius: 4px;
+	cursor: pointer;
+	display: flex;
+	height: 44px;
+	justify-content: center;
+	width: 44px;
+}
+
+.nf-icon-picker__icon .dashicons {
+	font-size: 24px;
+	height: 24px;
+	width: 24px;
+}
+
+.nf-icon-picker__icon[aria-pressed="true"] {
+	background: #1d2327;
+	border-color: #1d2327;
+	color: #fff;
+}
+
+.nf-icon-picker__icon:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
