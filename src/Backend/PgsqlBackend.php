@@ -126,7 +126,11 @@ final class PgsqlBackend implements BackendInterface {
 	 * @return array<int,array<string,scalar|null>>
 	 */
 	public function select( string $sql, array $params = array() ): array {
-		/** @var array<int,array<string,scalar|null>> $rows */
+		/**
+		 * Rows as PDO returns them.
+		 *
+		 * @var array<int,array<string,scalar|null>> $rows
+		 */
 		$rows = $this->run(
 			function ( PDO $pdo ) use ( $sql, $params ): array {
 				$st = $this->bind( $pdo, $sql, $params );
@@ -149,7 +153,11 @@ final class PgsqlBackend implements BackendInterface {
 		if ( null !== $column ) {
 			$sql .= ' RETURNING ' . $this->dialect->quoteIdentifier( $column );
 		}
-		/** @var array{int,array<int,array<string,mixed>>} $out */
+		/**
+		 * Affected rows and returned identity rows.
+		 *
+		 * @var array{int,array<int,array<string,mixed>>} $out
+		 */
 		$out = $this->run(
 			function ( PDO $pdo ) use ( $sql, $params, $column ): array {
 				$st = $this->bind( $pdo, $sql, $params );
@@ -315,6 +323,8 @@ final class PgsqlBackend implements BackendInterface {
 	 *
 	 * @param Closure $work fn( PDO ): mixed.
 	 * @return mixed
+	 * @throws PDOException On an outage inside a transaction, for the connection layer to classify.
+	 * @throws \RuntimeException On a SQL error.
 	 */
 	private function run( Closure $work ): mixed {
 		if ( null === $this->pdo ) {
@@ -332,7 +342,7 @@ final class PgsqlBackend implements BackendInterface {
 				throw $e; // The connection layer classifies it when the outer transaction unwinds.
 			}
 			$pdo->exec( 'ROLLBACK TO SAVEPOINT nf_stmt' );
-			throw $this->scrub( $e );
+			throw $this->scrub( $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		}
 	}
 
@@ -347,7 +357,7 @@ final class PgsqlBackend implements BackendInterface {
 		try {
 			return $work();
 		} catch ( PDOException $e ) {
-			throw $this->scrub( $e );
+			throw $this->scrub( $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		}
 	}
 
