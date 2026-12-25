@@ -52,6 +52,7 @@ final class PostTypeBenchmark {
 		if ( ! $acf && ! class_exists( '\\NF\\PostTypes\\PostTypeRegistry' ) ) {
 			return array( 'error' => 'Neither ACF nor NF is active.' );
 		}
+		$saved = $acf ? array() : self::snapshot();
 		try {
 			$error = $acf ? $this->createAcf() : $this->createNf();
 			if ( null !== $error ) {
@@ -88,7 +89,7 @@ final class PostTypeBenchmark {
 				$this->removeAcf();
 			} else {
 				$this->removeNf();
-				delete_option( \NF\PostTypes\PostTypeRegistry::FLUSH );
+				self::restore( $saved );
 			}
 		}
 		return array(
@@ -100,6 +101,36 @@ final class PostTypeBenchmark {
 			'sql'        => $sql,
 			'registered' => $registered,
 		);
+	}
+
+	/**
+	 * NF's post type options as they are before the run; null marks an option that does not exist.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private static function snapshot(): array {
+		$out = array();
+		foreach ( array( \NF\PostTypes\PostTypeRegistry::OPTION, \NF\PostTypes\PostTypeRegistry::COMPILED, \NF\PostTypes\PostTypeRegistry::FLUSH ) as $name ) {
+			$value        = get_option( $name, null );
+			$out[ $name ] = $value;
+		}
+		return $out;
+	}
+
+	/**
+	 * Put NF's post type options back as they were, so the run leaves no trace on the site.
+	 *
+	 * @param array<string,mixed> $saved Result of snapshot().
+	 * @return void
+	 */
+	private static function restore( array $saved ): void {
+		foreach ( $saved as $name => $value ) {
+			if ( null === $value ) {
+				delete_option( $name );
+			} else {
+				update_option( $name, $value, \NF\PostTypes\PostTypeRegistry::FLUSH !== $name );
+			}
+		}
 	}
 
 	/**

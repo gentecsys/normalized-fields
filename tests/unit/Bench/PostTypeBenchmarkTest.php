@@ -52,4 +52,36 @@ class PostTypeBenchmarkTest extends WP_UnitTestCase {
 		$this->assertSame( 3.0, PostTypeBenchmark::median( array( 9.0, 1.0, 3.0 ) ) );
 		$this->assertSame( 0.0, PostTypeBenchmark::median( array() ) );
 	}
+
+	/**
+	 * A run on NF registers every type and leaves the site's post type options as it found them.
+	 *
+	 * @return void
+	 */
+	public function test_nf_run_leaves_no_options_behind(): void {
+		delete_option( 'nf_post_types' );
+		delete_option( 'nf_post_types_compiled' );
+		delete_option( 'nf_post_types_flush' );
+		$result = ( new PostTypeBenchmark( 3, 2 ) )->run();
+		$this->assertSame( 'nf', $result['side'] ?? null, wp_json_encode( $result ) );
+		$this->assertSame( 3, $result['registered'] );
+		foreach ( array( 'nf_post_types', 'nf_post_types_compiled', 'nf_post_types_flush' ) as $name ) {
+			$this->assertFalse( get_option( $name ), $name );
+		}
+		$this->assertFalse( post_type_exists( 'nfb_pt_1' ) );
+	}
+
+	/**
+	 * A run keeps the types a site already has.
+	 *
+	 * @return void
+	 */
+	public function test_nf_run_keeps_existing_types(): void {
+		$registry = new \NF\PostTypes\PostTypeRegistry();
+		$this->assertTrue( ! is_wp_error( $registry->save( PostTypeBenchmark::definition( 'nf_keep_me' ) ) ) );
+		$before = get_option( 'nf_post_types' );
+		( new PostTypeBenchmark( 2, 1 ) )->run();
+		$this->assertSame( $before, get_option( 'nf_post_types' ) );
+		$registry->delete( 'nf_keep_me' );
+	}
 }
