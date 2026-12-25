@@ -1,0 +1,173 @@
+<?php
+/**
+ * Runs the versioned PostgreSQL migrations.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Install\Pgsql;
+
+use PDO;
+use RuntimeException;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Applies PgsqlMigrationInterface steps in version order on a PDO connection and records the schema version in
+ * nf_meta (site_id 0, key `schema_version`). Each step and its version bump are one transaction, so a failed step
+ * leaves the database at the previous version. A session advisory lock keeps two runs apart.
+ *
+ * Like the MySQL upgrade it is called only from activation, the update button and `wp nf upgrade`, never from a
+ * request. It uses `SET LOCAL search_path` and no server-side prepared statements, so it works through a
+ * transaction-mode pooler.
+ */
+final class PgsqlMigrator {
+
+	/**
+	 * Key of the schema version in nf_meta.
+	 */
+	public const VERSION_KEY = 'schema_version';
+
+	/**
+	 * Advisory lock key (two 32-bit halves of "NFPG").
+	 */
+	private const LOCK_KEY = 1313097799;
+
+	/**
+	 * Migrations in version order.
+	 *
+	 * @var PgsqlMigrationInterface[]
+	 */
+	private array $migrations;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param PDO                           $pdo        A PostgreSQL connection with ERRMODE_EXCEPTION.
+	 * @param string                        $schema     Schema holding the NF tables.
+	 * @param PgsqlMigrationInterface[]|null $migrations Migrations; null for NF's own (defaults()).
+	 * @throws RuntimeException If the schema name is not a plain identifier or the versions are not consecutive from 1.
+	 */
+	public function __construct( private readonly PDO $pdo, private readonly string $schema = 'public', ?array $migrations = null ) {
+		if ( 1 !== preg_match( '/^[a-z_][a-z0-9_]{0,62}$/', $schema ) ) {
+			throw new RuntimeException( 'Invalid PostgreSQL schema name.' );
+		}
+		$migrations ??= self::defaults();
+		usort( $migrations, static fn( PgsqlMigrationInterface $a, PgsqlMigrationInterface $b ): int => $a->version() <=> $b->version() );
+		foreach ( $migrations as $i => $migration ) {
+			if ( $migration->version() !== $i + 1 ) {
+				throw new RuntimeException( 'PostgreSQL migration versions must be consecutive from 1.' );
+			}
+		}
+		$this->migrations = $migrations;
+	}
+
+	/**
+	 * NF's migrations.
+	 *
+	 * @return PgsqlMigrationInterface[]
+	 */
+	public static function defaults(): array {
+		return array( new P001InitialSchema() );
+	}
+
+	/**
+	 * Highest version the code knows.
+	 *
+	 * @return int
+	 */
+	public function target(): int {
+		return count( $this->migrations );
+	}
+
+	/**
+	 * Installed schema version; 0 when nf_meta does not exist yet.
+	 *
+	 * @return int
+	 */
+	public function installed(): int {
+		$stmt = $this->pdo->prepare( 'SELECT to_regclass(:name) IS NOT NULL' );
+		$stmt->execute( array( 'name' => '"' . $this->schema . '".nf_meta' ) );
+		if ( ! $stmt->fetchColumn() ) {
+			return 0;
+		}
+		$stmt = $this->pdo->prepare( 'SELECT meta_value FROM "' . $this->schema . '".nf_meta WHERE site_id = 0 AND meta_key = :k' );
+		$stmt->execute( array( 'k' => self::VERSION_KEY ) );
+		$value = $stmt->fetchColumn();
+		return false === $value ? 0 : (int) $value;
+	}
+
+	/**
+	 * Whether the database is at the target version.
+	 *
+	 * @return bool
+	 */
+	public function isCurrent(): bool {
+		return $this->installed() >= $this->target();
+	}
+
+	/**
+	 * Run every pending migration.
+	 *
+	 * @return int Number of migrations applied.
+	 * @throws RuntimeException When another run holds the lock, or a step fails (the failed step is rolled back).
+	 */
+	public function run(): int {
+		$lock = $this->pdo->prepare( 'SELECT pg_try_advisory_lock(:k)' );
+		$lock->execute( array( 'k' => self::LOCK_KEY ) );
+		if ( ! $lock->fetchColumn() ) {
+			throw new RuntimeException( 'Another PostgreSQL upgrade is running.' );
+		}
+		$applied = 0;
+		try {
+			$this->pdo->exec( 'CREATE SCHEMA IF NOT EXISTS "' . $this->schema . '"' );
+			$from = $this->installed();
+			foreach ( $this->migrations as $migration ) {
+				if ( $migration->version() <= $from ) {
+					continue;
+				}
+				$this->apply( $migration );
+				++$applied;
+			}
+		} finally {
+			$unlock = $this->pdo->prepare( 'SELECT pg_advisory_unlock(:k)' );
+			$unlock->execute( array( 'k' => self::LOCK_KEY ) );
+		}
+		return $applied;
+	}
+
+	/**
+	 * Run one migration and record its version in one transaction.
+	 *
+	 * @param PgsqlMigrationInterface $migration Migration.
+	 * @return void
+	 * @throws RuntimeException When a statement fails.
+	 */
+	private function apply( PgsqlMigrationInterface $migration ): void {
+		$this->pdo->beginTransaction();
+		try {
+			$this->pdo->exec( 'SET LOCAL search_path TO "' . $this->schema . '"' );
+			foreach ( $migration->statements() as $statement ) {
+				$this->pdo->exec( $statement );
+			}
+			$stmt = $this->pdo->prepare(
+				'INSERT INTO nf_meta (site_id, meta_key, meta_value) VALUES (0, :k, :v)
+				ON CONFLICT (site_id, meta_key) DO UPDATE SET meta_value = EXCLUDED.meta_value'
+			);
+			$stmt->execute(
+				array(
+					'k' => self::VERSION_KEY,
+					'v' => (string) $migration->version(),
+				)
+			);
+			$this->pdo->commit();
+		} catch ( \Throwable $e ) {
+			if ( $this->pdo->inTransaction() ) {
+				$this->pdo->rollBack();
+			}
+			throw new RuntimeException( sprintf( 'PostgreSQL migration %d failed: %s', $migration->version(), $e->getMessage() ), 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+		}
+	}
+}
