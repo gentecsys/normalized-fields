@@ -9,21 +9,25 @@ declare(strict_types=1);
 
 namespace NF\Taxonomies;
 
+use NF\Definitions\DefinitionKind;
+use NF\Definitions\DefinitionReader;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Definitions live in one option, keyed by taxonomy. Each change compiles every active definition into the final
- * `register_taxonomy()` arguments, kept in a second autoloaded option, so a request reads one value and builds nothing.
+ * Definitions live in `nf_definitions` (kind `taxonomy`), keyed by taxonomy. A request reads every active definition
+ * through `DefinitionReader` (one query, or none with a persistent object cache) and builds the `register_taxonomy()`
+ * arguments from them.
  */
 final class TaxonomyRegistry {
 
 	/**
-	 * Option with the stored definitions.
+	 * Option that held the definitions before they moved to the table; read only until the first save.
 	 */
 	public const OPTION = 'nf_taxonomies';
 
 	/**
-	 * Option with the compiled registration arguments of the active definitions.
+	 * Option that held the compiled arguments before the move; deleted on the first save.
 	 */
 	public const COMPILED = 'nf_taxonomies_compiled';
 
@@ -38,12 +42,9 @@ final class TaxonomyRegistry {
 	 * @return array<string,array<string,mixed>> By key.
 	 */
 	public function all(): array {
-		$raw = get_option( self::OPTION, array() );
 		$out = array();
-		foreach ( is_array( $raw ) ? $raw : array() as $key => $def ) {
-			if ( is_array( $def ) ) {
-				$out[ (string) $key ] = $def + TaxonomyValidator::defaults();
-			}
+		foreach ( DefinitionReader::all( DefinitionKind::Taxonomy ) as $key => $def ) {
+			$out[ (string) $key ] = $def + TaxonomyValidator::defaults();
 		}
 		return $out;
 	}
@@ -83,7 +84,9 @@ final class TaxonomyRegistry {
 		}
 		$old                   = $stored[ $existing ] ?? null;
 		$stored[ $def['key'] ] = $def;
-		$this->persist( $stored, $this->urlChanged( $old, $def ) );
+		if ( ! $this->persist( $stored, $this->urlChanged( $old, $def ) ) ) {
+			return new \WP_Error( 'nf_definitions_unavailable', __( 'The taxonomy could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
 		return $def;
 	}
 
@@ -100,8 +103,7 @@ final class TaxonomyRegistry {
 		}
 		$was = $stored[ $key ];
 		unset( $stored[ $key ] );
-		$this->persist( $stored, ! empty( $was['active'] ) );
-		return true;
+		return $this->persist( $stored, ! empty( $was['active'] ) );
 	}
 
 	/**
@@ -143,13 +145,20 @@ final class TaxonomyRegistry {
 	}
 
 	/**
-	 * Compiled entries of every active definition, as stored by the last change.
+	 * Compiled entries of every active definition.
 	 *
 	 * @return array<string,array{object_types:string[],args:array<string,mixed>}> By key.
 	 */
 	public static function compiled(): array {
-		$raw = get_option( self::COMPILED, array() );
-		return is_array( $raw ) ? $raw : array();
+		$compiled = array();
+		foreach ( DefinitionReader::active( DefinitionKind::Taxonomy ) as $key => $def ) {
+			$def                       = $def + TaxonomyValidator::defaults();
+			$compiled[ (string) $key ] = array(
+				'object_types' => array_values( (array) $def['object_types'] ),
+				'args'         => self::args( $def ),
+			);
+		}
+		return $compiled;
 	}
 
 	/**
@@ -192,24 +201,16 @@ final class TaxonomyRegistry {
 	}
 
 	/**
-	 * Store the definitions, compile the active ones and mark the rewrite rules stale when needed.
+	 * Store the definitions and mark the rewrite rules stale when needed.
 	 *
 	 * @param array<string,array<string,mixed>> $stored Definitions by key.
 	 * @param bool                              $stale  Whether a URL-affecting setting changed.
-	 * @return void
+	 * @return bool False when the table could not be written (schema behind or database error); nothing else happens then.
 	 */
-	private function persist( array $stored, bool $stale ): void {
-		update_option( self::OPTION, $stored, false );
-		$compiled = array();
-		foreach ( $stored as $key => $def ) {
-			if ( ! empty( $def['active'] ) ) {
-				$compiled[ (string) $key ] = array(
-					'object_types' => array_values( (array) $def['object_types'] ),
-					'args'         => self::args( $def ),
-				);
-			}
+	private function persist( array $stored, bool $stale ): bool {
+		if ( ! DefinitionReader::replace( DefinitionKind::Taxonomy, $stored ) ) {
+			return false;
 		}
-		update_option( self::COMPILED, $compiled, true );
 		if ( $stale ) {
 			// Autoloaded, so the registrar reads it from the options already loaded and an idle site pays no query.
 			delete_option( self::FLUSH );
@@ -221,6 +222,7 @@ final class TaxonomyRegistry {
 		 * @param array<string,array<string,mixed>> $stored Definitions by key.
 		 */
 		do_action( 'nf/taxonomies/saved', $stored ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return true;
 	}
 
 	/**

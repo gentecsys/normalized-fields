@@ -64,6 +64,7 @@ final class PostTypeBenchmark {
 			for ( $i = 0; $i < $this->runs; $i++ ) {
 				$this->unregister();
 				wp_cache_flush();
+				\NF\Definitions\DefinitionReader::forget();
 				if ( $acf && function_exists( 'acf_get_store' ) && acf_get_store( 'post-types' ) ) {
 					acf_get_store( 'post-types' )->reset();
 				}
@@ -104,32 +105,29 @@ final class PostTypeBenchmark {
 	}
 
 	/**
-	 * NF's post type options as they are before the run; null marks an option that does not exist.
+	 * NF's post type definitions and rewrite flag as they are before the run; a null flag marks an option that does not exist.
 	 *
-	 * @return array<string,mixed>
+	 * @return array{defs:array<string,array<string,mixed>>,flush:mixed}
 	 */
 	private static function snapshot(): array {
-		$out = array();
-		foreach ( array( \NF\PostTypes\PostTypeRegistry::OPTION, \NF\PostTypes\PostTypeRegistry::COMPILED, \NF\PostTypes\PostTypeRegistry::FLUSH ) as $name ) {
-			$value        = get_option( $name, null );
-			$out[ $name ] = $value;
-		}
-		return $out;
+		return array(
+			'defs'  => \NF\Definitions\DefinitionReader::all( \NF\Definitions\DefinitionKind::PostType ),
+			'flush' => get_option( \NF\PostTypes\PostTypeRegistry::FLUSH, null ),
+		);
 	}
 
 	/**
-	 * Put NF's post type options back as they were, so the run leaves no trace on the site.
+	 * Put NF's post type definitions and flag back as they were, so the run leaves no trace on the site.
 	 *
-	 * @param array<string,mixed> $saved Result of snapshot().
+	 * @param array{defs:array<string,array<string,mixed>>,flush:mixed} $saved Result of snapshot().
 	 * @return void
 	 */
 	private static function restore( array $saved ): void {
-		foreach ( $saved as $name => $value ) {
-			if ( null === $value ) {
-				delete_option( $name );
-			} else {
-				update_option( $name, $value, \NF\PostTypes\PostTypeRegistry::OPTION !== $name );
-			}
+		\NF\Definitions\DefinitionReader::replace( \NF\Definitions\DefinitionKind::PostType, $saved['defs'] );
+		if ( null === $saved['flush'] ) {
+			delete_option( \NF\PostTypes\PostTypeRegistry::FLUSH );
+		} else {
+			update_option( \NF\PostTypes\PostTypeRegistry::FLUSH, $saved['flush'], true );
 		}
 	}
 

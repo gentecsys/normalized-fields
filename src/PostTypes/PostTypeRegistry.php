@@ -9,21 +9,25 @@ declare(strict_types=1);
 
 namespace NF\PostTypes;
 
+use NF\Definitions\DefinitionKind;
+use NF\Definitions\DefinitionReader;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Definitions live in one option, keyed by post type. Each change compiles every active definition into the final
- * `register_post_type()` arguments, kept in a second autoloaded option, so a request reads one value and builds nothing.
+ * Definitions live in `nf_definitions` (kind `post_type`), keyed by post type. A request reads every active definition
+ * through `DefinitionReader` (one query, or none with a persistent object cache) and builds the `register_post_type()`
+ * arguments from them.
  */
 final class PostTypeRegistry {
 
 	/**
-	 * Option with the stored definitions.
+	 * Option that held the definitions before they moved to the table; read only until the first save.
 	 */
 	public const OPTION = 'nf_post_types';
 
 	/**
-	 * Option with the compiled registration arguments of the active definitions.
+	 * Option that held the compiled arguments before the move; deleted on the first save.
 	 */
 	public const COMPILED = 'nf_post_types_compiled';
 
@@ -38,12 +42,9 @@ final class PostTypeRegistry {
 	 * @return array<string,array<string,mixed>> By key.
 	 */
 	public function all(): array {
-		$raw = get_option( self::OPTION, array() );
 		$out = array();
-		foreach ( is_array( $raw ) ? $raw : array() as $key => $def ) {
-			if ( is_array( $def ) ) {
-				$out[ (string) $key ] = $def + PostTypeValidator::defaults();
-			}
+		foreach ( DefinitionReader::all( DefinitionKind::PostType ) as $key => $def ) {
+			$out[ (string) $key ] = $def + PostTypeValidator::defaults();
 		}
 		return $out;
 	}
@@ -84,7 +85,9 @@ final class PostTypeRegistry {
 		$old = $stored[ $existing ] ?? null;
 
 		$stored[ $def['key'] ] = $def;
-		$this->persist( $stored, $this->urlChanged( $old, $def ) );
+		if ( ! $this->persist( $stored, $this->urlChanged( $old, $def ) ) ) {
+			return $this->unavailable();
+		}
 		return $def;
 	}
 
@@ -114,7 +117,9 @@ final class PostTypeRegistry {
 		foreach ( $stored as $key => $existing ) {
 			$next[ $key === $old ? $def['key'] : $key ] = $key === $old ? $def : $existing;
 		}
-		$this->persist( $next, true );
+		if ( ! $this->persist( $next, true ) ) {
+			return $this->unavailable();
+		}
 		return $def;
 	}
 
@@ -155,7 +160,12 @@ final class PostTypeRegistry {
 				$stale = $stale || $this->urlChanged( $old, $new );
 			}
 		}
-		$this->persist( $out, $stale, false );
+		if ( ! $this->persist( $out, $stale, false ) ) {
+			return array(
+				'saved'  => array(),
+				'errors' => array( 'definitions' ),
+			);
+		}
 		return array(
 			'saved'  => array_map( 'strval', array_keys( $out ) ),
 			'errors' => array(),
@@ -175,8 +185,7 @@ final class PostTypeRegistry {
 		}
 		$was = $stored[ $key ];
 		unset( $stored[ $key ] );
-		$this->persist( $stored, ! empty( $was['active'] ) );
-		return true;
+		return $this->persist( $stored, ! empty( $was['active'] ) );
 	}
 
 	/**
@@ -218,13 +227,16 @@ final class PostTypeRegistry {
 	}
 
 	/**
-	 * Registration arguments of every active definition, as compiled by the last change.
+	 * Registration arguments of every active definition.
 	 *
 	 * @return array<string,array<string,mixed>> By key.
 	 */
 	public static function compiled(): array {
-		$raw = get_option( self::COMPILED, array() );
-		return is_array( $raw ) ? $raw : array();
+		$compiled = array();
+		foreach ( DefinitionReader::active( DefinitionKind::PostType ) as $key => $def ) {
+			$compiled[ (string) $key ] = self::args( $def + PostTypeValidator::defaults() );
+		}
+		return $compiled;
 	}
 
 	/**
@@ -267,30 +279,25 @@ final class PostTypeRegistry {
 	}
 
 	/**
-	 * Store the definitions, compile the active ones and mark the rewrite rules stale when needed.
+	 * Store the definitions and mark the rewrite rules stale when needed.
 	 *
 	 * @param array<string,array<string,mixed>> $stored Definitions by key.
 	 * @param bool                              $stale  Whether a URL-affecting setting changed.
 	 * @param bool                              $notify Fire `nf/post_types/saved`; false when reading a file back.
-	 * @return void
+	 * @return bool False when the table could not be written (schema behind or database error); nothing else happens then.
 	 */
-	private function persist( array $stored, bool $stale, bool $notify = true ): void {
-		update_option( self::OPTION, $stored, false );
-		PostTypeCaps::sync( $stored );
-		$compiled = array();
-		foreach ( $stored as $key => $def ) {
-			if ( ! empty( $def['active'] ) ) {
-				$compiled[ (string) $key ] = self::args( $def );
-			}
+	private function persist( array $stored, bool $stale, bool $notify = true ): bool {
+		if ( ! DefinitionReader::replace( DefinitionKind::PostType, $stored ) ) {
+			return false;
 		}
-		update_option( self::COMPILED, $compiled, true );
+		PostTypeCaps::sync( $stored );
 		if ( $stale ) {
 			// Autoloaded, so the registrar reads it from the options already loaded and an idle site pays no query.
 			delete_option( self::FLUSH );
 			add_option( self::FLUSH, 1, '', true );
 		}
 		if ( ! $notify ) {
-			return;
+			return true;
 		}
 		/**
 		 * Fires after the stored post types changed.
@@ -298,6 +305,16 @@ final class PostTypeRegistry {
 		 * @param array<string,array<string,mixed>> $stored Definitions by key.
 		 */
 		do_action( 'nf/post_types/saved', $stored ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return true;
+	}
+
+	/**
+	 * The error returned when the definitions table cannot be written.
+	 *
+	 * @return \WP_Error
+	 */
+	private function unavailable(): \WP_Error {
+		return new \WP_Error( 'nf_definitions_unavailable', __( 'The post type could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
 	}
 
 	/**

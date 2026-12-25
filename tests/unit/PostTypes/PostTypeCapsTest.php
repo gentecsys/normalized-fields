@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
+
 use NF\PostTypes\PostTypeCaps;
 use NF\PostTypes\PostTypeRegistry;
 use NF\PostTypes\PostTypeValidator;
@@ -16,6 +18,8 @@ use NF\PostTypes\PostTypeValidator;
  */
 class PostTypeCapsTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
 	/**
 	 * Clean the options and the roles.
 	 */
@@ -24,12 +28,14 @@ class PostTypeCapsTest extends WP_UnitTestCase {
 		foreach ( array( PostTypeRegistry::OPTION, PostTypeRegistry::COMPILED, PostTypeRegistry::FLUSH, PostTypeCaps::OPTION ) as $option ) {
 			delete_option( $option );
 		}
+		$this->reset_definitions();
 	}
 
 	/**
 	 * Take the grants back.
 	 */
 	public function tear_down(): void {
+		$this->tear_down_definitions();
 		PostTypeCaps::sync( array() );
 		parent::tear_down();
 	}

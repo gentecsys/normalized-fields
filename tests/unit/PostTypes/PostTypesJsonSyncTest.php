@@ -10,10 +10,14 @@ use NF\Collections\JsonSync;
 use NF\PostTypes\PostTypeRegistry;
 use NF\PostTypes\PostTypesJsonSync;
 
+require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
+
 /**
  * The file follows the database when the sync is on, is read back when edited, and is left alone on a conflict.
  */
 class PostTypesJsonSyncTest extends WP_UnitTestCase {
+
+	use ResetsDefinitions;
 
 	/**
 	 * Temporary folder.
@@ -43,6 +47,7 @@ class PostTypesJsonSyncTest extends WP_UnitTestCase {
 		parent::set_up();
 		$this->dir = get_temp_dir() . 'nf-pt-json-' . wp_generate_password( 8, false );
 		add_filter( 'nf/collections/json_dir', fn() => $this->dir );
+		$this->reset_definitions();
 		update_option( JsonSync::OPTION, '1' );
 		$this->registry = new PostTypeRegistry();
 		$this->sync     = new PostTypesJsonSync( $this->registry, new JsonSync( new CollectionRepository() ) );
@@ -53,6 +58,7 @@ class PostTypesJsonSyncTest extends WP_UnitTestCase {
 	 * Clean up.
 	 */
 	public function tear_down(): void {
+		$this->tear_down_definitions();
 		$files = glob( $this->dir . '/*' );
 		foreach ( is_array( $files ) ? $files : array() as $f ) {
 			wp_delete_file( $f );
