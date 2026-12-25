@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Rest;
 
 use NF\Definitions\Bundle;
+use NF\Definitions\PhpExporter;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -42,6 +43,7 @@ final class AdminDefinitionsController {
 	public function registerRoutes(): void {
 		$routes = array(
 			'/admin/definitions/export'         => 'export',
+			'/admin/definitions/export/php'     => 'exportPhp',
 			'/admin/definitions/import/preview' => 'preview',
 			'/admin/definitions/import'         => 'import',
 		);
@@ -74,14 +76,28 @@ final class AdminDefinitionsController {
 	 * @return \WP_REST_Response
 	 */
 	public function export( \WP_REST_Request $request ): \WP_REST_Response {
-		$selection = array();
-		$given     = $request->get_param( 'selection' );
-		foreach ( is_array( $given ) ? $given : array() as $kind => $keys ) {
-			if ( isset( Bundle::KINDS[ $kind ] ) ) {
-				$selection[ (string) $kind ] = array_map( 'sanitize_key', array_filter( (array) $keys, 'is_string' ) );
-			}
-		}
-		return $this->respond( $this->bundle->export( $selection ) );
+		return $this->respond( $this->bundle->export( $this->selection( $request ) ) );
+	}
+
+	/**
+	 * Export the chosen definitions as PHP for a theme.
+	 *
+	 * @param \WP_REST_Request $request Body: `selection`, `text_domain` (default: this site's theme), `function`.
+	 * @return \WP_REST_Response
+	 */
+	public function exportPhp( \WP_REST_Request $request ): \WP_REST_Response {
+		$domain = PhpExporter::clean( (string) $request->get_param( 'text_domain' ), PhpExporter::clean( (string) get_stylesheet(), 'default' ) );
+		$name   = PhpExporter::clean( (string) $request->get_param( 'function' ), 'nf_registrations' );
+		$bundle = $this->bundle->export( $this->selection( $request ) );
+		$code   = ( new PhpExporter() )->emit( $bundle, $domain, $name );
+		return $this->respond(
+			array(
+				'code'        => $code,
+				'filename'    => basename( PhpExporter::TARGET ),
+				'target'      => PhpExporter::TARGET,
+				'text_domain' => $domain,
+			)
+		);
 	}
 
 	/**
@@ -108,6 +124,23 @@ final class AdminDefinitionsController {
 			return $result;
 		}
 		return $this->respond( $result, array() === $result['errors'] ? 200 : 422 );
+	}
+
+	/**
+	 * The `selection` sent: kind => keys.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return array<string,string[]>
+	 */
+	private function selection( \WP_REST_Request $request ): array {
+		$selection = array();
+		$given     = $request->get_param( 'selection' );
+		foreach ( is_array( $given ) ? $given : array() as $kind => $keys ) {
+			if ( isset( Bundle::KINDS[ $kind ] ) ) {
+				$selection[ (string) $kind ] = array_map( 'sanitize_key', array_filter( (array) $keys, 'is_string' ) );
+			}
+		}
+		return $selection;
 	}
 
 	/**
