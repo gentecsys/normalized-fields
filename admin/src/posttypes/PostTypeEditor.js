@@ -11,6 +11,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { notify } from '../toasts/store';
 import CollectionLink from './CollectionLink';
+import MenuIconPicker from './MenuIconPicker';
 import {
 	LABEL_FIELDS,
 	errorText,
@@ -486,13 +487,9 @@ export default function PostTypeEditor( {
 						checked={ form.hierarchical }
 						onChange={ set( 'hierarchical' ) }
 					/>
-					<TextControl
-						{ ...field( 'menu_icon' ) }
-						label={ __( 'Menu icon', 'normalized-fields' ) }
-						help={ __(
-							'A Dashicons class, such as dashicons-calendar.',
-							'normalized-fields'
-						) }
+					<MenuIconPicker
+						value={ form.menu_icon }
+						onChange={ set( 'menu_icon' ) }
 					/>
 					<TextControl
 						{ ...field( 'menu_position' ) }
