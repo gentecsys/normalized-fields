@@ -40,9 +40,9 @@ final class PgsqlDialect implements DialectInterface {
 	 * @return string
 	 */
 	public function upsert( string $table, array $keyColumns, array $valueColumns ): string {
-		$all    = array_merge( $keyColumns, $valueColumns );
-		$cols   = implode( ', ', array_map( array( $this, 'quoteIdentifier' ), $all ) );
-		$marks  = implode( ', ', array_fill( 0, count( $all ), '?' ) );
+		$all   = array_merge( $keyColumns, $valueColumns );
+		$cols  = implode( ', ', array_map( array( $this, 'quoteIdentifier' ), $all ) );
+		$marks = implode( ', ', array_fill( 0, count( $all ), '?' ) );
 		if ( str_starts_with( $table, 'nf_' ) && ! in_array( 'site_id', $keyColumns, true ) ) {
 			$keyColumns = array_merge( array( 'site_id' ), $keyColumns ); // Every key leads with site_id; the column itself is filled by the table default.
 		}
