@@ -12,6 +12,7 @@ import CollectionBuilder from './CollectionBuilder';
 import NoticeBar from './NoticeBar';
 import OptionsPageEditor from './optionspages/OptionsPageEditor';
 import OptionsPagesScreen from './optionspages/OptionsPagesScreen';
+import PostTypeEditor from './posttypes/PostTypeEditor';
 import PostTypesScreen from './posttypes/PostTypesScreen';
 import SettingsScreen from './settings/SettingsScreen';
 import ToastRegion from './toasts/ToastRegion';
@@ -77,6 +78,8 @@ const ITEMS = {
 		param: 'options_page',
 		pattern: /^(\.new|[a-z0-9_-]+)$/,
 	},
+	// Not `post_type`: WordPress reads that on admin pages and would switch the highlighted menu.
+	'post-types': { param: 'nf_post_type', pattern: /^[a-z0-9_-]{1,20}$/ },
 };
 
 /**
@@ -323,7 +326,19 @@ export default function App() {
 	}
 
 	if ( current === 'post-types' ) {
-		screen = <PostTypesScreen />;
+		screen = item ? (
+			<PostTypeEditor
+				key={ item }
+				typeKey={ item }
+				onBack={ () => navigate( 'post-types' ) }
+				onSaved={ ( key ) => navigate( 'post-types', key, true ) }
+				onDirty={ setDirty }
+			/>
+		) : (
+			<PostTypesScreen
+				onOpen={ ( key ) => navigate( 'post-types', key ) }
+			/>
+		);
 	}
 
 	if ( current === 'tools' ) {

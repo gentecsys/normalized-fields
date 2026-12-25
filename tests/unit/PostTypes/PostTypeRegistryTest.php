@@ -38,6 +38,38 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Only labels that differ from the generated text are stored; they replace the generated text in the arguments.
+	 */
+	public function test_label_overrides(): void {
+		$def = PostTypeValidator::validate(
+			array(
+				'key'      => 'nf_event',
+				'singular' => 'Event',
+				'plural'   => 'Events',
+				'labels'   => array(
+					'add_new_item' => 'Create an event',
+					'edit_item'    => 'Edit Event',
+					'name'         => '   ',
+					'bogus'        => 'ignored',
+				),
+			)
+		);
+		$this->assertSame( array( 'add_new_item' => 'Create an event' ), $def['labels'] );
+		$labels = PostTypeRegistry::args( $def )['labels'];
+		$this->assertSame( 'Create an event', $labels['add_new_item'] );
+		$this->assertSame( 'Edit Event', $labels['edit_item'] );
+		$this->assertSame( 'Events', $labels['name'] );
+		$this->assertSame( 'No Events found in the trash', $labels['not_found_in_trash'] );
+		$plain = PostTypeValidator::validate(
+			array(
+				'key'      => 'nf_event',
+				'singular' => 'Event',
+			)
+		);
+		$this->assertSame( array(), $plain['labels'] );
+	}
+
+	/**
 	 * Key rules: characters, length, reserved, taken, already registered.
 	 */
 	public function test_key_validation(): void {

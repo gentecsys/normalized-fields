@@ -10,7 +10,7 @@ import {
 } from '@wordpress/components';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { copy, trash, unseen } from '@wordpress/icons';
+import { copy, pencil, trash, unseen } from '@wordpress/icons';
 import { notify } from '../toasts/store';
 import {
 	errorText,
@@ -315,7 +315,40 @@ function DeleteModal( { items, closeModal, onDeleted, moveTo } ) {
 	);
 }
 
-export default function PostTypesScreen() {
+/**
+ * The type's label: a link to its editor for types stored in NF, plain text for types registered in code.
+ *
+ * @param {Object}                props        Props.
+ * @param {Object}                props.item   List item.
+ * @param {(key: string) => void} props.onOpen Opens the editor for a key.
+ * @return {Element} Title.
+ */
+function TitleCell( { item, onOpen } ) {
+	if ( item.source === 'code' ) {
+		return <span className="nf-collection-title">{ item.plural }</span>;
+	}
+	return (
+		<a
+			className="nf-collection-title"
+			href={ `?page=nf&tab=post-types&nf_post_type=${ encodeURIComponent(
+				item.key
+			) }` }
+			onClick={ ( event ) => {
+				if (
+					event.button === 0 &&
+					! ( event.metaKey || event.ctrlKey || event.shiftKey )
+				) {
+					event.preventDefault();
+					onOpen( item.key );
+				}
+			} }
+		>
+			{ item.plural }
+		</a>
+	);
+}
+
+export default function PostTypesScreen( { onOpen } ) {
 	const [ state, setState ] = useState( {
 		status: 'loading',
 		items: [],
@@ -399,6 +432,14 @@ export default function PostTypesScreen() {
 	const actions = useMemo(
 		() => [
 			{
+				id: 'edit',
+				label: __( 'Edit', 'normalized-fields' ),
+				icon: pencil,
+				isPrimary: true,
+				isEligible: stored,
+				callback: ( items ) => onOpen( items[ 0 ].key ),
+			},
+			{
 				id: 'toggle',
 				label: ( items ) =>
 					items[ 0 ]?.active
@@ -453,7 +494,7 @@ export default function PostTypesScreen() {
 			},
 		],
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-		[ state.moveTo ]
+		[ state.moveTo, onOpen ]
 	);
 
 	const fields = useMemo(
@@ -465,7 +506,7 @@ export default function PostTypesScreen() {
 				enableHiding: false,
 				enableGlobalSearch: true,
 				render: ( { item } ) => (
-					<span className="nf-collection-title">{ item.plural }</span>
+					<TitleCell item={ item } onOpen={ onOpen } />
 				),
 			},
 			{
@@ -548,7 +589,7 @@ export default function PostTypesScreen() {
 				label: __( 'Posts', 'normalized-fields' ),
 			},
 		],
-		[]
+		[ onOpen ]
 	);
 
 	const { data, paginationInfo } = useMemo(

@@ -1,0 +1,549 @@
+import { useEffect, useRef, useState } from '@wordpress/element';
+import apiFetch from '@wordpress/api-fetch';
+import {
+	Button,
+	CheckboxControl,
+	Notice,
+	SelectControl,
+	TextControl,
+	TextareaControl,
+} from '@wordpress/components';
+import { __, sprintf } from '@wordpress/i18n';
+import { notify } from '../toasts/store';
+import {
+	LABEL_FIELDS,
+	errorText,
+	formFromType,
+	generatedLabels,
+	keyChanged,
+	payloadFromForm,
+	validateForm,
+} from './postTypeHelpers';
+
+const BASE = '/nf/v1/admin/post-types';
+
+const SUPPORT_LABELS = {
+	title: __( 'Title', 'normalized-fields' ),
+	editor: __( 'Editor', 'normalized-fields' ),
+	author: __( 'Author', 'normalized-fields' ),
+	thumbnail: __( 'Featured image', 'normalized-fields' ),
+	excerpt: __( 'Excerpt', 'normalized-fields' ),
+	trackbacks: __( 'Trackbacks', 'normalized-fields' ),
+	'custom-fields': __( 'Custom fields metabox', 'normalized-fields' ),
+	comments: __( 'Comments', 'normalized-fields' ),
+	revisions: __( 'Revisions', 'normalized-fields' ),
+	'page-attributes': __( 'Page attributes', 'normalized-fields' ),
+	'post-formats': __( 'Post formats', 'normalized-fields' ),
+};
+
+const LABEL_TEXT = {
+	name: __( 'Plural name', 'normalized-fields' ),
+	singular_name: __( 'Singular name', 'normalized-fields' ),
+	menu_name: __( 'Menu name', 'normalized-fields' ),
+	all_items: __( 'All items', 'normalized-fields' ),
+	add_new_item: __( 'Add new item', 'normalized-fields' ),
+	edit_item: __( 'Edit item', 'normalized-fields' ),
+	new_item: __( 'New item', 'normalized-fields' ),
+	view_item: __( 'View item', 'normalized-fields' ),
+	search_items: __( 'Search items', 'normalized-fields' ),
+	not_found: __( 'Not found', 'normalized-fields' ),
+	not_found_in_trash: __( 'Not found in the trash', 'normalized-fields' ),
+	archives: __( 'Archives', 'normalized-fields' ),
+	items_list: __( 'Items list', 'normalized-fields' ),
+};
+
+const KEY_ERRORS = {
+	format: __(
+		'Use lower case letters, numbers, dashes and underscores.',
+		'normalized-fields'
+	),
+	length: __(
+		'The key can have at most 20 characters.',
+		'normalized-fields'
+	),
+};
+
+// The text for each code `validateForm()` returns.
+function errorTexts( codes ) {
+	const out = {};
+	if ( codes.key ) {
+		out.key = KEY_ERRORS[ codes.key ];
+	}
+	if ( codes.singular ) {
+		out.singular = __( 'Enter a singular label.', 'normalized-fields' );
+	}
+	if ( codes.menu_position ) {
+		out.menu_position = __(
+			'Enter a whole number between 1 and 100.',
+			'normalized-fields'
+		);
+	}
+	return out;
+}
+
+function Panel( { title, children } ) {
+	return (
+		<section className="nf-card nf-post-type-panel">
+			<h2 className="nf-post-type-panel__title">{ title }</h2>
+			{ children }
+		</section>
+	);
+}
+
+// The edit page of a stored post type inside the plugin: `typeKey` is its key; `onBack`, `onSaved( key )` and
+// `onDirty( boolean )` connect it to the screen router, as in the options page editor.
+export default function PostTypeEditor( {
+	typeKey,
+	onBack,
+	onSaved,
+	onDirty,
+} ) {
+	const [ state, setState ] = useState( { status: 'loading' } );
+	const [ stored, setStored ] = useState( null );
+	const [ form, setForm ] = useState( formFromType() );
+	const [ errors, setErrors ] = useState( {} );
+	const [ notice, setNotice ] = useState( '' );
+	const [ busy, setBusy ] = useState( false );
+	const [ attempt, setAttempt ] = useState( 0 );
+	const formRef = useRef( null );
+
+	useEffect( () => {
+		let live = true;
+		setState( { status: 'loading' } );
+		apiFetch( { path: `${ BASE }/${ typeKey }` } )
+			.then( ( def ) => {
+				if ( live ) {
+					setStored( def );
+					setForm( formFromType( def ) );
+					setState( { status: 'ready' } );
+				}
+			} )
+			.catch( () => {
+				if ( live ) {
+					setState( { status: 'error' } );
+				}
+			} );
+		return () => {
+			live = false;
+		};
+	}, [ typeKey, attempt ] );
+
+	const dirty =
+		state.status === 'ready' &&
+		JSON.stringify( form ) !== JSON.stringify( formFromType( stored ) );
+
+	useEffect( () => {
+		onDirty( dirty );
+		if ( ! dirty ) {
+			return undefined;
+		}
+		const guard = ( event ) => {
+			event.preventDefault();
+			event.returnValue = '';
+		};
+		window.addEventListener( 'beforeunload', guard );
+		return () => {
+			window.removeEventListener( 'beforeunload', guard );
+			onDirty( false );
+		};
+	}, [ dirty, onDirty ] );
+
+	useEffect( () => {
+		if ( Object.keys( errors ).length ) {
+			formRef.current?.querySelector( '[aria-invalid="true"]' )?.focus();
+		}
+	}, [ errors ] );
+
+	if ( state.status === 'loading' ) {
+		return (
+			<section className="nf-admin__panel">
+				<p className="nf-muted">
+					{ __( 'Loading the post type…', 'normalized-fields' ) }
+				</p>
+			</section>
+		);
+	}
+	if ( state.status === 'error' ) {
+		return (
+			<section className="nf-admin__panel">
+				<Notice
+					status="error"
+					isDismissible={ false }
+					actions={ [
+						{
+							label: __(
+								'Back to post types',
+								'normalized-fields'
+							),
+							onClick: onBack,
+						},
+						{
+							label: __( 'Try again', 'normalized-fields' ),
+							onClick: () => setAttempt( attempt + 1 ),
+						},
+					] }
+				>
+					{ __(
+						'This post type could not be loaded. It may not be stored in the admin.',
+						'normalized-fields'
+					) }
+				</Notice>
+			</section>
+		);
+	}
+
+	const set = ( name ) => ( value ) =>
+		setForm( ( f ) => ( { ...f, [ name ]: value } ) );
+	const setLabel = ( name ) => ( value ) =>
+		setForm( ( f ) => ( {
+			...f,
+			labels: { ...f.labels, [ name ]: value },
+		} ) );
+	const generated = generatedLabels( form.singular, form.plural );
+	const labelValue = ( name ) => form.labels[ name ] ?? generated[ name ];
+	const field = ( name ) => ( {
+		__nextHasNoMarginBottom: true,
+		__next40pxDefaultSize: true,
+		value: form[ name ],
+		onChange: set( name ),
+		'aria-invalid': errors[ name ] ? 'true' : undefined,
+		help: errors[ name ] ? (
+			<span className="nf-options-form__error">{ errors[ name ] }</span>
+		) : undefined,
+	} );
+
+	const toggleSupport = ( support, on ) =>
+		set( 'supports' )(
+			on
+				? [ ...form.supports, support ]
+				: form.supports.filter( ( s ) => s !== support )
+		);
+
+	const submit = async ( event ) => {
+		event.preventDefault();
+		const codes = validateForm( form );
+		setNotice( '' );
+		if ( Object.keys( codes ).length ) {
+			setErrors( errorTexts( codes ) );
+			return;
+		}
+		setErrors( {} );
+		setBusy( true );
+		try {
+			const saved = await apiFetch( {
+				path: `${ BASE }/${ typeKey }`,
+				method: 'PUT',
+				data: payloadFromForm( form ),
+			} );
+			setBusy( false );
+			notify(
+				'success',
+				sprintf(
+					/* translators: %s: post type label. */
+					__( 'Saved “%s”.', 'normalized-fields' ),
+					saved.plural || saved.singular
+				)
+			);
+			setStored( saved );
+			setForm( formFromType( saved ) );
+			if ( saved.key !== typeKey ) {
+				onSaved( saved.key );
+			}
+		} catch ( e ) {
+			setBusy( false );
+			const fields = e?.data?.errors;
+			if ( fields && typeof fields === 'object' ) {
+				setErrors( fields );
+			}
+			setNotice(
+				errorText(
+					e,
+					__(
+						'The post type could not be saved.',
+						'normalized-fields'
+					)
+				)
+			);
+		}
+	};
+
+	const moving = keyChanged( stored?.key, form.key );
+	const posts = Object.values( stored?.counts || {} ).reduce(
+		( sum, n ) => sum + Number( n || 0 ),
+		0
+	);
+
+	const saveButton = (
+		<Button
+			variant="primary"
+			type="submit"
+			isBusy={ busy }
+			disabled={ busy }
+			accessibleWhenDisabled
+		>
+			{ __( 'Save post type', 'normalized-fields' ) }
+		</Button>
+	);
+
+	return (
+		<section className="nf-admin__panel">
+			<form
+				ref={ formRef }
+				onSubmit={ submit }
+				noValidate
+				className="nf-post-type-editor"
+			>
+				<div className="nf-builder__bar">
+					<Button variant="tertiary" onClick={ onBack }>
+						{ __( '← Post types', 'normalized-fields' ) }
+					</Button>
+					<h2 className="nf-builder__heading">
+						{ sprintf(
+							/* translators: %s: post type label. */
+							__( 'Edit post type: %s', 'normalized-fields' ),
+							stored.plural || stored.singular
+						) }
+					</h2>
+					{ saveButton }
+				</div>
+				{ notice && (
+					<Notice status="error" isDismissible={ false }>
+						{ notice }
+					</Notice>
+				) }
+				<Panel title={ __( 'Basic settings', 'normalized-fields' ) }>
+					<TextControl
+						{ ...field( 'singular' ) }
+						label={ __( 'Singular label', 'normalized-fields' ) }
+						required
+					/>
+					<TextControl
+						{ ...field( 'plural' ) }
+						label={ __( 'Plural label', 'normalized-fields' ) }
+					/>
+					<TextControl
+						{ ...field( 'key' ) }
+						label={ __( 'Key', 'normalized-fields' ) }
+						required
+					/>
+					{ moving && (
+						<Notice status="warning" isDismissible={ false }>
+							{ posts > 0
+								? sprintf(
+										/* translators: 1: old key, 2: new key, 3: number of posts. */
+										__(
+											'Changing the key from “%1$s” to “%2$s” moves its %3$d posts to the new key in the background and updates the location rules of your collections. Theme templates and code that use the old key need the new one.',
+											'normalized-fields'
+										),
+										stored.key,
+										form.key,
+										posts
+									)
+								: sprintf(
+										/* translators: 1: old key, 2: new key. */
+										__(
+											'Changing the key from “%1$s” to “%2$s” updates the location rules of your collections. Theme templates and code that use the old key need the new one.',
+											'normalized-fields'
+										),
+										stored.key,
+										form.key
+									) }
+						</Notice>
+					) }
+					<TextareaControl
+						__nextHasNoMarginBottom
+						label={ __( 'Description', 'normalized-fields' ) }
+						value={ form.description }
+						onChange={ set( 'description' ) }
+					/>
+					<CheckboxControl
+						__nextHasNoMarginBottom
+						label={ __( 'Active', 'normalized-fields' ) }
+						help={ __(
+							'An inactive post type is not registered; its posts stay in the database.',
+							'normalized-fields'
+						) }
+						checked={ form.active }
+						onChange={ set( 'active' ) }
+					/>
+				</Panel>
+				<Panel title={ __( 'Labels', 'normalized-fields' ) }>
+					<p className="nf-muted">
+						{ __(
+							'Labels are made from the singular and plural labels. Change one to use your own text; clear it to go back to the generated text.',
+							'normalized-fields'
+						) }
+					</p>
+					<div className="nf-post-type-labels">
+						{ LABEL_FIELDS.map( ( { key } ) => (
+							<TextControl
+								key={ key }
+								__nextHasNoMarginBottom
+								__next40pxDefaultSize
+								label={ LABEL_TEXT[ key ] }
+								value={ labelValue( key ) }
+								onChange={ setLabel( key ) }
+							/>
+						) ) }
+					</div>
+				</Panel>
+				<Panel title={ __( 'Supports', 'normalized-fields' ) }>
+					<fieldset className="nf-post-type-supports">
+						<legend className="screen-reader-text">
+							{ __( 'Editor features', 'normalized-fields' ) }
+						</legend>
+						{ Object.keys( SUPPORT_LABELS ).map( ( support ) => (
+							<CheckboxControl
+								key={ support }
+								__nextHasNoMarginBottom
+								label={ SUPPORT_LABELS[ support ] || support }
+								checked={ form.supports.includes( support ) }
+								onChange={ ( on ) =>
+									toggleSupport( support, on )
+								}
+							/>
+						) ) }
+					</fieldset>
+				</Panel>
+				<Panel title={ __( 'Visibility', 'normalized-fields' ) }>
+					<CheckboxControl
+						__nextHasNoMarginBottom
+						label={ __( 'Public', 'normalized-fields' ) }
+						help={ __(
+							'Visitors can see these posts on the site.',
+							'normalized-fields'
+						) }
+						checked={ form.public }
+						onChange={ set( 'public' ) }
+					/>
+					<CheckboxControl
+						__nextHasNoMarginBottom
+						label={ __( 'Hierarchical', 'normalized-fields' ) }
+						help={ __(
+							'Posts can have a parent, like pages.',
+							'normalized-fields'
+						) }
+						checked={ form.hierarchical }
+						onChange={ set( 'hierarchical' ) }
+					/>
+					<TextControl
+						{ ...field( 'menu_icon' ) }
+						label={ __( 'Menu icon', 'normalized-fields' ) }
+						help={ __(
+							'A Dashicons class, such as dashicons-calendar.',
+							'normalized-fields'
+						) }
+					/>
+					<TextControl
+						{ ...field( 'menu_position' ) }
+						label={ __( 'Menu position', 'normalized-fields' ) }
+						inputMode="numeric"
+					/>
+				</Panel>
+				<Panel title={ __( 'URLs', 'normalized-fields' ) }>
+					<CheckboxControl
+						__nextHasNoMarginBottom
+						label={ __(
+							'Has an archive page',
+							'normalized-fields'
+						) }
+						checked={ form.has_archive }
+						onChange={ set( 'has_archive' ) }
+					/>
+					<TextControl
+						{ ...field( 'rewrite_slug' ) }
+						label={ __( 'URL slug', 'normalized-fields' ) }
+						help={
+							errors.rewrite_slug ||
+							__(
+								'Leave empty to use the key.',
+								'normalized-fields'
+							)
+						}
+					/>
+					<CheckboxControl
+						__nextHasNoMarginBottom
+						label={ __(
+							'Put the blog front base before the slug',
+							'normalized-fields'
+						) }
+						checked={ form.rewrite_with_front }
+						onChange={ set( 'rewrite_with_front' ) }
+					/>
+					<TextControl
+						{ ...field( 'query_var' ) }
+						label={ __( 'Query variable', 'normalized-fields' ) }
+						help={
+							errors.query_var ||
+							__(
+								'Leave empty to use the default.',
+								'normalized-fields'
+							)
+						}
+					/>
+				</Panel>
+				<Panel title={ __( 'REST API', 'normalized-fields' ) }>
+					<CheckboxControl
+						__nextHasNoMarginBottom
+						label={ __(
+							'Show in the REST API',
+							'normalized-fields'
+						) }
+						help={ __(
+							'Needed for the block editor.',
+							'normalized-fields'
+						) }
+						checked={ form.show_in_rest }
+						onChange={ set( 'show_in_rest' ) }
+					/>
+					<TextControl
+						{ ...field( 'rest_base' ) }
+						label={ __( 'REST base', 'normalized-fields' ) }
+						help={
+							errors.rest_base ||
+							__(
+								'Leave empty to use the key.',
+								'normalized-fields'
+							)
+						}
+					/>
+				</Panel>
+				<Panel title={ __( 'Permissions', 'normalized-fields' ) }>
+					<SelectControl
+						__nextHasNoMarginBottom
+						__next40pxDefaultSize
+						label={ __( 'Capabilities like', 'normalized-fields' ) }
+						value={ form.capability_type }
+						options={ [
+							...( [ 'post', 'page' ].includes(
+								form.capability_type
+							)
+								? []
+								: [
+										{
+											value: form.capability_type,
+											label: form.capability_type,
+										},
+									] ),
+							{
+								value: 'post',
+								label: __( 'Posts', 'normalized-fields' ),
+							},
+							{
+								value: 'page',
+								label: __( 'Pages', 'normalized-fields' ),
+							},
+						] }
+						onChange={ set( 'capability_type' ) }
+					/>
+				</Panel>
+				<div className="nf-post-type-editor__actions">
+					{ saveButton }
+					<Button variant="tertiary" onClick={ onBack }>
+						{ __( 'Cancel', 'normalized-fields' ) }
+					</Button>
+				</div>
+			</form>
+		</section>
+	);
+}

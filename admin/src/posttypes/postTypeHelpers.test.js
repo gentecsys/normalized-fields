@@ -2,7 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	LABEL_FIELDS,
 	errorText,
+	formFromType,
+	generatedLabels,
+	keyChanged,
+	labelOverrides,
+	payloadFromForm,
+	validateForm,
 	keyFromLabel,
 	listItems,
 	pluralFromSingular,
@@ -84,4 +91,81 @@ test( 'errorText shows the reason for each field, then the message, then the fal
 		'Server said no.'
 	);
 	assert.equal( errorText( undefined, 'Fallback.' ), 'Fallback.' );
+} );
+
+test( 'generated labels follow the singular and plural labels', () => {
+	const labels = generatedLabels( 'Event', 'Events' );
+	assert.equal( labels.add_new_item, 'Add new Event' );
+	assert.equal( labels.search_items, 'Search Events' );
+	assert.equal( labels.not_found_in_trash, 'No Events found in the trash' );
+	assert.deepEqual(
+		LABEL_FIELDS.map( ( f ) => f.key ).sort(),
+		Object.keys( labels ).sort()
+	);
+} );
+
+test( 'only labels that differ from the generated text are stored', () => {
+	const labels = {
+		...generatedLabels( 'Event', 'Events' ),
+		add_new_item: 'Create an event',
+		edit_item: '  ',
+		bogus: 'x',
+	};
+	assert.deepEqual( labelOverrides( labels, 'Event', 'Events' ), {
+		add_new_item: 'Create an event',
+	} );
+	// A text that matches the text generated for the new labels is not an override.
+	assert.deepEqual(
+		labelOverrides( { name: 'Shows' }, 'Show', 'Shows' ),
+		{}
+	);
+} );
+
+test( 'a form round-trips a definition and sends null for an empty position', () => {
+	const form = formFromType( {
+		key: 'event',
+		singular: 'Event',
+		plural: 'Events',
+		menu_position: null,
+	} );
+	assert.equal( form.menu_position, '' );
+	assert.equal( form.public, true );
+	const body = payloadFromForm( form );
+	assert.equal( body.menu_position, null );
+	assert.deepEqual( body.labels, {} );
+	assert.equal( formFromType( { menu_position: 5 } ).menu_position, '5' );
+} );
+
+test( 'validateForm reports the key, label and position problems', () => {
+	assert.deepEqual(
+		validateForm( formFromType( { key: 'event', singular: 'Event' } ) ),
+		{}
+	);
+	assert.equal(
+		validateForm( formFromType( { key: 'Event', singular: 'E' } ) ).key,
+		'format'
+	);
+	assert.equal(
+		validateForm( formFromType( { key: 'a'.repeat( 21 ), singular: 'E' } ) )
+			.key,
+		'length'
+	);
+	assert.equal(
+		validateForm( formFromType( { key: 'event', singular: ' ' } ) )
+			.singular,
+		'required'
+	);
+	assert.equal(
+		validateForm( {
+			...formFromType( { key: 'event', singular: 'E' } ),
+			menu_position: 'x',
+		} ).menu_position,
+		'number'
+	);
+} );
+
+test( 'a changed key of a stored type is flagged', () => {
+	assert.equal( keyChanged( 'event', 'events' ), true );
+	assert.equal( keyChanged( 'event', 'event' ), false );
+	assert.equal( keyChanged( '', 'event' ), false );
 } );

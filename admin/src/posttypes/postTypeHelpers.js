@@ -108,3 +108,152 @@ export function errorText( error, fallback ) {
 	}
 	return error?.message || fallback;
 }
+
+/**
+ * Label fields of the editor, in display order. `from` says which label the generated text is built from.
+ */
+export const LABEL_FIELDS = [
+	{ key: 'name', from: 'plural' },
+	{ key: 'singular_name', from: 'singular' },
+	{ key: 'menu_name', from: 'plural' },
+	{ key: 'all_items', from: 'plural' },
+	{ key: 'add_new_item', from: 'singular' },
+	{ key: 'edit_item', from: 'singular' },
+	{ key: 'new_item', from: 'singular' },
+	{ key: 'view_item', from: 'singular' },
+	{ key: 'search_items', from: 'plural' },
+	{ key: 'not_found', from: 'plural' },
+	{ key: 'not_found_in_trash', from: 'plural' },
+	{ key: 'archives', from: 'singular' },
+	{ key: 'items_list', from: 'plural' },
+];
+
+/**
+ * The label text NF generates from the singular and plural labels (the same text the server uses).
+ *
+ * @param {string} singular Singular label.
+ * @param {string} plural   Plural label.
+ * @return {Object} Text by label key.
+ */
+export function generatedLabels( singular, plural ) {
+	return {
+		name: plural,
+		singular_name: singular,
+		menu_name: plural,
+		all_items: plural,
+		add_new_item: `Add new ${ singular }`,
+		edit_item: `Edit ${ singular }`,
+		new_item: `New ${ singular }`,
+		view_item: `View ${ singular }`,
+		search_items: `Search ${ plural }`,
+		not_found: `No ${ plural } found`,
+		not_found_in_trash: `No ${ plural } found in the trash`,
+		archives: `${ singular } archives`,
+		items_list: `${ plural } list`,
+	};
+}
+
+/**
+ * Keep only the labels that differ from the generated text, so a later change of the singular or plural label still
+ * reaches the labels nobody edited.
+ *
+ * @param {Object} labels   Label text by key, as shown in the form.
+ * @param {string} singular Singular label.
+ * @param {string} plural   Plural label.
+ * @return {Object} Overrides.
+ */
+export function labelOverrides( labels, singular, plural ) {
+	const generated = generatedLabels( singular, plural );
+	const out = {};
+	Object.entries( labels || {} ).forEach( ( [ key, text ] ) => {
+		const value = String( text ?? '' ).trim();
+		if ( key in generated && value && value !== generated[ key ] ) {
+			out[ key ] = value;
+		}
+	} );
+	return out;
+}
+
+/**
+ * The form state for a stored definition (or a new one).
+ *
+ * @param {Object} def Stored definition, or nothing for a new type.
+ * @return {Object} Form values.
+ */
+export function formFromType( def ) {
+	const d = def || {};
+	return {
+		key: d.key || '',
+		singular: d.singular || '',
+		plural: d.plural || '',
+		description: d.description || '',
+		labels: { ...( d.labels || {} ) },
+		public: d.public ?? true,
+		hierarchical: d.hierarchical ?? false,
+		has_archive: d.has_archive ?? false,
+		supports: d.supports || [ 'title', 'editor', 'thumbnail' ],
+		menu_icon: d.menu_icon || 'dashicons-admin-post',
+		menu_position:
+			d.menu_position === null || d.menu_position === undefined
+				? ''
+				: String( d.menu_position ),
+		show_in_rest: d.show_in_rest ?? true,
+		rest_base: d.rest_base || '',
+		rewrite_slug: d.rewrite_slug || '',
+		rewrite_with_front: d.rewrite_with_front ?? true,
+		query_var: d.query_var || '',
+		capability_type: d.capability_type || 'post',
+		active: d.active ?? true,
+	};
+}
+
+/**
+ * The request body for a form: label overrides only, and an empty menu position as null.
+ *
+ * @param {Object} form Form values.
+ * @return {Object} Body.
+ */
+export function payloadFromForm( form ) {
+	return {
+		...form,
+		labels: labelOverrides( form.labels, form.singular, form.plural ),
+		menu_position: form.menu_position === '' ? null : form.menu_position,
+	};
+}
+
+/**
+ * Check a form before it is sent; the server checks again and has the final say.
+ *
+ * @param {Object} form Form values.
+ * @return {Object} Error code by field (`format`, `length`, `required`, `number`); empty when the form is fine.
+ */
+export function validateForm( form ) {
+	const errors = {};
+	if ( ! /^[a-z0-9_-]+$/.test( form.key || '' ) ) {
+		errors.key = 'format';
+	} else if ( form.key.length > MAX_KEY ) {
+		errors.key = 'length';
+	}
+	if ( ! String( form.singular || '' ).trim() ) {
+		errors.singular = 'required';
+	}
+	const position = String( form.menu_position ?? '' ).trim();
+	if (
+		position !== '' &&
+		( ! /^\d+$/.test( position ) || +position < 1 || +position > 100 )
+	) {
+		errors.menu_position = 'number';
+	}
+	return errors;
+}
+
+/**
+ * Whether a form changed the key of a stored type, which moves its posts.
+ *
+ * @param {string} original Stored key.
+ * @param {string} current  Key in the form.
+ * @return {boolean} True for a key change.
+ */
+export function keyChanged( original, current ) {
+	return Boolean( original ) && original !== current;
+}
