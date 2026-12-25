@@ -179,9 +179,9 @@ class MysqlDialect implements DialectInterface {
 	/**
 	 * Prefix test with LIKE and an explicit escape character, so it does not depend on backslash rules.
 	 *
-	 * @param string           $expr   Quoted column.
-	 * @param string           $prefix Raw prefix.
-	 * @param array<int,mixed> &$params Parameters, appended to.
+	 * @param string            $expr   Quoted column.
+	 * @param string            $prefix Raw prefix.
+	 * @param array<int,scalar> &$params Parameters, appended to.
 	 * @return string
 	 */
 	public function prefixMatch( string $expr, string $prefix, array &$params ): string {
