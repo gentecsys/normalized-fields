@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace NF\Definitions;
 
+use NF\Backend\Pgsql\PgsqlUnavailableException;
+use NF\Install\Upgrader;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -36,6 +39,35 @@ final class DefinitionReader {
 		'collection'   => array( 'nf_collections', '' ),
 		'options_page' => array( 'nf_options_pages', '' ),
 	);
+
+	/**
+	 * Definitions come from the database.
+	 */
+	public const STATE_OK = 'ok';
+
+	/**
+	 * The backend is unreachable and the last-good copy is in use.
+	 */
+	public const STATE_SNAPSHOT = 'snapshot';
+
+	/**
+	 * The backend is unreachable and there is no copy: nothing is registered.
+	 */
+	public const STATE_NONE = 'none';
+
+	/**
+	 * Where this request's definitions came from, by blog id.
+	 *
+	 * @var array<int,string>
+	 */
+	private static array $state = array();
+
+	/**
+	 * Store used instead of the default one (tests simulate an outage with it).
+	 *
+	 * @var DefinitionStore|null
+	 */
+	private static ?DefinitionStore $store = null;
 
 	/**
 	 * Active definitions read in this request, by blog id.
@@ -66,7 +98,7 @@ final class DefinitionReader {
 		foreach ( self::$active[ $blog ][ $kind->value ] ?? array() as $key => $settings ) {
 			$out[ (string) $key ] = $settings;
 		}
-		if ( array() === $out ) {
+		if ( array() === $out && self::STATE_OK === self::state() ) {
 			foreach ( self::legacy( $kind ) as $key => $settings ) {
 				if ( ! empty( $settings['active'] ) ) {
 					$out[ $key ] = $settings;
@@ -90,8 +122,17 @@ final class DefinitionReader {
 			return self::$all[ $blog ][ $cache ];
 		}
 		$out = array();
-		foreach ( self::store()->all( $kind ) as $key => $row ) {
-			$out[ $key ] = $withActive ? array( 'active' => $row['active'] ) + $row['settings'] : $row['settings'];
+		try {
+			foreach ( self::store()->all( $kind ) as $key => $row ) {
+				$out[ $key ] = $withActive ? array( 'active' => $row['active'] ) + $row['settings'] : $row['settings'];
+			}
+		} catch ( PgsqlUnavailableException $e ) {
+			// Read-only view from the last-good copy (active definitions only); writes refuse while the state is not ok.
+			$copy = self::fallback( $blog );
+			foreach ( $copy[ $kind->value ] ?? array() as $key => $settings ) {
+				$out[ (string) $key ] = $withActive ? array( 'active' => true ) + $settings : $settings;
+			}
+			return $out;
 		}
 		if ( array() === $out ) {
 			$out = self::legacy( $kind );
@@ -108,25 +149,36 @@ final class DefinitionReader {
 	 * @return bool False when a write was skipped or failed (schema behind, database error).
 	 */
 	public static function replace( DefinitionKind $kind, array $defs ): bool {
-		$store   = self::store();
-		$current = $store->all( $kind );
-		$ok      = true;
+		$store = self::store();
+		try {
+			$current = $store->all( $kind );
+		} catch ( PgsqlUnavailableException $e ) {
+			self::fallback( get_current_blog_id() );
+			return false;
+		}
+		$ok    = true;
+		$wrote = false;
 		foreach ( $defs as $key => $settings ) {
 			$active = (bool) ( $settings['active'] ?? true );
 			$old    = $current[ (string) $key ] ?? null;
 			if ( null !== $old && $old['active'] === $active && wp_json_encode( $old['settings'] ) === wp_json_encode( $settings ) ) {
 				continue;
 			}
-			$ok = $store->put( $kind, (string) $key, $settings, $active ) && $ok;
+			$ok    = $store->put( $kind, (string) $key, $settings, $active ) && $ok;
+			$wrote = true;
 		}
 		foreach ( array_diff_key( $current, $defs ) as $key => $_row ) {
-			$ok = $store->delete( $kind, (string) $key ) && $ok;
+			$ok    = $store->delete( $kind, (string) $key ) && $ok;
+			$wrote = true;
 		}
 		self::forget();
 		if ( $ok ) {
 			foreach ( self::LEGACY[ $kind->value ] ?? array() as $option ) {
 				delete_option( $option );
 			}
+		}
+		if ( $wrote ) {
+			self::refreshSnapshot();
 		}
 		return $ok;
 	}
@@ -140,7 +192,10 @@ final class DefinitionReader {
 	 * @return bool False when the write was skipped or failed.
 	 */
 	public static function put( DefinitionKind $kind, string $key, array $settings ): bool {
-		$defs         = self::all( $kind );
+		$defs = self::all( $kind );
+		if ( self::STATE_OK !== self::state() ) {
+			return false;
+		}
 		$defs[ $key ] = $settings;
 		return self::replace( $kind, $defs );
 	}
@@ -154,11 +209,22 @@ final class DefinitionReader {
 	 */
 	public static function remove( DefinitionKind $kind, string $key ): bool {
 		$defs = self::all( $kind );
-		if ( ! isset( $defs[ $key ] ) ) {
+		if ( self::STATE_OK !== self::state() || ! isset( $defs[ $key ] ) ) {
 			return false;
 		}
 		unset( $defs[ $key ] );
 		return self::replace( $kind, $defs );
+	}
+
+	/**
+	 * Read through another store, or back to the default with null. Forgets what was read.
+	 *
+	 * @param DefinitionStore|null $store Store.
+	 * @return void
+	 */
+	public static function useStore( ?DefinitionStore $store ): void {
+		self::$store = $store;
+		self::forget();
 	}
 
 	/**
@@ -169,6 +235,7 @@ final class DefinitionReader {
 	public static function forget(): void {
 		self::$active = array();
 		self::$all    = array();
+		self::$state  = array();
 		wp_cache_delete( 'version', self::GROUP );
 	}
 
@@ -178,7 +245,7 @@ final class DefinitionReader {
 	 * @return DefinitionStore
 	 */
 	private static function store(): DefinitionStore {
-		return new DefinitionStore( nf_db() );
+		return self::$store ?? new DefinitionStore( nf_db() );
 	}
 
 	/**
@@ -187,6 +254,75 @@ final class DefinitionReader {
 	 * @return array<string,array<string,array<string,mixed>>> By kind, then key: settings.
 	 */
 	private static function loadActive(): array {
+		$blog = get_current_blog_id();
+		try {
+			$out = self::readActive();
+		} catch ( PgsqlUnavailableException $e ) {
+			return self::fallback( $blog );
+		}
+		self::$state[ $blog ] = self::STATE_OK;
+		return $out;
+	}
+
+	/**
+	 * Bring the last-good copy up to date from the database, or delete it where none is kept. Runs after a definitions
+	 * write and after an upgrade; a read never writes it.
+	 *
+	 * @return void
+	 */
+	public static function refreshSnapshot(): void {
+		if ( ! DefinitionSnapshot::enabled() ) {
+			if ( false !== get_option( DefinitionSnapshot::OPTION, false ) ) {
+				DefinitionSnapshot::delete();
+			}
+			return;
+		}
+		if ( ! Upgrader::isCurrent() ) {
+			return;
+		}
+		self::forget();
+		try {
+			DefinitionSnapshot::save( self::readActive() );
+		} catch ( PgsqlUnavailableException $e ) {
+			unset( $e ); // Down again: the copy stays as it was.
+		}
+		self::forget();
+	}
+
+	/**
+	 * Where the definitions of the current site came from. Read after the first definitions read of the request.
+	 *
+	 * @return string One of the STATE_ constants.
+	 */
+	public static function state(): string {
+		return self::$state[ get_current_blog_id() ] ?? self::STATE_OK;
+	}
+
+	/**
+	 * The last-good copy, with the state set to say so.
+	 *
+	 * @param int $blog Blog id.
+	 * @return array<string,array<string,array<string,mixed>>>
+	 */
+	private static function fallback( int $blog ): array {
+		$copy                 = DefinitionSnapshot::load();
+		self::$state[ $blog ] = null === $copy ? self::STATE_NONE : self::STATE_SNAPSHOT;
+		$out                  = array();
+		foreach ( $copy ?? array() as $kind => $rows ) {
+			foreach ( $rows as $key => $settings ) {
+				$out[ (string) $kind ][ (string) $key ] = $settings;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * One read of every active definition.
+	 *
+	 * @return array<string,array<string,array<string,mixed>>>
+	 * @throws PgsqlUnavailableException When the backend cannot be reached.
+	 */
+	private static function readActive(): array {
 		$store      = self::store();
 		$persistent = wp_using_ext_object_cache();
 		$version    = '';

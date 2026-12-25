@@ -335,6 +335,8 @@ final class Upgrader {
 			if ( $mysql ) {
 				update_option( self::OPTION, self::SCHEMA_VERSION, true );
 			}
+			// The last-good copy of the definitions, now that they are all in the table.
+			\NF\Definitions\DefinitionReader::refreshSnapshot();
 			delete_option( self::FAILED );
 			return true;
 		} catch ( \Throwable $e ) {

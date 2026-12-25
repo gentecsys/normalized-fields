@@ -12,6 +12,8 @@ namespace NF\Rest;
 use NF\Compat\PostmetaMirror;
 use NF\Core\Jobs\JobRunner;
 use NF\Core\Jobs\Scheduler;
+use NF\Definitions\DefinitionKind;
+use NF\Definitions\DefinitionReader;
 use NF\Install\DefinitionsMover;
 use NF\Install\Upgrader;
 use NF\Migration\AcfSource;
@@ -81,7 +83,7 @@ final class AdminHealthController {
 		$slots    = new ColdSlots();
 		$data     = array(
 			'schema'      => $this->schema(),
-			'definitions' => DefinitionsMover::locations(),
+			'definitions' => DefinitionsMover::locations() + array( 'source' => $this->definitionsSource() ),
 			'cron'        => $this->cron(),
 			'jobs'        => $this->jobs(),
 			'cache'       => array(
@@ -142,6 +144,16 @@ final class AdminHealthController {
 			'failed'     => false !== get_option( Upgrader::FAILED, false ),
 			'resync'     => Upgrader::resyncPending(),
 		);
+	}
+
+	/**
+	 * Where this request's definitions came from: `ok` (database), `snapshot` (backend down, last-good copy) or `none`.
+	 *
+	 * @return string
+	 */
+	private function definitionsSource(): string {
+		DefinitionReader::active( DefinitionKind::Collection );
+		return DefinitionReader::state();
 	}
 
 	/**

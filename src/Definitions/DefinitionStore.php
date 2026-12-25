@@ -23,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
  * schema is behind nothing is read or written: reads are empty, writes return false and fire
  * `nf/definitions/write_skipped`.
  */
-final class DefinitionStore {
+class DefinitionStore {
 
 	/**
 	 * Kind and key of the row holding the version token. It is inactive and never listed.
