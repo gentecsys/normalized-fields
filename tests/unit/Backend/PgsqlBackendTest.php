@@ -86,6 +86,28 @@ class PgsqlBackendTest extends TestCase {
 		$this->assertSame( 1, $db->execute( 'DELETE FROM nf_fields WHERE k = ?', array( 'a' ) ) );
 	}
 
+	/**
+	 * select() returns what MySQL returns through $wpdb for the same values: strings, booleans as '1' / '0', NULL kept.
+	 */
+	public function test_select_returns_mysql_value_types(): void {
+		$row = $this->backend()->select( "SELECT 5::bigint AS i, 3::smallint AS s, 12.5::numeric(24,10) AS d, TIMESTAMP '2026-12-25 10:00:00' AS t, true AS yes, false AS no, 'x'::text AS str, NULL::int AS n" );
+		$this->assertSame(
+			array(
+				array(
+					'i'   => '5',
+					's'   => '3',
+					'd'   => '12.5000000000',
+					't'   => '2026-12-25 10:00:00',
+					'yes' => '1',
+					'no'  => '0',
+					'str' => 'x',
+					'n'   => null,
+				),
+			),
+			$row
+		);
+	}
+
 	public function test_upsert_round_trip(): void {
 		$db = $this->backend();
 		$d  = $db->dialect();

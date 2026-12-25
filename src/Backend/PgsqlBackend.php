@@ -138,7 +138,7 @@ final class PgsqlBackend implements BackendInterface {
 				return $st->fetchAll( PDO::FETCH_ASSOC );
 			}
 		);
-		return $rows;
+		return array_map( array( self::class, 'asMysql' ), $rows );
 	}
 
 	/**
@@ -170,6 +170,24 @@ final class PgsqlBackend implements BackendInterface {
 			$this->insertId = array() === $out[1] ? 0 : (int) reset( $out[1][0] ); // Like MySQL: the first ID of a multi-row insert.
 		}
 		return $out[0];
+	}
+
+	/**
+	 * A row with the value types MySQL returns through $wpdb: every non-NULL value is a string and booleans are
+	 * '1' / '0', so callers see the same values on both backends (contracts/backend.md).
+	 *
+	 * @param array<string,scalar|null> $row Row as PDO returns it.
+	 * @return array<string,string|null>
+	 */
+	private static function asMysql( array $row ): array {
+		foreach ( $row as $k => $v ) {
+			if ( is_bool( $v ) ) {
+				$row[ $k ] = $v ? '1' : '0';
+			} elseif ( null !== $v && ! is_string( $v ) ) {
+				$row[ $k ] = (string) $v;
+			}
+		}
+		return $row;
 	}
 
 	/**
