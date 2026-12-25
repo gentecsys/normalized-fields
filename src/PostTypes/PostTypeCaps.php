@@ -1,0 +1,141 @@
+<?php
+/**
+ * Grants the capabilities of post types with their own capability names to the chosen roles.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\PostTypes;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * A type whose capability type is not `post` or `page` has capabilities (`edit_books`, ...) that no role holds.
+ * Each definition lists the roles that get them; Administrator is always one, so some role can always edit.
+ * The grants are written when definitions are saved, never on a request, and what was granted is remembered so a
+ * change or a delete takes back exactly that.
+ */
+final class PostTypeCaps {
+
+	/**
+	 * Option with the capabilities this class granted, by role.
+	 */
+	public const OPTION = 'nf_post_type_caps';
+
+	/**
+	 * Capability types WordPress roles already hold.
+	 */
+	private const CORE = array( 'post', 'page' );
+
+	/**
+	 * Whether a capability type needs grants.
+	 *
+	 * @param string $capability_type Capability type of a definition.
+	 * @return bool
+	 */
+	public static function isCustom( string $capability_type ): bool {
+		return '' !== $capability_type && ! in_array( $capability_type, self::CORE, true );
+	}
+
+	/**
+	 * The role capabilities of a capability type (not the meta capabilities WordPress maps from them).
+	 *
+	 * @param string $capability_type Capability type.
+	 * @return string[]
+	 */
+	public static function names( string $capability_type ): array {
+		$caps = (array) get_post_type_capabilities(
+			(object) array(
+				'capability_type' => $capability_type,
+				'map_meta_cap'    => true,
+			)
+		);
+		$skip = array( 'edit_post', 'read_post', 'delete_post', 'read' );
+		$out  = array();
+		foreach ( $caps as $name => $cap ) {
+			if ( ! in_array( $name, $skip, true ) && is_string( $cap ) && '' !== $cap ) {
+				$out[ $cap ] = true;
+			}
+		}
+		return array_keys( $out );
+	}
+
+	/**
+	 * The capabilities each role should hold for the given definitions.
+	 *
+	 * @param array<string,array<string,mixed>> $defs Stored definitions.
+	 * @return array<string,string[]> Capabilities by role.
+	 */
+	public static function wanted( array $defs ): array {
+		$out = array();
+		foreach ( $defs as $def ) {
+			$type = (string) ( $def['capability_type'] ?? 'post' );
+			if ( ! self::isCustom( $type ) ) {
+				continue;
+			}
+			$roles = array_merge( array( 'administrator' ), array_map( 'strval', (array) ( $def['capability_roles'] ?? array() ) ) );
+			foreach ( array_unique( $roles ) as $role ) {
+				$out[ $role ] = array_values( array_unique( array_merge( $out[ $role ] ?? array(), self::names( $type ) ) ) );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Bring the roles in line with the definitions: grant what is new, take back what this class granted and is no
+	 * longer wanted. Capabilities a person gave a role by hand stay, since only the remembered grants are removed.
+	 *
+	 * @param array<string,array<string,mixed>> $defs Stored definitions.
+	 * @return void
+	 */
+	public static function sync( array $defs ): void {
+		$wanted = self::wanted( $defs );
+		$given  = get_option( self::OPTION, array() );
+		$given  = is_array( $given ) ? $given : array();
+		$roles  = wp_roles();
+		foreach ( $given as $role => $caps ) {
+			$object = $roles->get_role( (string) $role );
+			foreach ( array_diff( (array) $caps, $wanted[ $role ] ?? array() ) as $cap ) {
+				if ( null !== $object ) {
+					$object->remove_cap( (string) $cap );
+				}
+			}
+		}
+		$next = array();
+		foreach ( $wanted as $role => $caps ) {
+			$object = $roles->get_role( (string) $role );
+			if ( null === $object ) {
+				continue;
+			}
+			foreach ( $caps as $cap ) {
+				if ( ! $object->has_cap( $cap ) ) {
+					$object->add_cap( $cap );
+					$next[ $role ][] = $cap;
+				} elseif ( in_array( $cap, (array) ( $given[ $role ] ?? array() ), true ) ) {
+					$next[ $role ][] = $cap;
+				}
+			}
+		}
+		if ( $next !== $given ) {
+			update_option( self::OPTION, $next, false );
+		}
+	}
+
+	/**
+	 * Roles that can be chosen: slug and name.
+	 *
+	 * @return array<int,array{slug:string,name:string}>
+	 */
+	public static function choices(): array {
+		$out = array();
+		foreach ( wp_roles()->get_names() as $slug => $name ) {
+			$out[] = array(
+				'slug' => (string) $slug,
+				'name' => translate_user_role( (string) $name ),
+			);
+		}
+		return $out;
+	}
+}

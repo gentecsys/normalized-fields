@@ -9,6 +9,7 @@ import {
 	keyChanged,
 	labelOverrides,
 	payloadFromForm,
+	toggleRole,
 	validateForm,
 	keyFromLabel,
 	listItems,
@@ -168,4 +169,34 @@ test( 'a changed key of a stored type is flagged', () => {
 	assert.equal( keyChanged( 'event', 'events' ), true );
 	assert.equal( keyChanged( 'event', 'event' ), false );
 	assert.equal( keyChanged( '', 'event' ), false );
+} );
+
+test( 'roles: Administrator is always kept and listed first', () => {
+	assert.deepEqual( toggleRole( [], 'editor', true ), [
+		'administrator',
+		'editor',
+	] );
+	assert.deepEqual(
+		toggleRole( [ 'administrator', 'editor' ], 'administrator', false ),
+		[ 'administrator', 'editor' ]
+	);
+	assert.deepEqual(
+		toggleRole( [ 'administrator', 'editor' ], 'editor', false ),
+		[ 'administrator' ]
+	);
+	assert.deepEqual( toggleRole( undefined, 'x', false ), [
+		'administrator',
+	] );
+} );
+
+test( 'form: own capabilities detected from the stored capability type', () => {
+	assert.equal(
+		formFromType( { capability_type: 'book' } ).capability_own,
+		true
+	);
+	assert.equal(
+		formFromType( { capability_type: 'page' } ).capability_own,
+		false
+	);
+	assert.equal( formFromType().capability_own, false );
 } );

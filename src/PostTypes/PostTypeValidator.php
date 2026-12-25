@@ -157,6 +157,7 @@ final class PostTypeValidator {
 			'rewrite_with_front' => true,
 			'query_var'          => '',
 			'capability_type'    => 'post',
+			'capability_roles'   => array( 'administrator' ),
 			'taxonomies'         => array(),
 			'active'             => true,
 		);
@@ -238,6 +239,16 @@ final class PostTypeValidator {
 		$caps = sanitize_key( (string) ( $input['capability_type'] ?? 'post' ) );
 
 		$d['capability_type'] = '' === $caps ? 'post' : $caps;
+
+		// Own capabilities named after the key; the roles that get them always include Administrator.
+		if ( ! empty( $input['capability_own'] ) && '' !== $key ) {
+			$d['capability_type'] = sanitize_key( $key );
+		}
+		$roles = is_array( $input['capability_roles'] ?? null ) ? array_map( 'sanitize_key', array_map( 'strval', $input['capability_roles'] ) ) : array();
+		if ( isset( $lookups['roles'] ) ) {
+			$roles = array_values( array_intersect( $roles, (array) ( $lookups['roles'] )() ) );
+		}
+		$d['capability_roles'] = array_values( array_unique( array_merge( array( 'administrator' ), array_filter( $roles ) ) ) );
 
 		$taxonomies = is_array( $input['taxonomies'] ?? null ) ? $input['taxonomies'] : array();
 

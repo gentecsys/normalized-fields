@@ -11,6 +11,7 @@ namespace NF\Rest;
 
 use NF\Core\Jobs\JobRunner;
 use NF\PostTypes\LocationRules;
+use NF\PostTypes\PostTypeCaps;
 use NF\PostTypes\PostTypePostsJob;
 use NF\PostTypes\PostTypeRegistrar;
 use NF\PostTypes\PostTypeRegistry;
@@ -135,7 +136,7 @@ final class AdminPostTypesController {
 	 */
 	public function read( \WP_REST_Request $request ) {
 		$def = $this->types->find( (string) $request['key'] );
-		return null === $def ? $this->notFound() : $this->respond( $this->shape( $def ) );
+		return null === $def ? $this->notFound() : $this->respond( $this->shape( $def ) + array( 'roles' => PostTypeCaps::choices() ) );
 	}
 
 	/**
