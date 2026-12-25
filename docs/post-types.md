@@ -9,3 +9,6 @@ When collection JSON sync is on (option `nf_json_sync` = `1`), the stored post t
 - When the file and the database both changed since the last sync, nothing is read and the database wins.
 - A file with an invalid definition changes nothing; stored post types are never lost to a mistake in the file.
 - Turning the sync on does not write the file until the next change or `wp nf post-types sync`.
+- An empty `post_types` list is refused while post types are stored; delete them in the admin instead.
+- Changing a `key` in the file is read as removing one post type and adding another. Posts keep the old key; rename a key in the admin so the posts move.
+- On a fresh checkout, a file next to a non-empty database that was never synced counts as a conflict; run `wp nf post-types sync` after deciding which side wins.

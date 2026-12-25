@@ -223,7 +223,7 @@ class PivotSyncTest extends WP_UnitTestCase {
 		$this->assertSame( array( $this->pivot_id, $other ), $this->rebuilt );
 		do_action( 'nf/post_types/posts_moved', array( 3 ), self::TYPE, 'nf_psync_nosuch' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->assertSame( array( $this->pivot_id, $other, $this->pivot_id ), $this->rebuilt );
-		nf_db()->execute( 'DELETE FROM ' . nf_db()->table( 'nf_pivot_sets' ) . ' WHERE id = ?', array( $other ) );
+		nf_db()->execute( 'DELETE FROM ' . nf_db()->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $other ) );
 	}
 
 	/**

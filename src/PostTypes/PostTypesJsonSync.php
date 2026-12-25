@@ -34,7 +34,7 @@ final class PostTypesJsonSync {
 	 * Create the sync.
 	 *
 	 * @param PostTypeRegistry $types Post type definitions.
-	 * @param JsonSync            $sync  Collection sync: on/off switch and folder.
+	 * @param JsonSync         $sync  Collection sync: on/off switch and folder.
 	 */
 	public function __construct( private readonly PostTypeRegistry $types, private readonly JsonSync $sync ) {}
 
@@ -161,7 +161,7 @@ final class PostTypesJsonSync {
 			return 'conflict';
 		}
 		$data = json_decode( $raw, true );
-		if ( ! is_array( $data ) || ! is_array( $data['post_types'] ?? null ) ) {
+		if ( ! is_array( $data ) || ! is_array( $data['post_types'] ?? null ) || ( array() === $data['post_types'] && array() !== $stored ) ) {
 			return 'error';
 		}
 		$result = $this->types->replaceAll( array_values( $data['post_types'] ) );
