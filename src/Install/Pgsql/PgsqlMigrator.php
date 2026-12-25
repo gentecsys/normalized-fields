@@ -45,8 +45,8 @@ final class PgsqlMigrator {
 	/**
 	 * Constructor.
 	 *
-	 * @param PDO                           $pdo        A PostgreSQL connection with ERRMODE_EXCEPTION.
-	 * @param string                        $schema     Schema holding the NF tables.
+	 * @param PDO                            $pdo        A PostgreSQL connection with ERRMODE_EXCEPTION.
+	 * @param string                         $schema     Schema holding the NF tables.
 	 * @param PgsqlMigrationInterface[]|null $migrations Migrations; null for NF's own (defaults()).
 	 * @throws RuntimeException If the schema name is not a plain identifier or the versions are not consecutive from 1.
 	 */
@@ -130,7 +130,8 @@ final class PgsqlMigrator {
 	 *
 	 * @param PgsqlMigrationInterface $migration Migration.
 	 * @return bool False when the database was already at or past this version.
-	 * @throws RuntimeException When another run holds the lock or a statement fails.
+	 * @throws RuntimeException When another run holds the lock.
+	 * @throws RuntimeException When a statement fails.
 	 */
 	private function apply( PgsqlMigrationInterface $migration ): bool {
 		$this->pdo->beginTransaction();

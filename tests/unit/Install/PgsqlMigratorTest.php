@@ -5,6 +5,8 @@
  * @package NF
  */
 
+// phpcs:disable WordPress.DB.RestrictedClasses -- these tests talk to a PostgreSQL server directly.
+
 use NF\Install\Pgsql\PgsqlMigrationInterface;
 use NF\Install\Pgsql\PgsqlMigrator;
 use NF\Install\Pgsql\PgsqlSchema;
@@ -139,7 +141,7 @@ class PgsqlMigratorTest extends TestCase {
 		$pdo->exec( "SET search_path TO {$this->schema}" );
 		$bad = array(
 			"INSERT INTO nf_str (site_id, object_type, object_id, field_id, value) VALUES (1,1,1,1,'" . str_repeat( 'a', 192 ) . "')",
-			"INSERT INTO nf_int (site_id, object_type, object_id, field_id, value) VALUES (1,1,-1,1,5)",
+			'INSERT INTO nf_int (site_id, object_type, object_id, field_id, value) VALUES (1,1,-1,1,5)',
 			"INSERT INTO nf_fields (site_id, field_key, field_name, data_table) VALUES (1,'field_x','x','nope')",
 		);
 		foreach ( $bad as $sql ) {
@@ -150,7 +152,7 @@ class PgsqlMigratorTest extends TestCase {
 				$this->assertSame( '23514', $e->getCode(), $sql );
 			}
 		}
-		$pdo->exec( "INSERT INTO nf_int (site_id, object_type, object_id, field_id, value) VALUES (0,3,7,1,-5)" );
+		$pdo->exec( 'INSERT INTO nf_int (site_id, object_type, object_id, field_id, value) VALUES (0,3,7,1,-5)' );
 		$this->assertTrue( true );
 	}
 

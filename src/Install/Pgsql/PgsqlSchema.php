@@ -93,7 +93,7 @@ final class PgsqlSchema {
 				: "CREATE INDEX nf_{$name}_by_field ON nf_{$name} (site_id, field_id, object_type, object_id)";
 		}
 
-		$sql[] = "CREATE TABLE nf_pivot_sets (
+		$sql[] = 'CREATE TABLE nf_pivot_sets (
   site_id integer NOT NULL,
   pivot_id integer GENERATED ALWAYS AS IDENTITY,
   object_type smallint NOT NULL,
@@ -101,7 +101,7 @@ final class PgsqlSchema {
   write_version bigint NOT NULL DEFAULT 0 CHECK (write_version >= 0),
   PRIMARY KEY (site_id, pivot_id),
   CONSTRAINT nf_pivot_sets_set_key UNIQUE (site_id, object_type, subtype)
-)";
+)"'
 		$sql[] = "CREATE TABLE nf_pivot_slots (
   site_id integer NOT NULL,
   pivot_id integer NOT NULL,

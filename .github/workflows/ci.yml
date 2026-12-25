@@ -235,7 +235,7 @@ jobs:
           POSTGRES_DB: nftest
         ports: [ '5432:5432' ]
         options: >-
-          --health-cmd="pg_isready -U nf" --health-interval=5s --health-timeout=5s --health-retries=10
+          --health-cmd="pg_isready -U nf -d nftest" --health-interval=5s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
@@ -250,8 +250,8 @@ jobs:
           NF_PGSQL_USER: nf
           NF_PGSQL_PASSWORD: nf
         run: |
-          echo "<?php define( 'ABSPATH', __DIR__ . '/' ); require __DIR__ . '/vendor/autoload.php';" > /tmp/pgboot.php
-          vendor/bin/phpunit --bootstrap /tmp/pgboot.php tests/unit/Install/PgsqlMigratorTest.php
+          echo "<?php define( 'ABSPATH', __DIR__ . '/' ); require '$GITHUB_WORKSPACE/vendor/autoload.php';" > "$RUNNER_TEMP/pgboot.php"
+          vendor/bin/phpunit --bootstrap "$RUNNER_TEMP/pgboot.php" tests/unit/Install/PgsqlMigratorTest.php
 
   bench-spike:
     name: Spike benchmark (10k posts, ACF meta vs NF pivot)
