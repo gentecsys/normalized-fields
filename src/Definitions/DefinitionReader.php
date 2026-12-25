@@ -98,7 +98,7 @@ final class DefinitionReader {
 		foreach ( self::$active[ $blog ][ $kind->value ] ?? array() as $key => $settings ) {
 			$out[ (string) $key ] = $settings;
 		}
-		if ( array() === $out ) {
+		if ( array() === $out && self::STATE_OK === self::state() ) {
 			foreach ( self::legacy( $kind ) as $key => $settings ) {
 				if ( ! empty( $settings['active'] ) ) {
 					$out[ $key ] = $settings;

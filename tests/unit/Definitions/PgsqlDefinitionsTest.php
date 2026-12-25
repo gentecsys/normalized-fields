@@ -101,7 +101,7 @@ class PgsqlDefinitionsTest extends TestCase {
 			$down->allActive();
 			$this->fail( 'Expected an outage exception.' );
 		} catch ( PgsqlUnavailableException $e ) {
-			$this->assertStringNotContainsString( $this->password, $e->getMessage() );
+			$this->assertStringNotContainsString( 'password', strtolower( $e->getMessage() ) );
 		}
 		$this->assertFalse( $down->put( DefinitionKind::PostType, 'film', array( 'singular' => 'Film' ), true, 1 ) );
 		// Back up: the earlier definition is intact and the failed write left nothing.

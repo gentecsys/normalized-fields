@@ -45,13 +45,13 @@ final class DefinitionSnapshot {
 			return;
 		}
 		wp_cache_set( self::CACHE_KEY, $active, DefinitionReader::GROUP, DAY_IN_SECONDS );
-		wp_cache_set( self::CACHE_KEY . ':hash', $hash, DefinitionReader::GROUP, DAY_IN_SECONDS );
 		$path = self::path();
 		if ( '' === $path ) {
 			return;
 		}
 		$body = self::GUARD . $json;
 		if ( is_readable( $path ) && file_get_contents( $path ) === $body ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			wp_cache_set( self::CACHE_KEY . ':hash', $hash, DefinitionReader::GROUP, DAY_IN_SECONDS );
 			return;
 		}
 		if ( ! self::prepareDirectory( dirname( $path ) ) ) {
@@ -61,7 +61,9 @@ final class DefinitionSnapshot {
 		if ( false === file_put_contents( $tmp, $body ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			return;
 		}
-		if ( ! rename( $tmp, $path ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+		if ( rename( $tmp, $path ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
+			wp_cache_set( self::CACHE_KEY . ':hash', $hash, DefinitionReader::GROUP, DAY_IN_SECONDS );
+		} else {
 			wp_delete_file( $tmp );
 		}
 	}
@@ -123,7 +125,7 @@ final class DefinitionSnapshot {
 	 * @return bool
 	 */
 	private static function prepareDirectory( string $dir ): bool {
-		if ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) {
+		if ( ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) || ! is_writable( $dir ) ) {
 			return false;
 		}
 		if ( ! is_file( $dir . '/index.php' ) ) {
