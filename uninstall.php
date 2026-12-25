@@ -19,6 +19,7 @@ delete_option( 'nf_offtype_fields' );
 delete_option( 'nf_array_fields' );
 delete_option( 'nf_empty_series_fields' );
 delete_option( 'nf_borrowed_fields' );
+delete_option( 'nf_definitions_snapshot' ); // A copy for outages; the definitions themselves stay.
 $GLOBALS['wpdb']->query( $GLOBALS['wpdb']->prepare( "DELETE FROM {$GLOBALS['wpdb']->options} WHERE option_name LIKE %s", $GLOBALS['wpdb']->esc_like( 'nf_counts_ready_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 
 // Roles keep no capabilities for post types that are gone with the plugin.

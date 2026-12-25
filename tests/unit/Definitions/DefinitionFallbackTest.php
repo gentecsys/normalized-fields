@@ -54,6 +54,7 @@ class DefinitionFallbackTest extends WP_UnitTestCase {
 		parent::set_up();
 		$this->reset_definitions();
 		DefinitionSnapshot::delete();
+		add_filter( 'nf/definitions/keep_snapshot', '__return_true' ); // As on PostgreSQL.
 	}
 
 	public function tear_down(): void {
@@ -70,20 +71,26 @@ class DefinitionFallbackTest extends WP_UnitTestCase {
 		DefinitionReader::forget();
 	}
 
-	public function test_a_successful_read_leaves_a_private_copy(): void {
+	public function test_a_write_leaves_a_copy_and_a_read_does_not(): void {
 		$this->seed();
+		$copy = DefinitionSnapshot::load();
+		$this->assertSame( 'Book', $copy['post_type']['nffb_book']['singular'] ?? null );
+		$this->assertSame( 'Fallback', $copy['collection']['group_nffb']['title'] ?? null );
+		DefinitionSnapshot::delete();
+		DefinitionReader::forget();
 		$this->assertArrayHasKey( 'nffb_book', DefinitionReader::active( DefinitionKind::PostType ) );
-		$path = DefinitionSnapshot::path();
-		$this->assertFileExists( $path );
-		$this->assertStringStartsWith( '<?php exit; ?>', (string) file_get_contents( $path ) );
-		$this->assertFileExists( dirname( $path ) . '/.htaccess' );
-		$this->assertFileExists( dirname( $path ) . '/index.php' );
+		$this->assertNull( DefinitionSnapshot::load(), 'Reads never write the copy.' );
 		$this->assertSame( DefinitionReader::STATE_OK, DefinitionReader::state() );
+	}
+
+	public function test_removing_a_definition_updates_the_copy(): void {
+		$this->seed();
+		$this->assertTrue( DefinitionReader::remove( DefinitionKind::PostType, 'nffb_book' ) );
+		$this->assertArrayNotHasKey( 'nffb_book', DefinitionSnapshot::load()['post_type'] ?? array() );
 	}
 
 	public function test_outage_uses_the_copy_and_refuses_writes(): void {
 		$this->seed();
-		DefinitionReader::active( DefinitionKind::PostType );
 		wp_cache_flush();
 		DefinitionReader::useStore( new NfDownStore() );
 		$this->assertArrayHasKey( 'nffb_book', DefinitionReader::active( DefinitionKind::PostType ) );
@@ -128,14 +135,11 @@ class DefinitionFallbackTest extends WP_UnitTestCase {
 		$this->assertSame( '', ob_get_clean() );
 	}
 
-	public function test_the_copy_is_not_written_while_the_schema_is_behind(): void {
+	public function test_no_copy_is_kept_on_the_wordpress_database(): void {
 		$this->seed();
-		DefinitionReader::active( DefinitionKind::PostType );
-		$before = (string) file_get_contents( DefinitionSnapshot::path() );
-		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION - 1 );
-		DefinitionReader::forget();
-		wp_cache_flush();
-		DefinitionReader::active( DefinitionKind::PostType );
-		$this->assertSame( $before, (string) file_get_contents( DefinitionSnapshot::path() ) );
+		$this->assertNotNull( DefinitionSnapshot::load() );
+		remove_filter( 'nf/definitions/keep_snapshot', '__return_true' );
+		$this->assertTrue( DefinitionReader::put( DefinitionKind::PostType, 'nffb_film', array( 'singular' => 'Film' ) ) );
+		$this->assertNull( DefinitionSnapshot::load(), 'The copy is deleted when the backend is the WordPress database.' );
 	}
 }

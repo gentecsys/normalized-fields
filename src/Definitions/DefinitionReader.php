@@ -156,23 +156,29 @@ final class DefinitionReader {
 			self::fallback( get_current_blog_id() );
 			return false;
 		}
-		$ok = true;
+		$ok    = true;
+		$wrote = false;
 		foreach ( $defs as $key => $settings ) {
 			$active = (bool) ( $settings['active'] ?? true );
 			$old    = $current[ (string) $key ] ?? null;
 			if ( null !== $old && $old['active'] === $active && wp_json_encode( $old['settings'] ) === wp_json_encode( $settings ) ) {
 				continue;
 			}
-			$ok = $store->put( $kind, (string) $key, $settings, $active ) && $ok;
+			$ok    = $store->put( $kind, (string) $key, $settings, $active ) && $ok;
+			$wrote = true;
 		}
 		foreach ( array_diff_key( $current, $defs ) as $key => $_row ) {
-			$ok = $store->delete( $kind, (string) $key ) && $ok;
+			$ok    = $store->delete( $kind, (string) $key ) && $ok;
+			$wrote = true;
 		}
 		self::forget();
 		if ( $ok ) {
 			foreach ( self::LEGACY[ $kind->value ] ?? array() as $option ) {
 				delete_option( $option );
 			}
+		}
+		if ( $wrote ) {
+			self::refreshSnapshot();
 		}
 		return $ok;
 	}
@@ -255,10 +261,32 @@ final class DefinitionReader {
 			return self::fallback( $blog );
 		}
 		self::$state[ $blog ] = self::STATE_OK;
-		if ( Upgrader::isCurrent() ) {
-			DefinitionSnapshot::save( $out );
-		}
 		return $out;
+	}
+
+	/**
+	 * Bring the last-good copy up to date from the database, or delete it where none is kept. Runs after a definitions
+	 * write and after an upgrade; a read never writes it.
+	 *
+	 * @return void
+	 */
+	public static function refreshSnapshot(): void {
+		if ( ! DefinitionSnapshot::enabled() ) {
+			if ( false !== get_option( DefinitionSnapshot::OPTION, false ) ) {
+				DefinitionSnapshot::delete();
+			}
+			return;
+		}
+		if ( ! Upgrader::isCurrent() ) {
+			return;
+		}
+		self::forget();
+		try {
+			DefinitionSnapshot::save( self::readActive() );
+		} catch ( PgsqlUnavailableException $e ) {
+			unset( $e ); // Down again: the copy stays as it was.
+		}
+		self::forget();
 	}
 
 	/**
