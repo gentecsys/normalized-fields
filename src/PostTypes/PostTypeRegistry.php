@@ -276,6 +276,7 @@ final class PostTypeRegistry {
 	 */
 	private function persist( array $stored, bool $stale, bool $notify = true ): void {
 		update_option( self::OPTION, $stored, false );
+		PostTypeCaps::sync( $stored );
 		$compiled = array();
 		foreach ( $stored as $key => $def ) {
 			if ( ! empty( $def['active'] ) ) {
@@ -327,6 +328,7 @@ final class PostTypeRegistry {
 		unset( $input );
 		$compiled = self::compiled();
 		return array(
+			'roles'      => static fn(): array => array_keys( wp_roles()->get_names() ),
 			'exists'     => static fn( string $key ): bool => ! $own && post_type_exists( $key ) && ! isset( $compiled[ $key ] ),
 			'pages'      => static function ( string $slug ): bool {
 				$page = get_page_by_path( $slug, OBJECT, 'page' );

@@ -203,6 +203,14 @@ export function formFromType( def ) {
 		rewrite_with_front: d.rewrite_with_front ?? true,
 		query_var: d.query_var || '',
 		capability_type: d.capability_type || 'post',
+		capability_own: ! [ 'post', 'page' ].includes(
+			d.capability_type || 'post'
+		),
+		capability_roles: toggleRole(
+			d.capability_roles,
+			'administrator',
+			true
+		),
 		active: d.active ?? true,
 	};
 }
@@ -256,4 +264,22 @@ export function validateForm( form ) {
  */
 export function keyChanged( original, current ) {
 	return Boolean( original ) && original !== current;
+}
+
+/**
+ * Add or remove a role in a list of roles; Administrator can never be removed, so some role can always edit.
+ *
+ * @param {string[]|undefined} roles Current roles.
+ * @param {string}             role  Role slug.
+ * @param {boolean}            on    Whether the role is ticked.
+ * @return {string[]} New list, Administrator first.
+ */
+export function toggleRole( roles, role, on ) {
+	const rest = ( roles || [] ).filter(
+		( r ) => r !== role && r !== 'administrator'
+	);
+	if ( on && role !== 'administrator' ) {
+		rest.push( role );
+	}
+	return [ 'administrator', ...rest ];
 }

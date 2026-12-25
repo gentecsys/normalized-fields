@@ -11,6 +11,7 @@ namespace NF\Rest;
 
 use NF\Core\Jobs\JobRunner;
 use NF\PostTypes\LocationRules;
+use NF\PostTypes\PostTypeCaps;
 use NF\PostTypes\PostTypePostsJob;
 use NF\PostTypes\PostTypeRegistrar;
 use NF\PostTypes\PostTypeRegistry;
@@ -135,7 +136,7 @@ final class AdminPostTypesController {
 	 */
 	public function read( \WP_REST_Request $request ) {
 		$def = $this->types->find( (string) $request['key'] );
-		return null === $def ? $this->notFound() : $this->respond( $this->shape( $def ) );
+		return null === $def ? $this->notFound() : $this->respond( $this->shape( $def ) + array( 'roles' => PostTypeCaps::choices() ) );
 	}
 
 	/**
@@ -282,7 +283,8 @@ final class AdminPostTypesController {
 	private function input( \WP_REST_Request $request ): array {
 		$body = $request->get_json_params();
 		$body = is_array( $body ) ? $body : $request->get_params();
-		return array_intersect_key( $body, PostTypeValidator::defaults() );
+		// `capability_own` is a request flag, not a stored setting: the validator turns it into the capability type.
+		return array_intersect_key( $body, PostTypeValidator::defaults() + array( 'capability_own' => false ) );
 	}
 
 	/**

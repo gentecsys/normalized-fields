@@ -17,6 +17,7 @@ import {
 	generatedLabels,
 	keyChanged,
 	payloadFromForm,
+	toggleRole,
 	validateForm,
 } from './postTypeHelpers';
 
@@ -513,18 +514,10 @@ export default function PostTypeEditor( {
 						__nextHasNoMarginBottom
 						__next40pxDefaultSize
 						label={ __( 'Capabilities like', 'normalized-fields' ) }
-						value={ form.capability_type }
+						value={
+							form.capability_own ? 'own' : form.capability_type
+						}
 						options={ [
-							...( [ 'post', 'page' ].includes(
-								form.capability_type
-							)
-								? []
-								: [
-										{
-											value: form.capability_type,
-											label: form.capability_type,
-										},
-									] ),
 							{
 								value: 'post',
 								label: __( 'Posts', 'normalized-fields' ),
@@ -533,9 +526,60 @@ export default function PostTypeEditor( {
 								value: 'page',
 								label: __( 'Pages', 'normalized-fields' ),
 							},
+							{
+								value: 'own',
+								label: __(
+									'Its own capabilities',
+									'normalized-fields'
+								),
+							},
 						] }
-						onChange={ set( 'capability_type' ) }
+						onChange={ ( value ) =>
+							setForm( ( f ) => ( {
+								...f,
+								capability_own: value === 'own',
+								capability_type:
+									value === 'own' ? f.capability_type : value,
+							} ) )
+						}
 					/>
+					{ form.capability_own && (
+						<fieldset className="nf-post-type-supports">
+							<legend>
+								{ __(
+									'Roles that can manage these posts',
+									'normalized-fields'
+								) }
+							</legend>
+							{ ( stored?.roles || [] ).map( ( role ) => (
+								<CheckboxControl
+									key={ role.slug }
+									__nextHasNoMarginBottom
+									label={ role.name }
+									checked={ form.capability_roles.includes(
+										role.slug
+									) }
+									disabled={ role.slug === 'administrator' }
+									onChange={ ( on ) =>
+										setForm( ( f ) => ( {
+											...f,
+											capability_roles: toggleRole(
+												f.capability_roles,
+												role.slug,
+												on
+											),
+										} ) )
+									}
+								/>
+							) ) }
+							<p className="description">
+								{ __(
+									'Administrator always keeps access. Roles are granted the capabilities when you save.',
+									'normalized-fields'
+								) }
+							</p>
+						</fieldset>
+					) }
 				</Panel>
 				<div className="nf-post-type-editor__actions">
 					{ saveButton }
