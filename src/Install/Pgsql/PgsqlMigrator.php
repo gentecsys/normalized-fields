@@ -70,7 +70,7 @@ final class PgsqlMigrator {
 	 * @return PgsqlMigrationInterface[]
 	 */
 	public static function defaults(): array {
-		return array( new P001InitialSchema() );
+		return array( new P001InitialSchema(), new P002SiteScope() );
 	}
 
 	/**
@@ -97,6 +97,18 @@ final class PgsqlMigrator {
 		$stmt->execute( array( 'k' => self::VERSION_KEY ) );
 		$value = $stmt->fetchColumn();
 		return false === $value ? 0 : (int) $value;
+	}
+
+	/**
+	 * Whether the connected role ignores row level security (superuser or BYPASSRLS). Then the per-site scoping of
+	 * P002SiteScope does not filter anything, which a multisite install must not run with.
+	 *
+	 * @return bool
+	 */
+	public function bypassesRls(): bool {
+		$stmt = $this->statement( 'SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user' );
+		$stmt->execute();
+		return (bool) $stmt->fetchColumn();
 	}
 
 	/**

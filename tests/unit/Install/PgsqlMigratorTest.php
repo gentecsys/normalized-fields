@@ -97,8 +97,8 @@ class PgsqlMigratorTest extends TestCase {
 		$migrator = new PgsqlMigrator( $pdo, $this->schema );
 		$this->assertSame( 0, $migrator->installed() );
 		$this->assertFalse( $migrator->isCurrent() );
-		$this->assertSame( 1, $migrator->run() );
-		$this->assertSame( 1, $migrator->installed() );
+		$this->assertSame( 2, $migrator->run() );
+		$this->assertSame( 2, $migrator->installed() );
 		$this->assertTrue( $migrator->isCurrent() );
 		$found = $pdo->query( "SELECT table_name FROM information_schema.tables WHERE table_schema = '{$this->schema}'" )->fetchAll( PDO::FETCH_COLUMN );
 		foreach ( PgsqlSchema::tables() as $t ) {
@@ -162,23 +162,23 @@ class PgsqlMigratorTest extends TestCase {
 	public function test_upgrade_steps_and_rollback(): void {
 		$pdo = $this->needServer();
 		( new PgsqlMigrator( $pdo, $this->schema ) )->run();
-		$step2 = $this->migration( 2, array( 'ALTER TABLE nf_fields ADD COLUMN note text NULL' ) );
-		$bad3  = $this->migration( 3, array( 'ALTER TABLE nf_fields ADD COLUMN other text NULL', 'ALTER TABLE nf_missing ADD COLUMN x int' ) );
+		$step2 = $this->migration( 3, array( 'ALTER TABLE nf_fields ADD COLUMN note text NULL' ) );
+		$bad3  = $this->migration( 4, array( 'ALTER TABLE nf_fields ADD COLUMN other text NULL', 'ALTER TABLE nf_missing ADD COLUMN x int' ) );
 		$base  = PgsqlMigrator::defaults();
 
 		$migrator = new PgsqlMigrator( $pdo, $this->schema, array_merge( $base, array( $step2 ) ) );
-		$this->assertSame( 1, $migrator->installed() );
-		$this->assertSame( 1, $migrator->run() );
 		$this->assertSame( 2, $migrator->installed() );
+		$this->assertSame( 1, $migrator->run() );
+		$this->assertSame( 3, $migrator->installed() );
 
 		$failing = new PgsqlMigrator( $pdo, $this->schema, array_merge( $base, array( $step2, $bad3 ) ) );
 		try {
 			$failing->run();
 			$this->fail( 'Step 3 should fail.' );
 		} catch ( RuntimeException $e ) {
-			$this->assertStringContainsString( 'migration 3 failed', $e->getMessage() );
+			$this->assertStringContainsString( 'migration 4 failed', $e->getMessage() );
 		}
-		$this->assertSame( 2, $failing->installed(), 'Version stays at 2.' );
+		$this->assertSame( 3, $failing->installed(), 'Version stays at 3.' );
 		$cols = $pdo->query( "SELECT column_name FROM information_schema.columns WHERE table_schema = '{$this->schema}' AND table_name = 'nf_fields'" )->fetchAll( PDO::FETCH_COLUMN );
 		$this->assertContains( 'note', $cols );
 		$this->assertNotContains( 'other', $cols, 'The failed step left nothing behind.' );
@@ -199,7 +199,7 @@ class PgsqlMigratorTest extends TestCase {
 		} finally {
 			$other->query( 'SELECT pg_advisory_unlock(1313097799)' );
 		}
-		$this->assertSame( 1, ( new PgsqlMigrator( $pdo, $this->schema ) )->run() );
+		$this->assertSame( 2, ( new PgsqlMigrator( $pdo, $this->schema ) )->run() );
 	}
 
 	/**
