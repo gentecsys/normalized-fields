@@ -464,7 +464,11 @@ final class Upgrader {
 		if ( null !== $this->pgsqlMigrate ) {
 			( $this->pgsqlMigrate )();
 		} else {
-			\NF\Backend\BackendFactory::migrator()?->run();
+			$migrator = \NF\Backend\BackendFactory::migrator();
+			if ( null !== $migrator ) {
+				$migrator->assertScoped( is_multisite() ); // Before migrating: the scoping is useless on a network with such a role.
+				$migrator->run();
+			}
 		}
 		// Only after the migrator succeeded: a failure throws above and leaves the old fingerprint, so it is retried.
 		update_option( self::PGSQL_OPTION, $fingerprint, true );

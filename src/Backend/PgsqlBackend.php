@@ -61,6 +61,13 @@ final class PgsqlBackend implements BackendInterface {
 	private int $insertId = 0;
 
 	/**
+	 * Site the open transaction is scoped to (nf.site_id), null before the first statement.
+	 *
+	 * @var int|null
+	 */
+	private ?int $scope = null;
+
+	/**
 	 * Keys of the locks this request holds, by name.
 	 *
 	 * @var array<string,int>
@@ -219,6 +226,7 @@ final class PgsqlBackend implements BackendInterface {
 			} catch ( \Throwable $e ) {
 				if ( ! $e instanceof PgsqlUnavailableException && ! ( $e instanceof PDOException && PgsqlConnection::isOutage( $e ) ) ) {
 					$this->pdo->exec( 'ROLLBACK TO SAVEPOINT ' . $name );
+					$this->scope = null; // The rollback may have undone the scope setting.
 				}
 				throw $e;
 			} finally {
@@ -230,6 +238,7 @@ final class PgsqlBackend implements BackendInterface {
 				return $this->connection->transaction(
 					function ( PDO $pdo ) use ( $fn ): mixed {
 						$this->pdo   = $pdo;
+						$this->scope = null;
 						$this->depth = 1;
 						try {
 							return $fn();
@@ -345,10 +354,20 @@ final class PgsqlBackend implements BackendInterface {
 	 */
 	private function run( Closure $work ): mixed {
 		if ( null === $this->pdo ) {
-			return $this->wrap( fn(): mixed => $this->connection->transaction( $work ) );
+			return $this->wrap(
+				function () use ( $work ): mixed {
+					return $this->connection->transaction(
+						function ( PDO $pdo ) use ( $work ): mixed {
+							$this->scopeTo( $pdo, $this->siteId() );
+							return $work( $pdo );
+						}
+					);
+				}
+			);
 		}
 		// Inside transaction(): a failed statement must not poison the transaction for a caller that catches it.
 		$pdo = $this->pdo;
+		$this->scopeTo( $pdo, $this->siteId() ); // Before the savepoint, so a rolled back statement does not undo it.
 		$pdo->exec( 'SAVEPOINT nf_stmt' );
 		try {
 			$result = $work( $pdo );
@@ -360,6 +379,25 @@ final class PgsqlBackend implements BackendInterface {
 			}
 			$pdo->exec( 'ROLLBACK TO SAVEPOINT nf_stmt' );
 			throw $this->scrub( $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+		}
+	}
+
+	/**
+	 * Scope the transaction to a site: the tables show and accept only that site's rows (P002SiteScope). The setting is
+	 * transaction-local, so it needs no session state and is safe behind a pooler. Inside transaction() it is only
+	 * sent again when the site changes.
+	 *
+	 * @param PDO $pdo  Connection of the open transaction.
+	 * @param int $site Site ID.
+	 * @return void
+	 */
+	private function scopeTo( PDO $pdo, int $site ): void {
+		if ( $this->pdo === $pdo && $this->scope === $site ) {
+			return;
+		}
+		$pdo->query( "SELECT set_config('nf.site_id', '" . $site . "', true)" ); // $site is an int.
+		if ( $this->pdo === $pdo ) {
+			$this->scope = $site;
 		}
 	}
 
