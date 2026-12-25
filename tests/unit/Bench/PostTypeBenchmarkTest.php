@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
+
 require_once dirname( __DIR__, 3 ) . '/bench/src/PostTypeBenchmark.php';
 
 use NF\Bench\PostTypeBenchmark;
@@ -16,6 +18,8 @@ use NF\PostTypes\PostTypeValidator;
  * Keys are valid and unique; definitions pass NF's validator; the median is the middle value.
  */
 class PostTypeBenchmarkTest extends WP_UnitTestCase {
+
+	use ResetsDefinitions;
 
 	/**
 	 * Fifty keys, each valid, none repeated.
@@ -59,15 +63,13 @@ class PostTypeBenchmarkTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_nf_run_leaves_no_options_behind(): void {
-		delete_option( 'nf_post_types' );
-		delete_option( 'nf_post_types_compiled' );
+		$this->reset_definitions();
 		delete_option( 'nf_post_types_flush' );
 		$result = ( new PostTypeBenchmark( 3, 2 ) )->run();
 		$this->assertSame( 'nf', $result['side'] ?? null, wp_json_encode( $result ) );
 		$this->assertSame( 3, $result['registered'] );
-		foreach ( array( 'nf_post_types', 'nf_post_types_compiled', 'nf_post_types_flush' ) as $name ) {
-			$this->assertFalse( get_option( $name ), $name );
-		}
+		$this->assertSame( array(), \NF\Definitions\DefinitionReader::all( \NF\Definitions\DefinitionKind::PostType ) );
+		$this->assertFalse( get_option( 'nf_post_types_flush' ) );
 		$this->assertFalse( post_type_exists( 'nfb_pt_1' ) );
 	}
 
@@ -77,11 +79,12 @@ class PostTypeBenchmarkTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_nf_run_keeps_existing_types(): void {
+		$this->reset_definitions();
 		$registry = new \NF\PostTypes\PostTypeRegistry();
 		$this->assertTrue( ! is_wp_error( $registry->save( PostTypeBenchmark::definition( 'nf_keep_me' ) ) ) );
-		$before = get_option( 'nf_post_types' );
+		$before = $registry->all();
 		( new PostTypeBenchmark( 2, 1 ) )->run();
-		$this->assertSame( $before, get_option( 'nf_post_types' ) );
+		$this->assertSame( $before, $registry->all() );
 		$registry->delete( 'nf_keep_me' );
 	}
 }

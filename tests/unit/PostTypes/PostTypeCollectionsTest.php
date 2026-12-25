@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
+
 use NF\Collections\CollectionRepository;
 use NF\PostTypes\LocationRules;
 use NF\PostTypes\PostTypeCollections;
@@ -18,6 +20,8 @@ use NF\Rest\AdminPostTypesController;
  */
 class PostTypeCollectionsTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
 	/**
 	 * Clean the options and log in.
 	 */
@@ -26,6 +30,7 @@ class PostTypeCollectionsTest extends WP_UnitTestCase {
 		foreach ( array( PostTypeRegistry::OPTION, PostTypeRegistry::COMPILED, PostTypeRegistry::FLUSH, CollectionRepository::OPTION ) as $option ) {
 			delete_option( $option );
 		}
+		$this->reset_definitions();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 	}
 

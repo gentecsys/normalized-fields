@@ -1,0 +1,202 @@
+<?php
+/**
+ * Request-level and object-cache access to the stored definitions.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Definitions;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Reads and writes the definition kinds that moved from `wp_options` to `nf_definitions`.
+ *
+ * A request reads every active definition with one query (`DefinitionStore::allActive()`). With a persistent object cache
+ * that result is kept under the store's version token, so an idle site pays no definitions query; every write clears the
+ * cached token. Until a kind has been written to the table, its definitions are still read from the options of earlier
+ * versions (`LEGACY`); the first write of that kind copies them over and deletes the options.
+ */
+final class DefinitionReader {
+
+	/**
+	 * Object cache group.
+	 */
+	public const GROUP = 'nf_definitions';
+
+	/**
+	 * Options of earlier versions, by kind: the stored definitions and the autoloaded compiled copy.
+	 */
+	private const LEGACY = array(
+		'post_type' => array( 'nf_post_types', 'nf_post_types_compiled' ),
+		'taxonomy'  => array( 'nf_taxonomies', 'nf_taxonomies_compiled' ),
+	);
+
+	/**
+	 * Active definitions read in this request, by blog id.
+	 *
+	 * @var array<int,array<string,array<string,array<string,mixed>>>>
+	 */
+	private static array $active = array();
+
+	/**
+	 * Every definition of a kind read in this request, by blog id then kind.
+	 *
+	 * @var array<int,array<string,array<string,array<string,mixed>>>>
+	 */
+	private static array $all = array();
+
+	/**
+	 * Active definitions of one kind.
+	 *
+	 * @param DefinitionKind $kind Kind.
+	 * @return array<string,array<string,mixed>> Settings by key.
+	 */
+	public static function active( DefinitionKind $kind ): array {
+		$blog = get_current_blog_id();
+		if ( ! isset( self::$active[ $blog ] ) ) {
+			self::$active[ $blog ] = self::loadActive();
+		}
+		$out = array();
+		foreach ( self::$active[ $blog ][ $kind->value ] ?? array() as $key => $settings ) {
+			$out[ (string) $key ] = $settings;
+		}
+		if ( array() === $out ) {
+			foreach ( self::legacy( $kind ) as $key => $settings ) {
+				if ( ! empty( $settings['active'] ) ) {
+					$out[ $key ] = $settings;
+				}
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Every definition of one kind, active or not.
+	 *
+	 * @param DefinitionKind $kind Kind.
+	 * @return array<string,array<string,mixed>> Settings by key; `active` is the stored column.
+	 */
+	public static function all( DefinitionKind $kind ): array {
+		$blog = get_current_blog_id();
+		if ( isset( self::$all[ $blog ][ $kind->value ] ) ) {
+			return self::$all[ $blog ][ $kind->value ];
+		}
+		$out = array();
+		foreach ( self::store()->all( $kind ) as $key => $row ) {
+			$out[ $key ] = array( 'active' => $row['active'] ) + $row['settings'];
+		}
+		if ( array() === $out ) {
+			$out = self::legacy( $kind );
+		}
+		self::$all[ $blog ][ $kind->value ] = $out;
+		return $out;
+	}
+
+	/**
+	 * Make the table hold exactly these definitions of a kind. Rows that did not change are not written.
+	 *
+	 * @param DefinitionKind                    $kind Kind.
+	 * @param array<string,array<string,mixed>> $defs Settings by key; `active` says whether a definition is on.
+	 * @return bool False when a write was skipped or failed (schema behind, database error).
+	 */
+	public static function replace( DefinitionKind $kind, array $defs ): bool {
+		$store   = self::store();
+		$current = $store->all( $kind );
+		$ok      = true;
+		foreach ( $defs as $key => $settings ) {
+			$active = ! empty( $settings['active'] );
+			$old    = $current[ (string) $key ] ?? null;
+			if ( null !== $old && $old['active'] === $active && wp_json_encode( $old['settings'] ) === wp_json_encode( $settings ) ) {
+				continue;
+			}
+			$ok = $store->put( $kind, (string) $key, $settings, $active ) && $ok;
+		}
+		foreach ( array_diff_key( $current, $defs ) as $key => $_row ) {
+			$ok = $store->delete( $kind, (string) $key ) && $ok;
+		}
+		self::forget();
+		if ( $ok ) {
+			foreach ( self::LEGACY[ $kind->value ] ?? array() as $option ) {
+				delete_option( $option );
+			}
+		}
+		return $ok;
+	}
+
+	/**
+	 * Drop what this request and the object cache hold, after a write or when a test changes the table directly.
+	 *
+	 * @return void
+	 */
+	public static function forget(): void {
+		self::$active = array();
+		self::$all    = array();
+		wp_cache_delete( 'version', self::GROUP );
+	}
+
+	/**
+	 * The store.
+	 *
+	 * @return DefinitionStore
+	 */
+	private static function store(): DefinitionStore {
+		return new DefinitionStore( nf_db() );
+	}
+
+	/**
+	 * Every active definition: from the object cache under the version token when there is one, else one query.
+	 *
+	 * @return array<string,array<string,array<string,mixed>>> By kind, then key: settings.
+	 */
+	private static function loadActive(): array {
+		$store      = self::store();
+		$persistent = wp_using_ext_object_cache();
+		$version    = '';
+		if ( $persistent ) {
+			$version = wp_cache_get( 'version', self::GROUP );
+			if ( ! is_string( $version ) || '' === $version ) {
+				$version = $store->version();
+				wp_cache_set( 'version', $version, self::GROUP );
+			}
+			$hit = wp_cache_get( 'active:' . $version, self::GROUP );
+			if ( is_array( $hit ) ) {
+				return $hit;
+			}
+		}
+		$out = array();
+		foreach ( $store->allActive() as $kind => $rows ) {
+			foreach ( $rows as $key => $row ) {
+				$out[ $kind ][ $key ] = array( 'active' => true ) + $row['settings'];
+			}
+		}
+		if ( $persistent && '' !== $version ) {
+			wp_cache_set( 'active:' . $version, $out, self::GROUP );
+		}
+		return $out;
+	}
+
+	/**
+	 * Definitions an earlier version kept in `wp_options`. Costs nothing once those options are gone: the compiled copy is
+	 * autoloaded, so its absence is known without a query.
+	 *
+	 * @param DefinitionKind $kind Kind.
+	 * @return array<string,array<string,mixed>> Settings by key.
+	 */
+	private static function legacy( DefinitionKind $kind ): array {
+		$names = self::LEGACY[ $kind->value ] ?? null;
+		if ( null === $names || ! array_key_exists( $names[1], wp_load_alloptions() ) ) {
+			return array();
+		}
+		$raw = get_option( $names[0], array() );
+		$out = array();
+		foreach ( is_array( $raw ) ? $raw : array() as $key => $def ) {
+			if ( is_array( $def ) ) {
+				$out[ (string) $key ] = $def;
+			}
+		}
+		return $out;
+	}
+}

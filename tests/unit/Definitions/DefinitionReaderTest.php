@@ -1,0 +1,160 @@
+<?php
+/**
+ * Tests for post types and taxonomies kept in the definitions table.
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/ResetsDefinitions.php';
+
+use NF\Definitions\DefinitionKind;
+use NF\Definitions\DefinitionReader;
+use NF\Install\Upgrader;
+use NF\PostTypes\PostTypeRegistry;
+use NF\PostTypes\PostTypeValidator;
+use NF\Taxonomies\TaxonomyRegistry;
+
+/**
+ * Registries on the definitions table.
+ */
+class DefinitionReaderTest extends WP_UnitTestCase {
+
+	use ResetsDefinitions;
+
+	/**
+	 * Names of options written during a test.
+	 *
+	 * @var string[]
+	 */
+	private array $written = array();
+
+	/**
+	 * Empty table, no legacy options.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		$this->reset_definitions();
+		foreach ( array( 'nf_post_types', 'nf_post_types_compiled', 'nf_taxonomies', 'nf_taxonomies_compiled' ) as $name ) {
+			delete_option( $name );
+		}
+		$this->written = array();
+		$log           = function ( $name ): void {
+			$this->written[] = (string) $name;
+		};
+		add_action( 'added_option', $log );
+		add_action( 'updated_option', $log );
+	}
+
+	/**
+	 * Leave the cache flag and the schema as they were.
+	 */
+	public function tear_down(): void {
+		wp_using_ext_object_cache( false );
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
+		DefinitionReader::forget();
+		parent::tear_down();
+	}
+
+	/**
+	 * Raw input for a save.
+	 *
+	 * @param string              $key      Key.
+	 * @param string              $singular Singular label.
+	 * @param string              $plural   Plural label.
+	 * @param array<string,mixed> $extra    More fields.
+	 * @return array<string,mixed>
+	 */
+	private function input( string $key, string $singular, string $plural, array $extra = array() ): array {
+		return array(
+			'key'      => $key,
+			'singular' => $singular,
+			'plural'   => $plural,
+		) + $extra;
+	}
+
+	/**
+	 * Saving a post type or a taxonomy writes the table and no definition option.
+	 */
+	public function test_save_writes_no_definition_option(): void {
+		$types = new PostTypeRegistry();
+		$this->assertIsArray( $types->save( $this->input( 'nfdr_book', 'Book', 'Books' ) ) );
+		$taxes = new TaxonomyRegistry();
+		$this->assertIsArray( $taxes->save( $this->input( 'nfdr_genre', 'Genre', 'Genres', array( 'object_types' => array( 'post' ) ) ) ) );
+		$names = array_intersect( $this->written, array( 'nf_post_types', 'nf_post_types_compiled', 'nf_taxonomies', 'nf_taxonomies_compiled' ) );
+		$this->assertSame( array(), array_values( $names ) );
+		$rows = nf_db()->select( 'SELECT def_key FROM ' . nf_db()->table( 'nf_definitions' ) . ' WHERE kind = ?', array( 'post_type' ) );
+		$this->assertSame( 'nfdr_book', $rows[0]['def_key'] );
+		$this->assertArrayHasKey( 'nfdr_book', PostTypeRegistry::compiled() );
+		$this->assertArrayHasKey( 'nfdr_genre', TaxonomyRegistry::compiled() );
+		$this->assertTrue( $types->delete( 'nfdr_book' ) );
+		$this->assertArrayNotHasKey( 'nfdr_book', PostTypeRegistry::compiled() );
+	}
+
+	/**
+	 * With a persistent object cache a save is visible to the next read.
+	 */
+	public function test_cache_is_cleared_on_save(): void {
+		wp_using_ext_object_cache( true );
+		$types = new PostTypeRegistry();
+		$types->save( $this->input( 'nfdr_one', 'One', 'Ones' ) );
+		$this->assertArrayHasKey( 'nfdr_one', PostTypeRegistry::compiled() );
+		$types->save( $this->input( 'nfdr_two', 'Two', 'Twos' ) );
+		$this->assertSame( array( 'nfdr_one', 'nfdr_two' ), array_keys( PostTypeRegistry::compiled() ) );
+		$types->save( array( 'active' => false ), 'nfdr_one' );
+		$this->assertSame( array( 'nfdr_two' ), array_keys( PostTypeRegistry::compiled() ) );
+	}
+
+	/**
+	 * A second read in one request issues no query for the definitions.
+	 */
+	public function test_active_is_read_once_per_request(): void {
+		( new PostTypeRegistry() )->save( $this->input( 'nfdr_once', 'Once', 'Onces' ) );
+		DefinitionReader::forget();
+		DefinitionReader::active( DefinitionKind::PostType );
+		global $wpdb;
+		$before = $wpdb->num_queries;
+		PostTypeRegistry::compiled();
+		TaxonomyRegistry::compiled();
+		$this->assertSame( $before, $wpdb->num_queries );
+	}
+
+	/**
+	 * Definitions an earlier version kept in options are read until the first save, which moves them.
+	 */
+	public function test_legacy_options_are_read_and_moved(): void {
+		$def = array(
+			'key'      => 'nfdr_old',
+			'singular' => 'Old',
+			'plural'   => 'Olds',
+			'active'   => true,
+		) + PostTypeValidator::defaults();
+		update_option( 'nf_post_types', array( 'nfdr_old' => $def ), false );
+		update_option( 'nf_post_types_compiled', array( 'nfdr_old' => PostTypeRegistry::args( $def ) ), true );
+		DefinitionReader::forget();
+		$this->assertSame( array( 'nfdr_old' ), array_keys( ( new PostTypeRegistry() )->all() ) );
+		$this->assertSame( array( 'nfdr_old' ), array_keys( PostTypeRegistry::compiled() ) );
+
+		( new PostTypeRegistry() )->save( $this->input( 'nfdr_new', 'New', 'News' ) );
+		DefinitionReader::forget();
+		$this->assertFalse( get_option( 'nf_post_types' ) );
+		$this->assertFalse( get_option( 'nf_post_types_compiled' ) );
+		$this->assertSame( array( 'nfdr_new', 'nfdr_old' ), array_keys( ( new PostTypeRegistry() )->all() ) );
+	}
+
+	/**
+	 * While the schema is behind a save fails with an error and changes nothing.
+	 */
+	public function test_save_fails_cleanly_when_schema_is_behind(): void {
+		update_option( Upgrader::OPTION, 0 );
+		$result = ( new PostTypeRegistry() )->save( $this->input( 'nfdr_late', 'Late', 'Lates' ) );
+		$this->assertWPError( $result );
+		$this->assertSame( 'nf_definitions_unavailable', $result->get_error_code() );
+		$result = ( new TaxonomyRegistry() )->save( $this->input( 'nfdr_late', 'Late', 'Lates', array( 'object_types' => array( 'post' ) ) ) );
+		$this->assertWPError( $result );
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
+		DefinitionReader::forget();
+		$this->assertSame( array(), ( new PostTypeRegistry() )->all() );
+	}
+}

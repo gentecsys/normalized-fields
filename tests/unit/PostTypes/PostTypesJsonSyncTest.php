@@ -15,6 +15,8 @@ use NF\PostTypes\PostTypesJsonSync;
  */
 class PostTypesJsonSyncTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
 	/**
 	 * Temporary folder.
 	 *
@@ -43,6 +45,7 @@ class PostTypesJsonSyncTest extends WP_UnitTestCase {
 		parent::set_up();
 		$this->dir = get_temp_dir() . 'nf-pt-json-' . wp_generate_password( 8, false );
 		add_filter( 'nf/collections/json_dir', fn() => $this->dir );
+		$this->reset_definitions();
 		update_option( JsonSync::OPTION, '1' );
 		$this->registry = new PostTypeRegistry();
 		$this->sync     = new PostTypesJsonSync( $this->registry, new JsonSync( new CollectionRepository() ) );

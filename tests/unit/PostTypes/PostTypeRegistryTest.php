@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
+
 use NF\PostTypes\PostTypeRegistrar;
 use NF\PostTypes\PostTypeRegistry;
 use NF\PostTypes\PostTypeValidator;
@@ -17,6 +19,8 @@ use NF\Rest\AdminPostTypesController;
  */
 class PostTypeRegistryTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
 	/**
 	 * Clean the options.
 	 */
@@ -25,6 +29,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		foreach ( array( PostTypeRegistry::OPTION, PostTypeRegistry::COMPILED, PostTypeRegistry::FLUSH ) as $option ) {
 			delete_option( $option );
 		}
+		$this->reset_definitions();
 	}
 
 	/**

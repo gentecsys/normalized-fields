@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
+
 use NF\Rest\AdminTaxonomiesController;
 use NF\Taxonomies\TaxonomyRegistrar;
 use NF\Taxonomies\TaxonomyRegistry;
@@ -17,6 +19,8 @@ use NF\Taxonomies\TaxonomyValidator;
  */
 class TaxonomyRegistryTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
 	/**
 	 * Clean the options.
 	 */
@@ -25,6 +29,7 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		foreach ( array( TaxonomyRegistry::OPTION, TaxonomyRegistry::COMPILED, TaxonomyRegistry::FLUSH ) as $option ) {
 			delete_option( $option );
 		}
+		$this->reset_definitions();
 	}
 
 	/**
