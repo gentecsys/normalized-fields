@@ -70,9 +70,9 @@ class SeamGuardTest extends TestCase {
 		'Backend/'                                     => 'the MySQL adapter and dialects',
 		'Core/Jobs/JobRunner.php'                      => 'core wp_options through $wpdb',
 		'Query/QueryContext.php'                       => 'core posts collation through $wpdb, MySQL path only',
-		'Install/Schema.php'                           => 'dbDelta, moves behind the adapter in the PostgreSQL schema WP',
-		'Install/Migrations/M005WidenDecimals.php'     => 'MySQL migration; PostgreSQL gets its own schema',
-		'Install/Migrations/M011PivotKeysByObject.php' => 'MySQL migration; PostgreSQL gets its own schema',
+		'Install/Schema.php'                           => 'dbDelta schema install, MySQL only for now',
+		'Install/Migrations/M005WidenDecimals.php'     => 'MySQL-only migration',
+		'Install/Migrations/M011PivotKeysByObject.php' => 'MySQL-only migration',
 	);
 
 	/**
