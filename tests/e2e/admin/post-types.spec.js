@@ -38,11 +38,12 @@ function rest( page, path, method, data ) {
  * @return {Promise<string[]>} One entry per violation: rule id and the first target.
  */
 async function violations( page ) {
-	// WordPress core's own admin menu and toolbar are not NF's to fix.
+	// WordPress core's own admin menu, toolbar and update notice are not NF's to fix.
 	const results = await new AxeBuilder( { page } )
 		.withTags( WCAG )
 		.exclude( '#adminmenumain' )
 		.exclude( '#wpadminbar' )
+		.exclude( '.update-nag' )
 		.analyze();
 	return results.violations.map(
 		( v ) => `${ v.id }: ${ v.nodes[ 0 ].target.join( ' ' ) }`
