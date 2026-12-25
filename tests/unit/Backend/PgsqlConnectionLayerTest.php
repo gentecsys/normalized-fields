@@ -5,7 +5,7 @@
  * @package NF
  */
 
-// phpcs:disable WordPress.DB.RestrictedClasses -- these tests talk to a PostgreSQL server directly.
+// phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Formatting,WordPress.Arrays,WordPress.NamingConventions.ValidVariableName,WordPress.PHP.DevelopmentFunctions,WordPress.DB.RestrictedClasses -- these tests talk to a PostgreSQL server directly.
 
 use NF\Backend\Pgsql\ArrayBreakerStore;
 use NF\Backend\Pgsql\CircuitBreaker;

@@ -89,7 +89,7 @@ final class PgsqlConnection {
 			}
 			$this->pdo = null;
 			$this->breaker->recordFailure();
-			throw new PgsqlUnavailableException( 'PostgreSQL is not available (' . self::reason( $e ) . ').', false );
+			throw new PgsqlUnavailableException( 'PostgreSQL is not available (' . self::reason( $e ) . ').', false ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- SQLSTATE only.
 		}
 		$this->breaker->recordSuccess();
 		return $result;
@@ -161,7 +161,7 @@ final class PgsqlConnection {
 			}
 		}
 		$this->breaker->recordFailure();
-		throw new PgsqlUnavailableException( 'PostgreSQL could not be reached (' . self::reason( $last ) . ').', false );
+		throw new PgsqlUnavailableException( 'PostgreSQL could not be reached (' . self::reason( $last ) . ').', false ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- SQLSTATE only.
 	}
 
 	/**
