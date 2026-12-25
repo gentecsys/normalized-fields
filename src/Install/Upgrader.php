@@ -33,6 +33,11 @@ final class Upgrader {
 	public const OPTION = 'nf_db_version';
 
 	/**
+	 * Option holding which PostgreSQL schema (host, database, schema, migration count) the migrator last completed.
+	 */
+	public const PGSQL_OPTION = 'nf_pgsql_schema';
+
+	/**
 	 * Migrations, run in version order.
 	 *
 	 * @var MigrationInterface[]
@@ -42,9 +47,11 @@ final class Upgrader {
 	/**
 	 * Constructor.
 	 *
-	 * @param MigrationInterface[]|null $migrations Migrations to run; null for NF's own (defaults()).
+	 * @param MigrationInterface[]|null $migrations   Migrations to run; null for NF's own (defaults()).
+	 * @param \Closure|null             $pgsqlMigrate     fn(): int that brings the PostgreSQL database up to date; null for the configured one.
+	 * @param \Closure|null             $pgsqlFingerprint fn(): string naming the PostgreSQL schema and how far NF migrates it, '' when PostgreSQL is not configured; null for the configured one.
 	 */
-	public function __construct( ?array $migrations = null ) {
+	public function __construct( ?array $migrations = null, private readonly ?\Closure $pgsqlMigrate = null, private readonly ?\Closure $pgsqlFingerprint = null ) {
 		$migrations ??= self::defaults();
 		usort( $migrations, static fn( MigrationInterface $a, MigrationInterface $b ): int => $a->version() <=> $b->version() );
 		$this->migrations = $migrations;
@@ -189,8 +196,12 @@ final class Upgrader {
 		if ( function_exists( 'set_time_limit' ) ) {
 			set_time_limit( 0 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged
 		}
-		if ( self::isCurrent() ) {
+		$current = $this->upToDate();
+		if ( true === $current ) {
 			return 'current';
+		}
+		if ( null === $current ) {
+			return 'failed';
 		}
 		if ( $this->maybe_upgrade() ) {
 			return 'done';
@@ -297,8 +308,8 @@ final class Upgrader {
 	 */
 	private function runUpgrade(): bool {
 		$this->error = null;
-		if ( self::isCurrent() ) {
-			return false;
+		if ( false !== $this->upToDate() ) {
+			return false; // Current, or the PostgreSQL setting is unusable (recorded as a failure).
 		}
 		if ( ! $this->acquireLock() ) {
 			return false;
@@ -308,46 +319,22 @@ final class Upgrader {
 			wp_cache_delete( self::OPTION, 'options' );
 			wp_cache_delete( 'alloptions', 'options' );
 			$stored = (int) get_option( self::OPTION, 0 );
-			if ( $stored >= self::SCHEMA_VERSION ) {
+			$mysql  = $stored < self::SCHEMA_VERSION;
+			if ( ! $mysql && ! $this->pgsqlPending() ) {
 				return false;
 			}
-			$due = array_values(
-				array_filter(
-					$this->migrations,
-					static fn( MigrationInterface $m ): bool => $m->version() > $stored && $m->version() <= self::SCHEMA_VERSION
-				)
-			);
-			// Multi-column changes first, so dbDelta finds nothing left to alter column by column.
-			foreach ( $due as $migration ) {
-				if ( $migration instanceof Migrations\BeforeSchemaInterface ) {
-					$migration->up();
-				}
+			if ( $mysql ) {
+				$this->upgradeMysql( $stored );
 			}
-			Schema::install();
-			foreach ( $due as $migration ) {
-				if ( ! $migration instanceof Migrations\BeforeSchemaInterface ) {
-					$migration->up();
-				}
+			// With PostgreSQL configured its schema is brought up to date in the same run; a failure keeps the version behind.
+			$this->migratePgsql();
+			if ( $mysql ) {
+				update_option( self::OPTION, self::SCHEMA_VERSION, true );
 			}
-			// An option that doesn't exist costs a query in every request that asks for it.
-			foreach ( array( Store::OFF_TYPE_OPTION, Store::EMPTY_ROWS_OPTION, Pivot::BORROWED_OPTION ) as $option ) {
-				add_option( $option, array(), '', true );
-			}
-			update_option( self::OPTION, self::SCHEMA_VERSION, true );
 			delete_option( self::FAILED );
 			return true;
 		} catch ( \Throwable $e ) {
-			$this->error = $e->getMessage();
-			update_option(
-				self::FAILED,
-				array(
-					'version' => self::SCHEMA_VERSION,
-					'time'    => time(),
-					'message' => $this->error,
-				),
-				false
-			);
-			return false;
+			return $this->fail( $e );
 		} finally {
 			delete_option( self::LOCK );
 		}
@@ -371,5 +358,115 @@ final class Upgrader {
 		}
 		delete_option( self::LOCK );
 		return add_option( self::LOCK, (string) time(), '', false );
+	}
+
+	/**
+	 * Run the MySQL side of the upgrade from the stored version.
+	 *
+	 * @param int $stored Stored schema version.
+	 * @return void
+	 */
+	private function upgradeMysql( int $stored ): void {
+		$due = array_values(
+			array_filter(
+				$this->migrations,
+				static fn( MigrationInterface $m ): bool => $m->version() > $stored && $m->version() <= self::SCHEMA_VERSION
+			)
+		);
+		// Multi-column changes first, so dbDelta finds nothing left to alter column by column.
+		foreach ( $due as $migration ) {
+			if ( $migration instanceof Migrations\BeforeSchemaInterface ) {
+				$migration->up();
+			}
+		}
+		Schema::install();
+		foreach ( $due as $migration ) {
+			if ( ! $migration instanceof Migrations\BeforeSchemaInterface ) {
+				$migration->up();
+			}
+		}
+		// An option that doesn't exist costs a query in every request that asks for it.
+		foreach ( array( Store::OFF_TYPE_OPTION, Store::EMPTY_ROWS_OPTION, Pivot::BORROWED_OPTION ) as $option ) {
+			add_option( $option, array(), '', true );
+		}
+	}
+
+	/**
+	 * Whether PostgreSQL is configured and its schema has not been brought to the current version. Tracked apart from
+	 * the MySQL version so a site that is already current can adopt PostgreSQL; reads constants and one option only,
+	 * never connects.
+	 *
+	 * @return bool
+	 */
+	private function pgsqlPending(): bool {
+		$fingerprint = $this->pgsqlFingerprint();
+		return '' !== $fingerprint && get_option( self::PGSQL_OPTION, '' ) !== $fingerprint;
+	}
+
+	/**
+	 * Fingerprint of the configured PostgreSQL schema; '' on MySQL.
+	 *
+	 * @return string
+	 * @throws \InvalidArgumentException When an NF_PGSQL_* setting is unusable.
+	 */
+	private function pgsqlFingerprint(): string {
+		return null !== $this->pgsqlFingerprint ? (string) ( $this->pgsqlFingerprint )() : \NF\Backend\BackendFactory::pgsqlFingerprint();
+	}
+
+	/**
+	 * Whether nothing is left to upgrade: true when current, false when work is pending, null when the PostgreSQL
+	 * setting is unusable (recorded as a failed upgrade, so activation, the button and `wp nf upgrade` report it).
+	 *
+	 * @return bool|null
+	 */
+	private function upToDate(): ?bool {
+		if ( ! self::isCurrent() ) {
+			return false;
+		}
+		try {
+			return ! $this->pgsqlPending();
+		} catch ( \Throwable $e ) {
+			$this->fail( $e );
+			return null;
+		}
+	}
+
+	/**
+	 * Record a failed upgrade.
+	 *
+	 * @param \Throwable $e Error.
+	 * @return bool False.
+	 */
+	private function fail( \Throwable $e ): bool {
+		$this->error = $e->getMessage();
+		update_option(
+			self::FAILED,
+			array(
+				'version' => self::SCHEMA_VERSION,
+				'time'    => time(),
+				'message' => $this->error,
+			),
+			false
+		);
+		return false;
+	}
+
+	/**
+	 * Run the PostgreSQL migrations when that backend is configured.
+	 *
+	 * @return void
+	 */
+	private function migratePgsql(): void {
+		$fingerprint = $this->pgsqlFingerprint();
+		if ( '' === $fingerprint ) {
+			return;
+		}
+		if ( null !== $this->pgsqlMigrate ) {
+			( $this->pgsqlMigrate )();
+		} else {
+			\NF\Backend\BackendFactory::migrator()?->run();
+		}
+		// Only after the migrator succeeded: a failure throws above and leaves the old fingerprint, so it is retried.
+		update_option( self::PGSQL_OPTION, $fingerprint, true );
 	}
 }

@@ -332,6 +332,119 @@ class UpgraderTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The PostgreSQL step runs once per upgrade, and a failure there keeps the stored version behind.
+	 */
+	public function test_pgsql_step_runs_in_the_upgrade_and_can_fail_it() {
+		$calls = 0;
+		$fp    = static fn(): string => 'pg-a';
+		update_option( Upgrader::OPTION, 1 );
+		$up    = new Upgrader(
+			array(),
+			static function () use ( &$calls ): int {
+				++$calls;
+				return 1;
+			},
+			$fp
+		);
+		$this->assertTrue( $up->maybe_upgrade() );
+		$this->assertSame( 1, $calls );
+		$this->assertSame( Upgrader::SCHEMA_VERSION, (int) get_option( Upgrader::OPTION ) );
+		$this->assertSame( 'pg-a', get_option( Upgrader::PGSQL_OPTION ) );
+
+		update_option( Upgrader::OPTION, 1 );
+		delete_option( Upgrader::PGSQL_OPTION );
+		$failing = new Upgrader(
+			array(),
+			static function (): int {
+				throw new RuntimeException( 'pgsql down' );
+			},
+			$fp
+		);
+		$this->assertFalse( $failing->maybe_upgrade() );
+		$this->assertSame( 1, (int) get_option( Upgrader::OPTION ) );
+		$this->assertSame( 'pgsql down', $failing->lastError() );
+		$this->assertFalse( get_option( Upgrader::PGSQL_OPTION ), 'No fingerprint after a failed migration' );
+		delete_option( Upgrader::FAILED );
+	}
+
+	/**
+	 * A site whose MySQL schema is current adopts PostgreSQL: only the PostgreSQL step runs, once per fingerprint.
+	 */
+	public function test_current_mysql_site_runs_only_the_pgsql_step() {
+		$calls = 0;
+		$fp    = 'pg-a';
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
+		delete_option( Upgrader::PGSQL_OPTION );
+		$up = new Upgrader(
+			array(),
+			static function () use ( &$calls ): int {
+				++$calls;
+				return 1;
+			},
+			static function () use ( &$fp ): string {
+				return $fp;
+			}
+		);
+		$this->assertTrue( $up->maybe_upgrade(), 'A missing fingerprint is pending work' );
+		$this->assertSame( 1, $calls );
+		$this->assertSame( Upgrader::SCHEMA_VERSION, (int) get_option( Upgrader::OPTION ), 'The MySQL version is left alone' );
+		$this->assertSame( 'pg-a', get_option( Upgrader::PGSQL_OPTION ) );
+
+		$this->assertFalse( $up->maybe_upgrade(), 'Same fingerprint: nothing to do' );
+		$this->assertSame( 1, $calls );
+
+		$fp = 'pg-b'; // Another host, database, schema or migration count.
+		$this->assertTrue( $up->maybe_upgrade(), 'A stale fingerprint is pending work' );
+		$this->assertSame( 2, $calls );
+		$this->assertSame( 'pg-b', get_option( Upgrader::PGSQL_OPTION ) );
+		delete_option( Upgrader::PGSQL_OPTION );
+	}
+
+	/**
+	 * Without PostgreSQL the fingerprint is empty: nothing is pending and the PostgreSQL step never runs.
+	 */
+	public function test_mysql_only_site_never_runs_the_pgsql_step() {
+		$calls = 0;
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
+		$up = new Upgrader(
+			array(),
+			static function () use ( &$calls ): int {
+				++$calls;
+				return 1;
+			},
+			static fn(): string => ''
+		);
+		$this->assertFalse( $up->maybe_upgrade() );
+		update_option( Upgrader::OPTION, 1 );
+		$this->assertTrue( $up->maybe_upgrade() );
+		$this->assertSame( 0, $calls );
+		$this->assertFalse( get_option( Upgrader::PGSQL_OPTION ) );
+	}
+
+	/**
+	 * An unusable NF_PGSQL_* setting is a recorded failed upgrade, not a fatal error, for the upgrade and the button.
+	 */
+	public function test_unusable_pgsql_setting_is_a_recorded_failure() {
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
+		$bad = static function (): string {
+			throw new InvalidArgumentException( 'A remote PostgreSQL host needs sslmode verify-full or verify-ca.' );
+		};
+		$up  = new Upgrader( array(), static fn(): int => 1, $bad );
+		$this->assertFalse( $up->maybe_upgrade() );
+		$this->assertSame( 'A remote PostgreSQL host needs sslmode verify-full or verify-ca.', $up->lastError() );
+		$this->assertIsArray( get_option( Upgrader::FAILED ) );
+		delete_option( Upgrader::FAILED );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( Upgrader::ACTION );
+		$this->assertSame( 'failed', ( new Upgrader( array(), static fn(): int => 1, $bad ) )->runFromAdmin() );
+		$this->assertSame( 'done', ( new Upgrader( array(), static fn(): int => 1, static fn(): string => 'pg-c' ) )->runFromAdmin(), 'PostgreSQL-only work runs from the button' );
+		unset( $_REQUEST['_wpnonce'] );
+		delete_option( Upgrader::FAILED );
+		delete_option( Upgrader::PGSQL_OPTION );
+	}
+
+	/**
 	 * A fresh lock held by another request blocks the upgrade; the lock is left alone.
 	 */
 	public function test_fresh_lock_blocks_upgrade() {

@@ -160,6 +160,17 @@ final class PgsqlConnection {
 	}
 
 	/**
+	 * The raw connection for the schema migrator, which runs its own transactions (activation, the update button and
+	 * `wp nf upgrade` only).
+	 *
+	 * @return PDO
+	 * @throws PgsqlUnavailableException When the breaker is open or every attempt failed.
+	 */
+	public function migrationPdo(): PDO {
+		return $this->pdo();
+	}
+
+	/**
 	 * The connection, opened on first use.
 	 *
 	 * @return PDO
