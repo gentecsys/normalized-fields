@@ -151,10 +151,15 @@ class PgsqlStoreTest extends TestCase {
 			),
 		);
 		$this->store->set( $o, 102, 'field_t_title', $websites );
-		// jsonb keeps the keys but not their order (MySQL keeps the text as stored), so compare as equal, not identical.
-		$this->assertEquals( $websites, $this->store->get( $o, 102, 'field_t_title' ) );
-		// Pins the known difference: jsonb returns the keys sorted, so a change here is noticed.
-		$this->assertSame( array( 'booking', 'business' ), array_keys( $this->store->get( $o, 102, 'field_t_title' )[0] ) );
+		// Kept as saved, key order included, as MySQL does (PostgreSQL migration 4: json, not jsonb).
+		$this->assertSame( $websites, $this->store->get( $o, 102, 'field_t_title' ) );
+		$map = array(
+			3 => 'three',
+			1 => 'one',
+			'z' => array( 'b' => 1, 'a' => 2 ),
+		);
+		$this->store->set( $o, 102, 'field_t_title', $map );
+		$this->assertSame( $map, $this->store->get( $o, 102, 'field_t_title' ) );
 		$this->store->set( $o, 102, 'field_t_title', 'Plain' );
 		$this->assertSame( 'Plain', $this->store->get( $o, 102, 'field_t_title' ) );
 	}
