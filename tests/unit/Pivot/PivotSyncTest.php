@@ -213,6 +213,20 @@ class PivotSyncTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Moved posts rebuild the pivot set of the old and the new type, once per set.
+	 */
+	public function test_posts_moved_rebuilds_both_sets(): void {
+		$this->sync();
+		register_post_type( self::TYPE . '_b' );
+		$other = $this->pivot->setId( ObjectType::Post, self::TYPE . '_b' );
+		do_action( 'nf/post_types/posts_moved', array( 1, 2 ), self::TYPE, self::TYPE . '_b' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$this->assertSame( array( $this->pivot_id, $other ), $this->rebuilt );
+		do_action( 'nf/post_types/posts_moved', array( 3 ), self::TYPE, 'nf_psync_nosuch' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$this->assertSame( array( $this->pivot_id, $other, $this->pivot_id ), $this->rebuilt );
+		nf_db()->execute( 'DELETE FROM ' . nf_db()->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $other ) );
+	}
+
+	/**
 	 * Pivot::syncObject() removes the row of an object that left the set.
 	 */
 	public function test_sync_object_removes_rows_of_objects_gone(): void {
