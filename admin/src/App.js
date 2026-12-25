@@ -364,7 +364,6 @@ export default function App() {
 				key={ item }
 				taxKey={ item }
 				onBack={ () => navigate( 'taxonomies' ) }
-				onSaved={ ( key ) => navigate( 'taxonomies', key, true ) }
 				onDirty={ setDirty }
 			/>
 		) : (

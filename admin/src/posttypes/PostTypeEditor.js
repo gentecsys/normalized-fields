@@ -334,15 +334,14 @@ export default function PostTypeEditor( {
 			// Attach or detach the ticked taxonomies; each keeps its own list of post types.
 			const changes = attachmentChanges( taxList, typeKey, taxWanted );
 			try {
-				await Promise.all(
-					changes.map( ( c ) =>
-						apiFetch( {
-							path: `/nf/v1/admin/taxonomies/${ c.key }`,
-							method: 'PATCH',
-							data: { object_types: c.object_types },
-						} )
-					)
-				);
+				// One at a time: each save rewrites the stored list of taxonomies.
+				for ( const c of changes ) {
+					await apiFetch( {
+						path: `/nf/v1/admin/taxonomies/${ c.key }`,
+						method: 'PATCH',
+						data: { object_types: c.object_types },
+					} );
+				}
 				setTaxList( ( list ) =>
 					list.map( ( t ) => {
 						const c = changes.find( ( x ) => x.key === t.key );

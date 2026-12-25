@@ -13,7 +13,6 @@ import { notify } from '../toasts/store';
 import { TypeChoices } from './TaxonomiesScreen';
 import {
 	LABEL_FIELDS,
-	MAX_KEY,
 	errorText,
 	formFromTaxonomy,
 	generatedLabels,
@@ -84,9 +83,9 @@ function Panel( { title, children } ) {
 	);
 }
 
-// The edit page of a stored taxonomy: `taxKey` is its key; `onBack`, `onSaved( key )` and `onDirty( boolean )`
+// The edit page of a stored taxonomy: `taxKey` is its key; `onBack` and `onDirty( boolean )`
 // connect it to the screen router, as in the post type editor.
-export default function TaxonomyEditor( { taxKey, onBack, onSaved, onDirty } ) {
+export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 	const [ state, setState ] = useState( { status: 'loading' } );
 	const [ stored, setStored ] = useState( null );
 	const [ choices, setChoices ] = useState( [] );
@@ -247,9 +246,6 @@ export default function TaxonomyEditor( { taxKey, onBack, onSaved, onDirty } ) {
 			);
 			setStored( saved );
 			setForm( formFromTaxonomy( saved ) );
-			if ( saved.key !== taxKey ) {
-				onSaved( saved.key );
-			}
 		} catch ( e ) {
 			setBusy( false );
 			const fields = e?.data?.errors;
@@ -267,8 +263,6 @@ export default function TaxonomyEditor( { taxKey, onBack, onSaved, onDirty } ) {
 			);
 		}
 	};
-
-	const moving = stored.key !== form.key && form.key !== '';
 
 	return (
 		<section className="nf-admin__panel">
@@ -315,24 +309,16 @@ export default function TaxonomyEditor( { taxKey, onBack, onSaved, onDirty } ) {
 						label={ __( 'Plural label', 'normalized-fields' ) }
 					/>
 					<TextControl
-						{ ...field( 'key' ) }
+						__nextHasNoMarginBottom
+						__next40pxDefaultSize
 						label={ __( 'Key', 'normalized-fields' ) }
-						maxLength={ MAX_KEY }
-						required
+						help={ __(
+							'The key is fixed after the taxonomy is created: its terms are stored under it.',
+							'normalized-fields'
+						) }
+						value={ form.key }
+						readOnly
 					/>
-					{ moving && (
-						<Notice status="warning" isDismissible={ false }>
-							{ sprintf(
-								/* translators: 1: old key, 2: new key. */
-								__(
-									'Changing the key from “%1$s” to “%2$s” does not move its terms; they stay under the old key. Theme templates and code that use the old key need the new one.',
-									'normalized-fields'
-								),
-								stored.key,
-								form.key
-							) }
-						</Notice>
-					) }
 					<TextareaControl
 						__nextHasNoMarginBottom
 						label={ __( 'Description', 'normalized-fields' ) }
