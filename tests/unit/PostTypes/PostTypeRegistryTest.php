@@ -292,4 +292,21 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$this->assertSame( 'code', $state['state'] );
 		$this->assertNotSame( '', $state['cause'] );
 	}
+
+	/**
+	 * A key registered by code before NF is reported as code's.
+	 */
+	public function test_state_when_code_registers_first(): void {
+		$registry = new PostTypeRegistry();
+		$registry->save(
+			array(
+				'key'      => 'nf_code_type',
+				'singular' => 'Thing',
+				'plural'   => 'Things',
+			)
+		);
+		register_post_type( 'nf_code_type', array( 'label' => 'Mine' ) );
+		( new PostTypeRegistrar() )->registerTypes();
+		$this->assertSame( 'code', PostTypeRegistrar::state( $registry->find( 'nf_code_type' ) )['state'] );
+	}
 }

@@ -93,6 +93,12 @@ final class PostTypeRegistrar {
 				'cause' => __( 'A theme or plugin registered this key again after Normalized Fields, so its settings are used.', 'normalized-fields' ),
 			);
 		}
+		if ( ! isset( self::$ours[ $key ] ) ) {
+			return array(
+				'state' => 'code',
+				'cause' => __( 'This key was registered by something other than Normalized Fields.', 'normalized-fields' ),
+			);
+		}
 		return array(
 			'state' => 'nf',
 			'cause' => '',

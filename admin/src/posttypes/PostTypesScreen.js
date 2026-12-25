@@ -34,6 +34,10 @@ const SOURCES = [
 const STATES = [
 	{ value: 'nf', label: __( 'Registered by NF', 'normalized-fields' ) },
 	{ value: 'code', label: __( 'Overridden by code', 'normalized-fields' ) },
+	{
+		value: 'code-only',
+		label: __( 'Registered in code', 'normalized-fields' ),
+	},
 	{ value: 'none', label: __( 'Not registered', 'normalized-fields' ) },
 ];
 
@@ -204,12 +208,12 @@ function DeleteModal( { items, closeModal, onDeleted, moveTo } ) {
 			if ( choice === 'move' ) {
 				query.set( 'move_to', target );
 			}
-			await apiFetch( {
+			const res = await apiFetch( {
 				path: `${ BASE }/${ item.key }?${ query.toString() }`,
 				method: 'DELETE',
 			} );
 			closeModal();
-			onDeleted( item, choice );
+			onDeleted( item, choice, res );
 		} catch ( e ) {
 			setBusy( false );
 			setError(
@@ -419,7 +423,7 @@ export default function PostTypesScreen() {
 						items={ items }
 						closeModal={ closeModal }
 						moveTo={ state.moveTo }
-						onDeleted={ ( item, choice ) => {
+						onDeleted={ ( item, choice, res ) => {
 							notify(
 								'success',
 								sprintf(
@@ -427,7 +431,7 @@ export default function PostTypesScreen() {
 									__( 'Deleted “%s”.', 'normalized-fields' ),
 									item.plural
 								) +
-									( choice === 'keep'
+									( choice === 'keep' || ! res?.job
 										? ''
 										: ' ' +
 											__(
@@ -498,7 +502,11 @@ export default function PostTypesScreen() {
 					return (
 						<span>
 							<Badge
-								tone={ value === 'nf' ? 'success' : 'warning' }
+								tone={
+									value === 'nf' || value === 'code-only'
+										? 'success'
+										: 'warning'
+								}
 							>
 								{ label }
 							</Badge>

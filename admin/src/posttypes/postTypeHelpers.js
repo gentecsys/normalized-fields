@@ -63,7 +63,7 @@ export function totalPosts( counts ) {
  */
 export function runtimeState( item ) {
 	if ( item.source === 'code' ) {
-		return 'code';
+		return 'code-only';
 	}
 	return item.runtime?.state || 'none';
 }

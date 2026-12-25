@@ -35,7 +35,7 @@ test( 'totalPosts adds counts', () => {
 } );
 
 test( 'runtimeState reads the state', () => {
-	assert.equal( runtimeState( { source: 'code' } ), 'code' );
+	assert.equal( runtimeState( { source: 'code' } ), 'code-only' );
 	assert.equal(
 		runtimeState( { source: 'nf', runtime: { state: 'nf' } } ),
 		'nf'
