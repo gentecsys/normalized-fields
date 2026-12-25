@@ -103,6 +103,9 @@ class SeamGuardTest extends TestCase {
 			}
 		}
 		$this->assertGreaterThan( 50, $scanned, 'The scan is not scanning.' );
+		foreach ( array_keys( self::MYSQL_ONLY_OK ) as $ok ) {
+			$this->assertTrue( file_exists( $root . '/' . $ok ), "Allowlist entry {$ok} matches no file." );
+		}
 		$this->assertSame( array(), $bad );
 	}
 }
