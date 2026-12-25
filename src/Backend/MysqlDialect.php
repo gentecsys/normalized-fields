@@ -42,11 +42,12 @@ class MysqlDialect implements DialectInterface {
 		$all    = array_merge( $keyColumns, $valueColumns );
 		$cols   = implode( ', ', array_map( array( $this, 'quoteIdentifier' ), $all ) );
 		$marks  = implode( ', ', array_fill( 0, count( $all ), '?' ) );
+		// No value columns: keep the row as it is (a self-assignment), like PostgreSQL's DO NOTHING.
 		$update = implode(
 			', ',
 			array_map(
 				fn( string $c ): string => $this->quoteIdentifier( $c ) . ' = VALUES(' . $this->quoteIdentifier( $c ) . ')',
-				$valueColumns
+				$valueColumns ? $valueColumns : array( $keyColumns[0] )
 			)
 		);
 		return 'INSERT INTO ' . $this->quoteIdentifier( $table ) . " ({$cols}) VALUES ({$marks}) ON DUPLICATE KEY UPDATE {$update}";
