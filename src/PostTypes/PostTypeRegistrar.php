@@ -87,7 +87,7 @@ final class PostTypeRegistrar {
 				'cause' => __( 'A theme or plugin registered this key first, so its settings are used.', 'normalized-fields' ),
 			);
 		}
-		if ( isset( self::$ours[ $key ] ) && (string) $object->label !== (string) ( $def['plural'] ?? '' ) ) {
+		if ( isset( self::$ours[ $key ] ) && (string) ( $def['plural'] ?? '' ) !== (string) $object->label ) {
 			return array(
 				'state' => 'code',
 				'cause' => __( 'A theme or plugin registered this key again after Normalized Fields, so its settings are used.', 'normalized-fields' ),
