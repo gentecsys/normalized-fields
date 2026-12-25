@@ -210,8 +210,8 @@ final class Bundle {
 				if ( $exists ) {
 					$validated = $this->validate( $kind, $raw, $this->taken( $kind, $key, $claimed ), true );
 					if ( is_wp_error( $validated ) ) {
-						$row['status']   = 'invalid';
-						$row['errors'][] = $validated->get_error_message();
+						$row['status'] = 'invalid';
+						$row['errors'] = array_merge( $row['errors'], self::messages( $validated ) );
 					} else {
 						$row['changes'] = self::diff( $stored[ $key ], $validated );
 						$row['status']  = array() === $row['changes'] ? 'identical' : 'changed';
@@ -236,7 +236,7 @@ final class Bundle {
 					$own       = 'replace' === $row['action'] && $exists ? $key : '';
 					$validated = $this->validate( $kind, $raw, $this->taken( $kind, $own, $claimed ), '' !== $own );
 					if ( is_wp_error( $validated ) ) {
-						$row['errors'][] = $validated->get_error_message();
+						$row['errors'] = array_merge( $row['errors'], self::messages( $validated ) );
 					} elseif ( 'options_pages' === $kind && ! isset( $stored[ $validated['slug'] ] ) && OptionsPageRegistry::clashesWithAdmin( $validated['slug'] ) ) {
 						$row['errors'][] = __( 'This menu slug clashes with an existing admin page.', 'normalized-fields' );
 					} else {
@@ -262,6 +262,18 @@ final class Bundle {
 		$keys = array_map( 'strval', array_keys( 'options_pages' === $kind ? $this->pages->all() : $this->stored( $kind ) ) );
 		$keys = array_merge( $keys, array_map( 'strval', array_keys( $claimed[ $kind ] ?? array() ) ) );
 		return array_values( array_diff( $keys, array( $own ) ) );
+	}
+
+	/**
+	 * What a validator refused: its message per setting when it gives them, else its one message.
+	 *
+	 * @param \WP_Error $error Validator error.
+	 * @return string[]
+	 */
+	private static function messages( \WP_Error $error ): array {
+		$data   = $error->get_error_data();
+		$fields = is_array( $data ) && is_array( $data['errors'] ?? null ) ? array_filter( $data['errors'], 'is_string' ) : array();
+		return array() === $fields ? array( $error->get_error_message() ) : array_values( $fields );
 	}
 
 	/**

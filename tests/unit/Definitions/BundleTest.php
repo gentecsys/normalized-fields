@@ -291,6 +291,48 @@ class BundleTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A registered NF post type with its own query variable comes back identical, and a copy under a new key says
+	 * which settings clash.
+	 */
+	public function test_registered_type_with_query_var_round_trips(): void {
+		$this->assertIsArray(
+			$this->types->save(
+				array(
+					'key'          => 'nf_car',
+					'singular'     => 'Car',
+					'plural'       => 'Cars',
+					'public'       => true,
+					'rewrite_slug' => 'cars',
+					'query_var'    => 'cars',
+				)
+			)
+		);
+		register_post_type(
+			'nf_car',
+			array(
+				'public'    => true,
+				'rewrite'   => array( 'slug' => 'cars' ),
+				'query_var' => 'cars',
+			)
+		);
+		$bundle  = $this->bundle()->export( array( 'post_types' => array( 'nf_car' ) ) );
+		$preview = $this->bundle()->preview( $bundle );
+		$this->assertSame( 'identical', $preview['items'][0]['status'], implode( ' ', $preview['items'][0]['errors'] ) );
+		$result = $this->bundle()->apply(
+			$bundle,
+			array(
+				'post_types:nf_car' => array(
+					'action' => 'new_key',
+					'key'    => 'nf_car_copy',
+				),
+			)
+		);
+		$this->assertSame( array( 'This query variable is already in use.' ), array_values( array_filter( $result['errors']['post_types:nf_car'], static fn( string $m ): bool => str_contains( $m, 'query variable' ) ) ) );
+		$this->assertNull( $this->types->find( 'nf_car_copy' ) );
+		unregister_post_type( 'nf_car' );
+	}
+
+	/**
 	 * An invalid change to a stored item does not block the rest when it is skipped.
 	 */
 	public function test_skipped_invalid_item_does_not_block(): void {

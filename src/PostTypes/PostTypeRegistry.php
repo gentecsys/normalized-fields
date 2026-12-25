@@ -379,6 +379,11 @@ final class PostTypeRegistry {
 			'query_vars' => static function ( string $key ): array {
 				global $wp;
 				$vars = $wp instanceof \WP ? (array) $wp->public_query_vars : array();
+				// Registering a type adds its query variable to the public ones: the type's own is no clash.
+				$self = get_post_type_object( $key );
+				if ( $self instanceof \WP_Post_Type && is_string( $self->query_var ) && '' !== $self->query_var ) {
+					$vars = array_values( array_diff( $vars, array( $self->query_var ) ) );
+				}
 				foreach ( get_post_types( array(), 'objects' ) as $type ) {
 					if ( $type->name !== $key && is_string( $type->query_var ) && '' !== $type->query_var ) {
 						$vars[] = $type->query_var;
