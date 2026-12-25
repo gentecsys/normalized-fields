@@ -130,8 +130,7 @@ final class PgsqlMigrator {
 	 *
 	 * @param PgsqlMigrationInterface $migration Migration.
 	 * @return bool False when the database was already at or past this version.
-	 * @throws RuntimeException When another run holds the lock.
-	 * @throws RuntimeException When a statement fails.
+	 * @throws RuntimeException When another run holds the lock or a statement fails.
 	 */
 	private function apply( PgsqlMigrationInterface $migration ): bool {
 		$this->pdo->beginTransaction();
@@ -167,7 +166,21 @@ final class PgsqlMigrator {
 			if ( $this->pdo->inTransaction() ) {
 				$this->pdo->rollBack();
 			}
-			throw $e instanceof RuntimeException && str_contains( $e->getMessage(), 'running' ) ? $e : new RuntimeException( sprintf( 'PostgreSQL migration %d failed: %s', $migration->version(), $e->getMessage() ), 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			$this->fail( $migration, $e );
 		}
+	}
+
+	/**
+	 * Rethrow a lock error as is and wrap any other failure with the migration version.
+	 *
+	 * @param PgsqlMigrationInterface $migration Migration.
+	 * @param \Throwable              $e         Error.
+	 * @return never
+	 * @throws RuntimeException Always.
+	 */
+	private function fail( PgsqlMigrationInterface $migration, \Throwable $e ): never {
+		$locked = $e instanceof RuntimeException && str_contains( $e->getMessage(), 'running' );
+		$message = $locked ? $e->getMessage() : sprintf( 'PostgreSQL migration %d failed: %s', $migration->version(), $e->getMessage() );
+		throw new RuntimeException( $message, 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 	}
 }
