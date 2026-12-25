@@ -101,7 +101,7 @@ final class PgsqlSchema {
   write_version bigint NOT NULL DEFAULT 0 CHECK (write_version >= 0),
   PRIMARY KEY (site_id, pivot_id),
   CONSTRAINT nf_pivot_sets_set_key UNIQUE (site_id, object_type, subtype)
-)"'
+)';
 		$sql[] = "CREATE TABLE nf_pivot_slots (
   site_id integer NOT NULL,
   pivot_id integer NOT NULL,
