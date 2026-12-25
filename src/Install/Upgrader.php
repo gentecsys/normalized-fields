@@ -48,9 +48,10 @@ final class Upgrader {
 	 * Constructor.
 	 *
 	 * @param MigrationInterface[]|null $migrations   Migrations to run; null for NF's own (defaults()).
-	 * @param \Closure|null             $pgsqlMigrate fn(): int that brings the PostgreSQL database up to date; null for the configured one (none on MySQL).
+	 * @param \Closure|null             $pgsqlMigrate     fn(): int that brings the PostgreSQL database up to date; null for the configured one.
+	 * @param \Closure|null             $pgsqlFingerprint fn(): string naming the PostgreSQL schema and how far NF migrates it, '' when PostgreSQL is not configured; null for the configured one.
 	 */
-	public function __construct( ?array $migrations = null, private readonly ?\Closure $pgsqlMigrate = null ) {
+	public function __construct( ?array $migrations = null, private readonly ?\Closure $pgsqlMigrate = null, private readonly ?\Closure $pgsqlFingerprint = null ) {
 		$migrations ??= self::defaults();
 		usort( $migrations, static fn( MigrationInterface $a, MigrationInterface $b ): int => $a->version() <=> $b->version() );
 		$this->migrations = $migrations;
@@ -195,8 +196,12 @@ final class Upgrader {
 		if ( function_exists( 'set_time_limit' ) ) {
 			set_time_limit( 0 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged
 		}
-		if ( self::isCurrent() && ! $this->pgsqlPending() ) {
+		$current = $this->upToDate();
+		if ( true === $current ) {
 			return 'current';
+		}
+		if ( null === $current ) {
+			return 'failed';
 		}
 		if ( $this->maybe_upgrade() ) {
 			return 'done';
@@ -303,8 +308,8 @@ final class Upgrader {
 	 */
 	private function runUpgrade(): bool {
 		$this->error = null;
-		if ( self::isCurrent() && ! $this->pgsqlPending() ) {
-			return false;
+		if ( false !== $this->upToDate() ) {
+			return false; // Current, or the PostgreSQL setting is unusable (recorded as a failure).
 		}
 		if ( ! $this->acquireLock() ) {
 			return false;
@@ -329,17 +334,7 @@ final class Upgrader {
 			delete_option( self::FAILED );
 			return true;
 		} catch ( \Throwable $e ) {
-			$this->error = $e->getMessage();
-			update_option(
-				self::FAILED,
-				array(
-					'version' => self::SCHEMA_VERSION,
-					'time'    => time(),
-					'message' => $this->error,
-				),
-				false
-			);
-			return false;
+			return $this->fail( $e );
 		} finally {
 			delete_option( self::LOCK );
 		}
@@ -404,10 +399,56 @@ final class Upgrader {
 	 * @return bool
 	 */
 	private function pgsqlPending(): bool {
-		if ( null !== $this->pgsqlMigrate ) {
+		$fingerprint = $this->pgsqlFingerprint();
+		return '' !== $fingerprint && get_option( self::PGSQL_OPTION, '' ) !== $fingerprint;
+	}
+
+	/**
+	 * Fingerprint of the configured PostgreSQL schema; '' on MySQL.
+	 *
+	 * @return string
+	 * @throws \InvalidArgumentException When an NF_PGSQL_* setting is unusable.
+	 */
+	private function pgsqlFingerprint(): string {
+		return null !== $this->pgsqlFingerprint ? (string) ( $this->pgsqlFingerprint )() : \NF\Backend\BackendFactory::pgsqlFingerprint();
+	}
+
+	/**
+	 * Whether nothing is left to upgrade: true when current, false when work is pending, null when the PostgreSQL
+	 * setting is unusable (recorded as a failed upgrade, so activation, the button and `wp nf upgrade` report it).
+	 *
+	 * @return bool|null
+	 */
+	private function upToDate(): ?bool {
+		if ( ! self::isCurrent() ) {
 			return false;
 		}
-		return \NF\Backend\BackendFactory::isPgsql() && get_option( self::PGSQL_OPTION, '' ) !== \NF\Backend\BackendFactory::pgsqlFingerprint();
+		try {
+			return ! $this->pgsqlPending();
+		} catch ( \Throwable $e ) {
+			$this->fail( $e );
+			return null;
+		}
+	}
+
+	/**
+	 * Record a failed upgrade.
+	 *
+	 * @param \Throwable $e Error.
+	 * @return bool False.
+	 */
+	private function fail( \Throwable $e ): bool {
+		$this->error = $e->getMessage();
+		update_option(
+			self::FAILED,
+			array(
+				'version' => self::SCHEMA_VERSION,
+				'time'    => time(),
+				'message' => $this->error,
+			),
+			false
+		);
+		return false;
 	}
 
 	/**
@@ -416,14 +457,16 @@ final class Upgrader {
 	 * @return void
 	 */
 	private function migratePgsql(): void {
-		if ( null !== $this->pgsqlMigrate ) {
-			( $this->pgsqlMigrate )();
+		$fingerprint = $this->pgsqlFingerprint();
+		if ( '' === $fingerprint ) {
 			return;
 		}
-		$migrator = \NF\Backend\BackendFactory::migrator();
-		if ( null !== $migrator ) {
-			$migrator->run();
-			update_option( self::PGSQL_OPTION, \NF\Backend\BackendFactory::pgsqlFingerprint(), true );
+		if ( null !== $this->pgsqlMigrate ) {
+			( $this->pgsqlMigrate )();
+		} else {
+			\NF\Backend\BackendFactory::migrator()?->run();
 		}
+		// Only after the migrator succeeded: a failure throws above and leaves the old fingerprint, so it is retried.
+		update_option( self::PGSQL_OPTION, $fingerprint, true );
 	}
 }
