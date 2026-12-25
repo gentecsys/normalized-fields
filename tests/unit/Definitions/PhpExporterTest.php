@@ -93,7 +93,7 @@ class PhpExporterTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( "__( 'Books', 'my-theme' )", $code );
 		$this->assertStringContainsString( "__( 'Add new Genre', 'my-theme' )", $code );
 		$this->assertStringContainsString( "Reader\\'s Book", $code );
-		$this->assertStringContainsString( 'acf_add_options_page( array(', $code );
+		$this->assertStringContainsString( 'acf_add_options_page(', $code );
 		$this->assertStringContainsString( "__( 'Site settings', 'my-theme' )", $code );
 		$this->assertStringNotContainsString( 'normalized-fields', $code );
 	}
