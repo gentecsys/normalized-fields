@@ -263,4 +263,21 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 		$this->assertSame( 'move', $data['posts'] );
 		$this->assertSame( array(), ( new PostTypeRegistry() )->all() );
 	}
+
+	/**
+	 * Posts move only into content types: media, patterns, menu items and other WordPress internals are refused.
+	 */
+	public function test_delete_move_refuses_internal_types(): void {
+		$controller = new AdminPostTypesController( new PostTypeRegistry() );
+		$delete     = new WP_REST_Request( 'DELETE', '/nf/v1/admin/post-types/nf_event' );
+		$delete->set_param( 'key', 'nf_event' );
+		$delete->set_param( 'posts', 'move' );
+		foreach ( array( 'attachment', 'wp_block', 'nav_menu_item', 'revision', 'wp_template' ) as $target ) {
+			$delete->set_param( 'move_to', $target );
+			$result = $controller->delete( $delete );
+			$this->assertWPError( $result, $target );
+			$this->assertSame( 'nf_post_type_invalid', $result->get_error_code(), $target );
+		}
+		$this->assertNotEmpty( ( new PostTypeRegistry() )->all(), 'A refused delete keeps the definition.' );
+	}
 }

@@ -224,8 +224,8 @@ final class AdminPostTypesController {
 		if ( ! in_array( $choice, array( 'keep', 'move', 'trash' ), true ) ) {
 			return new \WP_Error( 'nf_post_type_invalid', __( 'Choose keep, move or trash for the posts.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
-		if ( 'move' === $choice && ( '' === $target || $target === $key || ! post_type_exists( $target ) ) ) {
-			return new \WP_Error( 'nf_post_type_invalid', __( 'Choose a registered post type to move the posts to.', 'normalized-fields' ), array( 'status' => 400 ) );
+		if ( 'move' === $choice && ( '' === $target || $target === $key || ! self::moveTarget( $target ) ) ) {
+			return new \WP_Error( 'nf_post_type_invalid', __( 'Choose a content post type, such as Posts or Pages, to move the posts to.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( 'trash' === $choice && ( ! defined( 'EMPTY_TRASH_DAYS' ) || (int) EMPTY_TRASH_DAYS <= 0 ) ) {
 			return new \WP_Error( 'nf_trash_disabled', __( 'The trash is turned off on this site, so the posts cannot be trashed.', 'normalized-fields' ), array( 'status' => 400 ) );
@@ -316,5 +316,18 @@ final class AdminPostTypesController {
 		$response = new \WP_REST_Response( $data, $status );
 		$response->header( 'Cache-Control', 'private, no-store' );
 		return $response;
+	}
+
+	/**
+	 * Whether posts may be moved into a post type: a registered content type with an admin screen. Media, patterns,
+	 * navigation menus, templates, global styles and fonts are WordPress internals and are never targets.
+	 *
+	 * @param string $type Post type key.
+	 * @return bool
+	 */
+	private static function moveTarget( string $type ): bool {
+		$internal = array( 'attachment', 'revision', 'nav_menu_item', 'wp_block', 'wp_navigation', 'wp_template', 'wp_template_part', 'wp_global_styles', 'wp_font_family', 'wp_font_face', 'customize_changeset', 'custom_css', 'oembed_cache', 'user_request' );
+		$object   = get_post_type_object( $type );
+		return $object instanceof \WP_Post_Type && $object->show_ui && ! in_array( $type, $internal, true );
 	}
 }
