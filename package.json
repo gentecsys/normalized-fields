@@ -16,6 +16,7 @@
 		"test:e2e": "playwright test"
 	},
 	"devDependencies": {
+		"@axe-core/playwright": "^4.14.1",
 		"@playwright/test": "^1.66.0",
 		"@wordpress/a11y": "^5.3.0",
 		"@wordpress/api-fetch": "^8.3.0",
