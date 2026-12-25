@@ -141,4 +141,18 @@ class PgsqlSiteScopeTest extends TestCase {
 		$super = (bool) $this->admin->query( 'SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user' )->fetchColumn();
 		$this->assertSame( $super, ( new PgsqlMigrator( $this->admin, self::SCHEMA ) )->bypassesRls() );
 	}
+
+	public function test_a_network_refuses_a_role_that_ignores_row_level_security(): void {
+		$role = new PDO( (string) getenv( 'NF_PGSQL_DSN' ), self::ROLE, 'scope', array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
+		$plain = new PgsqlMigrator( $role, self::SCHEMA );
+		$plain->assertScoped( true ); // A plain role is fine on a network.
+		$admin = new PgsqlMigrator( $this->admin, self::SCHEMA );
+		$admin->assertScoped( false ); // Any role is fine on a single site.
+		if ( ! $admin->bypassesRls() ) {
+			$this->markTestSkipped( 'The configured role is not a superuser.' );
+		}
+		$this->expectException( RuntimeException::class );
+		$this->expectExceptionMessage( 'ignores row level security' );
+		$admin->assertScoped( true );
+	}
 }

@@ -112,6 +112,20 @@ final class PgsqlMigrator {
 	}
 
 	/**
+	 * Refuse a role that ignores row level security on a multisite network: there the sites would see and change each
+	 * other's NF rows. A single site has only its own rows, so it may use any role.
+	 *
+	 * @param bool $multisite Whether the install is a multisite network.
+	 * @return void
+	 * @throws \RuntimeException When the role bypasses row level security on a network.
+	 */
+	public function assertScoped( bool $multisite ): void {
+		if ( $multisite && $this->bypassesRls() ) {
+			throw new \RuntimeException( 'The PostgreSQL role ignores row level security (superuser or BYPASSRLS), so the sites of this network would see each other\'s NF data. Connect NF with a plain role.' );
+		}
+	}
+
+	/**
 	 * Whether the database is at the target version.
 	 *
 	 * @return bool
