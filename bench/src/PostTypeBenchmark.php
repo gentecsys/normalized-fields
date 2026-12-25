@@ -66,9 +66,9 @@ final class PostTypeBenchmark {
 				if ( $acf && function_exists( 'acf_get_store' ) && acf_get_store( 'post-types' ) ) {
 					acf_get_store( 'post-types' )->reset();
 				}
-				$before  = (int) $wpdb->num_queries;
-				$start   = hrtime( true );
-				$error   = $acf ? $this->loadAcf() : null;
+				$before = (int) $wpdb->num_queries;
+				$start  = hrtime( true );
+				$error  = $acf ? $this->loadAcf() : null;
 				if ( ! $acf ) {
 					$this->loadNf();
 				}
