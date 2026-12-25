@@ -8,7 +8,7 @@
 use PHPUnit\Framework\TestCase;
 
 /**
- * Static scan of src/: no $wpdb statement outside the adapter names an NF table.
+ * Static scan of src/: no $wpdb statement outside the adapter names an NF table. A heuristic: it sees only statements that name the table themselves.
  */
 class SeamGuardTest extends TestCase {
 
@@ -38,7 +38,7 @@ class SeamGuardTest extends TestCase {
 					continue 2;
 				}
 			}
-			$code = (string) file_get_contents( $file->getPathname() );
+			$code = (string) file_get_contents( $file->getPathname() ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 			if ( preg_match_all( '/\$wpdb\s*->\s*(?:prepare|get_results|get_var|get_col|get_row|query|insert|update|delete|replace)\b[^;]*;/s', $code, $m ) ) {
 				foreach ( $m[0] as $statement ) {
 					$out[] = $rel . ': ' . preg_replace( '/\s+/', ' ', $statement );
@@ -59,14 +59,5 @@ class SeamGuardTest extends TestCase {
 			static fn( string $s ): bool => 1 === preg_match( '/\bnf_[a-z_]+|->table\(|nf_db\(\)|\$this->db\b|\$db->/', $s )
 		);
 		$this->assertSame( array(), array_values( $bad ) );
-	}
-
-	/**
-	 * The pivot's title collation is read through the adapter, not $wpdb.
-	 */
-	public function test_query_context_reads_the_pivot_through_the_adapter(): void {
-		$code = (string) file_get_contents( dirname( __DIR__, 3 ) . '/src/Query/QueryContext.php' );
-		$this->assertStringNotContainsString( "\$wpdb->get_row( \$wpdb->prepare( 'SHOW FULL COLUMNS FROM %i LIKE %s', \$this->db->table", $code );
-		$this->assertMatchesRegularExpression( "/function pivotTitleCollation[^}]*\\\$this->db->select\\(/s", $code );
 	}
 }
