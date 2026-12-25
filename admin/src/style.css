@@ -2027,3 +2027,14 @@ a.nf-collection-title:focus-visible {
 	display: flex;
 	gap: 8px;
 }
+
+.nf-post-type-collections {
+	margin: 0 0 12px;
+	padding-left: 18px;
+}
+
+.nf-post-type-collections li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}

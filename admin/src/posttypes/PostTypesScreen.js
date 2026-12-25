@@ -12,8 +12,10 @@ import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { copy, pencil, trash, unseen } from '@wordpress/icons';
 import { notify } from '../toasts/store';
+import CollectionLink from './CollectionLink';
 import {
 	errorText,
+	linkPayload,
 	keyFromLabel,
 	listItems,
 	pluralFromSingular,
@@ -80,7 +82,8 @@ function postCount( n ) {
 	);
 }
 
-function AddModal( { onClose, onCreated } ) {
+function AddModal( { onClose, onCreated, templates, choices } ) {
+	const [ link, setLink ] = useState( { action: 'none' } );
 	const [ singular, setSingular ] = useState( '' );
 	const [ plural, setPlural ] = useState( '' );
 	const [ key, setKey ] = useState( '' );
@@ -103,12 +106,19 @@ function AddModal( { onClose, onCreated } ) {
 		setBusy( true );
 		setError( '' );
 		try {
-			await apiFetch( {
+			const res = await apiFetch( {
 				path: BASE,
 				method: 'POST',
-				data: { key, singular, plural },
+				data: {
+					key,
+					singular,
+					plural,
+					...( linkPayload( link )
+						? { collection: linkPayload( link ) }
+						: {} ),
+				},
 			} );
-			onCreated( plural || singular );
+			onCreated( plural || singular, res?.collection_error || '' );
 		} catch ( e ) {
 			setBusy( false );
 			setError(
@@ -166,6 +176,12 @@ function AddModal( { onClose, onCreated } ) {
 					} }
 					required
 					maxLength={ 20 }
+				/>
+				<CollectionLink
+					value={ link }
+					onChange={ setLink }
+					templates={ templates }
+					choices={ choices }
 				/>
 				{ error && (
 					<Notice status="error" isDismissible={ false }>
@@ -353,6 +369,8 @@ export default function PostTypesScreen( { onOpen } ) {
 		status: 'loading',
 		items: [],
 		moveTo: [],
+		templates: [],
+		choices: [],
 	} );
 	const [ view, setView ] = useState( initialView );
 	const [ attempt, setAttempt ] = useState( 0 );
@@ -367,12 +385,20 @@ export default function PostTypesScreen( { onOpen } ) {
 						status: 'ready',
 						items: listItems( res ),
 						moveTo: res.move_to || [],
+						templates: res.templates || [],
+						choices: res.collection_choices || [],
 					} );
 				}
 			} )
 			.catch( () => {
 				if ( live ) {
-					setState( { status: 'error', items: [], moveTo: [] } );
+					setState( {
+						status: 'error',
+						items: [],
+						moveTo: [],
+						templates: [],
+						choices: [],
+					} );
 				}
 			} );
 		return () => {
@@ -686,8 +712,13 @@ export default function PostTypesScreen( { onOpen } ) {
 			{ adding && (
 				<AddModal
 					onClose={ () => setAdding( false ) }
-					onCreated={ ( label ) => {
+					templates={ state.templates }
+					choices={ state.choices }
+					onCreated={ ( label, linkError ) => {
 						setAdding( false );
+						if ( linkError ) {
+							notify( 'error', linkError );
+						}
 						notify(
 							'success',
 							sprintf(

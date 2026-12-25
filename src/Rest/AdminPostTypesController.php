@@ -12,6 +12,7 @@ namespace NF\Rest;
 use NF\Core\Jobs\JobRunner;
 use NF\PostTypes\LocationRules;
 use NF\PostTypes\PostTypeCaps;
+use NF\PostTypes\PostTypeCollections;
 use NF\PostTypes\PostTypePostsJob;
 use NF\PostTypes\PostTypeRegistrar;
 use NF\PostTypes\PostTypeRegistry;
@@ -27,14 +28,16 @@ final class AdminPostTypesController {
 	/**
 	 * Constructor.
 	 *
-	 * @param PostTypeRegistry $types Definitions.
-	 * @param JobRunner|null   $jobs  Runner for the post move and trash jobs; without one, posts are only reported.
-	 * @param LocationRules    $rules Location rule rewriter for key changes.
+	 * @param PostTypeRegistry         $types Definitions.
+	 * @param JobRunner|null           $jobs  Runner for the post move and trash jobs; without one, posts are only reported.
+	 * @param LocationRules|null       $rules Location rule rewriter for key changes.
+	 * @param PostTypeCollections|null $links Collections attached to a type; without it the collection routes are off.
 	 */
 	public function __construct(
 		private readonly PostTypeRegistry $types,
 		private readonly ?JobRunner $jobs = null,
-		private readonly ?LocationRules $rules = null
+		private readonly ?LocationRules $rules = null,
+		private readonly ?PostTypeCollections $links = null
 	) {}
 
 	/**
@@ -94,6 +97,15 @@ final class AdminPostTypesController {
 		);
 		register_rest_route(
 			$ns,
+			'/admin/post-types/' . $key . '/collections',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'link' ),
+				'permission_callback' => $can,
+			)
+		);
+		register_rest_route(
+			$ns,
 			'/admin/post-types/' . $key . '/duplicate',
 			array(
 				'methods'             => 'POST',
@@ -120,10 +132,12 @@ final class AdminPostTypesController {
 	public function index(): \WP_REST_Response {
 		return $this->respond(
 			array(
-				'post_types' => array_values( array_map( array( $this, 'shape' ), $this->types->all() ) ),
-				'code_types' => $this->codeTypes(),
-				'move_to'    => $this->moveChoices(),
-				'supports'   => PostTypeValidator::SUPPORTS,
+				'post_types'         => array_values( array_map( array( $this, 'shape' ), $this->types->all() ) ),
+				'code_types'         => $this->codeTypes(),
+				'move_to'            => $this->moveChoices(),
+				'supports'           => PostTypeValidator::SUPPORTS,
+				'collection_choices' => null === $this->links ? array() : $this->links->choices(),
+				'templates'          => self::templateChoices(),
 			)
 		);
 	}
@@ -136,7 +150,7 @@ final class AdminPostTypesController {
 	 */
 	public function read( \WP_REST_Request $request ) {
 		$def = $this->types->find( (string) $request['key'] );
-		return null === $def ? $this->notFound() : $this->respond( $this->shape( $def ) + array( 'roles' => PostTypeCaps::choices() ) );
+		return null === $def ? $this->notFound() : $this->respond( $this->shape( $def ) + array( 'roles' => PostTypeCaps::choices() ) + $this->linked( $def ) );
 	}
 
 	/**
@@ -147,7 +161,108 @@ final class AdminPostTypesController {
 	 */
 	public function create( \WP_REST_Request $request ) {
 		$def = $this->types->save( $this->input( $request ) );
-		return is_wp_error( $def ) ? $def : $this->respond( $this->shape( $def ), 201 );
+		if ( is_wp_error( $def ) ) {
+			return $def;
+		}
+		$linked = array();
+		$body   = $request->get_json_params();
+		$wanted = is_array( $body ) ? ( $body['collection'] ?? null ) : null;
+		if ( is_array( $wanted ) && 'none' !== ( $wanted['action'] ?? 'none' ) ) {
+			// The type is stored already; a failed link is reported next to it, never as a failed create.
+			$result = $this->applyLink( (string) $def['key'], $wanted );
+			$linked = is_wp_error( $result ) ? array( 'collection_error' => $result->get_error_message() ) : array( 'collection' => $result );
+		}
+		return $this->respond( $this->shape( $def ) + $linked, 201 );
+	}
+
+	/**
+	 * Attach a stored collection to the type, or create one from a starter template.
+	 *
+	 * @param \WP_REST_Request $request Request: `action` (`attach` or `create`), `collection` or `template`, optional `title`.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function link( \WP_REST_Request $request ) {
+		$key = (string) $request['key'];
+		if ( null === $this->types->find( $key ) ) {
+			return $this->notFound();
+		}
+		$body   = $request->get_json_params();
+		$result = $this->applyLink( $key, is_array( $body ) ? $body : array() );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		return $this->respond( array( 'collection' => $result ) + $this->linked( array( 'key' => $key ) ), 201 );
+	}
+
+	/**
+	 * Run an attach or create request.
+	 *
+	 * @param string              $type Post type key.
+	 * @param array<string,mixed> $body `action`, and `collection` or `template` and `title`.
+	 * @return array<string,string>|\WP_Error The collection's key and title.
+	 */
+	private function applyLink( string $type, array $body ) {
+		if ( null === $this->links ) {
+			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
+		}
+		$action = (string) ( $body['action'] ?? '' );
+		if ( 'attach' === $action ) {
+			$ckey   = sanitize_key( (string) ( $body['collection'] ?? '' ) );
+			$result = $this->links->attach( $ckey, $type );
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+			foreach ( $this->links->forType( $type ) as $row ) {
+				if ( $row['key'] === $ckey ) {
+					return array(
+						'key'   => $row['key'],
+						'title' => $row['title'],
+					);
+				}
+			}
+			return array(
+				'key'   => $ckey,
+				'title' => $ckey,
+			);
+		}
+		if ( 'create' === $action ) {
+			$group = $this->links->create( $type, sanitize_key( (string) ( $body['template'] ?? 'blank' ) ), (string) ( $body['title'] ?? '' ) );
+			return is_wp_error( $group ) ? $group : array(
+				'key'   => (string) $group['key'],
+				'title' => (string) $group['title'],
+			);
+		}
+		return new \WP_Error( 'nf_post_type_invalid', __( 'Choose attach or create.', 'normalized-fields' ), array( 'status' => 400 ) );
+	}
+
+	/**
+	 * The collections that target a type.
+	 *
+	 * @param array<string,mixed> $def Definition.
+	 * @return array<string,mixed>
+	 */
+	private function linked( array $def ): array {
+		return array(
+			'collections'        => null === $this->links ? array() : $this->links->forType( (string) $def['key'] ),
+			'collection_choices' => null === $this->links ? array() : $this->links->choices(),
+			'templates'          => self::templateChoices(),
+		);
+	}
+
+	/**
+	 * Starter templates as key and label.
+	 *
+	 * @return array<int,array{key:string,label:string}>
+	 */
+	private static function templateChoices(): array {
+		$out = array();
+		foreach ( PostTypeCollections::templates() as $key => $template ) {
+			$out[] = array(
+				'key'   => $key,
+				'label' => $template['label'],
+			);
+		}
+		return $out;
 	}
 
 	/**
