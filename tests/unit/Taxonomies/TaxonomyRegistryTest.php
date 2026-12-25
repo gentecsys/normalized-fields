@@ -264,4 +264,31 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		$missing = $controller->delete( $delete );
 		$this->assertSame( 'nf_taxonomy_not_found', $missing->get_error_code() );
 	}
+
+	/**
+	 * The rewrite flush flag is read from the autoloaded options: no query when nothing is pending, and a pending flag
+	 * is autoloaded so it is seen without one.
+	 *
+	 * @return void
+	 */
+	public function test_flush_flag_costs_no_query(): void {
+		global $wpdb;
+		delete_option( TaxonomyRegistry::FLUSH );
+		wp_cache_delete( 'notoptions', 'options' );
+		wp_load_alloptions();
+		$before = $wpdb->num_queries;
+		( new TaxonomyRegistrar() )->flushOnce();
+		$this->assertSame( $before, $wpdb->num_queries, 'No query when no flush is pending.' );
+
+		( new TaxonomyRegistry() )->save(
+			array(
+				'key'      => 'nfflag_tax',
+				'singular' => 'Flag',
+			)
+		);
+		$this->assertArrayHasKey( TaxonomyRegistry::FLUSH, wp_load_alloptions(), 'A pending flush is autoloaded.' );
+		( new TaxonomyRegistrar() )->flushOnce();
+		$this->assertFalse( get_option( TaxonomyRegistry::FLUSH ), 'The flag is cleared after the flush.' );
+		( new TaxonomyRegistry() )->delete( 'nfflag_tax' );
+	}
 }

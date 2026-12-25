@@ -48,7 +48,9 @@ final class TaxonomyRegistrar {
 	 * @return void
 	 */
 	public function flushOnce(): void {
-		if ( get_option( TaxonomyRegistry::FLUSH ) ) {
+		// Read from the autoloaded options: get_option() on a missing, not autoloaded option costs a query per request.
+		$loaded = wp_load_alloptions();
+		if ( ! empty( $loaded[ TaxonomyRegistry::FLUSH ] ) ) {
 			delete_option( TaxonomyRegistry::FLUSH );
 			flush_rewrite_rules( false );
 		}

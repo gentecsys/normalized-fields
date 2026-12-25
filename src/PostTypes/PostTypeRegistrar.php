@@ -112,7 +112,9 @@ final class PostTypeRegistrar {
 	 */
 	public function flushOnce(): void {
 		// Any request, not only the admin: a type saved over REST must have working URLs on the next page view.
-		if ( get_option( PostTypeRegistry::FLUSH ) ) {
+		// Read from the autoloaded options: get_option() on a missing, not autoloaded option costs a query per request.
+		$loaded = wp_load_alloptions();
+		if ( ! empty( $loaded[ PostTypeRegistry::FLUSH ] ) ) {
 			delete_option( PostTypeRegistry::FLUSH );
 			flush_rewrite_rules( false );
 		}
