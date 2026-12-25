@@ -332,6 +332,36 @@ class UpgraderTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The PostgreSQL step runs once per upgrade, and a failure there keeps the stored version behind.
+	 */
+	public function test_pgsql_step_runs_in_the_upgrade_and_can_fail_it() {
+		$calls = 0;
+		update_option( Upgrader::OPTION, 1 );
+		$up = new Upgrader(
+			array(),
+			static function () use ( &$calls ): int {
+				++$calls;
+				return 1;
+			}
+		);
+		$this->assertTrue( $up->maybe_upgrade() );
+		$this->assertSame( 1, $calls );
+		$this->assertSame( Upgrader::SCHEMA_VERSION, (int) get_option( Upgrader::OPTION ) );
+
+		update_option( Upgrader::OPTION, 1 );
+		$failing = new Upgrader(
+			array(),
+			static function (): int {
+				throw new RuntimeException( 'pgsql down' );
+			}
+		);
+		$this->assertFalse( $failing->maybe_upgrade() );
+		$this->assertSame( 1, (int) get_option( Upgrader::OPTION ) );
+		$this->assertSame( 'pgsql down', $failing->lastError() );
+		delete_option( Upgrader::FAILED );
+	}
+
+	/**
 	 * A fresh lock held by another request blocks the upgrade; the lock is left alone.
 	 */
 	public function test_fresh_lock_blocks_upgrade() {

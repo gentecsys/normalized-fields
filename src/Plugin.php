@@ -49,7 +49,7 @@ final class Plugin {
 	 * @return Backend\BackendInterface
 	 */
 	public static function db(): Backend\BackendInterface {
-		return self::$db ??= new Backend\MysqlBackend();
+		return self::$db ??= Backend\BackendFactory::create();
 	}
 
 	/**

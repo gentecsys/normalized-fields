@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * BackendInterface over PgsqlConnection (contracts/backend.md). Every statement runs in a transaction, because the
  * connection layer keeps no session state (pooler-safe): a statement outside transaction() gets a one-statement
- * transaction of its own. Not wired into nf_db() yet.
+ * transaction of its own.
  */
 final class PgsqlBackend implements BackendInterface {
 

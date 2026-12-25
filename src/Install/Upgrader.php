@@ -42,9 +42,10 @@ final class Upgrader {
 	/**
 	 * Constructor.
 	 *
-	 * @param MigrationInterface[]|null $migrations Migrations to run; null for NF's own (defaults()).
+	 * @param MigrationInterface[]|null $migrations   Migrations to run; null for NF's own (defaults()).
+	 * @param \Closure|null             $pgsqlMigrate fn(): int that brings the PostgreSQL database up to date; null for the configured one (none on MySQL).
 	 */
-	public function __construct( ?array $migrations = null ) {
+	public function __construct( ?array $migrations = null, private readonly ?\Closure $pgsqlMigrate = null ) {
 		$migrations ??= self::defaults();
 		usort( $migrations, static fn( MigrationInterface $a, MigrationInterface $b ): int => $a->version() <=> $b->version() );
 		$this->migrations = $migrations;
@@ -329,6 +330,8 @@ final class Upgrader {
 					$migration->up();
 				}
 			}
+			// With PostgreSQL configured its schema is brought up to date in the same run; a failure keeps the version behind.
+			$this->migratePgsql();
 			// An option that doesn't exist costs a query in every request that asks for it.
 			foreach ( array( Store::OFF_TYPE_OPTION, Store::EMPTY_ROWS_OPTION, Pivot::BORROWED_OPTION ) as $option ) {
 				add_option( $option, array(), '', true );
@@ -371,5 +374,18 @@ final class Upgrader {
 		}
 		delete_option( self::LOCK );
 		return add_option( self::LOCK, (string) time(), '', false );
+	}
+
+	/**
+	 * Run the PostgreSQL migrations when that backend is configured.
+	 *
+	 * @return void
+	 */
+	private function migratePgsql(): void {
+		if ( null !== $this->pgsqlMigrate ) {
+			( $this->pgsqlMigrate )();
+			return;
+		}
+		\NF\Backend\BackendFactory::migrator()?->run();
 	}
 }

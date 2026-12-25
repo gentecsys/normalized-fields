@@ -1,0 +1,120 @@
+<?php
+/**
+ * Chooses the backend behind nf_db().
+ *
+ * @package NF
+ */
+
+declare(strict_types=1);
+
+namespace NF\Backend;
+
+use NF\Backend\Pgsql\CacheBreakerStore;
+use NF\Backend\Pgsql\CircuitBreaker;
+use NF\Backend\Pgsql\PgsqlConfig;
+use NF\Backend\Pgsql\PgsqlConnection;
+use NF\Install\Pgsql\PgsqlMigrator;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * MySQL through $wpdb unless the NF_PGSQL_* constants configure PostgreSQL (contracts/backend.md). The choice is made
+ * from wp-config.php constants only, never from stored options. An unusable PostgreSQL setting throws
+ * InvalidArgumentException instead of silently falling back to MySQL, which would write to the wrong database.
+ */
+final class BackendFactory {
+
+	/**
+	 * Connection layer, shared by the backend and the migrator.
+	 *
+	 * @var PgsqlConnection|null
+	 */
+	private static ?PgsqlConnection $connection = null;
+
+	/**
+	 * Settings, read once.
+	 *
+	 * @var PgsqlConfig|null
+	 */
+	private static ?PgsqlConfig $config = null;
+
+	/**
+	 * Whether the settings were read.
+	 *
+	 * @var bool
+	 */
+	private static bool $configRead = false;
+
+	/**
+	 * Whether PostgreSQL is configured.
+	 *
+	 * @return bool
+	 * @throws \InvalidArgumentException On an unsafe or unusable PostgreSQL setting.
+	 */
+	public static function isPgsql(): bool {
+		return null !== self::config();
+	}
+
+	/**
+	 * The backend for this request.
+	 *
+	 * @return BackendInterface
+	 * @throws \InvalidArgumentException On an unsafe or unusable PostgreSQL setting.
+	 */
+	public static function create(): BackendInterface {
+		$connection = self::connection();
+		return null === $connection ? new MysqlBackend() : new PgsqlBackend( $connection );
+	}
+
+	/**
+	 * A migrator for the configured PostgreSQL database, or null on MySQL. Used by the upgrade only.
+	 *
+	 * @return PgsqlMigrator|null
+	 * @throws \InvalidArgumentException On an unsafe or unusable PostgreSQL setting.
+	 */
+	public static function migrator(): ?PgsqlMigrator {
+		$config     = self::config();
+		$connection = self::connection();
+		if ( null === $config || null === $connection ) {
+			return null;
+		}
+		return new PgsqlMigrator( $connection->migrationPdo(), $config->schema );
+	}
+
+	/**
+	 * Forget the cached settings and connection (tests).
+	 *
+	 * @return void
+	 */
+	public static function reset(): void {
+		self::$connection = null;
+		self::$config     = null;
+		self::$configRead = false;
+	}
+
+	/**
+	 * Settings from the constants.
+	 *
+	 * @return PgsqlConfig|null
+	 */
+	private static function config(): ?PgsqlConfig {
+		if ( ! self::$configRead ) {
+			self::$config     = PgsqlConfig::fromConstants();
+			self::$configRead = true;
+		}
+		return self::$config;
+	}
+
+	/**
+	 * The shared connection layer, or null when PostgreSQL is not configured.
+	 *
+	 * @return PgsqlConnection|null
+	 */
+	private static function connection(): ?PgsqlConnection {
+		$config = self::config();
+		if ( null === $config ) {
+			return null;
+		}
+		return self::$connection ??= new PgsqlConnection( $config, new CircuitBreaker( new CacheBreakerStore() ) );
+	}
+}
