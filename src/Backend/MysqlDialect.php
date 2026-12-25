@@ -175,4 +175,17 @@ class MysqlDialect implements DialectInterface {
 		}
 		return 'SHOW FULL COLUMNS FROM ' . $this->quoteIdentifier( $table ) . " LIKE '" . $column . "'";
 	}
+
+	/**
+	 * Prefix test with LIKE and an explicit escape character, so it does not depend on backslash rules.
+	 *
+	 * @param string            $expr   Quoted column.
+	 * @param string            $prefix Raw prefix.
+	 * @param array<int,mixed> &$params Parameters, appended to.
+	 * @return string
+	 */
+	public function prefixMatch( string $expr, string $prefix, array &$params ): string {
+		$params[] = str_replace( array( '!', '%', '_' ), array( '!!', '!%', '!_' ), $prefix ) . '%';
+		return "{$expr} LIKE ? ESCAPE '!'";
+	}
 }

@@ -566,7 +566,9 @@ final class Compiler {
 			throw new UnsupportedQueryException( 'Field ' . esc_html( $c->field ) . ' has no empty marker.' );
 		}
 		$params = array_merge( $params, array( $type->value, $fields[ $c->field ]->id ) );
-		return 'object_id ' . ( 'empty' === $c->op ? 'IN' : 'NOT IN' ) . ' (SELECT object_id FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND field_id = ? AND row_id = 0)';
+		$d   = $this->db->dialect();
+		$oid = $d->quoteIdentifier( 'object_id' );
+		return $oid . ( 'empty' === $c->op ? ' IN' : ' NOT IN' ) . " (SELECT {$oid} FROM " . $this->db->table( 'nf_json' ) . ' WHERE ' . $d->quoteIdentifier( 'object_type' ) . ' = ? AND ' . $d->quoteIdentifier( 'field_id' ) . ' = ? AND ' . $d->quoteIdentifier( 'row_id' ) . ' = 0)';
 	}
 
 	/**
@@ -792,9 +794,7 @@ final class Compiler {
 				if ( 'str' !== $kind || ! is_string( $c->value ) || '' === $c->value || mb_strlen( $c->value ) > 191 ) {
 					throw new UnsupportedQueryException( 'prefix needs a string field and a value of 1 to 191 characters.' );
 				}
-				// Escape character is explicit so the SQL does not depend on a dialect's backslash rules.
-				$params[] = str_replace( array( '!', '%', '_' ), array( '!!', '!%', '!_' ), $c->value ) . '%';
-				return "{$expr} LIKE ? ESCAPE '!'";
+				return $this->db->dialect()->prefixMatch( $expr, $c->value, $params );
 			case 'between':
 				$pair = is_array( $c->value ) ? array_values( $c->value ) : array();
 				if ( 2 !== count( $pair ) ) {
