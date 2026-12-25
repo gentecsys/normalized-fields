@@ -78,6 +78,8 @@ const ITEMS = {
 		param: 'options_page',
 		pattern: /^(\.new|[a-z0-9_-]+)$/,
 	},
+	// Not `post_type`: WordPress reads that on admin pages and would switch the highlighted menu.
+	'post-types': { param: 'nf_post_type', pattern: /^[a-z0-9_-]{1,20}$/ },
 };
 
 /**

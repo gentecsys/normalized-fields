@@ -1999,10 +1999,6 @@ a.nf-collection-title:focus-visible {
 	max-width: 880px;
 }
 
-.nf-post-type-editor__title {
-	margin: 0;
-}
-
 .nf-post-type-panel {
 	display: grid;
 	gap: 16px;

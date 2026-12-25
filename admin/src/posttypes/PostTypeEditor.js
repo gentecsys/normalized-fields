@@ -207,7 +207,9 @@ export default function PostTypeEditor( {
 		value: form[ name ],
 		onChange: set( name ),
 		'aria-invalid': errors[ name ] ? 'true' : undefined,
-		help: errors[ name ],
+		help: errors[ name ] ? (
+			<span className="nf-options-form__error">{ errors[ name ] }</span>
+		) : undefined,
 	} );
 
 	const toggleSupport = ( support, on ) =>
@@ -271,26 +273,39 @@ export default function PostTypeEditor( {
 		0
 	);
 
+	const saveButton = (
+		<Button
+			variant="primary"
+			type="submit"
+			isBusy={ busy }
+			disabled={ busy }
+			accessibleWhenDisabled
+		>
+			{ __( 'Save post type', 'normalized-fields' ) }
+		</Button>
+	);
+
 	return (
 		<section className="nf-admin__panel">
-			<div className="nf-list-bar">
-				<Button variant="tertiary" onClick={ onBack }>
-					{ __( '← Back to post types', 'normalized-fields' ) }
-				</Button>
-			</div>
 			<form
 				ref={ formRef }
 				onSubmit={ submit }
 				noValidate
 				className="nf-post-type-editor"
 			>
-				<h1 className="nf-post-type-editor__title">
-					{ sprintf(
-						/* translators: %s: post type label. */
-						__( 'Edit post type: %s', 'normalized-fields' ),
-						stored.plural || stored.singular
-					) }
-				</h1>
+				<div className="nf-builder__bar">
+					<Button variant="tertiary" onClick={ onBack }>
+						{ __( '← Post types', 'normalized-fields' ) }
+					</Button>
+					<h2 className="nf-builder__heading">
+						{ sprintf(
+							/* translators: %s: post type label. */
+							__( 'Edit post type: %s', 'normalized-fields' ),
+							stored.plural || stored.singular
+						) }
+					</h2>
+					{ saveButton }
+				</div>
 				{ notice && (
 					<Notice status="error" isDismissible={ false }>
 						{ notice }
@@ -523,14 +538,7 @@ export default function PostTypeEditor( {
 					/>
 				</Panel>
 				<div className="nf-post-type-editor__actions">
-					<Button
-						variant="primary"
-						type="submit"
-						isBusy={ busy }
-						disabled={ busy }
-					>
-						{ __( 'Save post type', 'normalized-fields' ) }
-					</Button>
+					{ saveButton }
 					<Button variant="tertiary" onClick={ onBack }>
 						{ __( 'Cancel', 'normalized-fields' ) }
 					</Button>
