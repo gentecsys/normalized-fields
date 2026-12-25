@@ -12,6 +12,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { notify } from '../toasts/store';
 import CollectionLink from './CollectionLink';
 import MenuIconPicker from './MenuIconPicker';
+import { attachmentChanges } from '../taxonomies/taxonomyHelpers';
 import {
 	LABEL_FIELDS,
 	errorText,
@@ -112,6 +113,9 @@ export default function PostTypeEditor( {
 	const formRef = useRef( null );
 	const [ link, setLink ] = useState( { action: 'create' } );
 	const [ linking, setLinking ] = useState( false );
+	// Taxonomies NF stores, and the keys ticked for this type; the taxonomy keeps the list of its post types.
+	const [ taxList, setTaxList ] = useState( [] );
+	const [ taxWanted, setTaxWanted ] = useState( [] );
 
 	useEffect( () => {
 		let live = true;
@@ -133,6 +137,35 @@ export default function PostTypeEditor( {
 			live = false;
 		};
 	}, [ typeKey, attempt ] );
+
+	useEffect( () => {
+		let live = true;
+		apiFetch( { path: '/nf/v1/admin/taxonomies' } )
+			.then( ( res ) => {
+				if ( live ) {
+					const list = res.taxonomies || [];
+					setTaxList( list );
+					setTaxWanted(
+						list
+							.filter( ( t ) =>
+								( t.object_types || [] ).includes( typeKey )
+							)
+							.map( ( t ) => t.key )
+					);
+				}
+			} )
+			.catch( () => {} );
+		return () => {
+			live = false;
+		};
+	}, [ typeKey, attempt ] );
+
+	const taxInitial = taxList
+		.filter( ( t ) => ( t.object_types || [] ).includes( typeKey ) )
+		.map( ( t ) => t.key );
+	const taxDirty =
+		JSON.stringify( [ ...taxWanted ].sort() ) !==
+		JSON.stringify( [ ...taxInitial ].sort() );
 
 	// The selects show their first option before anything is picked; send that one too.
 	const attachable = ( stored?.collection_choices || [] ).filter(
@@ -191,7 +224,9 @@ export default function PostTypeEditor( {
 
 	const dirty =
 		state.status === 'ready' &&
-		JSON.stringify( form ) !== JSON.stringify( formFromType( stored ) );
+		( taxDirty ||
+			JSON.stringify( form ) !==
+				JSON.stringify( formFromType( stored ) ) );
 
 	useEffect( () => {
 		onDirty( dirty );
@@ -296,6 +331,35 @@ export default function PostTypeEditor( {
 				method: 'PUT',
 				data: payloadFromForm( form ),
 			} );
+			// Attach or detach the ticked taxonomies; each keeps its own list of post types.
+			const changes = attachmentChanges( taxList, typeKey, taxWanted );
+			try {
+				// One at a time: each save rewrites the stored list of taxonomies.
+				for ( const c of changes ) {
+					await apiFetch( {
+						path: `/nf/v1/admin/taxonomies/${ c.key }`,
+						method: 'PATCH',
+						data: { object_types: c.object_types },
+					} );
+				}
+				setTaxList( ( list ) =>
+					list.map( ( t ) => {
+						const c = changes.find( ( x ) => x.key === t.key );
+						return c ? { ...t, object_types: c.object_types } : t;
+					} )
+				);
+			} catch ( e ) {
+				notify(
+					'error',
+					errorText(
+						e,
+						__(
+							'The taxonomies could not be attached.',
+							'normalized-fields'
+						)
+					)
+				);
+			}
 			setBusy( false );
 			notify(
 				'success',
@@ -466,6 +530,32 @@ export default function PostTypeEditor( {
 						) ) }
 					</fieldset>
 				</Panel>
+				{ taxList.length > 0 && (
+					<Panel title={ __( 'Taxonomies', 'normalized-fields' ) }>
+						<fieldset className="nf-post-type-supports">
+							<legend className="screen-reader-text">
+								{ __( 'Taxonomies', 'normalized-fields' ) }
+							</legend>
+							{ taxList.map( ( t ) => (
+								<CheckboxControl
+									key={ t.key }
+									__nextHasNoMarginBottom
+									label={ t.plural || t.singular }
+									checked={ taxWanted.includes( t.key ) }
+									onChange={ ( on ) =>
+										setTaxWanted( ( keys ) =>
+											on
+												? [ ...keys, t.key ]
+												: keys.filter(
+														( k ) => k !== t.key
+													)
+										)
+									}
+								/>
+							) ) }
+						</fieldset>
+					</Panel>
+				) }
 				<Panel title={ __( 'Visibility', 'normalized-fields' ) }>
 					<CheckboxControl
 						__nextHasNoMarginBottom

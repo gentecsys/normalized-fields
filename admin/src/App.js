@@ -6,7 +6,15 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Icon, category, cog, page, postList, tool } from '@wordpress/icons';
+import {
+	Icon,
+	category,
+	cog,
+	page,
+	postList,
+	tag,
+	tool,
+} from '@wordpress/icons';
 import CollectionsList from './CollectionsList';
 import CollectionBuilder from './CollectionBuilder';
 import NoticeBar from './NoticeBar';
@@ -14,6 +22,8 @@ import OptionsPageEditor from './optionspages/OptionsPageEditor';
 import OptionsPagesScreen from './optionspages/OptionsPagesScreen';
 import PostTypeEditor from './posttypes/PostTypeEditor';
 import PostTypesScreen from './posttypes/PostTypesScreen';
+import TaxonomiesScreen from './taxonomies/TaxonomiesScreen';
+import TaxonomyEditor from './taxonomies/TaxonomyEditor';
 import SettingsScreen from './settings/SettingsScreen';
 import ToastRegion from './toasts/ToastRegion';
 import ToolsScreen from './tools/ToolsScreen';
@@ -50,6 +60,12 @@ const SECTIONS = [
 		icon: postList,
 		standaloneOnly: true,
 	},
+	{
+		name: 'taxonomies',
+		title: __( 'Taxonomies', 'normalized-fields' ),
+		icon: tag,
+		standaloneOnly: true,
+	},
 	{ name: 'tools', title: __( 'Tools', 'normalized-fields' ), icon: tool },
 	{
 		name: 'settings',
@@ -80,6 +96,7 @@ const ITEMS = {
 	},
 	// Not `post_type`: WordPress reads that on admin pages and would switch the highlighted menu.
 	'post-types': { param: 'nf_post_type', pattern: /^[a-z0-9_-]{1,20}$/ },
+	taxonomies: { param: 'nf_taxonomy', pattern: /^[a-z0-9_-]{1,32}$/ },
 };
 
 /**
@@ -337,6 +354,21 @@ export default function App() {
 		) : (
 			<PostTypesScreen
 				onOpen={ ( key ) => navigate( 'post-types', key ) }
+			/>
+		);
+	}
+
+	if ( current === 'taxonomies' ) {
+		screen = item ? (
+			<TaxonomyEditor
+				key={ item }
+				taxKey={ item }
+				onBack={ () => navigate( 'taxonomies' ) }
+				onDirty={ setDirty }
+			/>
+		) : (
+			<TaxonomiesScreen
+				onOpen={ ( key ) => navigate( 'taxonomies', key ) }
 			/>
 		);
 	}

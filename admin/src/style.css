@@ -1170,12 +1170,13 @@ a.nf-collection-title:focus-visible {
 	text-decoration: underline;
 }
 
-.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):nth-child(3) {
+/* Delete is always the last of two or more row actions; a lone action (Move to NF) stays blue */
+.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):last-child:not(:first-child) {
 	color: var(--nf-red-700);
 }
 
-.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):nth-child(3):hover,
-.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):nth-child(3):focus-visible {
+.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):last-child:not(:first-child):hover,
+.nf-admin .dataviews-item-actions .components-button:not(.dataviews-all-actions-button):last-child:not(:first-child):focus-visible {
 	background: #fef3f2;
 	color: #912018;
 }
