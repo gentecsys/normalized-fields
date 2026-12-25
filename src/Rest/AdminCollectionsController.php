@@ -171,7 +171,9 @@ final class AdminCollectionsController {
 		if ( null !== $conflict ) {
 			return $conflict;
 		}
-		$this->repository->save( $group );
+		if ( ! $this->repository->save( $group ) ) {
+			return new \WP_Error( 'nf_definitions_unavailable', __( 'The collection could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
 		$this->applyChanges( $group );
 		$this->applyRenames( (array) ( $group['fields'] ?? array() ) );
 		return $this->respond( $group, 201 );
@@ -210,7 +212,9 @@ final class AdminCollectionsController {
 		if ( null !== $conflict ) {
 			return $conflict;
 		}
-		$this->repository->save( $group );
+		if ( ! $this->repository->save( $group ) ) {
+			return new \WP_Error( 'nf_definitions_unavailable', __( 'The collection could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
 		$this->applyChanges( $group, $existing );
 		$this->applyRenames( (array) ( $group['fields'] ?? array() ) );
 		return $this->respond( $group );
@@ -265,7 +269,9 @@ final class AdminCollectionsController {
 		if ( $group instanceof \WP_Error ) {
 			return $group;
 		}
-		$this->repository->save( $group );
+		if ( ! $this->repository->save( $group ) ) {
+			return new \WP_Error( 'nf_definitions_unavailable', __( 'The collection could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
 		return $this->respond( $group, 201 );
 	}
 

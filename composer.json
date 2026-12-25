@@ -35,5 +35,10 @@
 			"src/functions/nf.php",
 			"src/functions/bindings.php"
 		]
+	},
+	"autoload-dev": {
+		"classmap": [
+			"tests/unit/Core/CleanDefinitionsHook.php"
+		]
 	}
 }

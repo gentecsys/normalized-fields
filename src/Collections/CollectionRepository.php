@@ -9,16 +9,19 @@ declare(strict_types=1);
 
 namespace NF\Collections;
 
+use NF\Definitions\DefinitionKind;
+use NF\Definitions\DefinitionReader;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Stores collection definitions (an ACF-format field group array with nested `fields`) in one non-autoloaded option.
- * The option is the source of truth on every host; the registry loads from here on native sites.
+ * Stores collection definitions (an ACF-format field group array with nested `fields`) in the definitions table (kind `collection`).
+ * The table is the source of truth on every host; the registry loads from here on native sites.
  */
 final class CollectionRepository {
 
 	/**
-	 * Option holding every admin-built collection, keyed by collection key.
+	 * Option earlier versions kept every admin-built collection in; read only until the definitions are moved.
 	 */
 	public const OPTION = 'nf_collections';
 
@@ -28,11 +31,11 @@ final class CollectionRepository {
 	 * @return array<string,array<string,mixed>>
 	 */
 	public function all(): array {
-		$stored = get_option( self::OPTION, array() );
+		$stored = DefinitionReader::all( DefinitionKind::Collection, false );
 		$out    = array();
-		foreach ( is_array( $stored ) ? $stored : array() as $key => $group ) {
-			if ( is_array( $group ) && is_string( $key ) && '' !== $key ) {
-				$out[ $key ] = $group;
+		foreach ( $stored as $key => $group ) {
+			if ( '' !== (string) $key ) {
+				$out[ (string) $key ] = $group;
 			}
 		}
 		return $out;
@@ -53,12 +56,12 @@ final class CollectionRepository {
 	 *
 	 * @param array<string,mixed> $group  Sanitised collection, with a `key`.
 	 * @param bool                $notify Fire `nf/collections/saved` (the JSON sync listens); false when reading a file back.
-	 * @return void
+	 * @return bool False when the table could not be written (schema behind); the hook does not fire then.
 	 */
-	public function save( array $group, bool $notify = true ): void {
-		$all                           = $this->all();
-		$all[ (string) $group['key'] ] = $group;
-		update_option( self::OPTION, $all, false );
+	public function save( array $group, bool $notify = true ): bool {
+		if ( ! DefinitionReader::put( DefinitionKind::Collection, (string) $group['key'], $group ) ) {
+			return false;
+		}
 		if ( $notify ) {
 			/**
 			 * Fires after a collection is stored in the database.
@@ -67,6 +70,17 @@ final class CollectionRepository {
 			 */
 			do_action( 'nf/collections/saved', $group ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
+		return true;
+	}
+
+	/**
+	 * Make the table hold exactly these collections (not atomic across rows; unchanged rows are not written).
+	 *
+	 * @param array<string,array<string,mixed>> $groups Collections by key.
+	 * @return bool False when a write failed.
+	 */
+	public function replaceAll( array $groups ): bool {
+		return DefinitionReader::replace( DefinitionKind::Collection, $groups );
 	}
 
 	/**
@@ -76,12 +90,9 @@ final class CollectionRepository {
 	 * @return bool Whether it existed.
 	 */
 	public function delete( string $key ): bool {
-		$all = $this->all();
-		if ( ! isset( $all[ $key ] ) ) {
+		if ( ! DefinitionReader::remove( DefinitionKind::Collection, $key ) ) {
 			return false;
 		}
-		unset( $all[ $key ] );
-		update_option( self::OPTION, $all, false );
 		/**
 		 * Fires after a collection is deleted from the database.
 		 *

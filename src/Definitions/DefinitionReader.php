@@ -30,8 +30,11 @@ final class DefinitionReader {
 	 * Options of earlier versions, by kind: the stored definitions and the autoloaded compiled copy.
 	 */
 	private const LEGACY = array(
-		'post_type' => array( 'nf_post_types', 'nf_post_types_compiled' ),
-		'taxonomy'  => array( 'nf_taxonomies', 'nf_taxonomies_compiled' ),
+		'post_type'    => array( 'nf_post_types', 'nf_post_types_compiled' ),
+		'taxonomy'     => array( 'nf_taxonomies', 'nf_taxonomies_compiled' ),
+		// These two never had an autoloaded compiled copy: the stored option itself is the signal.
+		'collection'   => array( 'nf_collections', '' ),
+		'options_page' => array( 'nf_options_pages', '' ),
 	);
 
 	/**
@@ -76,22 +79,24 @@ final class DefinitionReader {
 	/**
 	 * Every definition of one kind, active or not.
 	 *
-	 * @param DefinitionKind $kind Kind.
-	 * @return array<string,array<string,mixed>> Settings by key; `active` is the stored column.
+	 * @param DefinitionKind $kind       Kind.
+	 * @param bool           $withActive Add the stored `active` column to each definition; false returns the settings exactly as saved.
+	 * @return array<string,array<string,mixed>> Settings by key.
 	 */
-	public static function all( DefinitionKind $kind ): array {
-		$blog = get_current_blog_id();
-		if ( isset( self::$all[ $blog ][ $kind->value ] ) ) {
-			return self::$all[ $blog ][ $kind->value ];
+	public static function all( DefinitionKind $kind, bool $withActive = true ): array {
+		$blog  = get_current_blog_id();
+		$cache = $kind->value . ( $withActive ? '' : ':raw' );
+		if ( isset( self::$all[ $blog ][ $cache ] ) ) {
+			return self::$all[ $blog ][ $cache ];
 		}
 		$out = array();
 		foreach ( self::store()->all( $kind ) as $key => $row ) {
-			$out[ $key ] = array( 'active' => $row['active'] ) + $row['settings'];
+			$out[ $key ] = $withActive ? array( 'active' => $row['active'] ) + $row['settings'] : $row['settings'];
 		}
 		if ( array() === $out ) {
 			$out = self::legacy( $kind );
 		}
-		self::$all[ $blog ][ $kind->value ] = $out;
+		self::$all[ $blog ][ $cache ] = $out;
 		return $out;
 	}
 
@@ -107,7 +112,7 @@ final class DefinitionReader {
 		$current = $store->all( $kind );
 		$ok      = true;
 		foreach ( $defs as $key => $settings ) {
-			$active = ! empty( $settings['active'] );
+			$active = (bool) ( $settings['active'] ?? true );
 			$old    = $current[ (string) $key ] ?? null;
 			if ( null !== $old && $old['active'] === $active && wp_json_encode( $old['settings'] ) === wp_json_encode( $settings ) ) {
 				continue;
@@ -124,6 +129,36 @@ final class DefinitionReader {
 			}
 		}
 		return $ok;
+	}
+
+	/**
+	 * Create or replace one definition. Definitions an earlier version kept in options are moved into the table first.
+	 *
+	 * @param DefinitionKind      $kind     Kind.
+	 * @param string              $key      Definition key.
+	 * @param array<string,mixed> $settings Settings; `active` says whether it is on (default on).
+	 * @return bool False when the write was skipped or failed.
+	 */
+	public static function put( DefinitionKind $kind, string $key, array $settings ): bool {
+		$defs         = self::all( $kind );
+		$defs[ $key ] = $settings;
+		return self::replace( $kind, $defs );
+	}
+
+	/**
+	 * Delete one definition.
+	 *
+	 * @param DefinitionKind $kind Kind.
+	 * @param string         $key  Definition key.
+	 * @return bool False when it did not exist or the write failed.
+	 */
+	public static function remove( DefinitionKind $kind, string $key ): bool {
+		$defs = self::all( $kind );
+		if ( ! isset( $defs[ $key ] ) ) {
+			return false;
+		}
+		unset( $defs[ $key ] );
+		return self::replace( $kind, $defs );
 	}
 
 	/**
@@ -187,7 +222,7 @@ final class DefinitionReader {
 	 */
 	private static function legacy( DefinitionKind $kind ): array {
 		$names = self::LEGACY[ $kind->value ] ?? null;
-		if ( null === $names || ! array_key_exists( $names[1], wp_load_alloptions() ) ) {
+		if ( null === $names || ( '' !== $names[1] && ! array_key_exists( $names[1], wp_load_alloptions() ) ) ) {
 			return array();
 		}
 		$raw = get_option( $names[0], array() );

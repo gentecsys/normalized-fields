@@ -158,4 +158,82 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 		DefinitionReader::forget();
 		$this->assertSame( array(), ( new PostTypeRegistry() )->all() );
 	}
+
+	/**
+	 * Collections and options pages are saved to the table and no option is written.
+	 */
+	public function test_collections_and_options_pages_save_to_the_table(): void {
+		delete_option( 'nf_collections' );
+		delete_option( 'nf_options_pages' );
+		$this->written = array();
+		( new \NF\Collections\CollectionRepository() )->save(
+			array(
+				'key'    => 'group_x',
+				'title'  => 'X',
+				'fields' => array(
+					array(
+						'key'  => 'field_x',
+						'name' => 'x',
+						'type' => 'text',
+					),
+				),
+			)
+		);
+		( new \NF\Admin\OptionsPageRegistry() )->save( array( 'title' => 'Site Settings' ) );
+		$this->assertArrayHasKey( 'group_x', DefinitionReader::all( DefinitionKind::Collection ) );
+		$this->assertSame( 'text', ( new \NF\Collections\CollectionRepository() )->get( 'group_x' )['fields'][0]['type'] );
+		$this->assertArrayHasKey( 'site-settings', DefinitionReader::all( DefinitionKind::OptionsPage ) );
+		$this->assertNotContains( 'nf_collections', $this->written );
+		$this->assertNotContains( 'nf_options_pages', $this->written );
+	}
+
+	/**
+	 * Collections an earlier version kept in the option are read, then moved by the first save; the option goes.
+	 */
+	public function test_legacy_collection_option_is_read_then_moved(): void {
+		update_option(
+			'nf_collections',
+			array(
+				'group_old' => array(
+					'key'    => 'group_old',
+					'title'  => 'Old',
+					'fields' => array(),
+				),
+			),
+			false
+		);
+		DefinitionReader::forget();
+		$repo = new \NF\Collections\CollectionRepository();
+		$this->assertNotNull( $repo->get( 'group_old' ) );
+		$repo->save(
+			array(
+				'key'    => 'group_new',
+				'title'  => 'New',
+				'fields' => array(),
+			)
+		);
+		$this->assertFalse( get_option( 'nf_collections' ) );
+		$this->assertSame( array( 'group_new', 'group_old' ), array_keys( $repo->all() ) );
+		$this->assertTrue( DefinitionReader::all( DefinitionKind::Collection )['group_old']['active'] );
+		$this->assertTrue( $repo->delete( 'group_old' ) );
+		$this->assertNull( $repo->get( 'group_old' ) );
+	}
+
+	/**
+	 * With the schema behind, saving a collection or an options page reports failure instead of success.
+	 */
+	public function test_saves_fail_when_the_schema_is_behind(): void {
+		update_option( Upgrader::OPTION, 1 );
+		$saved = ( new \NF\Collections\CollectionRepository() )->save(
+			array(
+				'key'    => 'group_z',
+				'title'  => 'Z',
+				'fields' => array(),
+			)
+		);
+		$this->assertFalse( $saved );
+		$page = ( new \NF\Admin\OptionsPageRegistry() )->save( array( 'title' => 'Blocked' ) );
+		$this->assertWPError( $page );
+		$this->assertSame( 'nf_definitions_unavailable', $page->get_error_code() );
+	}
 }

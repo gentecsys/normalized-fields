@@ -35,3 +35,36 @@ tests_add_filter(
 );
 
 require $nf_tests_dir . '/includes/bootstrap.php';
+require __DIR__ . '/CleanDefinitionsHook.php';
+
+/*
+ * Each test runs in one transaction that is rolled back at the end. MySQL ends an open transaction when another starts,
+ * so a definitions write (DefinitionStore, through MysqlBackend::transaction) would commit what the test wrote before
+ * it, and the clean-up after it would be rolled back. Inside the tests, those transactions are savepoints in the test's
+ * transaction instead. Other NF transactions are left as they are.
+ */
+add_filter(
+	'query',
+	static function ( $sql ) {
+		static $open = null, $committed = false;
+		if ( 'START TRANSACTION' === $sql ) {
+			$open      = in_array( 'NF\\Definitions\\DefinitionStore', array_column( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 12 ), 'class' ), true ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace
+			$committed = false;
+			return $open ? 'SAVEPOINT nf_test_tx' : $sql;
+		}
+		if ( null !== $open && ( 'COMMIT' === $sql || 'ROLLBACK' === $sql ) ) {
+			$savepoint = $open && ! $committed;
+			$open      = null;
+			if ( $savepoint ) {
+				return 'COMMIT' === $sql ? 'RELEASE SAVEPOINT nf_test_tx' : 'ROLLBACK TO SAVEPOINT nf_test_tx';
+			}
+			return $sql;
+		}
+		// DDL on a real table commits the open transaction and with it the savepoint, as it would in production.
+		if ( $open && preg_match( '/^\\s*(CREATE|ALTER|DROP|TRUNCATE|RENAME)\\s/i', $sql ) && ! preg_match( '/^\\s*(CREATE|DROP)\\s+TEMPORARY\\s/i', $sql ) ) {
+			$committed = true;
+		}
+		return $sql;
+	},
+	100 // After the test case turns CREATE TABLE into CREATE TEMPORARY TABLE.
+);

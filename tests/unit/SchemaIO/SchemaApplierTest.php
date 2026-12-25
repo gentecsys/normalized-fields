@@ -16,6 +16,16 @@ use NF\SchemaIO\SchemaExporter;
  */
 class SchemaApplierTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
+	/**
+	 * Empty the definitions table.
+	 */
+	public function tear_down(): void {
+		$this->tear_down_definitions();
+		parent::tear_down();
+	}
+
 	/**
 	 * Applying needs NF to hold the collections.
 	 *
@@ -23,7 +33,7 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		delete_option( CollectionRepository::OPTION );
+		$this->reset_definitions();
 		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
 		if ( ! \NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is active.' );
@@ -144,7 +154,7 @@ class SchemaApplierTest extends WP_UnitTestCase {
 		$field = $this->text( 'field_a', 'a' );
 		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $field ) ), 'group_a' ) );
 		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $field );
-		$before                    = get_option( CollectionRepository::OPTION );
+		$before                    = $repo->all();
 		$file                      = $this->group( array( $field ) );
 		$file['fields'][0]['type'] = 'checkbox';
 		$fail                      = static function ( string $sql ): string {
@@ -162,7 +172,7 @@ class SchemaApplierTest extends WP_UnitTestCase {
 		} finally {
 			remove_filter( 'query', $fail );
 		}
-		$this->assertSame( $before, get_option( CollectionRepository::OPTION ) );
+		$this->assertSame( $before, $repo->all() );
 		$this->assertSame( 'text', $repo->get( 'group_a' )['fields'][0]['type'] );
 	}
 

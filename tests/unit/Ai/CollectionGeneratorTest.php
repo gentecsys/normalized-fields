@@ -19,6 +19,8 @@ use NF\Rest\AdminAiController;
  */
 class CollectionGeneratorTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
 	/**
 	 * Mock model: returns the text it holds and records the prompt.
 	 *
@@ -39,7 +41,7 @@ class CollectionGeneratorTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		delete_option( CollectionRepository::OPTION );
+		$this->reset_definitions();
 		delete_option( CallLog::OPTION );
 		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
 		( new AiSettings() )->update( array( 'enabled' => '1' ) );
@@ -90,6 +92,7 @@ class CollectionGeneratorTest extends WP_UnitTestCase {
 	 * Reset state.
 	 */
 	public function tear_down(): void {
+		$this->tear_down_definitions();
 		wp_set_current_user( 0 );
 		$GLOBALS['wp_rest_server'] = null;
 		delete_option( AiSettings::OPTION );

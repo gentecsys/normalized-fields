@@ -15,12 +15,14 @@ use NF\Rest\AdminSchemaController;
  */
 class AdminSchemaRestTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
 	/**
 	 * Reset state.
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		delete_option( CollectionRepository::OPTION );
+		$this->reset_definitions();
 		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
 		if ( ! \NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is active.' );
@@ -34,6 +36,7 @@ class AdminSchemaRestTest extends WP_UnitTestCase {
 	 * Reset state.
 	 */
 	public function tear_down(): void {
+		$this->tear_down_definitions();
 		wp_set_current_user( 0 );
 		$GLOBALS['wp_rest_server'] = null;
 		parent::tear_down();
