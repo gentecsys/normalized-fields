@@ -285,7 +285,9 @@ final class PostTypeRegistry {
 		}
 		update_option( self::COMPILED, $compiled, true );
 		if ( $stale ) {
-			update_option( self::FLUSH, 1, false );
+			// Autoloaded, so the registrar reads it from the options already loaded and an idle site pays no query.
+			delete_option( self::FLUSH );
+			add_option( self::FLUSH, 1, '', true );
 		}
 		if ( ! $notify ) {
 			return;

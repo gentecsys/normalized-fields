@@ -49,7 +49,7 @@ final class Plugin {
 	 * @return Backend\BackendInterface
 	 */
 	public static function db(): Backend\BackendInterface {
-		return self::$db ??= new Backend\MysqlBackend();
+		return self::$db ??= Backend\BackendFactory::create();
 	}
 
 	/**
@@ -722,6 +722,8 @@ final class Plugin {
 			$services[] = new PostTypes\PostTypeRegistrar();
 			$services[] = new PostTypes\PostTypesJsonSync( new PostTypes\PostTypeRegistry(), $json_sync );
 			$services[] = new Rest\AdminPostTypesController( new PostTypes\PostTypeRegistry(), self::jobs(), new PostTypes\LocationRules( new Collections\CollectionRepository() ), new PostTypes\PostTypeCollections( new Collections\CollectionRepository() ) );
+			$services[] = new Taxonomies\TaxonomyRegistrar();
+			$services[] = new Rest\AdminTaxonomiesController( new Taxonomies\TaxonomyRegistry() );
 		}
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),

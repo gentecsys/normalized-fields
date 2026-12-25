@@ -39,6 +39,7 @@ class MysqlDialect implements DialectInterface {
 	 * @return string
 	 */
 	public function upsert( string $table, array $keyColumns, array $valueColumns ): string {
+		// No value columns: keep the row as it is (a self-assignment), like PostgreSQL's DO NOTHING.
 		$all    = array_merge( $keyColumns, $valueColumns );
 		$cols   = implode( ', ', array_map( array( $this, 'quoteIdentifier' ), $all ) );
 		$marks  = implode( ', ', array_fill( 0, count( $all ), '?' ) );
@@ -46,7 +47,7 @@ class MysqlDialect implements DialectInterface {
 			', ',
 			array_map(
 				fn( string $c ): string => $this->quoteIdentifier( $c ) . ' = VALUES(' . $this->quoteIdentifier( $c ) . ')',
-				$valueColumns
+				$valueColumns ? $valueColumns : array( $keyColumns[0] )
 			)
 		);
 		return 'INSERT INTO ' . $this->quoteIdentifier( $table ) . " ({$cols}) VALUES ({$marks}) ON DUPLICATE KEY UPDATE {$update}";
@@ -158,5 +159,20 @@ class MysqlDialect implements DialectInterface {
 	 */
 	public function zeroDates(): bool {
 		return false;
+	}
+
+	/**
+	 * Statement that reads one column's collation.
+	 *
+	 * @param string $table  Physical table.
+	 * @param string $column Column, from the schema contract.
+	 * @return string
+	 * @throws \InvalidArgumentException When the column is not a plain identifier.
+	 */
+	public function columnCollationSql( string $table, string $column ): string {
+		if ( 1 !== preg_match( '/^[A-Za-z0-9_]+$/', $column ) ) {
+			throw new \InvalidArgumentException( 'Invalid column name.' );
+		}
+		return 'SHOW FULL COLUMNS FROM ' . $this->quoteIdentifier( $table ) . " LIKE '" . $column . "'";
 	}
 }

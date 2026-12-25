@@ -343,4 +343,31 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		( new PostTypeRegistrar() )->registerTypes();
 		$this->assertSame( 'code', PostTypeRegistrar::state( $registry->find( 'nf_code_type' ) )['state'] );
 	}
+
+	/**
+	 * The rewrite flush flag is read from the autoloaded options: no query when nothing is pending, and a pending flag
+	 * is autoloaded so it is seen without one.
+	 *
+	 * @return void
+	 */
+	public function test_flush_flag_costs_no_query(): void {
+		global $wpdb;
+		delete_option( PostTypeRegistry::FLUSH );
+		wp_cache_delete( 'notoptions', 'options' );
+		wp_load_alloptions();
+		$before = $wpdb->num_queries;
+		( new PostTypeRegistrar() )->flushOnce();
+		$this->assertSame( $before, $wpdb->num_queries, 'No query when no flush is pending.' );
+
+		( new PostTypeRegistry() )->save(
+			array(
+				'key'      => 'nfflag_pt',
+				'singular' => 'Flag',
+			)
+		);
+		$this->assertArrayHasKey( PostTypeRegistry::FLUSH, wp_load_alloptions(), 'A pending flush is autoloaded.' );
+		( new PostTypeRegistrar() )->flushOnce();
+		$this->assertFalse( get_option( PostTypeRegistry::FLUSH ), 'The flag is cleared after the flush.' );
+		( new PostTypeRegistry() )->delete( 'nfflag_pt' );
+	}
 }

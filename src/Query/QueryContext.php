@@ -286,14 +286,37 @@ final class QueryContext {
 	 * @return bool
 	 */
 	private function titlesCollateAlike(): bool {
-		global $wpdb;
 		$alike = wp_cache_get( 'titles_alike', 'nf_query' );
 		if ( false === $alike ) {
-			$of    = static fn( string $table, string $column ): string => (string) ( $wpdb->get_row( $wpdb->prepare( 'SHOW FULL COLUMNS FROM %i LIKE %s', $table, $column ) )->Collation ?? '' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-			$alike = 'mysql' === $this->db->name() && $of( $wpdb->posts, 'post_title' ) === $of( $this->db->table( 'nf_pivot' ), 'title' ) ? 1 : 0;
+			$alike = 'mysql' === $this->db->name() && $this->coreTitleCollation() === $this->pivotTitleCollation() ? 1 : 0;
 			wp_cache_set( 'titles_alike', $alike, 'nf_query', DAY_IN_SECONDS );
 		}
 		return 1 === (int) $alike;
+	}
+
+	/**
+	 * Collation of the core posts table's title column.
+	 *
+	 * @return string
+	 */
+	private function coreTitleCollation(): string {
+		global $wpdb;
+		$row = $wpdb->get_row( $wpdb->prepare( 'SHOW FULL COLUMNS FROM %i LIKE %s', $wpdb->posts, 'post_title' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+		return (string) ( $row->Collation ?? '' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+	}
+
+	/**
+	 * Collation of the pivot table's title column, read through the backend adapter.
+	 *
+	 * @return string
+	 */
+	private function pivotTitleCollation(): string {
+		$sql = $this->db->dialect()->columnCollationSql( $this->db->table( 'nf_pivot' ), 'title' );
+		if ( '' === $sql ) {
+			return '';
+		}
+		$rows = $this->db->select( $sql );
+		return (string) ( $rows[0]['Collation'] ?? '' );
 	}
 
 	/**
