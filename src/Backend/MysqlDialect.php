@@ -159,4 +159,19 @@ class MysqlDialect implements DialectInterface {
 	public function zeroDates(): bool {
 		return false;
 	}
+
+	/**
+	 * Statement that reads one column's collation.
+	 *
+	 * @param string $table  Physical table.
+	 * @param string $column Column, from the schema contract.
+	 * @return string
+	 * @throws \InvalidArgumentException When the column is not a plain identifier.
+	 */
+	public function columnCollationSql( string $table, string $column ): string {
+		if ( 1 !== preg_match( '/^[A-Za-z0-9_]+$/', $column ) ) {
+			throw new \InvalidArgumentException( 'Invalid column name.' );
+		}
+		return 'SHOW FULL COLUMNS FROM ' . $this->quoteIdentifier( $table ) . " LIKE '" . $column . "'";
+	}
 }

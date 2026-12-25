@@ -60,4 +60,49 @@ class SeamGuardTest extends TestCase {
 		);
 		$this->assertSame( array(), array_values( $bad ) );
 	}
+
+	/**
+	 * Files that may hold MySQL-only SQL text, with the reason.
+	 *
+	 * @var array<string,string>
+	 */
+	private const MYSQL_ONLY_OK = array(
+		'Backend/'                                     => 'the MySQL adapter and dialects',
+		'Core/Jobs/JobRunner.php'                      => 'core wp_options through $wpdb',
+		'Query/QueryContext.php'                       => 'core posts collation through $wpdb, MySQL path only',
+		'Install/Schema.php'                           => 'dbDelta, moves behind the adapter in the PostgreSQL schema WP',
+		'Install/Migrations/M005WidenDecimals.php'     => 'MySQL migration; PostgreSQL gets its own schema',
+		'Install/Migrations/M011PivotKeysByObject.php' => 'MySQL migration; PostgreSQL gets its own schema',
+	);
+
+	/**
+	 * SQL text in string literals of src/ outside the dialect uses no MySQL-only construct.
+	 */
+	public function test_no_mysql_only_sql_outside_the_dialect(): void {
+		$root    = dirname( __DIR__, 3 ) . '/src';
+		$pattern = '/INSERT\s+IGNORE|ON\s+DUPLICATE\s+KEY|GROUP_CONCAT|\b(?:FORCE|USE|IGNORE)\s+INDEX\b|STRAIGHT_JOIN|SQL_CALC_FOUND_ROWS|FOUND_ROWS\s*\(|\bSHOW\s+(?:FULL\s+)?(?:COLUMNS|TABLES|INDEX|CREATE|VARIABLES|STATUS)|information_schema|REPLACE\s+INTO|GET_LOCK|RELEASE_LOCK|MAX_EXECUTION_TIME|(?-i:\bFIELD\s*\()|\bLIMIT\s+\d+\s*,\s*\d+|\bIFNULL\s*\(/i';
+		$scanned = 0;
+		$bad     = array();
+		$it      = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ) );
+		foreach ( $it as $file ) {
+			if ( 'php' !== $file->getExtension() ) {
+				continue;
+			}
+			$rel = str_replace( '\\', '/', substr( $file->getPathname(), strlen( $root ) + 1 ) );
+			foreach ( array_keys( self::MYSQL_ONLY_OK ) as $ok ) {
+				if ( str_starts_with( $rel, $ok ) ) {
+					continue 2;
+				}
+			}
+			++$scanned;
+			$tokens = token_get_all( (string) file_get_contents( $file->getPathname() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			foreach ( $tokens as $t ) {
+				if ( is_array( $t ) && in_array( $t[0], array( T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE ), true ) && 1 === preg_match( $pattern, $t[1], $m ) ) {
+					$bad[] = $rel . ':' . $t[2] . ': ' . $m[0];
+				}
+			}
+		}
+		$this->assertGreaterThan( 50, $scanned, 'The scan is not scanning.' );
+		$this->assertSame( array(), $bad );
+	}
 }

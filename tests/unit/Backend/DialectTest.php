@@ -122,4 +122,17 @@ class DialectTest extends WP_UnitTestCase {
 		$this->assertLessThan( 5, microtime( true ) - $before );
 		$this->assertNotSame( array(), nf_db()->select( 'SELECT 1 AS n' ), 'The limit is gone for the next one.' );
 	}
+
+	/**
+	 * The collation statement returns a row with a `Collation` key, and refuses a column that is not an identifier.
+	 */
+	public function test_column_collation_sql(): void {
+		$d   = nf_db()->dialect();
+		$sql = $d->columnCollationSql( nf_db()->table( 'nf_pivot' ), 'title' );
+		$row = nf_db()->select( $sql );
+		$this->assertCount( 1, $row );
+		$this->assertNotSame( '', (string) $row[0]['Collation'] );
+		$this->expectException( \InvalidArgumentException::class );
+		$d->columnCollationSql( nf_db()->table( 'nf_pivot' ), "title' OR 1" );
+	}
 }

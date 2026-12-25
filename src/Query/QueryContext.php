@@ -311,7 +311,11 @@ final class QueryContext {
 	 * @return string
 	 */
 	private function pivotTitleCollation(): string {
-		$rows = $this->db->select( 'SHOW FULL COLUMNS FROM ' . $this->db->dialect()->quoteIdentifier( $this->db->table( 'nf_pivot' ) ) . ' LIKE ?', array( 'title' ) );
+		$sql = $this->db->dialect()->columnCollationSql( $this->db->table( 'nf_pivot' ), 'title' );
+		if ( '' === $sql ) {
+			return '';
+		}
+		$rows = $this->db->select( $sql );
 		return (string) ( $rows[0]['Collation'] ?? '' );
 	}
 

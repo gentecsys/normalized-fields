@@ -162,7 +162,7 @@ final class Counts {
 		$this->db->transaction(
 			function () use ( $pivotId, $dims, $t, $p, $d ): void {
 				$this->db->execute( "DELETE FROM {$t} WHERE pivot_id = ?", array( $pivotId ) );
-				$day = "COALESCE(DATE(published), '" . self::NO_DAY . "')";
+				$day = 'COALESCE(' . $d->cast( 'DATE(published)', 'str' ) . ", '" . self::NO_DAY . "')";
 				$this->db->execute( "INSERT INTO {$t} (pivot_id, status, dim, val, day, n) SELECT pivot_id, status, '*', 0, {$day}, COUNT(*) FROM {$p} WHERE pivot_id = ? GROUP BY status, {$day}", array( $pivotId ) );
 				foreach ( $dims as $dim ) {
 					$c = $d->quoteIdentifier( $dim );

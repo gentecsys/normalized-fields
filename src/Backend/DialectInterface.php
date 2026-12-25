@@ -105,4 +105,14 @@ interface DialectInterface {
 	 * @return bool
 	 */
 	public function zeroDates(): bool;
+
+	/**
+	 * Statement that reads the collation of one column: a single row with a `Collation` key, no placeholders.
+	 * Empty when the dialect cannot report it.
+	 *
+	 * @param string $table  Physical table.
+	 * @param string $column Column, from the schema contract.
+	 * @return string
+	 */
+	public function columnCollationSql( string $table, string $column ): string;
 }
