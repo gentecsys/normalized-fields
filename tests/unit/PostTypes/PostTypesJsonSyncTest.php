@@ -5,6 +5,8 @@
  * @package NF
  */
 
+require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
+
 use NF\Collections\CollectionRepository;
 use NF\Collections\JsonSync;
 use NF\PostTypes\PostTypeRegistry;
