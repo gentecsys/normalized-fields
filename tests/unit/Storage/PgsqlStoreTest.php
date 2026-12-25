@@ -153,8 +153,22 @@ class PgsqlStoreTest extends TestCase {
 		$this->store->set( $o, 102, 'field_t_title', $websites );
 		// jsonb keeps the keys but not their order (MySQL keeps the text as stored), so compare as equal, not identical.
 		$this->assertEquals( $websites, $this->store->get( $o, 102, 'field_t_title' ) );
+		// Pins the known difference: jsonb returns the keys sorted, so a change here is noticed.
+		$this->assertSame( array( 'booking', 'business' ), array_keys( $this->store->get( $o, 102, 'field_t_title' )[0] ) );
 		$this->store->set( $o, 102, 'field_t_title', 'Plain' );
 		$this->assertSame( 'Plain', $this->store->get( $o, 102, 'field_t_title' ) );
+	}
+
+	public function test_slot_and_dimension_columns_are_unpadded_varchar(): void {
+		$types = $this->pdo->query( "SELECT table_name || '.' || column_name AS c, data_type FROM information_schema.columns WHERE table_schema = '" . self::SCHEMA . "' AND ((table_name = 'nf_pivot_slots' AND column_name = 'slot') OR (table_name = 'nf_count' AND column_name = 'dim'))" )->fetchAll( PDO::FETCH_KEY_PAIR );
+		ksort( $types );
+		$this->assertSame(
+			array(
+				'nf_count.dim'        => 'character varying',
+				'nf_pivot_slots.slot' => 'character varying',
+			),
+			$types
+		);
 	}
 
 	public function test_pivot_set_id_is_stable_and_race_safe(): void {
