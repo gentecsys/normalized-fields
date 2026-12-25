@@ -251,7 +251,7 @@ jobs:
           NF_PGSQL_PASSWORD: nf
         run: |
           echo "<?php define( 'ABSPATH', __DIR__ . '/' ); require '$GITHUB_WORKSPACE/vendor/autoload.php';" > "$RUNNER_TEMP/pgboot.php"
-          vendor/bin/phpunit --bootstrap "$RUNNER_TEMP/pgboot.php" tests/unit/Install/PgsqlMigratorTest.php
+          vendor/bin/phpunit --bootstrap "$RUNNER_TEMP/pgboot.php" tests/unit/Install/PgsqlMigratorTest.php tests/unit/Backend/PgsqlConnectionLayerTest.php
 
   bench-spike:
     name: Spike benchmark (10k posts, ACF meta vs NF pivot)
