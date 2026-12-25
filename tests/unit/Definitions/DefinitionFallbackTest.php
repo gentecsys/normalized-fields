@@ -5,6 +5,8 @@
  * @package NF
  */
 
+// phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Files.OneObjectStructurePerFile,Generic.CodeAnalysis.UnusedFunctionParameter,WordPress.NamingConventions.ValidVariableName,Universal.Files.SeparateFunctionsFromOO,WordPress.WP.AlternativeFunctions -- the double and the tests share one file.
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/ResetsDefinitions.php';

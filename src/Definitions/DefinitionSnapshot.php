@@ -125,7 +125,7 @@ final class DefinitionSnapshot {
 	 * @return bool
 	 */
 	private static function prepareDirectory( string $dir ): bool {
-		if ( ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) || ! is_writable( $dir ) ) {
+		if ( ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) || ! is_writable( $dir ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable
 			return false;
 		}
 		if ( ! is_file( $dir . '/index.php' ) ) {

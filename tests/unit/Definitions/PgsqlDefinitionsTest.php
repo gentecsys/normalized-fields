@@ -5,7 +5,7 @@
  * @package NF
  */
 
-// phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Formatting,WordPress.Arrays,WordPress.NamingConventions.ValidVariableName,WordPress.PHP.DevelopmentFunctions,WordPress.DB.RestrictedClasses,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL,Universal.Files.SeparateFunctionsFromOO,Universal.NamingConventions.NoReservedKeywordParameterNames,WordPress.WP.AlternativeFunctions,WordPress.NamingConventions.PrefixAllGlobals -- talks to a PostgreSQL server directly, outside WordPress.
+// phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Formatting,WordPress.Arrays,WordPress.NamingConventions.ValidVariableName,WordPress.PHP.DevelopmentFunctions,WordPress.DB.RestrictedClasses,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL,Universal.Files.SeparateFunctionsFromOO,Universal.NamingConventions.NoReservedKeywordParameterNames,Generic.CodeAnalysis.UnusedFunctionParameter,WordPress.WP.AlternativeFunctions,WordPress.NamingConventions.PrefixAllGlobals -- talks to a PostgreSQL server directly, outside WordPress.
 
 use NF\Backend\Pgsql\ArrayBreakerStore;
 use NF\Backend\Pgsql\CircuitBreaker;
@@ -19,7 +19,7 @@ use NF\Install\Pgsql\PgsqlMigrator;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A PostgreSQL-backed site reads its definitions from PostgreSQL; one site never sees another's; an unreachable server
+ * A PostgreSQL-backed site reads its definitions from PostgreSQL (per-site scoping is covered in PgsqlSiteScopeTest); an unreachable server
  * raises the exception the reader turns into its last-good copy. Needs NF_PGSQL_DSN, NF_PGSQL_USER and NF_PGSQL_PASSWORD.
  */
 class PgsqlDefinitionsTest extends TestCase {
@@ -77,18 +77,6 @@ class PgsqlDefinitionsTest extends TestCase {
 		$this->assertSame( array(), $active['taxonomy'] );
 		$this->assertSame( array( 'genre' ), array_keys( $store->all( DefinitionKind::Taxonomy ) ) );
 		$this->assertNotSame( '', $store->version() );
-	}
-
-	public function test_one_site_never_sees_another_sites_definitions(): void {
-		$one = $this->store( 1 );
-		$two = $this->store( 2 );
-		$one->put( DefinitionKind::PostType, 'book', array( 'singular' => 'Book' ), true, 1 );
-		$two->put( DefinitionKind::PostType, 'film', array( 'singular' => 'Film' ), true, 1 );
-		$this->assertSame( array( 'book' ), array_keys( $one->allActive()['post_type'] ) );
-		$this->assertSame( array( 'film' ), array_keys( $two->allActive()['post_type'] ) );
-		$this->assertNotSame( $one->version(), $two->version() );
-		$two->delete( DefinitionKind::PostType, 'film' );
-		$this->assertSame( array( 'book' ), array_keys( $one->allActive()['post_type'] ) );
 	}
 
 	public function test_unreachable_server_raises_the_outage_exception_and_writes_fail(): void {
