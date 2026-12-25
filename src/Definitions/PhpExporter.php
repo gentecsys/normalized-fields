@@ -71,13 +71,13 @@ final class PhpExporter {
 
 		$calls = array();
 		foreach ( (array) ( $bundle['post_types'] ?? array() ) as $def ) {
-			if ( is_array( $def ) && '' !== (string) ( $def['key'] ?? '' ) ) {
+			if ( is_array( $def ) && '' !== (string) ( $def['key'] ?? '' ) && ( ! isset( $def['active'] ) || $def['active'] ) ) {
 				$def     = $def + PostTypeValidator::defaults();
 				$calls[] = $this->call( 'register_post_type', array( $def['key'] ), PostTypeRegistry::args( $def ), (string) $def['key'] );
 			}
 		}
 		foreach ( (array) ( $bundle['taxonomies'] ?? array() ) as $def ) {
-			if ( is_array( $def ) && '' !== (string) ( $def['key'] ?? '' ) ) {
+			if ( is_array( $def ) && '' !== (string) ( $def['key'] ?? '' ) && ( ! isset( $def['active'] ) || $def['active'] ) ) {
 				$def     = $def + TaxonomyValidator::defaults();
 				$calls[] = $this->call(
 					'register_taxonomy',
@@ -87,7 +87,9 @@ final class PhpExporter {
 				);
 			}
 		}
-		foreach ( (array) ( $bundle['options_pages'] ?? array() ) as $def ) {
+		$pages = array_values( (array) ( $bundle['options_pages'] ?? array() ) );
+		usort( $pages, static fn( $a, $b ) => (int) ( '' !== (string) ( $a['parent'] ?? '' ) ) <=> (int) ( '' !== (string) ( $b['parent'] ?? '' ) ) );
+		foreach ( $pages as $def ) {
 			if ( is_array( $def ) && '' !== (string) ( $def['slug'] ?? '' ) && ( ! isset( $def['active'] ) || $def['active'] ) ) {
 				$page    = OptionsPageRegistry::toAcf( OptionsPageRegistry::normalise( $def ) );
 				$sub     = '' !== (string) $page['parent_slug'];

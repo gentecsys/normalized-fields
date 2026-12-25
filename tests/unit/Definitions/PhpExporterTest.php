@@ -213,4 +213,43 @@ class PhpExporterTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'nf_book', $data['code'] );
 		$this->assertStringNotContainsString( 'nf_genre', $data['code'] );
 	}
+
+	/**
+	 * Inactive post types and taxonomies are not written, and sub pages come after top-level pages.
+	 */
+	public function test_inactive_items_are_left_out(): void {
+		$bundle = array(
+			'post_types'    => array(
+				array(
+					'key'      => 'nf_off_type',
+					'singular' => 'Off',
+					'plural'   => 'Offs',
+					'active'   => false,
+				),
+			),
+			'taxonomies'    => array(
+				array(
+					'key'      => 'nf_off_tax',
+					'singular' => 'Off',
+					'plural'   => 'Offs',
+					'active'   => false,
+				),
+			),
+			'options_pages' => array(
+				array(
+					'slug'   => 'nf-child',
+					'title'  => 'Child',
+					'parent' => 'nf-top',
+				),
+				array(
+					'slug'  => 'nf-top',
+					'title' => 'Top',
+				),
+			),
+		);
+		$code   = ( new PhpExporter() )->emit( $bundle, 'my-theme' );
+		$this->assertStringNotContainsString( 'nf_off_type', $code );
+		$this->assertStringNotContainsString( 'nf_off_tax', $code );
+		$this->assertLessThan( strpos( $code, 'acf_add_options_sub_page' ), strpos( $code, 'acf_add_options_page' ) );
+	}
 }
