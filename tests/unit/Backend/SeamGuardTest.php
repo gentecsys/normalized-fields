@@ -62,17 +62,24 @@ class SeamGuardTest extends TestCase {
 	}
 
 	/**
-	 * Files that may hold MySQL-only SQL text, with the reason.
+	 * Folders whose files may hold any MySQL-only SQL text, with the reason.
 	 *
 	 * @var array<string,string>
 	 */
-	private const MYSQL_ONLY_OK = array(
-		'Backend/'                                     => 'the MySQL adapter and dialects',
-		'Core/Jobs/JobRunner.php'                      => 'core wp_options through $wpdb',
-		'Query/QueryContext.php'                       => 'core posts collation through $wpdb, MySQL path only',
-		'Install/Schema.php'                           => 'dbDelta schema install, MySQL only for now',
-		'Install/Migrations/M005WidenDecimals.php'     => 'MySQL-only migration',
-		'Install/Migrations/M011PivotKeysByObject.php' => 'MySQL-only migration',
+	private const MYSQL_ONLY_DIRS = array(
+		'Backend/' => 'the MySQL adapter and dialects',
+	);
+
+	/**
+	 * Single MySQL-only constructs allowed in one file, as "file: construct", with the reason. The rest of the file is still checked.
+	 *
+	 * @var array<string,string>
+	 */
+	private const MYSQL_ONLY_USES = array(
+		'Core/Jobs/JobRunner.php: INSERT IGNORE'    => 'core wp_options through $wpdb',
+		'Query/QueryContext.php: SHOW FULL COLUMNS' => 'core posts collation through $wpdb, MySQL path only',
+		'Install/Migrations/M005WidenDecimals.php: information_schema' => 'MySQL-only migration',
+		'Install/Migrations/M011PivotKeysByObject.php: information_schema' => 'MySQL-only migration',
 	);
 
 	/**
@@ -83,29 +90,39 @@ class SeamGuardTest extends TestCase {
 		$pattern = '/INSERT\s+IGNORE|ON\s+DUPLICATE\s+KEY|GROUP_CONCAT|\b(?:FORCE|USE|IGNORE)\s+INDEX\b|STRAIGHT_JOIN|SQL_CALC_FOUND_ROWS|FOUND_ROWS\s*\(|\bSHOW\s+(?:FULL\s+)?(?:COLUMNS|TABLES|INDEX|CREATE|VARIABLES|STATUS)|information_schema|REPLACE\s+INTO|GET_LOCK|RELEASE_LOCK|MAX_EXECUTION_TIME|(?-i:\bFIELD\s*\()|\bLIMIT\s+\d+\s*,\s*\d+|\bIFNULL\s*\(/i';
 		$scanned = 0;
 		$bad     = array();
+		$used    = array();
 		$it      = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ) );
 		foreach ( $it as $file ) {
 			if ( 'php' !== $file->getExtension() ) {
 				continue;
 			}
 			$rel = str_replace( '\\', '/', substr( $file->getPathname(), strlen( $root ) + 1 ) );
-			foreach ( array_keys( self::MYSQL_ONLY_OK ) as $ok ) {
-				if ( str_starts_with( $rel, $ok ) ) {
+			foreach ( array_keys( self::MYSQL_ONLY_DIRS ) as $dir ) {
+				if ( str_starts_with( $rel, $dir ) ) {
 					continue 2;
 				}
 			}
 			++$scanned;
 			$tokens = token_get_all( (string) file_get_contents( $file->getPathname() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 			foreach ( $tokens as $t ) {
-				if ( is_array( $t ) && in_array( $t[0], array( T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE ), true ) && 1 === preg_match( $pattern, $t[1], $m ) ) {
-					$bad[] = $rel . ':' . $t[2] . ': ' . $m[0];
+				if ( ! is_array( $t ) || ! in_array( $t[0], array( T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE ), true ) || ! preg_match_all( $pattern, $t[1], $m ) ) {
+					continue;
+				}
+				foreach ( $m[0] as $construct ) {
+					$use = $rel . ': ' . preg_replace( '/\s+/', ' ', $construct );
+					if ( isset( self::MYSQL_ONLY_USES[ $use ] ) ) {
+						$used[ $use ] = true;
+						continue;
+					}
+					$bad[] = $rel . ':' . $t[2] . ': ' . $construct;
 				}
 			}
 		}
 		$this->assertGreaterThan( 50, $scanned, 'The scan is not scanning.' );
-		foreach ( array_keys( self::MYSQL_ONLY_OK ) as $ok ) {
-			$this->assertTrue( file_exists( $root . '/' . $ok ), "Allowlist entry {$ok} matches no file." );
+		foreach ( array_keys( self::MYSQL_ONLY_DIRS ) as $dir ) {
+			$this->assertDirectoryExists( $root . '/' . $dir, "Allowed folder {$dir} does not exist." );
 		}
+		$this->assertSame( array(), array_values( array_diff( array_keys( self::MYSQL_ONLY_USES ), array_keys( $used ) ) ), 'Allowed uses no longer found: remove them.' );
 		$this->assertSame( array(), $bad );
 	}
 }
