@@ -26,6 +26,15 @@ final class CleanDefinitionsHook implements BeforeTestHook {
 	private static bool $ready = false;
 
 	/**
+	 * Whether the table already exists, so a test does not run DDL (which would commit its transaction).
+	 *
+	 * @return bool
+	 */
+	public static function tableReady(): bool {
+		return self::$ready;
+	}
+
+	/**
 	 * Create the table once, then delete stored collections and options pages.
 	 *
 	 * @param string $test Test name.

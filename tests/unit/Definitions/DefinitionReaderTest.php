@@ -214,7 +214,7 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 		);
 		$this->assertFalse( get_option( 'nf_collections' ) );
 		$this->assertSame( array( 'group_new', 'group_old' ), array_keys( $repo->all() ) );
-		$this->assertNotEmpty( $repo->all()['group_old']['active'] );
+		$this->assertTrue( DefinitionReader::all( DefinitionKind::Collection )['group_old']['active'] );
 		$this->assertTrue( $repo->delete( 'group_old' ) );
 		$this->assertNull( $repo->get( 'group_old' ) );
 	}
