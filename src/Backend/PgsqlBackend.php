@@ -323,8 +323,7 @@ final class PgsqlBackend implements BackendInterface {
 	 *
 	 * @param Closure $work fn( PDO ): mixed.
 	 * @return mixed
-	 * @throws PDOException On an outage inside a transaction, for the connection layer to classify.
-	 * @throws \RuntimeException On a SQL error.
+	 * @throws \RuntimeException On a SQL error; an outage inside a transaction passes up as the PDOException for the connection layer to classify.
 	 */
 	private function run( Closure $work ): mixed {
 		if ( null === $this->pdo ) {
