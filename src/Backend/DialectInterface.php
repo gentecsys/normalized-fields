@@ -120,8 +120,8 @@ interface DialectInterface {
 	 * Predicate that a text column starts with a prefix, binding one parameter, compared the way the column compares
 	 * for equality (case and accent insensitive for the NF collation).
 	 *
-	 * @param string            $expr   Quoted column.
-	 * @param string            $prefix Raw prefix.
+	 * @param string           $expr   Quoted column.
+	 * @param string           $prefix Raw prefix.
 	 * @param array<int,mixed> &$params Parameters, appended to.
 	 * @return string
 	 */

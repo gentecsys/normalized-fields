@@ -566,8 +566,8 @@ final class Compiler {
 			throw new UnsupportedQueryException( 'Field ' . esc_html( $c->field ) . ' has no empty marker.' );
 		}
 		$params = array_merge( $params, array( $type->value, $fields[ $c->field ]->id ) );
-		$d   = $this->db->dialect();
-		$oid = $d->quoteIdentifier( 'object_id' );
+		$d      = $this->db->dialect();
+		$oid    = $d->quoteIdentifier( 'object_id' );
 		return $oid . ( 'empty' === $c->op ? ' IN' : ' NOT IN' ) . " (SELECT {$oid} FROM " . $this->db->table( 'nf_json' ) . ' WHERE ' . $d->quoteIdentifier( 'object_type' ) . ' = ? AND ' . $d->quoteIdentifier( 'field_id' ) . ' = ? AND ' . $d->quoteIdentifier( 'row_id' ) . ' = 0)';
 	}
 

@@ -192,8 +192,8 @@ final class PgsqlDialect implements DialectInterface {
 	 * Prefix test as an equality on the leading characters: LIKE is refused on the nondeterministic collation, equality
 	 * is not, and it keeps the column's case and accent insensitivity.
 	 *
-	 * @param string            $expr   Quoted column.
-	 * @param string            $prefix Raw prefix.
+	 * @param string           $expr   Quoted column.
+	 * @param string           $prefix Raw prefix.
 	 * @param array<int,mixed> &$params Parameters, appended to.
 	 * @return string
 	 */
