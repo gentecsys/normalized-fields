@@ -233,12 +233,16 @@ if ( ! function_exists( 'get_option' ) ) {
 		$GLOBALS['nf_test_options'][ $k ] = $v;
 		return true;
 	}
-	function do_action( ...$a ) {}
+	if ( ! function_exists( 'do_action' ) ) {
+		function do_action( ...$a ) {}
+	}
 	function apply_filters( $t, $v, ...$a ) {
 		return $v;
 	}
-	function wp_json_encode( $v, $f = 0 ) {
-		return json_encode( $v, $f );
+	if ( ! function_exists( 'wp_json_encode' ) ) {
+		function wp_json_encode( $v, $f = 0 ) {
+			return json_encode( $v, $f );
+		}
 	}
 	function get_post_type( $i = 0 ) {
 		return 'event';

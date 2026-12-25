@@ -70,7 +70,7 @@ final class PgsqlMigrator {
 	 * @return PgsqlMigrationInterface[]
 	 */
 	public static function defaults(): array {
-		return array( new P001InitialSchema(), new P002SiteScope(), new P003TrimmedSlotNames(), new P004JsonAsText() );
+		return array( new P001InitialSchema(), new P002SiteScope(), new P003TrimmedSlotNames(), new P004JsonAsText(), new P005Definitions() );
 	}
 
 	/**
