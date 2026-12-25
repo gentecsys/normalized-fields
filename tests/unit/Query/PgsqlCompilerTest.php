@@ -248,7 +248,7 @@ class PgsqlCompilerTest extends TestCase {
 	 */
 	private function seedTyped(): void {
 		$str = $this->db->table( 'nf_str' );
-		foreach ( array( array( 101, 'Éclair night' ), array( 102, 'zebra' ), array( 106, 'eclair day' ) ) as $r ) {
+		foreach ( array( array( 101, 'Éclair night' ), array( 102, 'zebra' ), array( 106, 'eclair day' ), array( 103, '50%_ off' ), array( 104, '50 x' ), array( 105, '50' ) ) as $r ) {
 			$this->db->execute( "INSERT INTO {$str} (object_type, object_id, field_id, row_id, position, value) VALUES (1, ?, 12, 0, 0, ?)", array( $r[0], $r[1] ) );
 		}
 		$int = $this->db->table( 'nf_int' );
@@ -277,7 +277,7 @@ class PgsqlCompilerTest extends TestCase {
 		$this->seedTyped();
 		$this->assertSame( array( 106, 101 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'prefix', 'ECLAIR' ) ) ) ) );
 		$this->assertSame( array( 106, 101 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'prefix', 'éc' ) ) ) ) );
-		$this->assertSame( array(), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'prefix', '50%_' ) ) ) ), 'Wildcards in the value are literal.' );
+		$this->assertSame( array( 103 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'prefix', '50%_' ) ) ) ), 'Wildcards in the value are literal.' );
 		$this->assertSame( array( 102 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'prefix', 'zebra' ) ) ) ) );
 	}
 
@@ -298,8 +298,8 @@ class PgsqlCompilerTest extends TestCase {
 
 	public function test_text_sort_uses_the_column_collation(): void {
 		$this->seedTyped();
-		$this->assertSame( array( 106, 101, 102 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'not_null' ) ), array( array( 'tagline', 'ASC' ) ) ) ), 'Accent and case are ignored; ties by id.' );
-		$this->assertSame( array( 102, 101, 106 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'not_null' ) ), array( array( 'tagline', 'DESC' ) ) ) ) );
+		$this->assertSame( array( 105, 103, 106, 101, 102 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'not_null' ) ), array( array( 'tagline', 'ASC' ) ) ) ), 'Accent and case are ignored; ties by id.' );
+		$this->assertSame( array( 102, 101, 106, 103, 105 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'not_null' ) ), array( array( 'tagline', 'DESC' ) ) ) ) );
 	}
 
 	public function test_a_postgresql_timeout_message_is_recognised(): void {
