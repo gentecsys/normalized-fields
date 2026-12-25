@@ -67,6 +67,17 @@ final class PostTypeCaps {
 		'resume_plugins',
 		'resume_themes',
 		'read',
+		// Multisite network capabilities: the type `site` would otherwise hand out `delete_sites`.
+		'create_sites',
+		'delete_sites',
+		'manage_sites',
+		'manage_network',
+		'manage_network_users',
+		'manage_network_plugins',
+		'manage_network_themes',
+		'manage_network_options',
+		'upgrade_network',
+		'setup_network',
 	);
 
 	/**
@@ -172,6 +183,26 @@ final class PostTypeCaps {
 		if ( $next !== $given ) {
 			update_option( self::OPTION, $next, false );
 		}
+	}
+
+	/**
+	 * Take back every capability this class granted, and forget the record. Used on uninstall, so no role keeps
+	 * capabilities for post types that no longer exist.
+	 *
+	 * @return void
+	 */
+	public static function revokeAll(): void {
+		$given = get_option( self::OPTION, array() );
+		foreach ( is_array( $given ) ? $given : array() as $role => $caps ) {
+			$object = wp_roles()->get_role( (string) $role );
+			if ( null === $object ) {
+				continue;
+			}
+			foreach ( (array) $caps as $cap ) {
+				$object->remove_cap( (string) $cap );
+			}
+		}
+		delete_option( self::OPTION );
 	}
 
 	/**

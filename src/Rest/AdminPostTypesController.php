@@ -283,7 +283,8 @@ final class AdminPostTypesController {
 	private function input( \WP_REST_Request $request ): array {
 		$body = $request->get_json_params();
 		$body = is_array( $body ) ? $body : $request->get_params();
-		return array_intersect_key( $body, PostTypeValidator::defaults() );
+		// `capability_own` is a request flag, not a stored setting: the validator turns it into the capability type.
+		return array_intersect_key( $body, PostTypeValidator::defaults() + array( 'capability_own' => false ) );
 	}
 
 	/**

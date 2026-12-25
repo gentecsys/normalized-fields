@@ -120,6 +120,7 @@ class PostTypeCapsTest extends WP_UnitTestCase {
 	public function test_core_capability_clash(): void {
 		$this->assertTrue( PostTypeCaps::clashes( 'user' ) );
 		$this->assertTrue( PostTypeCaps::clashes( 'plugin' ) );
+		$this->assertTrue( PostTypeCaps::clashes( 'site' ), 'site would give delete_sites, a multisite network capability.' );
 		$this->assertFalse( PostTypeCaps::clashes( 'book' ) );
 		$def = PostTypeValidator::validate(
 			array(
@@ -130,5 +131,74 @@ class PostTypeCapsTest extends WP_UnitTestCase {
 		);
 		$this->assertArrayHasKey( 'capability_type', $def->get_error_data()['errors'] );
 		$this->assertSame( array(), PostTypeCaps::wanted( array( 'x' => array( 'capability_type' => 'plugin' ) ) ) );
+	}
+
+	/**
+	 * Uninstall takes back exactly what was granted and leaves hand-given capabilities alone.
+	 *
+	 * @return void
+	 */
+	public function test_revoke_all_on_uninstall(): void {
+		$editor = get_role( 'editor' );
+		$editor->add_cap( 'edit_hand_given' );
+		update_option(
+			PostTypeCaps::OPTION,
+			array(
+				'administrator' => array( 'edit_nfrv_books' ),
+				'editor'        => array( 'edit_nfrv_books' ),
+				'no_such_role'  => array( 'edit_nfrv_books' ),
+			)
+		);
+		get_role( 'administrator' )->add_cap( 'edit_nfrv_books' );
+		$editor->add_cap( 'edit_nfrv_books' );
+		PostTypeCaps::revokeAll();
+		$this->assertFalse( get_role( 'administrator' )->has_cap( 'edit_nfrv_books' ) );
+		$this->assertFalse( get_role( 'editor' )->has_cap( 'edit_nfrv_books' ) );
+		$this->assertTrue( get_role( 'editor' )->has_cap( 'edit_hand_given' ) );
+		$this->assertFalse( get_option( PostTypeCaps::OPTION ) );
+		$editor->remove_cap( 'edit_hand_given' );
+	}
+
+	/**
+	 * The uninstall script loads the class on its own and revokes the grants.
+	 *
+	 * @return void
+	 */
+	public function test_uninstall_script_revokes(): void {
+		get_role( 'editor' )->add_cap( 'edit_nfun_books' );
+		update_option( PostTypeCaps::OPTION, array( 'editor' => array( 'edit_nfun_books' ) ) );
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			define( 'WP_UNINSTALL_PLUGIN', 'normalized-fields/normalized-fields.php' );
+		}
+		include dirname( __DIR__, 3 ) . '/uninstall.php';
+		$this->assertFalse( get_role( 'editor' )->has_cap( 'edit_nfun_books' ) );
+		$this->assertFalse( get_option( PostTypeCaps::OPTION ) );
+	}
+
+	/**
+	 * Own capabilities chosen in the editor reach the validator over REST, and the chosen role gets them.
+	 *
+	 * @return void
+	 */
+	public function test_own_capabilities_over_rest(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/post-types' );
+		$request->set_header( 'content-type', 'application/json' );
+		$request->set_body(
+			wp_json_encode(
+				array(
+					'key'              => 'nfrest_book',
+					'singular'         => 'Book',
+					'capability_own'   => true,
+					'capability_roles' => array( 'editor' ),
+				)
+			)
+		);
+		$response = rest_do_request( $request );
+		$this->assertSame( 201, $response->get_status(), wp_json_encode( $response->get_data() ) );
+		$this->assertSame( 'nfrest_book', $response->get_data()['capability_type'] );
+		$this->assertTrue( get_role( 'editor' )->has_cap( 'edit_nfrest_books' ) );
+		( new PostTypeRegistry() )->delete( 'nfrest_book' );
+		$this->assertFalse( get_role( 'editor' )->has_cap( 'edit_nfrest_books' ) );
 	}
 }
