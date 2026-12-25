@@ -63,8 +63,11 @@ final class PostTypeBenchmark {
 			for ( $i = 0; $i < $this->runs; $i++ ) {
 				$this->unregister();
 				wp_cache_flush();
-				$before = (int) $wpdb->num_queries;
-				$start  = hrtime( true );
+				if ( $acf && function_exists( 'acf_get_store' ) && acf_get_store( 'post-types' ) ) {
+					acf_get_store( 'post-types' )->reset();
+				}
+				$before  = (int) $wpdb->num_queries;
+				$start   = hrtime( true );
 				$error   = $acf ? $this->loadAcf() : $this->loadNf();
 				$times[] = ( hrtime( true ) - $start ) / 1e6;
 				if ( null !== $error ) {
@@ -72,6 +75,9 @@ final class PostTypeBenchmark {
 				}
 				$sql        = (int) $wpdb->num_queries - $before;
 				$registered = count( array_filter( $this->keys(), 'post_type_exists' ) );
+				if ( $registered < $this->count ) {
+					return array( 'error' => sprintf( 'Only %d of %d post types were registered.', $registered, $this->count ) );
+				}
 			}
 		} finally {
 			$this->unregister();
@@ -79,6 +85,7 @@ final class PostTypeBenchmark {
 				$this->removeAcf();
 			} else {
 				$this->removeNf();
+				delete_option( \NF\PostTypes\PostTypeRegistry::FLUSH );
 			}
 		}
 		return array(
