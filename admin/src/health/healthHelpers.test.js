@@ -154,3 +154,13 @@ test( 'mirror check is in step after a run that rewrote the copies', () => {
 	assert.equal( c.tone, 'success' );
 	assert.match( c.text, /2 copies that differed were rewritten/ );
 } );
+
+test( 'the schema check says where definitions are stored', () => {
+	const data = base();
+	data.definitions = { table: [ 'post_type' ], options: [] };
+	let text = h.buildChecks( data ).find( ( c ) => c.id === 'schema' ).text;
+	assert.match( text, /definitions table/ );
+	data.definitions = { table: [], options: [ 'nf_post_types' ] };
+	text = h.buildChecks( data ).find( ( c ) => c.id === 'schema' ).text;
+	assert.match( text, /nf_post_types/ );
+} );

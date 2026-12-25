@@ -12,6 +12,7 @@ namespace NF\Rest;
 use NF\Compat\PostmetaMirror;
 use NF\Core\Jobs\JobRunner;
 use NF\Core\Jobs\Scheduler;
+use NF\Install\DefinitionsMover;
 use NF\Install\Upgrader;
 use NF\Migration\AcfSource;
 use NF\Pivot\Pivot;
@@ -79,20 +80,21 @@ final class AdminHealthController {
 	public function health(): \WP_REST_Response {
 		$slots    = new ColdSlots();
 		$data     = array(
-			'schema' => $this->schema(),
-			'cron'   => $this->cron(),
-			'jobs'   => $this->jobs(),
-			'cache'  => array(
+			'schema'      => $this->schema(),
+			'definitions' => DefinitionsMover::locations(),
+			'cron'        => $this->cron(),
+			'jobs'        => $this->jobs(),
+			'cache'       => array(
 				'object_cache' => function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache(),
 				'apcu'         => function_exists( 'apcu_inc' ) && function_exists( 'apcu_add' ) && filter_var( ini_get( 'apc.enabled' ), FILTER_VALIDATE_BOOLEAN ),
 				'counters'     => CacheHealth::hasStore(),
 			),
-			'limits' => array(
+			'limits'      => array(
 				'count' => $slots->size( ColdSlots::COUNT ),
 				'list'  => $slots->size( ColdSlots::LIST ),
 			),
-			'slots'  => $this->slots(),
-			'mirror' => $this->mirror(),
+			'slots'       => $this->slots(),
+			'mirror'      => $this->mirror(),
 		);
 		$response = new \WP_REST_Response( $data );
 		$response->header( 'Cache-Control', 'private, no-store' );

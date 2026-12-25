@@ -28,6 +28,39 @@ export function jobCounts( jobs ) {
 }
 
 /**
+ * Sentence on where collections, post types, taxonomies and options pages are stored.
+ *
+ * @param {{table?:string[],options?:string[]}} definitions Answer's `definitions`.
+ * @return {string} Empty, or a sentence that starts with a space.
+ */
+function definitionsNote( definitions ) {
+	const options = definitions.options || [];
+	if ( options.length > 0 ) {
+		return (
+			' ' +
+			sprintf(
+				/* translators: %s: comma-separated option names. */
+				__(
+					'Some definitions are still stored in these options and not yet in the NF table: %s.',
+					'normalized-fields'
+				),
+				options.join( ', ' )
+			)
+		);
+	}
+	if ( ( definitions.table || [] ).length > 0 ) {
+		return (
+			' ' +
+			__(
+				'Collections, post types, taxonomies and options pages are stored in the NF definitions table.',
+				'normalized-fields'
+			)
+		);
+	}
+	return '';
+}
+
+/**
  * The checks the screen shows, one per area. Tones: success, warning, error, neutral.
  *
  * @param {Object} health Answer of `nf/v1/admin/health`.
@@ -44,6 +77,7 @@ export function buildChecks( health ) {
 		limits = {},
 		slots = [],
 		mirror = {},
+		definitions = {},
 	} = health;
 	const counts = jobCounts( health.jobs );
 	const checks = [];
@@ -54,11 +88,12 @@ export function buildChecks( health ) {
 			tone: 'success',
 			label: __( 'Up to date', 'normalized-fields' ),
 			title: __( 'Database schema', 'normalized-fields' ),
-			text: sprintf(
-				/* translators: %d: schema version number. */
-				__( 'Schema version %d is installed.', 'normalized-fields' ),
-				schema.installed
-			),
+			text:
+				sprintf(
+					/* translators: %d: schema version number. */
+					__( 'Schema version %d is installed.', 'normalized-fields' ),
+					schema.installed
+				) + definitionsNote( definitions ),
 		} );
 	} else {
 		checks.push( {
