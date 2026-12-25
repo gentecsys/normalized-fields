@@ -128,7 +128,7 @@ final class PostTypeBenchmark {
 			if ( null === $value ) {
 				delete_option( $name );
 			} else {
-				update_option( $name, $value, \NF\PostTypes\PostTypeRegistry::FLUSH !== $name );
+				update_option( $name, $value, \NF\PostTypes\PostTypeRegistry::OPTION !== $name );
 			}
 		}
 	}
