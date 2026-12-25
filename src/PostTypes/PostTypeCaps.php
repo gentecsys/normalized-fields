@@ -99,6 +99,7 @@ final class PostTypeCaps {
 		$caps = (array) get_post_type_capabilities(
 			(object) array(
 				'capability_type' => $capability_type,
+				'capabilities'    => array(),
 				'map_meta_cap'    => true,
 			)
 		);
