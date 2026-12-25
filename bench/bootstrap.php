@@ -19,6 +19,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once __DIR__ . '/src/NfStore.php';
 	require_once __DIR__ . '/src/SpikeBenchmark.php';
 	require_once __DIR__ . '/src/PerfBenchmark.php';
+	require_once __DIR__ . '/src/PostTypeBenchmark.php';
 	require_once __DIR__ . '/src/PerfReport.php';
 	require_once __DIR__ . '/src/DatasetCommand.php';
 	WP_CLI::add_command( 'nf-bench', NF\Bench\DatasetCommand::class );
