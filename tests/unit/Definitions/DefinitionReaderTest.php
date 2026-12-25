@@ -170,7 +170,13 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 			array(
 				'key'    => 'group_x',
 				'title'  => 'X',
-				'fields' => array( array( 'key' => 'field_x', 'name' => 'x', 'type' => 'text' ) ),
+				'fields' => array(
+					array(
+						'key'  => 'field_x',
+						'name' => 'x',
+						'type' => 'text',
+					),
+				),
 			)
 		);
 		( new \NF\Admin\OptionsPageRegistry() )->save( array( 'title' => 'Site Settings' ) );
@@ -185,11 +191,27 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 	 * Collections an earlier version kept in the option are read, then moved by the first save; the option goes.
 	 */
 	public function test_legacy_collection_option_is_read_then_moved(): void {
-		update_option( 'nf_collections', array( 'group_old' => array( 'key' => 'group_old', 'title' => 'Old', 'fields' => array() ) ), false );
+		update_option(
+			'nf_collections',
+			array(
+				'group_old' => array(
+					'key'    => 'group_old',
+					'title'  => 'Old',
+					'fields' => array(),
+				),
+			),
+			false
+		);
 		DefinitionReader::forget();
 		$repo = new \NF\Collections\CollectionRepository();
 		$this->assertNotNull( $repo->get( 'group_old' ) );
-		$repo->save( array( 'key' => 'group_new', 'title' => 'New', 'fields' => array() ) );
+		$repo->save(
+			array(
+				'key'    => 'group_new',
+				'title'  => 'New',
+				'fields' => array(),
+			)
+		);
 		$this->assertFalse( get_option( 'nf_collections' ) );
 		$this->assertSame( array( 'group_new', 'group_old' ), array_keys( $repo->all() ) );
 		$this->assertNotEmpty( $repo->all()['group_old']['active'] );
@@ -202,7 +224,13 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 	 */
 	public function test_saves_fail_when_the_schema_is_behind(): void {
 		update_option( Upgrader::OPTION, 1 );
-		$this->assertFalse( ( new \NF\Collections\CollectionRepository() )->save( array( 'key' => 'group_z', 'title' => 'Z', 'fields' => array() ) ) );
+		$this->assertFalse( ( new \NF\Collections\CollectionRepository() )->save(
+				array(
+					'key'    => 'group_z',
+					'title'  => 'Z',
+					'fields' => array(),
+				)
+			) );
 		$page = ( new \NF\Admin\OptionsPageRegistry() )->save( array( 'title' => 'Blocked' ) );
 		$this->assertWPError( $page );
 		$this->assertSame( 'nf_definitions_unavailable', $page->get_error_code() );

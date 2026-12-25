@@ -35,3 +35,4 @@ tests_add_filter(
 );
 
 require $nf_tests_dir . '/includes/bootstrap.php';
+require __DIR__ . '/CleanDefinitionsHook.php';

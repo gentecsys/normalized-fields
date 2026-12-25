@@ -50,6 +50,7 @@ final class SchemaApplier {
 	 * @param string                         $fallback Mode for collections not in $modes.
 	 * @param bool                           $dryRun   Report only; write nothing.
 	 * @param bool                           $allowDataChanges Allow type changes that move data and moves between parents.
+	 * @throws \RuntimeException When the collections cannot be stored.
 	 * @throws \Throwable When the data step fails; the old definitions are restored first.
 	 * @return array{results:array<int,array<string,mixed>>,written:int,diff:array<string,mixed>}|\WP_Error The diff it worked from, and each result: key, title, action
 	 *         (created, updated, replaced, unchanged, skipped, refused), reasons (string[]).

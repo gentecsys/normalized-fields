@@ -1,5 +1,8 @@
 <?xml version="1.0"?>
 <phpunit bootstrap="tests/unit/Core/bootstrap.php" colors="true" convertDeprecationsToExceptions="false">
+	<extensions>
+		<extension class="CleanDefinitionsHook"/>
+	</extensions>
 	<testsuites>
 		<testsuite name="differential-harness">
 			<directory suffix="Test.php">tests/differential/tests</directory>

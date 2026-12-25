@@ -30,8 +30,8 @@ final class DefinitionReader {
 	 * Options of earlier versions, by kind: the stored definitions and the autoloaded compiled copy.
 	 */
 	private const LEGACY = array(
-		'post_type' => array( 'nf_post_types', 'nf_post_types_compiled' ),
-		'taxonomy'  => array( 'nf_taxonomies', 'nf_taxonomies_compiled' ),
+		'post_type'    => array( 'nf_post_types', 'nf_post_types_compiled' ),
+		'taxonomy'     => array( 'nf_taxonomies', 'nf_taxonomies_compiled' ),
 		// These two never had an autoloaded compiled copy: the stored option itself is the signal.
 		'collection'   => array( 'nf_collections', '' ),
 		'options_page' => array( 'nf_options_pages', '' ),
