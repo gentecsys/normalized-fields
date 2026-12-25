@@ -1580,6 +1580,475 @@ a.nf-collection-title:focus-visible {
 	font-size: 12px;
 }
 
+.nf-options-form__note {
+	margin: 0;
+}
+
+.nf-options-form__error {
+	color: var(--nf-red-700);
+	font-weight: 600;
+}
+
+.nf-options-form [aria-invalid="true"] {
+	border-color: var(--nf-red-700);
+}
+
+/* Tools screen */
+.nf-badge--warning {
+	background: var(--nf-amber-50);
+	color: var(--nf-amber-800);
+}
+
+.nf-tools p {
+	margin: 8px 0 0;
+}
+
+.nf-tools__panel {
+	margin-bottom: 24px;
+	padding: 24px;
+}
+
+.nf-tools__subtitle {
+	margin: 0;
+	font-size: 14px;
+	overflow-wrap: anywhere;
+}
+
+.nf-tools__cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+	gap: 16px;
+	margin: 12px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nf-tools__card {
+	margin: 0;
+	padding: 16px 20px;
+}
+
+.nf-tools__head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.nf-tools__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 12px;
+	margin-top: 20px;
+}
+
+.nf-integrations__suggest {
+	align-items: center;
+	padding: 12px 16px;
+	border-radius: 8px;
+	background: var(--nf-stone-50);
+}
+
+.nf-integrations__suggest p {
+	margin: 0;
+}
+
+.nf-integrations__card {
+	margin: 0;
+	padding: 16px 20px;
+}
+
+.nf-integrations__group {
+	margin-top: 24px;
+}
+
+.nf-integrations__group .nf-tools__subtitle {
+	margin: 0;
+}
+
+.nf-tools__row .components-base-control {
+	flex: 0 1 320px;
+}
+
+.nf-tools__label {
+	display: block;
+	margin-bottom: 8px;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1.4;
+	text-transform: uppercase;
+}
+
+.nf-tools__file-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+
+.nf-tools__file-row .nf-muted {
+	overflow-wrap: anywhere;
+}
+
+.nf-tools__pick {
+	margin: 20px 0 0;
+	padding: 0;
+	border: 0;
+}
+
+.nf-tools__pick-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 16px;
+}
+
+.nf-tools__pick-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+	gap: 8px 16px;
+	max-height: 280px;
+	margin: 12px 0 0;
+	padding: 12px 16px;
+	overflow-y: auto;
+	list-style: none;
+	border: 1px solid var(--nf-border);
+	border-radius: var(--nf-radius);
+}
+
+.nf-tools__pick-list li {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.nf-tools__stats {
+	margin: 20px 0 0;
+}
+
+.nf-tools__block {
+	margin-top: 20px;
+}
+
+.nf-tools__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nf-tools__chips li,
+.nf-tools__refs li {
+	margin: 0;
+}
+
+.nf-tools__refs {
+	margin: 8px 0 0;
+	padding-left: 20px;
+	list-style: disc;
+	overflow-wrap: anywhere;
+}
+
+.nf-tools__actions {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 16px;
+	margin-top: 20px;
+}
+
+.nf-tools__job {
+	margin-top: 20px;
+	padding: 16px 20px;
+	border-left: 4px solid var(--nf-stone-300);
+	border-radius: 4px;
+	background: var(--nf-stone-25);
+}
+
+.nf-tools__job--success {
+	border-color: var(--nf-green-700);
+	background: var(--nf-green-50);
+}
+
+.nf-tools__job--warning {
+	border-color: var(--nf-amber-800);
+	background: var(--nf-amber-50);
+}
+
+.nf-tools__job--error {
+	border-color: var(--nf-red-700);
+	background: var(--nf-red-50);
+}
+
+.nf-tools__status .components-spinner {
+	margin: 0 8px 0 0;
+}
+
+.nf-tools__table {
+	width: 100%;
+	margin-top: 16px;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+
+.nf-tools__table :is(th, td) {
+	padding: 8px 12px 8px 0;
+	border-top: 1px solid var(--nf-stone-200);
+	font-weight: 400;
+	text-align: start;
+	vertical-align: top;
+	overflow-wrap: anywhere;
+}
+
+.nf-tools__table thead th {
+	border-top: 0;
+	color: var(--nf-muted);
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.nf-tools__job .nf-tools__table thead th {
+	color: var(--nf-text);
+}
+
+/* Switch panel */
+.nf-switch {
+	margin-bottom: 32px;
+}
+
+.nf-switch__list > li {
+	margin: 0;
+}
+
+.nf-tools .nf-switch__clear {
+	margin-top: 16px;
+}
+
+.nf-switch__other {
+	margin: 24px 0 0;
+}
+
+.nf-switch__list {
+	grid-template-columns: 1fr;
+}
+
+.nf-switch__fields,
+.nf-switch__reasons,
+.nf-switch__places {
+	margin: 12px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nf-switch__field {
+	margin: 0;
+	padding: 16px 0;
+	border-top: 1px solid var(--nf-stone-200);
+}
+
+.nf-switch__field:last-child {
+	padding-bottom: 0;
+}
+
+.nf-switch__reasons li {
+	margin: 4px 0;
+	color: var(--nf-text);
+}
+
+.nf-switch__places li {
+	margin: 2px 0;
+	color: var(--nf-muted);
+	overflow-wrap: anywhere;
+}
+
+/* Health screen */
+.nf-badge--error {
+	background: var(--nf-red-50);
+	color: var(--nf-red-700);
+}
+
+.nf-health__checks {
+	/* Cards share each row, so a short last row has no empty slots */
+	display: flex;
+	flex-wrap: wrap;
+	margin-bottom: 24px;
+}
+
+.nf-health__checks > .nf-tools__card {
+	flex: 1 1 300px;
+	margin: 0;
+}
+
+.nf-health__jobs :is(th, td) {
+	padding-block: 10px;
+	vertical-align: middle;
+}
+
+.nf-health__jobs :is(th, td):first-child {
+	width: 40%;
+}
+
+.nf-health__jobs :is(th, td):nth-child(2) {
+	width: 18%;
+}
+
+.nf-health__jobs :is(th, td):nth-child(3) {
+	width: 12%;
+}
+
+.nf-health__jobs :is(th, td):last-child {
+	white-space: nowrap;
+	overflow-wrap: normal;
+}
+
+@media (max-width: 600px) {
+	.nf-health__jobs :is(th, td):first-child {
+		width: 40%;
+	}
+
+	.nf-health__jobs :is(th, td):nth-child(2) {
+		width: 32%;
+	}
+
+	/* Steps: of least use, and there is no room for it */
+	.nf-health__jobs :is(th, td):nth-child(3) {
+		display: none;
+	}
+}
+
+.nf-health__error {
+	display: block;
+	margin-top: 4px;
+	color: var(--nf-red-700);
+}
+
+/* AI: Create with AI card, follow-up panel */
+.nf-ai {
+	padding: 16px;
+	margin-bottom: 16px;
+}
+
+.nf-ai__title {
+	margin: 0 0 12px;
+	font-size: 14px;
+}
+
+.nf-ai__subtitle {
+	margin: 12px 0 4px;
+	font-size: 13px;
+}
+
+.nf-ai__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+	margin-top: 12px;
+}
+
+.nf-ai__count,
+.nf-ai__note {
+	color: var(--nf-muted, #50575e);
+	font-size: 12px;
+}
+
+.nf-ai__note {
+	margin: 12px 0 0;
+}
+
+.nf-ai__banner {
+	margin: 0 0 16px;
+	padding: 10px 14px;
+	border: 1px solid var(--nf-border);
+	border-left-width: 4px;
+	border-radius: var(--nf-radius);
+	background: var(--nf-surface);
+}
+
+.nf-ai__banner--settings {
+	margin: 12px 0 0;
+	border-left-color: var(--nf-orange-500);
+	background: var(--nf-orange-50);
+}
+
+.nf-ai__changes ul,
+.nf-ai__warnings {
+	margin: 0;
+	padding-left: 18px;
+	list-style: disc;
+}
+
+.nf-post-type-editor {
+	display: grid;
+	gap: 16px;
+	max-width: 880px;
+}
+
+.nf-post-type-panel {
+	display: grid;
+	gap: 16px;
+	padding: 20px;
+}
+
+.nf-post-type-panel__title {
+	margin: 0;
+	font-size: 16px;
+}
+
+.nf-post-type-labels,
+.nf-post-type-supports {
+	display: grid;
+	gap: 12px 24px;
+	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.nf-post-type-supports {
+	border: 0;
+	margin: 0;
+	padding: 0;
+}
+
+.nf-post-type-editor__actions {
+	display: flex;
+	gap: 8px;
+}
+
+.nf-post-type-collections {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nf-post-type-collections li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 10px 12px;
+	border: 1px solid var(--nf-border);
+	border-radius: var(--nf-radius-sm);
+	background: var(--nf-stone-25);
+}
+
+.nf-post-type-collections a {
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.nf-post-type-collections a:hover,
+.nf-post-type-collections a:focus-visible {
+	text-decoration: underline;
+}
+
+/* The panel is a grid; keep its action button at its own width. */
+.nf-post-type-panel > .components-button {
+	justify-self: start;
+}
+
 /* Options page edit page */
 .nf-icon-picker {
 	/* A fieldset is as wide as its content by default; long custom values must not stretch the card. */

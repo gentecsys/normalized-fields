@@ -18,6 +18,7 @@ const JOB_NAMES = {
 	port_objects: __( 'Port from ACF', 'normalized-fields' ),
 	verify_group: __( 'Compare with ACF', 'normalized-fields' ),
 	port_verify: __( 'Compare with ACF', 'normalized-fields' ),
+	post_type_posts: __( 'Move or trash post type posts', 'normalized-fields' ),
 };
 
 const JOB_STATUS = {
