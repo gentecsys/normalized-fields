@@ -291,19 +291,28 @@ class PgsqlConnectionLayerTest extends TestCase {
 	}
 
 	public function test_killed_connection_drill_reconnects(): void {
-		$conn = new PgsqlConnection( $this->liveConfig(), $this->breaker(), null, static function (): void {} );
-		$pid  = $conn->transaction( static fn( PDO $pdo ) => (int) $pdo->query( 'SELECT pg_backend_pid()' )->fetchColumn() );
-		$cfg  = $this->liveConfig();
+		$b     = $this->breaker();
+		$conn  = new PgsqlConnection( $this->liveConfig(), $b, null, static function (): void {} );
+		$pid   = $conn->transaction( static fn( PDO $pdo ) => (int) $pdo->query( 'SELECT pg_backend_pid()' )->fetchColumn() );
+		$cfg   = $this->liveConfig();
 		$admin = new PDO( $cfg->dsn(), $cfg->user, $cfg->password(), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
 		$admin->query( 'SELECT pg_terminate_backend(' . $pid . ')' )->fetchColumn();
+		usleep( 100000 );
+		// Dropped while idle: nothing had run, so the same call reconnects and the breaker counts nothing.
+		$new = $conn->transaction( static fn( PDO $pdo ) => (int) $pdo->query( 'SELECT pg_backend_pid()' )->fetchColumn() );
+		$this->assertNotSame( $pid, $new, 'The call opened a new connection.' );
+		$b->recordFailure();
+		$b->recordFailure();
+		$this->assertTrue( $b->allow(), 'The idle drop was not counted: two more failures stay under the threshold.' );
+		$b->recordSuccess();
+		// Dropped in the middle of work: that surfaces (a retry could run the work twice), and the next call reconnects.
 		try {
-			$conn->transaction( static fn( PDO $pdo ) => $pdo->query( 'SELECT 1' ) );
+			$conn->transaction( static fn( PDO $pdo ) => $pdo->query( 'SELECT pg_terminate_backend(pg_backend_pid())' )->fetchColumn() );
 			$this->fail( 'Expected the dropped link to surface.' );
 		} catch ( PgsqlUnavailableException ) {
 			$this->assertTrue( true );
 		}
-		$new = $conn->transaction( static fn( PDO $pdo ) => (int) $pdo->query( 'SELECT pg_backend_pid()' )->fetchColumn() );
-		$this->assertNotSame( $pid, $new, 'The next call opened a new connection.' );
+		$this->assertNotSame( $new, $conn->transaction( static fn( PDO $pdo ) => (int) $pdo->query( 'SELECT pg_backend_pid()' )->fetchColumn() ) );
 	}
 
 	public function test_nothing_listens_drill_is_fast_and_the_breaker_recovers_when_the_server_returns(): void {

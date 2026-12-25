@@ -73,13 +73,28 @@ final class PgsqlConnection {
 	 * @throws Throwable Any other error from $fn.
 	 */
 	public function transaction( callable $fn ): mixed {
-		$pdo = $this->pdo();
+		$reused = null !== $this->pdo;
+		$pdo    = $this->pdo();
 		try {
-			$pdo->beginTransaction();
-			$pdo->exec( 'SET LOCAL search_path TO ' . $this->config->schema . ', pg_catalog' );
-			$pdo->exec( 'SET LOCAL statement_timeout = ' . $this->config->statementTimeoutMs );
+			try {
+				$this->begin( $pdo );
+			} catch ( Throwable $e ) {
+				if ( ! $reused || ! self::isOutage( $e ) ) {
+					throw $e;
+				}
+				// A kept connection that died while idle (server restart, pooler idle timeout): nothing has run yet,
+				// so open a fresh one once instead of failing the call and counting it against the breaker.
+				$this->rollBack( $pdo );
+				$this->pdo = null;
+				$pdo       = $this->pdo();
+				$this->begin( $pdo );
+			}
 			$result = $fn( $pdo );
 			$pdo->commit();
+		} catch ( PgsqlUnavailableException $e ) {
+			// The reconnect failed (pdo() has counted it), or the unit of work passed one up.
+			$this->rollBack( $pdo );
+			throw $e;
 		} catch ( Throwable $e ) {
 			$this->rollBack( $pdo );
 			if ( ! self::isOutage( $e ) ) {
@@ -93,6 +108,18 @@ final class PgsqlConnection {
 		}
 		$this->breaker->recordSuccess();
 		return $result;
+	}
+
+	/**
+	 * Start the transaction with its local settings.
+	 *
+	 * @param PDO $pdo Connection.
+	 * @return void
+	 */
+	private function begin( PDO $pdo ): void {
+		$pdo->beginTransaction();
+		$pdo->exec( 'SET LOCAL search_path TO ' . $this->config->schema . ', pg_catalog' );
+		$pdo->exec( 'SET LOCAL statement_timeout = ' . $this->config->statementTimeoutMs );
 	}
 
 	/**
