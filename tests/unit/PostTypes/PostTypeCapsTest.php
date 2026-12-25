@@ -107,4 +107,22 @@ class PostTypeCapsTest extends WP_UnitTestCase {
 		$this->assertTrue( get_role( 'author' )->has_cap( 'edit_nfbooks' ) );
 		get_role( 'author' )->remove_cap( 'edit_nfbooks' );
 	}
+
+	/**
+	 * A capability type that would produce WordPress's own capabilities is refused and never granted.
+	 */
+	public function test_core_capability_clash(): void {
+		$this->assertTrue( PostTypeCaps::clashes( 'user' ) );
+		$this->assertTrue( PostTypeCaps::clashes( 'plugin' ) );
+		$this->assertFalse( PostTypeCaps::clashes( 'book' ) );
+		$def = PostTypeValidator::validate(
+			array(
+				'key'            => 'user',
+				'singular'       => 'User',
+				'capability_own' => true,
+			)
+		);
+		$this->assertArrayHasKey( 'capability_type', $def->get_error_data()['errors'] );
+		$this->assertSame( array(), PostTypeCaps::wanted( array( 'x' => array( 'capability_type' => 'plugin' ) ) ) );
+	}
 }

@@ -30,6 +30,29 @@ final class PostTypeCaps {
 	private const CORE = array( 'post', 'page' );
 
 	/**
+	 * Names a custom capability type must not produce: they would hand out WordPress's own capabilities
+	 * (the type `user` gives `edit_users`, `plugin` gives `edit_plugins`).
+	 */
+	private const CORE_CAPS = array(
+		'edit_users', 'delete_users', 'create_users', 'list_users', 'remove_users', 'promote_users',
+		'edit_plugins', 'delete_plugins', 'install_plugins', 'activate_plugins', 'update_plugins',
+		'edit_themes', 'delete_themes', 'install_themes', 'switch_themes', 'update_themes',
+		'edit_files', 'edit_dashboard', 'moderate_comments', 'manage_options', 'manage_categories',
+		'manage_links', 'unfiltered_html', 'upload_files', 'update_core', 'delete_site', 'import', 'export',
+		'customize', 'edit_theme_options', 'resume_plugins', 'resume_themes', 'read',
+	);
+
+	/**
+	 * Whether a custom capability type would clash with a WordPress capability.
+	 *
+	 * @param string $capability_type Capability type.
+	 * @return bool
+	 */
+	public static function clashes( string $capability_type ): bool {
+		return self::isCustom( $capability_type ) && array() !== array_intersect( self::names( $capability_type ), self::CORE_CAPS );
+	}
+
+	/**
 	 * Whether a capability type needs grants.
 	 *
 	 * @param string $capability_type Capability type of a definition.
@@ -72,7 +95,7 @@ final class PostTypeCaps {
 		$out = array();
 		foreach ( $defs as $def ) {
 			$type = (string) ( $def['capability_type'] ?? 'post' );
-			if ( ! self::isCustom( $type ) ) {
+			if ( ! self::isCustom( $type ) || self::clashes( $type ) ) {
 				continue;
 			}
 			$roles = array_merge( array( 'administrator' ), array_map( 'strval', (array) ( $def['capability_roles'] ?? array() ) ) );

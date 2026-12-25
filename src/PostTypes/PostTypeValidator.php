@@ -244,6 +244,9 @@ final class PostTypeValidator {
 		if ( ! empty( $input['capability_own'] ) && '' !== $key ) {
 			$d['capability_type'] = sanitize_key( $key );
 		}
+		if ( PostTypeCaps::clashes( $d['capability_type'] ) ) {
+			$errors['capability_type'] = __( 'These capability names belong to WordPress itself. Use another key or capability type.', 'normalized-fields' );
+		}
 		$roles = is_array( $input['capability_roles'] ?? null ) ? array_map( 'sanitize_key', array_map( 'strval', $input['capability_roles'] ) ) : array();
 		if ( isset( $lookups['roles'] ) ) {
 			$roles = array_values( array_intersect( $roles, (array) ( $lookups['roles'] )() ) );
