@@ -179,7 +179,7 @@ final class PgsqlMigrator {
 	 * @throws RuntimeException Always.
 	 */
 	private function fail( PgsqlMigrationInterface $migration, \Throwable $e ): never {
-		$locked = $e instanceof RuntimeException && str_contains( $e->getMessage(), 'running' );
+		$locked  = $e instanceof RuntimeException && str_contains( $e->getMessage(), 'running' );
 		$message = $locked ? $e->getMessage() : sprintf( 'PostgreSQL migration %d failed: %s', $migration->version(), $e->getMessage() );
 		throw new RuntimeException( $message, 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 	}
