@@ -111,10 +111,13 @@ test.describe( 'post types', () => {
 		// The type shows in the admin menu after a page load.
 		await page.goto( '/wp-admin/index.php' );
 		await expect(
-			page.locator( '#adminmenu' ).getByRole( 'link', {
-				name: PLURAL,
-				exact: true,
-			} )
+			page
+				.locator( '#adminmenu' )
+				.getByRole( 'link', {
+					name: PLURAL,
+					exact: true,
+				} )
+				.first()
 		).toBeVisible();
 
 		// Add a post of the type.
