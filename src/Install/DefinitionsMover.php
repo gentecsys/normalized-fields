@@ -121,8 +121,12 @@ final class DefinitionsMover {
 			if ( false !== get_option( $names[0], false ) ) {
 				$out['options'][] = $names[0];
 			}
-			if ( Upgrader::isCurrent() && array() !== ( new DefinitionStore( nf_db() ) )->all( DefinitionKind::from( $kind ) ) ) {
-				$out['table'][] = $kind;
+			try {
+				if ( Upgrader::isCurrent() && array() !== ( new DefinitionStore( nf_db() ) )->all( DefinitionKind::from( $kind ) ) ) {
+					$out['table'][] = $kind;
+				}
+			} catch ( \NF\Backend\Pgsql\PgsqlUnavailableException $e ) {
+				break; // Backend down: Health reports it through the definitions source.
 			}
 		}
 		return $out;
