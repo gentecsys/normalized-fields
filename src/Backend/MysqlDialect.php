@@ -39,10 +39,10 @@ class MysqlDialect implements DialectInterface {
 	 * @return string
 	 */
 	public function upsert( string $table, array $keyColumns, array $valueColumns ): string {
+		// No value columns: keep the row as it is (a self-assignment), like PostgreSQL's DO NOTHING.
 		$all    = array_merge( $keyColumns, $valueColumns );
 		$cols   = implode( ', ', array_map( array( $this, 'quoteIdentifier' ), $all ) );
 		$marks  = implode( ', ', array_fill( 0, count( $all ), '?' ) );
-		// No value columns: keep the row as it is (a self-assignment), like PostgreSQL's DO NOTHING.
 		$update = implode(
 			', ',
 			array_map(
