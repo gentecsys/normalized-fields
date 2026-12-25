@@ -128,10 +128,10 @@ final class PhpExporter {
 		$out   = $pad . ( '' !== $guard ? 'if ( ! ' . $guard . '( ' . $this->scalar( $subject ) . ' ) ) {' : "if ( function_exists( '" . $callee . "' ) ) {" ) . "\n";
 		$parts = array();
 		foreach ( $lead as $value ) {
-			$parts[] = $this->value( $value, strlen( $open ) );
+			$parts[] = $open . "\t" . $this->value( $value, strlen( $open ) + 1 );
 		}
-		$parts[] = $this->value( $args, strlen( $open ) );
-		$out    .= $open . $callee . '( ' . implode( ', ', $parts ) . " );\n";
+		$parts[] = $open . "\t" . $this->value( $args, strlen( $open ) + 1 );
+		$out    .= $open . $callee . "(\n" . implode( ",\n", $parts ) . ",\n" . $open . ");\n";
 		$out    .= $pad . "}\n";
 		return $out;
 	}
