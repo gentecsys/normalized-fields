@@ -1,6 +1,6 @@
 <?php
 /**
- * PHPUnit hook: collections and options pages never carry over from one test to the next.
+ * PHPUnit hook: collections, options pages and the field map in memory never carry over from one test to the next.
  *
  * @package NF
  */
@@ -26,12 +26,29 @@ final class CleanDefinitionsHook implements BeforeTestHook {
 	private static bool $ready = false;
 
 	/**
+	 * How many NF tables the schema made.
+	 *
+	 * @var int
+	 */
+	private static int $tables = 0;
+
+	/**
 	 * Whether the table already exists, so a test does not run DDL (which would commit its transaction).
 	 *
 	 * @return bool
 	 */
 	public static function tableReady(): bool {
 		return self::$ready;
+	}
+
+	/**
+	 * Real (not temporary) NF tables now.
+	 *
+	 * @return int
+	 */
+	private static function count(): int {
+		global $wpdb;
+		return count( (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'nf_' ) . '%' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	/**
@@ -47,16 +64,21 @@ final class CleanDefinitionsHook implements BeforeTestHook {
 		}
 		$suppress = $wpdb->suppress_errors( true );
 		try {
-			if ( ! self::$ready ) {
+			// Between tests, outside any test transaction, so the DDL commits nothing a test wrote. Again when a
+			// test dropped NF tables, as tests that run the upgrader do.
+			if ( ! self::$ready || self::count() < self::$tables ) {
 				Schema::install();
 				update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
-				self::$ready = true;
+				self::$ready  = true;
+				self::$tables = self::count();
 			}
 			$db = nf_db();
 			foreach ( array( DefinitionKind::Collection, DefinitionKind::OptionsPage ) as $kind ) {
 				$db->execute( 'DELETE FROM ' . $db->table( 'nf_definitions' ) . ' WHERE kind = ' . "'" . $kind->value . "'" );
 			}
 			DefinitionReader::forget();
+			// The test before was rolled back: what the field map holds in memory may describe rows that are gone.
+			\NF\Plugin::fields()->flush();
 		} catch ( \Throwable $e ) {
 			unset( $e ); // The table does not exist yet.
 		}
