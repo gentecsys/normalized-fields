@@ -100,7 +100,7 @@ final class Bundle {
 		$valid = true;
 		foreach ( $plan as $row ) {
 			unset( $row['def'], $row['raw'] );
-			$valid   = $valid && array() === $row['errors'];
+			$valid   = $valid && ( 'skip' === $row['action'] || array() === $row['errors'] );
 			$items[] = $row;
 		}
 		return array(
@@ -124,7 +124,7 @@ final class Bundle {
 		}
 		$errors = array();
 		foreach ( $plan as $row ) {
-			if ( array() !== $row['errors'] ) {
+			if ( 'skip' !== $row['action'] && array() !== $row['errors'] ) {
 				$errors[ $row['kind'] . ':' . $row['key'] ] = array_values( $row['errors'] );
 			}
 		}
@@ -208,7 +208,7 @@ final class Bundle {
 				$choice = is_array( $choices[ $id ] ?? null ) ? $choices[ $id ] : array( 'action' => (string) ( $choices[ $id ] ?? '' ) );
 				$exists = isset( $stored[ $key ] );
 				if ( $exists ) {
-					$validated = $this->validate( $kind, $raw, $this->taken( $kind, $key, $claimed ) );
+					$validated = $this->validate( $kind, $raw, $this->taken( $kind, $key, $claimed ), true );
 					if ( is_wp_error( $validated ) ) {
 						$row['status']   = 'invalid';
 						$row['errors'][] = $validated->get_error_message();
@@ -234,7 +234,7 @@ final class Bundle {
 				}
 				if ( 'skip' !== $row['action'] && array() === $row['errors'] ) {
 					$own       = 'replace' === $row['action'] && $exists ? $key : '';
-					$validated = $this->validate( $kind, $raw, $this->taken( $kind, $own, $claimed ) );
+					$validated = $this->validate( $kind, $raw, $this->taken( $kind, $own, $claimed ), '' !== $own );
 					if ( is_wp_error( $validated ) ) {
 						$row['errors'][] = $validated->get_error_message();
 					} elseif ( 'options_pages' === $kind && ! isset( $stored[ $validated['slug'] ] ) && OptionsPageRegistry::clashesWithAdmin( $validated['slug'] ) ) {
@@ -270,12 +270,13 @@ final class Bundle {
 	 * @param string              $kind  Kind.
 	 * @param array<string,mixed> $raw   Raw item.
 	 * @param string[]            $taken Keys that are taken.
+	 * @param bool                $own   Whether an existing definition is being replaced.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	private function validate( string $kind, array $raw, array $taken ): array|\WP_Error {
+	private function validate( string $kind, array $raw, array $taken, bool $own ): array|\WP_Error {
 		return match ( $kind ) {
-			'post_types'    => PostTypeValidator::validate( $raw, $taken ),
-			'taxonomies'    => TaxonomyValidator::validate( $raw, $taken ),
+			'post_types'    => PostTypeValidator::validate( $raw, $taken, $this->types->lookups( $raw, $own ) ),
+			'taxonomies'    => TaxonomyValidator::validate( $raw, $taken, $this->taxonomies->lookups( $own ) ),
 			default         => OptionsPageRegistry::validate( $raw, $taken ),
 		};
 	}

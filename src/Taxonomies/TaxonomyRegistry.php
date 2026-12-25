@@ -259,7 +259,7 @@ final class TaxonomyRegistry {
 	 * @param bool $own Whether an existing NF definition is edited, so its own registration is no clash.
 	 * @return array<string,callable>
 	 */
-	private function lookups( bool $own ): array {
+	public function lookups( bool $own ): array {
 		$compiled = self::compiled();
 		return array(
 			'exists'     => static fn( string $key ): bool => ! $own && taxonomy_exists( $key ) && ! isset( $compiled[ $key ] ),

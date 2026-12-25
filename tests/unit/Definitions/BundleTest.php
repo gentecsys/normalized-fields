@@ -263,6 +263,55 @@ class BundleTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A key that code already registered is invalid in the preview and writes nothing.
+	 */
+	public function test_registered_key_clash_is_caught_up_front(): void {
+		register_post_type( 'nf_code_type', array( 'public' => true ) );
+		$bundle  = array(
+			'nf_schema_version' => 1,
+			'post_types'        => array(
+				array(
+					'key'      => 'nf_fresh',
+					'singular' => 'Fresh',
+				),
+				array(
+					'key'      => 'nf_code_type',
+					'singular' => 'Code',
+				),
+			),
+		);
+		$preview = $this->bundle()->preview( $bundle );
+		$this->assertFalse( $preview['valid'] );
+		$this->assertSame( 'new', $preview['items'][0]['status'] );
+		$this->assertNotSame( array(), $preview['items'][1]['errors'] );
+		$result = $this->bundle()->apply( $bundle, array() );
+		$this->assertArrayHasKey( 'post_types:nf_code_type', $result['errors'] );
+		$this->assertNull( $this->types->find( 'nf_fresh' ) );
+		unregister_post_type( 'nf_code_type' );
+	}
+
+	/**
+	 * An invalid change to a stored item does not block the rest when it is skipped.
+	 */
+	public function test_skipped_invalid_item_does_not_block(): void {
+		$this->seed();
+		$bundle                              = $this->bundle()->export( array( 'post_types' => array() ) );
+		$bundle['post_types'][0]['singular'] = '';
+		$bundle['taxonomies']                = array(
+			array(
+				'key'      => 'nf_mood',
+				'singular' => 'Mood',
+			),
+		);
+		$this->assertTrue( $this->bundle()->preview( $bundle )['valid'] );
+		$result = $this->bundle()->apply( $bundle, array() );
+		$this->assertSame( array(), $result['errors'] );
+		$this->assertSame( array( 'taxonomies:nf_mood' ), $result['saved'] );
+		$result = $this->bundle()->apply( $bundle, array( 'post_types:nf_book' => 'replace' ) );
+		$this->assertArrayHasKey( 'post_types:nf_book', $result['errors'] );
+	}
+
+	/**
 	 * REST: administrators only; preview then import.
 	 */
 	public function test_rest_routes(): void {

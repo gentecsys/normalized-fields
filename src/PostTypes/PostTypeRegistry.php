@@ -343,7 +343,7 @@ final class PostTypeRegistry {
 	 * @param bool                $own   Whether an existing NF definition is edited, so its own registration is no clash.
 	 * @return array<string,callable>
 	 */
-	private function lookups( array $input, bool $own = false ): array {
+	public function lookups( array $input, bool $own = false ): array {
 		unset( $input );
 		$compiled = self::compiled();
 		return array(
