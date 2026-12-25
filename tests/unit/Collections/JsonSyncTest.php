@@ -27,6 +27,7 @@ class JsonSyncTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
+		$this->reset_definitions();
 		$this->dir = get_temp_dir() . 'nf-json-' . wp_generate_password( 8, false );
 		add_filter( 'nf/collections/json_dir', fn() => $this->dir );
 	}

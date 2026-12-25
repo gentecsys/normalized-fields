@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 use NF\Definitions\DefinitionKind;
 use NF\Definitions\DefinitionReader;
+use NF\Install\Schema;
+use NF\Install\Upgrader;
 use PHPUnit\Runner\BeforeTestHook;
 
 /**
@@ -17,7 +19,14 @@ use PHPUnit\Runner\BeforeTestHook;
 final class CleanDefinitionsHook implements BeforeTestHook {
 
 	/**
-	 * Delete stored collections and options pages when the table exists.
+	 * Whether the table and the schema version were set up in this run.
+	 *
+	 * @var bool
+	 */
+	private static bool $ready = false;
+
+	/**
+	 * Create the table once, then delete stored collections and options pages.
 	 *
 	 * @param string $test Test name.
 	 * @return void
@@ -29,6 +38,11 @@ final class CleanDefinitionsHook implements BeforeTestHook {
 		}
 		$suppress = $wpdb->suppress_errors( true );
 		try {
+			if ( ! self::$ready ) {
+				Schema::install();
+				update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
+				self::$ready = true;
+			}
 			$db = nf_db();
 			foreach ( array( DefinitionKind::Collection, DefinitionKind::OptionsPage ) as $kind ) {
 				$db->execute( 'DELETE FROM ' . $db->table( 'nf_definitions' ) . ' WHERE kind = ' . "'" . $kind->value . "'" );

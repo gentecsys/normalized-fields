@@ -19,6 +19,14 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	use ResetsDefinitions;
 
 	/**
+	 * Start with no stored definitions.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+		$this->reset_definitions();
+	}
+
+	/**
 	 * Reset state.
 	 */
 	public function tear_down(): void {

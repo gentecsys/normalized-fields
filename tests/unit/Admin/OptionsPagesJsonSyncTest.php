@@ -44,6 +44,7 @@ class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
+		$this->reset_definitions();
 		$this->dir = get_temp_dir() . 'nf-opt-json-' . wp_generate_password( 8, false );
 		add_filter( 'nf/collections/json_dir', fn() => $this->dir );
 		update_option( JsonSync::OPTION, '1' );
