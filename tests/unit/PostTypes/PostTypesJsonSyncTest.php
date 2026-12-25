@@ -5,12 +5,12 @@
  * @package NF
  */
 
-require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
-
 use NF\Collections\CollectionRepository;
 use NF\Collections\JsonSync;
 use NF\PostTypes\PostTypeRegistry;
 use NF\PostTypes\PostTypesJsonSync;
+
+require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
 
 /**
  * The file follows the database when the sync is on, is read back when edited, and is left alone on a conflict.
