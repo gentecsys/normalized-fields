@@ -127,43 +127,43 @@ final class TaxonomyValidator {
 	 */
 	public static function generatedLabels( string $singular, string $plural ): array {
 		return array(
-			'name'          => $plural,
-			'singular_name' => $singular,
+			'name'                  => $plural,
+			'singular_name'         => $singular,
 			/* translators: %s: plural label. */
-			'search_items' => sprintf( __( 'Search %s', 'normalized-fields' ), $plural ),
+			'search_items'          => sprintf( __( 'Search %s', 'normalized-fields' ), $plural ),
 			/* translators: %s: plural label. */
-			'popular_items' => sprintf( __( 'Popular %s', 'normalized-fields' ), $plural ),
+			'popular_items'         => sprintf( __( 'Popular %s', 'normalized-fields' ), $plural ),
 			/* translators: %s: plural label. */
-			'all_items' => sprintf( __( 'All %s', 'normalized-fields' ), $plural ),
+			'all_items'             => sprintf( __( 'All %s', 'normalized-fields' ), $plural ),
 			/* translators: %s: singular label. */
-			'parent_item' => sprintf( __( 'Parent %s', 'normalized-fields' ), $singular ),
+			'parent_item'           => sprintf( __( 'Parent %s', 'normalized-fields' ), $singular ),
 			/* translators: %s: singular label. */
-			'parent_item_colon' => sprintf( __( 'Parent %s:', 'normalized-fields' ), $singular ),
+			'parent_item_colon'     => sprintf( __( 'Parent %s:', 'normalized-fields' ), $singular ),
 			/* translators: %s: singular label. */
-			'edit_item' => sprintf( __( 'Edit %s', 'normalized-fields' ), $singular ),
+			'edit_item'             => sprintf( __( 'Edit %s', 'normalized-fields' ), $singular ),
 			/* translators: %s: singular label. */
-			'view_item' => sprintf( __( 'View %s', 'normalized-fields' ), $singular ),
+			'view_item'             => sprintf( __( 'View %s', 'normalized-fields' ), $singular ),
 			/* translators: %s: singular label. */
-			'update_item' => sprintf( __( 'Update %s', 'normalized-fields' ), $singular ),
+			'update_item'           => sprintf( __( 'Update %s', 'normalized-fields' ), $singular ),
 			/* translators: %s: singular label. */
-			'add_new_item' => sprintf( __( 'Add new %s', 'normalized-fields' ), $singular ),
+			'add_new_item'          => sprintf( __( 'Add new %s', 'normalized-fields' ), $singular ),
 			/* translators: %s: singular label. */
-			'new_item_name' => sprintf( __( 'New %s name', 'normalized-fields' ), $singular ),
+			'new_item_name'         => sprintf( __( 'New %s name', 'normalized-fields' ), $singular ),
 			/* translators: %s: plural label. */
-			'add_or_remove_items' => sprintf( __( 'Add or remove %s', 'normalized-fields' ), $plural ),
+			'add_or_remove_items'   => sprintf( __( 'Add or remove %s', 'normalized-fields' ), $plural ),
 			/* translators: %s: plural label. */
 			'choose_from_most_used' => sprintf( __( 'Choose from the most used %s', 'normalized-fields' ), $plural ),
 			/* translators: %s: plural label. */
-			'not_found' => sprintf( __( 'No %s found', 'normalized-fields' ), $plural ),
+			'not_found'             => sprintf( __( 'No %s found', 'normalized-fields' ), $plural ),
 			/* translators: %s: plural label. */
-			'no_terms' => sprintf( __( 'No %s', 'normalized-fields' ), $plural ),
+			'no_terms'              => sprintf( __( 'No %s', 'normalized-fields' ), $plural ),
 			/* translators: %s: plural label. */
-			'items_list' => sprintf( __( '%s list', 'normalized-fields' ), $plural ),
+			'items_list'            => sprintf( __( '%s list', 'normalized-fields' ), $plural ),
 			/* translators: %s: plural label. */
 			'items_list_navigation' => sprintf( __( '%s list navigation', 'normalized-fields' ), $plural ),
 			/* translators: %s: plural label. */
-			'back_to_items' => sprintf( __( 'Back to %s', 'normalized-fields' ), $plural ),
-			'menu_name'     => $plural,
+			'back_to_items'         => sprintf( __( 'Back to %s', 'normalized-fields' ), $plural ),
+			'menu_name'             => $plural,
 		);
 	}
 

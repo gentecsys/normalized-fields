@@ -255,9 +255,9 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		wp_insert_term( 'Jazz', 'nf_genre' );
 		wp_insert_term( 'Rock', 'nf_genre' );
 
-		$delete = new WP_REST_Request( 'DELETE', '/nf/v1/admin/taxonomies/nf_genre' );
+		$delete        = new WP_REST_Request( 'DELETE', '/nf/v1/admin/taxonomies/nf_genre' );
 		$delete['key'] = 'nf_genre';
-		$answer = $controller->delete( $delete );
+		$answer        = $controller->delete( $delete );
 		$this->assertSame( 2, $answer->get_data()['kept'] );
 		$this->assertSame( array(), ( new TaxonomyRegistry() )->all() );
 		$this->assertSame( 2, (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM {$GLOBALS['wpdb']->term_taxonomy} WHERE taxonomy = 'nf_genre'" ) );

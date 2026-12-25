@@ -123,13 +123,13 @@ final class TaxonomyRegistry {
 		} while ( isset( $stored[ $next ] ) || taxonomy_exists( $next ) );
 		return $this->save(
 			array(
-				'key'      => $next,
-				'singular' => sprintf(
+				'key'          => $next,
+				'singular'     => sprintf(
 					/* translators: %s: taxonomy label. */
 					__( '%s (copy)', 'normalized-fields' ),
 					$def['singular']
 				),
-				'plural' => sprintf(
+				'plural'       => sprintf(
 					/* translators: %s: taxonomy plural label. */
 					__( '%s (copy)', 'normalized-fields' ),
 					$def['plural']
@@ -180,7 +180,7 @@ final class TaxonomyRegistry {
 				'with_front'   => (bool) $def['rewrite_with_front'],
 				'hierarchical' => (bool) $def['rewrite_hierarchical'],
 			) : false,
-			'query_var' => '' !== $def['query_var'] ? $def['query_var'] : $public,
+			'query_var'          => '' !== $def['query_var'] ? $def['query_var'] : $public,
 		);
 		if ( 'none' === $def['meta_box'] ) {
 			$args['meta_box_cb'] = false;
@@ -258,12 +258,12 @@ final class TaxonomyRegistry {
 	private function lookups( bool $own ): array {
 		$compiled = self::compiled();
 		return array(
-			'exists' => static fn( string $key ): bool => ! $own && taxonomy_exists( $key ) && ! isset( $compiled[ $key ] ),
-			'pages'  => static function ( string $slug ): bool {
+			'exists'     => static fn( string $key ): bool => ! $own && taxonomy_exists( $key ) && ! isset( $compiled[ $key ] ),
+			'pages'      => static function ( string $slug ): bool {
 				$page = get_page_by_path( $slug, OBJECT, 'page' );
 				return $page instanceof \WP_Post && 'trash' !== $page->post_status;
 			},
-			'slugs' => static function ( string $key ): array {
+			'slugs'      => static function ( string $key ): array {
 				$slugs = array();
 				foreach ( get_post_types( array(), 'objects' ) as $type ) {
 					if ( is_array( $type->rewrite ) ) {
