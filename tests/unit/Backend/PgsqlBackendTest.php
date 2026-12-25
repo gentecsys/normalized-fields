@@ -162,4 +162,54 @@ class PgsqlBackendTest extends TestCase {
 		$this->assertCount( 1, $rows );
 		$this->assertArrayHasKey( 'Collation', $rows[0] );
 	}
+
+	public function test_caught_error_inside_transaction_keeps_it_usable(): void {
+		$db = $this->backend();
+		$db->transaction(
+			function () use ( $db ): void {
+				$db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'd' ) );
+				try {
+					$db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'd' ) );
+				} catch ( RuntimeException $e ) {
+					$this->assertSame( 'NF database error.', $e->getMessage() );
+				}
+				try {
+					$db->transaction( fn() => $db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'd' ) ) );
+				} catch ( RuntimeException $e ) {
+					$this->assertSame( 'NF database error.', $e->getMessage() );
+				}
+				$db->transaction( fn() => $db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'e' ) ) );
+			}
+		);
+		$this->assertCount( 2, $db->select( 'SELECT 1 FROM nf_fields WHERE k IN (?, ?)', array( 'd', 'e' ) ) );
+	}
+
+	public function test_timeout_inside_transaction_is_an_outage_and_backend_recovers(): void {
+		$db = $this->backend();
+		try {
+			$db->transaction( fn() => $db->select( 'SELECT pg_sleep(10)' ) );
+			$this->fail( 'Expected an outage.' );
+		} catch ( NF\Backend\Pgsql\PgsqlUnavailableException $e ) {
+			$this->assertStringContainsString( 'not available', $e->getMessage() );
+		}
+		$this->assertCount( 1, $db->select( 'SELECT 1 AS x' ) );
+	}
+
+	public function test_lost_link_inside_transaction_is_an_outage_and_backend_recovers(): void {
+		$db = $this->backend();
+		try {
+			$db->transaction(
+				function () use ( $db ): void {
+					$pid = $db->select( 'SELECT pg_backend_pid() AS pid' )[0]['pid'];
+					$db->select( 'SELECT pg_terminate_backend(?)', array( $pid ) );
+					$db->select( 'SELECT 1' );
+				}
+			);
+			$this->fail( 'Expected an outage.' );
+		} catch ( NF\Backend\Pgsql\PgsqlUnavailableException $e ) {
+			$this->assertStringContainsString( 'not available', $e->getMessage() );
+		}
+		$this->assertTrue( $db->ping() );
+		$this->assertCount( 1, $db->select( 'SELECT 1 AS x' ) );
+	}
 }

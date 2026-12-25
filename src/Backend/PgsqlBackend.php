@@ -11,6 +11,7 @@ namespace NF\Backend;
 
 use Closure;
 use NF\Backend\Pgsql\PgsqlConnection;
+use NF\Backend\Pgsql\PgsqlUnavailableException;
 use NF\Install\Pgsql\PgsqlSchema;
 use PDO;
 use PDOException;
@@ -58,6 +59,13 @@ final class PgsqlBackend implements BackendInterface {
 	 * @var int
 	 */
 	private int $insertId = 0;
+
+	/**
+	 * Keys of the locks this request holds, by name.
+	 *
+	 * @var array<string,int>
+	 */
+	private array $lockKeys = array();
 
 	/**
 	 * Constructor.
@@ -173,10 +181,20 @@ final class PgsqlBackend implements BackendInterface {
 	 * @throws \Throwable Whatever the callable throws, after rollback.
 	 */
 	public function transaction( callable $fn ): mixed {
-		if ( $this->depth > 0 ) {
+		if ( $this->depth > 0 && null !== $this->pdo ) {
+			// An inner call is a savepoint: if it fails and the caller catches that, the outer transaction stays usable.
+			$name = 'nf_sp_' . $this->depth;
 			++$this->depth;
+			$this->pdo->exec( 'SAVEPOINT ' . $name );
 			try {
-				return $fn();
+				$result = $fn();
+				$this->pdo->exec( 'RELEASE SAVEPOINT ' . $name );
+				return $result;
+			} catch ( \Throwable $e ) {
+				if ( ! $e instanceof PgsqlUnavailableException && ! ( $e instanceof PDOException && PgsqlConnection::isOutage( $e ) ) ) {
+					$this->pdo->exec( 'ROLLBACK TO SAVEPOINT ' . $name );
+				}
+				throw $e;
 			} finally {
 				--$this->depth;
 			}
@@ -221,8 +239,13 @@ final class PgsqlBackend implements BackendInterface {
 	 * @return bool
 	 */
 	public function tryLock( string $name ): bool {
-		$rows = $this->select( 'SELECT pg_try_advisory_lock(?) AS locked', array( $this->lockKey( $name ) ) );
-		return $this->isTrue( $rows[0]['locked'] ?? false );
+		$key  = $this->lockKey( $name );
+		$rows = $this->select( 'SELECT pg_try_advisory_lock(?) AS locked', array( $key ) );
+		$ok   = $this->isTrue( $rows[0]['locked'] ?? false );
+		if ( $ok ) {
+			$this->lockKeys[ $name ] = $key; // Unlock with the key taken, even if switch_blog changed the site since.
+		}
+		return $ok;
 	}
 
 	/**
@@ -232,7 +255,9 @@ final class PgsqlBackend implements BackendInterface {
 	 * @return void
 	 */
 	public function unlock( string $name ): void {
-		$this->select( 'SELECT pg_advisory_unlock(?) AS unlocked', array( $this->lockKey( $name ) ) );
+		$key = $this->lockKeys[ $name ] ?? $this->lockKey( $name );
+		unset( $this->lockKeys[ $name ] );
+		$this->select( 'SELECT pg_advisory_unlock(?) AS unlocked', array( $key ) );
 	}
 
 	/**
@@ -292,10 +317,23 @@ final class PgsqlBackend implements BackendInterface {
 	 * @return mixed
 	 */
 	private function run( Closure $work ): mixed {
-		if ( null !== $this->pdo ) {
-			return $this->wrap( fn(): mixed => $work( $this->pdo ) );
+		if ( null === $this->pdo ) {
+			return $this->wrap( fn(): mixed => $this->connection->transaction( $work ) );
 		}
-		return $this->wrap( fn(): mixed => $this->connection->transaction( $work ) );
+		// Inside transaction(): a failed statement must not poison the transaction for a caller that catches it.
+		$pdo = $this->pdo;
+		$pdo->exec( 'SAVEPOINT nf_stmt' );
+		try {
+			$result = $work( $pdo );
+			$pdo->exec( 'RELEASE SAVEPOINT nf_stmt' );
+			return $result;
+		} catch ( PDOException $e ) {
+			if ( PgsqlConnection::isOutage( $e ) ) {
+				throw $e; // The connection layer classifies it when the outer transaction unwinds.
+			}
+			$pdo->exec( 'ROLLBACK TO SAVEPOINT nf_stmt' );
+			throw $this->scrub( $e );
+		}
 	}
 
 	/**
@@ -309,13 +347,19 @@ final class PgsqlBackend implements BackendInterface {
 		try {
 			return $work();
 		} catch ( PDOException $e ) {
-			if ( '57014' === (string) $e->getCode() ) {
-				throw new \RuntimeException( 'NF database error: maximum statement execution time exceeded', 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
-			}
-			// Server text can name tables and columns; keep it in the log, out of the exception.
-			error_log( 'NF database error: ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-			throw new \RuntimeException( 'NF database error.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			throw $this->scrub( $e );
 		}
+	}
+
+	/**
+	 * Generic exception for a SQL error; the SQLSTATE goes to the log, the server text (it can hold values) does not.
+	 *
+	 * @param PDOException $e Error.
+	 * @return \RuntimeException
+	 */
+	private function scrub( PDOException $e ): \RuntimeException {
+		error_log( 'NF database error: SQLSTATE ' . preg_replace( '/[^0-9A-Z]/', '', (string) $e->getCode() ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+		return new \RuntimeException( 'NF database error.' );
 	}
 
 	/**
