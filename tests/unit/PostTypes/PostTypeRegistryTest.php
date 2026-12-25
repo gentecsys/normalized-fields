@@ -200,6 +200,8 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$copy = $registry->duplicate( 'nf_event' );
 		$this->assertSame( 'nf_event_2', $copy['key'] );
 		$this->assertFalse( $copy['active'] );
+		$this->assertSame( 'Event (copy)', $copy['singular'] );
+		$this->assertSame( $registry->find( 'nf_event' )['plural'] . ' (copy)', $copy['plural'], 'The list shows the plural, so the copy is told apart there too.' );
 		$this->assertTrue( $registry->delete( 'nf_event_2' ) );
 		$this->assertFalse( $registry->delete( 'nf_event_2' ) );
 	}

@@ -13,6 +13,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { copy, trash, unseen } from '@wordpress/icons';
 import { notify } from '../toasts/store';
 import {
+	errorText,
 	keyFromLabel,
 	listItems,
 	pluralFromSingular,
@@ -111,11 +112,13 @@ function AddModal( { onClose, onCreated } ) {
 		} catch ( e ) {
 			setBusy( false );
 			setError(
-				e?.message ||
+				errorText(
+					e,
 					__(
 						'The post type could not be added.',
 						'normalized-fields'
 					)
+				)
 			);
 		}
 	};
@@ -217,11 +220,13 @@ function DeleteModal( { items, closeModal, onDeleted, moveTo } ) {
 		} catch ( e ) {
 			setBusy( false );
 			setError(
-				e?.message ||
+				errorText(
+					e,
 					__(
 						'The post type could not be deleted.',
 						'normalized-fields'
 					)
+				)
 			);
 		}
 	};
@@ -346,8 +351,10 @@ export default function PostTypesScreen() {
 	const fail = ( e ) =>
 		notify(
 			'error',
-			e?.message ||
+			errorText(
+				e,
 				__( 'The post type could not be changed.', 'normalized-fields' )
+			)
 		);
 
 	const toggle = async ( item ) => {
@@ -512,7 +519,7 @@ export default function PostTypesScreen() {
 							</Badge>
 							{ cause && (
 								<span className="nf-muted nf-post-type-cause">
-									{ ' ' + cause }
+									{ cause }
 								</span>
 							) }
 						</span>

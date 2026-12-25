@@ -612,6 +612,16 @@ a.nf-collection-title:focus-visible {
 	gap: 16px;
 }
 
+/* The reason a type is not registered by NF: its own line under the badge, wrapped, so the table never scrolls sideways. */
+.nf-card .dataviews-view-table .nf-post-type-cause {
+	display: block;
+	max-width: 32ch;
+	margin-top: 4px;
+	font-size: 12px;
+	line-height: 1.4;
+	white-space: normal;
+}
+
 .nf-list-bar {
 	display: flex;
 	flex-wrap: wrap;

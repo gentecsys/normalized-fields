@@ -87,3 +87,24 @@ export function listItems( res ) {
 	} ) );
 	return [ ...stored, ...code ];
 }
+
+/**
+ * The text to show for a failed request: the server's reason for each field when it sends them
+ * (for example "This key is reserved by WordPress."), else its message, else the fallback.
+ *
+ * @param {Object} error    Error thrown by apiFetch.
+ * @param {string} fallback Text when the error has nothing to show.
+ * @return {string} Message.
+ */
+export function errorText( error, fallback ) {
+	const fields = error?.data?.errors;
+	if ( fields && typeof fields === 'object' ) {
+		const reasons = Object.values( fields ).filter(
+			( reason ) => typeof reason === 'string' && reason !== ''
+		);
+		if ( reasons.length ) {
+			return reasons.join( ' ' );
+		}
+	}
+	return error?.message || fallback;
+}

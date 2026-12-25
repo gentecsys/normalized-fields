@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	errorText,
 	keyFromLabel,
 	listItems,
 	pluralFromSingular,
@@ -55,4 +56,32 @@ test( 'listItems lists stored types, then code types', () => {
 	assert.equal( items[ 0 ].status, 'inactive' );
 	assert.equal( items[ 0 ].total, 4 );
 	assert.equal( items[ 1 ].status, 'active' );
+} );
+
+test( 'errorText shows the reason for each field, then the message, then the fallback', () => {
+	assert.equal(
+		errorText(
+			{
+				message: 'The post type is not valid.',
+				data: { errors: { key: 'This key is reserved by WordPress.' } },
+			},
+			'Fallback.'
+		),
+		'This key is reserved by WordPress.'
+	);
+	assert.equal(
+		errorText(
+			{ data: { errors: { key: 'Too long.', plural: 'Required.' } } },
+			'Fallback.'
+		),
+		'Too long. Required.'
+	);
+	assert.equal(
+		errorText(
+			{ message: 'Server said no.', data: { errors: [] } },
+			'Fallback.'
+		),
+		'Server said no.'
+	);
+	assert.equal( errorText( undefined, 'Fallback.' ), 'Fallback.' );
 } );
