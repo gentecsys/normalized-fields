@@ -85,10 +85,13 @@ class PostTypeCapsTest extends WP_UnitTestCase {
 		$this->assertFalse( get_role( 'editor' )->has_cap( 'edit_nfbooks' ) );
 		$this->assertTrue( get_role( 'administrator' )->has_cap( 'edit_nfbooks' ) );
 
-		$registry->save( array(
+		$registry->save(
+			array(
 				'capability_type' => 'post',
 				'capability_own'  => false,
-			), 'nfbook' );
+			),
+			'nfbook'
+		);
 		$this->assertFalse( get_role( 'administrator' )->has_cap( 'edit_nfbooks' ) );
 		$this->assertSame( array(), get_option( PostTypeCaps::OPTION ) );
 	}
