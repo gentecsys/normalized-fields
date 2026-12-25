@@ -33,7 +33,7 @@ final class CleanDefinitionsHook implements BeforeTestHook {
 	 */
 	public function executeBeforeTest( string $test ): void {
 		global $wpdb;
-		if ( ! function_exists( 'nf_db' ) || ! class_exists( DefinitionReader::class ) ) {
+		if ( ! function_exists( 'get_option' ) || ! isset( $wpdb ) || ! function_exists( 'nf_db' ) || ! class_exists( DefinitionReader::class ) ) {
 			return;
 		}
 		$suppress = $wpdb->suppress_errors( true );
