@@ -667,6 +667,7 @@ export default function PostTypeEditor( {
 						</ul>
 					) }
 					<CollectionLink
+						withNone={ false }
 						value={ effectiveLink }
 						onChange={ setLink }
 						templates={ stored?.templates || [] }

@@ -226,7 +226,14 @@ final class AdminPostTypesController {
 			);
 		}
 		if ( 'create' === $action ) {
-			$group = $this->links->create( $type, sanitize_key( (string) ( $body['template'] ?? 'blank' ) ), (string) ( $body['title'] ?? '' ) );
+			$title = trim( (string) ( $body['title'] ?? '' ) );
+			if ( '' === $title ) {
+				// Named after what people see (the singular label), not the key.
+				$def = $this->types->find( $type );
+				/* translators: %s: post type singular label. */
+				$title = sprintf( __( '%s fields', 'normalized-fields' ), (string) ( $def['singular'] ?? $type ) );
+			}
+			$group = $this->links->create( $type, sanitize_key( (string) ( $body['template'] ?? 'blank' ) ), $title );
 			return is_wp_error( $group ) ? $group : array(
 				'key'   => (string) $group['key'],
 				'title' => (string) $group['title'],

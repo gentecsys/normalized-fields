@@ -2029,12 +2029,35 @@ a.nf-collection-title:focus-visible {
 }
 
 .nf-post-type-collections {
-	margin: 0 0 12px;
-	padding-left: 18px;
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 
 .nf-post-type-collections li {
 	display: flex;
 	align-items: center;
 	gap: 8px;
+	margin: 0;
+	padding: 10px 12px;
+	border: 1px solid var(--nf-border);
+	border-radius: var(--nf-radius-sm);
+	background: var(--nf-stone-25);
+}
+
+.nf-post-type-collections a {
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.nf-post-type-collections a:hover,
+.nf-post-type-collections a:focus-visible {
+	text-decoration: underline;
+}
+
+/* The panel is a grid; keep its action button at its own width. */
+.nf-post-type-panel > .components-button {
+	justify-self: start;
 }

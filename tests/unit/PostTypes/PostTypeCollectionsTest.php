@@ -89,7 +89,7 @@ class PostTypeCollectionsTest extends WP_UnitTestCase {
 			)
 		);
 		$data = $controller->create( $request )->get_data();
-		$this->assertSame( 'nf_event fields', $data['collection']['title'] );
+		$this->assertSame( 'Event fields', $data['collection']['title'], 'Named after the singular label, not the key.' );
 		$read = new WP_REST_Request( 'GET', '/nf/v1/admin/post-types/nf_event' );
 		$read->set_param( 'key', 'nf_event' );
 		$this->assertSame( array( $data['collection']['key'] ), array_column( $controller->read( $read )->get_data()['collections'], 'key' ) );
