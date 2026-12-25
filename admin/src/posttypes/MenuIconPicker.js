@@ -1,7 +1,7 @@
 import { useState } from '@wordpress/element';
 import { TextControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
-import { filterIcons, isListedIcon } from './menuIcons';
+import { filterIcons } from './menuIcons';
 
 /**
  * Searchable Dashicons picker for the menu icon. A value that is not in the
@@ -14,7 +14,6 @@ import { filterIcons, isListedIcon } from './menuIcons';
 export default function MenuIconPicker( { value, onChange } ) {
 	const [ search, setSearch ] = useState( '' );
 	const icons = filterIcons( search );
-	const custom = value && ! isListedIcon( value );
 
 	return (
 		<fieldset className="nf-icon-picker">
@@ -29,17 +28,11 @@ export default function MenuIconPicker( { value, onChange } ) {
 				onChange={ setSearch }
 			/>
 			<p className="nf-icon-picker__current" aria-live="polite">
-				{ custom
-					? sprintf(
-							/* translators: %s: current menu icon value */
-							__( 'Current icon: %s', 'normalized-fields' ),
-							value
-						)
-					: sprintf(
-							/* translators: %s: current menu icon class */
-							__( 'Current icon: %s', 'normalized-fields' ),
-							value || 'dashicons-admin-post'
-						) }
+				{ sprintf(
+					/* translators: %s: current menu icon class or URI */
+					__( 'Current icon: %s', 'normalized-fields' ),
+					value || 'dashicons-admin-post'
+				) }
 			</p>
 			{ icons.length === 0 ? (
 				<p className="nf-icon-picker__empty">
@@ -66,6 +59,17 @@ export default function MenuIconPicker( { value, onChange } ) {
 					) ) }
 				</ul>
 			) }
+			<TextControl
+				__nextHasNoMarginBottom
+				__next40pxDefaultSize
+				label={ __( 'Custom icon', 'normalized-fields' ) }
+				help={ __(
+					'A Dashicons class or a base64 SVG data URI.',
+					'normalized-fields'
+				) }
+				value={ value }
+				onChange={ onChange }
+			/>
 		</fieldset>
 	);
 }
