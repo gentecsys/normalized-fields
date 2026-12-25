@@ -68,7 +68,10 @@ final class PostTypeBenchmark {
 				}
 				$before  = (int) $wpdb->num_queries;
 				$start   = hrtime( true );
-				$error   = $acf ? $this->loadAcf() : $this->loadNf();
+				$error   = $acf ? $this->loadAcf() : null;
+				if ( ! $acf ) {
+					$this->loadNf();
+				}
 				$times[] = ( hrtime( true ) - $start ) / 1e6;
 				if ( null !== $error ) {
 					return array( 'error' => $error );
@@ -162,11 +165,10 @@ final class PostTypeBenchmark {
 	/**
 	 * What NF does on `init`.
 	 *
-	 * @return string|null Error message.
+	 * @return void
 	 */
-	private function loadNf(): ?string {
+	private function loadNf(): void {
 		( new \NF\PostTypes\PostTypeRegistrar() )->registerTypes();
-		return null;
 	}
 
 	/**
@@ -221,7 +223,7 @@ final class PostTypeBenchmark {
 	 * @return string|null Error message.
 	 */
 	private function loadAcf(): ?string {
-		$instance = acf_get_internal_post_type_instance( 'acf-post-type' );
+		$instance = call_user_func( 'acf_get_internal_post_type_instance', 'acf-post-type' );
 		if ( ! is_object( $instance ) || ! method_exists( $instance, 'register_post_types' ) ) {
 			return 'This ACF version has no post type loader.';
 		}
