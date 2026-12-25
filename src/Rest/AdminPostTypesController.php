@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace NF\Rest;
 
+use NF\Core\Jobs\JobRunner;
+use NF\PostTypes\LocationRules;
+use NF\PostTypes\PostTypePostsJob;
 use NF\PostTypes\PostTypeRegistry;
 use NF\PostTypes\PostTypeValidator;
 
@@ -23,8 +26,14 @@ final class AdminPostTypesController {
 	 * Constructor.
 	 *
 	 * @param PostTypeRegistry $types Definitions.
+	 * @param JobRunner|null   $jobs  Runner for the post move and trash jobs; without one, posts are only reported.
+	 * @param LocationRules    $rules Location rule rewriter for key changes.
 	 */
-	public function __construct( private readonly PostTypeRegistry $types ) {}
+	public function __construct(
+		private readonly PostTypeRegistry $types,
+		private readonly ?JobRunner $jobs = null,
+		private readonly ?LocationRules $rules = null
+	) {}
 
 	/**
 	 * Hook route registration.
@@ -144,8 +153,50 @@ final class AdminPostTypesController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function update( \WP_REST_Request $request ) {
-		$def = $this->types->save( $this->input( $request ), (string) $request['key'] );
+		// The URL key, not `$request['key']`: a JSON body that carries a new `key` would shadow it.
+		$old   = (string) ( $request->get_url_params()['key'] ?? $request['key'] );
+		$input = $this->input( $request );
+		if ( isset( $input['key'] ) && (string) $input['key'] !== $old ) {
+			return $this->changeKey( $old, $input );
+		}
+		$def = $this->types->save( $input, $old );
 		return is_wp_error( $def ) ? $def : $this->respond( $this->shape( $def ) );
+	}
+
+	/**
+	 * Rename a post type: store the new key, point collection location rules at it and queue the job that moves the
+	 * posts. When no job can run (schema behind), the answer lists the posts left under the old key.
+	 *
+	 * @param string              $old   Current key.
+	 * @param array<string,mixed> $input New settings with the new `key`.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	private function changeKey( string $old, array $input ) {
+		$def = $this->types->rekey( $old, $input );
+		if ( is_wp_error( $def ) ) {
+			return $def;
+		}
+		$new     = (string) $def['key'];
+		$changed = null === $this->rules ? array() : $this->rules->rename( $old, $new );
+		$job     = '';
+		if ( null !== $this->jobs && array() !== $this->counts( $old ) ) {
+			$job = $this->jobs->start(
+				'post_type_posts',
+				array(
+					'action' => PostTypePostsJob::MOVE,
+					'from'   => $old,
+					'to'     => $new,
+				)
+			);
+		}
+		return $this->respond(
+			$this->shape( $def ) + array(
+				'renamed_from' => $old,
+				'collections'  => $changed,
+				'job'          => $job,
+				'orphaned'     => '' === $job ? $this->counts( $old ) : array(),
+			)
+		);
 	}
 
 	/**
@@ -168,13 +219,37 @@ final class AdminPostTypesController {
 	public function delete( \WP_REST_Request $request ) {
 		$key    = (string) $request['key'];
 		$counts = $this->counts( $key );
+		$choice = (string) ( $request['posts'] ?? 'keep' );
+		$target = sanitize_key( (string) ( $request['move_to'] ?? '' ) );
+		if ( ! in_array( $choice, array( 'keep', 'move', 'trash' ), true ) ) {
+			return new \WP_Error( 'nf_post_type_invalid', __( 'Choose keep, move or trash for the posts.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		if ( 'move' === $choice && ( '' === $target || $target === $key || ! self::moveTarget( $target ) ) ) {
+			return new \WP_Error( 'nf_post_type_invalid', __( 'Choose a content post type, such as Posts or Pages, to move the posts to.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
+		if ( 'trash' === $choice && ( ! defined( 'EMPTY_TRASH_DAYS' ) || (int) EMPTY_TRASH_DAYS <= 0 ) ) {
+			return new \WP_Error( 'nf_trash_disabled', __( 'The trash is turned off on this site, so the posts cannot be trashed.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
 		if ( ! $this->types->delete( $key ) ) {
 			return $this->notFound();
+		}
+		$job = '';
+		if ( 'keep' !== $choice && null !== $this->jobs && array() !== $counts ) {
+			$job = $this->jobs->start(
+				'post_type_posts',
+				array(
+					'action' => 'move' === $choice ? PostTypePostsJob::MOVE : PostTypePostsJob::TRASH,
+					'from'   => $key,
+					'to'     => $target,
+				)
+			);
 		}
 		return $this->respond(
 			array(
 				'deleted' => $key,
-				'kept'    => $counts,
+				'kept'    => '' === $job ? $counts : array(),
+				'posts'   => $choice,
+				'job'     => $job,
 			)
 		);
 	}
@@ -241,5 +316,18 @@ final class AdminPostTypesController {
 		$response = new \WP_REST_Response( $data, $status );
 		$response->header( 'Cache-Control', 'private, no-store' );
 		return $response;
+	}
+
+	/**
+	 * Whether posts may be moved into a post type: a registered content type with an admin screen. Media, patterns,
+	 * navigation menus, templates, global styles and fonts are WordPress internals and are never targets.
+	 *
+	 * @param string $type Post type key.
+	 * @return bool
+	 */
+	private static function moveTarget( string $type ): bool {
+		$internal = array( 'attachment', 'revision', 'nav_menu_item', 'wp_block', 'wp_navigation', 'wp_template', 'wp_template_part', 'wp_global_styles', 'wp_font_family', 'wp_font_face', 'customize_changeset', 'custom_css', 'oembed_cache', 'user_request' );
+		$object   = get_post_type_object( $type );
+		return $object instanceof \WP_Post_Type && $object->show_ui && ! in_array( $type, $internal, true );
 	}
 }

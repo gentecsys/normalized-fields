@@ -195,7 +195,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 			'singular' => 'Event',
 		);
 		$registry->save( $args9 );
-		$this->assertSame( 'nf_post_type_key_locked', $registry->save( array( 'key' => 'other' ), 'nf_event' )->get_error_code() );
+		$this->assertSame( 'nf_post_type_key_locked', $registry->save( array( 'key' => 'other' ), 'nf_event' )->get_error_code(), 'save() keeps the key; rekey() renames.' );
 		$copy = $registry->duplicate( 'nf_event' );
 		$this->assertSame( 'nf_event_2', $copy['key'] );
 		$this->assertFalse( $copy['active'] );
