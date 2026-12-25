@@ -97,8 +97,8 @@ class PgsqlMigratorTest extends TestCase {
 		$migrator = new PgsqlMigrator( $pdo, $this->schema );
 		$this->assertSame( 0, $migrator->installed() );
 		$this->assertFalse( $migrator->isCurrent() );
-		$this->assertSame( 4, $migrator->run() );
-		$this->assertSame( 4, $migrator->installed() );
+		$this->assertSame( 5, $migrator->run() );
+		$this->assertSame( 5, $migrator->installed() );
 		$this->assertTrue( $migrator->isCurrent() );
 		$found = $pdo->query( "SELECT table_name FROM information_schema.tables WHERE table_schema = '{$this->schema}'" )->fetchAll( PDO::FETCH_COLUMN );
 		foreach ( PgsqlSchema::tables() as $t ) {
@@ -167,7 +167,7 @@ class PgsqlMigratorTest extends TestCase {
 		$base  = PgsqlMigrator::defaults();
 
 		$migrator = new PgsqlMigrator( $pdo, $this->schema, array_merge( $base, array( $step2 ) ) );
-		$this->assertSame( 4, $migrator->installed() );
+		$this->assertSame( 5, $migrator->installed() );
 		$this->assertSame( 1, $migrator->run() );
 		$this->assertSame( 5, $migrator->installed() );
 
@@ -199,7 +199,7 @@ class PgsqlMigratorTest extends TestCase {
 		} finally {
 			$other->query( 'SELECT pg_advisory_unlock(1313097799)' );
 		}
-		$this->assertSame( 4, ( new PgsqlMigrator( $pdo, $this->schema ) )->run() );
+		$this->assertSame( 5, ( new PgsqlMigrator( $pdo, $this->schema ) )->run() );
 	}
 
 	/**

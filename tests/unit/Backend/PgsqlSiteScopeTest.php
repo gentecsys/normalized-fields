@@ -12,6 +12,8 @@ use NF\Backend\Pgsql\CircuitBreaker;
 use NF\Backend\Pgsql\PgsqlConfig;
 use NF\Backend\Pgsql\PgsqlConnection;
 use NF\Backend\PgsqlBackend;
+use NF\Definitions\DefinitionKind;
+use NF\Definitions\DefinitionStore;
 use NF\Install\Pgsql\PgsqlMigrator;
 use NF\Install\Pgsql\PgsqlSchema;
 use PHPUnit\Framework\TestCase;
@@ -82,6 +84,38 @@ class PgsqlSiteScopeTest extends TestCase {
 		$this->assertSame( '1', $this->db->select( 'SELECT site_id FROM nf_fields' )[0]['site_id'] );
 		$this->assertSame( 0, $this->db->execute( 'DELETE FROM nf_fields WHERE field_key = ?', array( 'field_b' ) ), 'Site 1 cannot delete a row of site 2.' );
 		$this->assertSame( 0, $this->db->execute( "UPDATE nf_fields SET field_name = 'x' WHERE field_key = ?", array( 'field_b' ) ) );
+	}
+
+	public function test_definitions_store_round_trips_and_is_site_scoped(): void {
+		$store    = new DefinitionStore( $this->db, fn(): bool => true );
+		$settings = array( 'label' => 'Événement', 'by_id' => array( 7 => 'seven', 2 => 'two' ), 'nested' => array( 'a' => array( 'b' => array( 1, 2 ) ) ), 'empty' => array() );
+		$this->site = 1;
+		$this->assertTrue( $store->put( DefinitionKind::PostType, 'event', $settings, true, 3 ) );
+		$this->assertSame( $settings, $store->get( DefinitionKind::PostType, 'event' )['settings'] );
+		$this->assertSame( 3, $store->get( DefinitionKind::PostType, 'event' )['updated_by'] );
+		$this->assertTrue( $store->put( DefinitionKind::PostType, 'draft', array( 'v' => 1 ), false ) );
+		$this->assertSame( array( 'event' ), array_keys( $store->allActive()['post_type'] ) );
+		$this->assertSame( array( 'draft', 'event' ), array_keys( $store->all( DefinitionKind::PostType ) ) );
+		$one = $store->version();
+		$this->assertNotSame( '', $one );
+
+		$this->site = 2;
+		$this->assertNull( $store->get( DefinitionKind::PostType, 'event' ), 'Site 2 does not see site 1.' );
+		$this->assertSame( '', $store->version() );
+		$this->assertTrue( $store->put( DefinitionKind::PostType, 'event', array( 'v' => 2 ) ), 'The same key on another site is not a conflict.' );
+		$this->assertFalse( $store->delete( DefinitionKind::PostType, 'draft' ), 'Site 2 cannot delete a row of site 1.' );
+
+		$this->site = 1;
+		$this->assertSame( $settings, $store->get( DefinitionKind::PostType, 'event' )['settings'] );
+		$this->assertSame( $one, $store->version() );
+		$this->assertTrue( $store->delete( DefinitionKind::PostType, 'draft' ) );
+		$this->assertNull( $store->get( DefinitionKind::PostType, 'draft' ) );
+	}
+
+	public function test_definitions_table_has_site_id_and_a_policy(): void {
+		$row = $this->admin->query( "SELECT c.relforcerowsecurity AS f, (SELECT count(*) FROM information_schema.columns WHERE table_schema = '" . self::SCHEMA . "' AND table_name = 'nf_definitions' AND column_name = 'site_id') AS c FROM pg_class c WHERE c.oid = '" . self::SCHEMA . ".nf_definitions'::regclass" )->fetch( PDO::FETCH_ASSOC );
+		$this->assertSame( 1, (int) $row['c'] );
+		$this->assertTrue( (bool) $row['f'] );
 	}
 
 	public function test_upsert_conflicts_only_within_a_site(): void {

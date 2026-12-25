@@ -138,6 +138,15 @@ final class Schema {
   PRIMARY KEY  (history_id),
   KEY by_page (page, history_id)
 ) {$charset};";
+		$sql[] = "CREATE TABLE {$p}nf_definitions (
+  kind VARCHAR(20) NOT NULL,
+  def_key VARCHAR(191) NOT NULL,
+  active TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  settings LONGTEXT NOT NULL,
+  updated DATETIME NOT NULL,
+  updated_by BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY  (kind, def_key)
+) {$charset};";
 		foreach ( $sql as $statement ) {
 			dbDelta( self::withDisplayWidths( $statement ) );
 		}
