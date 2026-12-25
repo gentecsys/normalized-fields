@@ -1,0 +1,242 @@
+<?php
+/**
+ * The compiler's pivot tier on PostgreSQL (WP 5.5a).
+ *
+ * @package NF
+ */
+
+// phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Formatting,WordPress.Arrays,WordPress.NamingConventions.ValidVariableName,WordPress.PHP.DevelopmentFunctions,WordPress.DB.RestrictedClasses,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL,Universal.Files.SeparateFunctionsFromOO,Universal.NamingConventions.NoReservedKeywordParameterNames,WordPress.WP.AlternativeFunctions,WordPress.NamingConventions.PrefixAllGlobals -- these tests talk to a PostgreSQL server directly, outside WordPress.
+
+use NF\Backend\Pgsql\ArrayBreakerStore;
+use NF\Backend\Pgsql\CircuitBreaker;
+use NF\Backend\Pgsql\PgsqlConfig;
+use NF\Backend\Pgsql\PgsqlConnection;
+use NF\Backend\PgsqlBackend;
+use NF\Install\Pgsql\PgsqlMigrator;
+use NF\Pivot\Dictionary;
+use NF\Query\Compiler;
+use NF\Query\Condition;
+use NF\Query\MaskCondition;
+use NF\Query\QuerySpec;
+use NF\Query\RowCondition;
+use NF\Storage\DataTable;
+use NF\Storage\ObjectType;
+use NF\Storage\Status;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Compiles pivot-tier queries and runs them on a real PostgreSQL schema; the expected IDs are the ones the same
+ * statements give on MySQL (order, NULL placement, paging, counts). Needs NF_PGSQL_DSN, NF_PGSQL_USER and NF_PGSQL_PASSWORD.
+ */
+class PgsqlCompilerTest extends TestCase {
+
+	private const SCHEMA = 'nf_test_compiler';
+
+	private const PIVOT = 7;
+
+	private const SLOTS = array(
+		'i1' => array(
+			'name'  => 'is_featured',
+			'table' => DataTable::Int,
+		),
+		'n1' => array(
+			'name'  => 'price',
+			'table' => DataTable::Dec,
+		),
+		't1' => array(
+			'name'  => 'start_date',
+			'table' => DataTable::Date,
+		),
+	);
+
+	private PgsqlBackend $db;
+
+	private ?PDO $pdo = null;
+
+	protected function setUp(): void {
+		$dsn = getenv( 'NF_PGSQL_DSN' );
+		if ( ! $dsn || ! extension_loaded( 'pdo_pgsql' ) ) {
+			$this->markTestSkipped( 'No PostgreSQL server configured (NF_PGSQL_DSN).' );
+		}
+		preg_match( '/host=([^;]+)/', $dsn, $h );
+		preg_match( '/port=(\d+)/', $dsn, $p );
+		preg_match( '/dbname=([^;]+)/', $dsn, $d );
+		$user      = (string) getenv( 'NF_PGSQL_USER' );
+		$password  = (string) getenv( 'NF_PGSQL_PASSWORD' );
+		$this->pdo = new PDO( $dsn, $user, $password, array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
+		$this->pdo->exec( 'DROP SCHEMA IF EXISTS ' . self::SCHEMA . ' CASCADE' );
+		( new PgsqlMigrator( $this->pdo, self::SCHEMA ) )->run();
+		$config   = new PgsqlConfig( $h[1] ?? '127.0.0.1', $d[1] ?? 'nftest', $user, $password, (int) ( $p[1] ?? 5432 ), 'disable', '', 1, 5000, false, self::SCHEMA, 1 );
+		$this->db = new PgsqlBackend( new PgsqlConnection( $config, new CircuitBreaker( new ArrayBreakerStore(), 3, 30, 10 ) ), fn(): int => 1 );
+
+		// id, status, published, i1 (featured), n1 (price), t1 (start), title.
+		$rows = array(
+			array( 101, 1, '2026-01-05 10:00:00', 1, '10.5', '2026-03-01 09:00:00', 'Alpha' ),
+			array( 102, 1, '2026-01-04 10:00:00', 0, '99', null, 'Bravo' ),
+			array( 103, 1, '2026-01-03 10:00:00', 1, null, '2026-02-01 09:00:00', 'Charlie' ),
+			array( 104, 2, '2026-01-02 10:00:00', 1, '5', '2026-01-01 09:00:00', 'Delta' ),
+			array( 105, 1, '2026-01-01 10:00:00', null, '50', '2026-04-01 09:00:00', null ),
+			array( 106, 1, '2026-01-06 10:00:00', 1, '10.5', '2026-03-01 09:00:00', 'alpha two' ),
+		);
+		foreach ( $rows as $r ) {
+			$this->db->execute(
+				'INSERT INTO ' . $this->db->table( 'nf_pivot' ) . ' (pivot_id, object_id, status, published, i1, n1, t1, title) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+				array( self::PIVOT, $r[0], $r[1], $r[2], $r[3], $r[4], $r[5], $r[6] )
+			);
+		}
+	}
+
+	protected function tearDown(): void {
+		$this->pdo?->exec( 'DROP SCHEMA IF EXISTS ' . self::SCHEMA . ' CASCADE' );
+	}
+
+	/**
+	 * Compile a spec, run the statement and return the IDs.
+	 *
+	 * @param QuerySpec $spec      Query.
+	 * @param int       $deferFrom Offset above which the deferred join is used.
+	 * @return int[]
+	 */
+	private function ids( QuerySpec $spec, int $deferFrom = 5000 ): array {
+		$q = ( new Compiler( $this->db, null, $deferFrom ) )->compile( $spec, self::PIVOT, self::SLOTS );
+		return array_map( static fn( array $r ): int => (int) $r['object_id'], $this->db->select( $q->sql, $q->params ) );
+	}
+
+	private function total( QuerySpec $spec ): int {
+		$q = ( new Compiler( $this->db ) )->compile( $spec, self::PIVOT, self::SLOTS );
+		return (int) $this->db->select( $q->count_sql, $q->count_params )[0]['c'];
+	}
+
+	private function spec( array $conditions = array(), array $orders = array(), int $limit = 0, int $offset = 0, array $statuses = array() ): QuerySpec {
+		return new QuerySpec( ObjectType::Post, 'event', $statuses, $conditions, $orders, $limit, $offset );
+	}
+
+	public function test_default_order_is_newest_first_published_only(): void {
+		$this->assertSame( array( 106, 101, 102, 103, 105 ), $this->ids( $this->spec() ) );
+	}
+
+	public function test_statuses(): void {
+		$this->assertSame( array( 106, 101, 102, 103, 104, 105 ), $this->ids( $this->spec( array(), array(), 0, 0, array( Status::Publish, Status::Draft ) ) ) );
+	}
+
+	public function test_filters_and_sort_ties_break_on_id_in_the_same_direction(): void {
+		$spec = $this->spec( array( new Condition( 'is_featured', '=', true ), new Condition( 'price', '<', '50' ) ), array( array( 'price', 'DESC' ) ) );
+		$this->assertSame( array( 106, 101 ), $this->ids( $spec ) );
+		$this->assertSame( 2, $this->total( $spec ) );
+	}
+
+	public function test_nulls_sort_first_ascending_and_last_descending(): void {
+		$this->assertSame( array( 102, 103, 101, 106, 105 ), $this->ids( $this->spec( array(), array( array( 'start_date', 'ASC' ) ) ) ) );
+		$this->assertSame( array( 105, 106, 101, 103, 102 ), $this->ids( $this->spec( array(), array( array( 'start_date', 'DESC' ) ) ) ) );
+	}
+
+	public function test_null_and_not_null_and_in(): void {
+		$this->assertSame( array( 103 ), $this->ids( $this->spec( array( new Condition( 'price', 'null' ) ) ) ) );
+		$this->assertSame( array( 106, 101, 102, 105 ), $this->ids( $this->spec( array( new Condition( 'price', 'not_null' ) ) ) ) );
+		$this->assertSame( array( 106, 101, 102 ), $this->ids( $this->spec( array( new Condition( 'price', 'in', array( '10.5', '99' ) ) ) ) ) );
+	}
+
+	public function test_between_dates(): void {
+		$spec = $this->spec( array( new Condition( 'start_date', 'between', array( '20260201', '20260331' ) ) ), array( array( 'start_date', 'ASC' ) ) );
+		$this->assertSame( array( 103, 101, 106 ), $this->ids( $spec ) );
+	}
+
+	public function test_limit_and_offset_and_count_ignores_them(): void {
+		$spec = $this->spec( array(), array( array( 'price', 'ASC' ) ), 2, 1 );
+		$this->assertSame( array( 101, 106 ), $this->ids( $spec ) );
+		$this->assertSame( 5, $this->total( $spec ) );
+	}
+
+	public function test_deferred_join_gives_the_same_page(): void {
+		$spec = $this->spec( array(), array( array( 'price', 'ASC' ) ), 2, 1 );
+		$this->assertSame( $this->ids( $spec ), $this->ids( $spec, 0 ) );
+	}
+
+	public function test_seek_cursor(): void {
+		$all = $this->ids( $this->spec( array(), array( array( 'price', 'ASC' ) ) ) );
+		$q   = new QuerySpec( ObjectType::Post, 'event', array(), array(), array( array( 'price', 'ASC' ) ), 2, 0, array(), array(), array( '10.5', 101 ) );
+		$this->assertSame( array_slice( $all, array_search( 101, $all, true ) + 1, 2 ), $this->ids( $q ) );
+	}
+
+	public function test_title_sort(): void {
+		$ids = $this->ids( $this->spec( array(), array( array( 'title', 'ASC' ) ) ) );
+		$this->assertSame( 105, $ids[0], 'A post without a title sorts first ascending.' );
+	}
+
+	/**
+	 * Bitmask tests: any, all and none, including bit 63 (the sign bit of a signed bigint).
+	 */
+	public function test_bitmask_any_all_none(): void {
+		$dict  = new Dictionary( $this->db );
+		$field = 9;
+		$bits  = array();
+		foreach ( array( 'rock', 'jazz', 'folk' ) as $v ) {
+			$bits[ $v ] = $dict->findBit( $field, $v ) ?? $dict->bit( $field, $v );
+		}
+		$this->assertSame( array( 0, 1, 2 ), array_values( $bits ) );
+		$masks = array(
+			101 => array( 'rock', 'jazz' ),
+			102 => array( 'jazz' ),
+			103 => array(),
+			106 => array( 'folk', 'rock' ),
+		);
+		foreach ( $masks as $id => $vals ) {
+			$m = 0;
+			foreach ( $vals as $v ) {
+				$m |= 1 << $bits[ $v ];
+			}
+			$this->db->execute( 'UPDATE ' . $this->db->table( 'nf_pivot' ) . ' SET m1 = ? WHERE pivot_id = ? AND object_id = ?', array( $m, self::PIVOT, $id ) );
+		}
+		$slots = self::SLOTS + array(
+			'm1' => array(
+				'name'  => 'genres',
+				'table' => DataTable::Str,
+				'id'    => $field,
+			),
+		);
+		$run   = function ( string $mode, array $values ) use ( $slots, $dict ): array {
+			$spec = new QuerySpec( ObjectType::Post, 'event', array(), array(), array( array( 'ID', 'ASC' ) ), 0, 0, array( new MaskCondition( 'genres', $mode, $values ) ) );
+			$q    = ( new Compiler( $this->db, $dict ) )->compile( $spec, self::PIVOT, $slots );
+			return array_map( static fn( array $r ): int => (int) $r['object_id'], $this->db->select( $q->sql, $q->params ) );
+		};
+		$this->assertSame( array( 101, 102, 106 ), $run( 'any', array( 'rock', 'jazz' ) ) );
+		$this->assertSame( array( 101 ), $run( 'all', array( 'rock', 'jazz' ) ) );
+		$this->assertSame( array( 103, 105 ), $run( 'none', array( 'rock', 'jazz' ) ) );
+	}
+
+	/**
+	 * One Series row must satisfy every condition (EXISTS on nf_row_pivot).
+	 */
+	public function test_same_row_condition(): void {
+		$rows = array(
+			array( 1, 101, 20, '5' ),
+			array( 2, 101, 90, '9' ),
+			array( 3, 102, 90, '5' ),
+		);
+		foreach ( $rows as $r ) {
+			$this->db->execute( 'INSERT INTO ' . $this->db->table( 'nf_row_pivot' ) . ' (row_id, pivot_id, object_id, field_id, i1, n1) VALUES (?, ?, ?, ?, ?, ?)', array( $r[0], self::PIVOT, $r[1], 5, $r[2], $r[3] ) );
+		}
+		$rowSlots = array(
+			'sessions' => array(
+				'id'    => 5,
+				'slots' => array(
+					'i1' => array(
+						'name'  => 'length',
+						'table' => DataTable::Int,
+						'id'    => 6,
+					),
+					'n1' => array(
+						'name'  => 'rating',
+						'table' => DataTable::Dec,
+						'id'    => 7,
+					),
+				),
+			),
+		);
+		$spec     = new QuerySpec( ObjectType::Post, 'event', array(), array(), array( array( 'ID', 'ASC' ) ), 0, 0, array(), array( new RowCondition( 'sessions', array( new Condition( 'length', '>', 60 ), new Condition( 'rating', '>=', '9' ) ) ) ) );
+		$q        = ( new Compiler( $this->db ) )->compile( $spec, self::PIVOT, self::SLOTS, array(), $rowSlots );
+		$ids      = array_map( static fn( array $r ): int => (int) $r['object_id'], $this->db->select( $q->sql, $q->params ) );
+		$this->assertSame( array( 101 ), $ids );
+		$this->assertSame( 1, (int) $this->db->select( $q->count_sql, $q->count_params )[0]['c'] );
+	}
+}
