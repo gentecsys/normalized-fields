@@ -133,8 +133,19 @@ export default function PostTypeEditor( {
 		};
 	}, [ typeKey, attempt ] );
 
+	// The selects show their first option before anything is picked; send that one too.
+	const attachable = ( stored?.collection_choices || [] ).filter(
+		( c ) =>
+			! ( stored?.collections || [] ).some( ( x ) => x.key === c.key )
+	);
+	const effectiveLink = {
+		...link,
+		template: link.template || stored?.templates?.[ 0 ]?.key || '',
+		collection: link.collection || attachable[ 0 ]?.key || '',
+	};
+
 	const addLink = async () => {
-		const body = linkPayload( link );
+		const body = linkPayload( effectiveLink );
 		if ( ! body ) {
 			return;
 		}
@@ -656,22 +667,16 @@ export default function PostTypeEditor( {
 						</ul>
 					) }
 					<CollectionLink
-						value={ link }
+						value={ effectiveLink }
 						onChange={ setLink }
 						templates={ stored?.templates || [] }
-						choices={ ( stored?.collection_choices || [] ).filter(
-							( c ) =>
-								! ( stored?.collections || [] ).some(
-									( x ) => x.key === c.key
-								)
-						) }
-						withNone={ false }
+						choices={ attachable }
 					/>
 					<Button
 						variant="secondary"
 						onClick={ addLink }
 						isBusy={ linking }
-						disabled={ linking || ! linkPayload( link ) }
+						disabled={ linking || ! linkPayload( effectiveLink ) }
 						accessibleWhenDisabled
 					>
 						{ link.action === 'attach'
