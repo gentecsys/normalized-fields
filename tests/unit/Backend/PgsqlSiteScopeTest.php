@@ -190,3 +190,19 @@ class PgsqlSiteScopeTest extends TestCase {
 		$admin->assertScoped( true );
 	}
 }
+
+// The WordPress functions the definitions store calls, for a run outside WordPress.
+// phpcs:disable
+if ( ! function_exists( 'do_action' ) ) {
+	function do_action( ...$a ) {}
+}
+if ( ! function_exists( 'get_current_user_id' ) ) {
+	function get_current_user_id() {
+		return 0;
+	}
+}
+if ( ! function_exists( 'wp_json_encode' ) ) {
+	function wp_json_encode( $v, $f = 0 ) {
+		return json_encode( $v, $f );
+	}
+}

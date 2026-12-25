@@ -251,7 +251,12 @@ jobs:
           NF_PGSQL_PASSWORD: nf
         run: |
           echo "<?php define( 'ABSPATH', __DIR__ . '/' ); require '$GITHUB_WORKSPACE/vendor/autoload.php';" > "$RUNNER_TEMP/pgboot.php"
-          vendor/bin/phpunit --bootstrap "$RUNNER_TEMP/pgboot.php" tests/unit/Install/PgsqlMigratorTest.php tests/unit/Backend/PgsqlConnectionLayerTest.php tests/unit/Backend/PgsqlBackendTest.php tests/unit/Backend/PgsqlSiteScopeTest.php tests/unit/Backend/BackendFactoryTest.php tests/unit/Storage/PgsqlStoreTest.php tests/unit/Query/PgsqlCompilerTest.php
+          # PHPUnit 9 runs only the first path it is given, so run each file on its own.
+          for f in tests/unit/Install/PgsqlMigratorTest.php tests/unit/Backend/PgsqlConnectionLayerTest.php tests/unit/Backend/PgsqlBackendTest.php tests/unit/Backend/PgsqlSiteScopeTest.php tests/unit/Backend/BackendFactoryTest.php tests/unit/Storage/PgsqlStoreTest.php tests/unit/Query/PgsqlCompilerTest.php; do
+            echo "::group::$f"
+            vendor/bin/phpunit --bootstrap "$RUNNER_TEMP/pgboot.php" "$f"
+            echo "::endgroup::"
+          done
 
   bench-spike:
     name: Spike benchmark (10k posts, ACF meta vs NF pivot)
