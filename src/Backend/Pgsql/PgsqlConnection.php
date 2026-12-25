@@ -82,12 +82,14 @@ final class PgsqlConnection {
 			$pdo->commit();
 		} catch ( Throwable $e ) {
 			$this->rollBack( $pdo );
-			if ( self::isOutage( $e ) ) {
-				$this->pdo = null;
-				$this->breaker->recordFailure();
-				throw new PgsqlUnavailableException( 'PostgreSQL is not available (' . self::reason( $e ) . ').', false );
+			if ( ! self::isOutage( $e ) ) {
+				// The link worked (the error came from the SQL), so a half-open probe has proved the database is back.
+				$this->breaker->recordSuccess();
+				throw $e;
 			}
-			throw $e;
+			$this->pdo = null;
+			$this->breaker->recordFailure();
+			throw new PgsqlUnavailableException( 'PostgreSQL is not available (' . self::reason( $e ) . ').', false );
 		}
 		$this->breaker->recordSuccess();
 		return $result;
@@ -212,10 +214,16 @@ final class PgsqlConnection {
 			return false;
 		}
 		$state = self::sqlState( $e );
-		if ( str_starts_with( $state, '08' ) || in_array( $state, array( '57014', '57P01', '57P02', '57P03', '53300', '53400', '53200', '58030' ), true ) ) {
+		if ( '08P01' === $state ) {
+			return false; // Protocol violation: bad bind data, not a lost link.
+		}
+		if ( str_starts_with( $state, '08' ) || in_array( $state, array( '57014', '57P01', '57P02', '57P03', '53300', '53400', '53200', '58030', '25P03' ), true ) ) {
 			return true;
 		}
-		// pdo_pgsql reports a link that dropped mid-query as a generic error.
+		// The message decides only when there is no usable SQLSTATE: it can carry user data (constraint DETAIL).
+		if ( '' !== $state && 'HY000' !== $state ) {
+			return false;
+		}
 		return 1 === preg_match( '/server closed the connection|terminating connection|connection to server|could not (?:connect|receive|send)|no connection to the server|SSL (?:SYSCALL|error)|timeout expired|canceling statement due to statement timeout/i', $e->getMessage() );
 	}
 

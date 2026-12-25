@@ -45,7 +45,7 @@ final class PgsqlConfig {
 		public readonly string $host,
 		public readonly string $dbname,
 		public readonly string $user,
-		private readonly string $password,
+		#[\SensitiveParameter] private readonly string $password,
 		public readonly int $port = 5432,
 		public readonly string $sslmode = 'verify-full',
 		public readonly string $sslrootcert = '',
@@ -73,8 +73,8 @@ final class PgsqlConfig {
 		if ( ! in_array( $sslmode, self::SSL_MODES, true ) ) {
 			throw new InvalidArgumentException( 'Invalid PostgreSQL sslmode.' );
 		}
-		if ( ! in_array( $sslmode, array( 'verify-full', 'verify-ca', 'require' ), true ) && ! self::isLocal( $host ) ) {
-			throw new InvalidArgumentException( 'A remote PostgreSQL host needs sslmode verify-full, verify-ca or require.' );
+		if ( ! in_array( $sslmode, array( 'verify-full', 'verify-ca' ), true ) && ! self::isLocal( $host ) ) {
+			throw new InvalidArgumentException( 'A remote PostgreSQL host needs sslmode verify-full or verify-ca.' );
 		}
 		if ( 1 !== preg_match( '/^[a-z_][a-z0-9_]{0,62}$/', $schema ) ) {
 			throw new InvalidArgumentException( 'Invalid PostgreSQL schema name.' );

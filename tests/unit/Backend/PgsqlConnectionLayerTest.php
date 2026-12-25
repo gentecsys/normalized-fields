@@ -328,4 +328,28 @@ class PgsqlConnectionLayerTest extends TestCase {
 		$this->assertTrue( $b->allow() );
 		$this->assertFalse( $b->isOpen() );
 	}
+
+	public function test_user_data_in_a_constraint_error_is_not_an_outage(): void {
+		$b    = $this->breaker();
+		$conn = new PgsqlConnection( $this->liveConfig(), $b );
+		$run  = static function ( PDO $pdo ): void {
+			$pdo->exec( 'CREATE TEMP TABLE nf_conn_u (slug text PRIMARY KEY)' );
+			$pdo->exec( "INSERT INTO nf_conn_u VALUES ('terminating connection')" );
+			$pdo->exec( "INSERT INTO nf_conn_u VALUES ('terminating connection')" );
+		};
+		for ( $i = 0; $i < 4; $i++ ) {
+			try {
+				$conn->transaction( $run );
+				$this->fail( 'Expected a unique violation.' );
+			} catch ( PDOException $e ) {
+				$this->assertSame( '23505', $e->errorInfo[0] ?? '' );
+			}
+		}
+		$this->assertTrue( $b->allow(), 'SQL errors never open the breaker.' );
+	}
+
+	public function test_remote_hosts_need_a_verifying_sslmode(): void {
+		$this->expectException( InvalidArgumentException::class );
+		new PgsqlConfig( 'db.example.test', 'nf', 'nf', 'x', 5432, 'require' );
+	}
 }
