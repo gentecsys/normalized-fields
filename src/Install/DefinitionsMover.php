@@ -67,7 +67,7 @@ final class DefinitionsMover {
 					continue; // Already in the table (an earlier run): the table is newer than the option.
 				}
 				if ( ! $store->put( $enum, $key, $settings, (bool) ( $settings['active'] ?? true ), 0 ) ) {
-					throw new \RuntimeException( sprintf( 'Could not move the %s definition "%s" into nf_definitions.', $kind, $key ) );
+					throw new \RuntimeException( esc_html( sprintf( 'Could not move the %s definition "%s" into nf_definitions.', $kind, $key ) ) );
 				}
 				$moved[ $kind ][ $key ] = $settings;
 				++$copied;
@@ -77,10 +77,10 @@ final class DefinitionsMover {
 			$rows = $store->all( DefinitionKind::from( $kind ) );
 			foreach ( array_keys( $present ) as $key ) {
 				if ( ! isset( $rows[ $key ] ) ) {
-					throw new \RuntimeException( sprintf( 'The %s definition "%s" is missing from nf_definitions after the move.', $kind, $key ) );
+					throw new \RuntimeException( esc_html( sprintf( 'The %s definition "%s" is missing from nf_definitions after the move.', $kind, $key ) ) );
 				}
 				if ( isset( $moved[ $kind ][ $key ] ) && wp_json_encode( $rows[ $key ]['settings'] ) !== wp_json_encode( $moved[ $kind ][ $key ] ) ) {
-					throw new \RuntimeException( sprintf( 'The %s definition "%s" does not read back the same from nf_definitions.', $kind, $key ) );
+					throw new \RuntimeException( esc_html( sprintf( 'The %s definition "%s" does not read back the same from nf_definitions.', $kind, $key ) ) );
 				}
 			}
 		}

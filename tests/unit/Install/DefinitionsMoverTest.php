@@ -64,11 +64,45 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 	 * Write the options of an earlier version.
 	 */
 	private function seed(): void {
-		update_option( 'nf_collections', array( 'group_a' => array( 'key' => 'group_a', 'title' => 'A', 'fields' => array( array( 'key' => 'field_x', 'type' => 'text' ) ) ) ), false );
-		update_option( 'nf_post_types', array( 'book' => array( 'active' => true, 'labels' => array( 'name' => 'Books' ) ), 'old' => array( 'active' => false ) ), false );
+		update_option(
+			'nf_collections',
+			array(
+				'group_a' => array(
+					'key'    => 'group_a',
+					'title'  => 'A',
+					'fields' => array(
+						array(
+							'key'  => 'field_x',
+							'type' => 'text',
+						),
+					),
+				),
+			),
+			false
+		);
+		update_option(
+			'nf_post_types',
+			array(
+				'book' => array(
+					'active' => true,
+					'labels' => array( 'name' => 'Books' ),
+				),
+				'old'  => array( 'active' => false ),
+			),
+			false
+		);
 		update_option( 'nf_post_types_compiled', array( 'book' => array( 'public' => true ) ), true );
 		update_option( 'nf_post_types_flush', 1, false );
-		update_option( 'nf_taxonomies', array( 'genre' => array( 'active' => true, 'object_types' => array( 'book' ) ) ), false );
+		update_option(
+			'nf_taxonomies',
+			array(
+				'genre' => array(
+					'active'       => true,
+					'object_types' => array( 'book' ),
+				),
+			),
+			false
+		);
 		update_option( 'nf_taxonomies_compiled', array( 'genre' => array() ), true );
 		update_option( 'nf_options_pages', array( 'site' => array( 'page_title' => 'Site' ) ), false );
 	}
@@ -144,7 +178,14 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 	public function test_table_row_wins_over_a_stale_option(): void {
 		$this->seed();
 		$store = new DefinitionStore( nf_db() );
-		$store->put( DefinitionKind::Collection, 'group_a', array( 'key' => 'group_a', 'title' => 'Newer' ) );
+		$store->put(
+			DefinitionKind::Collection,
+			'group_a',
+			array(
+				'key'   => 'group_a',
+				'title' => 'Newer',
+			)
+		);
 
 		( new DefinitionsMover() )->run();
 
