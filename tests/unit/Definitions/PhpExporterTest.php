@@ -34,6 +34,8 @@ class PhpExporterTest extends WP_UnitTestCase {
 	 * Clean up.
 	 */
 	public function tear_down(): void {
+		unregister_taxonomy( 'nf_genre' );
+		unregister_post_type( 'nf_book' );
 		$this->tear_down_definitions();
 		parent::tear_down();
 	}
@@ -119,8 +121,7 @@ class PhpExporterTest extends WP_UnitTestCase {
 		$this->assertTrue( taxonomy_exists( 'nf_genre' ) );
 		$this->assertSame( array( 'nf_book' ), get_taxonomy( 'nf_genre' )->object_type );
 
-		unregister_taxonomy( 'nf_genre' );
-		unregister_post_type( 'nf_book' );
+		$this->assertNotFalse( has_action( 'init', 'nf_test_registrations' ) );
 	}
 
 	/**
@@ -131,6 +132,85 @@ class PhpExporterTest extends WP_UnitTestCase {
 		$this->assertSame( 'x', PhpExporter::clean( "';()", 'x' ) );
 		$code = ( new PhpExporter() )->emit( $this->bundle(), "a'b", "f-n';" );
 		$this->assertNotFalse( token_get_all( $code, TOKEN_PARSE ) );
-		$this->assertStringContainsString( 'function f_n()', $code );
+		$this->assertStringContainsString( 'function nf_f_n()', $code );
+	}
+
+	/**
+	 * Inactive pages are left out; a page with a parent becomes a sub page and a top-level one has no parent.
+	 */
+	public function test_options_pages(): void {
+		$bundle = array(
+			'options_pages' => array(
+				array(
+					'slug'  => 'nf-top',
+					'title' => 'Top page',
+				),
+				array(
+					'slug'   => 'nf-child',
+					'title'  => 'Child page',
+					'parent' => 'nf-top',
+				),
+				array(
+					'slug'   => 'nf-off',
+					'title'  => 'Off page',
+					'active' => false,
+				),
+			),
+		);
+		$code   = ( new PhpExporter() )->emit( $bundle, 'my-theme' );
+		$this->assertStringContainsString( 'acf_add_options_page(', $code );
+		$this->assertStringContainsString( 'acf_add_options_sub_page(', $code );
+		$this->assertStringNotContainsString( 'nf-off', $code );
+		$this->assertSame( 1, substr_count( $code, "'parent_slug'" ) );
+		$this->assertStringContainsString( "__( 'Child page', 'my-theme' )", $code );
+	}
+
+	/**
+	 * The emitted file passes phpcs (WordPress standard, theme text domain) when phpcs is installed.
+	 */
+	public function test_output_passes_phpcs(): void {
+		$phpcs = dirname( __DIR__, 3 ) . '/vendor/bin/phpcs';
+		if ( ! is_file( $phpcs ) ) {
+			$this->markTestSkipped( 'phpcs is not installed.' );
+		}
+		$file = wp_tempnam( 'nf-registrations.php' );
+		file_put_contents( $file, ( new PhpExporter() )->emit( $this->bundle(), 'my-theme' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+		$out = array();
+		$rc  = 0;
+		exec( escapeshellarg( PHP_BINARY ) . ' -l ' . escapeshellarg( $file ) . ' 2>&1', $out, $rc ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Test only.
+		$this->assertSame( 0, $rc, implode( "\n", $out ) );
+		$out = array();
+		exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( $phpcs ) . ' --standard=WordPress --exclude=WordPress.WP.I18n,WordPress.NamingConventions.PrefixAllGlobals,WordPress.Files.FileName -q ' . escapeshellarg( $file ) . ' 2>&1', $out, $rc ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Test only.
+		unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test fixture.
+		if ( false !== stripos( implode( ' ', $out ), 'does not exist' ) ) {
+			$this->markTestSkipped( 'The WordPress standard is not installed for phpcs.' );
+		}
+		$this->assertSame( 0, $rc, implode( "\n", $out ) );
+	}
+
+	/**
+	 * The route needs manage_options, defaults the text domain to the theme, cleans the function name and honours the selection.
+	 */
+	public function test_rest_route(): void {
+		$this->bundle();
+		do_action( 'rest_api_init' );
+		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/definitions/export/php' );
+		$request->set_body_params(
+			array(
+				'selection' => array( 'post_types' => array( 'nf_book' ) ),
+				'function'  => "x';y",
+			)
+		);
+		wp_set_current_user( 0 );
+		$this->assertSame( 401, rest_do_request( $request )->get_status() );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$response = rest_do_request( $request );
+		$this->assertSame( 200, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertSame( 'inc/nf-registrations.php', $data['target'] );
+		$this->assertSame( PhpExporter::clean( get_stylesheet(), 'default' ), $data['text_domain'] );
+		$this->assertStringContainsString( 'function nf_xy()', $data['code'] );
+		$this->assertStringContainsString( 'nf_book', $data['code'] );
+		$this->assertStringNotContainsString( 'nf_genre', $data['code'] );
 	}
 }

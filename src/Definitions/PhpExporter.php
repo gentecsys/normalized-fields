@@ -64,7 +64,8 @@ final class PhpExporter {
 	public function emit( array $bundle, string $text_domain, string $name = 'nf_registrations' ): string {
 		$this->domain = self::clean( $text_domain, 'default' );
 		$name         = str_replace( '-', '_', self::clean( $name, 'nf_registrations' ) );
-		if ( ! preg_match( '/^[a-z_]/', $name ) ) {
+		if ( ! str_starts_with( $name, 'nf_' ) ) {
+			// A prefix keeps the name clear of PHP keywords and built-in functions.
 			$name = 'nf_' . $name;
 		}
 
@@ -87,7 +88,7 @@ final class PhpExporter {
 			}
 		}
 		foreach ( (array) ( $bundle['options_pages'] ?? array() ) as $def ) {
-			if ( is_array( $def ) && '' !== (string) ( $def['slug'] ?? '' ) ) {
+			if ( is_array( $def ) && '' !== (string) ( $def['slug'] ?? '' ) && ( ! isset( $def['active'] ) || $def['active'] ) ) {
 				$page    = OptionsPageRegistry::toAcf( OptionsPageRegistry::normalise( $def ) );
 				$sub     = '' !== (string) $page['parent_slug'];
 				$calls[] = $this->call( $sub ? 'acf_add_options_sub_page' : 'acf_add_options_page', array(), $sub ? $page : array_diff_key( $page, array( 'parent_slug' => 1 ) ), (string) $page['menu_slug'] );
