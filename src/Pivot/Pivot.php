@@ -220,7 +220,7 @@ final class Pivot {
 		}
 		$t = $this->db->table( 'nf_pivot_sets' );
 		// Race-safe: a concurrent first request may insert the same set between the read and the write.
-		$created = $this->db->execute( $this->db->dialect()->upsert( $t, array( 'object_type' ), array( 'subtype' ) ), array( $type->value, $subtype ) );
+		$created = $this->db->execute( $this->db->dialect()->upsert( $t, array( 'object_type', 'subtype' ), array() ), array( $type->value, $subtype ) );
 		$id      = $this->findSetId( $type, $subtype );
 		if ( null === $id ) {
 			throw new \RuntimeException( 'Pivot set could not be created.' );

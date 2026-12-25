@@ -97,8 +97,8 @@ class PgsqlMigratorTest extends TestCase {
 		$migrator = new PgsqlMigrator( $pdo, $this->schema );
 		$this->assertSame( 0, $migrator->installed() );
 		$this->assertFalse( $migrator->isCurrent() );
-		$this->assertSame( 2, $migrator->run() );
-		$this->assertSame( 2, $migrator->installed() );
+		$this->assertSame( 4, $migrator->run() );
+		$this->assertSame( 4, $migrator->installed() );
 		$this->assertTrue( $migrator->isCurrent() );
 		$found = $pdo->query( "SELECT table_name FROM information_schema.tables WHERE table_schema = '{$this->schema}'" )->fetchAll( PDO::FETCH_COLUMN );
 		foreach ( PgsqlSchema::tables() as $t ) {
@@ -162,23 +162,23 @@ class PgsqlMigratorTest extends TestCase {
 	public function test_upgrade_steps_and_rollback(): void {
 		$pdo = $this->needServer();
 		( new PgsqlMigrator( $pdo, $this->schema ) )->run();
-		$step2 = $this->migration( 3, array( 'ALTER TABLE nf_fields ADD COLUMN note text NULL' ) );
-		$bad3  = $this->migration( 4, array( 'ALTER TABLE nf_fields ADD COLUMN other text NULL', 'ALTER TABLE nf_missing ADD COLUMN x int' ) );
+		$step2 = $this->migration( 5, array( 'ALTER TABLE nf_fields ADD COLUMN note text NULL' ) );
+		$bad3  = $this->migration( 6, array( 'ALTER TABLE nf_fields ADD COLUMN other text NULL', 'ALTER TABLE nf_missing ADD COLUMN x int' ) );
 		$base  = PgsqlMigrator::defaults();
 
 		$migrator = new PgsqlMigrator( $pdo, $this->schema, array_merge( $base, array( $step2 ) ) );
-		$this->assertSame( 2, $migrator->installed() );
+		$this->assertSame( 4, $migrator->installed() );
 		$this->assertSame( 1, $migrator->run() );
-		$this->assertSame( 3, $migrator->installed() );
+		$this->assertSame( 5, $migrator->installed() );
 
 		$failing = new PgsqlMigrator( $pdo, $this->schema, array_merge( $base, array( $step2, $bad3 ) ) );
 		try {
 			$failing->run();
 			$this->fail( 'Step 3 should fail.' );
 		} catch ( RuntimeException $e ) {
-			$this->assertStringContainsString( 'migration 4 failed', $e->getMessage() );
+			$this->assertStringContainsString( 'migration 6 failed', $e->getMessage() );
 		}
-		$this->assertSame( 3, $failing->installed(), 'Version stays at 3.' );
+		$this->assertSame( 5, $failing->installed(), 'Version stays at 5.' );
 		$cols = $pdo->query( "SELECT column_name FROM information_schema.columns WHERE table_schema = '{$this->schema}' AND table_name = 'nf_fields'" )->fetchAll( PDO::FETCH_COLUMN );
 		$this->assertContains( 'note', $cols );
 		$this->assertNotContains( 'other', $cols, 'The failed step left nothing behind.' );
@@ -199,7 +199,7 @@ class PgsqlMigratorTest extends TestCase {
 		} finally {
 			$other->query( 'SELECT pg_advisory_unlock(1313097799)' );
 		}
-		$this->assertSame( 2, ( new PgsqlMigrator( $pdo, $this->schema ) )->run() );
+		$this->assertSame( 4, ( new PgsqlMigrator( $pdo, $this->schema ) )->run() );
 	}
 
 	/**
@@ -279,5 +279,32 @@ class PgsqlMigratorTest extends TestCase {
 		$this->assertTrue( $migrator->isCurrent() );
 		$this->assertNotEmpty( $pdo->emulated );
 		$this->assertNotContains( false, $pdo->emulated );
+	}
+
+	/**
+	 * A database at version 2 keeps its rows through migrations 3 and 4: slot names lose their padding, JSON values stay
+	 * equal, and new JSON values keep their key order.
+	 */
+	public function test_upgrade_from_version_2_keeps_rows(): void {
+		$pdo = $this->needServer();
+		$all = PgsqlMigrator::defaults();
+		( new PgsqlMigrator( $pdo, $this->schema, array_slice( $all, 0, 2 ) ) )->run();
+		$s = $this->schema;
+		$pdo->exec( "INSERT INTO {$s}.nf_pivot_slots (site_id, pivot_id, repeater_id, slot, field_id) VALUES (1, 1, 0, 'i1', 7)" );
+		$pdo->exec( "INSERT INTO {$s}.nf_json (site_id, object_type, object_id, field_id, value) VALUES (1, 1, 5, 7, '{\"b\": 1, \"a\": [2, 3]}')" );
+		$this->assertSame( 'i1 ', $pdo->query( "SELECT slot FROM {$s}.nf_pivot_slots" )->fetchColumn(), 'char(3) pads at version 2.' );
+
+		$this->assertSame( 2, ( new PgsqlMigrator( $pdo, $s ) )->run() );
+		$this->assertSame( 'i1', $pdo->query( "SELECT slot FROM {$s}.nf_pivot_slots" )->fetchColumn() );
+		$this->assertSame(
+			array(
+				'a' => array( 2, 3 ),
+				'b' => 1,
+			),
+			json_decode( (string) $pdo->query( "SELECT value FROM {$s}.nf_json" )->fetchColumn(), true )
+		);
+		$this->assertSame( 'json', $pdo->query( "SELECT data_type FROM information_schema.columns WHERE table_schema = '{$s}' AND table_name = 'nf_json' AND column_name = 'value'" )->fetchColumn() );
+		$pdo->exec( "INSERT INTO {$s}.nf_json (site_id, object_type, object_id, field_id, value) VALUES (1, 1, 6, 7, '{\"b\":1,\"a\":2}')" );
+		$this->assertSame( '{"b":1,"a":2}', $pdo->query( "SELECT value FROM {$s}.nf_json WHERE object_id = 6" )->fetchColumn() );
 	}
 }

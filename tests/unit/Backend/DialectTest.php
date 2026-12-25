@@ -101,6 +101,16 @@ class DialectTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An upsert with only key columns inserts once and leaves an existing row alone.
+	 */
+	public function test_upsert_without_value_columns(): void {
+		$sql = nf_db()->dialect()->upsert( $this->table, array( 'id' ), array() );
+		$this->assertSame( 1, nf_db()->execute( $sql, array( 8 ) ) );
+		$this->assertSame( 0, nf_db()->execute( $sql, array( 8 ) ) );
+		$this->assertCount( 1, nf_db()->select( "SELECT id FROM {$this->table} WHERE id = 8" ) );
+	}
+
+	/**
 	 * A SELECT with a time limit runs as before, and one that takes longer is stopped with an error NF knows.
 	 */
 	public function test_statement_timeout(): void {

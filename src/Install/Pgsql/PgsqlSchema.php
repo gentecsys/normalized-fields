@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * Type mapping: unsigned integers become signed ones with a CHECK (widened where unsigned would overflow), ENUM
  * becomes text with a CHECK, DATETIME becomes `timestamp`, `str` values are text capped at 191 characters (the
- * contract keeps the MySQL limit), nf_json.value is jsonb, AUTO_INCREMENT becomes an identity column. Text that must
+ * contract keeps the MySQL limit), nf_json.value is jsonb (json from migration 4), AUTO_INCREMENT becomes an identity column. Text that must
  * compare like MySQL (case- and accent-insensitive) uses the ICU collation `nf_ci`.
  */
 final class PgsqlSchema {
