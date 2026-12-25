@@ -145,4 +145,19 @@ class DialectTest extends WP_UnitTestCase {
 		$this->expectException( \InvalidArgumentException::class );
 		$d->columnCollationSql( nf_db()->table( 'nf_pivot' ), "title' OR 1" );
 	}
+
+	/**
+	 * A prefix test binds its parameters and treats wildcards in the value as literal text.
+	 */
+	public function test_prefix_match(): void {
+		nf_db()->execute( "INSERT INTO {$this->table} (id, n, flags, name) VALUES (4, 1, 0, '50%_abc'), (5, 1, 0, '50xyabc'), (6, 1, 0, 'ABC!')" );
+		$d      = nf_db()->dialect();
+		$params = array();
+		$sql    = $d->prefixMatch( $d->quoteIdentifier( 'name' ), '50%_', $params );
+		$this->assertSame( substr_count( $sql, '?' ), count( $params ) );
+		$this->assertSame( array( 4 ), array_map( 'intval', array_column( nf_db()->select( "SELECT id FROM {$this->table} WHERE {$sql}", $params ), 'id' ) ) );
+		$params = array();
+		$sql    = $d->prefixMatch( $d->quoteIdentifier( 'name' ), 'abc!', $params );
+		$this->assertSame( array( 6 ), array_map( 'intval', array_column( nf_db()->select( "SELECT id FROM {$this->table} WHERE {$sql}", $params ), 'id' ) ) );
+	}
 }

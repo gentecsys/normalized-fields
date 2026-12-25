@@ -20,6 +20,7 @@ use NF\Query\MaskCondition;
 use NF\Query\QuerySpec;
 use NF\Query\RowCondition;
 use NF\Storage\DataTable;
+use NF\Storage\FieldDef;
 use NF\Storage\ObjectType;
 use NF\Storage\Status;
 use PHPUnit\Framework\TestCase;
@@ -239,5 +240,70 @@ class PgsqlCompilerTest extends TestCase {
 		$ids      = array_map( static fn( array $r ): int => (int) $r['object_id'], $this->db->select( $q->sql, $q->params ) );
 		$this->assertSame( array( 101 ), $ids );
 		$this->assertSame( 1, (int) $this->db->select( $q->count_sql, $q->count_params )[0]['c'] );
+	}
+
+	/**
+	 * Typed-table rows: tagline (str, field 12) on 101, 102, 106; venue (int, multi, field 11) on 101 and 102; a
+	 * saved-empty marker (nf_json, row 0) for tagline on 103.
+	 */
+	private function seedTyped(): void {
+		$str = $this->db->table( 'nf_str' );
+		foreach ( array( array( 101, 'Éclair night' ), array( 102, 'zebra' ), array( 106, 'eclair day' ), array( 103, '50%_ off' ), array( 104, '50 x' ), array( 105, '50' ) ) as $r ) {
+			$this->db->execute( "INSERT INTO {$str} (object_type, object_id, field_id, row_id, position, value) VALUES (1, ?, 12, 0, 0, ?)", array( $r[0], $r[1] ) );
+		}
+		$int = $this->db->table( 'nf_int' );
+		foreach ( array( array( 101, 0, 5 ), array( 101, 1, 6 ), array( 102, 0, 6 ) ) as $r ) {
+			$this->db->execute( "INSERT INTO {$int} (object_type, object_id, field_id, row_id, position, value) VALUES (1, ?, 11, 0, ?, ?)", array( $r[0], $r[1], $r[2] ) );
+		}
+		$this->db->execute( 'INSERT INTO ' . $this->db->table( 'nf_json' ) . " (object_type, object_id, field_id, row_id, position, value) VALUES (1, 103, 12, 0, 0, '\"\"')" );
+	}
+
+	/**
+	 * @return array<string,FieldDef>
+	 */
+	private function typedFields(): array {
+		return array(
+			'venue'   => new FieldDef( 11, 'field_venue', 'venue', 0, DataTable::Int, true ),
+			'tagline' => new FieldDef( 12, 'field_tagline', 'tagline', 0, DataTable::Str, false ),
+		);
+	}
+
+	private function typedIds( QuerySpec $spec ): array {
+		$q = ( new Compiler( $this->db ) )->compile( $spec, self::PIVOT, self::SLOTS, $this->typedFields() );
+		return array_map( static fn( array $r ): int => (int) $r['object_id'], $this->db->select( $q->sql, $q->params ) );
+	}
+
+	public function test_prefix_on_a_string_field_ignores_case_and_accents(): void {
+		$this->seedTyped();
+		$this->assertSame( array( 106, 101 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'prefix', 'ECLAIR' ) ) ) ) );
+		$this->assertSame( array( 106, 101 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'prefix', 'éc' ) ) ) ) );
+		$this->assertSame( array( 103 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'prefix', '50%_' ) ) ) ), 'Wildcards in the value are literal.' );
+		$this->assertSame( array( 102 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'prefix', 'zebra' ) ) ) ) );
+	}
+
+	public function test_typed_table_probes(): void {
+		$this->seedTyped();
+		$this->assertSame( array( 102 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', '=', 'ZEBRA' ) ) ) ), 'Equality uses the case-insensitive collation.' );
+		$this->assertSame( array( 101, 102 ), $this->typedIds( $this->spec( array( new Condition( 'venue', 'in', array( 6, 7 ) ) ) ) ) );
+		$this->assertSame( array( 101 ), $this->typedIds( $this->spec( array( new Condition( 'venue', '=', 5 ) ) ) ) );
+		$this->assertSame( array( 106, 103, 105 ), $this->typedIds( $this->spec( array( new Condition( 'venue', 'null' ) ) ) ), 'No row at all.' );
+		$this->assertSame( array( 106, 103, 105 ), $this->typedIds( $this->spec( array( new Condition( 'venue', '!=', 6 ) ) ) ), 'None of the values is 6.' );
+	}
+
+	public function test_empty_and_not_empty_read_the_saved_empty_marker(): void {
+		$this->seedTyped();
+		$this->assertSame( array( 103 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'empty' ) ) ) ) );
+		$this->assertSame( array( 106, 101, 102, 105 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'not_empty' ) ) ) ) );
+	}
+
+	public function test_text_sort_uses_the_column_collation(): void {
+		$this->seedTyped();
+		$this->assertSame( array( 105, 103, 106, 101, 102 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'not_null' ) ), array( array( 'tagline', 'ASC' ) ) ) ), 'Accent and case are ignored; ties by id.' );
+		$this->assertSame( array( 102, 101, 106, 103, 105 ), $this->typedIds( $this->spec( array( new Condition( 'tagline', 'not_null' ) ), array( array( 'tagline', 'DESC' ) ) ) ) );
+	}
+
+	public function test_a_postgresql_timeout_message_is_recognised(): void {
+		$this->assertTrue( \NF\Query\ColdWork::isTimeout( 'SQLSTATE[57014]: Query canceled: 7 ERROR: canceling statement due to statement timeout' ) );
+		$this->assertFalse( \NF\Query\ColdWork::isTimeout( 'syntax error' ) );
 	}
 }

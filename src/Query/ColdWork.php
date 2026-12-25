@@ -92,13 +92,13 @@ final class ColdWork {
 	}
 
 	/**
-	 * Whether a database error message means the statement timeout fired (MySQL 3024, MariaDB 1969).
+	 * Whether a database error message means the statement timeout fired (MySQL 3024, MariaDB 1969, PostgreSQL 57014).
 	 *
 	 * @param string $message Error text.
 	 * @return bool
 	 */
 	public static function isTimeout( string $message ): bool {
-		return false !== stripos( $message, 'maximum statement execution time' ) || false !== stripos( $message, 'max_statement_time' );
+		return false !== stripos( $message, 'maximum statement execution time' ) || false !== stripos( $message, 'max_statement_time' ) || false !== stripos( $message, 'canceling statement due to statement timeout' );
 	}
 
 	/**

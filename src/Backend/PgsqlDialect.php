@@ -187,4 +187,19 @@ final class PgsqlDialect implements DialectInterface {
 	private function literal( int $value ): string {
 		return 'CAST(\'' . $value . '\' AS bigint)';
 	}
+
+	/**
+	 * Prefix test as an equality on the leading characters: LIKE is refused on the nondeterministic collation, equality
+	 * is not, and it keeps the column's case and accent insensitivity.
+	 *
+	 * @param string            $expr   Quoted column.
+	 * @param string            $prefix Raw prefix.
+	 * @param array<int,scalar> &$params Parameters, appended to.
+	 * @return string
+	 */
+	public function prefixMatch( string $expr, string $prefix, array &$params ): string {
+		$params[] = max( 1, mb_strlen( $prefix ) );
+		$params[] = $prefix;
+		return "LEFT({$expr}, CAST(? AS integer)) = CAST(? AS text) COLLATE \"nf_ci\"";
+	}
 }
