@@ -22,6 +22,14 @@ class PostTypeBenchmarkTest extends WP_UnitTestCase {
 	use ResetsDefinitions;
 
 	/**
+	 * Empty the definitions table.
+	 */
+	public function tear_down(): void {
+		$this->tear_down_definitions();
+		parent::tear_down();
+	}
+
+	/**
 	 * Fifty keys, each valid, none repeated.
 	 *
 	 * @return void

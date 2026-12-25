@@ -51,6 +51,7 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 	 * Leave the cache flag and the schema as they were.
 	 */
 	public function tear_down(): void {
+		$this->tear_down_definitions();
 		wp_using_ext_object_cache( false );
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		DefinitionReader::forget();

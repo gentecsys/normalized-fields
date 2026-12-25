@@ -35,6 +35,7 @@ class PostTypeCapsTest extends WP_UnitTestCase {
 	 * Take the grants back.
 	 */
 	public function tear_down(): void {
+		$this->tear_down_definitions();
 		PostTypeCaps::sync( array() );
 		parent::tear_down();
 	}

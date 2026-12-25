@@ -29,4 +29,15 @@ trait ResetsDefinitions {
 		$db->execute( 'DELETE FROM ' . $db->table( 'nf_definitions' ) );
 		DefinitionReader::forget();
 	}
+
+	/**
+	 * Empty the table again so no definition outlives its test class.
+	 *
+	 * @return void
+	 */
+	protected function tear_down_definitions(): void {
+		$db = nf_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_definitions' ) );
+		DefinitionReader::forget();
+	}
 }

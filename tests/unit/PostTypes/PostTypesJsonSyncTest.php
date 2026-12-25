@@ -56,6 +56,7 @@ class PostTypesJsonSyncTest extends WP_UnitTestCase {
 	 * Clean up.
 	 */
 	public function tear_down(): void {
+		$this->tear_down_definitions();
 		$files = glob( $this->dir . '/*' );
 		foreach ( is_array( $files ) ? $files : array() as $f ) {
 			wp_delete_file( $f );

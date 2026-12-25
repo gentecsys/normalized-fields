@@ -36,6 +36,7 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 	 * Remove taxonomies registered by a test.
 	 */
 	public function tear_down(): void {
+		$this->tear_down_definitions();
 		unregister_taxonomy( 'nf_genre' );
 		unregister_taxonomy( 'nf_mood' );
 		parent::tear_down();

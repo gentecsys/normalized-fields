@@ -45,6 +45,7 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 	 * Remove types registered by a test.
 	 */
 	public function tear_down(): void {
+		$this->tear_down_definitions();
 		unregister_post_type( 'nf_event' );
 		unregister_post_type( 'nf_show' );
 		parent::tear_down();

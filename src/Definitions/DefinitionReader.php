@@ -159,7 +159,7 @@ final class DefinitionReader {
 			$version = wp_cache_get( 'version', self::GROUP );
 			if ( ! is_string( $version ) || '' === $version ) {
 				$version = $store->version();
-				wp_cache_set( 'version', $version, self::GROUP );
+				wp_cache_set( 'version', $version, self::GROUP, HOUR_IN_SECONDS );
 			}
 			$hit = wp_cache_get( 'active:' . $version, self::GROUP );
 			if ( is_array( $hit ) ) {
@@ -173,7 +173,7 @@ final class DefinitionReader {
 			}
 		}
 		if ( $persistent && '' !== $version ) {
-			wp_cache_set( 'active:' . $version, $out, self::GROUP );
+			wp_cache_set( 'active:' . $version, $out, self::GROUP, HOUR_IN_SECONDS );
 		}
 		return $out;
 	}
