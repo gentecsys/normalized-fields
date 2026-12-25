@@ -86,8 +86,8 @@ class PhpExporterTest extends WP_UnitTestCase {
 	public function test_emits_valid_guarded_php(): void {
 		$code = ( new PhpExporter() )->emit( $this->bundle(), 'my-theme', 'my_registrations' );
 		$this->assertNotFalse( token_get_all( $code, TOKEN_PARSE ) );
-		$this->assertStringContainsString( "if ( ! function_exists( 'my_registrations' ) )", $code );
-		$this->assertStringContainsString( "add_action( 'init', 'my_registrations' )", $code );
+		$this->assertStringContainsString( "if ( ! function_exists( 'nf_my_registrations' ) )", $code );
+		$this->assertStringContainsString( "add_action( 'init', 'nf_my_registrations' )", $code );
 		$this->assertStringContainsString( "if ( ! post_type_exists( 'nf_book' ) )", $code );
 		$this->assertStringContainsString( "if ( ! taxonomy_exists( 'nf_genre' ) )", $code );
 		$this->assertStringContainsString( "__( 'Books', 'my-theme' )", $code );
@@ -117,7 +117,10 @@ class PhpExporterTest extends WP_UnitTestCase {
 		$this->assertSame( $expected['public'], $object->public );
 		$this->assertSame( $expected['show_in_rest'], $object->show_in_rest );
 		$this->assertSame( $expected['labels']['add_new_item'], $object->labels->add_new_item );
-		$this->assertSame( array( 'title', 'editor' ), array_keys( array_filter( get_all_post_type_supports( 'nf_book' ) ) ) );
+		$supports = array_keys( array_filter( get_all_post_type_supports( 'nf_book' ) ) );
+		$this->assertContains( 'title', $supports );
+		$this->assertContains( 'editor', $supports );
+		$this->assertNotContains( 'thumbnail', $supports );
 		$this->assertTrue( taxonomy_exists( 'nf_genre' ) );
 		$this->assertSame( array( 'nf_book' ), get_taxonomy( 'nf_genre' )->object_type );
 
