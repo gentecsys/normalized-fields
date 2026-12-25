@@ -607,6 +607,11 @@ a.nf-collection-title:focus-visible {
 }
 
 /* Collections list bar and builder */
+.nf-post-type-form {
+	display: grid;
+	gap: 16px;
+}
+
 .nf-list-bar {
 	display: flex;
 	flex-wrap: wrap;

@@ -32,6 +32,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		unregister_post_type( 'nf_event' );
+		unregister_post_type( 'nf_code_type' );
 		set_current_screen( 'front' );
 		parent::tear_down();
 	}
@@ -245,5 +246,50 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$this->assertSame( $args12, $data['kept'] );
 		$this->assertSame( array(), ( new PostTypeRegistry() )->all() );
 		$this->assertSame( 'nf_post_type_not_found', $controller->delete( $delete )->get_error_code() );
+	}
+
+	/**
+	 * The list carries the runtime state of stored types and the types registered in code.
+	 */
+	public function test_list_runtime_state_and_code_types(): void {
+		$registry = new PostTypeRegistry();
+		$registry->save(
+			array(
+				'key'      => 'nf_event',
+				'singular' => 'Event',
+				'plural'   => 'Events',
+			)
+		);
+		$registry->save(
+			array(
+				'key'      => 'nf_off',
+				'singular' => 'Off',
+				'plural'   => 'Offs',
+				'active'   => false,
+			)
+		);
+		register_post_type(
+			'nf_code_type',
+			array(
+				'label'   => 'Code types',
+				'show_ui' => true,
+			)
+		);
+		$controller = new AdminPostTypesController( $registry );
+		$data       = $controller->index()->get_data();
+		$by_key     = array_column( $data['post_types'], null, 'key' );
+		$this->assertSame( 'none', $by_key['nf_off']['runtime']['state'] );
+		$this->assertNotSame( '', $by_key['nf_off']['runtime']['cause'] );
+		$this->assertContains( 'nf_code_type', array_column( $data['code_types'], 'key' ) );
+		$this->assertNotContains( 'nf_event', array_column( $data['code_types'], 'key' ) );
+		$this->assertContains( 'page', array_column( $data['move_to'], 'key' ) );
+
+		// Registered by NF, then the same key registered again by code.
+		( new PostTypeRegistrar() )->registerTypes();
+		$this->assertSame( 'nf', PostTypeRegistrar::state( $registry->find( 'nf_event' ) )['state'] );
+		register_post_type( 'nf_event', array( 'label' => 'Something else' ) );
+		$state = PostTypeRegistrar::state( $registry->find( 'nf_event' ) );
+		$this->assertSame( 'code', $state['state'] );
+		$this->assertNotSame( '', $state['cause'] );
 	}
 }

@@ -17,6 +17,20 @@ defined( 'ABSPATH' ) || exit;
 final class PostTypeRegistrar {
 
 	/**
+	 * Keys this request registered.
+	 *
+	 * @var array<string,bool>
+	 */
+	private static array $ours = array();
+
+	/**
+	 * Keys left alone because something else had registered them first.
+	 *
+	 * @var array<string,bool>
+	 */
+	private static array $skipped = array();
+
+	/**
 	 * Hook the registration.
 	 *
 	 * @return void
@@ -34,10 +48,55 @@ final class PostTypeRegistrar {
 	public function registerTypes(): void {
 		foreach ( PostTypeRegistry::compiled() as $key => $args ) {
 			$key = (string) $key;
-			if ( is_array( $args ) && ! post_type_exists( $key ) ) {
-				register_post_type( $key, $args );
+			if ( ! is_array( $args ) ) {
+				continue;
 			}
+			if ( post_type_exists( $key ) ) {
+				self::$skipped[ $key ] = true;
+				continue;
+			}
+			register_post_type( $key, $args );
+			self::$ours[ $key ] = true;
 		}
+	}
+
+	/**
+	 * Whether a stored type is registered by NF now, and if not, why.
+	 *
+	 * @param array<string,mixed> $def Stored definition (`key`, `plural`, `active`).
+	 * @return array{state:string,cause:string} `nf`, `code` (another registration won) or `none`; `cause` is a short sentence.
+	 */
+	public static function state( array $def ): array {
+		$key = (string) ( $def['key'] ?? '' );
+		if ( empty( $def['active'] ) ) {
+			return array(
+				'state' => 'none',
+				'cause' => __( 'The type is inactive.', 'normalized-fields' ),
+			);
+		}
+		$object = get_post_type_object( $key );
+		if ( null === $object ) {
+			return array(
+				'state' => 'none',
+				'cause' => __( 'The type is not registered yet; it is registered on the next page load.', 'normalized-fields' ),
+			);
+		}
+		if ( isset( self::$skipped[ $key ] ) ) {
+			return array(
+				'state' => 'code',
+				'cause' => __( 'A theme or plugin registered this key first, so its settings are used.', 'normalized-fields' ),
+			);
+		}
+		if ( isset( self::$ours[ $key ] ) && (string) $object->label !== (string) ( $def['plural'] ?? '' ) ) {
+			return array(
+				'state' => 'code',
+				'cause' => __( 'A theme or plugin registered this key again after Normalized Fields, so its settings are used.', 'normalized-fields' ),
+			);
+		}
+		return array(
+			'state' => 'nf',
+			'cause' => '',
+		);
 	}
 
 	/**
