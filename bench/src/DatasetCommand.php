@@ -202,6 +202,39 @@ final class DatasetCommand {
 	}
 
 	/**
+	 * Time registering many post types on the active plugin (ACF or NF).
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--types=<n>]
+	 * : Post types to register. Default 50.
+	 *
+	 * [--runs=<n>]
+	 * : Timed runs. Default 11.
+	 *
+	 * [--out=<file>]
+	 * : Write the result as JSON.
+	 *
+	 * @subcommand post-types
+	 *
+	 * @param string[]              $args  Positional args.
+	 * @param array<string, string> $assoc Named args.
+	 */
+	public function post_types( array $args, array $assoc ): void {
+		unset( $args );
+		$bench  = new PostTypeBenchmark( max( 1, absint( $assoc['types'] ?? 50 ) ), max( 1, absint( $assoc['runs'] ?? 11 ) ) );
+		$result = $bench->run();
+		if ( isset( $result['error'] ) ) {
+			\WP_CLI::error( $result['error'] );
+		}
+		if ( isset( $assoc['out'] ) ) {
+			file_put_contents( $assoc['out'], wp_json_encode( $result, JSON_PRETTY_PRINT ) . "\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+		\WP_CLI::log( (string) wp_json_encode( $result ) );
+		\WP_CLI::success( 'Done.' );
+	}
+
+	/**
 	 * Compare two `perf` result files.
 	 *
 	 * ## OPTIONS
