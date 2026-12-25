@@ -91,7 +91,13 @@ final class PhpExporter {
 		usort( $pages, static fn( $a, $b ) => (int) ( '' !== (string) ( $a['parent'] ?? '' ) ) <=> (int) ( '' !== (string) ( $b['parent'] ?? '' ) ) );
 		foreach ( $pages as $def ) {
 			if ( is_array( $def ) && '' !== (string) ( $def['slug'] ?? '' ) && ( ! isset( $def['active'] ) || $def['active'] ) ) {
-				$page    = OptionsPageRegistry::toAcf( OptionsPageRegistry::normalise( $def ) );
+				$page = OptionsPageRegistry::toAcf( OptionsPageRegistry::normalise( $def ) );
+				// An empty button text or message means "the default": left out, ACF fills in its own.
+				foreach ( array( 'update_button', 'updated_message' ) as $text ) {
+					if ( '' === $page[ $text ] ) {
+						unset( $page[ $text ] );
+					}
+				}
 				$sub     = '' !== (string) $page['parent_slug'];
 				$calls[] = $this->call( $sub ? 'acf_add_options_sub_page' : 'acf_add_options_page', array(), $sub ? $page : array_diff_key( $page, array( 'parent_slug' => 1 ) ), (string) $page['menu_slug'] );
 			}

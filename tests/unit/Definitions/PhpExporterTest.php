@@ -166,6 +166,22 @@ class PhpExporterTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'nf-off', $code );
 		$this->assertSame( 1, substr_count( $code, "'parent_slug'" ) );
 		$this->assertStringContainsString( "__( 'Child page', 'my-theme' )", $code );
+		// Empty texts are left out so ACF keeps its default button text and message.
+		$this->assertStringNotContainsString( "'update_button'", $code );
+		$this->assertStringNotContainsString( "'updated_message'", $code );
+		$custom = ( new PhpExporter() )->emit(
+			array(
+				'options_pages' => array(
+					array(
+						'slug'          => 'nf-top',
+						'title'         => 'Top page',
+						'update_button' => 'Save settings',
+					),
+				),
+			),
+			'my-theme'
+		);
+		$this->assertStringContainsString( "__( 'Save settings', 'my-theme' )", $custom );
 	}
 
 	/**
