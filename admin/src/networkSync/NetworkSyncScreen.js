@@ -38,7 +38,8 @@ function toggled( set, value, on ) {
 
 export default function NetworkSyncScreen() {
 	const [ overview, setOverview ] = useState( null );
-	const [ error, setError ] = useState( '' );
+	const [ loadError, setLoadError ] = useState( '' );
+	const [ actionError, setActionError ] = useState( '' );
 	const [ chosen, setChosen ] = useState( new Set() );
 	const [ sites, setSites ] = useState( new Set() );
 	const [ conflict, setConflict ] = useState( 'skip' );
@@ -49,17 +50,17 @@ export default function NetworkSyncScreen() {
 		apiFetch( { path: BASE } )
 			.then( setOverview )
 			.catch( ( e ) =>
-				setError(
+				setLoadError(
 					e?.message ||
 						__( 'Could not load the network.', 'normalized-fields' )
 				)
 			);
 	}, [] );
 
-	if ( error ) {
+	if ( loadError ) {
 		return (
 			<Notice status="error" isDismissible={ false }>
-				{ error }
+				{ loadError }
 			</Notice>
 		);
 	}
@@ -73,7 +74,7 @@ export default function NetworkSyncScreen() {
 	const send = ( action ) => {
 		setBusy( action );
 		setOutcome( null );
-		setError( '' );
+		setActionError( '' );
 		apiFetch( {
 			path: `${ BASE }/${ action }`,
 			method: 'POST',
@@ -93,7 +94,7 @@ export default function NetworkSyncScreen() {
 				speak( text );
 			} )
 			.catch( ( e ) =>
-				setError(
+				setActionError(
 					e?.message ||
 						__( 'The request failed.', 'normalized-fields' )
 				)
@@ -125,6 +126,11 @@ export default function NetworkSyncScreen() {
 					overview.source.name || overview.source.url
 				) }
 			</p>
+			{ actionError && (
+				<Notice status="error" onRemove={ () => setActionError( '' ) }>
+					{ actionError }
+				</Notice>
+			) }
 			<div className="nf-card nf-tools__panel">
 				<h2 className="nf-settings__title">
 					{ __( 'What to push', 'normalized-fields' ) }
