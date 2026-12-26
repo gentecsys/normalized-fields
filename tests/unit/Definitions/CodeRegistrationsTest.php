@@ -128,6 +128,8 @@ class CodeRegistrationsTest extends WP_UnitTestCase {
 		$this->assertSame( 'confirmed', $this->code->status( 'post_types', 'nf_book' ) );
 		$this->assertSame( 1, $count );
 		$this->assertSame( 'Code books', get_post_type_object( 'nf_book' )->label );
+		$this->assertSame( 'code', PostTypeRegistrar::state( $this->types->find( 'nf_book' ) )['state'] );
+		$this->assertStringContainsString( 'Moved to code', PostTypeRegistrar::state( $this->types->find( 'nf_book' ) )['cause'] );
 	}
 
 	/**
@@ -144,6 +146,9 @@ class CodeRegistrationsTest extends WP_UnitTestCase {
 		$this->assertTrue( taxonomy_exists( 'nf_genre' ) );
 		$this->assertSame( 'missing', $this->code->status( 'taxonomies', 'nf_genre' ) );
 		$this->assertSame( 'missing', $this->code->status( 'post_types', 'nf_book' ) );
+		$state = PostTypeRegistrar::state( $this->types->find( 'nf_book' ) );
+		$this->assertSame( 'nf', $state['state'] );
+		$this->assertStringContainsString( 'no theme or plugin code registered it', $state['cause'] );
 	}
 
 	/**

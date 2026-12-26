@@ -105,6 +105,17 @@ final class PostTypeRegistrar {
 				'cause' => __( 'The type is not registered yet; it is registered on the next page load.', 'normalized-fields' ),
 			);
 		}
+		if ( CodeRegistrations::marked( 'post_types', $key ) ) {
+			return isset( self::$ours[ $key ] )
+				? array(
+					'state' => 'nf',
+					'cause' => __( 'Moved to code, but no theme or plugin code registered it, so Normalized Fields registered it.', 'normalized-fields' ),
+				)
+				: array(
+					'state' => 'code',
+					'cause' => __( 'Moved to code: the theme or plugin code registers it.', 'normalized-fields' ),
+				);
+		}
 		if ( isset( self::$skipped[ $key ] ) ) {
 			return array(
 				'state' => 'code',
