@@ -283,6 +283,22 @@ final class Upgrader {
 	}
 
 	/**
+	 * Whether PostgreSQL is configured and its schema has not been migrated yet. Reads constants and options only and never
+	 * connects, so a read path can use it to stay away from tables that do not exist. An unusable PostgreSQL setting counts
+	 * as not pending (the upgrade reports that failure itself).
+	 *
+	 * @return bool
+	 */
+	public static function pgsqlSchemaPending(): bool {
+		try {
+			return ( new self() )->pgsqlPending();
+		} catch ( \Throwable $e ) {
+			unset( $e );
+			return false;
+		}
+	}
+
+	/**
 	 * Upgrade the current site when its schema version is behind. Callers are activation, the admin
 	 * button and `wp nf upgrade` only; see register(). A failure is recorded (FAILED) and not retried
 	 * until someone runs the upgrade again.
