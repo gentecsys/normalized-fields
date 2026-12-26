@@ -183,7 +183,7 @@ final class BackendStatus {
 			'DBNAME'          => $config->dbname,
 			'USER'            => $config->user,
 			'SSLMODE'         => $config->sslmode,
-			'SSLROOTCERT'     => $config->sslrootcert,
+			'SSLROOTCERT'     => '' !== $config->sslrootcert ? $config->sslrootcert : $config->rootCertSource(),
 			'CONNECT_TIMEOUT' => (string) $config->connectTimeout,
 			'SCHEMA'          => $config->schema,
 			'PERSISTENT'      => $config->persistent ? 'yes' : 'no',
