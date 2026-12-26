@@ -25,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
 final class OutboxStore {
 
 	/**
-	 * Longest error text kept.
+	 * Longest error text kept, in bytes (cut on a character boundary).
 	 */
 	private const ERROR_MAX = 1000;
 
@@ -147,7 +147,7 @@ final class OutboxStore {
 		}
 		return $this->db->execute(
 			'UPDATE ' . $this->db->table( 'nf_outbox' ) . ' SET attempts = attempts + 1, last_error = ? WHERE outbox_id = ?',
-			array( substr( $error, 0, self::ERROR_MAX ), $id )
+			array( mb_strcut( $error, 0, self::ERROR_MAX, 'UTF-8' ), $id )
 		) > 0;
 	}
 

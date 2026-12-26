@@ -81,6 +81,13 @@ class OutboxStoreTest extends WP_UnitTestCase {
 		$this->assertSame( 2, $row['attempts'] );
 		$this->assertSame( 1000, strlen( $row['last_error'] ) );
 		$this->assertFalse( $this->store->recordFailure( $id + 1000, 'x' ) );
+
+		// A cut never splits a character: 'é' is two bytes, so 1000 bytes would end inside one at an odd start.
+		$this->assertTrue( $this->store->recordFailure( $id, 'x' . str_repeat( 'é', 800 ) ) );
+		$kept = $this->store->pending()[ $id ]['last_error'];
+		$this->assertTrue( mb_check_encoding( $kept, 'UTF-8' ) );
+		$this->assertLessThanOrEqual( 1000, strlen( $kept ) );
+		$this->assertStringStartsWith( 'xé', $kept );
 	}
 
 	/**
