@@ -45,7 +45,7 @@ final class TableCopier {
 		$table   = $this->target->table( $spec->table );
 		$column  = $dialect->quoteIdentifier( $spec->identity );
 		// Table names are lower-case nf_ names (backend table()), so the unquoted regclass text is safe; MAX spans all sites because the sequence is global.
-		$max     = $this->target->select( 'SELECT COALESCE( MAX( ' . $column . ' ), 0 ) + 1 AS n FROM ' . $dialect->quoteIdentifier( $table ) );
+		$max = $this->target->select( 'SELECT COALESCE( MAX( ' . $column . ' ), 0 ) + 1 AS n FROM ' . $dialect->quoteIdentifier( $table ) );
 		$this->target->select( 'SELECT setval( pg_get_serial_sequence( ?, ? ), ?, false ) AS v', array( $table, $spec->identity, (int) $max[0]['n'] ) );
 	}
 
@@ -97,7 +97,7 @@ final class TableCopier {
 					if ( '' !== $spec->identity && 'pgsql' === $this->target->name() ) {
 						$sql = (string) preg_replace( '/\) VALUES \(/', ') OVERRIDING SYSTEM VALUE VALUES (', $sql, 1 );
 					}
-					$bound  = array();
+					$bound = array();
 					foreach ( $spec->key as $column ) {
 						$bound[] = $row[ $column ];
 					}

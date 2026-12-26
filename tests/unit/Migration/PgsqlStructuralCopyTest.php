@@ -84,7 +84,7 @@ class PgsqlStructuralCopyTest extends WP_UnitTestCase {
 		$my->execute( 'INSERT INTO `' . $t( 'nf_pivot' ) . '` (pivot_id, object_id, status, m1, m2) VALUES (3, 40, 1, 18446744073709551615, 9223372036854775808)' );
 		$my->execute( 'INSERT INTO `' . $t( 'nf_row_pivot' ) . '` (row_id, pivot_id, object_id, field_id, m1) VALUES (900, 3, 40, 7, 9223372036854775809)' );
 		$my->execute( 'INSERT INTO `' . $t( 'nf_count' ) . '` (pivot_id, status, dim, val, day, n) VALUES (3, 1, ?, 5, ?, 2)', array( 'a01', '2026-01-02' ) );
-		$snap = function () use ( $my, $t ): array {
+		$snap   = function () use ( $my, $t ): array {
 			$out = array();
 			foreach ( TableSpec::structural() as $spec ) {
 				$out[ $spec->table ] = $my->select( 'SELECT * FROM `' . $t( $spec->table ) . '` ORDER BY ' . implode( ', ', $spec->key ) );
