@@ -30,6 +30,13 @@ final class FlakyPgsqlBackend implements BackendInterface {
 	public bool $reject = false;
 
 	/**
+	 * Whether an outage is reported as the circuit breaker refusing the call.
+	 *
+	 * @var bool
+	 */
+	public bool $breaker = false;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param MysqlBackend $inner Real backend.
@@ -92,7 +99,7 @@ final class FlakyPgsqlBackend implements BackendInterface {
 			throw new RuntimeException( 'value too long' );
 		}
 		if ( $this->down ) {
-			throw new PgsqlUnavailableException( 'connection refused', false );
+			throw new PgsqlUnavailableException( 'connection refused', $this->breaker );
 		}
 		return $this->inner->execute( $sql, $params );
 	}

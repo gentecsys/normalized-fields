@@ -123,6 +123,21 @@ wp cron event list --hook=nf_run_job
 wp cron event run --due-now
 ```
 
+## PostgreSQL outbox replay
+
+Only when NF data is on PostgreSQL. If PostgreSQL is unreachable when a post is saved, the save still succeeds and the write waits in a queue in the WordPress database. The WP-Cron event `nf_outbox_replay` applies the queue in order, for about 15 seconds a run (filter `nf/jobs/budget`). It stops at the first entry that fails and tries again after 1 minute, then 5 minutes, then every 15 minutes; while the circuit breaker is open it waits 30 seconds without counting an attempt. Nothing is dropped. The event only exists while entries wait, so a quiet site has no extra cron work. Like every NF job it moves only as often as cron fires.
+
+```bash
+# What is waiting, how many attempts, the last error:
+wp nf outbox status
+
+# Replay now (default 60 seconds of work), same as the cron event:
+wp nf outbox replay
+
+# Is the event queued?
+wp cron event list --hook=nf_outbox_replay
+```
+
 ## Troubleshooting
 
 | Symptom | Likely cause |

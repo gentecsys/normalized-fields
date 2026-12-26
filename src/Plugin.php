@@ -657,6 +657,7 @@ final class Plugin {
 		$services = array( new Install\Upgrader(), new Core\ModeNotice(), new Definitions\DefinitionsNotice(), new Admin\AdminPage( static fn(): bool => self::standalone(), self::localRegistry() ), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), self::pivotSync(), new Pivot\LocalSync( self::localRegistry() ), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), new Loading\MenuItems( self::store() ), self::loader(), self::with(), self::bindings() );
 		if ( Backend\BackendFactory::isPgsql() ) {
 			$services[] = new Outbox\OutboxNotice();
+			$services[] = new Outbox\OutboxCron();
 		}
 		if ( self::standalone() ) {
 			$services[] = self::fieldTypes();
