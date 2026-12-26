@@ -8,7 +8,7 @@ const defaultConfig = require( '@wordpress/scripts/config/webpack.config' );
 const MIB = 1024 * 1024;
 
 /*
- * Six entries: the admin page app (index), the edit form on the post edit screen (edit-form), the block editor's Block Bindings source (bindings-editor), the SEO content-analysis feed (seo-analysis) the Query Loop variations and inspector (query-loop) and the ACF-style block inspector and preview (acf-blocks).
+ * Seven entries: the admin page app (index), the edit form on the post edit screen (edit-form), the block editor's Block Bindings source (bindings-editor), the SEO content-analysis feed (seo-analysis) the Query Loop variations and inspector (query-loop) the ACF-style block inspector and preview (acf-blocks) and the network admin sync screen (network-sync).
  */
 const path = require( 'path' );
 
@@ -21,6 +21,7 @@ module.exports = {
 		'seo-analysis': path.resolve( __dirname, 'admin/src/seoAnalysis/index.js' ),
 		'query-loop': path.resolve( __dirname, 'admin/src/queryLoop/index.js' ),
 		'acf-blocks': path.resolve( __dirname, 'admin/src/acfBlocks/index.js' ),
+		'network-sync': path.resolve( __dirname, 'admin/src/networkSync/index.js' ),
 	},
 	performance: {
 		...defaultConfig.performance,
