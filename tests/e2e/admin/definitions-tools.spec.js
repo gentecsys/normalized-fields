@@ -116,7 +116,7 @@ test("export as PHP, move to code, import with a new key", async ({ page }) => {
   await expect(
     panel.getByRole("button", { name: "Show PHP code" }),
   ).toBeDisabled();
-  await panel.getByRole("checkbox", { name: "Cars (car)" }).check();
+  await panel.getByRole("checkbox", { name: "Cars" }).check();
   await panel.getByRole("button", { name: "Show PHP code" }).click();
   await expect(panel.getByLabel("PHP code")).toHaveValue(/car code/);
 
