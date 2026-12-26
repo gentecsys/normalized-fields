@@ -127,6 +127,21 @@ final class CircuitBreaker {
 	}
 
 	/**
+	 * Breaker state for the status screen.
+	 *
+	 * @return array{open:bool,failures:int,retry_in:int} Seconds until the next probe (0 when closed or due).
+	 */
+	public function status(): array {
+		$state = $this->store->load();
+		$now   = ( $this->clock )();
+		return array(
+			'open'     => 0 !== $state['opened'],
+			'failures' => $state['failures'],
+			'retry_in' => 0 === $state['opened'] ? 0 : max( 0, $state['opened'] + $this->cooldown - $now ),
+		);
+	}
+
+	/**
 	 * How long to keep the state.
 	 *
 	 * @return int

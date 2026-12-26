@@ -82,6 +82,16 @@ final class BackendFactory {
 	}
 
 	/**
+	 * The shared PostgreSQL connection, or null on MySQL (status screen).
+	 *
+	 * @return PgsqlConnection|null
+	 * @throws \InvalidArgumentException On an unsafe or unusable PostgreSQL setting.
+	 */
+	public static function connectionOrNull(): ?PgsqlConnection {
+		return self::connection();
+	}
+
+	/**
 	 * Identifies the configured PostgreSQL schema and how far NF migrates it; changes when either does. Empty on MySQL.
 	 *
 	 * @return string
