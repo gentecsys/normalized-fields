@@ -402,6 +402,19 @@ final class TakeOver {
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function acfConfigs( string $post_type ): array {
+		// ACF registers this status itself; without ACF active it must exist for the query to find disabled items.
+		if ( null === get_post_status_object( 'acf-disabled' ) ) {
+			register_post_status(
+				'acf-disabled',
+				array(
+					'public'                    => false,
+					'internal'                  => true,
+					'exclude_from_search'       => true,
+					'show_in_admin_all_list'    => false,
+					'show_in_admin_status_list' => false,
+				)
+			);
+		}
 		$posts = get_posts(
 			array(
 				'post_type'        => $post_type,

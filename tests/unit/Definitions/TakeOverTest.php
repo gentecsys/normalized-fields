@@ -363,7 +363,7 @@ class TakeOverTest extends WP_UnitTestCase {
 					'key'    => 'to_acf',
 				),
 			), $chosen['take_over'] );
-		$this->assertArrayHasKey( 'post_types:to_acf', $result['errors'] );
+		$this->assertArrayHasKey( 'post_types:to_cpt', $result['errors'] );
 		$this->assertSame( array(), $result['saved'] );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
