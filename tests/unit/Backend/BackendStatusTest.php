@@ -56,7 +56,7 @@ class BackendStatusTest extends TestCase {
 			),
 			array( 'NF_PGSQL_USER' => 'env_user' )
 		)->report();
-		$s = $report['settings'];
+		$s      = $report['settings'];
 		$this->assertSame( 'pgsql', $report['backend'] );
 		$this->assertSame( 'constant', $s['host']['source'] );
 		$this->assertSame( 'db.example.com', $s['host']['value'] );
@@ -80,7 +80,7 @@ class BackendStatusTest extends TestCase {
 				'NF_PGSQL_URL'      => 'postgresql://u:url-secret-pw@db.example.com/nfdb?sslmode=verify-full',
 			)
 		)->report();
-		$json = (string) wp_json_encode_stub( $report );
+		$json   = (string) wp_json_encode_stub( $report );
 		$this->assertStringNotContainsString( 'hunter2-secret', $json );
 		$this->assertStringNotContainsString( 'url-secret-pw', $json );
 		$this->assertStringNotContainsString( 'postgresql://', $json );
@@ -112,7 +112,14 @@ class BackendStatusTest extends TestCase {
 	public function test_breaker_state(): void {
 		$config     = new PgsqlConfig( '127.0.0.1', 'nf', 'u', 'p', 5432, 'disable' );
 		$connection = new PgsqlConnection( $config, new CircuitBreaker( new ArrayBreakerStore(), 3, 30, 10 ) );
-		$report     = $this->makeStatus( array( 'NF_PGSQL_HOST' => '127.0.0.1', 'NF_PGSQL_DBNAME' => 'nf', 'NF_PGSQL_USER' => 'u', 'NF_PGSQL_PASSWORD' => 'p', 'NF_PGSQL_SSLMODE' => 'disable' ), array(), static fn(): PgsqlConnection => $connection )->report();
+		$constants  = array(
+			'NF_PGSQL_HOST'     => '127.0.0.1',
+			'NF_PGSQL_DBNAME'   => 'nf',
+			'NF_PGSQL_USER'     => 'u',
+			'NF_PGSQL_PASSWORD' => 'p',
+			'NF_PGSQL_SSLMODE'  => 'disable',
+		);
+		$report     = $this->makeStatus( $constants, array(), static fn(): PgsqlConnection => $connection )->report();
 		$this->assertSame(
 			array(
 				'open'     => false,
@@ -137,9 +144,10 @@ class BackendStatusTest extends TestCase {
 	 */
 	public function test_breaker_status_cooldown(): void {
 		$now     = 1000;
-		$breaker = new CircuitBreaker( new ArrayBreakerStore(), 2, 30, 10, static function () use ( &$now ): int {
+		$clock   = static function () use ( &$now ): int {
 			return $now;
-		} );
+		};
+		$breaker = new CircuitBreaker( new ArrayBreakerStore(), 2, 30, 10, $clock );
 		$breaker->recordFailure();
 		$breaker->recordFailure();
 		$this->assertSame(
@@ -175,7 +183,14 @@ class BackendStatusTest extends TestCase {
 	 * Snippets carry no password and read it from the environment.
 	 */
 	public function test_snippet(): void {
-		$snippet = ProviderPresets::snippet( 'other', array( 'host' => 'db.example.com', 'port' => '5433', 'sslrootcert' => '/etc/ca.pem' ) );
+		$snippet = ProviderPresets::snippet(
+			'other',
+			array(
+				'host'        => 'db.example.com',
+				'port'        => '5433',
+				'sslrootcert' => '/etc/ca.pem',
+			)
+		);
 		$this->assertStringContainsString( "define( 'NF_PGSQL_HOST', 'db.example.com' );", $snippet );
 		$this->assertStringContainsString( "define( 'NF_PGSQL_PORT', 5433 );", $snippet );
 		$this->assertStringContainsString( "define( 'NF_PGSQL_SSLROOTCERT', '/etc/ca.pem' );", $snippet );

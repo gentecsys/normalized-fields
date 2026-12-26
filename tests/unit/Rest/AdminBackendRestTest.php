@@ -66,7 +66,15 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 		$ok = $this->call( 'POST', '/snippet', 'administrator', array( 'provider' => 'neon' ) );
 		$this->assertSame( 200, $ok->get_status() );
 		$this->assertStringContainsString( 'NF_PGSQL_HOST', $ok->get_data()['snippet'] );
-		$bad = $this->call( 'POST', '/snippet', 'administrator', array( 'provider' => 'neon', 'host' => "x');evil();//" ) );
+		$bad = $this->call(
+			'POST',
+			'/snippet',
+			'administrator',
+			array(
+				'provider' => 'neon',
+				'host'     => "x');evil();//",
+			)
+		);
 		$this->assertSame( 400, $bad->get_status() );
 		$this->assertSame( 400, $this->call( 'POST', '/snippet', 'administrator', array( 'provider' => 'nope' ) )->get_status() );
 	}

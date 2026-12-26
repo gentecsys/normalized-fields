@@ -97,7 +97,18 @@ final class ProviderPresets {
 	 * @return array{label:string,pgsql:bool,host:string,port:int,dbname:string,user:string,sslmode:string,sslrootcert:string,persistent:bool,hint:string}
 	 */
 	private static function preset( string $label, bool $pgsql, string $host, int $port, string $dbname, string $user, string $sslmode, string $sslrootcert, string $hint ): array {
-		return compact( 'label', 'pgsql', 'host', 'port', 'dbname', 'user', 'sslmode', 'sslrootcert', 'hint' ) + array( 'persistent' => false );
+		return array(
+			'label'       => $label,
+			'pgsql'       => $pgsql,
+			'host'        => $host,
+			'port'        => $port,
+			'dbname'      => $dbname,
+			'user'        => $user,
+			'sslmode'     => $sslmode,
+			'sslrootcert' => $sslrootcert,
+			'persistent'  => false,
+			'hint'        => $hint,
+		);
 	}
 
 	/**

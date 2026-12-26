@@ -89,13 +89,13 @@ final class BackendStatus {
 	 */
 	public function report(): array {
 		$out = array(
-			'backend'     => 'mysql',
-			'configured'  => false,
-			'error'       => '',
-			'settings'    => array(),
-			'breaker'     => null,
-			'copy_state'  => $this->copyState(),
-			'fpm_note'    => '',
+			'backend'    => 'mysql',
+			'configured' => false,
+			'error'      => '',
+			'settings'   => array(),
+			'breaker'    => null,
+			'copy_state' => $this->copyState(),
+			'fpm_note'   => '',
 		);
 		try {
 			$config = PgsqlConfig::fromLookup( fn( string $name ): ?string => $this->lookup( $name ) );
@@ -175,9 +175,9 @@ final class BackendStatus {
 	 * @return array<string,array{source:string,value:string|null}>
 	 */
 	private function sources( ?PgsqlConfig $config ): array {
-		$url      = $this->lookup( 'NF_PGSQL_URL' );
-		$keys     = null === $url ? array() : PgsqlConfig::urlKeys( $url );
-		$shown    = null === $config ? array() : array(
+		$url   = $this->lookup( 'NF_PGSQL_URL' );
+		$keys  = null === $url ? array() : PgsqlConfig::urlKeys( $url );
+		$shown = null === $config ? array() : array(
 			'HOST'            => $config->host,
 			'PORT'            => (string) $config->port,
 			'DBNAME'          => $config->dbname,
@@ -188,7 +188,7 @@ final class BackendStatus {
 			'SCHEMA'          => $config->schema,
 			'PERSISTENT'      => $config->persistent ? 'yes' : 'no',
 		);
-		$out      = array();
+		$out = array();
 		foreach ( self::SETTINGS as $name => $urlKey ) {
 			$source = 'default';
 			if ( null !== ( $this->constant )( 'NF_PGSQL_' . $name ) ) {
