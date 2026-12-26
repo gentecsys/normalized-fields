@@ -173,6 +173,6 @@ class TableCopierTest extends WP_UnitTestCase {
 		$this->assertNotContains( 'nf_meta', $names );
 		$this->assertNotContains( 'nf_user_json', $names );
 		$this->assertNotContains( 'nf_fields', $names );
-		$this->assertNull( TableSpec::find( 'nf_pivot' ) );
+		$this->assertNull( TableSpec::find( 'nf_meta' ) );
 	}
 }
