@@ -847,7 +847,7 @@ final class Store {
 		// One text column for every branch, cast explicitly (portable; the strings match what each table returns).
 		foreach ( DataTable::cases() as $t ) {
 			if ( $t->hasValues() ) {
-				$value   = in_array( $t, array( DataTable::Text, DataTable::Json ), true ) ? 'value' : $dialect->cast( 'value', 'str' );
+				$value   = DataTable::Text === $t ? 'value' : $dialect->cast( 'value', 'str' );
 				$parts[] = 'SELECT \'' . $t->table() . '\' AS t, object_id, field_id, row_id, position, ' . $value . ' AS value FROM ' . $this->db->table( $t->table() ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
 				array_push( $params, $type->value, ...$todo );
 			}
