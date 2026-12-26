@@ -331,4 +331,25 @@ class PgsqlCompilerTest extends TestCase {
 		$rows = $this->db->select( "SELECT n FROM {$c} WHERE cache_key = ? AND pivot_id = ? AND version = ? AND expires > ?", array( sha1( 'k' ), self::PIVOT, 2, gmdate( 'Y-m-d H:i:s' ) ) );
 		$this->assertSame( 12, (int) $rows[0]['n'], 'The upsert replaces the row for the key.' );
 	}
+
+	public function test_the_count_rollup_rebuilds_and_updates_on_postgresql(): void {
+		$this->db->execute( 'UPDATE ' . $this->db->table( 'nf_pivot' ) . ' SET m1 = ? WHERE pivot_id = ? AND object_id IN (?, ?)', array( 5, self::PIVOT, 101, 102 ) );
+		$counts = new \NF\Pivot\Counts( $this->db );
+		$counts->rebuild( self::PIVOT, array( 'i1', 'm1' ) );
+		$this->assertSame( 5, $counts->count( self::PIVOT, array( 1 ), '*' ), 'Total of the published rows.' );
+		$this->assertSame( 6, $counts->count( self::PIVOT, array( 1, 2 ), '*' ) );
+		$this->assertSame( 3, $counts->count( self::PIVOT, array( 1 ), 'i1', 1 ) );
+		$this->assertSame( 1, $counts->count( self::PIVOT, array( 1 ), 'i1', 0 ) );
+		$this->assertSame( 2, $counts->count( self::PIVOT, array( 1 ), 'm1', 2 ), 'One cell per set bit.' );
+		$this->assertSame( 0, $counts->count( self::PIVOT, array( 1 ), 'm1', 1 ) );
+		$this->assertSame( 2, $counts->count( self::PIVOT, array( 1 ), '*', 0, '2026-01-04', '2026-01-05' ), 'Day range.' );
+
+		$counts->apply( self::PIVOT, null, array( 'status' => 1, 'published' => '2026-01-07 10:00:00', 'i1' => 1, 'm1' => 0 ), array( 'i1', 'm1' ) );
+		$counts->apply( self::PIVOT, null, array( 'status' => 1, 'published' => null, 'i1' => 0, 'm1' => 0 ), array( 'i1', 'm1' ) );
+		$this->assertSame( 7, $counts->count( self::PIVOT, array( 1 ), '*' ) );
+		$this->assertSame( 1, $counts->count( self::PIVOT, array( 1 ), '*', 0, \NF\Pivot\Counts::NO_DAY, \NF\Pivot\Counts::NO_DAY ), 'A row without a date counts on the no-day bucket.' );
+		$counts->apply( self::PIVOT, array( 'status' => 1, 'published' => '2026-01-07 10:00:00', 'i1' => 1, 'm1' => 0 ), array( 'status' => 1, 'published' => '2026-01-07 10:00:00', 'i1' => 0, 'm1' => 0 ), array( 'i1', 'm1' ) );
+		$this->assertSame( 3, $counts->count( self::PIVOT, array( 1 ), 'i1', 1 ) );
+		$this->assertSame( 3, $counts->count( self::PIVOT, array( 1 ), 'i1', 0 ) );
+	}
 }
