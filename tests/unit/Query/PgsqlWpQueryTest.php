@@ -125,6 +125,7 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		NF\Install\Schema::install();
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
 		$db = nf_db();
 		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t55c%' ) );
@@ -135,6 +136,10 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 		$this->pivot    = new Pivot( $db, $fields, $this->store );
 		$this->pivot_id = $this->pivot->setId( ObjectType::Post, self::TYPE );
 		$this->pivot->assignSlot( $this->pivot_id, 'field_t55c_price', 'i1' );
+		// Slot DDL commits implicitly, so an earlier test's rows can outlive its rollback: start from an empty set.
+		foreach ( array( 'nf_pivot', 'nf_row_pivot' ) as $t ) {
+			$db->execute( 'DELETE FROM ' . $db->table( $t ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
+		}
 		wp_cache_delete( 'titles_alike', 'nf_query' );
 		$this->context = new QueryContext( new NF_Test_Pgsql_Named_Backend( $db ), $this->pivot, $this->pivot->dictionary() );
 	}
