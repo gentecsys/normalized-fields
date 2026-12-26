@@ -279,7 +279,7 @@ final class Plugin {
 				self::countRecomputeJob(),
 				new Migration\PostPortJob( new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ) ),
 				new Migration\ObjectPortJob( new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ) ),
-				new Migration\Backend\BackendCopyJob( array( self::class, 'copyBackends' ) ),
+				new Migration\Backend\BackendCopyJob( \Closure::fromCallable( array( self::class, 'copyBackends' ) ) ),
 				new Migration\PortVerifyJob( new Migration\AcfSource(), new Migration\PortVerifier( self::store(), self::fields(), null, null, self::sorter() ) ),
 				new Migration\GroupPortJob( Migration\GroupPortJob::PORT, new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ), new Migration\PortVerifier( self::store(), self::fields(), null, null, self::sorter() ) ),
 				new Migration\GroupPortJob( Migration\GroupPortJob::VERIFY, new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ), new Migration\PortVerifier( self::store(), self::fields(), null, null, self::sorter() ) ),
