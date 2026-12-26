@@ -280,7 +280,9 @@ final class MetaSet {
 			throw new UnsupportedQueryException( 'An empty IN list.' );
 		}
 		$expr = $this->textOf( $field );
-		if ( null === $expr || 'CHAR' !== $c['cast'] || ! in_array( $c['compare'], self::SQL_OPS, true ) ) {
+		// LIKE is refused on PostgreSQL's nondeterministic collation, so there the contains test runs in PHP (fold() matches the collation).
+		$like = in_array( $c['compare'], array( 'LIKE', 'NOT LIKE' ), true ) && 'mysql' !== $this->db->name();
+		if ( null === $expr || $like || 'CHAR' !== $c['cast'] || ! in_array( $c['compare'], self::SQL_OPS, true ) ) {
 			$out = array();
 			foreach ( $this->fieldValues( $field ) as $id => $v ) {
 				if ( $this->matches( $v, $c ) ) {

@@ -306,4 +306,29 @@ class PgsqlCompilerTest extends TestCase {
 		$this->assertTrue( \NF\Query\ColdWork::isTimeout( 'SQLSTATE[57014]: Query canceled: 7 ERROR: canceling statement due to statement timeout' ) );
 		$this->assertFalse( \NF\Query\ColdWork::isTimeout( 'syntax error' ) );
 	}
+
+	public function test_facet_counts_and_the_count_cache_run_on_postgresql(): void {
+		$facets = new \NF\Query\Facets( $this->db );
+		$this->assertSame( array( 0 => 1, 1 => 4 ), $facets->fromIds( self::PIVOT, array( 101, 102, 103, 104, 105, 106 ), 'i1' ), 'Grouped by slot value; NULL slots are left out.' );
+
+		$t = $this->db->table( 'nf_count' );
+		foreach ( array( array( 1, 'i1', 7, 3 ), array( 1, 'i1', 7, 2 ), array( 2, 'i1', 7, 9 ), array( 1, 'i1', 8, 1 ) ) as $i => $r ) {
+			$this->db->execute( "INSERT INTO {$t} (pivot_id, status, dim, val, day, n) VALUES (?, ?, ?, ?, ?, ?)", array( self::PIVOT, $r[0], $r[1], $r[2], '2026-01-0' . ( $i + 1 ), $r[3] ) );
+		}
+		$this->assertSame( array( 7 => 5, 8 => 1 ), $facets->fromRollup( self::PIVOT, array( 1 ), 'i1' ), 'Rollup sums across days for the chosen statuses.' );
+
+		$d = $this->db->table( 'nf_dict' );
+		$this->db->execute( "INSERT INTO {$d} (field_id, value) VALUES (?, ?)", array( 5, 'Beta' ) );
+		$this->db->execute( "INSERT INTO {$d} (field_id, value) VALUES (?, ?)", array( 5, 'alpha' ) );
+		$ids = array_column( $this->db->select( "SELECT dict_id, value FROM {$d} WHERE field_id = ?", array( 5 ) ), 'dict_id', 'value' );
+		$out = $facets->decode( 5, 's1', array( (int) $ids['Beta'] => 2, (int) $ids['alpha'] => 2 ) );
+		$this->assertSame( array( 'Beta', 'alpha' ), array_column( $out, 'value' ), 'Equal counts sort by value in PHP byte order, as on MySQL.' );
+
+		$c   = $this->db->table( 'nf_count_cache' );
+		$sql = $this->db->dialect()->upsert( $c, array( 'cache_key' ), array( 'pivot_id', 'version', 'n', 'expires' ) );
+		$this->db->execute( $sql, array( sha1( 'k' ), self::PIVOT, 1, 10, '2999-01-01 00:00:00' ) );
+		$this->db->execute( $sql, array( sha1( 'k' ), self::PIVOT, 2, 12, '2999-01-01 00:00:00' ) );
+		$rows = $this->db->select( "SELECT n FROM {$c} WHERE cache_key = ? AND pivot_id = ? AND version = ? AND expires > ?", array( sha1( 'k' ), self::PIVOT, 2, gmdate( 'Y-m-d H:i:s' ) ) );
+		$this->assertSame( 12, (int) $rows[0]['n'], 'The upsert replaces the row for the key.' );
+	}
 }
