@@ -26,10 +26,14 @@ final class TableSpec {
 	 *
 	 * @param string   $table Logical table name (contracts/schema.sql, without prefix).
 	 * @param string[] $key   Columns that make a row unique, in walk order.
+	 * @param string   $identity Auto-increment column that keeps its value in the copy ('' for none).
+	 * @param string[] $unsigned BIGINT UNSIGNED columns (MySQL) that are signed BIGINT on PostgreSQL.
 	 */
 	public function __construct(
 		public readonly string $table,
-		public readonly array $key
+		public readonly array $key,
+		public readonly string $identity = '',
+		public readonly array $unsigned = array()
 	) {}
 
 	/**
@@ -53,13 +57,34 @@ final class TableSpec {
 	}
 
 	/**
+	 * Per-site tables with IDs that other rows point at, then the pivots, dictionary slots and counts, in copy order
+	 * (an ID table always before a table that refers to it). Identity values are kept, so every reference stays valid.
+	 * `nf_count_cache` is derived and rebuilt, so it is not copied. The target must be empty: a row whose unique value
+	 * (field key, pivot set, dictionary value) already sits under another ID is a conflict the verify step reports.
+	 *
+	 * @return TableSpec[]
+	 */
+	public static function structural(): array {
+		return array(
+			new self( 'nf_fields', array( 'field_id' ), 'field_id' ),
+			new self( 'nf_rows', array( 'row_id' ), 'row_id' ),
+			new self( 'nf_pivot_sets', array( 'pivot_id' ), 'pivot_id' ),
+			new self( 'nf_dict', array( 'dict_id' ), 'dict_id' ),
+			new self( 'nf_pivot_slots', array( 'pivot_id', 'repeater_id', 'slot' ) ),
+			new self( 'nf_pivot', array( 'pivot_id', 'object_id' ), '', array( 'm1', 'm2', 'm3', 'm4' ) ),
+			new self( 'nf_row_pivot', array( 'row_id' ), '', array( 'm1' ) ),
+			new self( 'nf_count', array( 'pivot_id', 'status', 'dim', 'val', 'day' ) ),
+		);
+	}
+
+	/**
 	 * One spec by logical name.
 	 *
 	 * @param string $table Logical table name.
 	 * @return TableSpec|null
 	 */
 	public static function find( string $table ): ?TableSpec {
-		foreach ( self::keyed() as $spec ) {
+		foreach ( array_merge( self::keyed(), self::structural() ) as $spec ) {
 			if ( $spec->table === $table ) {
 				return $spec;
 			}

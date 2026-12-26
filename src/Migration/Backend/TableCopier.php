@@ -32,6 +32,23 @@ final class TableCopier {
 	) {}
 
 	/**
+	 * Run once after a table's last batch: on PostgreSQL, move the identity sequence past the copied IDs so the next
+	 * insert does not reuse one. Does nothing for other tables or backends.
+	 *
+	 * @param TableSpec $spec Table.
+	 */
+	public function finish( TableSpec $spec ): void {
+		if ( '' === $spec->identity || 'pgsql' !== $this->target->name() ) {
+			return;
+		}
+		$dialect = $this->target->dialect();
+		$table   = $this->target->table( $spec->table );
+		$column  = $dialect->quoteIdentifier( $spec->identity );
+		$max     = $this->target->select( 'SELECT COALESCE( MAX( ' . $column . ' ), 0 ) + 1 AS n FROM ' . $dialect->quoteIdentifier( $table ) );
+		$this->target->select( 'SELECT setval( pg_get_serial_sequence( ?, ? ), ?, false ) AS v', array( $table, $spec->identity, (int) $max[0]['n'] ) );
+	}
+
+	/**
 	 * Copy the next batch.
 	 *
 	 * @param TableSpec                 $spec   Table.
@@ -69,8 +86,16 @@ final class TableCopier {
 			function () use ( $spec, $rows ): void {
 				foreach ( $rows as $row ) {
 					unset( $row['site_id'] );
+					foreach ( $spec->unsigned as $column ) {
+						if ( isset( $row[ $column ] ) ) {
+							$row[ $column ] = $this->convertSlot( (string) $row[ $column ] );
+						}
+					}
 					$values = array_diff_key( $row, array_flip( $spec->key ) );
 					$sql    = $this->target->dialect()->upsert( $this->target->table( $spec->table ), $spec->key, array_keys( $values ) );
+					if ( '' !== $spec->identity && 'pgsql' === $this->target->name() ) {
+						$sql = (string) preg_replace( '/\) VALUES \(/', ') OVERRIDING SYSTEM VALUE VALUES (', $sql, 1 );
+					}
 					$bound  = array();
 					foreach ( $spec->key as $column ) {
 						$bound[] = $row[ $column ];
@@ -92,5 +117,24 @@ final class TableCopier {
 			'cursor' => $next,
 			'done'   => count( $rows ) < $limit,
 		);
+	}
+
+	/**
+	 * A BIGINT UNSIGNED value between MySQL and PostgreSQL's signed BIGINT: bit 63 set reads as negative there.
+	 * Values that agree in both types pass through.
+	 *
+	 * @param string $value Value as the source returned it.
+	 * @return string
+	 */
+	private function convertSlot( string $value ): string {
+		$from = $this->source->name();
+		$to   = $this->target->name();
+		if ( 'pgsql' === $to && 'pgsql' !== $from ) {
+			return SlotValue::toSigned( $value );
+		}
+		if ( 'pgsql' === $from && 'pgsql' !== $to ) {
+			return SlotValue::toUnsigned( $value );
+		}
+		return $value;
 	}
 }
