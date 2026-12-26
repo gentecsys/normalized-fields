@@ -248,6 +248,21 @@ final class Plugin {
 	}
 
 	/**
+	 * Source and target backends of a backend copy, or null when PostgreSQL is not configured.
+	 *
+	 * @param string $direction from-mysql or to-mysql.
+	 * @return array{0:Backend\BackendInterface,1:Backend\BackendInterface}|null
+	 */
+	public static function copyBackends( string $direction ): ?array {
+		if ( ! Backend\BackendFactory::isPgsql() ) {
+			return null;
+		}
+		$mysql = new Backend\MysqlBackend();
+		$pgsql = Backend\BackendFactory::create();
+		return Migration\Backend\BackendCopyJob::TO_MYSQL === $direction ? array( $pgsql, $mysql ) : array( $mysql, $pgsql );
+	}
+
+	/**
 	 * The background job runner.
 	 *
 	 * @return Core\Jobs\JobRunner
@@ -264,6 +279,7 @@ final class Plugin {
 				self::countRecomputeJob(),
 				new Migration\PostPortJob( new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ) ),
 				new Migration\ObjectPortJob( new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ) ),
+				new Migration\Backend\BackendCopyJob( array( self::class, 'copyBackends' ) ),
 				new Migration\PortVerifyJob( new Migration\AcfSource(), new Migration\PortVerifier( self::store(), self::fields(), null, null, self::sorter() ) ),
 				new Migration\GroupPortJob( Migration\GroupPortJob::PORT, new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ), new Migration\PortVerifier( self::store(), self::fields(), null, null, self::sorter() ) ),
 				new Migration\GroupPortJob( Migration\GroupPortJob::VERIFY, new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ), new Migration\PortVerifier( self::store(), self::fields(), null, null, self::sorter() ) ),

@@ -123,6 +123,18 @@ wp cron event list --hook=nf_run_job
 wp cron event run --due-now
 ```
 
+## Backend copy (MySQL and PostgreSQL)
+
+`wp nf backend copy` moves the NF tables of the current site between MySQL and PostgreSQL and then compares them row by row and by count. It runs as the `backend_copy` job: one batch of 500 rows (option `--chunk`) of one table per step, so it resumes after an interruption and a repeated batch changes nothing. From WP-CLI it runs to the end in the one process and needs no cron. The job also lives in the job queue, so queued from code with `Plugin::jobs()->start( 'backend_copy' )` it moves only as often as cron fires, in steps of about 15 seconds (filter `nf/jobs/budget`). The target must be empty and writes should be paused. On a network, run it once per site with `--url`.
+
+```bash
+# MySQL into the PostgreSQL set in the NF_PGSQL_* constants, then verify (exits with an error on any mismatch):
+wp nf backend copy
+
+# PostgreSQL back into MySQL:
+wp nf backend copy --direction=to-mysql
+```
+
 ## PostgreSQL outbox replay
 
 Only when NF data is on PostgreSQL. If PostgreSQL is unreachable when a post is saved, the save still succeeds and the write waits in a queue in the WordPress database. The WP-Cron event `nf_outbox_replay` applies the queue in order, for about 15 seconds a run (filter `nf/jobs/budget`). It stops at the first entry that fails and tries again after 1 minute, then 5 minutes, then every 15 minutes; while the circuit breaker is open it waits 30 seconds without counting an attempt. Nothing is dropped. The event only exists while entries wait, so a quiet site has no extra cron work. Like every NF job it moves only as often as cron fires.
