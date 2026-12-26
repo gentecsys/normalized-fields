@@ -128,7 +128,7 @@ class TableCopierTest extends WP_UnitTestCase {
 	 * @param int|null $stop  Stop after this many batches.
 	 * @return array<string,scalar>|null Cursor at the stop.
 	 */
-	private function run( string $table, int $limit, ?int $stop = null ): ?array {
+	private function copy_all( string $table, int $limit, ?int $stop = null ): ?array {
 		$spec   = TableSpec::find( $table );
 		$copier = new TableCopier( $this->source, $this->target );
 		$cursor = null;
@@ -156,7 +156,7 @@ class TableCopierTest extends WP_UnitTestCase {
 	 * Every row arrives, across several batches.
 	 */
 	public function test_copies_all_rows_in_batches(): void {
-		$this->run( 'nf_int', 3 );
+		$this->copy_all( 'nf_int', 3 );
 		$this->assertCount( 11, $this->rows( $this->target, 'nf_int' ) );
 		$this->assertSame( $this->rows( $this->source, 'nf_int' ), $this->rows( $this->target, 'nf_int' ) );
 	}
@@ -165,9 +165,9 @@ class TableCopierTest extends WP_UnitTestCase {
 	 * A copy that runs again, or restarts from an earlier cursor, leaves the same rows.
 	 */
 	public function test_repeat_and_restart_are_harmless(): void {
-		$this->run( 'nf_int', 3, 1 );
-		$this->run( 'nf_int', 3 );
-		$this->run( 'nf_int', 5 );
+		$this->copy_all( 'nf_int', 3, 1 );
+		$this->copy_all( 'nf_int', 3 );
+		$this->copy_all( 'nf_int', 5 );
 		$this->assertSame( $this->rows( $this->source, 'nf_int' ), $this->rows( $this->target, 'nf_int' ) );
 	}
 
@@ -176,7 +176,7 @@ class TableCopierTest extends WP_UnitTestCase {
 	 */
 	public function test_existing_target_row_is_overwritten(): void {
 		$this->source->execute( 'INSERT INTO `' . $this->target->table( 'nf_int' ) . '` (object_type, object_id, field_id, row_id, position, value) VALUES (1, 10, 3, 0, 0, 999)' );
-		$this->run( 'nf_int', 10 );
+		$this->copy_all( 'nf_int', 10 );
 		$rows = $this->rows( $this->target, 'nf_int' );
 		$this->assertSame( '100', $rows[0]['value'] );
 	}
@@ -185,7 +185,7 @@ class TableCopierTest extends WP_UnitTestCase {
 	 * Text keys and several tables.
 	 */
 	public function test_string_key_and_text_tables(): void {
-		$this->run( 'nf_str', 10 );
+		$this->copy_all( 'nf_str', 10 );
 		$this->assertSame( $this->rows( $this->source, 'nf_str' ), $this->rows( $this->target, 'nf_str' ) );
 	}
 
