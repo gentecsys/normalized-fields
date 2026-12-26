@@ -80,7 +80,11 @@ class AdminNetworkSyncRestTest extends WP_UnitTestCase {
 		$this->need_multisite();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->assertContains( $this->call( 'GET', '' )->get_status(), array( 401, 403 ) );
-		$this->assertContains( $this->call( 'POST', '/push', array( 'selection' => array( 'post_types' => array( 'x' ) ), 'sites' => array( 2 ) ) )->get_status(), array( 401, 403 ) );
+		$body = array(
+			'selection' => array( 'post_types' => array( 'x' ) ),
+			'sites'     => array( 2 ),
+		);
+		$this->assertContains( $this->call( 'POST', '/push', $body )->get_status(), array( 401, 403 ) );
 	}
 
 	/**
