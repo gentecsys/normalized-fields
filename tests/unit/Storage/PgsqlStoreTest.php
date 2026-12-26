@@ -71,6 +71,27 @@ class PgsqlStoreTest extends TestCase {
 		$this->fields->register( 'field_t_s_spk', 'speakers', DataTable::Int, true, $s->id );
 	}
 
+
+	public function test_prime_many_reads_every_table_in_one_union(): void {
+		$o    = ObjectType::Post;
+		$meta = array(
+			'b' => 1,
+			'a' => array( 'x', 'y' ),
+		);
+		foreach ( array( 201, 202 ) as $id ) {
+			$this->store->set( $o, $id, 'field_t_title', "Title {$id}" );
+			$this->store->set( $o, $id, 'field_t_price', '12.5' );
+			$this->store->set( $o, $id, 'field_t_body', str_repeat( 'long ', 100 ) . $id );
+			$this->store->set( $o, $id, 'field_t_meta', $meta );
+		}
+		$fresh = new Store( $this->db, new FieldMap( $this->db ) );
+		$fresh->primeMany( $o, array( 201, 202, 203 ) );
+		$this->assertSame( 'Title 202', $fresh->get( $o, 202, 'field_t_title' ) );
+		$this->assertSame( str_repeat( 'long ', 100 ) . '201', $fresh->get( $o, 201, 'field_t_body' ) );
+		$this->assertSame( $meta, $fresh->get( $o, 201, 'field_t_meta' ), 'JSON comes back as saved, key order included.' );
+		$this->assertEquals( 12.5, $fresh->get( $o, 202, 'field_t_price' ) );
+		$this->assertNull( $fresh->get( $o, 203, 'field_t_title' ) );
+	}
 	protected function tearDown(): void {
 		$this->pdo?->exec( 'DROP SCHEMA IF EXISTS ' . self::SCHEMA . ' CASCADE' );
 	}
