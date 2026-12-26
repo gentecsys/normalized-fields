@@ -163,16 +163,16 @@ final class Counts {
 			function () use ( $pivotId, $dims, $t, $p, $d ): void {
 				$this->db->execute( "DELETE FROM {$t} WHERE pivot_id = ?", array( $pivotId ) );
 				$day = "COALESCE(DATE(published), '" . self::NO_DAY . "')";
-				$this->db->execute( "INSERT INTO {$t} (pivot_id, status, dim, val, day, n) SELECT pivot_id, status, '*', 0, {$day}, COUNT(*) FROM {$p} WHERE pivot_id = ? GROUP BY status, {$day}", array( $pivotId ) );
+				$this->db->execute( "INSERT INTO {$t} (pivot_id, status, dim, val, day, n) SELECT pivot_id, status, '*', 0, {$day}, COUNT(*) FROM {$p} WHERE pivot_id = ? GROUP BY pivot_id, status, {$day}", array( $pivotId ) );
 				foreach ( $dims as $dim ) {
 					$c = $d->quoteIdentifier( $dim );
 					if ( 'm' === $dim[0] ) {
 						for ( $bit = 0; $bit < 64; $bit++ ) {
-							$this->db->execute( "INSERT INTO {$t} (pivot_id, status, dim, val, day, n) SELECT pivot_id, status, ?, ?, {$day}, COUNT(*) FROM {$p} WHERE pivot_id = ? AND " . $d->bit( $dim, $bit ) . " GROUP BY status, {$day} HAVING COUNT(*) > 0", array( $dim, $bit, $pivotId ) );
+							$this->db->execute( "INSERT INTO {$t} (pivot_id, status, dim, val, day, n) SELECT pivot_id, status, ?, ?, {$day}, COUNT(*) FROM {$p} WHERE pivot_id = ? AND " . $d->bit( $dim, $bit ) . " GROUP BY pivot_id, status, {$day} HAVING COUNT(*) > 0", array( $dim, $bit, $pivotId ) );
 						}
 						continue;
 					}
-					$this->db->execute( "INSERT INTO {$t} (pivot_id, status, dim, val, day, n) SELECT pivot_id, status, ?, {$c}, {$day}, COUNT(*) FROM {$p} WHERE pivot_id = ? AND {$c} IS NOT NULL GROUP BY status, {$c}, {$day}", array( $dim, $pivotId ) );
+					$this->db->execute( "INSERT INTO {$t} (pivot_id, status, dim, val, day, n) SELECT pivot_id, status, ?, {$c}, {$day}, COUNT(*) FROM {$p} WHERE pivot_id = ? AND {$c} IS NOT NULL GROUP BY pivot_id, status, {$c}, {$day}", array( $dim, $pivotId ) );
 				}
 			}
 		);
