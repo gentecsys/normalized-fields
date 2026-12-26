@@ -50,7 +50,7 @@ class OutboxStoreTest extends WP_UnitTestCase {
 			1,
 			10
 		);
-		$b = $this->store->enqueue( array( 'kind' => 'delete' ), 1, 11 );
+		$b     = $this->store->enqueue( array( 'kind' => 'delete' ), 1, 11 );
 		$this->assertGreaterThan( 0, $a );
 		$this->assertGreaterThan( $a, $b );
 		$pending = $this->store->pending();
