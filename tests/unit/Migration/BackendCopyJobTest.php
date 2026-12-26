@@ -7,7 +7,9 @@
 
 use NF\Backend\MysqlBackend;
 use NF\Migration\Backend\BackendCopyJob;
+use NF\Migration\Backend\CopyGuard;
 use NF\Migration\Backend\CopyVerifier;
+use NF\Outbox\OutboxStore;
 use NF\Migration\Backend\TableSpec;
 
 require_once __DIR__ . '/CopyTargetBackend.php';
@@ -133,5 +135,67 @@ class BackendCopyJobTest extends WP_UnitTestCase {
 		$verifier = new CopyVerifier( $this->source, $this->target );
 		$this->assertSame( 5, $verifier->count( $this->source, TableSpec::find( 'nf_int' ) ) );
 		$this->assertSame( 0, $verifier->count( $this->target, TableSpec::find( 'nf_int' ) ) );
+	}
+
+	/**
+	 * A job with a guard refuses to copy while writes are not paused, and copies nothing.
+	 */
+	public function test_guard_refuses_while_writes_are_not_paused(): void {
+		$guard = new CopyGuard( new OutboxStore(), fn(): bool => false );
+		$job   = new BackendCopyJob( fn(): array => array( $this->source, $this->target ), $guard );
+		$state = $job->step( $job->init( array() ) );
+		$this->assertTrue( $state['done'] );
+		$this->assertSame( CopyGuard::NOT_PAUSED, $state['error'] );
+		$this->assertSame( 0, ( new CopyVerifier( $this->source, $this->target ) )->count( $this->target, TableSpec::find( 'nf_int' ) ) );
+	}
+
+	/**
+	 * A queued outbox write blocks the copy; an emptied outbox lets it run to a clean verify.
+	 */
+	public function test_guard_refuses_while_the_outbox_holds_writes(): void {
+		$outbox = new OutboxStore();
+		$outbox->enqueue( array( 'op' => 'save' ), 1, 40 );
+		$guard = new CopyGuard( $outbox, fn(): bool => true );
+		$job   = new BackendCopyJob( fn(): array => array( $this->source, $this->target ), $guard );
+		$this->assertSame( CopyGuard::OUTBOX_FILLED, $job->step( $job->init( array() ) )['error'] );
+
+		$this->source->execute( 'DELETE FROM `' . $this->source->table( 'nf_outbox' ) . '`' );
+		$state = $this->run_job( $job );
+		$this->assertSame( '', $state['error'] );
+		$this->assertSame( 0, $state['mismatches'], implode( '; ', $state['list'] ) );
+	}
+
+	/**
+	 * A target that already has rows is refused, not merged into.
+	 */
+	public function test_guard_refuses_a_target_with_rows(): void {
+		$this->source->execute( 'INSERT INTO `' . $this->target->table( 'nf_int' ) . '` (object_type, object_id, field_id, row_id, position, value) VALUES (1, 77, 12, 0, 0, 1)' );
+		$guard = new CopyGuard( new OutboxStore(), fn(): bool => true );
+		$job   = new BackendCopyJob( fn(): array => array( $this->source, $this->target ), $guard );
+		$this->assertSame( CopyGuard::TARGET_FILLED, $job->step( $job->init( array() ) )['error'] );
+	}
+
+	/**
+	 * The guard checks only before the first batch, so a resumed copy is not refused for its own rows.
+	 */
+	public function test_guard_does_not_block_a_resumed_copy(): void {
+		$guard = new CopyGuard( new OutboxStore(), fn(): bool => true );
+		$job   = new BackendCopyJob( fn(): array => array( $this->source, $this->target ), $guard );
+		$state = $job->init( array( 'chunk' => 2 ) );
+		for ( $i = 0; $i < 500 && empty( $state['done'] ); $i++ ) {
+			$state = $job->step( $state );
+		}
+		$this->assertSame( '', $state['error'] );
+		$this->assertSame( 0, $state['mismatches'] );
+	}
+
+	/**
+	 * Every error code has plain text, and an unknown code is returned as is.
+	 */
+	public function test_guard_messages(): void {
+		foreach ( array( CopyGuard::NOT_PAUSED, CopyGuard::OUTBOX_FILLED, CopyGuard::TARGET_FILLED, 'pgsql_not_configured' ) as $code ) {
+			$this->assertNotSame( $code, CopyGuard::message( $code ) );
+		}
+		$this->assertSame( 'other', CopyGuard::message( 'other' ) );
 	}
 }

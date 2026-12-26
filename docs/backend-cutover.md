@@ -1,0 +1,30 @@
+# Moving NF data between MySQL and PostgreSQL
+
+Only the NF tables move. WordPress core tables stay in MySQL. The old database is not touched by the copy, so it is the rollback.
+
+## Move to PostgreSQL
+
+The `NF_PGSQL_*` constants are the switch: once they are defined, NF reads and writes PostgreSQL, so the site must not serve visitors between defining them and the end of the copy.
+
+1. Back up the site database and create the empty PostgreSQL database.
+2. Pause writes: `wp maintenance-mode activate`, or define `NF_WRITES_PAUSED` as `true` in `wp-config.php`. The copy refuses to start otherwise.
+3. Make sure nothing is queued: `wp nf outbox status` shows no entries. The copy refuses to start while the outbox holds writes.
+4. Define the `NF_PGSQL_*` constants in `wp-config.php` and run `wp nf upgrade` so PostgreSQL gets the NF tables.
+5. Copy and verify: `wp nf backend copy`. The target must be empty. It exits with an error on any mismatch and prints the first ones. Repeat per site with `--url` on a network.
+6. Resume writes: `wp maintenance-mode deactivate` and remove `NF_WRITES_PAUSED`. Check the front end and `wp nf outbox status`.
+
+## Roll back
+
+The MySQL NF tables are not changed by the copy; they hold the data as of step 2 until you delete them. Rolling back is: pause writes, remove the `NF_PGSQL_*` constants, resume. Writes made on PostgreSQL after the cutover are not in MySQL. To keep them, pause writes, empty the MySQL NF tables, run `wp nf backend copy --direction=to-mysql` (the constants must still be defined), then remove the constants and resume.
+
+## Move back to MySQL
+
+Pause writes, empty the MySQL NF tables, run `wp nf backend copy --direction=to-mysql` with the constants still defined, then remove the constants and resume.
+
+## What the copy refuses
+
+| Reason | Fix |
+| --- | --- |
+| Writes are not paused | Maintenance mode or `NF_WRITES_PAUSED` |
+| The outbox holds queued writes | `wp nf outbox replay` until `wp nf outbox status` is empty |
+| The target already holds rows | Use an empty target |
