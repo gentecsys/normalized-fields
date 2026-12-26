@@ -90,7 +90,15 @@ class CodeRegistrationsTest extends WP_UnitTestCase {
 	 */
 	public function test_marked_items_are_not_registered_by_nf(): void {
 		$moved = $this->code->mark( array( 'post_types' => array( 'nf_book' ) ), 'my-theme' );
-		$this->assertSame( array( array( 'kind' => 'post_types', 'key' => 'nf_book' ) ), $moved ); // phpcs:ignore Universal.Arrays.MultipleArraysInOneLine -- Test.
+		$this->assertSame(
+			array(
+				array(
+					'kind' => 'post_types',
+					'key'  => 'nf_book',
+				),
+			),
+			$moved
+		);
 		$this->assertTrue( CodeRegistrations::marked( 'post_types', 'nf_book' ) );
 		$this->assertFalse( CodeRegistrations::marked( 'taxonomies', 'nf_genre' ) );
 
@@ -144,7 +152,11 @@ class CodeRegistrationsTest extends WP_UnitTestCase {
 	public function test_report_shows_changes_and_take_back(): void {
 		$this->code->mark( array( 'post_types' => array( 'nf_book' ) ), 'my-theme' );
 		$this->assertSame( array(), $this->code->report()[0]['changed'] );
-		$this->assertIsArray( $this->types->save( array( 'singular' => 'Novel', 'plural' => 'Novels' ) + $this->types->find( 'nf_book' ), 'nf_book' ) ); // phpcs:ignore Universal.Arrays.MultipleArraysInOneLine -- Test.
+		$edited = array(
+			'singular' => 'Novel',
+			'plural'   => 'Novels',
+		) + $this->types->find( 'nf_book' );
+		$this->assertIsArray( $this->types->save( $edited, 'nf_book' ) );
 		$report = $this->code->report();
 		$this->assertContains( 'plural', $report[0]['changed'] );
 		$this->assertSame( 'my-theme', $report[0]['domain'] );

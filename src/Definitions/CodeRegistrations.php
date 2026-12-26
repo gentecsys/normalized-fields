@@ -106,13 +106,13 @@ final class CodeRegistrations {
 				if ( '' === $key ) {
 					continue;
 				}
-				$records[ $kind ][ $key ] = array(
-					'since'    => time(),
-					'by'       => get_current_user_id(),
-					'domain'   => $domain,
+				$records[ $kind ][ $key ]   = array(
+					'since'  => time(),
+					'by'     => get_current_user_id(),
+					'domain' => $domain,
 				);
 				$snapshots[ $kind ][ $key ] = $item;
-				$moved[]                  = array(
+				$moved[]                    = array(
 					'kind' => $kind,
 					'key'  => $key,
 				);
