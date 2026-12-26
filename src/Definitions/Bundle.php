@@ -99,11 +99,12 @@ final class Bundle {
 	/**
 	 * Say what importing the bundle would do, item by item.
 	 *
-	 * @param array<string,mixed> $bundle Decoded bundle.
+	 * @param array<string,mixed> $bundle   Decoded bundle.
+	 * @param string[]            $takeOver `kind:key` of items that something else has registered and NF takes over, so that registration is no clash.
 	 * @return array{items:array<int,array<string,mixed>>,valid:bool}|\WP_Error
 	 */
-	public function preview( array $bundle ): array|\WP_Error {
-		$plan = $this->plan( $bundle, array() );
+	public function preview( array $bundle, array $takeOver = array() ): array|\WP_Error {
+		$plan = $this->plan( $bundle, array(), $takeOver );
 		if ( is_wp_error( $plan ) ) {
 			return $plan;
 		}
@@ -126,10 +127,11 @@ final class Bundle {
 	 * @param array<string,mixed> $bundle  Decoded bundle.
 	 * @param array<string,mixed> $choices `kind:key` => `skip`, `replace` or `new_key`, with `key` for the new key.
 	 *                                     An item that is new is created; one that is identical or changed is skipped unless a choice says otherwise.
+	 * @param string[]            $takeOver `kind:key` of items that something else has registered and NF takes over.
 	 * @return array{saved:string[],skipped:string[],errors:array<string,string[]>}|\WP_Error Nothing is written when `errors` is not empty.
 	 */
-	public function apply( array $bundle, array $choices ): array|\WP_Error {
-		$plan = $this->plan( $bundle, $choices );
+	public function apply( array $bundle, array $choices, array $takeOver = array() ): array|\WP_Error {
+		$plan = $this->plan( $bundle, $choices, $takeOver );
 		if ( is_wp_error( $plan ) ) {
 			return $plan;
 		}
@@ -173,10 +175,11 @@ final class Bundle {
 	 * Work out, for every item of a bundle, its status, its choice and its validated form.
 	 *
 	 * @param array<string,mixed> $bundle  Decoded bundle.
-	 * @param array<string,mixed> $choices Choices by `kind:key`.
+	 * @param array<string,mixed> $choices  Choices by `kind:key`.
+	 * @param string[]            $takeOver `kind:key` of items another registration already holds.
 	 * @return array<int,array<string,mixed>>|\WP_Error
 	 */
-	private function plan( array $bundle, array $choices ): array|\WP_Error {
+	private function plan( array $bundle, array $choices, array $takeOver = array() ): array|\WP_Error {
 		if ( self::VERSION !== ( $bundle['nf_schema_version'] ?? null ) ) {
 			return new \WP_Error( 'nf_bundle_version', __( 'This file is not an NF export, or comes from a newer version.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
@@ -245,7 +248,7 @@ final class Bundle {
 				}
 				if ( 'skip' !== $row['action'] && array() === $row['errors'] ) {
 					$own       = 'replace' === $row['action'] && $exists ? $key : '';
-					$validated = $this->validate( $kind, $raw, $this->taken( $kind, $own, $claimed ), '' !== $own );
+					$validated = $this->validate( $kind, $raw, $this->taken( $kind, $own, $claimed ), '' !== $own || in_array( $id, $takeOver, true ) );
 					if ( is_wp_error( $validated ) ) {
 						$row['errors'] = array_merge( $row['errors'], self::messages( $validated ) );
 					} elseif ( 'options_pages' === $kind && ! isset( $stored[ $validated['slug'] ] ) && OptionsPageRegistry::clashesWithAdmin( $validated['slug'] ) ) {

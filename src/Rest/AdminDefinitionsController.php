@@ -12,6 +12,7 @@ namespace NF\Rest;
 use NF\Definitions\Bundle;
 use NF\Definitions\CodeRegistrations;
 use NF\Definitions\PhpExporter;
+use NF\Definitions\TakeOver;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -24,9 +25,10 @@ final class AdminDefinitionsController {
 	 * Constructor.
 	 *
 	 * @param Bundle                 $bundle Export and import service.
-	 * @param CodeRegistrations|null $code   Items registered in code.
+	 * @param CodeRegistrations|null $code     Items registered in code.
+	 * @param TakeOver|null          $takeOver Finds ACF, CPT UI and code registrations to take over.
 	 */
-	public function __construct( private readonly Bundle $bundle, private readonly ?CodeRegistrations $code = null ) {}
+	public function __construct( private readonly Bundle $bundle, private readonly ?CodeRegistrations $code = null, private readonly ?TakeOver $takeOver = null ) {}
 
 	/**
 	 * Hook route registration.
@@ -60,6 +62,17 @@ final class AdminDefinitionsController {
 				'permission_callback' => array( $this, 'canManage' ),
 			)
 		);
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			'/admin/definitions/take-over',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'takeOverCandidates' ),
+				'permission_callback' => array( $this, 'canManage' ),
+			)
+		);
+		$routes['/admin/definitions/take-over/preview'] = 'takeOverPreview';
+		$routes['/admin/definitions/take-over']         = 'takeOverImport';
 		foreach ( $routes as $route => $method ) {
 			register_rest_route(
 				CollectionsController::NAMESPACE,
@@ -148,6 +161,65 @@ final class AdminDefinitionsController {
 	 */
 	public function codeStatus(): \WP_REST_Response {
 		return $this->respond( array( 'items' => null === $this->code ? array() : $this->code->report() ) );
+	}
+
+	/**
+	 * What NF could take over: ACF post types and taxonomies, CPT UI settings and types registered in code.
+	 *
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function takeOverCandidates(): \WP_REST_Response|\WP_Error {
+		if ( null === $this->takeOver ) {
+			return $this->unavailable();
+		}
+		return $this->respond( array( 'items' => $this->takeOver->candidates()['items'] ) );
+	}
+
+	/**
+	 * Say what taking over the selected items would do. The bundle is built on the server from what is registered.
+	 *
+	 * @param \WP_REST_Request $request Body: `selection`.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function takeOverPreview( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( null === $this->takeOver ) {
+			return $this->unavailable();
+		}
+		$chosen = $this->takeOver->select( $this->selection( $request ) );
+		$result = $this->bundle->preview( $chosen['bundle'], $chosen['take_over'] );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		$sources = array();
+		foreach ( $chosen['items'] as $item ) {
+			$sources[ $item['kind'] . ':' . $item['key'] ] = array(
+				'source' => $item['source'],
+				'notes'  => $item['notes'],
+			);
+		}
+		foreach ( $result['items'] as $i => $row ) {
+			$result['items'][ $i ] += $sources[ $row['kind'] . ':' . $row['key'] ] ?? array();
+		}
+		return $this->respond( $result );
+	}
+
+	/**
+	 * Take over the selected items. Nothing is written when any chosen item is not valid (status 422).
+	 *
+	 * @param \WP_REST_Request $request Body: `selection`, `choices`.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function takeOverImport( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( null === $this->takeOver ) {
+			return $this->unavailable();
+		}
+		$choices = $request->get_param( 'choices' );
+		$chosen  = $this->takeOver->select( $this->selection( $request ) );
+		$result  = $this->bundle->apply( $chosen['bundle'], is_array( $choices ) ? $choices : array(), $chosen['take_over'] );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		return $this->respond( $result, array() === $result['errors'] ? 200 : 422 );
 	}
 
 	/**
