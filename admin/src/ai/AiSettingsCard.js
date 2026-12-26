@@ -28,7 +28,6 @@ export default function AiSettingsCard() {
 				setExclude( response.settings.exclude.join( '\n' ) );
 				setWrites( response.ai_writes === '1' );
 				setSchemaWrites( response.ai_schema_writes === '1' );
-				setSchemaWrites( response.ai_schema_writes === '1' );
 			} )
 			.catch( () => setFailed( true ) );
 	}, [] );

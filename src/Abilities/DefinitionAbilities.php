@@ -235,8 +235,11 @@ final class DefinitionAbilities {
 	 */
 	public function call( string $action, string $noun, array $in ): array|\WP_Error {
 		$read = in_array( $action, array( 'list', 'get' ), true );
-		if ( ! $this->canRead() || ( ! $read && ! PluginSettings::aiSchemaWritesAllowed() ) ) {
-			return new \WP_Error( 'nf_abilities_schema_writes_off', $read ? __( 'You may not read definitions.', 'normalized-fields' ) : __( 'AI changes to post types and taxonomies are off.', 'normalized-fields' ), array( 'status' => 403 ) );
+		if ( ! $this->canRead() ) {
+			return new \WP_Error( 'nf_abilities_forbidden', __( 'You may not use definitions.', 'normalized-fields' ), array( 'status' => 403 ) );
+		}
+		if ( ! $read && ! PluginSettings::aiSchemaWritesAllowed() ) {
+			return new \WP_Error( 'nf_abilities_schema_writes_off', __( 'AI changes to post types and taxonomies are off.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		$base = self::KINDS[ $noun ]['base'];
 		if ( 'list' === $action ) {
@@ -247,7 +250,7 @@ final class DefinitionAbilities {
 			return new \WP_Error( 'nf_rest_invalid_param', __( 'key is required.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( 'get' === $action ) {
-			return $this->dispatch( 'GET', $base . '/' . $key );
+			return $this->get( $noun, $base, $key );
 		}
 		$settings = $in['settings'] ?? array();
 		$dry      = ! empty( $in['dry_run'] );
@@ -269,9 +272,34 @@ final class DefinitionAbilities {
 		$out = 'create' === $action ? $this->dispatch( 'POST', $base, $settings ) : $this->dispatch( 'PATCH', $base . '/' . $key, $settings );
 		if ( is_array( $out ) ) {
 			$saved = 'create' === $action && isset( $out['key'] ) && is_string( $out['key'] ) ? $out['key'] : $key;
-			$this->fire( $noun, $saved, $settings );
+			$this->fire( $noun, $saved, array_intersect_key( $out, $settings ) );
 		}
 		return $out;
+	}
+
+	/**
+	 * One definition: the stored one, or the code-registered one the list shows, with a source flag.
+	 *
+	 * @param string $noun post-type or taxonomy.
+	 * @param string $base REST base.
+	 * @param string $key  Key.
+	 * @return array<string,mixed>|\WP_Error
+	 */
+	private function get( string $noun, string $base, string $key ): array|\WP_Error {
+		if ( $this->stored( $noun, $key ) ) {
+			$item = $this->dispatch( 'GET', $base . '/' . $key );
+			return $item instanceof \WP_Error ? $item : $item + array( 'source' => 'nf' );
+		}
+		$all = $this->list( $noun, $base );
+		if ( $all instanceof \WP_Error ) {
+			return $all;
+		}
+		foreach ( (array) $all['items'] as $item ) {
+			if ( is_array( $item ) && ( $item['key'] ?? '' ) === $key ) {
+				return $item;
+			}
+		}
+		return $this->notStored( $noun, $key );
 	}
 
 	/**
