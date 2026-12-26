@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace NF\PostTypes;
 
+use NF\Definitions\CodeRegistrations;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -37,6 +39,7 @@ final class PostTypeRegistrar {
 	 */
 	public function register(): void {
 		add_action( 'init', array( $this, 'registerTypes' ), 0 );
+		add_action( 'init', array( $this, 'registerFallbacks' ), 98 );
 		add_action( 'init', array( $this, 'flushOnce' ), 99 );
 	}
 
@@ -51,12 +54,33 @@ final class PostTypeRegistrar {
 			if ( ! is_array( $args ) ) {
 				continue;
 			}
+			if ( CodeRegistrations::marked( 'post_types', $key ) ) {
+				// Registered by theme code; `registerFallbacks()` steps in when that code is missing.
+				continue;
+			}
 			if ( post_type_exists( $key ) ) {
 				self::$skipped[ $key ] = true;
 				continue;
 			}
 			register_post_type( $key, $args );
 			self::$ours[ $key ] = true;
+		}
+	}
+
+	/**
+	 * Register the types marked as registered in code that no code registered, so a missing theme file never loses a type.
+	 *
+	 * @return void
+	 */
+	public function registerFallbacks(): void {
+		foreach ( PostTypeRegistry::compiled() as $key => $args ) {
+			$key = (string) $key;
+			if ( ! is_array( $args ) || ! CodeRegistrations::marked( 'post_types', $key ) || post_type_exists( $key ) ) {
+				continue;
+			}
+			register_post_type( $key, $args );
+			self::$ours[ $key ] = true;
+			CodeRegistrations::fellBack( 'post_types', $key );
 		}
 	}
 
@@ -80,6 +104,17 @@ final class PostTypeRegistrar {
 				'state' => 'none',
 				'cause' => __( 'The type is not registered yet; it is registered on the next page load.', 'normalized-fields' ),
 			);
+		}
+		if ( CodeRegistrations::marked( 'post_types', $key ) ) {
+			return isset( self::$ours[ $key ] )
+				? array(
+					'state' => 'nf',
+					'cause' => __( 'Moved to code, but no theme or plugin code registered it, so Normalized Fields registered it.', 'normalized-fields' ),
+				)
+				: array(
+					'state' => 'code',
+					'cause' => __( 'Moved to code: the theme or plugin code registers it.', 'normalized-fields' ),
+				);
 		}
 		if ( isset( self::$skipped[ $key ] ) ) {
 			return array(

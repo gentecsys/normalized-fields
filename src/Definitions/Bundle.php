@@ -86,6 +86,17 @@ final class Bundle {
 	}
 
 	/**
+	 * One stored definition.
+	 *
+	 * @param string $kind Bundle kind (`post_types`, `taxonomies`, `options_pages`).
+	 * @param string $key  Key or slug.
+	 * @return array<string,mixed>|null
+	 */
+	public function item( string $kind, string $key ): ?array {
+		return $this->stored( $kind )[ $key ] ?? null;
+	}
+
+	/**
 	 * Say what importing the bundle would do, item by item.
 	 *
 	 * @param array<string,mixed> $bundle Decoded bundle.
@@ -335,7 +346,7 @@ final class Bundle {
 	 * @param array<string,mixed> $incoming Incoming, validated.
 	 * @return string[]
 	 */
-	private static function diff( array $old, array $incoming ): array {
+	public static function diff( array $old, array $incoming ): array {
 		$out = array();
 		foreach ( array_unique( array_merge( array_keys( $old ), array_keys( $incoming ) ) ) as $name ) {
 			if ( wp_json_encode( self::sorted( $old[ $name ] ?? null ) ) !== wp_json_encode( self::sorted( $incoming[ $name ] ?? null ) ) ) {

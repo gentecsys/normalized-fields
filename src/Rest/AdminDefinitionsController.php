@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Rest;
 
 use NF\Definitions\Bundle;
+use NF\Definitions\CodeRegistrations;
 use NF\Definitions\PhpExporter;
 
 defined( 'ABSPATH' ) || exit;
@@ -22,9 +23,10 @@ final class AdminDefinitionsController {
 	/**
 	 * Constructor.
 	 *
-	 * @param Bundle $bundle Export and import service.
+	 * @param Bundle                 $bundle Export and import service.
+	 * @param CodeRegistrations|null $code   Items registered in code.
 	 */
-	public function __construct( private readonly Bundle $bundle ) {}
+	public function __construct( private readonly Bundle $bundle, private readonly ?CodeRegistrations $code = null ) {}
 
 	/**
 	 * Hook route registration.
@@ -46,6 +48,17 @@ final class AdminDefinitionsController {
 			'/admin/definitions/export/php'     => 'exportPhp',
 			'/admin/definitions/import/preview' => 'preview',
 			'/admin/definitions/import'         => 'import',
+			'/admin/definitions/move-to-code'   => 'moveToCode',
+			'/admin/definitions/take-back'      => 'takeBack',
+		);
+		register_rest_route(
+			CollectionsController::NAMESPACE,
+			'/admin/definitions/code',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'codeStatus' ),
+				'permission_callback' => array( $this, 'canManage' ),
+			)
 		);
 		foreach ( $routes as $route => $method ) {
 			register_rest_route(
@@ -98,6 +111,52 @@ final class AdminDefinitionsController {
 				'text_domain' => $domain,
 			)
 		);
+	}
+
+	/**
+	 * Export the chosen definitions as PHP and mark them as registered in code: NF stops registering them.
+	 *
+	 * @param \WP_REST_Request $request Body: `selection`, `text_domain`, `function`.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function moveToCode( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( null === $this->code ) {
+			return $this->unavailable();
+		}
+		$data  = $this->exportPhp( $request )->get_data();
+		$moved = $this->code->mark( $this->selection( $request ), (string) ( $data['text_domain'] ?? '' ) );
+		return $this->respond( $data + array( 'moved' => $moved ) );
+	}
+
+	/**
+	 * Let NF register items again.
+	 *
+	 * @param \WP_REST_Request $request Body: `selection`.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function takeBack( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( null === $this->code ) {
+			return $this->unavailable();
+		}
+		return $this->respond( array( 'taken_back' => $this->code->takeBack( $this->selection( $request ) ) ) );
+	}
+
+	/**
+	 * Marked items with their status and what changed since the export.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function codeStatus(): \WP_REST_Response {
+		return $this->respond( array( 'items' => null === $this->code ? array() : $this->code->report() ) );
+	}
+
+	/**
+	 * Error for a missing service.
+	 *
+	 * @return \WP_Error
+	 */
+	private function unavailable(): \WP_Error {
+		return new \WP_Error( 'nf_unavailable', __( 'Moving to code is not available.', 'normalized-fields' ), array( 'status' => 500 ) );
 	}
 
 	/**
