@@ -71,7 +71,7 @@ function StatusCard( { status, onTest, testing, result } ) {
 					{ status.error }
 				</p>
 			) }
-			{ status.backend === 'pgsql' ? (
+			{ status.backend === 'pgsql' || status.configured ? (
 				<table className="nf-tools__table">
 					<caption className="screen-reader-text">
 						{ __(
@@ -191,8 +191,10 @@ function SnippetCard( { providers } ) {
 	};
 
 	const copy = () =>
-		window.navigator.clipboard
-			?.writeText( snippet )
+		(
+			window.navigator.clipboard?.writeText( snippet ) ??
+			Promise.reject( new Error( 'no clipboard' ) )
+		)
 			.then( () =>
 				notify( 'success', __( 'Copied.', 'normalized-fields' ) )
 			)
@@ -305,8 +307,6 @@ export default function BackendScreen() {
 					method: 'POST',
 				} )
 			);
-			// Reload: the test moves the breaker.
-			setData( await apiFetch( { path: '/nf/v1/admin/backend' } ) );
 		} catch {
 			setResult( {
 				ok: false,
@@ -316,6 +316,12 @@ export default function BackendScreen() {
 					'normalized-fields'
 				),
 			} );
+		}
+		// Reload: the test moves the breaker. A failed reload keeps the old status.
+		try {
+			setData( await apiFetch( { path: '/nf/v1/admin/backend' } ) );
+		} catch {
+			// Keep what is shown.
 		}
 		setTesting( false );
 	};
