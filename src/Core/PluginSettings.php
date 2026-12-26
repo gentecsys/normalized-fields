@@ -98,6 +98,7 @@ final class PluginSettings {
 		$clean['options_history_keep'] = (string) ( $keep < 1 ? self::HISTORY_KEEP : min( $keep, self::HISTORY_KEEP_MAX ) );
 		$clean['allow_guest_forms']    = in_array( $input['allow_guest_forms'] ?? '0', array( '1', 1, true ), true ) ? '1' : '0';
 		$clean['ai_writes']            = in_array( $input['ai_writes'] ?? '0', array( '1', 1, true ), true ) ? '1' : '0';
+		$clean['ai_schema_writes']     = in_array( $input['ai_schema_writes'] ?? '0', array( '1', 1, true ), true ) ? '1' : '0';
 		return $clean;
 	}
 
@@ -108,6 +109,15 @@ final class PluginSettings {
 	 */
 	public static function aiWritesAllowed(): bool {
 		return '1' === ( ( new self() )->all()['ai_writes'] ?? '0' );
+	}
+
+	/**
+	 * Whether AI agents may create, change and delete post type and taxonomy definitions (off by default, apart from `ai_writes`).
+	 *
+	 * @return bool
+	 */
+	public static function aiSchemaWritesAllowed(): bool {
+		return '1' === ( ( new self() )->all()['ai_schema_writes'] ?? '0' );
 	}
 
 	/**

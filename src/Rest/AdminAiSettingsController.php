@@ -101,6 +101,9 @@ final class AdminAiSettingsController {
 		if ( array_key_exists( 'ai_writes', $body ) ) {
 			$this->plugin->update( array( 'ai_writes' => $body['ai_writes'] ) );
 		}
+		if ( array_key_exists( 'ai_schema_writes', $body ) ) {
+			$this->plugin->update( array( 'ai_schema_writes' => $body['ai_schema_writes'] ) );
+		}
 		if ( array_key_exists( 'post_types', $body ) && is_array( $body['post_types'] ) ) {
 			$known   = array_keys( $this->postTypes() );
 			$chosen  = $body['post_types'];
@@ -125,11 +128,12 @@ final class AdminAiSettingsController {
 	private function respond( array $settings ): \WP_REST_Response {
 		$response = new \WP_REST_Response(
 			array(
-				'settings'   => $settings,
-				'ai_writes'  => $this->plugin->all()['ai_writes'],
-				'post_types' => array_values( $this->postTypes() ),
-				'provider'   => CoreModel::connected(),
-				'log'        => $this->entries(),
+				'settings'         => $settings,
+				'ai_writes'        => $this->plugin->all()['ai_writes'],
+				'ai_schema_writes' => $this->plugin->all()['ai_schema_writes'],
+				'post_types'       => array_values( $this->postTypes() ),
+				'provider'         => CoreModel::connected(),
+				'log'              => $this->entries(),
 			)
 		);
 		$response->header( 'Cache-Control', 'private, no-store' );

@@ -16,6 +16,7 @@ export default function AiSettingsCard() {
 	const [ values, setValues ] = useState( null );
 	const [ exclude, setExclude ] = useState( '' );
 	const [ writes, setWrites ] = useState( false );
+	const [ schemaWrites, setSchemaWrites ] = useState( false );
 	const [ saving, setSaving ] = useState( false );
 	const [ failed, setFailed ] = useState( false );
 
@@ -26,6 +27,7 @@ export default function AiSettingsCard() {
 				setValues( response.settings );
 				setExclude( response.settings.exclude.join( '\n' ) );
 				setWrites( response.ai_writes === '1' );
+				setSchemaWrites( response.ai_schema_writes === '1' );
 			} )
 			.catch( () => setFailed( true ) );
 	}, [] );
@@ -68,6 +70,7 @@ export default function AiSettingsCard() {
 					...values,
 					exclude: parseNames( exclude ),
 					ai_writes: writes ? '1' : '0',
+					ai_schema_writes: schemaWrites ? '1' : '0',
 				},
 			} );
 			setData( response );
@@ -196,6 +199,21 @@ export default function AiSettingsCard() {
 				<p className="nf-muted">
 					{ __(
 						'When this is on, agents can save field values only where their user may edit, and every value is checked as in the editor. Each save fires the nf/abilities/write action, so an activity log plugin can record it.',
+						'normalized-fields'
+					) }
+				</p>
+				<CheckboxControl
+					__nextHasNoMarginBottom
+					label={ __(
+						'Let AI agents change post types and taxonomies',
+						'normalized-fields'
+					) }
+					checked={ schemaWrites }
+					onChange={ setSchemaWrites }
+				/>
+				<p className="nf-muted">
+					{ __(
+						"When this is on, administrators' agents can create, change and delete post types and taxonomies. Deleting keeps the posts and terms. Each change fires the nf/abilities/write action.",
 						'normalized-fields'
 					) }
 				</p>
