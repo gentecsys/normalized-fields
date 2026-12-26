@@ -218,6 +218,54 @@ jobs:
           NF_THEME_REQUIRE: '1'
         run: vendor/bin/phpunit -c phpunit-standalone.xml.dist
 
+  differential-pgsql:
+    name: Differential, NF on PostgreSQL ${{ matrix.pg }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: [ '15', '18' ]
+    services:
+      db:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wp_test
+        ports: [ '3306:3306' ]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+      pg:
+        image: postgres:${{ matrix.pg }}
+        env:
+          POSTGRES_USER: nf
+          POSTGRES_PASSWORD: nf
+          POSTGRES_DB: nftest
+        ports: [ '5432:5432' ]
+        options: >-
+          --health-cmd="pg_isready -U nf -d nftest" --health-interval=5s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.3'
+          extensions: mysqli, pdo_pgsql
+          tools: composer
+      - run: composer install --no-interaction --prefer-dist
+      - run: bin/install-wp-tests.sh wp_test root root 127.0.0.1 7.0
+      - name: Install Secure Custom Fields (free ACF fork incl. the repeater)
+        run: bin/install-scf.sh
+      - name: Record the ACF results
+        env:
+          NF_DIFF_REQUIRE: '1'
+        run: vendor/bin/phpunit -c phpunit-acf.xml.dist
+      - name: NF standalone with its tables on PostgreSQL replays the recorded ACF results
+        env:
+          NF_DIFF_REQUIRE: '1'
+          NF_DIFF_PGSQL: '1'
+        run: vendor/bin/phpunit -c phpunit-standalone.xml.dist
+
   pgsql-schema:
     name: PostgreSQL schema and migrations (${{ matrix.pg }})
     runs-on: ubuntu-latest
