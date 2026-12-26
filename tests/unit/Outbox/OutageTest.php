@@ -118,7 +118,11 @@ class OutageTest extends WP_UnitTestCase {
 	 * last replay every object holds what the last write said, the outbox is empty and reconcile finds nothing.
 	 */
 	public function test_flapping_outage_loses_no_write_and_leaves_no_drift(): void {
-		mt_srand( 5601 );
+		$seed   = 5601;
+		$next   = static function ( int $max ) use ( &$seed ): int {
+			$seed = ( $seed * 1103515245 + 12345 ) % 2147483648;
+			return intdiv( $seed, 65536 ) % ( $max + 1 );
+		};
 		$queued = 0;
 		add_action(
 			'nf/outbox/queued',
@@ -132,9 +136,9 @@ class OutageTest extends WP_UnitTestCase {
 			$expected[ $id ] = array( null, null );
 		}
 		for ( $step = 0; $step < 60; $step++ ) {
-			$this->db->down = 0 === mt_rand( 0, 2 );
-			$id             = $ids[ mt_rand( 0, count( $ids ) - 1 ) ];
-			$roll           = mt_rand( 0, 9 );
+			$this->db->down = 0 === $next( 2 );
+			$id             = $ids[ $next( count( $ids ) - 1 ) ];
+			$roll           = $next( 9 );
 			if ( $roll < 4 ) {
 				$value = 'v' . $step;
 				$this->store->set( ObjectType::Post, $id, 'field_t56e_title', $value );
@@ -153,7 +157,10 @@ class OutageTest extends WP_UnitTestCase {
 		}
 		$this->db->down = false;
 		$this->assertGreaterThan( 0, $queued, 'The outage never queued a write.' );
-		for ( $i = 0; $i < 20 && $this->outbox->count() > 0; $i++ ) {
+		for ( $i = 0; $i < 20; $i++ ) {
+			if ( 0 === $this->outbox->count() ) {
+				break;
+			}
 			$this->replayer->run( 5 );
 		}
 		$this->assertSame( 0, $this->outbox->count(), 'The outbox did not drain.' );
