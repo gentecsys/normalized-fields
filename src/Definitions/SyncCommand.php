@@ -137,7 +137,7 @@ final class SyncCommand {
 		foreach ( (array) ( $result['skipped'] ?? array() ) as $id ) {
 			\WP_CLI::line( '  skipped ' . (string) $id );
 		}
-		return in_array( $status, array( 'ok', 'dry_run' ), true );
+		return 'ok' === $status || ( 'dry_run' === $status && false !== ( $result['valid'] ?? true ) );
 	}
 
 	/**
@@ -152,8 +152,11 @@ final class SyncCommand {
 				'intval',
 				get_sites(
 					array(
-						'fields' => 'ids',
-						'number' => NetworkSync::MAX_SITES + 1,
+						'fields'   => 'ids',
+						'number'   => NetworkSync::MAX_SITES + 1,
+						'archived' => 0,
+						'deleted'  => 0,
+						'spam'     => 0,
 					)
 				)
 			);
