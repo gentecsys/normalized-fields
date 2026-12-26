@@ -631,6 +631,12 @@ a.nf-collection-title:focus-visible {
 	margin-bottom: 16px;
 }
 
+/* A notice in the bar (read-only definitions) takes the whole row. */
+.nf-list-bar > .components-notice {
+	flex: 1 1 100%;
+	margin: 0;
+}
+
 
 .nf-builder__bar {
 	display: flex;
