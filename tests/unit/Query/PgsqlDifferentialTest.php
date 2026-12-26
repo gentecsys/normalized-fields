@@ -120,7 +120,7 @@ class PgsqlDifferentialTest extends TestCase {
 		$c = array(
 			'no filter, default order'     => array( array(), array(), 0, 0 ),
 			'default order, page 2'        => array( array(), array(), 10, 10 ),
-			'int equals'                   => array( array( new Condition('rank', '=', 3 ) ), array(), 0, 0 ),
+			'int equals'                   => array( array( new Condition( 'rank', '=', 3 ) ), array(), 0, 0 ),
 			'int not equals'               => array( array( new Condition( 'rank', '!=', 3 ) ), array( array( 'rank', 'ASC' ) ), 0, 0 ),
 			'int in'                       => array( array( new Condition( 'rank', 'in', array( 1, 4 ) ) ), array( array( 'price', 'DESC' ) ), 0, 0 ),
 			'int not in'                   => array( array( new Condition( 'rank', 'not_in', array( 0, 2 ) ) ), array( array( 'price', 'ASC' ) ), 0, 0 ),
