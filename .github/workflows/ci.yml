@@ -303,7 +303,7 @@ jobs:
         run: |
           echo "<?php define( 'ABSPATH', __DIR__ . '/' ); require '$GITHUB_WORKSPACE/vendor/autoload.php';" > "$RUNNER_TEMP/pgboot.php"
           # PHPUnit 9 runs only the first path it is given, so run each file on its own.
-          for f in tests/unit/Install/PgsqlMigratorTest.php tests/unit/Backend/PgsqlConnectionLayerTest.php tests/unit/Backend/PgsqlBackendTest.php tests/unit/Backend/PgsqlSiteScopeTest.php tests/unit/Backend/BackendFactoryTest.php tests/unit/Storage/PgsqlStoreTest.php tests/unit/Query/PgsqlCompilerTest.php tests/unit/Query/PgsqlDifferentialTest.php tests/unit/Definitions/PgsqlDefinitionsTest.php; do
+          for f in tests/unit/Install/PgsqlMigratorTest.php tests/unit/Backend/PgsqlConnectionLayerTest.php tests/unit/Backend/PgsqlBackendTest.php tests/unit/Backend/PgsqlSiteScopeTest.php tests/unit/Backend/BackendFactoryTest.php tests/unit/Storage/PgsqlStoreTest.php tests/unit/Query/PgsqlCompilerTest.php tests/unit/Query/PgsqlDifferentialTest.php tests/unit/Definitions/PgsqlDefinitionsTest.php tests/unit/Outbox/PgsqlOutboxReplayTest.php; do
             echo "::group::$f"
             vendor/bin/phpunit --bootstrap "$RUNNER_TEMP/pgboot.php" "$f"
             echo "::endgroup::"
@@ -376,6 +376,18 @@ jobs:
           extensions: mysqli
           tools: composer, wp-cli
           ini-values: memory_limit=2G
+      # setup-php only warns when a tool download fails, and bin/perf.sh then stops on "wp: command not found".
+      - name: Make sure WP-CLI is installed
+        run: |
+          if ! command -v wp >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/wp-cli"
+            curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/wp-cli/wp" https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+            chmod +x "$RUNNER_TEMP/wp-cli/wp"
+            echo "$RUNNER_TEMP/wp-cli" >> "$GITHUB_PATH"
+            "$RUNNER_TEMP/wp-cli/wp" --version
+          else
+            wp --version
+          fi
       - run: composer install --no-interaction --prefer-dist
       - run: bin/install-wp-tests.sh wp_test root root 127.0.0.1 7.0
       - run: bin/install-scf.sh
