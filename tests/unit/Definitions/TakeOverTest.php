@@ -356,7 +356,7 @@ class TakeOverTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		$chosen = $this->take->select( array( 'post_types' => array( 'to_cpt' ) ) );
+		$chosen  = $this->take->select( array( 'post_types' => array( 'to_cpt' ) ) );
 		$choices = array(
 			'post_types:to_cpt' => array(
 				'action' => 'new_key',
