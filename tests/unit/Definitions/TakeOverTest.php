@@ -357,12 +357,13 @@ class TakeOverTest extends WP_UnitTestCase {
 			)
 		);
 		$chosen = $this->take->select( array( 'post_types' => array( 'to_cpt' ) ) );
-		$result = $this->bundle->apply( $chosen['bundle'], array(
-				'post_types:to_cpt' => array(
-					'action' => 'new_key',
-					'key'    => 'to_acf',
-				),
-			), $chosen['take_over'] );
+		$choices = array(
+			'post_types:to_cpt' => array(
+				'action' => 'new_key',
+				'key'    => 'to_acf',
+			),
+		);
+		$result  = $this->bundle->apply( $chosen['bundle'], $choices, $chosen['take_over'] );
 		$this->assertArrayHasKey( 'post_types:to_cpt', $result['errors'] );
 		$this->assertSame( array(), $result['saved'] );
 
