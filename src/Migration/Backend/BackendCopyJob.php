@@ -101,8 +101,10 @@ final class BackendCopyJob implements JobInterface {
 		$cursor = is_array( $state['cursor'] ) ? $state['cursor'] : null;
 		$chunk  = max( 1, absint( $state['chunk'] ) );
 		if ( 'copy' === $state['phase'] ) {
-			$res = ( new TableCopier( $source, $target ) )->copy( $spec, $cursor, $chunk );
-			$state['copied'][ $spec->table ] = absint( $state['copied'][ $spec->table ] ?? 0 ) + $res['copied'];
+			$res    = ( new TableCopier( $source, $target ) )->copy( $spec, $cursor, $chunk );
+			$copied = absint( $state['copied'][ $spec->table ] ?? 0 ) + $res['copied'];
+
+			$state['copied'][ $spec->table ] = $copied;
 			$state['cursor']                 = $res['cursor'];
 			if ( $res['done'] ) {
 				( new TableCopier( $source, $target ) )->finish( $spec );
@@ -112,7 +114,9 @@ final class BackendCopyJob implements JobInterface {
 		}
 		$verifier = new CopyVerifier( $source, $target );
 		$res      = $verifier->compare( $spec, $cursor, $chunk );
-		$state['verified'][ $spec->table ] = absint( $state['verified'][ $spec->table ] ?? 0 ) + $res['rows'];
+		$seen     = absint( $state['verified'][ $spec->table ] ?? 0 ) + $res['rows'];
+
+		$state['verified'][ $spec->table ] = $seen;
 		$state['cursor']                   = $res['cursor'];
 		foreach ( $res['problems'] as $problem ) {
 			$state = $this->record( $state, $spec->table . ': ' . $problem['kind'] . ' ' . $problem['key'] );
