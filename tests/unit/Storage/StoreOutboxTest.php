@@ -5,10 +5,7 @@
  * @package NF
  */
 
-use NF\Backend\BackendInterface;
-use NF\Backend\DialectInterface;
 use NF\Backend\MysqlBackend;
-use NF\Backend\Pgsql\PgsqlUnavailableException;
 use NF\Install\Upgrader;
 use NF\Outbox\OutboxStore;
 use NF\Storage\DataTable;
@@ -16,132 +13,7 @@ use NF\Storage\FieldMap;
 use NF\Storage\ObjectType;
 use NF\Storage\Store;
 
-/**
- * A backend that reports itself as PostgreSQL and can be told to fail, wrapping MySQL.
- */
-final class FlakyPgsqlBackend implements BackendInterface {
-
-	/**
-	 * Whether writes fail.
-	 *
-	 * @var bool
-	 */
-	public bool $down = false;
-
-	/**
-	 * Whether writes fail with a rejected statement instead of an outage.
-	 *
-	 * @var bool
-	 */
-	public bool $reject = false;
-
-	/**
-	 * Constructor.
-	 *
-	 * @param MysqlBackend $inner Real backend.
-	 */
-	public function __construct( private MysqlBackend $inner ) {}
-
-	/** Name. @return string */
-	public function name(): string {
-		return 'pgsql';
-	}
-
-	/** Dialect. @return DialectInterface */
-	public function dialect(): DialectInterface {
-		return $this->inner->dialect();
-	}
-
-	/**
-	 * Table.
-	 *
-	 * @param string $logical Logical name.
-	 * @return string
-	 */
-	public function table( string $logical ): string {
-		return $this->inner->table( $logical );
-	}
-
-	/**
-	 * Prepare.
-	 *
-	 * @param string           $sql    SQL.
-	 * @param array<int,mixed> $params Params.
-	 * @return string
-	 */
-	public function prepare( string $sql, array $params ): string {
-		return $this->inner->prepare( $sql, $params );
-	}
-
-	/**
-	 * Select.
-	 *
-	 * @param string           $sql    SQL.
-	 * @param array<int,mixed> $params Params.
-	 * @return array<int,array<string,mixed>>
-	 */
-	public function select( string $sql, array $params = array() ): array {
-		return $this->inner->select( $sql, $params );
-	}
-
-	/**
-	 * Execute.
-	 *
-	 * @param string           $sql    SQL.
-	 * @param array<int,mixed> $params Params.
-	 * @return int
-	 * @throws RuntimeException When down.
-	 */
-	public function execute( string $sql, array $params = array() ): int {
-		if ( $this->reject ) {
-			throw new RuntimeException( 'value too long' );
-		}
-		if ( $this->down ) {
-			throw new PgsqlUnavailableException( 'connection refused', false );
-		}
-		return $this->inner->execute( $sql, $params );
-	}
-
-	/** Insert id. @return int */
-	public function insertId(): int {
-		return $this->inner->insertId();
-	}
-
-	/**
-	 * Transaction.
-	 *
-	 * @param callable $fn Work.
-	 * @return mixed
-	 */
-	public function transaction( callable $fn ): mixed {
-		return $this->inner->transaction( $fn );
-	}
-
-	/** Ping. @return bool */
-	public function ping(): bool {
-		return ! $this->down;
-	}
-
-	/**
-	 * Lock.
-	 *
-	 * @param string $name Name.
-	 * @return bool
-	 */
-	public function tryLock( string $name ): bool {
-		return $this->inner->tryLock( $name );
-	}
-
-	/**
-	 * Unlock.
-	 *
-	 * @param string $name Name.
-	 * @return void
-	 */
-	public function unlock( string $name ): void {
-		$this->inner->unlock( $name );
-	}
-}
+require_once __DIR__ . '/FlakyPgsqlBackend.php';
 
 /**
  * A failed PostgreSQL write is queued, later writes of the object wait behind it, listeners are not told early.

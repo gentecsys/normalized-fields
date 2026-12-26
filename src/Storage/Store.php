@@ -32,6 +32,7 @@ final class Store {
 	 * @param BackendInterface $db     Backend.
 	 * @param FieldMap         $fields Field map.
 	 * @param RowSorter|null   $sorter Series row sorter.
+	 * @param OutboxStore|null $outbox Outbox for PostgreSQL outages; created on first use when null.
 	 */
 	public function __construct( private BackendInterface $db, private FieldMap $fields, private ?RowSorter $sorter = null, private ?OutboxStore $outbox = null ) {}
 
@@ -1526,8 +1527,8 @@ final class Store {
 	 * overtake an entry already waiting for the same object, goes to the MySQL outbox instead (contracts/backend.md,
 	 * "Writes across two databases"); the save does not fail. On MySQL a failure is thrown as before.
 	 *
-	 * @param ObjectType                                        $type       Object type.
-	 * @param int                                               $id         Object ID.
+	 * @param ObjectType                                         $type       Object type.
+	 * @param int                                                $id         Object ID.
 	 * @param array<int,array{0:string,1:array<int,int|string>}> $statements Statements, in order.
 	 * @return bool True when the statements ran, false when they were queued.
 	 * @throws \Throwable When the write fails and cannot be queued.
