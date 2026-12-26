@@ -12,6 +12,7 @@ namespace NF\Outbox;
 use Closure;
 use NF\Backend\BackendInterface;
 use NF\Core\Jobs\JobInterface;
+use NF\Install\Upgrader;
 use NF\Pivot\Pivot;
 use NF\Storage\Archive;
 use NF\Storage\DataTable;
@@ -118,6 +119,12 @@ final class ReconcileJob implements JobInterface {
 	 * @return array<string,mixed>
 	 */
 	public function step( array $state ): array {
+		if ( ! Upgrader::isCurrent() ) {
+			// The outbox cannot be read, so nothing may be deleted. End without a result; the next daily run tries again.
+			do_action( 'nf/reconcile/schema_behind' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$state['done'] = true;
+			return $state;
+		}
 		$scans = array_values( (array) ( $state['scans'] ?? array() ) );
 		$s     = absint( $state['s'] ?? 0 );
 		if ( ! isset( $scans[ $s ] ) ) {
@@ -178,6 +185,7 @@ final class ReconcileJob implements JobInterface {
 		}
 		$this->store->deleteObject( $type, $id );
 		$this->archive->delete( $type, $id );
+		$this->archive->deleteForParent( $type, $id );
 	}
 
 	/**

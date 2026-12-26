@@ -193,4 +193,20 @@ class ReconcileJobTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $state['failed'] );
 		$this->assertSame( 0, $state['removed'] );
 	}
+
+	/**
+	 * While the schema is behind nothing is deleted and no result is recorded.
+	 */
+	public function test_schema_behind_deletes_nothing(): void {
+		$this->store->set( ObjectType::Post, 9990006, 'field_t56d_title', 'orphan' );
+		$state = $this->job->init( array() );
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION - 1 );
+		$state = $this->job->step( $state );
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
+		$this->assertTrue( $state['done'] );
+		$this->assertSame( 0, $state['removed'] );
+		$this->assertFalse( get_option( ReconcileJob::RESULT_OPTION ) );
+		$fresh = new Store( $this->db, new FieldMap( $this->db ) );
+		$this->assertSame( 'orphan', $fresh->get( ObjectType::Post, 9990006, 'field_t56d_title' ) );
+	}
 }
