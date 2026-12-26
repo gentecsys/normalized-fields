@@ -44,6 +44,7 @@ final class TableCopier {
 		$dialect = $this->target->dialect();
 		$table   = $this->target->table( $spec->table );
 		$column  = $dialect->quoteIdentifier( $spec->identity );
+		// Table names are lower-case nf_ names (backend table()), so the unquoted regclass text is safe; MAX spans all sites because the sequence is global.
 		$max     = $this->target->select( 'SELECT COALESCE( MAX( ' . $column . ' ), 0 ) + 1 AS n FROM ' . $dialect->quoteIdentifier( $table ) );
 		$this->target->select( 'SELECT setval( pg_get_serial_sequence( ?, ? ), ?, false ) AS v', array( $table, $spec->identity, (int) $max[0]['n'] ) );
 	}
