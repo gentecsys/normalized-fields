@@ -132,7 +132,7 @@ final class Upgrader {
 		}
 		// Display only: the result of our own redirect, never acted on.
 		$result = isset( $_GET['nf_upgrade'] ) ? sanitize_key( wp_unslash( (string) $_GET['nf_upgrade'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$pgsql = self::pgsqlSchemaPending();
+		$pgsql  = self::pgsqlSchemaPending();
 		if ( self::isCurrent() && ! $pgsql ) {
 			if ( 'done' === $result ) {
 				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'The Normalized Fields database is up to date.', 'normalized-fields' ) . '</p>';
