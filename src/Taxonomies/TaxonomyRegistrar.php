@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace NF\Taxonomies;
 
+use NF\Definitions\CodeRegistrations;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -23,6 +25,7 @@ final class TaxonomyRegistrar {
 	 */
 	public function register(): void {
 		add_action( 'init', array( $this, 'registerTaxonomies' ), 1 );
+		add_action( 'init', array( $this, 'registerFallbacks' ), 98 );
 		add_action( 'init', array( $this, 'flushOnce' ), 99 );
 	}
 
@@ -34,11 +37,27 @@ final class TaxonomyRegistrar {
 	public function registerTaxonomies(): void {
 		foreach ( TaxonomyRegistry::compiled() as $key => $entry ) {
 			$key = (string) $key;
-			if ( ! is_array( $entry ) || ! isset( $entry['args'] ) || ! is_array( $entry['args'] ) || taxonomy_exists( $key ) ) {
+			if ( ! is_array( $entry ) || ! isset( $entry['args'] ) || ! is_array( $entry['args'] ) || taxonomy_exists( $key ) || CodeRegistrations::marked( 'taxonomies', $key ) ) {
 				continue;
 			}
 			$objects = array_values( array_map( 'strval', (array) ( $entry['object_types'] ?? array() ) ) );
 			register_taxonomy( $key, $objects, $entry['args'] );
+		}
+	}
+
+	/**
+	 * Register the taxonomies marked as registered in code that no code registered, so a missing theme file never loses a taxonomy.
+	 *
+	 * @return void
+	 */
+	public function registerFallbacks(): void {
+		foreach ( TaxonomyRegistry::compiled() as $key => $entry ) {
+			$key = (string) $key;
+			if ( ! is_array( $entry ) || ! isset( $entry['args'] ) || ! is_array( $entry['args'] ) || ! CodeRegistrations::marked( 'taxonomies', $key ) || taxonomy_exists( $key ) ) {
+				continue;
+			}
+			register_taxonomy( $key, array_values( array_map( 'strval', (array) ( $entry['object_types'] ?? array() ) ) ), $entry['args'] );
+			CodeRegistrations::fellBack( 'taxonomies', $key );
 		}
 	}
 

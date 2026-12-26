@@ -724,7 +724,8 @@ final class Plugin {
 			$services[] = new Rest\AdminPostTypesController( new PostTypes\PostTypeRegistry(), self::jobs(), new PostTypes\LocationRules( new Collections\CollectionRepository() ), new PostTypes\PostTypeCollections( new Collections\CollectionRepository() ) );
 			$services[] = new Taxonomies\TaxonomyRegistrar();
 			$services[] = new Rest\AdminTaxonomiesController( new Taxonomies\TaxonomyRegistry() );
-			$services[] = new Rest\AdminDefinitionsController( new Definitions\Bundle( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry(), self::optionsPageRegistry() ) );
+			$bundle     = new Definitions\Bundle( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry(), self::optionsPageRegistry() );
+			$services[] = new Rest\AdminDefinitionsController( $bundle, new Definitions\CodeRegistrations( $bundle, self::optionsPageRegistry() ) );
 		}
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),
