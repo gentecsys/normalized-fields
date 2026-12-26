@@ -64,10 +64,14 @@ final class OutboxStore {
 		if ( false === $json ) {
 			return 0;
 		}
-		$done = $this->db->execute(
-			'INSERT INTO ' . $this->db->table( 'nf_outbox' ) . ' (op, object_type, object_id, created, attempts, last_error) VALUES (?, ?, ?, ?, 0, \'\')',
-			array( $json, $objectType, $objectId, gmdate( 'Y-m-d H:i:s' ) )
-		);
+		try {
+			$done = $this->db->execute(
+				'INSERT INTO ' . $this->db->table( 'nf_outbox' ) . ' (op, object_type, object_id, created, attempts, last_error) VALUES (?, ?, ?, ?, 0, \'\')',
+				array( $json, $objectType, $objectId, gmdate( 'Y-m-d H:i:s' ) )
+			);
+		} catch ( \Throwable $e ) {
+			return 0; // The last-resort path must not break the save.
+		}
 		return $done > 0 ? $this->db->insertId() : 0;
 	}
 

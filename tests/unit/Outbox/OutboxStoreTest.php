@@ -29,7 +29,7 @@ class OutboxStoreTest extends WP_UnitTestCase {
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		NF\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
-		$db = nf_db();
+		$db = new \NF\Backend\MysqlBackend();
 		$db->execute( 'DELETE FROM ' . $db->table( 'nf_outbox' ) );
 		$this->store = new OutboxStore( $db );
 	}
@@ -106,7 +106,7 @@ class OutboxStoreTest extends WP_UnitTestCase {
 			++$fired;
 		};
 		add_action( 'nf/outbox/write_skipped', $cb );
-		$behind = new OutboxStore( nf_db(), static fn(): bool => false );
+		$behind = new OutboxStore( new \NF\Backend\MysqlBackend(), static fn(): bool => false );
 		$this->assertSame( 0, $behind->enqueue( array( 'kind' => 'put' ), 1, 12 ) );
 		$this->assertSame( 1, $fired );
 		$this->assertNotEmpty( get_option( Upgrader::NEEDS_RESYNC ) );
