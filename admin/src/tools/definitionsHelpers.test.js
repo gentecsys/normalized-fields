@@ -65,3 +65,10 @@ test( 'allows an import only with something to write and new keys filled in', ()
 	);
 	assert.equal( h.statusLabel( 'new' ), 'New' );
 } );
+
+test( 'labels the statuses the server sends', () => {
+	for ( const status of [ 'confirmed', 'missing', 'unknown' ] ) {
+		assert.notEqual( h.codeStatusLabel( status ), status );
+	}
+	assert.equal( h.sourceLabel( 'cptui' ), 'CPT UI' );
+} );

@@ -127,7 +127,7 @@ export function codeStatusLabel( status ) {
 				'Code not found, NF registers it',
 				'normalized-fields'
 			),
-			pending: __( 'Waiting for the code', 'normalized-fields' ),
+			unknown: __( 'Waiting for the code', 'normalized-fields' ),
 		}[ status ] || status
 	);
 }
@@ -141,4 +141,15 @@ export function codeStatusLabel( status ) {
  */
 export function textUrl( text, type ) {
 	return window.URL.createObjectURL( new window.Blob( [ text ], { type } ) );
+}
+
+// Plain-language name for where a take-over item comes from.
+export function sourceLabel( source ) {
+	return (
+		{
+			acf: __( 'ACF', 'normalized-fields' ),
+			cptui: __( 'CPT UI', 'normalized-fields' ),
+			code: __( 'Theme or plugin code', 'normalized-fields' ),
+		}[ source ] || source
+	);
 }

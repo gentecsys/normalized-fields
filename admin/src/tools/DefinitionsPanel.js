@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from '@wordpress/element';
+import { useEffect, useId, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
 import {
@@ -17,6 +17,7 @@ import {
 	canApply,
 	choicesFrom,
 	codeStatusLabel,
+	sourceLabel,
 	selectionFrom,
 	statusLabel,
 	textUrl,
@@ -223,11 +224,23 @@ function ExportSection( { items, codeItems, reload } ) {
 						<Button
 							variant="secondary"
 							onClick={ () => {
-								window.navigator.clipboard?.writeText( code );
-								notify(
-									'success',
-									__( 'Copied.', 'normalized-fields' )
-								);
+								window.navigator.clipboard
+									?.writeText( code )
+									.then( () =>
+										notify(
+											'success',
+											__( 'Copied.', 'normalized-fields' )
+										)
+									)
+									.catch( () =>
+										notify(
+											'error',
+											__(
+												'Could not copy. Select the code and copy it yourself.',
+												'normalized-fields'
+											)
+										)
+									);
 							} }
 						>
 							{ __( 'Copy', 'normalized-fields' ) }
@@ -562,14 +575,15 @@ function ImportFlow( { preview, apply, ready, onDone, applyLabel } ) {
 
 // Import a JSON file.
 function ImportSection( { reload } ) {
-	const input = useRef( null );
 	const [ bundle, setBundle ] = useState( null );
 	const [ name, setName ] = useState( '' );
+	const [ version, setVersion ] = useState( 0 );
 	const [ bad, setBad ] = useState( false );
 	const pick = async ( event ) => {
 		const file = event.target.files?.[ 0 ];
 		setBad( false );
 		setBundle( null );
+		setVersion( ( v ) => v + 1 );
 		if ( ! file ) {
 			return;
 		}
@@ -591,7 +605,6 @@ function ImportSection( { reload } ) {
 			</label>{ ' ' }
 			<input
 				id={ fileId }
-				ref={ input }
 				type="file"
 				accept="application/json,.json"
 				onChange={ pick }
@@ -606,6 +619,7 @@ function ImportSection( { reload } ) {
 				</p>
 			) }
 			<ImportFlow
+				key={ version }
 				ready={ !! bundle }
 				preview={ () => post( '/import/preview', { bundle } ) }
 				apply={ ( choices ) => post( '/import', { bundle, choices } ) }
@@ -633,7 +647,7 @@ function TakeOverSection( { reload } ) {
 		id: `${ i.kind }:${ i.key }`,
 		kind: i.kind,
 		key: i.key,
-		label: `${ i.label } - ${ i.source }`,
+		label: `${ i.label } - ${ sourceLabel( i.source ) }`,
 	} ) );
 	const selection = selectionFrom( ids );
 	return (
@@ -660,6 +674,7 @@ function TakeOverSection( { reload } ) {
 				onChange={ setTicked }
 			/>
 			<ImportFlow
+				key={ ids.join( ',' ) }
 				ready={ ids.length > 0 }
 				preview={ () => post( '/take-over/preview', { selection } ) }
 				apply={ ( choices ) =>
