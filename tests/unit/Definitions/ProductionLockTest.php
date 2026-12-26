@@ -100,6 +100,5 @@ class ProductionLockTest extends WP_UnitTestCase {
 		$settings->set_body( (string) wp_json_encode( array( 'allow_definition_edits' => '1' ) ) );
 		$this->assertSame( 200, rest_do_request( $settings )->get_status() );
 		$this->assertSame( '1', ( new PluginSettings() )->all()['allow_definition_edits'] );
-
 	}
 }
