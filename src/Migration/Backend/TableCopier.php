@@ -33,7 +33,8 @@ final class TableCopier {
 
 	/**
 	 * Run once after a table's last batch: on PostgreSQL, move the identity sequence past the copied IDs so the next
-	 * insert does not reuse one. Does nothing for other tables or backends.
+	 * insert does not reuse one. The sequence is shared by every site of a network, while row level security lets MAX
+	 * see only this site's rows, so the sequence only ever moves forward. Does nothing for other tables or backends.
 	 *
 	 * @param TableSpec $spec Table.
 	 */
@@ -44,9 +45,13 @@ final class TableCopier {
 		$dialect = $this->target->dialect();
 		$table   = $this->target->table( $spec->table );
 		$column  = $dialect->quoteIdentifier( $spec->identity );
-		// Table names are lower-case nf_ names (backend table()), so the unquoted regclass text is safe; MAX spans all sites because the sequence is global.
-		$max = $this->target->select( 'SELECT COALESCE( MAX( ' . $column . ' ), 0 ) + 1 AS n FROM ' . $dialect->quoteIdentifier( $table ) );
-		$this->target->select( 'SELECT setval( pg_get_serial_sequence( ?, ? ), ?, false ) AS v', array( $table, $spec->identity, (int) $max[0]['n'] ) );
+		// Table names are lower-case nf_ names (backend table()), so the unquoted regclass text is safe.
+		$max      = $this->target->select( 'SELECT COALESCE( MAX( ' . $column . ' ), 0 ) + 1 AS n FROM ' . $dialect->quoteIdentifier( $table ) );
+		$sequence = 'pg_get_serial_sequence( ?, ? )';
+		$this->target->select(
+			"SELECT setval( {$sequence}, GREATEST( ?, nextval( {$sequence} ) ), false ) AS v",
+			array( $table, $spec->identity, (int) $max[0]['n'], $table, $spec->identity )
+		);
 	}
 
 	/**
@@ -104,7 +109,7 @@ final class TableCopier {
 					foreach ( $values as $value ) {
 						$bound[] = $value;
 					}
-					$this->target->execute( $sql, $bound );
+					$this->target->execute( ...self::inlineNulls( $sql, $bound ) );
 				}
 			}
 		);
@@ -137,5 +142,36 @@ final class TableCopier {
 			return SlotValue::toUnsigned( $value );
 		}
 		return $value;
+	}
+
+	/**
+	 * Write NULL values as literals. MysqlBackend binds through wpdb::prepare(), which turns a null parameter into an
+	 * empty string (a zero date in a DATETIME column), so a NULL copied back from PostgreSQL would not stay NULL.
+	 *
+	 * @param string            $sql   Statement with one `?` per value.
+	 * @param array<int,scalar> $bound Values, in placeholder order; null allowed.
+	 * @return array{0:string,1:array<int,scalar>}
+	 * @throws \LogicException When the placeholders and values do not line up.
+	 */
+	private static function inlineNulls( string $sql, array $bound ): array {
+		if ( ! in_array( null, $bound, true ) ) {
+			return array( $sql, $bound );
+		}
+		$parts = explode( '?', $sql );
+		if ( count( $parts ) !== count( $bound ) + 1 ) {
+			throw new \LogicException( 'Copy statement placeholders do not match its values.' );
+		}
+		$out  = $parts[0];
+		$keep = array();
+		foreach ( array_values( $bound ) as $i => $value ) {
+			if ( null === $value ) {
+				$out .= 'NULL';
+			} else {
+				$out   .= '?';
+				$keep[] = $value;
+			}
+			$out .= $parts[ $i + 1 ];
+		}
+		return array( $out, $keep );
 	}
 }

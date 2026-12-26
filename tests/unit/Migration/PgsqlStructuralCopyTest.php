@@ -107,6 +107,55 @@ class PgsqlStructuralCopyTest extends WP_UnitTestCase {
 		$this->assertSame( $before, $snap() );
 	}
 
+	/**
+	 * The identity sequence is shared by every site of a network, while row level security shows each site only its
+	 * own rows. Copying site 1 into a database where site 2 already used higher IDs must not move the sequence back,
+	 * or site 2's next insert would reuse an ID it already has.
+	 */
+	public function test_sequence_never_moves_back_for_another_site(): void {
+		$role = 'nf_copy_app';
+		try {
+			$this->admin->exec( 'CREATE ROLE ' . $role . " LOGIN PASSWORD 'copy' NOSUPERUSER NOBYPASSRLS" );
+		} catch ( PDOException $e ) {
+			unset( $e ); // Exists from an earlier run.
+		}
+		$this->admin->exec( 'GRANT USAGE ON SCHEMA ' . self::SCHEMA . ' TO ' . $role );
+		$this->admin->exec( 'GRANT ALL ON ALL TABLES IN SCHEMA ' . self::SCHEMA . ' TO ' . $role );
+		$this->admin->exec( 'GRANT ALL ON ALL SEQUENCES IN SCHEMA ' . self::SCHEMA . ' TO ' . $role );
+		$dsn = (string) getenv( 'NF_PGSQL_DSN' );
+		preg_match( '/host=([^;]+)/', $dsn, $h );
+		preg_match( '/port=(\d+)/', $dsn, $p );
+		preg_match( '/dbname=([^;]+)/', $dsn, $d );
+		$site   = 2;
+		$config = new PgsqlConfig( $h[1] ?? '127.0.0.1', $d[1] ?? 'nftest', $role, 'copy', (int) ( $p[1] ?? 5432 ), 'disable', '', 1, 5000, false, self::SCHEMA, 1 );
+		$pgsql  = new PgsqlBackend(
+			new PgsqlConnection( $config, new CircuitBreaker( new ArrayBreakerStore(), 3, 30, 10 ) ),
+			static function () use ( &$site ): int {
+				return $site;
+			}
+		);
+		// Site 2 already lives on PostgreSQL: fields 1 to 20 from the shared sequence.
+		for ( $i = 1; $i <= 20; $i++ ) {
+			$pgsql->execute( 'INSERT INTO nf_fields (field_key, field_name, parent_id, data_table) VALUES (?, ?, 0, ?)', array( 'field_s2_' . $i, 's2_' . $i, 'str' ) );
+		}
+		$this->assertSame( 20, (int) $pgsql->insertId() );
+		// Site 1 moves over from MySQL with fields 7 and 12.
+		$my = $this->mysql;
+		$my->execute( 'INSERT INTO `' . $my->table( 'nf_fields' ) . '` (field_id, field_key, field_name, parent_id, data_table) VALUES (7, ?, ?, 0, ?), (12, ?, ?, 0, ?)', array( 'field_a', 'a', 'str', 'field_b', 'b', 'int' ) );
+		$site   = 1;
+		$copier = new TableCopier( $this->mysql, $pgsql );
+		$spec   = TableSpec::find( 'nf_fields' );
+		$this->assertNotNull( $spec );
+		$this->assertTrue( $copier->copy( $spec, null, 100 )['done'] );
+		$copier->finish( $spec );
+		// Both sites add a field: neither may get an ID the site already has.
+		foreach ( array( 2, 1 ) as $site ) {
+			$pgsql->execute( 'INSERT INTO nf_fields (field_key, field_name, parent_id, data_table) VALUES (?, ?, 0, ?)', array( 'field_new_' . $site, 'new_' . $site, 'str' ) );
+			$this->assertGreaterThan( 20, (int) $pgsql->insertId(), "Site {$site}'s new field reused an ID." );
+		}
+		$this->assertSame( 2, (int) $this->admin->query( 'SELECT COUNT(*) FROM ' . self::SCHEMA . '.nf_fields WHERE site_id = 1 AND field_id IN (7, 12)' )->fetchColumn() );
+	}
+
 	private function copyAll( NF\Backend\BackendInterface $from, NF\Backend\BackendInterface $to ): void {
 		$copier = new TableCopier( $from, $to );
 		foreach ( TableSpec::structural() as $spec ) {
