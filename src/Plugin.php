@@ -725,7 +725,7 @@ final class Plugin {
 			$services[] = new Taxonomies\TaxonomyRegistrar();
 			$services[] = new Rest\AdminTaxonomiesController( new Taxonomies\TaxonomyRegistry() );
 			$bundle     = new Definitions\Bundle( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry(), self::optionsPageRegistry() );
-			$services[] = new Rest\AdminDefinitionsController( $bundle, new Definitions\CodeRegistrations( $bundle, self::optionsPageRegistry() ) );
+			$services[] = new Rest\AdminDefinitionsController( $bundle, new Definitions\CodeRegistrations( $bundle, self::optionsPageRegistry() ), new Definitions\TakeOver( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry() ) );
 		}
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),
