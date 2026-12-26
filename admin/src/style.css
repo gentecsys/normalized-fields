@@ -1758,6 +1758,15 @@ a.nf-collection-title:focus-visible {
 	overflow-wrap: anywhere;
 }
 
+.nf-backend__snippet {
+	margin-top: 20px;
+}
+
+.nf-backend__snippet textarea {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 13px;
+}
+
 .nf-tools__actions {
 	display: flex;
 	flex-direction: column;

@@ -219,18 +219,20 @@ function SnippetCard( { providers } ) {
 					'normalized-fields'
 				) }
 			</p>
-			<SelectControl
-				__nextHasNoMarginBottom
-				__next40pxDefaultSize
-				label={ __( 'Provider', 'normalized-fields' ) }
-				value={ form.provider }
-				options={ ids.map( ( id ) => ( {
-					value: id,
-					label: providers[ id ].label,
-				} ) ) }
-				onChange={ pick }
-				help={ preset.hint }
-			/>
+			<div className="nf-tools__row">
+				<SelectControl
+					__nextHasNoMarginBottom
+					__next40pxDefaultSize
+					label={ __( 'Provider', 'normalized-fields' ) }
+					value={ form.provider }
+					options={ ids.map( ( id ) => ( {
+						value: id,
+						label: providers[ id ].label,
+					} ) ) }
+					onChange={ pick }
+					help={ preset.hint }
+				/>
+			</div>
 			{ preset.pgsql && (
 				<div className="nf-tools__row">
 					{ FIELDS.map( ( [ key, label ] ) => (
@@ -260,7 +262,7 @@ function SnippetCard( { providers } ) {
 				</Button>
 			</div>
 			{ snippet && (
-				<>
+				<div className="nf-backend__snippet">
 					<TextareaControl
 						__nextHasNoMarginBottom
 						label={ __(
@@ -280,7 +282,7 @@ function SnippetCard( { providers } ) {
 							{ __( 'Copy', 'normalized-fields' ) }
 						</Button>
 					</div>
-				</>
+				</div>
 			) }
 		</div>
 	);
