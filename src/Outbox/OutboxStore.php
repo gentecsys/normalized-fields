@@ -30,6 +30,11 @@ final class OutboxStore {
 	private const ERROR_MAX = 1000;
 
 	/**
+	 * Option set when a write was queued after a PostgreSQL failure; the admin notice reads it.
+	 */
+	public const QUEUED_OPTION = 'nf_outbox_queued';
+
+	/**
 	 * Backend on the MySQL side.
 	 *
 	 * @var BackendInterface
