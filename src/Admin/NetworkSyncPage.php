@@ -22,6 +22,13 @@ final class NetworkSyncPage {
 	public const HANDLE     = 'nf-network-sync';
 
 	/**
+	 * Hook name WordPress gave the page (`settings_page_<slug>`); empty until the menu is added.
+	 *
+	 * @var string
+	 */
+	private string $hook = '';
+
+	/**
 	 * Add the hooks. Multisite only; the page is never added on a single site.
 	 *
 	 * @return void
@@ -40,7 +47,7 @@ final class NetworkSyncPage {
 	 * @return void
 	 */
 	public function addMenu(): void {
-		add_submenu_page(
+		$this->hook = (string) add_submenu_page(
 			'settings.php',
 			__( 'Normalized Fields network sync', 'normalized-fields' ),
 			__( 'NF sync', 'normalized-fields' ),
@@ -70,7 +77,7 @@ final class NetworkSyncPage {
 	 * @return void
 	 */
 	public function enqueue( string $hook ): void {
-		if ( 'settings_page_' . self::SLUG . '-network' !== $hook || ! current_user_can( self::CAPABILITY ) ) {
+		if ( '' === $this->hook || $this->hook !== $hook || ! current_user_can( self::CAPABILITY ) ) {
 			return;
 		}
 		$dir       = dirname( __DIR__, 2 ) . '/admin/build/';

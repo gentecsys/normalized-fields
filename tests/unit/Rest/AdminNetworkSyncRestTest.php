@@ -24,6 +24,10 @@ class AdminNetworkSyncRestTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
+		// An earlier test may have dropped the NF tables (DDL is not rolled back); the source site needs them.
+		if ( is_multisite() && ! \NF\Install\Upgrader::isCurrent() ) {
+			( new \NF\Install\Upgrader() )->maybe_upgrade();
+		}
 		global $wp_rest_server;
 		$wp_rest_server = new WP_REST_Server();
 		$make           = static fn(): Bundle => new Bundle( new PostTypeRegistry(), new TaxonomyRegistry(), new OptionsPageRegistry() );

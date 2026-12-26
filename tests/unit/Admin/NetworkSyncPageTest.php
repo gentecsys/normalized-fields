@@ -57,4 +57,26 @@ class NetworkSyncPageTest extends WP_UnitTestCase {
 		$page->enqueue( 'toplevel_page_nf' );
 		$this->assertFalse( wp_script_is( NetworkSyncPage::HANDLE, 'enqueued' ) );
 	}
+
+	/**
+	 * The page's own hook name loads the script. In the network admin WordPress passes `settings_page_<slug>` to
+	 * admin_enqueue_scripts; only the screen id ends in `-network`.
+	 */
+	public function test_page_hook_loads_script(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		global $admin_page_hooks;
+		$admin_page_hooks['settings.php'] = 'settings'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- set as the network admin menu does.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		grant_super_admin( get_current_user_id() );
+		set_current_screen( 'dashboard-network' );
+		$page = new NetworkSyncPage();
+		$page->addMenu();
+		$hook = get_plugin_page_hookname( NetworkSyncPage::SLUG, 'settings.php' );
+		$this->assertSame( 'settings_page_' . NetworkSyncPage::SLUG, $hook );
+		$page->enqueue( $hook );
+		$loaded = wp_script_is( NetworkSyncPage::HANDLE, 'enqueued' ) || false !== has_action( 'network_admin_notices', array( $page, 'missingBuildNotice' ) );
+		$this->assertTrue( $loaded, 'The page hook must load the script (or say the build is missing).' );
+	}
 }
