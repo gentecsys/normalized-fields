@@ -103,7 +103,7 @@ class PgsqlDifferentialTest extends TestCase {
 			$rows[ $id ] = array(
 				'status'    => 0 === $i % 9 ? 2 : 1,
 				'published' => sprintf( '2026-02-%02d 10:00:00', 1 + ( $i * 7 ) % 6 ),
-				'i1'        => 0 === $i % 11 ? null : ( $i * 5 ) % 5,
+				'i1'        => 0 === $i % 11 ? null : ( $i * 3 ) % 5,
 				'n1'        => 0 === $i % 7 ? null : $prices[ ( $i * 5 ) % 12 ],
 				't1'        => 0 === $i % 13 ? null : sprintf( '2026-%02d-%02d %02d:00:00', 1 + ( $i * 3 ) % 5, 1 + ( $i * 11 ) % 28, ( $i * 7 ) % 24 ),
 			);
@@ -120,7 +120,7 @@ class PgsqlDifferentialTest extends TestCase {
 		$c = array(
 			'no filter, default order'     => array( array(), array(), 0, 0 ),
 			'default order, page 2'        => array( array(), array(), 10, 10 ),
-			'int equals'                   => array( array( new Condition( 'rank', '=', 3 ) ), array(), 0, 0 ),
+			'int equals'                   => array( array( new Condition('rank', '=', 3 ) ), array(), 0, 0 ),
 			'int not equals'               => array( array( new Condition( 'rank', '!=', 3 ) ), array( array( 'rank', 'ASC' ) ), 0, 0 ),
 			'int in'                       => array( array( new Condition( 'rank', 'in', array( 1, 4 ) ) ), array( array( 'price', 'DESC' ) ), 0, 0 ),
 			'int not in'                   => array( array( new Condition( 'rank', 'not_in', array( 0, 2 ) ) ), array( array( 'price', 'ASC' ) ), 0, 0 ),
@@ -143,11 +143,7 @@ class PgsqlDifferentialTest extends TestCase {
 			'empty not in matches all'     => array( array( new Condition( 'rank', 'not_in', array() ) ), array(), 0, 0 ),
 			'offset past the end'          => array( array(), array( array( 'rank', 'ASC' ) ), 10, 500 ),
 		);
-		$out = array();
-		foreach ( $c as $name => $case ) {
-			$out[ $name ] = $case;
-		}
-		return $out;
+		return $c;
 	}
 
 	/**
@@ -161,6 +157,9 @@ class PgsqlDifferentialTest extends TestCase {
 		$spec     = new QuerySpec( ObjectType::Post, 'event', array(), $conditions, $orders, $limit, $offset );
 		$expected = $this->reference( $conditions, $orders );
 		$page     = array_slice( $expected, $offset, $limit > 0 ? $limit : null );
+		if ( $offset < 500 && ! str_contains( (string) $this->dataName(), 'matches nothing' ) ) {
+			$this->assertNotEmpty( $expected, 'the case must select something, or it proves nothing' );
+		}
 
 		$this->assertSame( $page, $this->ids( $spec, 5000 ), 'plain page' );
 		if ( $limit > 0 ) {
