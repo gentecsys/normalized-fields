@@ -70,7 +70,7 @@ class ReconcileJobTest extends WP_UnitTestCase {
 		$mysql = new MysqlBackend();
 		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nf_outbox' ) );
 		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t56d%' ) );
-		foreach ( array( 'nf_int', 'nf_str', 'nf_rows', 'nf_pivot' ) as $table ) {
+		foreach ( array( 'nf_int', 'nf_dec', 'nf_date', 'nf_str', 'nf_text', 'nf_json', 'nf_rows', 'nf_pivot', 'nf_archive' ) as $table ) {
 			$mysql->execute( 'DELETE FROM ' . $mysql->table( $table ) );
 		}
 		$this->db     = new FlakyPgsqlBackend( $mysql );
@@ -135,10 +135,10 @@ class ReconcileJobTest extends WP_UnitTestCase {
 	 * An object with a write waiting in the outbox is not touched, because the delete may be the thing waiting.
 	 */
 	public function test_object_with_a_queued_write_is_skipped(): void {
+		$this->store->set( ObjectType::Post, 9990003, 'field_t56d_title', 'old' );
 		$this->db->down = true;
 		$this->store->set( ObjectType::Post, 9990003, 'field_t56d_title', 'queued' );
 		$this->db->down = false;
-		$this->store->set( ObjectType::Post, 9990003, 'field_t56d_n', 1 );
 		$this->assertTrue( $this->outbox->hasPending( ObjectType::Post->value, 9990003 ) );
 		$state = $this->runAll();
 		$this->assertSame( 0, $state['orphans'] );
