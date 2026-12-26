@@ -219,7 +219,7 @@ final class PgsqlConfig {
 	 * @return string
 	 */
 	public function dsn(): string {
-		$dsn = sprintf( 'pgsql:host=%s;port=%d;dbname=%s;sslmode=%s;connect_timeout=%d', $this->host, $this->port, $this->dbname, $this->sslmode, $this->connectTimeout );
+		$dsn  = sprintf( 'pgsql:host=%s;port=%d;dbname=%s;sslmode=%s;connect_timeout=%d', $this->host, $this->port, $this->dbname, $this->sslmode, $this->connectTimeout );
 		$cert = $this->effectiveRootCert();
 		if ( '' !== $cert ) {
 			$dsn .= ';sslrootcert=' . $cert;

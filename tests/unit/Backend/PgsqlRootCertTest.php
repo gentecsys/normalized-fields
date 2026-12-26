@@ -49,7 +49,7 @@ class PgsqlRootCertTest extends TestCase {
 	}
 
 	/**
-	 * libpq 16 and newer take `system`.
+	 * The system store is used on libpq 16 and newer.
 	 */
 	public function test_system_store_on_libpq_16(): void {
 		foreach ( array( 'verify-ca', 'verify-full' ) as $mode ) {
