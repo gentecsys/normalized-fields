@@ -79,10 +79,21 @@ final class CopyVerifier {
 		foreach ( array_keys( $found ) as $key ) {
 			$problems[] = array( 'kind' => 'extra', 'key' => (string) $key );
 		}
+		$done = count( $rows ) < $limit;
+		if ( $done ) {
+			// Last source batch: anything in the target past its last key is extra (at least one is reported).
+			$tail = $this->read( $this->target, $spec, array_values( $last ), null, 1 );
+			if ( array() !== $tail ) {
+				$problems[] = array(
+					'kind' => 'extra',
+					'key'  => $this->keyText( $spec, $tail[0] ),
+				);
+			}
+		}
 		return array(
 			'rows'     => count( $rows ),
 			'cursor'   => $last,
-			'done'     => count( $rows ) < $limit,
+			'done'     => $done,
 			'problems' => $problems,
 		);
 	}
@@ -191,7 +202,7 @@ final class CopyVerifier {
 			if ( $fromSrc && in_array( $column, $spec->unsigned, true ) ) {
 				$text = SlotValue::convert( $text, $this->source->name(), $this->target->name() );
 			}
-			if ( 1 === preg_match( '/^-?\d+\.\d+$/', $text ) ) {
+			if ( 'nf_dec' === $spec->table && 1 === preg_match( '/^-?\d+\.\d+$/', $text ) ) {
 				$text = rtrim( rtrim( $text, '0' ), '.' );
 			}
 			$out[ $column ] = $text;
