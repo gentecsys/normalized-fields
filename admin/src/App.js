@@ -10,6 +10,7 @@ import {
 	Icon,
 	category,
 	cog,
+	connection,
 	page,
 	postList,
 	tag,
@@ -28,6 +29,7 @@ import SettingsScreen from './settings/SettingsScreen';
 import ToastRegion from './toasts/ToastRegion';
 import ToolsScreen from './tools/ToolsScreen';
 import HealthScreen from './health/HealthScreen';
+import BackendScreen from './backend/BackendScreen';
 
 const pulse = (
 	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -73,6 +75,11 @@ const SECTIONS = [
 		icon: cog,
 	},
 	{ name: 'health', title: __( 'Health', 'normalized-fields' ), icon: pulse },
+	{
+		name: 'backend',
+		title: __( 'Backend', 'normalized-fields' ),
+		icon: connection,
+	},
 ];
 
 const DEFAULT_SECTION = SECTIONS[ 0 ].name;
@@ -383,6 +390,10 @@ export default function App() {
 
 	if ( current === 'health' ) {
 		screen = <HealthScreen />;
+	}
+
+	if ( current === 'backend' ) {
+		screen = <BackendScreen />;
 	}
 
 	return (
