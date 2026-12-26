@@ -118,6 +118,30 @@ class StoreOutboxTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * When a write must wait behind an entry and the outbox cannot take it, the save fails loudly: it is neither
+	 * dropped nor written ahead of the older entry (whose replay would then restore the older value).
+	 */
+	public function test_a_write_that_cannot_wait_behind_an_entry_throws(): void {
+		$mysql          = new MysqlBackend();
+		$queue          = new FlakyPgsqlBackend( $mysql );
+		$outbox         = new OutboxStore( $queue );
+		$store          = new Store( $this->db, new FieldMap( $this->db ), null, $outbox );
+		$this->db->down = true;
+		$store->set( ObjectType::Post, 5607, 'field_t56b_title', 'first' );
+		$this->db->down = false;
+		$queue->reject  = true;
+		$thrown         = null;
+		try {
+			$store->set( ObjectType::Post, 5607, 'field_t56b_title', 'second' );
+		} catch ( \NF\Outbox\OutboxUnavailableException $e ) {
+			$thrown = $e;
+		}
+		$this->assertNotNull( $thrown, 'The write was neither queued nor refused.' );
+		$this->assertCount( 1, $outbox->pending() );
+		$this->assertNull( ( new Store( $this->db, new FieldMap( $this->db ) ) )->get( ObjectType::Post, 5607, 'field_t56b_title' ), 'Nothing was written ahead of the queued entry.' );
+	}
+
+	/**
 	 * Deleting an object while the database is down is queued as well.
 	 */
 	public function test_delete_object_is_queued(): void {

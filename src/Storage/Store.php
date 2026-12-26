@@ -1532,11 +1532,16 @@ final class Store {
 	 * @param array<int,array{0:string,1:array<int,int|string>}> $statements Statements, in order.
 	 * @return bool True when the statements ran, false when they were queued.
 	 * @throws \Throwable When the write fails and cannot be queued.
+	 * @throws \NF\Outbox\OutboxUnavailableException When an entry for the object waits and this write cannot join it.
 	 */
 	private function apply( ObjectType $type, int $id, array $statements ): bool {
 		$outbox = $this->outbox();
 		if ( null !== $outbox && $outbox->hasPending( $type->value, $id ) ) {
-			return ! $this->queue( $outbox, $type, $id, $statements, 'Waiting behind an earlier queued write.', true );
+			if ( $this->queue( $outbox, $type, $id, $statements, 'Waiting behind an earlier queued write.', true ) ) {
+				return false;
+			}
+			// Writing now would overtake the waiting entry, whose replay would then restore the older value.
+			throw new \NF\Outbox\OutboxUnavailableException( 'NF could not queue this write behind an earlier one that is waiting for PostgreSQL.' );
 		}
 		try {
 			if ( 1 === count( $statements ) ) {
