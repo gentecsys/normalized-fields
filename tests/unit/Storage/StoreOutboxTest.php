@@ -8,6 +8,7 @@
 use NF\Backend\BackendInterface;
 use NF\Backend\DialectInterface;
 use NF\Backend\MysqlBackend;
+use NF\Backend\Pgsql\PgsqlUnavailableException;
 use NF\Install\Upgrader;
 use NF\Outbox\OutboxStore;
 use NF\Storage\DataTable;
@@ -26,6 +27,13 @@ final class FlakyPgsqlBackend implements BackendInterface {
 	 * @var bool
 	 */
 	public bool $down = false;
+
+	/**
+	 * Whether writes fail with a rejected statement instead of an outage.
+	 *
+	 * @var bool
+	 */
+	public bool $reject = false;
 
 	/**
 	 * Constructor.
@@ -85,8 +93,11 @@ final class FlakyPgsqlBackend implements BackendInterface {
 	 * @throws RuntimeException When down.
 	 */
 	public function execute( string $sql, array $params = array() ): int {
+		if ( $this->reject ) {
+			throw new RuntimeException( 'value too long' );
+		}
 		if ( $this->down ) {
-			throw new RuntimeException( 'connection refused' );
+			throw new PgsqlUnavailableException( 'connection refused', false );
 		}
 		return $this->inner->execute( $sql, $params );
 	}
@@ -241,6 +252,20 @@ class StoreOutboxTest extends WP_UnitTestCase {
 		$this->db->down = true;
 		$this->store->deleteObject( ObjectType::Post, 5605 );
 		$this->assertCount( 1, $this->outbox->pending() );
+	}
+
+	/**
+	 * A rejected statement is not an outage: it is thrown and nothing is queued.
+	 */
+	public function test_rejected_write_throws(): void {
+		$this->db->reject = true;
+		try {
+			$this->store->set( ObjectType::Post, 5607, 'field_t56b_title', 'x' );
+			$this->fail( 'Expected an exception.' );
+		} catch ( RuntimeException $e ) {
+			$this->assertSame( 'value too long', $e->getMessage() );
+		}
+		$this->assertSame( array(), $this->outbox->pending() );
 	}
 
 	/**

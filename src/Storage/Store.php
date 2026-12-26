@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Storage;
 
 use NF\Backend\BackendInterface;
+use NF\Backend\Pgsql\PgsqlUnavailableException;
 use NF\Outbox\OutboxStore;
 
 defined( 'ABSPATH' ) || exit;
@@ -738,6 +739,7 @@ final class Store {
 		}
 		$statements[] = array( 'DELETE FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $id ) );
 		if ( ! $this->apply( $type, $id, $statements ) ) {
+			$this->forgetObject( $type, $id );
 			return;
 		}
 		$this->changed( $type, $id );
@@ -1548,7 +1550,8 @@ final class Store {
 				);
 			}
 		} catch ( \Throwable $e ) {
-			if ( null === $outbox || ! $this->queue( $outbox, $type, $id, $statements, $e->getMessage(), false ) ) {
+			// Only an outage is queued; a rejected statement would fail on every replay, so it is thrown.
+			if ( null === $outbox || ! $e instanceof PgsqlUnavailableException || ! $this->queue( $outbox, $type, $id, $statements, $e->getMessage(), false ) ) {
 				throw $e;
 			}
 			return false;
