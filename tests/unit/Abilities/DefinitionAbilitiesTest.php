@@ -256,6 +256,52 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A setting name the admin form does not have is refused with the allowed names, instead of being dropped;
+	 * the keys a get returns that are not settings can be sent back.
+	 */
+	public function test_unknown_settings_refused_and_get_output_round_trips(): void {
+		$this->allow();
+		$a      = $this->abilities();
+		$before = $this->state();
+		$bad    = $a->call(
+			'create',
+			'taxonomy',
+			array(
+				'settings' => array(
+					'key'        => 'nf_genre',
+					'singular'   => 'Genre',
+					'post_types' => array( 'post' ),
+				),
+			)
+		);
+		$this->assertWPError( $bad );
+		$this->assertSame( 'nf_rest_invalid_param', $bad->get_error_code() );
+		$this->assertSame( array( 'post_types' ), $bad->get_error_data()['unknown'] );
+		$this->assertStringContainsString( 'object_types', $bad->get_error_message() );
+		$this->assertSame( $before, $this->state() );
+
+		( new PostTypeRegistry() )->save(
+			array(
+				'key'      => 'nf_show',
+				'singular' => 'Show',
+				'plural'   => 'Shows',
+			)
+		);
+		$got           = $a->call( 'get', 'post-type', array( 'key' => 'nf_show' ) );
+		$got['plural'] = 'Programmes';
+		$upd           = $a->call(
+			'update',
+			'post-type',
+			array(
+				'key'      => 'nf_show',
+				'settings' => $got,
+			)
+		);
+		$this->assertIsArray( $upd );
+		$this->assertSame( 'Programmes', ( new PostTypeRegistry() )->find( 'nf_show' )['plural'] );
+	}
+
+	/**
 	 * A dry run returns the resulting definition and the changed settings, and stores nothing.
 	 */
 	public function test_dry_run_changes_nothing(): void {

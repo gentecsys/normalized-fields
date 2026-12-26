@@ -39,6 +39,11 @@ final class DefinitionAbilities {
 	);
 
 	/**
+	 * Keys the get abilities return that are not settings; sent back in an update they are ignored.
+	 */
+	private const READ_ONLY = array( 'source', 'registered', 'runtime', 'counts', 'roles', 'collections', 'collection_choices', 'templates', 'terms' );
+
+	/**
 	 * Constructor.
 	 *
 	 * @param PostTypeRegistry $types      Post types.
@@ -84,7 +89,7 @@ final class DefinitionAbilities {
 			$this->add( 'nf/get-' . $noun, $label, __( 'Reads one definition with its settings.', 'normalized-fields' ), $key_schema(), 'get', $noun, true );
 			$settings = array(
 				'type'        => 'object',
-				'description' => 'Definition settings, as the admin form saves them.',
+				'description' => 'Definition settings, as the admin form saves them. The get ability shows the names; unknown names are refused.',
 			);
 			$dry      = array(
 				'type'        => 'boolean',
@@ -257,6 +262,24 @@ final class DefinitionAbilities {
 		if ( 'delete' !== $action && ( ! is_array( $settings ) || ( array() !== $settings && array_is_list( $settings ) ) ) ) {
 			return new \WP_Error( 'nf_rest_invalid_param', __( 'settings must be an object.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
+		if ( 'delete' !== $action ) {
+			$unknown = array_values( array_diff( array_map( 'strval', array_keys( $settings ) ), self::editable( $noun ), self::READ_ONLY ) );
+			if ( array() !== $unknown ) {
+				return new \WP_Error(
+					'nf_rest_invalid_param',
+					sprintf(
+						/* translators: 1: unknown setting names, 2: allowed setting names. */
+						__( 'Unknown settings: %1$s. Allowed settings: %2$s.', 'normalized-fields' ),
+						implode( ', ', $unknown ),
+						implode( ', ', self::editable( $noun ) )
+					),
+					array(
+						'status'  => 400,
+						'unknown' => $unknown,
+					)
+				);
+			}
+		}
 		if ( 'create' !== $action && ! $this->stored( $noun, $key ) ) {
 			return $this->notStored( $noun, $key );
 		}
@@ -366,8 +389,7 @@ final class DefinitionAbilities {
 	private function preview( string $noun, string $existing, array $settings ): array|\WP_Error {
 		$post_type = 'post-type' === $noun;
 		$stored    = $post_type ? $this->types->all() : $this->taxonomies->all();
-		$allowed   = array_keys( $post_type ? PostTypeValidator::defaults() + array( 'capability_own' => false ) : TaxonomyValidator::defaults() );
-		$input     = array_intersect_key( $settings, array_flip( $allowed ) );
+		$input     = array_intersect_key( $settings, array_flip( self::editable( $noun ) ) );
 		$old       = '' !== $existing ? ( $stored[ $existing ] ?? null ) : null;
 		if ( null !== $old ) {
 			$input += $old;
@@ -413,6 +435,16 @@ final class DefinitionAbilities {
 		}
 		$route = 'php' === ( $in['format'] ?? 'json' ) ? '/nf/v1/admin/definitions/export/php' : '/nf/v1/admin/definitions/export';
 		return $this->dispatch( 'POST', $route, array( 'selection' => $selection ) );
+	}
+
+	/**
+	 * The settings a create or update may send, as the admin routes keep them.
+	 *
+	 * @param string $noun post-type or taxonomy.
+	 * @return string[]
+	 */
+	private static function editable( string $noun ): array {
+		return array_map( 'strval', array_keys( 'post-type' === $noun ? PostTypeValidator::defaults() + array( 'capability_own' => false ) : TaxonomyValidator::defaults() ) );
 	}
 
 	/**
