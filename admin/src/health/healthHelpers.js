@@ -77,6 +77,7 @@ export function buildChecks( health ) {
 		limits = {},
 		slots = [],
 		mirror = {},
+		reconcile = {},
 		definitions = {},
 	} = health;
 	const counts = jobCounts( health.jobs );
@@ -224,6 +225,9 @@ export function buildChecks( health ) {
 	checks.push( limitsCheck( cache, limits ), slotsCheck( slots ) );
 	if ( mirror.fields && mirror.fields.length > 0 ) {
 		checks.push( mirrorCheck( mirror ) );
+	}
+	if ( reconcile.enabled ) {
+		checks.push( reconcileCheck( reconcile ) );
 	}
 	return checks;
 }
@@ -466,5 +470,96 @@ function mirrorCheck( mirror ) {
 		tone: 'success',
 		label: __( 'In step', 'normalized-fields' ),
 		text: `${ check.text } ${ matched }${ rewritten }`,
+	};
+}
+
+/**
+ * Values on PostgreSQL left behind by deleted objects, and writes still waiting in the outbox.
+ *
+ * @param {Object} reconcile `waiting` (outbox entries) and `last` (result of the last run, or null).
+ * @return {Object} Check.
+ */
+function reconcileCheck( reconcile ) {
+	const { waiting = 0, last } = reconcile;
+	const check = {
+		id: 'reconcile',
+		title: __( 'PostgreSQL consistency', 'normalized-fields' ),
+		tone: 'neutral',
+		label: __( 'On', 'normalized-fields' ),
+		text: '',
+	};
+	const queued =
+		waiting > 0
+			? sprintf(
+					/* translators: %d: number of saved changes waiting to reach PostgreSQL. */
+					_n(
+						'%d saved change is waiting to reach PostgreSQL.',
+						'%d saved changes are waiting to reach PostgreSQL.',
+						waiting,
+						'normalized-fields'
+					),
+					waiting
+				)
+			: '';
+	if ( ! last ) {
+		return {
+			...check,
+			text: [
+				__(
+					'The daily check for values left behind by deleted objects has not run yet.',
+					'normalized-fields'
+				),
+				queued,
+			]
+				.filter( Boolean )
+				.join( ' ' ),
+		};
+	}
+	const when = whenSeconds( last.time );
+	const left = last.fix ? last.failed : last.orphans;
+	if ( left > 0 ) {
+		return {
+			...check,
+			tone: 'warning',
+			label: __( 'Drift found', 'normalized-fields' ),
+			text: [
+				sprintf(
+					/* translators: 1: number of objects, 2: date and time. */
+					_n(
+						'%1$d deleted object still has values in PostgreSQL (checked %2$s). To remove them, run:',
+						'%1$d deleted objects still have values in PostgreSQL (checked %2$s). To remove them, run:',
+						left,
+						'normalized-fields'
+					),
+					left,
+					when
+				),
+				queued,
+			]
+				.filter( Boolean )
+				.join( ' ' ),
+			command: 'wp nf job run pgsql_reconcile',
+		};
+	}
+	return {
+		...check,
+		tone: 'success',
+		label: __( 'In step', 'normalized-fields' ),
+		text: [
+			sprintf(
+				/* translators: 1: number of objects checked, 2: date and time. */
+				_n(
+					'Last check: %1$d object checked (%2$s), no drift.',
+					'Last check: %1$d objects checked (%2$s), no drift.',
+					last.checked,
+					'normalized-fields'
+				),
+				last.checked,
+				when
+			),
+			queued,
+		]
+			.filter( Boolean )
+			.join( ' ' ),
 	};
 }

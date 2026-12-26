@@ -257,6 +257,7 @@ final class Plugin {
 			array(
 				new Core\Jobs\PivotRebuildJob( new Pivot\Pivot( self::db(), self::fields(), self::store() ) ),
 				new Core\Jobs\CountCacheCleanupJob( self::db() ),
+				new Outbox\ReconcileJob( self::db(), self::store(), new Pivot\Pivot( self::db(), self::fields(), self::store() ), new Storage\Archive( self::db(), self::fields(), self::store() ), new Outbox\OutboxStore() ),
 				new Compat\MirrorDriftJob( self::mirror() ),
 				new Core\Jobs\FieldPurgeJob( self::retype() ),
 				new PostTypes\PostTypePostsJob(),
@@ -658,6 +659,7 @@ final class Plugin {
 		if ( Backend\BackendFactory::isPgsql() ) {
 			$services[] = new Outbox\OutboxNotice();
 			$services[] = new Outbox\OutboxCron();
+			$services[] = new Outbox\ReconcileCron( static fn( array $args ): string => self::jobs()->start( 'pgsql_reconcile', $args ) );
 		}
 		if ( self::standalone() ) {
 			$services[] = self::fieldTypes();

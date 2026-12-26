@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Rest;
 
+use NF\Backend\BackendFactory;
 use NF\Compat\PostmetaMirror;
 use NF\Core\Jobs\JobRunner;
 use NF\Core\Jobs\Scheduler;
@@ -19,6 +20,8 @@ use NF\Install\Upgrader;
 use NF\Migration\AcfSource;
 use NF\Pivot\Pivot;
 use NF\Pivot\SlotAssigner;
+use NF\Outbox\OutboxStore;
+use NF\Outbox\ReconcileJob;
 use NF\Plugin;
 use NF\Storage\ObjectType;
 
@@ -97,6 +100,7 @@ final class AdminHealthController {
 			),
 			'slots'       => $this->slots(),
 			'mirror'      => $this->mirror(),
+			'reconcile'   => $this->reconcile(),
 		);
 		$response = new \WP_REST_Response( $data );
 		$response->header( 'Cache-Control', 'private, no-store' );
@@ -127,6 +131,33 @@ final class AdminHealthController {
 				'checked' => absint( $last['checked'] ?? 0 ),
 				'drifted' => absint( $last['drifted'] ?? 0 ),
 				'fixed'   => absint( $last['fixed'] ?? 0 ),
+			),
+		);
+	}
+
+	/**
+	 * Writes waiting for PostgreSQL and the result of the last reconcile run. `enabled` is false unless NF data is on
+	 * PostgreSQL; nothing is read from NF tables while the schema is behind.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function reconcile(): array {
+		if ( ! BackendFactory::isPgsql() ) {
+			return array( 'enabled' => false );
+		}
+		$last = get_option( ReconcileJob::RESULT_OPTION, array() );
+		$last = is_array( $last ) ? $last : array();
+		return array(
+			'enabled' => true,
+			'waiting' => Upgrader::isCurrent() ? ( new OutboxStore() )->count() : 0,
+			'last'    => array() === $last ? null : array(
+				'time'    => absint( $last['time'] ?? 0 ),
+				'fix'     => ! empty( $last['fix'] ),
+				'checked' => absint( $last['checked'] ?? 0 ),
+				'orphans' => absint( $last['orphans'] ?? 0 ),
+				'removed' => absint( $last['removed'] ?? 0 ),
+				'waiting' => absint( $last['waiting'] ?? 0 ),
+				'failed'  => absint( $last['failed'] ?? 0 ),
 			),
 		);
 	}
