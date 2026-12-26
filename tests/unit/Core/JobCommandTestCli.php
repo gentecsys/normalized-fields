@@ -27,6 +27,15 @@ if ( ! class_exists( 'WP_CLI' ) ) {
 		}
 
 		/**
+		 * Plain line.
+		 *
+		 * @param string $m Message.
+		 */
+		public static function line( $m = '' ): void {
+			self::$lines[] = (string) $m;
+		}
+
+		/**
 		 * Success line.
 		 *
 		 * @param string $m Message.

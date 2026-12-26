@@ -12,3 +12,8 @@ When collection JSON sync is on (option `nf_json_sync` = `1`), the stored post t
 - An empty `post_types` list is refused while post types are stored; delete them in the admin instead.
 - Changing a `key` in the file is read as removing one post type and adding another. Posts keep the old key; rename a key in the admin so the posts move.
 - On a fresh checkout, a file next to a non-empty database that was never synced counts as a conflict; run `wp nf post-types sync` after deciding which side wins.
+
+## Export and import from the command line
+
+- `wp nf post-type export [<key>...] [--format=json|php] [--file=<file>] [--text-domain=<domain>] [--function=<name>]` and the same for `wp nf taxonomy export` write the stored definitions as NF JSON, or as PHP code for a theme.
+- `wp nf post-type import <file> [--on-conflict=skip|replace] [--dry-run]` (and `wp nf taxonomy import`) validates every item before writing anything. New items are created; items whose key is already stored are skipped unless `--on-conflict=replace`.

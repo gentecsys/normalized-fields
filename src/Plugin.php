@@ -726,6 +726,10 @@ final class Plugin {
 			$services[] = new Rest\AdminTaxonomiesController( new Taxonomies\TaxonomyRegistry() );
 			$bundle     = new Definitions\Bundle( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry(), self::optionsPageRegistry() );
 			$services[] = new Rest\AdminDefinitionsController( $bundle, new Definitions\CodeRegistrations( $bundle, self::optionsPageRegistry() ), new Definitions\TakeOver( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry() ) );
+			if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
+				\WP_CLI::add_command( 'nf post-type', new Definitions\DefinitionsCommand( 'post_types', $bundle ) );
+				\WP_CLI::add_command( 'nf taxonomy', new Definitions\DefinitionsCommand( 'taxonomies', $bundle ) );
+			}
 		}
 		$services[] = new Rest\AdminCollectionsController(
 			self::localRegistry(),

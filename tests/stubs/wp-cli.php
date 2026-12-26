@@ -19,7 +19,7 @@ class WP_CLI {
 
 	/**
 	 * @param string          $name     Command name.
-	 * @param callable|string $callable Command class or callable.
+	 * @param callable|object|string $callable Command class, object or callable.
 	 * @param array<string, mixed> $args Registration args.
 	 */
 	public static function add_command( $name, $callable, $args = array() ): bool {}
