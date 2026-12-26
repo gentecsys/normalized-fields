@@ -33,7 +33,7 @@ final class PgsqlConfig {
 	 * @param string $password          Password (not part of the DSN).
 	 * @param int    $port              Port.
 	 * @param string $sslmode           libpq sslmode. Anything but an encrypted mode is refused for a remote host.
-	 * @param string $sslrootcert       Path of a CA bundle, or empty for the system store.
+	 * @param string $sslrootcert       Path of a CA bundle, `system`, or empty to pick the host's store when the mode verifies the server.
 	 * @param int    $connectTimeout    Seconds to wait for a connection.
 	 * @param int    $statementTimeoutMs Milliseconds a statement may run.
 	 * @param bool   $persistent        Reuse PDO connections between requests (leave off behind a pooler that dislikes it).
@@ -219,11 +219,93 @@ final class PgsqlConfig {
 	 * @return string
 	 */
 	public function dsn(): string {
-		$dsn = sprintf( 'pgsql:host=%s;port=%d;dbname=%s;sslmode=%s;connect_timeout=%d', $this->host, $this->port, $this->dbname, $this->sslmode, $this->connectTimeout );
-		if ( '' !== $this->sslrootcert ) {
-			$dsn .= ';sslrootcert=' . $this->sslrootcert;
+		$dsn  = sprintf( 'pgsql:host=%s;port=%d;dbname=%s;sslmode=%s;connect_timeout=%d', $this->host, $this->port, $this->dbname, $this->sslmode, $this->connectTimeout );
+		$cert = $this->effectiveRootCert();
+		if ( '' !== $cert ) {
+			$dsn .= ';sslrootcert=' . $cert;
 		}
 		return $dsn;
+	}
+
+	/**
+	 * Whether the SSL mode checks the server certificate.
+	 *
+	 * @return bool
+	 */
+	public function verifiesServer(): bool {
+		return str_starts_with( $this->sslmode, 'verify-' );
+	}
+
+	/**
+	 * CA setting handed to libpq. An explicit setting is used as given. With none and a verifying mode, libpq would look
+	 * for ~/.postgresql/root.crt, which most hosts lack: use `system` (libpq 16 and newer) or the first readable
+	 * operating system bundle instead.
+	 *
+	 * @param int|null      $libpqMajor libpq major version; null detects it (0 when unknown).
+	 * @param string[]|null $bundles    Candidate bundle paths; null uses the OpenSSL locations and common paths.
+	 * @return string Value for `sslrootcert`, or empty to leave it to libpq.
+	 */
+	public function effectiveRootCert( ?int $libpqMajor = null, ?array $bundles = null ): string {
+		if ( '' !== $this->sslrootcert || ! $this->verifiesServer() ) {
+			return $this->sslrootcert;
+		}
+		if ( ( $libpqMajor ?? self::libpqMajor() ) >= 16 ) {
+			return 'system';
+		}
+		foreach ( $bundles ?? self::bundlePaths() as $path ) {
+			if ( is_readable( $path ) && is_file( $path ) ) {
+				return $path;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Where the CA setting comes from, for the status report.
+	 *
+	 * @param int|null      $libpqMajor libpq major version; null detects it.
+	 * @param string[]|null $bundles    Candidate bundle paths; null uses the defaults.
+	 * @return string `configured`, `system`, a bundle path, `not needed` or `none found`.
+	 */
+	public function rootCertSource( ?int $libpqMajor = null, ?array $bundles = null ): string {
+		if ( '' !== $this->sslrootcert ) {
+			return 'configured';
+		}
+		if ( ! $this->verifiesServer() ) {
+			return 'not needed';
+		}
+		$cert = $this->effectiveRootCert( $libpqMajor, $bundles );
+		return '' === $cert ? 'none found' : $cert;
+	}
+
+	/**
+	 * Major version of the installed libpq, 0 when it cannot be told.
+	 *
+	 * @return int
+	 */
+	private static function libpqMajor(): int {
+		if ( defined( 'PGSQL_LIBPQ_VERSION' ) ) {
+			return (int) constant( 'PGSQL_LIBPQ_VERSION' );
+		}
+		return 0;
+	}
+
+	/**
+	 * Operating system CA bundles to try, most specific first.
+	 *
+	 * @return string[]
+	 */
+	private static function bundlePaths(): array {
+		$paths = array();
+		if ( function_exists( 'openssl_get_cert_locations' ) ) {
+			$loc = openssl_get_cert_locations();
+			foreach ( array( 'default_cert_file', 'ini_cafile' ) as $key ) {
+				if ( isset( $loc[ $key ] ) && is_string( $loc[ $key ] ) && '' !== $loc[ $key ] ) {
+					$paths[] = $loc[ $key ];
+				}
+			}
+		}
+		return array_merge( $paths, array( '/etc/ssl/certs/ca-certificates.crt', '/etc/pki/tls/certs/ca-bundle.crt', '/etc/ssl/cert.pem', '/etc/ssl/ca-bundle.pem' ) );
 	}
 
 	/**
