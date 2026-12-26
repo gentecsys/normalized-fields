@@ -105,6 +105,21 @@ final class BackendFactory {
 	}
 
 	/**
+	 * Identifies the configured PostgreSQL database and schema only (host, port, database, schema), without the
+	 * migration count, so it changes when the site points at another database but not when NF adds a migration.
+	 * Empty on MySQL. Never connects.
+	 *
+	 * @return string
+	 */
+	public static function pgsqlLocation(): string {
+		$config = self::config();
+		if ( null === $config ) {
+			return '';
+		}
+		return md5( $config->host . '|' . $config->port . '|' . $config->dbname . '|' . $config->schema );
+	}
+
+	/**
 	 * Forget the cached settings and connection (tests).
 	 *
 	 * @return void

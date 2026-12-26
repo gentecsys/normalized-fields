@@ -38,6 +38,11 @@ final class Upgrader {
 	public const PGSQL_OPTION = 'nf_pgsql_schema';
 
 	/**
+	 * Option holding which PostgreSQL database and schema (host, port, database, schema) the migrator last completed.
+	 */
+	public const PGSQL_LOCATION_OPTION = 'nf_pgsql_location';
+
+	/**
 	 * Migrations, run in version order.
 	 *
 	 * @var MigrationInterface[]
@@ -50,8 +55,9 @@ final class Upgrader {
 	 * @param MigrationInterface[]|null $migrations   Migrations to run; null for NF's own (defaults()).
 	 * @param \Closure|null             $pgsqlMigrate     fn(): int that brings the PostgreSQL database up to date; null for the configured one.
 	 * @param \Closure|null             $pgsqlFingerprint fn(): string naming the PostgreSQL schema and how far NF migrates it, '' when PostgreSQL is not configured; null for the configured one.
+	 * @param \Closure|null             $pgsqlLocation    Replaces the PostgreSQL location fn(): string (tests).
 	 */
-	public function __construct( ?array $migrations = null, private readonly ?\Closure $pgsqlMigrate = null, private readonly ?\Closure $pgsqlFingerprint = null ) {
+	public function __construct( ?array $migrations = null, private readonly ?\Closure $pgsqlMigrate = null, private readonly ?\Closure $pgsqlFingerprint = null, private readonly ?\Closure $pgsqlLocation = null ) {
 		$migrations ??= self::defaults();
 		usort( $migrations, static fn( MigrationInterface $a, MigrationInterface $b ): int => $a->version() <=> $b->version() );
 		$this->migrations = $migrations;
@@ -287,16 +293,26 @@ final class Upgrader {
 	}
 
 	/**
-	 * Whether PostgreSQL is configured and its schema was never migrated (no schema record). A schema that is only behind
-	 * still has its tables, so reads keep working against it. Reads constants and options only and never
-	 * connects, so a read path can use it to stay away from tables that do not exist. An unusable PostgreSQL setting counts
-	 * as not pending (the upgrade reports that failure itself).
+	 * Whether PostgreSQL is configured and the configured database was never migrated: its tables may not exist. That
+	 * is the case on a first switch to PostgreSQL and also when the site points at another database (a new provider,
+	 * project or schema) than the one last migrated. A schema that is only behind (NF added a migration) still has its
+	 * tables, so reads keep working against it. Reads constants and options only and never connects, so a read path can
+	 * use it to stay away from tables that do not exist. An unusable PostgreSQL setting counts as not pending (the upgrade
+	 * reports that failure itself).
 	 *
 	 * @return bool
 	 */
 	public static function pgsqlSchemaPending(): bool {
 		try {
-			return '' !== \NF\Backend\BackendFactory::pgsqlFingerprint() && '' === (string) get_option( self::PGSQL_OPTION, '' );
+			if ( '' === \NF\Backend\BackendFactory::pgsqlFingerprint() ) {
+				return false;
+			}
+			$location = (string) get_option( self::PGSQL_LOCATION_OPTION, '' );
+			if ( '' !== $location ) {
+				return \NF\Backend\BackendFactory::pgsqlLocation() !== $location;
+			}
+			// Migrated before the location was recorded: only a missing schema record says the tables are missing.
+			return '' === (string) get_option( self::PGSQL_OPTION, '' );
 		} catch ( \Throwable $e ) {
 			unset( $e );
 			return false;
@@ -451,7 +467,11 @@ final class Upgrader {
 			return false;
 		}
 		try {
-			return ! $this->pgsqlPending();
+			if ( $this->pgsqlPending() ) {
+				return false;
+			}
+			$this->adoptPgsqlLocation();
+			return true;
 		} catch ( \Throwable $e ) {
 			$this->fail( $e );
 			return null;
@@ -479,6 +499,23 @@ final class Upgrader {
 	}
 
 	/**
+	 * A site migrated before the location was recorded, whose schema record still matches the configured database:
+	 * record the location now, so a later switch to another database is seen as pending.
+	 *
+	 * @return void
+	 */
+	private function adoptPgsqlLocation(): void {
+		$fingerprint = $this->pgsqlFingerprint();
+		if ( '' === $fingerprint || '' !== (string) get_option( self::PGSQL_LOCATION_OPTION, '' ) || get_option( self::PGSQL_OPTION, '' ) !== $fingerprint ) {
+			return;
+		}
+		$location = null !== $this->pgsqlLocation ? (string) ( $this->pgsqlLocation )() : \NF\Backend\BackendFactory::pgsqlLocation();
+		if ( '' !== $location ) {
+			update_option( self::PGSQL_LOCATION_OPTION, $location, true );
+		}
+	}
+
+	/**
 	 * Run the PostgreSQL migrations when that backend is configured.
 	 *
 	 * @return void
@@ -499,5 +536,9 @@ final class Upgrader {
 		}
 		// Only after the migrator succeeded: a failure throws above and leaves the old fingerprint, so it is retried.
 		update_option( self::PGSQL_OPTION, $fingerprint, true );
+		$location = null !== $this->pgsqlLocation ? (string) ( $this->pgsqlLocation )() : \NF\Backend\BackendFactory::pgsqlLocation();
+		if ( '' !== $location ) {
+			update_option( self::PGSQL_LOCATION_OPTION, $location, true );
+		}
 	}
 }

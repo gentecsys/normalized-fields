@@ -5,7 +5,7 @@
  * @package NF
  */
 
-// phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Files.OneObjectStructurePerFile,Generic.CodeAnalysis.UnusedFunctionParameter,WordPress.NamingConventions.ValidVariableName,Universal.Files.SeparateFunctionsFromOO -- the double and the test share one file.
+// phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Files.OneObjectStructurePerFile,Generic.CodeAnalysis.UnusedFunctionParameter,WordPress.NamingConventions.ValidVariableName,Universal.Files.SeparateFunctionsFromOO,WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- the double and the test share one file; the settings come from the environment.
 
 declare(strict_types=1);
 
@@ -77,5 +77,54 @@ class DefinitionPendingSchemaTest extends WP_UnitTestCase {
 
 	public function test_a_site_without_postgresql_is_never_pending(): void {
 		$this->assertFalse( \NF\Install\Upgrader::pgsqlSchemaPending() );
+	}
+
+	public function test_another_database_is_pending_until_it_is_migrated(): void {
+		$upgrader = \NF\Install\Upgrader::class;
+		$names    = array( 'NF_PGSQL_HOST', 'NF_PGSQL_DBNAME', 'NF_PGSQL_USER', 'NF_PGSQL_PASSWORD' );
+		try {
+			putenv( 'NF_PGSQL_HOST=127.0.0.1' );
+			putenv( 'NF_PGSQL_USER=nf' );
+			putenv( 'NF_PGSQL_PASSWORD=nf' );
+			$this->useDatabase( 'nfpend_a' );
+			$this->assertTrue( $upgrader::pgsqlSchemaPending(), 'Never migrated' );
+
+			// The migrator finished for database a.
+			$up = new \NF\Install\Upgrader( array(), static fn(): int => 1 );
+			update_option( $upgrader::OPTION, $upgrader::SCHEMA_VERSION );
+			$this->assertTrue( $up->maybe_upgrade() );
+			$this->assertSame( \NF\Backend\BackendFactory::pgsqlLocation(), get_option( $upgrader::PGSQL_LOCATION_OPTION ) );
+			$this->assertFalse( $upgrader::pgsqlSchemaPending(), 'Migrated' );
+
+			// The site now points at database b: its tables do not exist yet.
+			$this->useDatabase( 'nfpend_b' );
+			$this->assertNotSame( '', (string) get_option( $upgrader::PGSQL_OPTION ), 'The old schema record is still there' );
+			$this->assertTrue( $upgrader::pgsqlSchemaPending(), 'Another database is pending' );
+			$this->assertTrue( $up->maybe_upgrade() );
+			$this->assertFalse( $upgrader::pgsqlSchemaPending(), 'Migrated in turn' );
+
+			// A site migrated before the location was recorded: the upgrade adopts it while the schema record matches.
+			delete_option( $upgrader::PGSQL_LOCATION_OPTION );
+			$this->assertFalse( $up->maybe_upgrade(), 'Nothing to migrate' );
+			$this->assertSame( \NF\Backend\BackendFactory::pgsqlLocation(), get_option( $upgrader::PGSQL_LOCATION_OPTION ), 'Location adopted' );
+			$this->useDatabase( 'nfpend_c' );
+			$this->assertTrue( $upgrader::pgsqlSchemaPending(), 'A switch after adoption is pending' );
+
+			// Without a recorded location, only a missing schema record says the tables are missing.
+			delete_option( $upgrader::PGSQL_LOCATION_OPTION );
+			$this->assertFalse( $upgrader::pgsqlSchemaPending() );
+		} finally {
+			foreach ( $names as $name ) {
+				putenv( $name );
+			}
+			\NF\Backend\BackendFactory::reset();
+			delete_option( $upgrader::PGSQL_OPTION );
+			delete_option( $upgrader::PGSQL_LOCATION_OPTION );
+		}
+	}
+
+	private function useDatabase( string $name ): void {
+		putenv( 'NF_PGSQL_DBNAME=' . $name );
+		\NF\Backend\BackendFactory::reset();
 	}
 }
