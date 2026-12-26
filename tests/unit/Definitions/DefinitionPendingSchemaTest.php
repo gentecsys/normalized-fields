@@ -123,6 +123,57 @@ class DefinitionPendingSchemaTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_only_the_upgrade_loads_while_the_schema_is_pending(): void {
+		$names = array( 'NF_PGSQL_HOST', 'NF_PGSQL_DBNAME', 'NF_PGSQL_USER', 'NF_PGSQL_PASSWORD' );
+		try {
+			putenv( 'NF_PGSQL_HOST=127.0.0.1' );
+			putenv( 'NF_PGSQL_USER=nf' );
+			putenv( 'NF_PGSQL_PASSWORD=nf' );
+			$this->useDatabase( 'nfpend_new' );
+			delete_option( \NF\Install\Upgrader::PGSQL_OPTION );
+			delete_option( \NF\Install\Upgrader::PGSQL_LOCATION_OPTION );
+			$this->assertTrue( \NF\Install\Upgrader::pgsqlSchemaPending() );
+
+			$before = $this->callbacks();
+			$loaded = did_action( 'nf_loaded' );
+			$plugin = ( new ReflectionClass( \NF\Plugin::class ) )->newInstanceWithoutConstructor();
+			$plugin->register();
+			$added = array_diff_key( $this->callbacks(), $before );
+			$this->assertNotEmpty( $added, 'The upgrade registers its notice and button' );
+			foreach ( $added as $id => $owner ) {
+				$this->assertSame( \NF\Install\Upgrader::class, $owner, 'Only the upgrade hooks in: ' . $id );
+			}
+			$this->assertSame( $loaded, did_action( 'nf_loaded' ), 'NF has not loaded' );
+		} finally {
+			foreach ( $names as $name ) {
+				putenv( $name );
+			}
+			\NF\Backend\BackendFactory::reset();
+		}
+	}
+
+	/**
+	 * Every hooked callback that is an object method, by hook, priority and id, with its class.
+	 *
+	 * @return array<string, string>
+	 */
+	private function callbacks(): array {
+		$out = array();
+		foreach ( $GLOBALS['wp_filter'] as $hook => $filter ) {
+			foreach ( $filter->callbacks as $priority => $callbacks ) {
+				foreach ( $callbacks as $id => $callback ) {
+					$function = $callback['function'];
+					if ( is_array( $function ) && is_object( $function[0] ) ) {
+						$out[ $hook . '|' . $priority . '|' . $id ] = get_class( $function[0] );
+					} elseif ( $function instanceof Closure ) {
+						$out[ $hook . '|' . $priority . '|' . $id ] = 'Closure';
+					}
+				}
+			}
+		}
+		return $out;
+	}
+
 	private function useDatabase( string $name ): void {
 		putenv( 'NF_PGSQL_DBNAME=' . $name );
 		\NF\Backend\BackendFactory::reset();
