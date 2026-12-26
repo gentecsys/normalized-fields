@@ -80,7 +80,7 @@ class BackendStatusTest extends TestCase {
 				'NF_PGSQL_URL'      => 'postgresql://u:url-secret-pw@db.example.com/nfdb?sslmode=verify-full',
 			)
 		)->report();
-		$json   = (string) wp_json_encode_stub( $report );
+		$json   = $this->json( $report );
 		$this->assertStringNotContainsString( 'hunter2-secret', $json );
 		$this->assertStringNotContainsString( 'url-secret-pw', $json );
 		$this->assertStringNotContainsString( 'postgresql://', $json );
@@ -103,7 +103,7 @@ class BackendStatusTest extends TestCase {
 		)->report();
 		$this->assertTrue( $report['configured'] );
 		$this->assertNotSame( '', $report['error'] );
-		$this->assertStringNotContainsString( 'pw-secret-1', wp_json_encode_stub( $report ) );
+		$this->assertStringNotContainsString( 'pw-secret-1', $this->json( $report ) );
 	}
 
 	/**
@@ -223,14 +223,14 @@ class BackendStatusTest extends TestCase {
 		$this->expectException( InvalidArgumentException::class );
 		ProviderPresets::snippet( 'nope' );
 	}
-}
 
-/**
- * JSON for the redaction checks (WordPress's wp_json_encode may not be loaded in the plain run).
- *
- * @param mixed $data Data.
- * @return string
- */
-function wp_json_encode_stub( mixed $data ): string {
-	return (string) json_encode( $data ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
+	/**
+	 * JSON for the redaction checks.
+	 *
+	 * @param mixed $data Data.
+	 * @return string
+	 */
+	private function json( mixed $data ): string {
+		return (string) json_encode( $data ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
+	}
 }

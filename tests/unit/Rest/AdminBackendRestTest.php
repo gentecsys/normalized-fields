@@ -40,9 +40,9 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 	 * Administrators only, on every route.
 	 */
 	public function test_requires_administrator(): void {
-		foreach ( array( array( 'GET', '' ), array( 'POST', '/test' ), array( 'POST', '/snippet' ) ) as $route ) {
-			$this->assertSame( 401, $this->call( $route[0], $route[1], '' )->get_status() );
-			$this->assertSame( 403, $this->call( $route[0], $route[1], 'editor' )->get_status() );
+		foreach ( array( array( 'GET', '', array() ), array( 'POST', '/test', array() ), array( 'POST', '/snippet', array( 'provider' => 'neon' ) ) ) as $route ) {
+			$this->assertSame( 401, $this->call( $route[0], $route[1], '', $route[2] )->get_status() );
+			$this->assertSame( 403, $this->call( $route[0], $route[1], 'editor', $route[2] )->get_status() );
 		}
 	}
 
