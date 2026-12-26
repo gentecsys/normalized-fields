@@ -248,7 +248,7 @@ function ExportSection( { items, codeItems, reload } ) {
 						__nextHasNoMarginBottom
 						__next40pxDefaultSize
 						label={ __(
-							'Text domain for the PHP code (default: your theme)',
+							'Text domain for the PHP file (default: your theme)',
 							'normalized-fields'
 						) }
 						value={ domain }
