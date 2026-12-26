@@ -138,6 +138,20 @@ wp nf outbox replay
 wp cron event list --hook=nf_outbox_replay
 ```
 
+### Reconcile (PostgreSQL)
+
+Only when NF data is on PostgreSQL. A delete of a post, term or comment in WordPress and the removal of its values in PostgreSQL are two separate writes, so a failed second write can leave values behind. The daily WP-Cron event `nf_reconcile_check` (scheduled from the admin, never from a visitor request) starts the background job `pgsql_reconcile`. It reads object IDs from the NF tables 200 at a time, asks WordPress which still exist, and removes the values, pivot rows and archive snapshots (of the object and of its revisions) of the ones that don't. Archive snapshots of objects with no values are not searched for. An object with a write waiting in the outbox is skipped. Like every job it moves only as often as cron fires, and a large site takes several runs. The Health tab shows the last result and any writes still waiting. User values are network-wide and are not part of this check. On multisite each site is checked from its own daily event, which is scheduled when an administrator opens that site's admin. The check assumes WordPress reads from its primary database: a lagging read replica could make a just-created post look missing.
+
+```bash
+# Run now and remove what is found:
+wp nf job run pgsql_reconcile
+
+# Only count, remove nothing:
+wp nf job run pgsql_reconcile --args='{"fix":false}'
+```
+
+The filter `nf/reconcile/fix` (default true) makes the daily run report only.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |

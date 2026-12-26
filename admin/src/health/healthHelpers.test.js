@@ -164,3 +164,51 @@ test( 'the schema check says where definitions are stored', () => {
 	text = h.buildChecks( data ).find( ( c ) => c.id === 'schema' ).text;
 	assert.match( text, /nf_post_types/ );
 } );
+
+test( 'no reconcile check unless data is on PostgreSQL', () => {
+	assert.equal(
+		h
+			.buildChecks( { ...base(), reconcile: { enabled: false } } )
+			.some( ( c ) => c.id === 'reconcile' ),
+		false
+	);
+} );
+
+test( 'reconcile check reports drift, waiting writes and a clean run', () => {
+	const check = ( reconcile ) =>
+		h
+			.buildChecks( { ...base(), reconcile } )
+			.find( ( c ) => c.id === 'reconcile' );
+	assert.equal(
+		check( { enabled: true, waiting: 0, last: null } ).tone,
+		'neutral'
+	);
+	const clean = {
+		time: 1,
+		fix: true,
+		checked: 40,
+		orphans: 3,
+		removed: 3,
+		waiting: 0,
+		failed: 0,
+	};
+	const ok = check( { enabled: true, waiting: 0, last: clean } );
+	assert.equal( ok.tone, 'success' );
+	assert.equal( ok.command, undefined );
+	const queued = check( { enabled: true, waiting: 2, last: clean } );
+	assert.match( queued.text, /2 saved changes are waiting/ );
+	const failed = check( {
+		enabled: true,
+		waiting: 0,
+		last: { ...clean, failed: 1 },
+	} );
+	assert.equal( failed.tone, 'warning' );
+	assert.match( failed.command, /pgsql_reconcile/ );
+	const reportOnly = check( {
+		enabled: true,
+		waiting: 0,
+		last: { ...clean, fix: false },
+	} );
+	assert.equal( reportOnly.tone, 'warning' );
+	assert.match( reportOnly.text, /3 deleted objects still have values/ );
+} );
