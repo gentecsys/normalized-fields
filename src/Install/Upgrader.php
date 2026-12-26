@@ -132,7 +132,8 @@ final class Upgrader {
 		}
 		// Display only: the result of our own redirect, never acted on.
 		$result = isset( $_GET['nf_upgrade'] ) ? sanitize_key( wp_unslash( (string) $_GET['nf_upgrade'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( self::isCurrent() ) {
+		$pgsql = self::pgsqlSchemaPending();
+		if ( self::isCurrent() && ! $pgsql ) {
 			if ( 'done' === $result ) {
 				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'The Normalized Fields database is up to date.', 'normalized-fields' ) . '</p>';
 				$pending = self::resyncPending();
@@ -157,6 +158,9 @@ final class Upgrader {
 			(int) self::SCHEMA_VERSION
 		);
 		echo '</p>';
+		if ( $pgsql ) {
+			echo '<p>' . esc_html__( 'The PostgreSQL database has no NF tables yet, so NF shows no collections, post types, taxonomies or options pages until the update runs.', 'normalized-fields' ) . '</p>';
+		}
 		if ( is_array( $failed ) && (int) ( $failed['version'] ?? 0 ) === self::SCHEMA_VERSION ) {
 			echo '<p>' . esc_html__( 'The last update failed:', 'normalized-fields' ) . ' <code>' . esc_html( (string) ( $failed['message'] ?? '' ) ) . '</code></p>';
 		} elseif ( 'busy' === $result ) {
@@ -283,7 +287,8 @@ final class Upgrader {
 	}
 
 	/**
-	 * Whether PostgreSQL is configured and its schema has not been migrated yet. Reads constants and options only and never
+	 * Whether PostgreSQL is configured and its schema was never migrated (no schema record). A schema that is only behind
+	 * still has its tables, so reads keep working against it. Reads constants and options only and never
 	 * connects, so a read path can use it to stay away from tables that do not exist. An unusable PostgreSQL setting counts
 	 * as not pending (the upgrade reports that failure itself).
 	 *
@@ -291,7 +296,7 @@ final class Upgrader {
 	 */
 	public static function pgsqlSchemaPending(): bool {
 		try {
-			return ( new self() )->pgsqlPending();
+			return '' !== \NF\Backend\BackendFactory::pgsqlFingerprint() && '' === (string) get_option( self::PGSQL_OPTION, '' );
 		} catch ( \Throwable $e ) {
 			unset( $e );
 			return false;
