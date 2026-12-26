@@ -95,7 +95,8 @@ final class BackendStatus {
 			'settings'   => array(),
 			'breaker'    => null,
 			'copy_state' => $this->copyState(),
-			'fpm_note'   => '',
+			// Most useful when NF sees no settings at all: variables set for the server but hidden from PHP.
+			'fpm_note'   => __( 'NF reads the environment with getenv(). Under PHP-FPM, variables reach PHP only when the pool passes them (clear_env = no, or env[NAME] lines), and Apache SetEnv values are not visible to getenv().', 'normalized-fields' ),
 		);
 		try {
 			$config = PgsqlConfig::fromLookup( fn( string $name ): ?string => $this->lookup( $name ) );
@@ -114,7 +115,6 @@ final class BackendStatus {
 		$out['configured'] = true;
 		$out['settings']   = $this->sources( $config );
 		$out['breaker']    = null === $connection ? null : $connection->state();
-		$out['fpm_note']   = __( 'NF reads the environment with getenv(). Under PHP-FPM, variables reach PHP only when the pool passes them (clear_env = no, or env[NAME] lines), and Apache SetEnv values are not visible to getenv().', 'normalized-fields' );
 		return $out;
 	}
 
@@ -188,7 +188,7 @@ final class BackendStatus {
 			'SCHEMA'          => $config->schema,
 			'PERSISTENT'      => $config->persistent ? 'yes' : 'no',
 		);
-		$out = array();
+		$out   = array();
 		foreach ( self::SETTINGS as $name => $urlKey ) {
 			$source = 'default';
 			if ( null !== ( $this->constant )( 'NF_PGSQL_' . $name ) ) {

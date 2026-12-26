@@ -73,7 +73,9 @@ final class ProviderPresets {
 		$lines[] = "define( 'NF_PGSQL_PORT', " . (int) $port . ' );';
 		$lines[] = "define( 'NF_PGSQL_DBNAME', '" . $name . "' );";
 		$lines[] = "define( 'NF_PGSQL_USER', '" . $user . "' );";
-		$lines[] = "define( 'NF_PGSQL_PASSWORD', (string) getenv( 'NF_PGSQL_PASSWORD' ) ); // Set the password in the server environment, not in this file.";
+		// No define for the password: NF reads NF_PGSQL_PASSWORD from the server environment by itself, and a constant
+		// would win over the environment and the URL, so a missing variable would become an empty password.
+		$lines[] = '// NF_PGSQL_PASSWORD: set it in the server environment (or a secret manager), not in this file.';
 		$lines[] = "define( 'NF_PGSQL_SSLMODE', '" . $preset['sslmode'] . "' );";
 		if ( '' !== $cert ) {
 			$lines[] = "define( 'NF_PGSQL_SSLROOTCERT', '" . $cert . "' );";

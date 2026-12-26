@@ -89,7 +89,9 @@ final class AdminBackendController {
 	 * @return bool
 	 */
 	public function canManage(): bool {
-		return current_user_can( 'manage_options' );
+		// The settings live in wp-config.php or the server environment and serve every site of a network, so on
+		// multisite only a network admin sees them or tests the connection.
+		return current_user_can( is_multisite() ? 'manage_network_options' : 'manage_options' );
 	}
 
 	/**

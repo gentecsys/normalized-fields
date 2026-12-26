@@ -43,6 +43,7 @@ class BackendStatusTest extends TestCase {
 		$this->assertSame( 'mysql', $report['backend'] );
 		$this->assertFalse( $report['configured'] );
 		$this->assertSame( 'default', $report['settings']['host']['source'] );
+		$this->assertNotSame( '', $report['fpm_note'], 'The PHP-FPM note matters most when NF sees no settings.' );
 	}
 
 	/**
@@ -194,7 +195,8 @@ class BackendStatusTest extends TestCase {
 		$this->assertStringContainsString( "define( 'NF_PGSQL_HOST', 'db.example.com' );", $snippet );
 		$this->assertStringContainsString( "define( 'NF_PGSQL_PORT', 5433 );", $snippet );
 		$this->assertStringContainsString( "define( 'NF_PGSQL_SSLROOTCERT', '/etc/ca.pem' );", $snippet );
-		$this->assertStringContainsString( "(string) getenv( 'NF_PGSQL_PASSWORD' )", $snippet );
+		$this->assertStringNotContainsString( "define( 'NF_PGSQL_PASSWORD'", $snippet, 'A password define would hide the environment and the URL.' );
+		$this->assertStringContainsString( '// NF_PGSQL_PASSWORD: set it in the server environment', $snippet );
 		$this->assertStringContainsString( "'verify-full'", $snippet );
 		$this->assertStringNotContainsString( 'NF_PGSQL_URL', $snippet );
 		$this->assertStringContainsString( 'Remove every NF_PGSQL_*', ProviderPresets::snippet( 'mysql' ) );

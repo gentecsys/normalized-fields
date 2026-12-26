@@ -30,7 +30,11 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 	 */
 	private function call( string $method, string $path, string $role, array $params = array() ): WP_REST_Response {
 		$GLOBALS['wp_rest_server'] = null;
-		wp_set_current_user( '' === $role ? 0 : self::factory()->user->create( array( 'role' => $role ) ) );
+		$user                      = '' === $role ? 0 : self::factory()->user->create( array( 'role' => $role ) );
+		if ( $user && 'administrator' === $role && is_multisite() ) {
+			grant_super_admin( $user ); // On a network these routes are for network admins.
+		}
+		wp_set_current_user( $user );
 		$request = new WP_REST_Request( $method, '/nf/v1/admin/backend' . $path );
 		$request->set_body_params( $params );
 		return rest_get_server()->dispatch( $request );
@@ -44,6 +48,21 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 			$this->assertSame( 401, $this->call( $route[0], $route[1], '', $route[2] )->get_status() );
 			$this->assertSame( 403, $this->call( $route[0], $route[1], 'editor', $route[2] )->get_status() );
 		}
+	}
+
+	/**
+	 * On a network the settings serve every site, so a site administrator is refused and a super admin allowed.
+	 */
+	public function test_network_admin_only_on_multisite(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$GLOBALS['wp_rest_server'] = null;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		foreach ( array( array( 'GET', '' ), array( 'POST', '/test' ) ) as $route ) {
+			$this->assertSame( 403, rest_get_server()->dispatch( new WP_REST_Request( $route[0], '/nf/v1/admin/backend' . $route[1] ) )->get_status(), 'Site administrator on ' . $route[1] );
+		}
+		$this->assertSame( 200, $this->call( 'GET', '', 'administrator' )->get_status(), 'Network admin' );
 	}
 
 	/**
