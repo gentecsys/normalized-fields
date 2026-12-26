@@ -21,7 +21,7 @@ final class BackendCommand {
 	/**
 	 * Copy every NF table of this site and verify the copy (resumable; the target must be empty).
 	 *
-	 * With the NF_PGSQL_* constants set, the default copies MySQL into PostgreSQL. Writes must be paused: define NF_WRITES_PAUSED as true or run "wp maintenance-mode activate"; the outbox and the target must be empty. On a network, run it once per site with --url.
+	 * With the NF_PGSQL_* constants set, the default copies MySQL into PostgreSQL. Writes must be paused ("wp maintenance-mode activate", which WordPress ends after ten minutes, or traffic stopped at the web server plus NF_WRITES_PAUSED); the outbox and the target must be empty. The copy stops if the pause ends. On a network, run it once per site with --url.
 	 *
 	 * ## OPTIONS
 	 *

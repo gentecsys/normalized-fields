@@ -190,10 +190,31 @@ class BackendCopyJobTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * WordPress ends maintenance mode by itself after ten minutes: a copy that outlives the pause stops.
+	 */
+	public function test_copy_stops_when_the_pause_ends(): void {
+		$paused = true;
+		$guard  = new CopyGuard(
+			new OutboxStore(),
+			function () use ( &$paused ): bool {
+				return $paused;
+			}
+		);
+		$job    = new BackendCopyJob( fn(): array => array( $this->source, $this->target ), $guard );
+		$state  = $job->step( $job->init( array( 'chunk' => 1 ) ) );
+		$this->assertSame( '', $state['error'] );
+		$this->assertFalse( $state['done'] );
+		$paused = false;
+		$state  = $job->step( $state );
+		$this->assertSame( CopyGuard::PAUSE_ENDED, $state['error'] );
+		$this->assertTrue( $state['done'] );
+	}
+
+	/**
 	 * Every error code has plain text, and an unknown code is returned as is.
 	 */
 	public function test_guard_messages(): void {
-		foreach ( array( CopyGuard::NOT_PAUSED, CopyGuard::OUTBOX_FILLED, CopyGuard::TARGET_FILLED, 'pgsql_not_configured' ) as $code ) {
+		foreach ( array( CopyGuard::NOT_PAUSED, CopyGuard::OUTBOX_FILLED, CopyGuard::TARGET_FILLED, CopyGuard::PAUSE_ENDED, 'pgsql_not_configured' ) as $code ) {
 			$this->assertNotSame( $code, CopyGuard::message( $code ) );
 		}
 		$this->assertSame( 'other', CopyGuard::message( 'other' ) );

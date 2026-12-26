@@ -136,12 +136,18 @@ async function expectMessage( page, text ) {
 function rest( page, path, method, data ) {
 	return page.evaluate(
 		async ( [ p, m, d ] ) => {
-			const res = await window.wp.apiFetch( {
-				path: p,
-				method: m,
-				data: d,
-			} );
-			return res;
+			try {
+				return await window.wp.apiFetch( {
+					path: p,
+					method: m,
+					data: d,
+				} );
+			} catch ( e ) {
+				// apiFetch rejects with the REST error object; name it so a failure says which error came back.
+				throw new Error(
+					`${ m } ${ p } failed: ${ JSON.stringify( e ) }`
+				);
+			}
 		},
 		[ path, method, data ]
 	);

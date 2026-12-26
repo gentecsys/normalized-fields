@@ -23,6 +23,7 @@ final class CopyGuard {
 	public const NOT_PAUSED    = 'writes_not_paused';
 	public const OUTBOX_FILLED = 'outbox_not_empty';
 	public const TARGET_FILLED = 'target_not_empty';
+	public const PAUSE_ENDED   = 'writes_resumed';
 
 	/**
 	 * Constructor.
@@ -45,14 +46,23 @@ final class CopyGuard {
 	}
 
 	/**
+	 * Whether writes are paused right now. The job asks before every batch: WordPress ends maintenance mode by itself
+	 * ten minutes after it began, so a long copy can outlive the pause.
+	 *
+	 * @return bool
+	 */
+	public function paused(): bool {
+		return null !== $this->paused ? (bool) ( $this->paused )() : self::writesPaused();
+	}
+
+	/**
 	 * First failing precondition.
 	 *
 	 * @param BackendInterface $target Backend the copy writes to.
 	 * @return string Error code, or an empty string when the copy may start.
 	 */
 	public function check( BackendInterface $target ): string {
-		$paused = null !== $this->paused ? (bool) ( $this->paused )() : self::writesPaused();
-		if ( ! $paused ) {
+		if ( ! $this->paused() ) {
 			return self::NOT_PAUSED;
 		}
 		if ( $this->outbox->count() > 0 ) {
@@ -77,7 +87,9 @@ final class CopyGuard {
 	public static function message( string $code ): string {
 		switch ( $code ) {
 			case self::NOT_PAUSED:
-				return 'Writes are not paused. Pause them first: define NF_WRITES_PAUSED as true in wp-config.php, or run "wp maintenance-mode activate".';
+				return 'Writes are not paused. Run "wp maintenance-mode activate", or stop traffic at the web server and define NF_WRITES_PAUSED as true in wp-config.php (the constant only confirms the pause; it does not stop writes).';
+			case self::PAUSE_ENDED:
+				return 'Writes stopped being paused during the copy (WordPress ends maintenance mode ten minutes after it began), so the copy stopped. Pause writes again, empty the target and run the copy again.';
 			case self::OUTBOX_FILLED:
 				return 'The outbox still holds queued writes. Run "wp nf outbox replay" until "wp nf outbox status" shows none.';
 			case self::TARGET_FILLED:

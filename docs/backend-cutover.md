@@ -7,7 +7,7 @@ Only the NF tables move. WordPress core tables stay in MySQL. The old database i
 The `NF_PGSQL_*` constants are the switch: once they are defined, NF reads and writes PostgreSQL, so the site must not serve visitors between defining them and the end of the copy.
 
 1. Back up the site database and create the empty PostgreSQL database.
-2. Pause writes: `wp maintenance-mode activate`, or define `NF_WRITES_PAUSED` as `true` in `wp-config.php`. The copy refuses to start otherwise.
+2. Pause writes: `wp maintenance-mode activate`. WordPress ends maintenance mode by itself ten minutes after it began; for a longer copy, run `wp maintenance-mode activate --force` again before then, or stop traffic at the web server and define `NF_WRITES_PAUSED` as `true` in `wp-config.php`. The constant only tells the copy that writes are stopped; it does not stop them. The copy checks the pause before every batch and stops if it has ended. The copy refuses to start otherwise.
 3. Make sure nothing is queued: `wp nf outbox status` shows no entries. The copy refuses to start while the outbox holds writes.
 4. Define the `NF_PGSQL_*` constants in `wp-config.php` and run `wp nf upgrade` so PostgreSQL gets the NF tables.
 5. Copy and verify: `wp nf backend copy`. The target must be empty. It exits with an error on any mismatch and prints the first ones. Repeat per site with `--url` on a network.
@@ -25,6 +25,7 @@ Pause writes, empty the MySQL NF tables, run `wp nf backend copy --direction=to-
 
 | Reason | Fix |
 | --- | --- |
-| Writes are not paused | Maintenance mode or `NF_WRITES_PAUSED` |
+| Writes are not paused | Maintenance mode, or traffic stopped at the web server plus `NF_WRITES_PAUSED` |
+| Writes stopped being paused during the copy | Pause again, empty the target, run the copy again |
 | The outbox holds queued writes | `wp nf outbox replay` until `wp nf outbox status` is empty |
 | The target already holds rows | Use an empty target |

@@ -108,6 +108,11 @@ final class BackendCopyJob implements JobInterface {
 				$state['done']  = true;
 				return $state;
 			}
+		} elseif ( null !== $this->guard && ! $this->guard->paused() ) {
+			// Writes during the copy or verify would land in one side only.
+			$state['error'] = CopyGuard::PAUSE_ENDED;
+			$state['done']  = true;
+			return $state;
 		}
 		if ( 'copy' === $state['phase'] ) {
 			$res    = ( new TableCopier( $source, $target ) )->copy( $spec, $cursor, $chunk );
