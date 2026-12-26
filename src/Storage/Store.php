@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace NF\Storage;
 
 use NF\Backend\BackendInterface;
+use NF\Backend\Pgsql\PgsqlUnavailableException;
+use NF\Outbox\OutboxStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -30,8 +32,9 @@ final class Store {
 	 * @param BackendInterface $db     Backend.
 	 * @param FieldMap         $fields Field map.
 	 * @param RowSorter|null   $sorter Series row sorter.
+	 * @param OutboxStore|null $outbox Outbox for PostgreSQL outages; created on first use when null.
 	 */
-	public function __construct( private BackendInterface $db, private FieldMap $fields, private ?RowSorter $sorter = null ) {}
+	public function __construct( private BackendInterface $db, private FieldMap $fields, private ?RowSorter $sorter = null, private ?OutboxStore $outbox = null ) {}
 
 	/**
 	 * Option listing the field IDs that have held an off-type value (see offTypeIds()).
@@ -729,16 +732,17 @@ final class Store {
 	 */
 	public function deleteObject( ObjectType $type, int $id ): void {
 		$this->savedEmpty = array();
-		$this->db->transaction(
-			function () use ( $type, $id ): void {
-				foreach ( DataTable::cases() as $t ) {
-					if ( $t->hasValues() ) {
-						$this->db->execute( 'DELETE FROM ' . $this->db->table( $t->table() ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $id ) );
-					}
-				}
-				$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $id ) );
+		$statements       = array();
+		foreach ( DataTable::cases() as $t ) {
+			if ( $t->hasValues() ) {
+				$statements[] = array( 'DELETE FROM ' . $this->db->table( $t->table() ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $id ) );
 			}
-		);
+		}
+		$statements[] = array( 'DELETE FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $id ) );
+		if ( ! $this->apply( $type, $id, $statements ) ) {
+			$this->forgetObject( $type, $id );
+			return;
+		}
 		$this->changed( $type, $id );
 	}
 
@@ -1505,6 +1509,41 @@ final class Store {
 				$known = true;
 				return; // Nothing changed.
 			}
+			if ( ! $this->apply( $type, $id, $statements ) ) {
+				return; // Queued in the outbox: the pivot and listeners wait for the replay.
+			}
+			$known = $this->isPrimed( $type, $id ) && $this->hold( $type, $id );
+		} finally {
+			list( $this->statements, $this->writes ) = $outer;
+			if ( ! $known ) {
+				$this->forgetObject( $type, $id );
+			}
+		}
+		$this->changed( $type, $id, true );
+	}
+
+	/**
+	 * Run an object's statements. On a PostgreSQL backend a write that cannot reach the database, or that would
+	 * overtake an entry already waiting for the same object, goes to the MySQL outbox instead (contracts/backend.md,
+	 * "Writes across two databases"); the save does not fail. On MySQL a failure is thrown as before.
+	 *
+	 * @param ObjectType                                         $type       Object type.
+	 * @param int                                                $id         Object ID.
+	 * @param array<int,array{0:string,1:array<int,int|string>}> $statements Statements, in order.
+	 * @return bool True when the statements ran, false when they were queued.
+	 * @throws \Throwable When the write fails and cannot be queued.
+	 * @throws \NF\Outbox\OutboxUnavailableException When an entry for the object waits and this write cannot join it.
+	 */
+	private function apply( ObjectType $type, int $id, array $statements ): bool {
+		$outbox = $this->outbox();
+		if ( null !== $outbox && $outbox->hasPending( $type->value, $id ) ) {
+			if ( $this->queue( $outbox, $type, $id, $statements, 'Waiting behind an earlier queued write.', true ) ) {
+				return false;
+			}
+			// Writing now would overtake the waiting entry, whose replay would then restore the older value.
+			throw new \NF\Outbox\OutboxUnavailableException( 'NF could not queue this write behind an earlier one that is waiting for PostgreSQL.' );
+		}
+		try {
 			if ( 1 === count( $statements ) ) {
 				$this->db->execute( ...$statements[0] );
 			} else {
@@ -1516,14 +1555,58 @@ final class Store {
 					}
 				);
 			}
-			$known = $this->isPrimed( $type, $id ) && $this->hold( $type, $id );
-		} finally {
-			list( $this->statements, $this->writes ) = $outer;
-			if ( ! $known ) {
-				$this->forgetObject( $type, $id );
+		} catch ( \Throwable $e ) {
+			// Only an outage is queued; a rejected statement would fail on every replay, so it is thrown.
+			if ( null === $outbox || ! $e instanceof PgsqlUnavailableException || ! $this->queue( $outbox, $type, $id, $statements, $e->getMessage(), false ) ) {
+				throw $e;
 			}
+			return false;
 		}
-		$this->changed( $type, $id, true );
+		return true;
+	}
+
+	/**
+	 * Put statements in the outbox.
+	 *
+	 * @param OutboxStore                                        $outbox     Outbox.
+	 * @param ObjectType                                         $type       Object type.
+	 * @param int                                                $id         Object ID.
+	 * @param array<int,array{0:string,1:array<int,int|string>}> $statements Statements.
+	 * @param string                                             $reason     Why (kept as the entry's error unless waiting only).
+	 * @param bool                                               $ordered    True when queued only to keep the order.
+	 * @return bool Whether an entry was written.
+	 */
+	private function queue( OutboxStore $outbox, ObjectType $type, int $id, array $statements, string $reason, bool $ordered ): bool {
+		$entry = $outbox->enqueue(
+			array(
+				'v'          => 1,
+				'kind'       => 'sql',
+				'statements' => $statements,
+			),
+			$type->value,
+			$id
+		);
+		if ( $entry <= 0 ) {
+			return false;
+		}
+		if ( ! $ordered ) {
+			$outbox->recordFailure( $entry, $reason );
+			update_option( OutboxStore::QUEUED_OPTION, 1, false );
+		}
+		do_action( 'nf/outbox/queued', $entry, $type->value, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return true;
+	}
+
+	/**
+	 * The outbox, only when NF data is on PostgreSQL.
+	 *
+	 * @return OutboxStore|null
+	 */
+	private function outbox(): ?OutboxStore {
+		if ( null === $this->outbox && 'pgsql' === $this->db->name() ) {
+			$this->outbox = new OutboxStore();
+		}
+		return $this->outbox;
 	}
 
 	/**
