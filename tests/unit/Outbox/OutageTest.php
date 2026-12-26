@@ -119,6 +119,13 @@ class OutageTest extends WP_UnitTestCase {
 	 */
 	public function test_flapping_outage_loses_no_write_and_leaves_no_drift(): void {
 		mt_srand( 5601 );
+		$queued = 0;
+		add_action(
+			'nf/outbox/queued',
+			static function () use ( &$queued ): void {
+				++$queued;
+			}
+		);
 		$ids      = self::factory()->post->create_many( 6 );
 		$expected = array();
 		foreach ( $ids as $id ) {
@@ -145,6 +152,7 @@ class OutageTest extends WP_UnitTestCase {
 			}
 		}
 		$this->db->down = false;
+		$this->assertGreaterThan( 0, $queued, 'The outage never queued a write.' );
 		for ( $i = 0; $i < 20 && $this->outbox->count() > 0; $i++ ) {
 			$this->replayer->run( 5 );
 		}
