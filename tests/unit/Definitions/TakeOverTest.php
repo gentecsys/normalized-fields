@@ -254,6 +254,8 @@ class TakeOverTest extends WP_UnitTestCase {
 		$found = $this->take->candidates();
 		$this->assertSame( TakeOver::SOURCE_CODE, $this->item( $found, 'post_types', 'to_code' )['source'] );
 		$this->assertSame( TakeOver::SOURCE_CODE, $this->item( $found, 'taxonomies', 'to_codetax' )['source'] );
+		// WordPress adds autosave to a type with the editor; that is no unsupported feature.
+		$this->assertSame( array(), $this->item( $found, 'post_types', 'to_code' )['notes'] );
 
 		// Without the take-over list the existing registration is a clash.
 		$plain = $this->bundle->preview( $found['bundle'] );
@@ -275,10 +277,10 @@ class TakeOverTest extends WP_UnitTestCase {
 	 * Built-in types and ACF's own types are never offered.
 	 */
 	public function test_built_in_and_acf_internal_types_not_offered(): void {
-		$found = $this->take->candidates();
-		foreach ( $found['items'] as $item ) {
-			$this->assertNotContains( $item['key'], array( 'post', 'page', 'category', 'post_tag', 'acf-field-group' ) );
-		}
+		register_post_type( 'acf-field-group', array( 'public' => false ) );
+		$keys = array_column( $this->take->candidates()['items'], 'key' );
+		unregister_post_type( 'acf-field-group' );
+		$this->assertSame( array(), array_values( array_intersect( $keys, array( 'post', 'page', 'category', 'post_tag', 'acf-field-group' ) ) ) );
 	}
 
 	/**

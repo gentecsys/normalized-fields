@@ -301,11 +301,16 @@ final class TakeOver {
 			if ( $this->internal( $key ) ) {
 				continue;
 			}
-			$notes  = array();
-			$labels = (array) $type->labels;
-			$caps   = is_array( $type->capability_type ) ? (string) reset( $type->capability_type ) : (string) $type->capability_type;
-			$rw     = is_array( $type->rewrite ) ? $type->rewrite : array();
-			$def    = array(
+			$notes    = array();
+			$labels   = (array) $type->labels;
+			$caps     = is_array( $type->capability_type ) ? (string) reset( $type->capability_type ) : (string) $type->capability_type;
+			$features = array_keys( array_filter( get_all_post_type_supports( $key ) ) );
+			if ( in_array( 'editor', $features, true ) ) {
+				// WordPress adds `autosave` to every type with the editor, so it is not a setting of its own.
+				$features = array_diff( $features, array( 'autosave' ) );
+			}
+			$rw  = is_array( $type->rewrite ) ? $type->rewrite : array();
+			$def = array(
 				'key'                => $key,
 				'singular'           => (string) ( $labels['singular_name'] ?? $key ),
 				'plural'             => (string) ( $labels['name'] ?? '' ),
@@ -314,7 +319,7 @@ final class TakeOver {
 				'public'             => (bool) $type->public,
 				'hierarchical'       => (bool) $type->hierarchical,
 				'has_archive'        => (bool) $type->has_archive,
-				'supports'           => $this->supports( array_keys( array_filter( get_all_post_type_supports( $key ) ) ), $notes ),
+				'supports'           => $this->supports( $features, $notes ),
 				'show_in_rest'       => (bool) $type->show_in_rest,
 				'rest_base'          => (string) $type->rest_base,
 				'rewrite_slug'       => (string) ( $rw['slug'] ?? '' ) === $key ? '' : (string) ( $rw['slug'] ?? '' ),
