@@ -31,7 +31,7 @@ final class ProductionLock {
 	/**
 	 * Constructor.
 	 *
-	 * @param PluginSettings|null  $settings    Settings store.
+	 * @param PluginSettings|null    $settings    Settings store.
 	 * @param callable():string|null $environment Environment type reader; default `wp_get_environment_type()`.
 	 */
 	public function __construct( private readonly ?PluginSettings $settings = null, private $environment = null ) {}
@@ -58,7 +58,7 @@ final class ProductionLock {
 		 *
 		 * @param bool $locked True on a production site where editing has not been allowed.
 		 */
-		return (bool) apply_filters( 'nf/definitions/locked', 'production' === $env && ! $unlock );
+		return (bool) apply_filters( 'nf/definitions/locked', 'production' === $env && ! $unlock ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**

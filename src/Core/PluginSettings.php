@@ -94,7 +94,7 @@ final class PluginSettings {
 			}
 		}
 		$clean['options_history']        = in_array( $input['options_history'] ?? '0', array( '1', 1, true ), true ) ? '1' : '0';
-		$keep                          = isset( $input['options_history_keep'] ) && is_scalar( $input['options_history_keep'] ) ? absint( $input['options_history_keep'] ) : self::HISTORY_KEEP;
+		$keep                            = isset( $input['options_history_keep'] ) && is_scalar( $input['options_history_keep'] ) ? absint( $input['options_history_keep'] ) : self::HISTORY_KEEP;
 		$clean['options_history_keep']   = (string) ( $keep < 1 ? self::HISTORY_KEEP : min( $keep, self::HISTORY_KEEP_MAX ) );
 		$clean['allow_guest_forms']      = in_array( $input['allow_guest_forms'] ?? '0', array( '1', 1, true ), true ) ? '1' : '0';
 		$clean['allow_definition_edits'] = in_array( $input['allow_definition_edits'] ?? '0', array( '1', 1, true ), true ) ? '1' : '0';
