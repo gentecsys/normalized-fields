@@ -150,9 +150,9 @@ class OutboxReplayerTest extends WP_UnitTestCase {
 		$this->queueWrite( 5615, 'a' );
 		$before         = $this->outbox->pending();
 		$id             = array_key_first( $before );
-		$this->db->down = true;
+		$this->db->down    = true;
 		$this->db->breaker = true;
-		$result         = $this->replayer->run( 5 );
+		$result            = $this->replayer->run( 5 );
 		$this->assertSame( OutboxReplayer::BREAKER_WAIT, $result['wait'] );
 		$this->assertSame( $before[ $id ]['attempts'], $this->outbox->pending()[ $id ]['attempts'] );
 		$this->assertSame( 1, $result['remaining'] );

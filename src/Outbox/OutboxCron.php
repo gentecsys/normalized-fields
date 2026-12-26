@@ -65,10 +65,16 @@ final class OutboxCron {
 			self::schedule( self::BEHIND_WAIT );
 			return;
 		}
-		$budget = (int) apply_filters( 'nf/jobs/budget', 15 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		$result = ( new OutboxReplayer( Plugin::db(), new OutboxStore() ) )->run( $budget );
-		if ( $result['remaining'] > 0 ) {
-			self::schedule( $result['wait'] );
+		$budget = max( 1, (int) apply_filters( 'nf/jobs/budget', 15 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$wait   = 60;
+		try {
+			$result = ( new OutboxReplayer( Plugin::db(), new OutboxStore() ) )->run( $budget );
+			$wait   = $result['remaining'] > 0 ? $result['wait'] : 0;
+		} finally {
+			// Whatever happened, entries that wait keep an event queued (this one was removed before it ran).
+			if ( 0 !== $wait ) {
+				self::schedule( $wait );
+			}
 		}
 	}
 }

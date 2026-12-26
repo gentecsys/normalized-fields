@@ -37,6 +37,11 @@ final class OutboxReplayer {
 	public const BREAKER_WAIT = 30;
 
 	/**
+	 * Lock name, held while a replay runs.
+	 */
+	private const LOCK = 'nf_outbox_replay';
+
+	/**
 	 * Entries read per batch.
 	 */
 	private const BATCH = 50;
@@ -56,6 +61,29 @@ final class OutboxReplayer {
 	 * @return array{replayed:int,remaining:int,wait:int,error:string} `wait` is the seconds until the next try, 0 when nothing remains.
 	 */
 	public function run( int $budget = 15 ): array {
+		// One replay at a time: a second run could apply an older entry after a newer one.
+		if ( ! $this->db->tryLock( self::LOCK ) ) {
+			return array(
+				'replayed'  => 0,
+				'remaining' => $this->outbox->count(),
+				'wait'      => self::BREAKER_WAIT,
+				'error'     => 'Another replay is running.',
+			);
+		}
+		try {
+			return $this->drain( $budget );
+		} finally {
+			$this->db->unlock( self::LOCK );
+		}
+	}
+
+	/**
+	 * Replay under the lock.
+	 *
+	 * @param int $budget Seconds to work.
+	 * @return array{replayed:int,remaining:int,wait:int,error:string}
+	 */
+	private function drain( int $budget ): array {
 		$until    = microtime( true ) + max( 0, $budget );
 		$replayed = 0;
 		$error    = '';
@@ -84,9 +112,17 @@ final class OutboxReplayer {
 					$this->outbox->recordFailure( $entry['id'], $error );
 					break;
 				}
-				$this->outbox->delete( $entry['id'] );
-				++$replayed;
-				$this->announce( $entry );
+				try {
+					$this->outbox->delete( $entry['id'] );
+					++$replayed;
+					$this->announce( $entry );
+				} catch ( \Throwable $e ) {
+					// The write reached PostgreSQL; a repeat is harmless. Stop and try again later.
+					$error   = $e->getMessage();
+					$wait    = self::delay( 1 );
+					$stopped = true;
+					break;
+				}
 				if ( microtime( true ) >= $until ) {
 					break;
 				}
