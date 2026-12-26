@@ -1581,6 +1581,7 @@ final class Store {
 			array(
 				'v'          => 1,
 				'kind'       => 'sql',
+				'blog'       => get_current_blog_id(),
 				'statements' => $statements,
 			),
 			$type->value,
@@ -1593,6 +1594,7 @@ final class Store {
 			$outbox->recordFailure( $entry, $reason );
 			update_option( OutboxStore::QUEUED_OPTION, 1, false );
 		}
+		\NF\Outbox\OutboxCron::schedule( \NF\Outbox\OutboxReplayer::delay( 1 ) );
 		do_action( 'nf/outbox/queued', $entry, $type->value, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return true;
 	}
