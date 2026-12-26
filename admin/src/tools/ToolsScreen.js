@@ -9,6 +9,7 @@ import { JOB_ERRORS } from './jobErrors';
 import SwitchPanel from './SwitchPanel';
 import SchemaPanel from './SchemaPanel';
 import ContentPanel from './ContentPanel';
+import DefinitionsPanel from './DefinitionsPanel';
 import IntegrationsPanel from './IntegrationsPanel';
 import {
 	advance,
@@ -588,6 +589,7 @@ export default function ToolsScreen() {
 		return (
 			<section className="nf-admin__panel nf-tools">
 				<SchemaPanel />
+				<DefinitionsPanel />
 				<ContentPanel />
 				<IntegrationsPanel />
 				<div className="nf-card nf-empty">
@@ -669,6 +671,7 @@ export default function ToolsScreen() {
 			<SwitchPanel />
 			<IntegrationsPanel />
 			<SchemaPanel canImportHere={ false } />
+			<DefinitionsPanel />
 			<section aria-labelledby="nf-tools-scan">
 				<h2 id="nf-tools-scan" className="nf-settings__title">
 					{ __( 'What ACF has', 'normalized-fields' ) }
