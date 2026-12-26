@@ -151,6 +151,15 @@ final class PgsqlConnection {
 	}
 
 	/**
+	 * Breaker state, for the status screen.
+	 *
+	 * @return array{open:bool,failures:int,retry_in:int}
+	 */
+	public function state(): array {
+		return $this->breaker->status();
+	}
+
+	/**
 	 * Drop the connection (it is reopened on the next call).
 	 *
 	 * @return void

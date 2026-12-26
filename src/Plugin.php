@@ -738,6 +738,7 @@ final class Plugin {
 		$services[] = new Rest\AdminContentController();
 		$services[] = new Admin\ContentDownload();
 		$services[] = new Rest\AdminHealthController();
+		$services[] = new Rest\AdminBackendController();
 		if ( self::standalone() ) {
 			$services[] = new Rest\AdminOptionsPagesController( self::optionsPageRegistry(), self::localRegistry() );
 		}

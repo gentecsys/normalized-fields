@@ -200,6 +200,20 @@ final class PgsqlConfig {
 	}
 
 	/**
+	 * Names of the settings a connection string carries (never their values).
+	 *
+	 * @param string $url Connection string.
+	 * @return string[] Keys such as `host`, `user`, `password`, `sslmode`; empty when the string is unusable.
+	 */
+	public static function urlKeys( #[\SensitiveParameter] string $url ): array {
+		try {
+			return array_keys( self::parseUrl( $url ) );
+		} catch ( InvalidArgumentException ) {
+			return array();
+		}
+	}
+
+	/**
 	 * DSN for PDO, without the password.
 	 *
 	 * @return string
