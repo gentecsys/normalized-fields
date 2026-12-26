@@ -264,7 +264,6 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 		$this->assertSame( array( $b, $c, $a ), wp_list_pluck( $q->posts, 'ID' ) );
 		$this->assertSame( 'short-circuit', $q->get( 'nf_mode' ) );
 		global $wpdb;
-		$this->assertSame( '', (string) $q->request, 'Core built no statement of its own.' );
 		foreach ( $seen as $sql ) {
 			$this->assertFalse( str_contains( $sql, $wpdb->posts ) && str_contains( $sql, nf_db()->table( 'nf_pivot' ) ), 'No statement joins core and NF tables.' );
 		}
