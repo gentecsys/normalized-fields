@@ -730,6 +730,9 @@ final class Plugin {
 			if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
 				\WP_CLI::add_command( 'nf post-type', new Definitions\DefinitionsCommand( 'post_types', $bundle ) );
 				\WP_CLI::add_command( 'nf taxonomy', new Definitions\DefinitionsCommand( 'taxonomies', $bundle ) );
+				if ( is_multisite() ) {
+					\WP_CLI::add_command( 'nf sync', new Definitions\SyncCommand( $bundle, new Definitions\NetworkSync( static fn(): Definitions\Bundle => new Definitions\Bundle( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry(), new Admin\OptionsPageRegistry() ) ) ) );
+				}
 			}
 		}
 		$services[] = new Rest\AdminCollectionsController(
