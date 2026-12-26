@@ -133,15 +133,7 @@ final class TableCopier {
 	 * @return string
 	 */
 	private function convertSlot( string $value ): string {
-		$from = $this->source->name();
-		$to   = $this->target->name();
-		if ( 'pgsql' === $to && 'pgsql' !== $from ) {
-			return SlotValue::toSigned( $value );
-		}
-		if ( 'pgsql' === $from && 'pgsql' !== $to ) {
-			return SlotValue::toUnsigned( $value );
-		}
-		return $value;
+		return SlotValue::convert( $value, $this->source->name(), $this->target->name() );
 	}
 
 	/**

@@ -265,6 +265,16 @@ jobs:
           NF_DIFF_REQUIRE: '1'
           NF_DIFF_PGSQL: '1'
         run: vendor/bin/phpunit -c phpunit-standalone.xml.dist
+      # These tests need WordPress, MySQL and PostgreSQL at once, so they only run here; anywhere else they skip.
+      - name: Backend copy between MySQL and PostgreSQL
+        env:
+          NF_PGSQL_DSN: 'pgsql:host=127.0.0.1;port=5432;dbname=nftest'
+          NF_PGSQL_USER: nf
+          NF_PGSQL_PASSWORD: nf
+        run: |
+          for f in tests/unit/Migration/PgsqlBackendCopyTest.php tests/unit/Migration/PgsqlStructuralCopyTest.php; do
+            vendor/bin/phpunit --fail-on-skipped "$f"
+          done
       - name: PostgreSQL server log (failed statements)
         if: failure()
         run: docker logs "$(docker ps -q --filter ancestor=postgres:${{ matrix.pg }} | head -1)" 2>&1 | grep -A3 -E "ERROR|STATEMENT" | tail -60

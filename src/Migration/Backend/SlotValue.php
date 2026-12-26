@@ -22,6 +22,25 @@ final class SlotValue {
 	private const TWO_64 = '18446744073709551616';
 
 	/**
+	 * A slot value as the target backend stores it: bit 63 set reads as negative on PostgreSQL's signed BIGINT.
+	 * Values between two backends of the same kind pass through.
+	 *
+	 * @param string $value Value as the source returned it.
+	 * @param string $from  Source backend name.
+	 * @param string $to    Target backend name.
+	 * @return string
+	 */
+	public static function convert( string $value, string $from, string $to ): string {
+		if ( 'pgsql' === $to && 'pgsql' !== $from ) {
+			return self::toSigned( $value );
+		}
+		if ( 'pgsql' === $from && 'pgsql' !== $to ) {
+			return self::toUnsigned( $value );
+		}
+		return $value;
+	}
+
+	/**
 	 * Unsigned decimal text to the signed text PostgreSQL stores.
 	 *
 	 * @param string $value Unsigned value, 0 to 2^64 - 1.

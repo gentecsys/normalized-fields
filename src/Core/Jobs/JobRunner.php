@@ -78,6 +78,7 @@ final class JobRunner {
 			\WP_CLI::add_command( 'nf job', JobCommand::class );
 			\WP_CLI::add_command( 'nf port', \NF\Migration\PortCommand::class );
 			\WP_CLI::add_command( 'nf pivot', \NF\Pivot\PivotCommand::class );
+			\WP_CLI::add_command( 'nf backend', \NF\Migration\Backend\BackendCommand::class );
 		}
 	}
 
