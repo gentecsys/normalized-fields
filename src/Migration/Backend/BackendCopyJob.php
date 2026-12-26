@@ -32,9 +32,10 @@ final class BackendCopyJob implements JobInterface {
 	/**
 	 * Constructor.
 	 *
-	 * @param \Closure $backends fn( string $direction ): array{0:BackendInterface,1:BackendInterface}|null, source and target; null when PostgreSQL is not configured.
+	 * @param \Closure       $backends fn( string $direction ): array{0:BackendInterface,1:BackendInterface}|null, source and target; null when PostgreSQL is not configured.
+	 * @param CopyGuard|null $guard    Preconditions checked before the first batch; null skips them (engine tests).
 	 */
-	public function __construct( private \Closure $backends ) {}
+	public function __construct( private \Closure $backends, private ?CopyGuard $guard = null ) {}
 
 	/**
 	 * Job type.
@@ -100,6 +101,19 @@ final class BackendCopyJob implements JobInterface {
 		}
 		$cursor = is_array( $state['cursor'] ) ? $state['cursor'] : null;
 		$chunk  = max( 1, absint( $state['chunk'] ) );
+		if ( 'copy' === $state['phase'] && 0 === $index && null === $cursor && array() === (array) $state['copied'] && null !== $this->guard ) {
+			$refused = $this->guard->check( $target );
+			if ( '' !== $refused ) {
+				$state['error'] = $refused;
+				$state['done']  = true;
+				return $state;
+			}
+		} elseif ( null !== $this->guard && ! $this->guard->paused() ) {
+			// Writes during the copy or verify would land in one side only.
+			$state['error'] = CopyGuard::PAUSE_ENDED;
+			$state['done']  = true;
+			return $state;
+		}
 		if ( 'copy' === $state['phase'] ) {
 			$res    = ( new TableCopier( $source, $target ) )->copy( $spec, $cursor, $chunk );
 			$copied = absint( $state['copied'][ $spec->table ] ?? 0 ) + $res['copied'];

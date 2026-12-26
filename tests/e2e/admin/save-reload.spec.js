@@ -136,12 +136,39 @@ async function expectMessage( page, text ) {
 function rest( page, path, method, data ) {
 	return page.evaluate(
 		async ( [ p, m, d ] ) => {
-			const res = await window.wp.apiFetch( {
-				path: p,
-				method: m,
-				data: d,
-			} );
-			return res;
+			// parse: false hands back the raw response, so a body that is not JSON (PHP output printed into the
+			// response, for example) shows up in the failure instead of apiFetch's bare invalid_json.
+			let res;
+			try {
+				res = await window.wp.apiFetch( {
+					path: p,
+					method: m,
+					data: d,
+					parse: false,
+				} );
+			} catch ( e ) {
+				res = e;
+			}
+			if ( ! ( res instanceof window.Response ) ) {
+				throw new Error(
+					`${ m } ${ p } failed: ${ JSON.stringify( res ) }`
+				);
+			}
+			const text = await res.text();
+			let body;
+			try {
+				body = JSON.parse( text );
+			} catch {
+				throw new Error(
+					`${ m } ${ p } returned ${ res.status } with a body that is not JSON: ${ text.slice( 0, 1000 ) }`
+				);
+			}
+			if ( ! res.ok ) {
+				throw new Error(
+					`${ m } ${ p } returned ${ res.status }: ${ text.slice( 0, 1000 ) }`
+				);
+			}
+			return body;
 		},
 		[ path, method, data ]
 	);

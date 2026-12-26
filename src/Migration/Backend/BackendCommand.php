@@ -21,7 +21,7 @@ final class BackendCommand {
 	/**
 	 * Copy every NF table of this site and verify the copy (resumable; the target must be empty).
 	 *
-	 * With the NF_PGSQL_* constants set, the default copies MySQL into PostgreSQL. Pause writes first. On a network, run it once per site with --url.
+	 * With the NF_PGSQL_* constants set, the default copies MySQL into PostgreSQL. Writes must be paused ("wp maintenance-mode activate", which WordPress ends after ten minutes, or traffic stopped at the web server plus NF_WRITES_PAUSED); the outbox and the target must be empty. The copy stops if the pause ends. On a network, run it once per site with --url.
 	 *
 	 * ## OPTIONS
 	 *
@@ -59,7 +59,7 @@ final class BackendCommand {
 		$record = $runner->record( $id );
 		$state  = (array) ( $record['state'] ?? array() );
 		if ( 'done' !== $status || '' !== (string) ( $state['error'] ?? '' ) ) {
-			$error = '' !== (string) ( $state['error'] ?? '' ) ? (string) $state['error'] : (string) ( $record['error'] ?? '' );
+			$error = CopyGuard::message( '' !== (string) ( $state['error'] ?? '' ) ? (string) $state['error'] : (string) ( $record['error'] ?? '' ) );
 			\WP_CLI::error( sprintf( 'Copy %s ended as %s: %s', $id, $status, $error ) );
 		}
 		foreach ( (array) $state['copied'] as $table => $rows ) {
