@@ -45,6 +45,8 @@ class CodeRegistrationsTest extends WP_UnitTestCase {
 		parent::set_up();
 		$this->reset_definitions();
 		delete_option( CodeRegistrations::OPTION );
+		delete_option( CodeRegistrations::SNAPSHOTS );
+		CodeRegistrations::forget();
 		$this->types = new PostTypeRegistry();
 		$taxes       = new TaxonomyRegistry();
 		$pages       = new OptionsPageRegistry();
@@ -75,6 +77,8 @@ class CodeRegistrationsTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		delete_option( CodeRegistrations::OPTION );
+		delete_option( CodeRegistrations::SNAPSHOTS );
+		CodeRegistrations::forget();
 		unregister_taxonomy( 'nf_genre' );
 		unregister_post_type( 'nf_book' );
 		$this->tear_down_definitions();
@@ -101,21 +105,36 @@ class CodeRegistrationsTest extends WP_UnitTestCase {
 	 */
 	public function test_code_registration_is_confirmed(): void {
 		$this->code->mark( array(), 'my-theme' );
-		register_post_type( 'nf_book', array( 'label' => 'Books' ) );
+		$count = 0;
+		add_action(
+			'registered_post_type',
+			static function ( string $type ) use ( &$count ): void {
+				if ( 'nf_book' === $type ) {
+					++$count;
+				}
+			}
+		);
+		register_post_type( 'nf_book', array( 'label' => 'Code books' ) );
 		( new PostTypeRegistrar() )->registerTypes();
 		( new PostTypeRegistrar() )->registerFallbacks();
 		$this->assertSame( 'confirmed', $this->code->status( 'post_types', 'nf_book' ) );
-		$this->assertSame( 'Books', get_post_type_object( 'nf_book' )->label );
+		$this->assertSame( 1, $count );
+		$this->assertSame( 'Code books', get_post_type_object( 'nf_book' )->label );
 	}
 
 	/**
 	 * When no code registers a marked type NF registers it and reports it missing.
 	 */
 	public function test_missing_code_falls_back_to_nf(): void {
-		$this->code->mark( array( 'post_types' => array( 'nf_book' ) ), 'my-theme' );
+		$this->code->mark( array(), 'my-theme' );
 		( new PostTypeRegistrar() )->registerTypes();
+		( new TaxonomyRegistrar() )->registerTaxonomies();
+		$this->assertFalse( post_type_exists( 'nf_book' ) );
 		( new PostTypeRegistrar() )->registerFallbacks();
+		( new TaxonomyRegistrar() )->registerFallbacks();
 		$this->assertTrue( post_type_exists( 'nf_book' ) );
+		$this->assertTrue( taxonomy_exists( 'nf_genre' ) );
+		$this->assertSame( 'missing', $this->code->status( 'taxonomies', 'nf_genre' ) );
 		$this->assertSame( 'missing', $this->code->status( 'post_types', 'nf_book' ) );
 	}
 
@@ -134,6 +153,29 @@ class CodeRegistrationsTest extends WP_UnitTestCase {
 		$this->assertCount( 1, $back );
 		$this->assertFalse( CodeRegistrations::marked( 'post_types', 'nf_book' ) );
 		$this->assertSame( array(), $this->code->report() );
+	}
+
+	/**
+	 * Editors cannot use the routes.
+	 */
+	public function test_routes_need_manage_options(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		do_action( 'rest_api_init' );
+		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/admin/definitions/code' ) )->get_status() );
+		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'POST', '/nf/v1/admin/definitions/move-to-code' ) )->get_status() );
+		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'POST', '/nf/v1/admin/definitions/take-back' ) )->get_status() );
+	}
+
+	/**
+	 * With nothing marked the registrars run no query.
+	 */
+	public function test_no_query_when_nothing_is_marked(): void {
+		wp_load_alloptions();
+		CodeRegistrations::forget();
+		$before = get_num_queries();
+		CodeRegistrations::marked( 'post_types', 'nf_book' );
+		CodeRegistrations::marked( 'taxonomies', 'nf_genre' );
+		$this->assertSame( $before, get_num_queries() );
 	}
 
 	/**

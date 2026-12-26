@@ -26,6 +26,18 @@ final class CodeRegistrations {
 	public const OPTION = 'nf_code_registered';
 
 	/**
+	 * Option holding the exported snapshots (not autoloaded; only the report reads it).
+	 */
+	public const SNAPSHOTS = 'nf_code_snapshots';
+
+	/**
+	 * Records read in this request.
+	 *
+	 * @var array<string,array<string,array<string,mixed>>>|null
+	 */
+	private static ?array $memo = null;
+
+	/**
 	 * Items a registrar had to register itself in this request, as `kind:key`.
 	 *
 	 * @var array<string,bool>
@@ -52,6 +64,16 @@ final class CodeRegistrations {
 	}
 
 	/**
+	 * Forget what this request read or did (tests).
+	 *
+	 * @return void
+	 */
+	public static function forget(): void {
+		self::$memo     = null;
+		self::$fallback = array();
+	}
+
+	/**
 	 * Note that a registrar registered a marked item because no code did.
 	 *
 	 * @param string $kind Bundle kind.
@@ -70,8 +92,9 @@ final class CodeRegistrations {
 	 * @return array<int,array{kind:string,key:string}> The items marked.
 	 */
 	public function mark( array $selection, string $domain ): array {
-		$records = self::records();
-		$moved   = array();
+		$records   = self::records();
+		$snapshots = self::snapshots();
+		$moved     = array();
 		foreach ( array_keys( Bundle::KINDS ) as $kind ) {
 			if ( array() !== $selection && ! isset( $selection[ $kind ] ) ) {
 				continue;
@@ -87,8 +110,8 @@ final class CodeRegistrations {
 					'since'    => time(),
 					'by'       => get_current_user_id(),
 					'domain'   => $domain,
-					'snapshot' => $item,
 				);
+				$snapshots[ $kind ][ $key ] = $item;
 				$moved[]                  = array(
 					'kind' => $kind,
 					'key'  => $key,
@@ -96,6 +119,7 @@ final class CodeRegistrations {
 			}
 		}
 		if ( array() !== $moved ) {
+			update_option( self::SNAPSHOTS, $snapshots, false );
 			self::save( $records );
 		}
 		return $moved;
@@ -108,12 +132,13 @@ final class CodeRegistrations {
 	 * @return array<int,array{kind:string,key:string}> The items taken back.
 	 */
 	public function takeBack( array $selection ): array {
-		$records = self::records();
-		$back    = array();
+		$records   = self::records();
+		$snapshots = self::snapshots();
+		$back      = array();
 		foreach ( $selection as $kind => $keys ) {
 			foreach ( (array) $keys as $key ) {
 				if ( isset( $records[ $kind ][ $key ] ) ) {
-					unset( $records[ $kind ][ $key ] );
+					unset( $records[ $kind ][ $key ], $snapshots[ $kind ][ $key ] );
 					$back[] = array(
 						'kind' => (string) $kind,
 						'key'  => (string) $key,
@@ -122,6 +147,7 @@ final class CodeRegistrations {
 			}
 		}
 		if ( array() !== $back ) {
+			update_option( self::SNAPSHOTS, array_filter( $snapshots ), false );
 			self::save( array_filter( $records ) );
 		}
 		return $back;
@@ -137,7 +163,8 @@ final class CodeRegistrations {
 	 * @return array<int,array<string,mixed>>
 	 */
 	public function report(): array {
-		$out = array();
+		$out       = array();
+		$snapshots = self::snapshots();
 		foreach ( self::records() as $kind => $items ) {
 			foreach ( $items as $key => $record ) {
 				$current = $this->bundle->item( (string) $kind, (string) $key );
@@ -149,7 +176,7 @@ final class CodeRegistrations {
 					'by'      => (int) ( $record['by'] ?? 0 ),
 					'domain'  => (string) ( $record['domain'] ?? '' ),
 					'stored'  => null !== $current,
-					'changed' => null === $current ? array() : Bundle::diff( (array) ( $record['snapshot'] ?? array() ), $current ),
+					'changed' => null === $current ? array() : Bundle::diff( (array) ( $snapshots[ $kind ][ $key ] ?? array() ), $current ),
 				);
 			}
 		}
@@ -182,8 +209,23 @@ final class CodeRegistrations {
 	 * @return array<string,array<string,array<string,mixed>>>
 	 */
 	private static function records(): array {
-		$records = get_option( self::OPTION, array() );
-		return is_array( $records ) ? $records : array();
+		if ( null === self::$memo ) {
+			// From the autoloaded options: get_option() on a missing option costs a query per request without a persistent object cache.
+			$loaded     = wp_load_alloptions();
+			$records    = isset( $loaded[ self::OPTION ] ) ? maybe_unserialize( $loaded[ self::OPTION ] ) : array();
+			self::$memo = is_array( $records ) ? $records : array();
+		}
+		return self::$memo;
+	}
+
+	/**
+	 * The exported snapshots.
+	 *
+	 * @return array<string,array<string,array<string,mixed>>>
+	 */
+	private static function snapshots(): array {
+		$snapshots = get_option( self::SNAPSHOTS, array() );
+		return is_array( $snapshots ) ? $snapshots : array();
 	}
 
 	/**
@@ -193,6 +235,7 @@ final class CodeRegistrations {
 	 * @return void
 	 */
 	private static function save( array $records ): void {
+		self::$memo = $records;
 		update_option( self::OPTION, $records, true );
 	}
 }
