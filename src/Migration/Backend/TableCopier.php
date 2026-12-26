@@ -38,6 +38,7 @@ final class TableCopier {
 	 * @param array<string,scalar>|null $cursor Key of the last row copied, or null to start.
 	 * @param int                       $limit  Rows per batch.
 	 * @return array{copied:int,cursor:array<string,scalar>|null,done:bool} `cursor` is the key to pass next time.
+	 * @throws \InvalidArgumentException On an incomplete cursor.
 	 */
 	public function copy( TableSpec $spec, ?array $cursor, int $limit = 500 ): array {
 		$limit   = max( 1, min( 5000, $limit ) );
