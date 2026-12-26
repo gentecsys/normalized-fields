@@ -11,6 +11,7 @@ import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { copy, pencil, trash, unseen } from '@wordpress/icons';
 import { notify } from '../toasts/store';
+import { LockedNotice, definitionsLocked } from '../definitions/lock';
 import { pluralFromSingular } from '../posttypes/postTypeHelpers';
 import {
 	MAX_KEY,
@@ -327,6 +328,7 @@ function TitleCell( { item, onOpen } ) {
 }
 
 export default function TaxonomiesScreen( { onOpen } ) {
+	const locked = definitionsLocked();
 	const [ state, setState ] = useState( {
 		status: 'loading',
 		items: [],
@@ -596,15 +598,28 @@ export default function TaxonomiesScreen( { onOpen } ) {
 	return (
 		<section className="nf-admin__panel">
 			<div className="nf-list-bar">
-				<Button variant="primary" onClick={ () => setAdding( true ) }>
-					{ __( 'Add taxonomy', 'normalized-fields' ) }
-				</Button>
+				{ locked ? (
+					<LockedNotice />
+				) : (
+					<>
+						<Button
+							variant="primary"
+							onClick={ () => setAdding( true ) }
+						>
+							{ __( 'Add taxonomy', 'normalized-fields' ) }
+						</Button>
+					</>
+				) }
 			</div>
 			<div className="nf-card">
 				<DataViews
 					data={ data }
 					fields={ fields }
-					actions={ actions }
+					actions={
+						locked
+							? actions.filter( ( a ) => a.id === 'edit' )
+							: actions
+					}
 					view={ view }
 					onChangeView={ setView }
 					defaultLayouts={ DEFAULT_LAYOUTS }

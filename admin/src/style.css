@@ -2167,3 +2167,10 @@ a.nf-collection-title:focus-visible {
 .nf-network-sync__reports > li {
 	margin: 0 0 12px;
 }
+
+.nf-lock-fieldset {
+	border: 0;
+	margin: 0;
+	min-width: 0;
+	padding: 0;
+}

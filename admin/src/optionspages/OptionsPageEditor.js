@@ -9,6 +9,7 @@ import {
 } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { notify } from '../toasts/store';
+import { LockedNotice, definitionsLocked } from '../definitions/lock';
 import { BASE, loadPages } from './loadPages';
 import {
 	ICONS,
@@ -79,6 +80,7 @@ export default function OptionsPageEditor( {
 	onSaved,
 	onDirty,
 } ) {
+	const locked = definitionsLocked();
 	const isNew = slug === NEW_PAGE;
 	const [ state, setState ] = useState( { status: 'loading' } );
 	const [ page, setPage ] = useState( null );
@@ -295,7 +297,7 @@ export default function OptionsPageEditor( {
 			variant="primary"
 			type="submit"
 			isBusy={ busy }
-			disabled={ busy || ( ! dirty && ! isNew ) }
+			disabled={ busy || locked || ( ! dirty && ! isNew ) }
 			accessibleWhenDisabled
 		>
 			{ isNew
@@ -337,210 +339,222 @@ export default function OptionsPageEditor( {
 					) }
 					{ saveButton }
 				</div>
-				<div className="nf-builder__layout">
-					<div className="nf-builder__main">
-						<div className="nf-card nf-builder__card">
-							<TextControl
-								__nextHasNoMarginBottom
-								__next40pxDefaultSize
-								label={ __(
-									'Page title',
-									'normalized-fields'
-								) }
-								value={ form.title }
-								onChange={ ( v ) => set( 'title', v ) }
-								required
-								aria-invalid={ Boolean( errors.title ) }
-								help={ help( 'title', '' ) }
-							/>
-							<TextControl
-								__nextHasNoMarginBottom
-								__next40pxDefaultSize
-								label={ __( 'Menu slug', 'normalized-fields' ) }
-								value={ slugShown }
-								onChange={ ( v ) => {
-									setSlugTouched( true );
-									set( 'slug', v );
-								} }
-								aria-invalid={ Boolean( errors.slug ) }
-								help={ help(
-									'slug',
-									__(
-										'Made from the title. Changing it keeps saved values and updates location rules.',
-										'normalized-fields'
-									)
-								) }
-							/>
-							{ slugChanged && fixedRules.length > 0 && (
-								<Notice
-									className="nf-options-form__note"
-									status="warning"
-									isDismissible={ false }
-								>
-									{ sprintf(
-										/* translators: %s: collection titles. */
-										__(
-											'These collections are added in code, so their location rules keep the old slug: %s. Change the slug there too.',
-											'normalized-fields'
-										),
-										names( fixedRules )
-									) }
-								</Notice>
-							) }
-							<CheckboxControl
-								__nextHasNoMarginBottom
-								label={ __( 'Active', 'normalized-fields' ) }
-								checked={ form.active }
-								onChange={ ( v ) => set( 'active', v ) }
-								help={ __(
-									'An inactive page leaves the admin menu. Its values stay.',
-									'normalized-fields'
-								) }
-							/>
-						</div>
-						<div className="nf-card nf-builder__card">
-							<h3 className="nf-builder__subheading">
-								{ __( 'Saving', 'normalized-fields' ) }
-							</h3>
-							<div className="nf-settings__grid">
+				{ locked && <LockedNotice /> }
+				<fieldset disabled={ locked } className="nf-lock-fieldset">
+					<div className="nf-builder__layout">
+						<div className="nf-builder__main">
+							<div className="nf-card nf-builder__card">
 								<TextControl
 									__nextHasNoMarginBottom
 									__next40pxDefaultSize
 									label={ __(
-										'Update button',
+										'Page title',
 										'normalized-fields'
 									) }
-									value={ form.update_button }
-									placeholder={ __(
-										'Save changes',
-										'normalized-fields'
-									) }
-									onChange={ ( v ) =>
-										set( 'update_button', v )
-									}
+									value={ form.title }
+									onChange={ ( v ) => set( 'title', v ) }
+									required
+									aria-invalid={ Boolean( errors.title ) }
+									help={ help( 'title', '' ) }
 								/>
 								<TextControl
 									__nextHasNoMarginBottom
 									__next40pxDefaultSize
 									label={ __(
-										'Saved message',
+										'Menu slug',
 										'normalized-fields'
 									) }
-									value={ form.updated_message }
-									placeholder={ __(
-										'Changes saved.',
+									value={ slugShown }
+									onChange={ ( v ) => {
+										setSlugTouched( true );
+										set( 'slug', v );
+									} }
+									aria-invalid={ Boolean( errors.slug ) }
+									help={ help(
+										'slug',
+										__(
+											'Made from the title. Changing it keeps saved values and updates location rules.',
+											'normalized-fields'
+										)
+									) }
+								/>
+								{ slugChanged && fixedRules.length > 0 && (
+									<Notice
+										className="nf-options-form__note"
+										status="warning"
+										isDismissible={ false }
+									>
+										{ sprintf(
+											/* translators: %s: collection titles. */
+											__(
+												'These collections are added in code, so their location rules keep the old slug: %s. Change the slug there too.',
+												'normalized-fields'
+											),
+											names( fixedRules )
+										) }
+									</Notice>
+								) }
+								<CheckboxControl
+									__nextHasNoMarginBottom
+									label={ __(
+										'Active',
 										'normalized-fields'
 									) }
-									onChange={ ( v ) =>
-										set( 'updated_message', v )
-									}
+									checked={ form.active }
+									onChange={ ( v ) => set( 'active', v ) }
+									help={ __(
+										'An inactive page leaves the admin menu. Its values stay.',
+										'normalized-fields'
+									) }
 								/>
 							</div>
-							<TextControl
-								__nextHasNoMarginBottom
-								__next40pxDefaultSize
-								label={ __(
-									'Value location',
-									'normalized-fields'
-								) }
-								value={ form.post_id }
-								onChange={ ( v ) => set( 'post_id', v ) }
-								aria-invalid={ Boolean( errors.post_id ) }
-								help={ help(
-									'post_id',
-									__(
-										'Leave empty to keep values with the other options pages. Enter a prefix such as my_store to keep them apart.',
+							<div className="nf-card nf-builder__card">
+								<h3 className="nf-builder__subheading">
+									{ __( 'Saving', 'normalized-fields' ) }
+								</h3>
+								<div className="nf-settings__grid">
+									<TextControl
+										__nextHasNoMarginBottom
+										__next40pxDefaultSize
+										label={ __(
+											'Update button',
+											'normalized-fields'
+										) }
+										value={ form.update_button }
+										placeholder={ __(
+											'Save changes',
+											'normalized-fields'
+										) }
+										onChange={ ( v ) =>
+											set( 'update_button', v )
+										}
+									/>
+									<TextControl
+										__nextHasNoMarginBottom
+										__next40pxDefaultSize
+										label={ __(
+											'Saved message',
+											'normalized-fields'
+										) }
+										value={ form.updated_message }
+										placeholder={ __(
+											'Changes saved.',
+											'normalized-fields'
+										) }
+										onChange={ ( v ) =>
+											set( 'updated_message', v )
+										}
+									/>
+								</div>
+								<TextControl
+									__nextHasNoMarginBottom
+									__next40pxDefaultSize
+									label={ __(
+										'Value location',
 										'normalized-fields'
-									)
-								) }
-							/>
+									) }
+									value={ form.post_id }
+									onChange={ ( v ) => set( 'post_id', v ) }
+									aria-invalid={ Boolean( errors.post_id ) }
+									help={ help(
+										'post_id',
+										__(
+											'Leave empty to keep values with the other options pages. Enter a prefix such as my_store to keep them apart.',
+											'normalized-fields'
+										)
+									) }
+								/>
+							</div>
 						</div>
+						<aside
+							className="nf-builder__side"
+							aria-label={ __(
+								'Menu settings',
+								'normalized-fields'
+							) }
+						>
+							<div className="nf-card nf-builder__card">
+								<h3 className="nf-builder__subheading">
+									{ __( 'Menu', 'normalized-fields' ) }
+								</h3>
+								<TextControl
+									__nextHasNoMarginBottom
+									__next40pxDefaultSize
+									label={ __(
+										'Menu title',
+										'normalized-fields'
+									) }
+									value={ form.menu_title }
+									onChange={ ( v ) => set( 'menu_title', v ) }
+									help={ __(
+										'Shown in the admin menu. Leave empty to use the page title.',
+										'normalized-fields'
+									) }
+								/>
+								<SelectControl
+									__nextHasNoMarginBottom
+									__next40pxDefaultSize
+									label={ __(
+										'Parent',
+										'normalized-fields'
+									) }
+									value={ form.parent }
+									options={ parentOptions }
+									onChange={ ( v ) => set( 'parent', v ) }
+									aria-invalid={ Boolean( errors.parent ) }
+									help={ help( 'parent', '' ) }
+								/>
+								<TextControl
+									__nextHasNoMarginBottom
+									__next40pxDefaultSize
+									label={ __(
+										'Menu position',
+										'normalized-fields'
+									) }
+									value={ form.position }
+									onChange={ ( v ) => set( 'position', v ) }
+									inputMode="numeric"
+									aria-invalid={ Boolean( errors.position ) }
+									help={ help(
+										'position',
+										__(
+											'Leave empty to place it after the other menus.',
+											'normalized-fields'
+										)
+									) }
+								/>
+								<SelectControl
+									__nextHasNoMarginBottom
+									__next40pxDefaultSize
+									label={ __(
+										'Capability',
+										'normalized-fields'
+									) }
+									value={ form.capability }
+									options={ capabilityOptions }
+									onChange={ ( v ) => set( 'capability', v ) }
+									help={ __(
+										'Who can open the page and save its values.',
+										'normalized-fields'
+									) }
+								/>
+								<IconPicker
+									value={ form.icon }
+									onChange={ ( v ) => set( 'icon', v ) }
+								/>
+								<CheckboxControl
+									__nextHasNoMarginBottom
+									label={ __(
+										'Open the first sub page from this menu',
+										'normalized-fields'
+									) }
+									checked={ form.redirect }
+									onChange={ ( v ) => set( 'redirect', v ) }
+								/>
+							</div>
+						</aside>
 					</div>
-					<aside
-						className="nf-builder__side"
-						aria-label={ __(
-							'Menu settings',
-							'normalized-fields'
-						) }
-					>
-						<div className="nf-card nf-builder__card">
-							<h3 className="nf-builder__subheading">
-								{ __( 'Menu', 'normalized-fields' ) }
-							</h3>
-							<TextControl
-								__nextHasNoMarginBottom
-								__next40pxDefaultSize
-								label={ __(
-									'Menu title',
-									'normalized-fields'
-								) }
-								value={ form.menu_title }
-								onChange={ ( v ) => set( 'menu_title', v ) }
-								help={ __(
-									'Shown in the admin menu. Leave empty to use the page title.',
-									'normalized-fields'
-								) }
-							/>
-							<SelectControl
-								__nextHasNoMarginBottom
-								__next40pxDefaultSize
-								label={ __( 'Parent', 'normalized-fields' ) }
-								value={ form.parent }
-								options={ parentOptions }
-								onChange={ ( v ) => set( 'parent', v ) }
-								aria-invalid={ Boolean( errors.parent ) }
-								help={ help( 'parent', '' ) }
-							/>
-							<TextControl
-								__nextHasNoMarginBottom
-								__next40pxDefaultSize
-								label={ __(
-									'Menu position',
-									'normalized-fields'
-								) }
-								value={ form.position }
-								onChange={ ( v ) => set( 'position', v ) }
-								inputMode="numeric"
-								aria-invalid={ Boolean( errors.position ) }
-								help={ help(
-									'position',
-									__(
-										'Leave empty to place it after the other menus.',
-										'normalized-fields'
-									)
-								) }
-							/>
-							<SelectControl
-								__nextHasNoMarginBottom
-								__next40pxDefaultSize
-								label={ __(
-									'Capability',
-									'normalized-fields'
-								) }
-								value={ form.capability }
-								options={ capabilityOptions }
-								onChange={ ( v ) => set( 'capability', v ) }
-								help={ __(
-									'Who can open the page and save its values.',
-									'normalized-fields'
-								) }
-							/>
-							<IconPicker
-								value={ form.icon }
-								onChange={ ( v ) => set( 'icon', v ) }
-							/>
-							<CheckboxControl
-								__nextHasNoMarginBottom
-								label={ __(
-									'Open the first sub page from this menu',
-									'normalized-fields'
-								) }
-								checked={ form.redirect }
-								onChange={ ( v ) => set( 'redirect', v ) }
-							/>
-						</div>
-					</aside>
-				</div>
+				</fieldset>
 				<div className="nf-builder__footer">
 					<span className="nf-builder__status">{ statusText }</span>
 					{ saveButton }

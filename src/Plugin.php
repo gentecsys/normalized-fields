@@ -708,6 +708,7 @@ final class Plugin {
 		$services[] = $adapters;
 		$services[] = self::mirror();
 		$services[] = new Rest\AdminSettingsController( new Core\PluginSettings() );
+		$services[] = new Definitions\ProductionLock( new Core\PluginSettings() );
 		$services[] = new Rest\AdminToolsController( self::jobs(), new Migration\ScanReport(), adapters: $adapters );
 		$services[] = new Rest\AdminSchemaController( self::localRegistry() );
 		$services[] = new Rest\AdminAiController( new Ai\CollectionGenerator( new Ai\AiSettings(), new Ai\CallLog(), new Ai\CoreModel() ) );

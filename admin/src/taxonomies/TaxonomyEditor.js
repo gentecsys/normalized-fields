@@ -10,6 +10,7 @@ import {
 } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { notify } from '../toasts/store';
+import { LockedNotice, definitionsLocked } from '../definitions/lock';
 import { TypeChoices } from './TaxonomiesScreen';
 import {
 	LABEL_FIELDS,
@@ -86,6 +87,7 @@ function Panel( { title, children } ) {
 // The edit page of a stored taxonomy: `taxKey` is its key; `onBack` and `onDirty( boolean )`
 // connect it to the screen router, as in the post type editor.
 export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
+	const locked = definitionsLocked();
 	const [ state, setState ] = useState( { status: 'loading' } );
 	const [ stored, setStored ] = useState( null );
 	const [ choices, setChoices ] = useState( [] );
@@ -287,7 +289,7 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 						variant="primary"
 						type="submit"
 						isBusy={ busy }
-						disabled={ busy }
+						disabled={ busy || locked }
 						accessibleWhenDisabled
 					>
 						{ __( 'Save taxonomy', 'normalized-fields' ) }
@@ -298,220 +300,231 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 						{ notice }
 					</Notice>
 				) }
-				<Panel title={ __( 'Basic settings', 'normalized-fields' ) }>
-					<TextControl
-						{ ...field( 'singular' ) }
-						label={ __( 'Singular label', 'normalized-fields' ) }
-						required
-					/>
-					<TextControl
-						{ ...field( 'plural' ) }
-						label={ __( 'Plural label', 'normalized-fields' ) }
-					/>
-					<TextControl
-						__nextHasNoMarginBottom
-						__next40pxDefaultSize
-						label={ __( 'Key', 'normalized-fields' ) }
-						help={ __(
-							'The key is fixed after the taxonomy is created: its terms are stored under it.',
-							'normalized-fields'
+				{ locked && <LockedNotice /> }
+				<fieldset disabled={ locked } className="nf-lock-fieldset">
+					<Panel
+						title={ __( 'Basic settings', 'normalized-fields' ) }
+					>
+						<TextControl
+							{ ...field( 'singular' ) }
+							label={ __(
+								'Singular label',
+								'normalized-fields'
+							) }
+							required
+						/>
+						<TextControl
+							{ ...field( 'plural' ) }
+							label={ __( 'Plural label', 'normalized-fields' ) }
+						/>
+						<TextControl
+							__nextHasNoMarginBottom
+							__next40pxDefaultSize
+							label={ __( 'Key', 'normalized-fields' ) }
+							help={ __(
+								'The key is fixed after the taxonomy is created: its terms are stored under it.',
+								'normalized-fields'
+							) }
+							value={ form.key }
+							readOnly
+						/>
+						<TextareaControl
+							__nextHasNoMarginBottom
+							label={ __( 'Description', 'normalized-fields' ) }
+							value={ form.description }
+							onChange={ set( 'description' ) }
+						/>
+						{ check(
+							'active',
+							__( 'Active', 'normalized-fields' ),
+							__(
+								'An inactive taxonomy is not registered; its terms stay in the database.',
+								'normalized-fields'
+							)
 						) }
-						value={ form.key }
-						readOnly
-					/>
-					<TextareaControl
-						__nextHasNoMarginBottom
-						label={ __( 'Description', 'normalized-fields' ) }
-						value={ form.description }
-						onChange={ set( 'description' ) }
-					/>
-					{ check(
-						'active',
-						__( 'Active', 'normalized-fields' ),
-						__(
-							'An inactive taxonomy is not registered; its terms stay in the database.',
-							'normalized-fields'
-						)
-					) }
-				</Panel>
-				<Panel title={ __( 'Post types', 'normalized-fields' ) }>
-					<p className="nf-muted">
-						{ __(
-							'Terms of this taxonomy can be set on these post types, including post types made in NF.',
-							'normalized-fields'
-						) }
-					</p>
-					<TypeChoices
-						choices={ choices }
-						value={ form.object_types }
-						onChange={ set( 'object_types' ) }
-						invalid={ !! errors.object_types }
-					/>
-					{ errors.object_types && (
-						<p className="nf-options-form__error" role="alert">
-							{ errors.object_types }
+					</Panel>
+					<Panel title={ __( 'Post types', 'normalized-fields' ) }>
+						<p className="nf-muted">
+							{ __(
+								'Terms of this taxonomy can be set on these post types, including post types made in NF.',
+								'normalized-fields'
+							) }
 						</p>
-					) }
-					{ check(
-						'hierarchical',
-						__( 'Hierarchical', 'normalized-fields' ),
-						__(
-							'Terms can have a parent, like categories. Off: flat, like tags.',
-							'normalized-fields'
-						)
-					) }
-				</Panel>
-				<Panel title={ __( 'Labels', 'normalized-fields' ) }>
-					<p className="nf-muted">
-						{ __(
-							'Labels are made from the singular and plural labels. Change one to use your own text; clear it to go back to the generated text.',
-							'normalized-fields'
+						<TypeChoices
+							choices={ choices }
+							value={ form.object_types }
+							onChange={ set( 'object_types' ) }
+							invalid={ !! errors.object_types }
+						/>
+						{ errors.object_types && (
+							<p className="nf-options-form__error" role="alert">
+								{ errors.object_types }
+							</p>
 						) }
-					</p>
-					<div className="nf-post-type-labels">
-						{ LABEL_FIELDS.map( ( { key } ) => (
-							<TextControl
-								key={ key }
-								__nextHasNoMarginBottom
-								__next40pxDefaultSize
-								label={ LABEL_TEXT[ key ] }
-								value={ labelValue( key ) }
-								onChange={ setLabel( key ) }
-							/>
-						) ) }
-					</div>
-				</Panel>
-				<Panel title={ __( 'Visibility', 'normalized-fields' ) }>
-					{ check(
-						'public',
-						__( 'Public', 'normalized-fields' ),
-						__(
-							'Visitors can see term pages on the site.',
-							'normalized-fields'
-						)
-					) }
-					{ check(
-						'show_ui',
-						__( 'Show an admin screen', 'normalized-fields' )
-					) }
-					{ check(
-						'show_in_menu',
-						__( 'Show in the admin menu', 'normalized-fields' )
-					) }
-					{ check(
-						'show_tagcloud',
-						__( 'Allow in tag clouds', 'normalized-fields' )
-					) }
-					{ check(
-						'show_in_quick_edit',
-						__( 'Show in quick edit', 'normalized-fields' )
-					) }
-					{ check(
-						'show_admin_column',
-						__(
-							'Show a column in the post list',
-							'normalized-fields'
-						)
-					) }
-					<SelectControl
-						__nextHasNoMarginBottom
-						__next40pxDefaultSize
-						label={ __(
-							'Box on the edit screen',
-							'normalized-fields'
+						{ check(
+							'hierarchical',
+							__( 'Hierarchical', 'normalized-fields' ),
+							__(
+								'Terms can have a parent, like categories. Off: flat, like tags.',
+								'normalized-fields'
+							)
 						) }
-						value={
-							META_BOX_OPTIONS.some(
-								( o ) => o.value === form.meta_box
+					</Panel>
+					<Panel title={ __( 'Labels', 'normalized-fields' ) }>
+						<p className="nf-muted">
+							{ __(
+								'Labels are made from the singular and plural labels. Change one to use your own text; clear it to go back to the generated text.',
+								'normalized-fields'
+							) }
+						</p>
+						<div className="nf-post-type-labels">
+							{ LABEL_FIELDS.map( ( { key } ) => (
+								<TextControl
+									key={ key }
+									__nextHasNoMarginBottom
+									__next40pxDefaultSize
+									label={ LABEL_TEXT[ key ] }
+									value={ labelValue( key ) }
+									onChange={ setLabel( key ) }
+								/>
+							) ) }
+						</div>
+					</Panel>
+					<Panel title={ __( 'Visibility', 'normalized-fields' ) }>
+						{ check(
+							'public',
+							__( 'Public', 'normalized-fields' ),
+							__(
+								'Visitors can see term pages on the site.',
+								'normalized-fields'
 							)
-								? form.meta_box
-								: 'default'
-						}
-						options={ META_BOX_OPTIONS }
-						onChange={ set( 'meta_box' ) }
-					/>
-				</Panel>
-				<Panel title={ __( 'URLs', 'normalized-fields' ) }>
-					<TextControl
-						{ ...field( 'rewrite_slug' ) }
-						label={ __( 'URL slug', 'normalized-fields' ) }
-						help={
-							errors.rewrite_slug ? (
-								<span className="nf-options-form__error">
-									{ errors.rewrite_slug }
-								</span>
-							) : (
-								__(
-									'Leave empty to use the key.',
-									'normalized-fields'
+						) }
+						{ check(
+							'show_ui',
+							__( 'Show an admin screen', 'normalized-fields' )
+						) }
+						{ check(
+							'show_in_menu',
+							__( 'Show in the admin menu', 'normalized-fields' )
+						) }
+						{ check(
+							'show_tagcloud',
+							__( 'Allow in tag clouds', 'normalized-fields' )
+						) }
+						{ check(
+							'show_in_quick_edit',
+							__( 'Show in quick edit', 'normalized-fields' )
+						) }
+						{ check(
+							'show_admin_column',
+							__(
+								'Show a column in the post list',
+								'normalized-fields'
+							)
+						) }
+						<SelectControl
+							__nextHasNoMarginBottom
+							__next40pxDefaultSize
+							label={ __(
+								'Box on the edit screen',
+								'normalized-fields'
+							) }
+							value={
+								META_BOX_OPTIONS.some(
+									( o ) => o.value === form.meta_box
 								)
-							)
-						}
-					/>
-					{ check(
-						'rewrite_with_front',
-						__(
-							'Use the permalink front base',
-							'normalized-fields'
-						)
-					) }
-					{ check(
-						'rewrite_hierarchical',
-						__( 'Hierarchical URLs', 'normalized-fields' ),
-						__(
-							'Child terms show their parents in the URL.',
-							'normalized-fields'
-						)
-					) }
-					<TextControl
-						{ ...field( 'query_var' ) }
-						label={ __( 'Query variable', 'normalized-fields' ) }
-						help={
-							errors.query_var ? (
-								<span className="nf-options-form__error">
-									{ errors.query_var }
-								</span>
-							) : (
-								__(
-									'Leave empty to use the key.',
-									'normalized-fields'
+									? form.meta_box
+									: 'default'
+							}
+							options={ META_BOX_OPTIONS }
+							onChange={ set( 'meta_box' ) }
+						/>
+					</Panel>
+					<Panel title={ __( 'URLs', 'normalized-fields' ) }>
+						<TextControl
+							{ ...field( 'rewrite_slug' ) }
+							label={ __( 'URL slug', 'normalized-fields' ) }
+							help={
+								errors.rewrite_slug ? (
+									<span className="nf-options-form__error">
+										{ errors.rewrite_slug }
+									</span>
+								) : (
+									__(
+										'Leave empty to use the key.',
+										'normalized-fields'
+									)
 								)
+							}
+						/>
+						{ check(
+							'rewrite_with_front',
+							__(
+								'Use the permalink front base',
+								'normalized-fields'
 							)
-						}
-					/>
-				</Panel>
-				<Panel title={ __( 'REST API', 'normalized-fields' ) }>
-					{ check(
-						'show_in_rest',
-						__( 'Show in the REST API', 'normalized-fields' ),
-						__(
-							'Needed for the block editor to show the terms box.',
-							'normalized-fields'
-						)
-					) }
-					<TextControl
-						{ ...field( 'rest_base' ) }
-						label={ __( 'REST base', 'normalized-fields' ) }
-						help={
-							errors.rest_base ? (
-								<span className="nf-options-form__error">
-									{ errors.rest_base }
-								</span>
-							) : (
-								__(
-									'Leave empty to use the key.',
-									'normalized-fields'
+						) }
+						{ check(
+							'rewrite_hierarchical',
+							__( 'Hierarchical URLs', 'normalized-fields' ),
+							__(
+								'Child terms show their parents in the URL.',
+								'normalized-fields'
+							)
+						) }
+						<TextControl
+							{ ...field( 'query_var' ) }
+							label={ __(
+								'Query variable',
+								'normalized-fields'
+							) }
+							help={
+								errors.query_var ? (
+									<span className="nf-options-form__error">
+										{ errors.query_var }
+									</span>
+								) : (
+									__(
+										'Leave empty to use the key.',
+										'normalized-fields'
+									)
 								)
+							}
+						/>
+					</Panel>
+					<Panel title={ __( 'REST API', 'normalized-fields' ) }>
+						{ check(
+							'show_in_rest',
+							__( 'Show in the REST API', 'normalized-fields' ),
+							__(
+								'Needed for the block editor to show the terms box.',
+								'normalized-fields'
 							)
-						}
-					/>
-				</Panel>
+						) }
+						<TextControl
+							{ ...field( 'rest_base' ) }
+							label={ __( 'REST base', 'normalized-fields' ) }
+							help={
+								errors.rest_base ? (
+									<span className="nf-options-form__error">
+										{ errors.rest_base }
+									</span>
+								) : (
+									__(
+										'Leave empty to use the key.',
+										'normalized-fields'
+									)
+								)
+							}
+						/>
+					</Panel>
+				</fieldset>
 				<div className="nf-builder__bar">
 					<Button
 						variant="primary"
 						type="submit"
 						isBusy={ busy }
-						disabled={ busy }
+						disabled={ busy || locked }
 						accessibleWhenDisabled
 					>
 						{ __( 'Save taxonomy', 'normalized-fields' ) }
