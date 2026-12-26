@@ -201,17 +201,17 @@ final class OutboxReplayer {
 	/**
 	 * Run a callback with the site that queued the entry as the current blog.
 	 *
-	 * @param int      $blog Blog ID, 0 for the current one.
-	 * @param callable $fn   Callback.
+	 * @param int      $blog     Blog ID, 0 for the current one.
+	 * @param callable $callback Callback.
 	 * @return void
 	 */
-	private function onSite( int $blog, callable $fn ): void {
+	private function onSite( int $blog, callable $callback ): void {
 		$switch = $blog > 0 && is_multisite() && get_current_blog_id() !== $blog;
 		if ( $switch ) {
 			switch_to_blog( $blog );
 		}
 		try {
-			$fn();
+			$callback();
 		} finally {
 			if ( $switch ) {
 				restore_current_blog();

@@ -99,7 +99,7 @@ final class FlakyPgsqlBackend implements BackendInterface {
 			throw new RuntimeException( 'value too long' );
 		}
 		if ( $this->down ) {
-			throw new PgsqlUnavailableException( 'connection refused', $this->breaker );
+			throw new PgsqlUnavailableException( 'connection refused', $this->breaker ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Test double.
 		}
 		return $this->inner->execute( $sql, $params );
 	}

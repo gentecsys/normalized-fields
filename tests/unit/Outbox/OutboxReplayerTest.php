@@ -148,8 +148,8 @@ class OutboxReplayerTest extends WP_UnitTestCase {
 	 */
 	public function test_open_breaker_waits_without_counting(): void {
 		$this->queueWrite( 5615, 'a' );
-		$before         = $this->outbox->pending();
-		$id             = array_key_first( $before );
+		$before            = $this->outbox->pending();
+		$id                = array_key_first( $before );
 		$this->db->down    = true;
 		$this->db->breaker = true;
 		$result            = $this->replayer->run( 5 );
