@@ -340,4 +340,30 @@ class TakeOverTest extends WP_UnitTestCase {
 		$this->assertSame( 200, rest_do_request( $request )->get_status() );
 		$this->assertArrayHasKey( 'to_cpt', $this->types->all() );
 	}
+
+	/**
+	 * A renamed item gets no pass for the new key, and a write needs an explicit selection.
+	 */
+	public function test_new_key_is_checked_and_selection_required(): void {
+		register_post_type( 'to_code', array( 'public' => true ) );
+		register_post_type( 'to_acf', array( 'public' => true ) );
+		update_option(
+			TakeOver::CPTUI_TYPES,
+			array(
+				'to_cpt' => array(
+					'name'  => 'to_cpt',
+					'label' => 'Books',
+				),
+			)
+		);
+		$chosen = $this->take->select( array( 'post_types' => array( 'to_cpt' ) ) );
+		$result = $this->bundle->apply( $chosen['bundle'], array( 'post_types:to_cpt' => array( 'action' => 'new_key', 'key' => 'to_acf' ) ), $chosen['take_over'] );
+		$this->assertArrayHasKey( 'post_types:to_acf', $result['errors'] );
+		$this->assertSame( array(), $result['saved'] );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		do_action( 'rest_api_init' );
+		$this->assertSame( 400, rest_do_request( new WP_REST_Request( 'POST', '/nf/v1/admin/definitions/take-over' ) )->get_status() );
+		$this->assertSame( array(), $this->types->all() );
+	}
 }

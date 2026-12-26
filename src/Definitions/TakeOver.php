@@ -306,22 +306,22 @@ final class TakeOver {
 			$caps   = is_array( $type->capability_type ) ? (string) reset( $type->capability_type ) : (string) $type->capability_type;
 			$rw     = is_array( $type->rewrite ) ? $type->rewrite : array();
 			$def    = array(
-				'key'              => $key,
-				'singular'         => (string) ( $labels['singular_name'] ?? $key ),
-				'plural'           => (string) ( $labels['name'] ?? '' ),
-				'description'      => (string) $type->description,
-				'labels'           => array_filter( $labels, 'is_string' ),
-				'public'           => (bool) $type->public,
-				'hierarchical'     => (bool) $type->hierarchical,
-				'has_archive'      => (bool) $type->has_archive,
-				'supports'         => $this->supports( array_keys( array_filter( get_all_post_type_supports( $key ) ) ), $notes ),
-				'show_in_rest'     => (bool) $type->show_in_rest,
-				'rest_base'        => (string) ( $type->rest_base ?: '' ),
-				'rewrite_slug'     => (string) ( $rw['slug'] ?? '' ) === $key ? '' : (string) ( $rw['slug'] ?? '' ),
+				'key'                => $key,
+				'singular'           => (string) ( $labels['singular_name'] ?? $key ),
+				'plural'             => (string) ( $labels['name'] ?? '' ),
+				'description'        => (string) $type->description,
+				'labels'             => array_filter( $labels, 'is_string' ),
+				'public'             => (bool) $type->public,
+				'hierarchical'       => (bool) $type->hierarchical,
+				'has_archive'        => (bool) $type->has_archive,
+				'supports'           => $this->supports( array_keys( array_filter( get_all_post_type_supports( $key ) ) ), $notes ),
+				'show_in_rest'       => (bool) $type->show_in_rest,
+				'rest_base'          => (string) ( $type->rest_base ?: '' ),
+				'rewrite_slug'       => (string) ( $rw['slug'] ?? '' ) === $key ? '' : (string) ( $rw['slug'] ?? '' ),
 				'rewrite_with_front' => (bool) ( $rw['with_front'] ?? true ),
-				'query_var'        => is_string( $type->query_var ) && $type->query_var !== $key ? $type->query_var : '',
-				'capability_type'  => '' === $caps ? 'post' : $caps,
-				'taxonomies'       => array_values( get_object_taxonomies( $key ) ),
+				'query_var'          => is_string( $type->query_var ) && $type->query_var !== $key ? $type->query_var : '',
+				'capability_type'    => '' === $caps ? 'post' : $caps,
+				'taxonomies'         => array_values( get_object_taxonomies( $key ) ),
 			);
 			if ( is_string( $type->menu_icon ) && '' !== $type->menu_icon ) {
 				$def['menu_icon'] = $type->menu_icon;
@@ -331,9 +331,6 @@ final class TakeOver {
 			}
 			if ( false === $type->rewrite ) {
 				$notes[] = 'rewrite_disabled';
-			}
-			if ( ! empty( $type->capabilities ) ) {
-				$notes[] = 'custom_capabilities';
 			}
 			$out[ $key ] = array(
 				'def'    => $def,

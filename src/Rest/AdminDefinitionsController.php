@@ -213,8 +213,12 @@ final class AdminDefinitionsController {
 		if ( null === $this->takeOver ) {
 			return $this->unavailable();
 		}
+		$selection = $this->selection( $request );
+		if ( array() === $selection ) {
+			return new \WP_Error( 'nf_selection_required', __( 'Choose what to take over.', 'normalized-fields' ), array( 'status' => 400 ) );
+		}
 		$choices = $request->get_param( 'choices' );
-		$chosen  = $this->takeOver->select( $this->selection( $request ) );
+		$chosen  = $this->takeOver->select( $selection );
 		$result  = $this->bundle->apply( $chosen['bundle'], is_array( $choices ) ? $choices : array(), $chosen['take_over'] );
 		if ( is_wp_error( $result ) ) {
 			return $result;

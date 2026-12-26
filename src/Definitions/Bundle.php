@@ -111,7 +111,7 @@ final class Bundle {
 		$items = array();
 		$valid = true;
 		foreach ( $plan as $row ) {
-			unset( $row['def'], $row['raw'] );
+			unset( $row['def'], $row['raw'], $row['take'] );
 			$valid   = $valid && ( 'skip' === $row['action'] || array() === $row['errors'] );
 			$items[] = $row;
 		}
@@ -157,7 +157,7 @@ final class Bundle {
 				continue;
 			}
 			$existing = 'replace' === $row['action'] && 'new' !== $row['status'] ? $row['target'] : '';
-			$result   = $this->save( $row['kind'], $row['def'], $existing );
+			$result   = $this->save( $row['kind'], $row['def'], $existing, ! empty( $row['take'] ) );
 			if ( is_wp_error( $result ) ) {
 				$errors[ $id ] = array( $result->get_error_message() );
 				continue;
@@ -247,8 +247,9 @@ final class Bundle {
 					}
 				}
 				if ( 'skip' !== $row['action'] && array() === $row['errors'] ) {
-					$own       = 'replace' === $row['action'] && $exists ? $key : '';
-					$validated = $this->validate( $kind, $raw, $this->taken( $kind, $own, $claimed ), '' !== $own || in_array( $id, $takeOver, true ) );
+					$own         = 'replace' === $row['action'] && $exists ? $key : '';
+					$row['take'] = ! $exists && $row['target'] === $key && in_array( $id, $takeOver, true );
+					$validated   = $this->validate( $kind, $raw, $this->taken( $kind, $own, $claimed ), '' !== $own || $row['take'] );
 					if ( is_wp_error( $validated ) ) {
 						$row['errors'] = array_merge( $row['errors'], self::messages( $validated ) );
 					} elseif ( 'options_pages' === $kind && ! isset( $stored[ $validated['slug'] ] ) && OptionsPageRegistry::clashesWithAdmin( $validated['slug'] ) ) {
@@ -313,12 +314,13 @@ final class Bundle {
 	 * @param string              $kind     Kind.
 	 * @param array<string,mixed> $def      Validated definition.
 	 * @param string              $existing Key being replaced, or '' to create.
+	 * @param bool                $takeOver Whether something else has registered the key and NF takes it over.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	private function save( string $kind, array $def, string $existing ): array|\WP_Error {
+	private function save( string $kind, array $def, string $existing, bool $takeOver = false ): array|\WP_Error {
 		return match ( $kind ) {
-			'post_types' => $this->types->save( $def, $existing ),
-			'taxonomies' => $this->taxonomies->save( $def, $existing ),
+			'post_types' => $this->types->save( $def, $existing, $takeOver ),
+			'taxonomies' => $this->taxonomies->save( $def, $existing, $takeOver ),
 			default      => $this->pages->save( $def, $existing ),
 		};
 	}

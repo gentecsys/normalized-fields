@@ -66,7 +66,7 @@ final class TaxonomyRegistry {
 	 * @param string              $existing Key being edited, or '' to create.
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	public function save( array $input, string $existing = '' ): array|\WP_Error {
+	public function save( array $input, string $existing = '', bool $takeOver = false ): array|\WP_Error {
 		$stored = $this->all();
 		if ( '' !== $existing ) {
 			if ( ! isset( $stored[ $existing ] ) ) {
@@ -78,7 +78,7 @@ final class TaxonomyRegistry {
 			$input = $input + $stored[ $existing ];
 		}
 		$taken = array_map( 'strval', array_keys( array_diff_key( $stored, array( $existing => 1 ) ) ) );
-		$def   = TaxonomyValidator::validate( $input, $taken, $this->lookups( '' !== $existing ) );
+		$def   = TaxonomyValidator::validate( $input, $taken, $this->lookups( '' !== $existing || $takeOver ) );
 		if ( is_wp_error( $def ) ) {
 			return $def;
 		}
