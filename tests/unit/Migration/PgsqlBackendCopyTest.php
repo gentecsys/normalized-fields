@@ -13,6 +13,7 @@ use NF\Backend\Pgsql\PgsqlConnection;
 use NF\Backend\PgsqlBackend;
 use NF\Install\Pgsql\PgsqlMigrator;
 use NF\Install\Upgrader;
+use NF\Migration\Backend\BackendCopyJob;
 use NF\Migration\Backend\TableCopier;
 use NF\Migration\Backend\TableSpec;
 
@@ -97,6 +98,82 @@ class PgsqlBackendCopyTest extends WP_UnitTestCase {
 		foreach ( $before as $table => $rows ) {
 			$this->assertSame( $rows, $after[ $table ], "{$table} came back from PostgreSQL unchanged" );
 		}
+	}
+
+	/**
+	 * The copy job moves every table both ways and its verifier finds no mismatch between MySQL and PostgreSQL: text
+	 * keys that the two databases may order differently, JSON kept as written, slots with bit 63 set, NULL columns.
+	 * The state goes through JSON between steps, as the job runner stores it.
+	 */
+	public function test_copy_job_verifies_both_ways_with_zero_mismatches(): void {
+		$this->seed();
+		$keys = array( 'group_a', 'group-a', 'groupB', 'Group_c', 'group1', 'gröup_d', 'group a', 'group.e', '_first', '~last', 'Z', 'ä' );
+		foreach ( $keys as $i => $key ) {
+			$this->mysql->execute(
+				'INSERT INTO ' . $this->mysql->table( 'nf_definitions' ) . ' (kind, def_key, active, settings, updated, updated_by) VALUES (?, ?, 1, ?, ?, 0)',
+				array( 'collection', $key, '{"z":1, "a":[2,1]}', '2026-12-26 10:00:' . sprintf( '%02d', $i ) )
+			);
+		}
+		$my = $this->mysql;
+		$my->execute( 'INSERT INTO ' . $my->table( 'nf_fields' ) . ' (field_id, field_key, field_name, parent_id, data_table) VALUES (7, ?, ?, 0, ?)', array( 'field_a', 'a', 'str' ) );
+		$my->execute( 'INSERT INTO ' . $my->table( 'nf_pivot_sets' ) . ' (pivot_id, object_type, subtype) VALUES (3, 1, ?)', array( 'post' ) );
+		$my->execute( 'INSERT INTO ' . $my->table( 'nf_pivot_slots' ) . ' (pivot_id, repeater_id, slot, field_id) VALUES (3, 0, ?, 7), (3, 0, ?, 7), (3, 0, ?, 7)', array( 's10', 's2', 'i1' ) );
+		$my->execute( 'INSERT INTO ' . $my->table( 'nf_pivot' ) . ' (pivot_id, object_id, status, m1, m2) VALUES (3, 40, 1, 18446744073709551615, 9223372036854775808), (3, 41, 1, 5, NULL)' );
+		$my->execute( 'INSERT INTO ' . $my->table( 'nf_count' ) . ' (pivot_id, status, dim, val, day, n) VALUES (3, 1, ?, 5, ?, 2), (3, 1, ?, 5, ?, 1)', array( 'a01', '2026-01-02', 'A_02', '2026-01-02' ) );
+		$before = $this->allRows();
+
+		$pair  = array( $this->mysql, $this->pgsql );
+		$job   = new BackendCopyJob(
+			static function ( string $direction ) use ( $pair ): array {
+				return BackendCopyJob::TO_MYSQL === $direction ? array_reverse( $pair ) : $pair;
+			}
+		);
+		$state = $this->runJob( $job, BackendCopyJob::FROM_MYSQL );
+		$this->assertSame( array( '', array(), 0 ), array( $state['error'], $state['list'], $state['mismatches'] ), 'MySQL to PostgreSQL' );
+		$this->assertSame( count( $keys ) + 2, $this->pgCount( 'nf_definitions' ) );
+
+		foreach ( BackendCopyJob::tables() as $table ) {
+			$my->execute( 'DELETE FROM ' . $my->table( $table ) );
+		}
+		$state = $this->runJob( $job, BackendCopyJob::TO_MYSQL );
+		$this->assertSame( array( '', array(), 0 ), array( $state['error'], $state['list'], $state['mismatches'] ), 'PostgreSQL to MySQL' );
+		$this->assertSame( $before, $this->allRows() );
+	}
+
+	/**
+	 * Run the copy job to the end, two rows a batch.
+	 *
+	 * @param BackendCopyJob $job       Job.
+	 * @param string         $direction Direction.
+	 * @return array<string,mixed>
+	 */
+	private function runJob( BackendCopyJob $job, string $direction ): array {
+		$state = $job->init(
+			array(
+				'direction' => $direction,
+				'chunk'     => 2,
+			)
+		);
+		for ( $i = 0; $i < 5000 && ! $state['done']; $i++ ) {
+			$state = json_decode( (string) wp_json_encode( $job->step( $state ) ), true );
+		}
+		$this->assertTrue( $state['done'], 'The copy job never finished.' );
+		return $state;
+	}
+
+	/**
+	 * Every table the copy job moves, on MySQL, in key order.
+	 *
+	 * @return array<string,array<int,array<string,mixed>>>
+	 */
+	private function allRows(): array {
+		$out = array();
+		foreach ( BackendCopyJob::tables() as $table ) {
+			$spec = TableSpec::find( $table );
+			$this->assertNotNull( $spec );
+			$out[ $table ] = $this->mysql->select( 'SELECT * FROM ' . $this->mysql->table( $table ) . ' ORDER BY ' . implode( ', ', $spec->key ) );
+		}
+		return $out;
 	}
 
 	/**
@@ -213,7 +290,7 @@ class PgsqlBackendCopyTest extends WP_UnitTestCase {
 	}
 
 	private function clearMysql(): void {
-		foreach ( TableSpec::keyed() as $spec ) {
+		foreach ( array_merge( TableSpec::keyed(), TableSpec::structural() ) as $spec ) {
 			$this->mysql->execute( 'DELETE FROM ' . $this->mysql->table( $spec->table ) );
 		}
 	}
