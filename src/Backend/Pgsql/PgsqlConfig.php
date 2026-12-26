@@ -171,7 +171,7 @@ final class PgsqlConfig {
 		if ( 1 !== preg_match( '#^postgres(?:ql)?://#i', $url ) ) {
 			throw new InvalidArgumentException( 'NF_PGSQL_URL must start with postgresql://.' );
 		}
-		$parsed = parse_url( $url );
+		$parsed = parse_url( $url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- runs before WordPress is needed; the result is validated below.
 		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) ) {
 			throw new InvalidArgumentException( 'NF_PGSQL_URL is not a valid connection string.' );
 		}

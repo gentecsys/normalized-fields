@@ -5,6 +5,8 @@
  * @package NF
  */
 
+// phpcs:disable WordPress.NamingConventions.ValidVariableName,WordPress.PHP.DiscouragedPHPFunctions,WordPress.PHP.DevelopmentFunctions -- config properties are camelCase; putenv() drives the environment source.
+
 use NF\Backend\Pgsql\PgsqlConfig;
 use PHPUnit\Framework\TestCase;
 
