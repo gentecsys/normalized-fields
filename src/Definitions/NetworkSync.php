@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace NF\Definitions;
 
 use NF\Install\Upgrader;
+use NF\PostTypes\PostTypeRegistry;
+use NF\Taxonomies\TaxonomyRegistry;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -78,9 +80,10 @@ final class NetworkSync {
 		if ( count( $ids ) > self::MAX_SITES ) {
 			return new \WP_Error( 'nf_sync_too_many_sites', __( 'Too many sites in one push.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
+		$own     = $this->ownRegistrations( $bundle );
 		$reports = array();
 		foreach ( $ids as $id ) {
-			$reports[] = $this->site( $bundle, $id, (array) ( $choices[ $id ] ?? array() ), $dryRun );
+			$reports[] = $this->site( $bundle, $id, (array) ( $choices[ $id ] ?? array() ), $dryRun, $own );
 		}
 		return $reports;
 	}
@@ -92,9 +95,10 @@ final class NetworkSync {
 	 * @param int                 $id      Site id.
 	 * @param array<string,mixed> $choices Choices for this site.
 	 * @param bool                $dryRun  Only preview.
+	 * @param string[]            $own     `kind:key` of items this site's NF registers (see ownRegistrations()).
 	 * @return array<string,mixed>
 	 */
-	private function site( array $bundle, int $id, array $choices, bool $dryRun ): array {
+	private function site( array $bundle, int $id, array $choices, bool $dryRun, array $own ): array {
 		if ( null === get_site( $id ) ) {
 			return $this->report( $id, 'skipped', __( 'The site does not exist.', 'normalized-fields' ) );
 		}
@@ -107,7 +111,7 @@ final class NetworkSync {
 				return $this->report( $id, 'skipped', __( 'The NF database on this site needs an update first.', 'normalized-fields' ) );
 			}
 			$target = ( $this->bundleFactory )();
-			$result = $dryRun ? $target->preview( $bundle ) : $target->apply( $bundle, $choices );
+			$result = $dryRun ? $target->preview( $bundle, $own ) : $target->apply( $bundle, $choices, $own );
 			if ( is_wp_error( $result ) ) {
 				return $this->report( $id, 'failed', $result->get_error_message() );
 			}
@@ -121,6 +125,30 @@ final class NetworkSync {
 		} finally {
 			restore_current_blog();
 		}
+	}
+
+	/**
+	 * Post types and taxonomies of the bundle that this (the source) site stores. NF registers them on this site, and
+	 * switch_to_blog() keeps those registrations, so on the target they would look taken by code; they are not.
+	 *
+	 * @param array<string,mixed> $bundle Decoded bundle.
+	 * @return string[] `kind:key`.
+	 */
+	private function ownRegistrations( array $bundle ): array {
+		$registries = array(
+			'post_types' => new PostTypeRegistry(),
+			'taxonomies' => new TaxonomyRegistry(),
+		);
+		$out        = array();
+		foreach ( $registries as $kind => $registry ) {
+			foreach ( is_array( $bundle[ $kind ] ?? null ) ? $bundle[ $kind ] : array() as $def ) {
+				$key = is_array( $def ) && is_string( $def['key'] ?? null ) ? $def['key'] : '';
+				if ( '' !== $key && null !== $registry->find( $key ) ) {
+					$out[] = $kind . ':' . $key;
+				}
+			}
+		}
+		return $out;
 	}
 
 	/**

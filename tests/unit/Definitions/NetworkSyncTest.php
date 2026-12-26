@@ -111,4 +111,48 @@ class NetworkSyncTest extends WP_UnitTestCase {
 		$this->assertSame( $here, get_current_blog_id() );
 		$this->assertSame( array(), $this->ran );
 	}
+
+	/**
+	 * A post type the source site stores and registers is pushed to another site: the preview calls it new, the push
+	 * stores it there, and the source keeps its own copy.
+	 */
+	public function test_push_stores_definition_on_target_site(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		grant_super_admin( get_current_user_id() );
+		$here = get_current_blog_id();
+		if ( ! \NF\Install\Upgrader::isCurrent() ) {
+			( new \NF\Install\Upgrader() )->maybe_upgrade();
+		}
+		$saved = ( new PostTypeRegistry() )->save(
+			array(
+				'key'      => 'nf_sync_src',
+				'singular' => 'Source',
+				'plural'   => 'Sources',
+			)
+		);
+		$this->assertIsArray( $saved );
+		register_post_type( 'nf_sync_src', array( 'public' => true ) );
+		$bundle = ( new Bundle( new PostTypeRegistry(), new TaxonomyRegistry(), new OptionsPageRegistry() ) )->export( array( 'post_types' => array( 'nf_sync_src' ) ) );
+		$other  = self::factory()->blog->create();
+		switch_to_blog( $other );
+		( new \NF\Install\Upgrader() )->maybe_upgrade();
+		restore_current_blog();
+
+		$pre = $this->sync()->preview( $bundle, array( $other ) );
+		$this->assertSame( 'dry_run', $pre[0]['status'] );
+		$this->assertTrue( $pre[0]['result']['valid'] );
+		$this->assertSame( 'new', $pre[0]['result']['items'][0]['status'] );
+		$out = $this->sync()->push( $bundle, array( $other ) );
+		$this->assertSame( 'ok', $out[0]['status'] );
+		switch_to_blog( $other );
+		$there = ( new PostTypeRegistry() )->find( 'nf_sync_src' );
+		restore_current_blog();
+		$this->assertSame( 'Sources', $there['plural'] ?? null );
+		$this->assertSame( $here, get_current_blog_id() );
+		$this->assertNotNull( ( new PostTypeRegistry() )->find( 'nf_sync_src' ) );
+		unregister_post_type( 'nf_sync_src' );
+	}
 }
