@@ -23,9 +23,9 @@ defined( 'ABSPATH' ) || exit;
 final class Upgrader {
 
 	/**
-	 * Current schema version. 2 = 1.3 pivot tables added; 3 = 2.2a nf_dict added; 4 = 2.3 nf_archive added; 5 = decimals widened to DECIMAL(24,10) (M005WidenDecimals, before dbDelta); 6 = 2.2c nf_row_pivot added; 7 = 3.4a nf_count added; 8 = 3.4c nf_count_cache added; 9 = nf_pivot.title and by_title added (3.9c2d); 10 = by_field added to nf_text and nf_json (3.24); 11 = nf_pivot's keys end in object_id (M011PivotKeysByObject, before dbDelta); 12 = nf_options_history added (4.3g2); 13 = nf_definitions added (4.25a); 14 = definitions moved out of options (DefinitionsMover, 4.25d).
+	 * Current schema version. 2 = 1.3 pivot tables added; 3 = 2.2a nf_dict added; 4 = 2.3 nf_archive added; 5 = decimals widened to DECIMAL(24,10) (M005WidenDecimals, before dbDelta); 6 = 2.2c nf_row_pivot added; 7 = 3.4a nf_count added; 8 = 3.4c nf_count_cache added; 9 = nf_pivot.title and by_title added (3.9c2d); 10 = by_field added to nf_text and nf_json (3.24); 11 = nf_pivot's keys end in object_id (M011PivotKeysByObject, before dbDelta); 12 = nf_options_history added (4.3g2); 13 = nf_definitions added (4.25a); 14 = definitions moved out of options (DefinitionsMover, 4.25d); 15 = nf_outbox added (5.6a).
 	 */
-	public const SCHEMA_VERSION = 14;
+	public const SCHEMA_VERSION = 15;
 
 	/**
 	 * Option holding the installed schema version for the current site.

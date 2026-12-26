@@ -147,6 +147,17 @@ final class Schema {
   updated_by BIGINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY  (kind, def_key)
 ) {$charset};";
+		$sql[] = "CREATE TABLE {$p}nf_outbox (
+  outbox_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  op LONGTEXT NOT NULL,
+  object_type TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  object_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  created DATETIME NOT NULL,
+  attempts INT UNSIGNED NOT NULL DEFAULT 0,
+  last_error TEXT NOT NULL,
+  PRIMARY KEY  (outbox_id),
+  KEY by_object (object_type, object_id)
+) {$charset};";
 		foreach ( $sql as $statement ) {
 			dbDelta( self::withDisplayWidths( $statement ) );
 		}
