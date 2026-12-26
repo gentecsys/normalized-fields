@@ -48,6 +48,17 @@ tests_add_filter(
 			define( 'NF_PGSQL_SSLMODE', 'disable' );
 		}
 		require $nf_root . '/normalized-fields.php';
+		if ( $nf_diff_pgsql ) {
+			// The same steps the upgrade runs for PostgreSQL, before NF registers on plugins_loaded: until they have run,
+			// NF loads only the upgrade. No NF table is created on MySQL.
+			$migrator = NF\Backend\BackendFactory::migrator();
+			if ( null === $migrator ) {
+				throw new RuntimeException( 'NF_DIFF_PGSQL is set but PostgreSQL is not configured.' );
+			}
+			$migrator->run();
+			update_option( NF\Install\Upgrader::PGSQL_OPTION, NF\Backend\BackendFactory::pgsqlFingerprint(), true );
+			update_option( NF\Install\Upgrader::PGSQL_LOCATION_OPTION, NF\Backend\BackendFactory::pgsqlLocation(), true );
+		}
 		// NF has no Local JSON loader here: register the bench collection the way a theme would.
 		add_action(
 			'acf/include_fields',
@@ -64,15 +75,7 @@ tests_add_filter(
 tests_add_filter(
 	'init',
 	static function () use ( $nf_diff_pgsql ): void {
-		if ( $nf_diff_pgsql ) {
-			// The same steps the upgrade runs for PostgreSQL; no NF table is created on MySQL.
-			$migrator = NF\Backend\BackendFactory::migrator();
-			if ( null === $migrator ) {
-				throw new RuntimeException( 'NF_DIFF_PGSQL is set but PostgreSQL is not configured.' );
-			}
-			$migrator->run();
-			update_option( NF\Install\Upgrader::PGSQL_OPTION, NF\Backend\BackendFactory::pgsqlFingerprint(), true );
-		} else {
+		if ( ! $nf_diff_pgsql ) {
 			NF\Install\Schema::install();
 		}
 		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );

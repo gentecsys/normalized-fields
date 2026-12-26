@@ -809,6 +809,12 @@ final class Plugin {
 			require_once __DIR__ . '/functions/acf-class.php';
 			require_once __DIR__ . '/functions/acf-field.php';
 		}
+		// PostgreSQL is configured but this database has no NF tables yet: every other service would read or write
+		// tables that do not exist. Only the upgrade (admin notice, button, `wp nf upgrade`) runs until it creates them.
+		if ( Install\Upgrader::pgsqlSchemaPending() ) {
+			( new Install\Upgrader() )->register();
+			return;
+		}
 		foreach ( $this->services() as $service ) {
 			$service->register();
 		}

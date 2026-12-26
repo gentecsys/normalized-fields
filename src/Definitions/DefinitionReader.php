@@ -70,6 +70,13 @@ final class DefinitionReader {
 	private static ?DefinitionStore $store = null;
 
 	/**
+	 * Replaces the pending-schema check (tests).
+	 *
+	 * @var \Closure|null
+	 */
+	private static ?\Closure $pending = null;
+
+	/**
 	 * Active definitions read in this request, by blog id.
 	 *
 	 * @var array<int,array<string,array<string,array<string,mixed>>>>
@@ -122,6 +129,9 @@ final class DefinitionReader {
 			return self::$all[ $blog ][ $cache ];
 		}
 		$out = array();
+		if ( self::schemaPending() ) {
+			return $out;
+		}
 		try {
 			foreach ( self::store()->all( $kind ) as $key => $row ) {
 				$out[ $key ] = $withActive ? array( 'active' => $row['active'] ) + $row['settings'] : $row['settings'];
@@ -150,6 +160,9 @@ final class DefinitionReader {
 	 */
 	public static function replace( DefinitionKind $kind, array $defs ): bool {
 		$store = self::store();
+		if ( self::schemaPending() ) {
+			return false;
+		}
 		try {
 			$current = $store->all( $kind );
 		} catch ( PgsqlUnavailableException $e ) {
@@ -217,6 +230,17 @@ final class DefinitionReader {
 	}
 
 	/**
+	 * Answer the pending-schema check with a closure, or back to the real one with null. Forgets what was read.
+	 *
+	 * @param \Closure|null $check fn(): bool.
+	 * @return void
+	 */
+	public static function useSchemaCheck( ?\Closure $check ): void {
+		self::$pending = $check;
+		self::forget();
+	}
+
+	/**
 	 * Read through another store, or back to the default with null. Forgets what was read.
 	 *
 	 * @param DefinitionStore|null $store Store.
@@ -240,6 +264,17 @@ final class DefinitionReader {
 	}
 
 	/**
+	 * Whether PostgreSQL is configured but its tables have not been created. Reads then touch no table: there are no
+	 * definitions yet, and the upgrade (activation, the admin button or `wp nf upgrade`) is what creates them. The state
+	 * stays `ok` so the legacy options of an earlier version are still read.
+	 *
+	 * @return bool
+	 */
+	private static function schemaPending(): bool {
+		return null !== self::$pending ? (bool) ( self::$pending )() : Upgrader::pgsqlSchemaPending();
+	}
+
+	/**
 	 * The store.
 	 *
 	 * @return DefinitionStore
@@ -255,6 +290,9 @@ final class DefinitionReader {
 	 */
 	private static function loadActive(): array {
 		$blog = get_current_blog_id();
+		if ( self::schemaPending() ) {
+			return array();
+		}
 		try {
 			$out = self::readActive();
 		} catch ( PgsqlUnavailableException $e ) {
@@ -277,7 +315,7 @@ final class DefinitionReader {
 			}
 			return;
 		}
-		if ( ! Upgrader::isCurrent() ) {
+		if ( ! Upgrader::isCurrent() || self::schemaPending() ) {
 			return;
 		}
 		self::forget();
