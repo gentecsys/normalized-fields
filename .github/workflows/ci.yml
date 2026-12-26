@@ -265,6 +265,9 @@ jobs:
           NF_DIFF_REQUIRE: '1'
           NF_DIFF_PGSQL: '1'
         run: vendor/bin/phpunit -c phpunit-standalone.xml.dist
+      - name: PostgreSQL server log (failed statements)
+        if: failure()
+        run: docker logs "$(docker ps -q --filter ancestor=postgres:${{ matrix.pg }} | head -1)" 2>&1 | grep -A3 -E "ERROR|STATEMENT" | tail -60
 
   pgsql-schema:
     name: PostgreSQL schema and migrations (${{ matrix.pg }})

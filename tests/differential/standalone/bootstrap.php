@@ -39,11 +39,12 @@ tests_add_filter(
 	'muplugins_loaded',
 	static function () use ( $nf_root, $nf_diff_pgsql ): void {
 		if ( $nf_diff_pgsql ) {
-			define( 'NF_PGSQL_HOST', (string) ( getenv( 'NF_PGSQL_HOST' ) ?: '127.0.0.1' ) );
-			define( 'NF_PGSQL_PORT', (int) ( getenv( 'NF_PGSQL_PORT' ) ?: 5432 ) );
-			define( 'NF_PGSQL_DBNAME', (string) ( getenv( 'NF_PGSQL_DBNAME' ) ?: 'nftest' ) );
-			define( 'NF_PGSQL_USER', (string) ( getenv( 'NF_PGSQL_USER' ) ?: 'nf' ) );
-			define( 'NF_PGSQL_PASSWORD', (string) ( getenv( 'NF_PGSQL_PASSWORD' ) ?: 'nf' ) );
+			$env = static fn( string $name, string $default ): string => false !== getenv( $name ) && '' !== getenv( $name ) ? (string) getenv( $name ) : $default;
+			define( 'NF_PGSQL_HOST', $env( 'NF_PGSQL_HOST', '127.0.0.1' ) );
+			define( 'NF_PGSQL_PORT', (int) $env( 'NF_PGSQL_PORT', '5432' ) );
+			define( 'NF_PGSQL_DBNAME', $env( 'NF_PGSQL_DBNAME', 'nftest' ) );
+			define( 'NF_PGSQL_USER', $env( 'NF_PGSQL_USER', 'nf' ) );
+			define( 'NF_PGSQL_PASSWORD', $env( 'NF_PGSQL_PASSWORD', 'nf' ) );
 			define( 'NF_PGSQL_SSLMODE', 'disable' );
 		}
 		require $nf_root . '/normalized-fields.php';
