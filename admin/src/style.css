@@ -2145,3 +2145,25 @@ a.nf-collection-title:focus-visible {
 	outline: 2px solid var(--wp-admin-theme-color, #3858e9);
 	outline-offset: 2px;
 }
+
+/* Network sync screen (network admin). */
+.nf-network-sync__group {
+	border: 0;
+	margin: 0 0 16px;
+	padding: 0;
+}
+
+.nf-network-sync__group legend {
+	font-weight: 600;
+	margin-bottom: 8px;
+}
+
+.nf-network-sync__reports {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.nf-network-sync__reports > li {
+	margin: 0 0 12px;
+}
