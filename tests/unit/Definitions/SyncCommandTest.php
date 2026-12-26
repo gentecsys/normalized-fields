@@ -145,4 +145,52 @@ class SyncCommandTest extends WP_UnitTestCase {
 		$this->assertNotNull( ( new PostTypeRegistry() )->find( 'nf_sync_cli' ) );
 		restore_current_blog();
 	}
+
+	/**
+	 * --on-conflict=replace overwrites a site's changed copy and still imports the items the site lacks.
+	 */
+	public function test_replace_overwrites_changed_and_imports_new(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$this->become_super_admin();
+		if ( ! \NF\Install\Upgrader::isCurrent() ) {
+			( new \NF\Install\Upgrader() )->maybe_upgrade();
+		}
+		foreach ( array( 'nf_sync_a', 'nf_sync_b' ) as $key ) {
+			( new PostTypeRegistry() )->save(
+				array(
+					'key'      => $key,
+					'singular' => 'Source',
+					'plural'   => 'Sources',
+				)
+			);
+		}
+		$other = self::factory()->blog->create();
+		switch_to_blog( $other );
+		( new \NF\Install\Upgrader() )->maybe_upgrade();
+		( new PostTypeRegistry() )->save(
+			array(
+				'key'      => 'nf_sync_a',
+				'singular' => 'Target',
+				'plural'   => 'Targets',
+			)
+		);
+		restore_current_blog();
+
+		$lines = $this->run_cmd(
+			array(
+				'sites'       => (string) $other,
+				'post-types'  => 'nf_sync_a,nf_sync_b',
+				'on-conflict' => 'replace',
+			)
+		);
+		$this->assertContains( 'Site ' . $other . ': ok', $lines );
+		switch_to_blog( $other );
+		$a = ( new PostTypeRegistry() )->find( 'nf_sync_a' );
+		$b = ( new PostTypeRegistry() )->find( 'nf_sync_b' );
+		restore_current_blog();
+		$this->assertSame( 'Sources', $a['plural'] ?? null );
+		$this->assertSame( 'Sources', $b['plural'] ?? null );
+	}
 }
