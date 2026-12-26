@@ -1,6 +1,6 @@
 <?php
 /**
- * WP_Query integration on a PostgreSQL-named backend (WP 5.5c): nothing joins NF tables to core tables, and core-side collation lookups are skipped.
+ * Branch tests (a MySQL-backed double that reports itself as PostgreSQL, not PostgreSQL SQL coverage) for the WP_Query integration on a PostgreSQL-named backend (WP 5.5c): nothing joins NF tables to core tables, and core-side collation lookups are skipped.
  *
  * @package NF
  */
@@ -135,6 +135,7 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 		$this->pivot    = new Pivot( $db, $fields, $this->store );
 		$this->pivot_id = $this->pivot->setId( ObjectType::Post, self::TYPE );
 		$this->pivot->assignSlot( $this->pivot_id, 'field_t55c_price', 'i1' );
+		wp_cache_delete( 'titles_alike', 'nf_query' );
 		$this->context = new QueryContext( new NF_Test_Pgsql_Named_Backend( $db ), $this->pivot, $this->pivot->dictionary() );
 	}
 
@@ -142,6 +143,7 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 	 * Remove test data.
 	 */
 	public function tear_down() {
+		wp_cache_delete( 'titles_alike', 'nf_query' );
 		foreach ( $this->ids as $id ) {
 			$this->store->deleteObject( ObjectType::Post, $id );
 			wp_delete_post( $id, true );
@@ -169,7 +171,11 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 		);
 		$this->ids[] = $id;
 		$this->store->set( ObjectType::Post, $id, 'field_t55c_price', $price );
-		$this->pivot->sync( $this->pivot_id, $id, array( 'status' => 1 ) );
+		$this->pivot->sync( $this->pivot_id, $id, array(
+				'status' => 1,
+				'title'  => $title,
+			)
+		);
 		return $id;
 	}
 
@@ -184,11 +190,14 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Core's query is not given a join on the NF pivot table.
+	 * Core's query is not given a join on the NF pivot table; MySQL is (control).
 	 */
 	public function test_no_sort_join_into_core_sql(): void {
 		$this->make( 10, 'A' );
-		$this->assertNull( $this->context->clauses( $this->spec( array( array( 'pgwqprice', 'ASC' ) ) ) ) );
+		$spec = $this->spec( array( array( 'pgwqprice', 'ASC' ) ) );
+		$mine = new QueryContext( nf_db(), $this->pivot, $this->pivot->dictionary() );
+		$this->assertStringContainsString( 'nf_sort', (string) ( $mine->clauses( $spec )['join'] ?? '' ), 'MySQL control' );
+		$this->assertNull( $this->context->clauses( $spec ) );
 	}
 
 	/**
@@ -202,11 +211,60 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A title sort is left to core: core's collation cannot be compared with PostgreSQL's, and `SHOW FULL COLUMNS` is not asked of the core database.
+	 * A title sort is left to core, and `SHOW FULL COLUMNS` is not asked of the core database.
 	 */
 	public function test_title_sort_is_left_to_core(): void {
 		$this->make( 10, 'A' );
-		$this->expectException( UnsupportedQueryException::class );
-		$this->context->idsStrict( $this->spec( array( array( 'post_title', 'ASC' ) ) ) );
+		$seen = array();
+		$spy  = static function ( $sql ) use ( &$seen ) {
+			$seen[] = $sql;
+			return $sql;
+		};
+		add_filter( 'query', $spy );
+		try {
+			$this->context->idsStrict( $this->spec( array( array( 'post_title', 'ASC' ) ) ) );
+			$this->fail( 'Expected UnsupportedQueryException.' );
+		} catch ( UnsupportedQueryException $e ) {
+			$this->assertNotEmpty( $e->getMessage() );
+		} finally {
+			remove_filter( 'query', $spy );
+		}
+		foreach ( $seen as $sql ) {
+			$this->assertStringNotContainsStringIgnoringCase( 'SHOW FULL COLUMNS', $sql );
+		}
+	}
+
+	/**
+	 * A WP_Query answered by the posts_pre_query hook on this backend keeps NF's order and sends core no NF table.
+	 */
+	public function test_wp_query_short_circuit(): void {
+		$a    = $this->make( 30, 'A' );
+		$b    = $this->make( 10, 'B' );
+		$c    = $this->make( 20, 'C' );
+		$hook = new NF\Query\PreQuery( $this->context );
+		$hook->register();
+		$seen = array();
+		$spy  = static function ( $sql ) use ( &$seen ) {
+			$seen[] = $sql;
+			return $sql;
+		};
+		add_filter( 'query', $spy );
+		$q = new WP_Query(
+			array(
+				'post_type' => self::TYPE,
+				'meta_key'  => 'pgwqprice',
+				'orderby'   => 'meta_value_num',
+				'order'     => 'ASC',
+			)
+		);
+		remove_filter( 'query', $spy );
+		remove_filter( 'posts_pre_query', array( $hook, 'answer' ), 10 );
+		remove_filter( 'found_posts_query', array( $hook, 'foundPostsQuery' ), 10 );
+		remove_filter( 'found_posts', array( $hook, 'foundPosts' ), 1 );
+		$this->assertSame( array( $b, $c, $a ), wp_list_pluck( $q->posts, 'ID' ) );
+		$this->assertSame( 'short-circuit', $q->get( 'nf_mode' ) );
+		foreach ( $seen as $sql ) {
+			$this->assertStringNotContainsString( nf_db()->table( 'nf_pivot' ), $sql );
+		}
 	}
 }
