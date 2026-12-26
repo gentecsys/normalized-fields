@@ -22,11 +22,6 @@ final class TableSpec {
 	private const VALUE_KEY = array( 'object_type', 'object_id', 'field_id', 'row_id', 'position' );
 
 	/**
-	 * Network user value tables.
-	 */
-	private const USER_KEY = array( 'user_id', 'field_id', 'row_id', 'position' );
-
-	/**
 	 * Constructor.
 	 *
 	 * @param string   $table Logical table name (contracts/schema.sql, without prefix).
@@ -38,19 +33,21 @@ final class TableSpec {
 	) {}
 
 	/**
-	 * Tables with no identity column and no derived data, copied by key.
+	 * Tables with no identity column and no derived data, copied by key. `nf_meta` (schema version and environment
+	 * stamp) is never copied: each database keeps its own. The `nf_user_*` tables sit on the base prefix and need
+	 * `site_id = 0` on PostgreSQL, so they are left to a later step.
+	 *
+	 * Each copy reads and writes the site the backend currently points at; run it once per site.
 	 *
 	 * @return TableSpec[]
 	 */
 	public static function keyed(): array {
 		$out = array(
-			new self( 'nf_meta', array( 'meta_key' ) ),
 			new self( 'nf_archive', array( 'object_type', 'object_id' ) ),
 			new self( 'nf_definitions', array( 'kind', 'def_key' ) ),
 		);
 		foreach ( array( 'int', 'dec', 'date', 'str', 'text', 'json' ) as $type ) {
 			$out[] = new self( 'nf_' . $type, self::VALUE_KEY );
-			$out[] = new self( 'nf_user_' . $type, self::USER_KEY );
 		}
 		return $out;
 	}

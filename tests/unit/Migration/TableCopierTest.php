@@ -94,7 +94,7 @@ class TableCopierTest extends WP_UnitTestCase {
 		NF\Install\Schema::install();
 		$this->source = new MysqlBackend();
 		$this->target = new NF_Test_Copy_Target( $this->source );
-		foreach ( array( 'nf_int', 'nf_str', 'nf_meta' ) as $table ) {
+		foreach ( array( 'nf_int', 'nf_str', 'nf_dec' ) as $table ) {
 			$this->source->execute( 'DROP TABLE IF EXISTS `' . $this->target->table( $table ) . '`' );
 			$this->source->execute( 'CREATE TABLE `' . $this->target->table( $table ) . '` LIKE `' . $this->source->table( $table ) . '`' );
 			$this->source->execute( 'DELETE FROM `' . $this->source->table( $table ) . '`' );
@@ -103,14 +103,18 @@ class TableCopierTest extends WP_UnitTestCase {
 			$this->source->execute( 'INSERT INTO `' . $this->source->table( 'nf_int' ) . '` (object_type, object_id, field_id, row_id, position, value) VALUES (1, ?, 3, 0, 0, ?)', array( $i * 10, $i * 100 ) );
 		}
 		$this->source->execute( 'INSERT INTO `' . $this->source->table( 'nf_str' ) . '` (object_type, object_id, field_id, row_id, position, value) VALUES (1, 5, 4, 2, 1, ?)', array( 'hello' ) );
-		$this->source->execute( 'INSERT INTO `' . $this->source->table( 'nf_meta' ) . '` (meta_key, meta_value) VALUES (?, ?)', array( 'k1', 'v1' ) );
+		// Trailing key columns differ, and a lower trailing value follows a higher leading one.
+		$int = 'INSERT INTO `' . $this->source->table( 'nf_int' ) . '` (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, ?, ?, 1)';
+		foreach ( array( array( 1, 10, 3, 5, 2 ), array( 1, 10, 4, 0, 0 ), array( 1, 20, 1, 0, 0 ), array( 1, 20, 3, 0, 7 ) ) as $k ) {
+			$this->source->execute( $int, $k );
+		}
 	}
 
 	/**
 	 * Tear down: remove the copies.
 	 */
 	public function tear_down() {
-		foreach ( array( 'nf_int', 'nf_str', 'nf_meta' ) as $table ) {
+		foreach ( array( 'nf_int', 'nf_str', 'nf_dec' ) as $table ) {
 			$this->source->execute( 'DROP TABLE IF EXISTS `' . $this->target->table( $table ) . '`' );
 		}
 		parent::tear_down();
@@ -145,7 +149,7 @@ class TableCopierTest extends WP_UnitTestCase {
 	 * @return array<int,array<string,scalar|null>>
 	 */
 	private function rows( BackendInterface $db, string $table ): array {
-		return $db->select( 'SELECT * FROM `' . $db->table( $table ) . '` ORDER BY 1, 2' );
+		return $db->select( 'SELECT * FROM `' . $db->table( $table ) . '` ORDER BY 1, 2, 3, 4, 5' );
 	}
 
 	/**
@@ -153,7 +157,7 @@ class TableCopierTest extends WP_UnitTestCase {
 	 */
 	public function test_copies_all_rows_in_batches(): void {
 		$this->run( 'nf_int', 3 );
-		$this->assertCount( 7, $this->rows( $this->target, 'nf_int' ) );
+		$this->assertCount( 11, $this->rows( $this->target, 'nf_int' ) );
 		$this->assertSame( $this->rows( $this->source, 'nf_int' ), $this->rows( $this->target, 'nf_int' ) );
 	}
 
@@ -181,10 +185,25 @@ class TableCopierTest extends WP_UnitTestCase {
 	 * Text keys and several tables.
 	 */
 	public function test_string_key_and_text_tables(): void {
-		$this->run( 'nf_meta', 10 );
 		$this->run( 'nf_str', 10 );
-		$this->assertSame( $this->rows( $this->source, 'nf_meta' ), $this->rows( $this->target, 'nf_meta' ) );
 		$this->assertSame( $this->rows( $this->source, 'nf_str' ), $this->rows( $this->target, 'nf_str' ) );
+	}
+
+	/**
+	 * A cursor from one call resumes the next; an incomplete one is refused.
+	 */
+	public function test_resume_from_cursor(): void {
+		$spec   = TableSpec::find( 'nf_int' );
+		$copier = new TableCopier( $this->source, $this->target );
+		$first  = $copier->copy( $spec, null, 4 );
+		$this->assertFalse( $first['done'] );
+		$this->assertCount( 4, $this->rows( $this->target, 'nf_int' ) );
+		$second = $copier->copy( $spec, $first['cursor'], 100 );
+		$this->assertSame( 7, $second['copied'] );
+		$this->assertTrue( $second['done'] );
+		$this->assertSame( $this->rows( $this->source, 'nf_int' ), $this->rows( $this->target, 'nf_int' ) );
+		$this->expectException( InvalidArgumentException::class );
+		$copier->copy( $spec, array( 'object_type' => 1 ), 4 );
 	}
 
 	/**
@@ -201,7 +220,9 @@ class TableCopierTest extends WP_UnitTestCase {
 	 */
 	public function test_specs(): void {
 		$names = array_map( fn( TableSpec $s ): string => $s->table, TableSpec::keyed() );
-		$this->assertContains( 'nf_user_json', $names );
+		$this->assertContains( 'nf_json', $names );
+		$this->assertNotContains( 'nf_meta', $names );
+		$this->assertNotContains( 'nf_user_json', $names );
 		$this->assertNotContains( 'nf_fields', $names );
 		$this->assertNull( TableSpec::find( 'nf_pivot' ) );
 	}

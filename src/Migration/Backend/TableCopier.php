@@ -49,7 +49,10 @@ final class TableCopier {
 		if ( null !== $cursor ) {
 			$where = " WHERE ( {$cols} ) > ( " . implode( ', ', array_fill( 0, count( $spec->key ), '?' ) ) . ' )';
 			foreach ( $spec->key as $column ) {
-				$params[] = $cursor[ $column ] ?? '';
+				if ( ! isset( $cursor[ $column ] ) ) {
+					throw new \InvalidArgumentException( 'Incomplete copy cursor.' );
+				}
+				$params[] = $cursor[ $column ];
 			}
 		}
 		$params[] = $limit;
