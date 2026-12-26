@@ -27,7 +27,8 @@ class AdminNetworkSyncRestTest extends WP_UnitTestCase {
 		global $wp_rest_server;
 		$wp_rest_server = new WP_REST_Server();
 		$make           = static fn(): Bundle => new Bundle( new PostTypeRegistry(), new TaxonomyRegistry(), new OptionsPageRegistry() );
-		( new AdminNetworkSyncController( $make(), new NetworkSync( $make ) ) )->registerRoutes();
+		( new AdminNetworkSyncController( $make(), new NetworkSync( $make ) ) )->register();
+		do_action( 'rest_api_init', $wp_rest_server );
 	}
 
 	/**
