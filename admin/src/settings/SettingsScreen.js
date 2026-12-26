@@ -176,7 +176,8 @@ export default function SettingsScreen() {
 				// The AI agents' switch is saved with the AI settings; leave it out so this save cannot undo it.
 				data: Object.fromEntries(
 					Object.entries( values ).filter(
-						( [ key ] ) => key !== 'ai_writes'
+						( [ key ] ) =>
+							key !== 'ai_writes' && key !== 'ai_schema_writes'
 					)
 				),
 			} );

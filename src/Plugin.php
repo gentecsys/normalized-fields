@@ -723,6 +723,7 @@ final class Plugin {
 			$services[] = new PostTypes\PostTypesJsonSync( new PostTypes\PostTypeRegistry(), $json_sync );
 			$services[] = new Rest\AdminPostTypesController( new PostTypes\PostTypeRegistry(), self::jobs(), new PostTypes\LocationRules( new Collections\CollectionRepository() ), new PostTypes\PostTypeCollections( new Collections\CollectionRepository() ) );
 			$services[] = new Taxonomies\TaxonomyRegistrar();
+			$services[] = new Abilities\DefinitionAbilities( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry() );
 			$services[] = new Rest\AdminTaxonomiesController( new Taxonomies\TaxonomyRegistry() );
 			$bundle     = new Definitions\Bundle( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry(), self::optionsPageRegistry() );
 			$services[] = new Rest\AdminDefinitionsController( $bundle, new Definitions\CodeRegistrations( $bundle, self::optionsPageRegistry() ), new Definitions\TakeOver( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry() ) );
