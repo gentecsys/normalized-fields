@@ -64,6 +64,7 @@ final class TaxonomyRegistry {
 	 *
 	 * @param array<string,mixed> $input    Raw input.
 	 * @param string              $existing Key being edited, or '' to create.
+	 * @param bool                $takeOver Whether another registration holds the key and NF takes it over.
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public function save( array $input, string $existing = '', bool $takeOver = false ): array|\WP_Error {
