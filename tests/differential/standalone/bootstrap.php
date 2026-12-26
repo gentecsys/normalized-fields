@@ -32,9 +32,21 @@ if ( $nf_timber_autoload && file_exists( $nf_timber_autoload ) ) {
 	require_once $nf_timber_autoload;
 }
 
+// NF_DIFF_PGSQL=1 keeps WordPress on MySQL but puts NF's own tables on PostgreSQL (the NF_PGSQL_* constants).
+$nf_diff_pgsql = '1' === getenv( 'NF_DIFF_PGSQL' );
+
 tests_add_filter(
 	'muplugins_loaded',
-	static function () use ( $nf_root ): void {
+	static function () use ( $nf_root, $nf_diff_pgsql ): void {
+		if ( $nf_diff_pgsql ) {
+			$env = static fn( string $name, string $default ): string => false !== getenv( $name ) && '' !== getenv( $name ) ? (string) getenv( $name ) : $default;
+			define( 'NF_PGSQL_HOST', $env( 'NF_PGSQL_HOST', '127.0.0.1' ) );
+			define( 'NF_PGSQL_PORT', (int) $env( 'NF_PGSQL_PORT', '5432' ) );
+			define( 'NF_PGSQL_DBNAME', $env( 'NF_PGSQL_DBNAME', 'nftest' ) );
+			define( 'NF_PGSQL_USER', $env( 'NF_PGSQL_USER', 'nf' ) );
+			define( 'NF_PGSQL_PASSWORD', $env( 'NF_PGSQL_PASSWORD', 'nf' ) );
+			define( 'NF_PGSQL_SSLMODE', 'disable' );
+		}
 		require $nf_root . '/normalized-fields.php';
 		// NF has no Local JSON loader here: register the bench collection the way a theme would.
 		add_action(
@@ -51,8 +63,18 @@ tests_add_filter(
 
 tests_add_filter(
 	'init',
-	static function (): void {
-		NF\Install\Schema::install();
+	static function () use ( $nf_diff_pgsql ): void {
+		if ( $nf_diff_pgsql ) {
+			// The same steps the upgrade runs for PostgreSQL; no NF table is created on MySQL.
+			$migrator = NF\Backend\BackendFactory::migrator();
+			if ( null === $migrator ) {
+				throw new RuntimeException( 'NF_DIFF_PGSQL is set but PostgreSQL is not configured.' );
+			}
+			$migrator->run();
+			update_option( NF\Install\Upgrader::PGSQL_OPTION, NF\Backend\BackendFactory::pgsqlFingerprint(), true );
+		} else {
+			NF\Install\Schema::install();
+		}
 		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( NF\Bench\Dataset::POST_TYPE, array( 'public' => true ) );
 	},
