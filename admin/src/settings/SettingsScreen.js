@@ -365,6 +365,36 @@ export default function SettingsScreen() {
 				) }
 				<div className="nf-card nf-settings">
 					<h2 className="nf-settings__title">
+						{ __(
+							'Definitions in production',
+							'normalized-fields'
+						) }
+					</h2>
+					<p className="nf-muted">
+						{ __(
+							'On a site whose environment type is production, post types, taxonomies and options pages are read-only in the admin and for AI agents. Import and WP-CLI still work.',
+							'normalized-fields'
+						) }
+					</p>
+					<div className="nf-settings__group">
+						<CheckboxControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Allow editing post types, taxonomies and options pages in production',
+								'normalized-fields'
+							) }
+							checked={ values.allow_definition_edits === '1' }
+							onChange={ ( on ) =>
+								setValues( ( prev ) => ( {
+									...prev,
+									allow_definition_edits: on ? '1' : '0',
+								} ) )
+							}
+						/>
+					</div>
+				</div>
+				<div className="nf-card nf-settings">
+					<h2 className="nf-settings__title">
 						{ __( 'Guest forms', 'normalized-fields' ) }
 					</h2>
 					<p className="nf-muted">

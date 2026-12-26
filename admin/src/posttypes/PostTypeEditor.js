@@ -10,6 +10,7 @@ import {
 } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { notify } from '../toasts/store';
+import { LockedNotice, definitionsLocked } from '../definitions/lock';
 import CollectionLink from './CollectionLink';
 import MenuIconPicker from './MenuIconPicker';
 import { attachmentChanges } from '../taxonomies/taxonomyHelpers';
@@ -103,6 +104,7 @@ export default function PostTypeEditor( {
 	onSaved,
 	onDirty,
 } ) {
+	const locked = definitionsLocked();
 	const [ state, setState ] = useState( { status: 'loading' } );
 	const [ stored, setStored ] = useState( null );
 	const [ form, setForm ] = useState( formFromType() );
@@ -403,7 +405,7 @@ export default function PostTypeEditor( {
 			variant="primary"
 			type="submit"
 			isBusy={ busy }
-			disabled={ busy }
+			disabled={ busy || locked }
 			accessibleWhenDisabled
 		>
 			{ __( 'Save post type', 'normalized-fields' ) }
@@ -436,342 +438,378 @@ export default function PostTypeEditor( {
 						{ notice }
 					</Notice>
 				) }
-				<Panel title={ __( 'Basic settings', 'normalized-fields' ) }>
-					<TextControl
-						{ ...field( 'singular' ) }
-						label={ __( 'Singular label', 'normalized-fields' ) }
-						required
-					/>
-					<TextControl
-						{ ...field( 'plural' ) }
-						label={ __( 'Plural label', 'normalized-fields' ) }
-					/>
-					<TextControl
-						{ ...field( 'key' ) }
-						label={ __( 'Key', 'normalized-fields' ) }
-						required
-					/>
-					{ moving && (
-						<Notice status="warning" isDismissible={ false }>
-							{ posts > 0
-								? sprintf(
-										/* translators: 1: old key, 2: new key, 3: number of posts. */
-										__(
-											'Changing the key from “%1$s” to “%2$s” moves its %3$d posts to the new key in the background and updates the location rules of your collections. Theme templates and code that use the old key need the new one.',
-											'normalized-fields'
-										),
-										stored.key,
-										form.key,
-										posts
-									)
-								: sprintf(
-										/* translators: 1: old key, 2: new key. */
-										__(
-											'Changing the key from “%1$s” to “%2$s” updates the location rules of your collections. Theme templates and code that use the old key need the new one.',
-											'normalized-fields'
-										),
-										stored.key,
-										form.key
-									) }
-						</Notice>
-					) }
-					<TextareaControl
-						__nextHasNoMarginBottom
-						label={ __( 'Description', 'normalized-fields' ) }
-						value={ form.description }
-						onChange={ set( 'description' ) }
-					/>
-					<CheckboxControl
-						__nextHasNoMarginBottom
-						label={ __( 'Active', 'normalized-fields' ) }
-						help={ __(
-							'An inactive post type is not registered; its posts stay in the database.',
-							'normalized-fields'
-						) }
-						checked={ form.active }
-						onChange={ set( 'active' ) }
-					/>
-				</Panel>
-				<Panel title={ __( 'Labels', 'normalized-fields' ) }>
-					<p className="nf-muted">
-						{ __(
-							'Labels are made from the singular and plural labels. Change one to use your own text; clear it to go back to the generated text.',
-							'normalized-fields'
-						) }
-					</p>
-					<div className="nf-post-type-labels">
-						{ LABEL_FIELDS.map( ( { key } ) => (
-							<TextControl
-								key={ key }
-								__nextHasNoMarginBottom
-								__next40pxDefaultSize
-								label={ LABEL_TEXT[ key ] }
-								value={ labelValue( key ) }
-								onChange={ setLabel( key ) }
-							/>
-						) ) }
-					</div>
-				</Panel>
-				<Panel title={ __( 'Supports', 'normalized-fields' ) }>
-					<fieldset className="nf-post-type-supports">
-						<legend className="screen-reader-text">
-							{ __( 'Editor features', 'normalized-fields' ) }
-						</legend>
-						{ Object.keys( SUPPORT_LABELS ).map( ( support ) => (
-							<CheckboxControl
-								key={ support }
-								__nextHasNoMarginBottom
-								label={ SUPPORT_LABELS[ support ] || support }
-								checked={ form.supports.includes( support ) }
-								onChange={ ( on ) =>
-									toggleSupport( support, on )
-								}
-							/>
-						) ) }
-					</fieldset>
-				</Panel>
-				{ taxList.length > 0 && (
-					<Panel title={ __( 'Taxonomies', 'normalized-fields' ) }>
-						<fieldset className="nf-post-type-supports">
-							<legend className="screen-reader-text">
-								{ __( 'Taxonomies', 'normalized-fields' ) }
-							</legend>
-							{ taxList.map( ( t ) => (
-								<CheckboxControl
-									key={ t.key }
-									__nextHasNoMarginBottom
-									label={ t.plural || t.singular }
-									checked={ taxWanted.includes( t.key ) }
-									onChange={ ( on ) =>
-										setTaxWanted( ( keys ) =>
-											on
-												? [ ...keys, t.key ]
-												: keys.filter(
-														( k ) => k !== t.key
-													)
-										)
-									}
-								/>
-							) ) }
-						</fieldset>
-					</Panel>
-				) }
-				<Panel title={ __( 'Visibility', 'normalized-fields' ) }>
-					<CheckboxControl
-						__nextHasNoMarginBottom
-						label={ __( 'Public', 'normalized-fields' ) }
-						help={ __(
-							'Visitors can see these posts on the site.',
-							'normalized-fields'
-						) }
-						checked={ form.public }
-						onChange={ set( 'public' ) }
-					/>
-					<CheckboxControl
-						__nextHasNoMarginBottom
-						label={ __( 'Hierarchical', 'normalized-fields' ) }
-						help={ __(
-							'Posts can have a parent, like pages.',
-							'normalized-fields'
-						) }
-						checked={ form.hierarchical }
-						onChange={ set( 'hierarchical' ) }
-					/>
-					<MenuIconPicker
-						value={ form.menu_icon }
-						onChange={ set( 'menu_icon' ) }
-					/>
-					<TextControl
-						{ ...field( 'menu_position' ) }
-						label={ __( 'Menu position', 'normalized-fields' ) }
-						inputMode="numeric"
-					/>
-				</Panel>
-				<Panel title={ __( 'URLs', 'normalized-fields' ) }>
-					<CheckboxControl
-						__nextHasNoMarginBottom
-						label={ __(
-							'Has an archive page',
-							'normalized-fields'
-						) }
-						checked={ form.has_archive }
-						onChange={ set( 'has_archive' ) }
-					/>
-					<TextControl
-						{ ...field( 'rewrite_slug' ) }
-						label={ __( 'URL slug', 'normalized-fields' ) }
-						help={
-							errors.rewrite_slug ||
-							__(
-								'Leave empty to use the key.',
+				{ locked && <LockedNotice /> }
+				<fieldset disabled={ locked } className="nf-lock-fieldset">
+					<Panel
+						title={ __( 'Basic settings', 'normalized-fields' ) }
+					>
+						<TextControl
+							{ ...field( 'singular' ) }
+							label={ __(
+								'Singular label',
 								'normalized-fields'
-							)
-						}
-					/>
-					<CheckboxControl
-						__nextHasNoMarginBottom
-						label={ __(
-							'Put the blog front base before the slug',
-							'normalized-fields'
-						) }
-						checked={ form.rewrite_with_front }
-						onChange={ set( 'rewrite_with_front' ) }
-					/>
-					<TextControl
-						{ ...field( 'query_var' ) }
-						label={ __( 'Query variable', 'normalized-fields' ) }
-						help={
-							errors.query_var ||
-							__(
-								'Leave empty to use the default.',
-								'normalized-fields'
-							)
-						}
-					/>
-				</Panel>
-				<Panel title={ __( 'REST API', 'normalized-fields' ) }>
-					<CheckboxControl
-						__nextHasNoMarginBottom
-						label={ __(
-							'Show in the REST API',
-							'normalized-fields'
-						) }
-						help={ __(
-							'Needed for the block editor.',
-							'normalized-fields'
-						) }
-						checked={ form.show_in_rest }
-						onChange={ set( 'show_in_rest' ) }
-					/>
-					<TextControl
-						{ ...field( 'rest_base' ) }
-						label={ __( 'REST base', 'normalized-fields' ) }
-						help={
-							errors.rest_base ||
-							__(
-								'Leave empty to use the key.',
-								'normalized-fields'
-							)
-						}
-					/>
-				</Panel>
-				<Panel title={ __( 'Permissions', 'normalized-fields' ) }>
-					<SelectControl
-						__nextHasNoMarginBottom
-						__next40pxDefaultSize
-						label={ __( 'Capabilities like', 'normalized-fields' ) }
-						value={
-							form.capability_own ? 'own' : form.capability_type
-						}
-						options={ [
-							{
-								value: 'post',
-								label: __( 'Posts', 'normalized-fields' ),
-							},
-							{
-								value: 'page',
-								label: __( 'Pages', 'normalized-fields' ),
-							},
-							{
-								value: 'own',
-								label: __(
-									'Its own capabilities',
-									'normalized-fields'
-								),
-							},
-						] }
-						onChange={ ( value ) =>
-							setForm( ( f ) => ( {
-								...f,
-								capability_own: value === 'own',
-								capability_type:
-									value === 'own' ? f.capability_type : value,
-							} ) )
-						}
-					/>
-					{ form.capability_own && (
-						<fieldset className="nf-post-type-supports">
-							<legend>
-								{ __(
-									'Roles that can manage these posts',
-									'normalized-fields'
-								) }
-							</legend>
-							{ ( stored?.roles || [] ).map( ( role ) => (
-								<CheckboxControl
-									key={ role.slug }
-									__nextHasNoMarginBottom
-									label={ role.name }
-									checked={ form.capability_roles.includes(
-										role.slug
-									) }
-									disabled={ role.slug === 'administrator' }
-									onChange={ ( on ) =>
-										setForm( ( f ) => ( {
-											...f,
-											capability_roles: toggleRole(
-												f.capability_roles,
-												role.slug,
-												on
+							) }
+							required
+						/>
+						<TextControl
+							{ ...field( 'plural' ) }
+							label={ __( 'Plural label', 'normalized-fields' ) }
+						/>
+						<TextControl
+							{ ...field( 'key' ) }
+							label={ __( 'Key', 'normalized-fields' ) }
+							required
+						/>
+						{ moving && (
+							<Notice status="warning" isDismissible={ false }>
+								{ posts > 0
+									? sprintf(
+											/* translators: 1: old key, 2: new key, 3: number of posts. */
+											__(
+												'Changing the key from “%1$s” to “%2$s” moves its %3$d posts to the new key in the background and updates the location rules of your collections. Theme templates and code that use the old key need the new one.',
+												'normalized-fields'
 											),
-										} ) )
-									}
-								/>
-							) ) }
-							<p className="description">
-								{ __(
-									'Administrator always keeps access. Roles are granted the capabilities when you save.',
-									'normalized-fields'
-								) }
-							</p>
-						</fieldset>
-					) }
-				</Panel>
-				<Panel title={ __( 'Collections', 'normalized-fields' ) }>
-					{ ( stored?.collections || [] ).length === 0 ? (
-						<p className="description">
+											stored.key,
+											form.key,
+											posts
+										)
+									: sprintf(
+											/* translators: 1: old key, 2: new key. */
+											__(
+												'Changing the key from “%1$s” to “%2$s” updates the location rules of your collections. Theme templates and code that use the old key need the new one.',
+												'normalized-fields'
+											),
+											stored.key,
+											form.key
+										) }
+							</Notice>
+						) }
+						<TextareaControl
+							__nextHasNoMarginBottom
+							label={ __( 'Description', 'normalized-fields' ) }
+							value={ form.description }
+							onChange={ set( 'description' ) }
+						/>
+						<CheckboxControl
+							__nextHasNoMarginBottom
+							label={ __( 'Active', 'normalized-fields' ) }
+							help={ __(
+								'An inactive post type is not registered; its posts stay in the database.',
+								'normalized-fields'
+							) }
+							checked={ form.active }
+							onChange={ set( 'active' ) }
+						/>
+					</Panel>
+					<Panel title={ __( 'Labels', 'normalized-fields' ) }>
+						<p className="nf-muted">
 							{ __(
-								'No collection applies to these posts yet.',
+								'Labels are made from the singular and plural labels. Change one to use your own text; clear it to go back to the generated text.',
 								'normalized-fields'
 							) }
 						</p>
-					) : (
-						<ul className="nf-post-type-collections">
-							{ stored.collections.map( ( c ) => (
-								<li key={ c.key }>
-									<a
-										href={ `?page=nf&collection=${ encodeURIComponent( c.key ) }` }
-									>
-										{ c.title }
-									</a>
-									{ ! c.active && (
-										<span className="nf-badge nf-badge--neutral">
-											{ __( 'Off', 'normalized-fields' ) }
-										</span>
-									) }
-								</li>
+						<div className="nf-post-type-labels">
+							{ LABEL_FIELDS.map( ( { key } ) => (
+								<TextControl
+									key={ key }
+									__nextHasNoMarginBottom
+									__next40pxDefaultSize
+									label={ LABEL_TEXT[ key ] }
+									value={ labelValue( key ) }
+									onChange={ setLabel( key ) }
+								/>
 							) ) }
-						</ul>
+						</div>
+					</Panel>
+					<Panel title={ __( 'Supports', 'normalized-fields' ) }>
+						<fieldset className="nf-post-type-supports">
+							<legend className="screen-reader-text">
+								{ __( 'Editor features', 'normalized-fields' ) }
+							</legend>
+							{ Object.keys( SUPPORT_LABELS ).map(
+								( support ) => (
+									<CheckboxControl
+										key={ support }
+										__nextHasNoMarginBottom
+										label={
+											SUPPORT_LABELS[ support ] || support
+										}
+										checked={ form.supports.includes(
+											support
+										) }
+										onChange={ ( on ) =>
+											toggleSupport( support, on )
+										}
+									/>
+								)
+							) }
+						</fieldset>
+					</Panel>
+					{ taxList.length > 0 && (
+						<Panel
+							title={ __( 'Taxonomies', 'normalized-fields' ) }
+						>
+							<fieldset className="nf-post-type-supports">
+								<legend className="screen-reader-text">
+									{ __( 'Taxonomies', 'normalized-fields' ) }
+								</legend>
+								{ taxList.map( ( t ) => (
+									<CheckboxControl
+										key={ t.key }
+										__nextHasNoMarginBottom
+										label={ t.plural || t.singular }
+										checked={ taxWanted.includes( t.key ) }
+										onChange={ ( on ) =>
+											setTaxWanted( ( keys ) =>
+												on
+													? [ ...keys, t.key ]
+													: keys.filter(
+															( k ) => k !== t.key
+														)
+											)
+										}
+									/>
+								) ) }
+							</fieldset>
+						</Panel>
 					) }
-					<CollectionLink
-						withNone={ false }
-						value={ effectiveLink }
-						onChange={ setLink }
-						templates={ stored?.templates || [] }
-						choices={ attachable }
-					/>
-					<Button
-						variant="secondary"
-						onClick={ addLink }
-						isBusy={ linking }
-						disabled={ linking || ! linkPayload( effectiveLink ) }
-						accessibleWhenDisabled
-					>
-						{ link.action === 'attach'
-							? __( 'Attach collection', 'normalized-fields' )
-							: __( 'Create collection', 'normalized-fields' ) }
-					</Button>
-				</Panel>
+					<Panel title={ __( 'Visibility', 'normalized-fields' ) }>
+						<CheckboxControl
+							__nextHasNoMarginBottom
+							label={ __( 'Public', 'normalized-fields' ) }
+							help={ __(
+								'Visitors can see these posts on the site.',
+								'normalized-fields'
+							) }
+							checked={ form.public }
+							onChange={ set( 'public' ) }
+						/>
+						<CheckboxControl
+							__nextHasNoMarginBottom
+							label={ __( 'Hierarchical', 'normalized-fields' ) }
+							help={ __(
+								'Posts can have a parent, like pages.',
+								'normalized-fields'
+							) }
+							checked={ form.hierarchical }
+							onChange={ set( 'hierarchical' ) }
+						/>
+						<MenuIconPicker
+							value={ form.menu_icon }
+							onChange={ set( 'menu_icon' ) }
+						/>
+						<TextControl
+							{ ...field( 'menu_position' ) }
+							label={ __( 'Menu position', 'normalized-fields' ) }
+							inputMode="numeric"
+						/>
+					</Panel>
+					<Panel title={ __( 'URLs', 'normalized-fields' ) }>
+						<CheckboxControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Has an archive page',
+								'normalized-fields'
+							) }
+							checked={ form.has_archive }
+							onChange={ set( 'has_archive' ) }
+						/>
+						<TextControl
+							{ ...field( 'rewrite_slug' ) }
+							label={ __( 'URL slug', 'normalized-fields' ) }
+							help={
+								errors.rewrite_slug ||
+								__(
+									'Leave empty to use the key.',
+									'normalized-fields'
+								)
+							}
+						/>
+						<CheckboxControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Put the blog front base before the slug',
+								'normalized-fields'
+							) }
+							checked={ form.rewrite_with_front }
+							onChange={ set( 'rewrite_with_front' ) }
+						/>
+						<TextControl
+							{ ...field( 'query_var' ) }
+							label={ __(
+								'Query variable',
+								'normalized-fields'
+							) }
+							help={
+								errors.query_var ||
+								__(
+									'Leave empty to use the default.',
+									'normalized-fields'
+								)
+							}
+						/>
+					</Panel>
+					<Panel title={ __( 'REST API', 'normalized-fields' ) }>
+						<CheckboxControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Show in the REST API',
+								'normalized-fields'
+							) }
+							help={ __(
+								'Needed for the block editor.',
+								'normalized-fields'
+							) }
+							checked={ form.show_in_rest }
+							onChange={ set( 'show_in_rest' ) }
+						/>
+						<TextControl
+							{ ...field( 'rest_base' ) }
+							label={ __( 'REST base', 'normalized-fields' ) }
+							help={
+								errors.rest_base ||
+								__(
+									'Leave empty to use the key.',
+									'normalized-fields'
+								)
+							}
+						/>
+					</Panel>
+					<Panel title={ __( 'Permissions', 'normalized-fields' ) }>
+						<SelectControl
+							__nextHasNoMarginBottom
+							__next40pxDefaultSize
+							label={ __(
+								'Capabilities like',
+								'normalized-fields'
+							) }
+							value={
+								form.capability_own
+									? 'own'
+									: form.capability_type
+							}
+							options={ [
+								{
+									value: 'post',
+									label: __( 'Posts', 'normalized-fields' ),
+								},
+								{
+									value: 'page',
+									label: __( 'Pages', 'normalized-fields' ),
+								},
+								{
+									value: 'own',
+									label: __(
+										'Its own capabilities',
+										'normalized-fields'
+									),
+								},
+							] }
+							onChange={ ( value ) =>
+								setForm( ( f ) => ( {
+									...f,
+									capability_own: value === 'own',
+									capability_type:
+										value === 'own'
+											? f.capability_type
+											: value,
+								} ) )
+							}
+						/>
+						{ form.capability_own && (
+							<fieldset className="nf-post-type-supports">
+								<legend>
+									{ __(
+										'Roles that can manage these posts',
+										'normalized-fields'
+									) }
+								</legend>
+								{ ( stored?.roles || [] ).map( ( role ) => (
+									<CheckboxControl
+										key={ role.slug }
+										__nextHasNoMarginBottom
+										label={ role.name }
+										checked={ form.capability_roles.includes(
+											role.slug
+										) }
+										disabled={
+											role.slug === 'administrator'
+										}
+										onChange={ ( on ) =>
+											setForm( ( f ) => ( {
+												...f,
+												capability_roles: toggleRole(
+													f.capability_roles,
+													role.slug,
+													on
+												),
+											} ) )
+										}
+									/>
+								) ) }
+								<p className="description">
+									{ __(
+										'Administrator always keeps access. Roles are granted the capabilities when you save.',
+										'normalized-fields'
+									) }
+								</p>
+							</fieldset>
+						) }
+					</Panel>
+					<Panel title={ __( 'Collections', 'normalized-fields' ) }>
+						{ ( stored?.collections || [] ).length === 0 ? (
+							<p className="description">
+								{ __(
+									'No collection applies to these posts yet.',
+									'normalized-fields'
+								) }
+							</p>
+						) : (
+							<ul className="nf-post-type-collections">
+								{ stored.collections.map( ( c ) => (
+									<li key={ c.key }>
+										<a
+											href={ `?page=nf&collection=${ encodeURIComponent( c.key ) }` }
+										>
+											{ c.title }
+										</a>
+										{ ! c.active && (
+											<span className="nf-badge nf-badge--neutral">
+												{ __(
+													'Off',
+													'normalized-fields'
+												) }
+											</span>
+										) }
+									</li>
+								) ) }
+							</ul>
+						) }
+						<CollectionLink
+							withNone={ false }
+							value={ effectiveLink }
+							onChange={ setLink }
+							templates={ stored?.templates || [] }
+							choices={ attachable }
+						/>
+						<Button
+							variant="secondary"
+							onClick={ addLink }
+							isBusy={ linking }
+							disabled={
+								linking || ! linkPayload( effectiveLink )
+							}
+							accessibleWhenDisabled
+						>
+							{ link.action === 'attach'
+								? __( 'Attach collection', 'normalized-fields' )
+								: __(
+										'Create collection',
+										'normalized-fields'
+									) }
+						</Button>
+					</Panel>
+				</fieldset>
 				<div className="nf-post-type-editor__actions">
 					{ saveButton }
 					<Button variant="tertiary" onClick={ onBack }>

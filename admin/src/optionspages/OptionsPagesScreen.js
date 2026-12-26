@@ -5,6 +5,7 @@ import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, sprintf } from '@wordpress/i18n';
 import { copy, pencil, plus, trash } from '@wordpress/icons';
 import { notify } from '../toasts/store';
+import { LockedNotice, definitionsLocked } from '../definitions/lock';
 import { BASE, loadPages } from './loadPages';
 import { NEW_PAGE } from './optionsPageHelpers';
 
@@ -153,6 +154,7 @@ function TitleCell( { item, onOpen } ) {
 }
 
 export default function OptionsPagesScreen( { onOpen } ) {
+	const locked = definitionsLocked();
 	const [ state, setState ] = useState( { status: 'loading', items: [] } );
 	const [ view, setView ] = useState( initialView );
 	const [ attempt, setAttempt ] = useState( 0 );
@@ -387,15 +389,28 @@ export default function OptionsPagesScreen( { onOpen } ) {
 	return (
 		<section className="nf-admin__panel">
 			<div className="nf-list-bar">
-				<Button variant="primary" onClick={ () => onOpen( NEW_PAGE ) }>
-					{ __( 'Add options page', 'normalized-fields' ) }
-				</Button>
+				{ locked ? (
+					<LockedNotice />
+				) : (
+					<>
+						<Button
+							variant="primary"
+							onClick={ () => onOpen( NEW_PAGE ) }
+						>
+							{ __( 'Add options page', 'normalized-fields' ) }
+						</Button>
+					</>
+				) }
 			</div>
 			<div className="nf-card">
 				<DataViews
 					data={ data }
 					fields={ fields }
-					actions={ actions }
+					actions={
+						locked
+							? actions.filter( ( a ) => a.id === 'edit' )
+							: actions
+					}
 					view={ view }
 					onChangeView={ setView }
 					defaultLayouts={ DEFAULT_LAYOUTS }

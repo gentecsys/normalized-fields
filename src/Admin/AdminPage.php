@@ -122,6 +122,7 @@ final class AdminPage {
 				array(
 					'collectionsEditable' => null !== $this->editable && (bool) ( $this->editable )(),
 					'bridge'              => $this->bridge(),
+					'definitionsLocked'   => ( new \NF\Definitions\ProductionLock() )->locked(),
 					'site'                => $this->siteChoices(),
 					'adminMenus'          => self::adminMenus(),
 					'ai'                  => current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) ? array(
