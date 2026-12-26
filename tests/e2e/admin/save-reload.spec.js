@@ -160,7 +160,7 @@ function rest( page, path, method, data ) {
 				body = JSON.parse( text );
 			} catch {
 				throw new Error(
-					`${ m } ${ p } returned ${ res.status } with a body that is not JSON: ${ text.slice( 0, 1000 ) }`
+					`${ m } ${ p } returned ${ res.status } with a body that is not JSON (${ text.length } characters), ending: ${ text.slice( -1500 ) }`
 				);
 			}
 			if ( ! res.ok ) {

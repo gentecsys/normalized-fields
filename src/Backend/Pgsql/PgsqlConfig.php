@@ -14,8 +14,8 @@ use InvalidArgumentException;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Validated settings. Read from `NF_PGSQL_*` constants in wp-config.php (never from the database or the admin, so a
- * connection string cannot leak through an export). The password is kept apart from the DSN and is hidden from dumps.
+ * Validated settings. Read from `NF_PGSQL_*` constants in wp-config.php or the environment (never from the database or the admin,
+ * so a connection string cannot leak through an export). The password is kept apart from the DSN and is hidden from dumps.
  */
 final class PgsqlConfig {
 
@@ -88,34 +88,115 @@ final class PgsqlConfig {
 	}
 
 	/**
-	 * Build from the `NF_PGSQL_*` constants.
+	 * Build from the `NF_PGSQL_*` constants, then the environment.
 	 *
-	 * Required: NF_PGSQL_HOST, NF_PGSQL_DBNAME, NF_PGSQL_USER, NF_PGSQL_PASSWORD. Optional: NF_PGSQL_PORT, NF_PGSQL_SSLMODE,
-	 * NF_PGSQL_SSLROOTCERT, NF_PGSQL_CONNECT_TIMEOUT, NF_PGSQL_STATEMENT_TIMEOUT_MS, NF_PGSQL_PERSISTENT, NF_PGSQL_SCHEMA,
-	 * NF_PGSQL_CONNECT_ATTEMPTS.
+	 * Each setting is the constant when it is defined, otherwise the environment variable of the same name (Docker,
+	 * Kubernetes, host secret stores), otherwise the part of `NF_PGSQL_URL` that carries it, otherwise the default.
+	 * Required: host, database name, user and password, from single settings or from the URL. Optional: NF_PGSQL_PORT,
+	 * NF_PGSQL_SSLMODE, NF_PGSQL_SSLROOTCERT, NF_PGSQL_CONNECT_TIMEOUT, NF_PGSQL_STATEMENT_TIMEOUT_MS,
+	 * NF_PGSQL_PERSISTENT, NF_PGSQL_SCHEMA, NF_PGSQL_CONNECT_ATTEMPTS.
 	 *
 	 * @return self|null Null when the backend is not configured.
 	 * @throws InvalidArgumentException On an unsafe or unusable value.
 	 */
 	public static function fromConstants(): ?self {
-		if ( ! defined( 'NF_PGSQL_HOST' ) ) {
+		return self::fromLookup(
+			static function ( string $name ): ?string {
+				if ( defined( $name ) ) {
+					$value = constant( $name );
+					return is_bool( $value ) ? ( $value ? '1' : '0' ) : ( is_scalar( $value ) ? (string) $value : null );
+				}
+				$value = getenv( $name );
+				return ( false === $value || '' === $value ) ? null : $value;
+			}
+		);
+	}
+
+	/**
+	 * Build from any source of settings.
+	 *
+	 * @param callable $lookup Receives a setting name such as `NF_PGSQL_HOST` and returns its value, or null when unset.
+	 * @return self|null Null when neither a host nor a URL is set.
+	 * @throws InvalidArgumentException On an unsafe or unusable value.
+	 */
+	public static function fromLookup( callable $lookup ): ?self {
+		$url   = $lookup( 'NF_PGSQL_URL' );
+		$parts = null === $url || '' === $url ? array() : self::parseUrl( $url );
+		$get   = static function ( string $name, string $key = '' ) use ( $lookup, $parts ): ?string {
+			$value = $lookup( 'NF_PGSQL_' . $name );
+			if ( null !== $value ) {
+				return $value;
+			}
+			return '' !== $key && isset( $parts[ $key ] ) ? (string) $parts[ $key ] : null;
+		};
+		$host  = $get( 'HOST', 'host' );
+		if ( null === $host ) {
 			return null;
 		}
-		$get = static fn( string $name, mixed $default ): mixed => defined( $name ) ? constant( $name ) : $default;
+		$int = static function ( ?string $value, int $default ): int {
+			if ( null === $value ) {
+				return $default;
+			}
+			if ( 1 !== preg_match( '/^\d{1,9}$/', $value ) ) {
+				throw new InvalidArgumentException( 'A PostgreSQL setting must be a whole number.' );
+			}
+			return (int) $value;
+		};
 		return new self(
-			(string) $get( 'NF_PGSQL_HOST', '' ),
-			(string) $get( 'NF_PGSQL_DBNAME', '' ),
-			(string) $get( 'NF_PGSQL_USER', '' ),
-			(string) $get( 'NF_PGSQL_PASSWORD', '' ),
-			(int) $get( 'NF_PGSQL_PORT', 5432 ),
-			(string) $get( 'NF_PGSQL_SSLMODE', 'verify-full' ),
-			(string) $get( 'NF_PGSQL_SSLROOTCERT', '' ),
-			(int) $get( 'NF_PGSQL_CONNECT_TIMEOUT', 3 ),
-			(int) $get( 'NF_PGSQL_STATEMENT_TIMEOUT_MS', 2000 ),
-			(bool) $get( 'NF_PGSQL_PERSISTENT', false ),
-			(string) $get( 'NF_PGSQL_SCHEMA', 'public' ),
-			(int) $get( 'NF_PGSQL_CONNECT_ATTEMPTS', 2 )
+			$host,
+			$get( 'DBNAME', 'dbname' ) ?? '',
+			$get( 'USER', 'user' ) ?? '',
+			$get( 'PASSWORD', 'password' ) ?? '',
+			$int( $get( 'PORT', 'port' ), 5432 ),
+			$get( 'SSLMODE', 'sslmode' ) ?? 'verify-full',
+			$get( 'SSLROOTCERT', 'sslrootcert' ) ?? '',
+			$int( $get( 'CONNECT_TIMEOUT', 'connect_timeout' ), 3 ),
+			$int( $get( 'STATEMENT_TIMEOUT_MS' ), 2000 ),
+			filter_var( $get( 'PERSISTENT' ) ?? '0', FILTER_VALIDATE_BOOLEAN ),
+			$get( 'SCHEMA', 'schema' ) ?? 'public',
+			$int( $get( 'CONNECT_ATTEMPTS' ), 2 )
 		);
+	}
+
+	/**
+	 * Split a `postgresql://user:password@host:port/dbname?sslmode=...` string.
+	 *
+	 * Understood query keys: sslmode, sslrootcert, connect_timeout, schema. Errors never repeat the string.
+	 *
+	 * @param string $url Connection string.
+	 * @return array<string,string>
+	 * @throws InvalidArgumentException When the string is not a usable PostgreSQL URL.
+	 */
+	private static function parseUrl( #[\SensitiveParameter] string $url ): array {
+		if ( 1 !== preg_match( '#^postgres(?:ql)?://#i', $url ) ) {
+			throw new InvalidArgumentException( 'NF_PGSQL_URL must start with postgresql://.' );
+		}
+		$parsed = parse_url( $url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- runs before WordPress is needed; the result is validated below.
+		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) ) {
+			throw new InvalidArgumentException( 'NF_PGSQL_URL is not a valid connection string.' );
+		}
+		$out = array( 'host' => trim( (string) $parsed['host'], '[]' ) );
+		if ( isset( $parsed['port'] ) ) {
+			$out['port'] = (string) $parsed['port'];
+		}
+		if ( isset( $parsed['user'] ) ) {
+			$out['user'] = rawurldecode( $parsed['user'] );
+		}
+		if ( isset( $parsed['pass'] ) ) {
+			$out['password'] = rawurldecode( $parsed['pass'] );
+		}
+		if ( isset( $parsed['path'] ) && '' !== trim( $parsed['path'], '/' ) ) {
+			$out['dbname'] = rawurldecode( trim( $parsed['path'], '/' ) );
+		}
+		if ( isset( $parsed['query'] ) ) {
+			parse_str( $parsed['query'], $query );
+			foreach ( array( 'sslmode', 'sslrootcert', 'connect_timeout', 'schema' ) as $key ) {
+				if ( isset( $query[ $key ] ) && is_string( $query[ $key ] ) ) {
+					$out[ $key ] = $query[ $key ];
+				}
+			}
+		}
+		return $out;
 	}
 
 	/**
