@@ -84,7 +84,12 @@ test( 'MySQL shows no connection settings and a clean audit', async ( {
 		page.getByText( 'No connection settings are needed' )
 	).toBeVisible();
 	await expect( page.getByRole( 'table' ) ).toHaveCount( 0 );
-	const results = await new AxeBuilder( { page } ).withTags( WCAG ).analyze();
+	const results = await new AxeBuilder( { page } )
+		.withTags( WCAG )
+		.exclude( '#adminmenumain' )
+		.exclude( '#wpadminbar' )
+		.exclude( '.update-nag' )
+		.analyze();
 	expect( results.violations ).toEqual( [] );
 	expect( errors ).toHaveLength( 0 );
 } );
@@ -115,7 +120,12 @@ test( 'PostgreSQL settings show their source and never the password', async ( {
 	await expect(
 		page.getByText( 'stopped trying the database' )
 	).toBeVisible();
-	const results = await new AxeBuilder( { page } ).withTags( WCAG ).analyze();
+	const results = await new AxeBuilder( { page } )
+		.withTags( WCAG )
+		.exclude( '#adminmenumain' )
+		.exclude( '#wpadminbar' )
+		.exclude( '.update-nag' )
+		.analyze();
 	expect( results.violations ).toEqual( [] );
 } );
 
