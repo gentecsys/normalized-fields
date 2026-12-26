@@ -116,7 +116,7 @@ final class TakeOver {
 			if ( ! isset( $bundle[ $kind ] ) ) {
 				continue;
 			}
-			$field          = Bundle::KINDS[ $kind ];
+			$field           = Bundle::KINDS[ $kind ];
 			$bundle[ $kind ] = array_values(
 				array_filter(
 					$bundle[ $kind ],
@@ -148,22 +148,22 @@ final class TakeOver {
 			$icon   = is_array( $icon ) ? (string) ( $icon['value'] ?? '' ) : (string) $icon;
 			$notes  = array();
 			$def    = array(
-				'key'              => $key,
-				'singular'         => (string) ( $labels['singular_name'] ?? $c['title'] ?? $key ),
-				'plural'           => (string) ( $labels['name'] ?? '' ),
-				'description'      => (string) ( $c['description'] ?? '' ),
-				'labels'           => $labels,
-				'public'           => $this->flag( $c['public'] ?? true ),
-				'hierarchical'     => $this->flag( $c['hierarchical'] ?? false ),
-				'has_archive'      => $this->flag( $c['has_archive'] ?? false ),
-				'supports'         => $this->supports( (array) ( $c['supports'] ?? array() ), $notes ),
-				'show_in_rest'     => $this->flag( $c['show_in_rest'] ?? true ),
-				'rest_base'        => (string) ( $c['rest_base'] ?? '' ),
-				'capability_type'  => (string) ( $c['capability_type'] ?? 'post' ),
-				'taxonomies'       => array_map( 'strval', (array) ( $c['taxonomies'] ?? array() ) ),
-				'active'           => $this->flag( $c['active'] ?? true ),
-				'menu_icon'        => $icon,
-				'menu_position'    => $c['menu_position'] ?? null,
+				'key'             => $key,
+				'singular'        => (string) ( $labels['singular_name'] ?? $c['title'] ?? $key ),
+				'plural'          => (string) ( $labels['name'] ?? '' ),
+				'description'     => (string) ( $c['description'] ?? '' ),
+				'labels'          => $labels,
+				'public'          => $this->flag( $c['public'] ?? true ),
+				'hierarchical'    => $this->flag( $c['hierarchical'] ?? false ),
+				'has_archive'     => $this->flag( $c['has_archive'] ?? false ),
+				'supports'        => $this->supports( (array) ( $c['supports'] ?? array() ), $notes ),
+				'show_in_rest'    => $this->flag( $c['show_in_rest'] ?? true ),
+				'rest_base'       => (string) ( $c['rest_base'] ?? '' ),
+				'capability_type' => (string) ( $c['capability_type'] ?? 'post' ),
+				'taxonomies'      => array_map( 'strval', (array) ( $c['taxonomies'] ?? array() ) ),
+				'active'          => $this->flag( $c['active'] ?? true ),
+				'menu_icon'       => $icon,
+				'menu_position'   => $c['menu_position'] ?? null,
 			);
 			$this->acfRewrite( $c, $def );
 			$out[ $key ] = array(
@@ -316,7 +316,7 @@ final class TakeOver {
 				'has_archive'        => (bool) $type->has_archive,
 				'supports'           => $this->supports( array_keys( array_filter( get_all_post_type_supports( $key ) ) ), $notes ),
 				'show_in_rest'       => (bool) $type->show_in_rest,
-				'rest_base'          => (string) ( $type->rest_base ?: '' ),
+				'rest_base'          => (string) $type->rest_base,
 				'rewrite_slug'       => (string) ( $rw['slug'] ?? '' ) === $key ? '' : (string) ( $rw['slug'] ?? '' ),
 				'rewrite_with_front' => (bool) ( $rw['with_front'] ?? true ),
 				'query_var'          => is_string( $type->query_var ) && $type->query_var !== $key ? $type->query_var : '',
@@ -371,7 +371,7 @@ final class TakeOver {
 				'show_in_quick_edit'   => (bool) $tax->show_in_quick_edit,
 				'show_admin_column'    => (bool) $tax->show_admin_column,
 				'show_in_rest'         => (bool) $tax->show_in_rest,
-				'rest_base'            => (string) ( $tax->rest_base ?: '' ),
+				'rest_base'            => (string) $tax->rest_base,
 				'rewrite_slug'         => (string) ( $rw['slug'] ?? '' ) === $key ? '' : (string) ( $rw['slug'] ?? '' ),
 				'rewrite_with_front'   => (bool) ( $rw['with_front'] ?? true ),
 				'rewrite_hierarchical' => (bool) ( $rw['hierarchical'] ?? false ),
@@ -406,7 +406,7 @@ final class TakeOver {
 			array(
 				'post_type'        => $post_type,
 				'post_status'      => array( 'publish', 'acf-disabled' ),
-				'numberposts'      => 500,
+				'numberposts'      => 100,
 				'orderby'          => 'ID',
 				'order'            => 'ASC',
 				'suppress_filters' => true,

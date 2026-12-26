@@ -170,9 +170,9 @@ class TakeOverTest extends WP_UnitTestCase {
 		$this->acf_post(
 			'acf-taxonomy',
 			array(
-				'taxonomy'    => 'to_codetax',
-				'object_type' => array( 'post' ),
-				'labels'      => array(
+				'taxonomy'     => 'to_codetax',
+				'object_type'  => array( 'post' ),
+				'labels'       => array(
 					'name'          => 'Makes',
 					'singular_name' => 'Make',
 				),
@@ -357,7 +357,12 @@ class TakeOverTest extends WP_UnitTestCase {
 			)
 		);
 		$chosen = $this->take->select( array( 'post_types' => array( 'to_cpt' ) ) );
-		$result = $this->bundle->apply( $chosen['bundle'], array( 'post_types:to_cpt' => array( 'action' => 'new_key', 'key' => 'to_acf' ) ), $chosen['take_over'] );
+		$result = $this->bundle->apply( $chosen['bundle'], array(
+				'post_types:to_cpt' => array(
+					'action' => 'new_key',
+					'key'    => 'to_acf',
+				),
+			), $chosen['take_over'] );
 		$this->assertArrayHasKey( 'post_types:to_acf', $result['errors'] );
 		$this->assertSame( array(), $result['saved'] );
 
