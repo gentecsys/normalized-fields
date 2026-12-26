@@ -89,14 +89,13 @@ class ProductionLockTest extends WP_UnitTestCase {
 		add_filter( 'nf/definitions/locked', '__return_true' );
 		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/taxonomies' );
 		$request->set_header( 'Content-Type', 'application/json' );
-		$request->set_body( (string) wp_json_encode(
-				array(
-					'key'          => 'genre',
-					'singular'     => 'Genre',
-					'plural'       => 'Genres',
-					'object_types' => array( 'post' ),
-				)
-			) );
+		$body = array(
+			'key'          => 'genre',
+			'singular'     => 'Genre',
+			'plural'       => 'Genres',
+			'object_types' => array( 'post' ),
+		);
+		$request->set_body( (string) wp_json_encode( $body ) );
 		$response = rest_do_request( $request );
 		$this->assertSame( 403, $response->get_status() );
 		$this->assertSame( ProductionLock::CODE, $response->as_error()->get_error_code() );
