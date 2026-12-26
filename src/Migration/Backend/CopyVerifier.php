@@ -51,7 +51,7 @@ final class CopyVerifier {
 				'rows'     => 0,
 				'cursor'   => $cursor,
 				'done'     => true,
-				'problems' => array() === $extra ? array() : array( array( 'kind' => 'extra', 'key' => $this->keyText( $spec, $extra[0] ) ) ),
+				'problems' => array() === $extra ? array() : array( $this->problem( 'extra', $this->keyText( $spec, $extra[0] ) ) ),
 			);
 		}
 		$lastRow = (array) end( $rows );
@@ -68,26 +68,23 @@ final class CopyVerifier {
 		foreach ( $rows as $row ) {
 			$key = $this->keyText( $spec, $row );
 			if ( ! isset( $found[ $key ] ) ) {
-				$problems[] = array( 'kind' => 'missing', 'key' => $key );
+				$problems[] = $this->problem( 'missing', $key );
 				continue;
 			}
 			if ( $this->normalize( $spec, $row, true ) !== $this->normalize( $spec, $found[ $key ], false ) ) {
-				$problems[] = array( 'kind' => 'differs', 'key' => $key );
+				$problems[] = $this->problem( 'differs', $key );
 			}
 			unset( $found[ $key ] );
 		}
 		foreach ( array_keys( $found ) as $key ) {
-			$problems[] = array( 'kind' => 'extra', 'key' => (string) $key );
+			$problems[] = $this->problem( 'extra', (string) $key );
 		}
 		$done = count( $rows ) < $limit;
 		if ( $done ) {
 			// Last source batch: anything in the target past its last key is extra (at least one is reported).
 			$tail = $this->read( $this->target, $spec, array_values( $last ), null, 1 );
 			if ( array() !== $tail ) {
-				$problems[] = array(
-					'kind' => 'extra',
-					'key'  => $this->keyText( $spec, $tail[0] ),
-				);
+				$problems[] = $this->problem( 'extra', $this->keyText( $spec, $tail[0] ) );
 			}
 		}
 		return array(
@@ -112,9 +109,23 @@ final class CopyVerifier {
 	}
 
 	/**
+	 * A problem entry.
+	 *
+	 * @param string $kind missing, differs or extra.
+	 * @param string $key  Key text.
+	 * @return array{kind:string,key:string}
+	 */
+	private function problem( string $kind, string $key ): array {
+		return array(
+			'kind' => $kind,
+			'key'  => $key,
+		);
+	}
+
+	/**
 	 * Key values of a cursor, in key order.
 	 *
-	 * @param TableSpec           $spec   Table.
+	 * @param TableSpec            $spec   Table.
 	 * @param array<string,scalar> $cursor Cursor.
 	 * @return array<int,scalar>
 	 * @throws \InvalidArgumentException On an incomplete cursor.
@@ -133,11 +144,11 @@ final class CopyVerifier {
 	/**
 	 * Rows of a table after a key and up to a key, by key.
 	 *
-	 * @param BackendInterface         $backend Backend.
-	 * @param TableSpec                $spec    Table.
-	 * @param array<int,scalar>|null   $after   Key values to start after (exclusive).
-	 * @param array<int,scalar>|null   $upTo    Key values to stop at (inclusive).
-	 * @param int                      $limit   Row limit.
+	 * @param BackendInterface       $backend Backend.
+	 * @param TableSpec              $spec    Table.
+	 * @param array<int,scalar>|null $after   Key values to start after (exclusive).
+	 * @param array<int,scalar>|null $upTo    Key values to stop at (inclusive).
+	 * @param int                    $limit   Row limit.
 	 * @return array<int,array<string,scalar|null>>
 	 */
 	private function read( BackendInterface $backend, TableSpec $spec, ?array $after, ?array $upTo, int $limit ): array {
@@ -166,8 +177,8 @@ final class CopyVerifier {
 	/**
 	 * Key of a row as text.
 	 *
-	 * @param TableSpec                  $spec Table.
-	 * @param array<string,scalar|null>  $row  Row.
+	 * @param TableSpec                 $spec Table.
+	 * @param array<string,scalar|null> $row  Row.
 	 * @return string
 	 */
 	private function keyText( TableSpec $spec, array $row ): string {
@@ -181,9 +192,9 @@ final class CopyVerifier {
 	/**
 	 * A row reduced to comparable text values, without `site_id`.
 	 *
-	 * @param TableSpec                 $spec     Table.
-	 * @param array<string,scalar|null> $row      Row.
-	 * @param bool                      $fromSrc  Whether the row comes from the source (its slot columns are converted).
+	 * @param TableSpec                 $spec    Table.
+	 * @param array<string,scalar|null> $row     Row.
+	 * @param bool                      $fromSrc Whether the row comes from the source (its slot columns are converted).
 	 * @return array<string,string|null>
 	 */
 	private function normalize( TableSpec $spec, array $row, bool $fromSrc ): array {
