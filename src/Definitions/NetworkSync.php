@@ -98,7 +98,7 @@ final class NetworkSync {
 		if ( null === get_site( $id ) ) {
 			return $this->report( $id, 'skipped', __( 'The site does not exist.', 'normalized-fields' ) );
 		}
-		if ( $id === get_current_blog_id() ) {
+		if ( get_current_blog_id() === $id ) {
 			return $this->report( $id, 'skipped', __( 'This is the site the definitions come from.', 'normalized-fields' ) );
 		}
 		switch_to_blog( $id );
@@ -106,7 +106,6 @@ final class NetworkSync {
 			if ( ! Upgrader::isCurrent() ) {
 				return $this->report( $id, 'skipped', __( 'The NF database on this site needs an update first.', 'normalized-fields' ) );
 			}
-			/** @var Bundle $target */
 			$target = ( $this->bundleFactory )();
 			$result = $dryRun ? $target->preview( $bundle ) : $target->apply( $bundle, $choices );
 			if ( is_wp_error( $result ) ) {
