@@ -140,7 +140,11 @@ final class BackendStatus {
 				'message'    => __( 'NF uses the WordPress database (MySQL / MariaDB). There is no separate connection to test.', 'normalized-fields' ),
 			);
 		}
-		$ms = $connection->latencyMs();
+		try {
+			$ms = $connection->latencyMs();
+		} catch ( \Throwable ) {
+			$ms = null; // Never pass a driver message on.
+		}
 		return null === $ms
 			? array(
 				'ok'         => false,

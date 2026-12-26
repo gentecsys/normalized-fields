@@ -65,7 +65,7 @@ final class AdminBackendController {
 						'enum'     => array_keys( ProviderPresets::all() ),
 					),
 					'host'        => array( 'type' => 'string' ),
-					'port'        => array( 'type' => 'string' ),
+					'port'        => array( 'type' => array( 'string', 'integer' ) ),
 					'dbname'      => array( 'type' => 'string' ),
 					'user'        => array( 'type' => 'string' ),
 					'sslrootcert' => array( 'type' => 'string' ),
@@ -116,6 +116,9 @@ final class AdminBackendController {
 		$values = array();
 		foreach ( array( 'host', 'port', 'dbname', 'user', 'sslrootcert' ) as $key ) {
 			$value = $request->get_param( $key );
+			if ( is_int( $value ) ) {
+				$value = (string) $value;
+			}
 			if ( is_string( $value ) ) {
 				$values[ $key ] = sanitize_text_field( $value );
 			}
