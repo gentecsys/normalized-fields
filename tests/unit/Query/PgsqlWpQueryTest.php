@@ -5,7 +5,7 @@
  * @package NF
  */
 
-// phpcs:disable Generic.Commenting,Squiz.Commenting.FunctionComment,Universal.Files.SeparateFunctionsFromOO,Generic.Files.OneObjectStructurePerFile -- a one-file test double.
+// phpcs:disable Generic.Commenting,Squiz.Commenting.FunctionComment,Universal.Files.SeparateFunctionsFromOO,Generic.Files.OneObjectStructurePerFile,Universal.NamingConventions.NoReservedKeywordParameterNames,WordPress.DB.SlowDBQuery -- a one-file test double.
 
 use NF\Backend\BackendInterface;
 use NF\Backend\DialectInterface;
@@ -171,7 +171,10 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 		);
 		$this->ids[] = $id;
 		$this->store->set( ObjectType::Post, $id, 'field_t55c_price', $price );
-		$this->pivot->sync( $this->pivot_id, $id, array(
+		$this->pivot->sync(
+			$this->pivot_id,
+			$id,
+			array(
 				'status' => 1,
 				'title'  => $title,
 			)
