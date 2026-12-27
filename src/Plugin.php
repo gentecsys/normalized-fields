@@ -649,7 +649,8 @@ final class Plugin {
 			static fn( array $collections, bool $dryRun ) => ( new SchemaIO\SchemaApplier( new Collections\CollectionRepository(), new SchemaIO\StoredValueCounter( nf_db(), self::fields() ) ) )
 				->apply( $collections, array(), 'update', $dryRun ),
 			// The registry was filled when the request started: add the new and changed collections so their values
-			// are matched in the same import. A dry run adds the package's copy, in memory only; a real one the stored copy.
+			// are matched in the same import. A dry run adds the package's copy, in memory only; a real one the stored
+			// copy, then registers the fields in storage now (LocalSync would otherwise do it on the next request).
 			static function ( array $collections, bool $dryRun ): void {
 				$stored = $dryRun ? array() : ( new Collections\CollectionRepository() )->all();
 				foreach ( $collections as $group ) {
@@ -657,6 +658,9 @@ final class Plugin {
 					if ( ! array_key_exists( 'active', $group ) || ! empty( $group['active'] ) ) {
 						self::localRegistry()->addGroup( $group );
 					}
+				}
+				if ( ! $dryRun ) {
+					( new Pivot\LocalSync( self::localRegistry() ) )->maybeSync();
 				}
 			}
 		);

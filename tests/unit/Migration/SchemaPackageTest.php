@@ -204,12 +204,19 @@ class SchemaPackageTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'ACF is active.' );
 		}
 		$this->reset_definitions();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		set_current_screen( 'dashboard' ); // A trusted context, as WP-CLI or the Tools screen is.
 		$this->writeSchema();
 		$this->assertFalse( NF\Plugin::localRegistry()->group( 'group_pkg1' ) );
 		$report = NF\Plugin::schemaPackage()->import( $this->dir );
 		$this->assertSame( 1, $report['created'] );
 		$this->assertIsArray( NF\Plugin::localRegistry()->group( 'group_pkg1' ) );
 		$this->assertIsArray( NF\Plugin::localRegistry()->field( 'field_pkg1_a' ) );
+		$this->assertNotNull( NF\Plugin::fields()->byKey( 'field_pkg1_a' ), 'The field is registered in storage, so its values can be written now.' );
+		$post = self::factory()->post->create();
+		NF\Plugin::store()->set( NF\Storage\ObjectType::Post, $post, 'field_pkg1_a', 'stored' );
+		$this->assertSame( 'stored', NF\Plugin::store()->get( NF\Storage\ObjectType::Post, $post, 'field_pkg1_a' ) );
+		set_current_screen( 'front' );
 		$this->tear_down_definitions();
 	}
 }
