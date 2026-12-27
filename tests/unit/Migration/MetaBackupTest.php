@@ -40,7 +40,13 @@ class MetaBackupTest extends WP_UnitTestCase {
 		array(
 			'key'  => 'field_rows',
 			'name' => 'rows',
-			'type' => 'repeater',
+			'type'       => 'repeater',
+			'sub_fields' => array(
+				array(
+					'name' => 'label',
+					'type' => 'text',
+				),
+			),
 		),
 		array(
 			'key'  => 'field_kept',
@@ -116,6 +122,52 @@ class MetaBackupTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'kept' => 'stay', '_kept' => 'field_kept', '_edit_lock' => 'other' ), $this->rows( $id ) );
 		$this->assertSame( array( 'subtitle' => 'not ours' ), $this->rows( $foreign ) );
 		$this->assertSame( 8, $this->backup->lists()[0]['rows'] );
+	}
+
+	/**
+	 * A group takes its own sub-fields' rows, not those of a separate field whose name starts the same.
+	 */
+	public function test_group_leaves_a_field_with_a_longer_name(): void {
+		$id = self::factory()->post->create();
+		foreach ( array( 'hero' => '', '_hero' => 'field_hero', 'hero_image' => 'g', '_hero_image' => 'field_g', 'hero_image_size' => 'big', '_hero_image_size' => 'field_s' ) as $key => $value ) {
+			add_post_meta( $id, $key, $value );
+		}
+		$group = array(
+			'key'        => 'field_hero',
+			'name'       => 'hero',
+			'type'       => 'group',
+			'sub_fields' => array( array( 'name' => 'image', 'type' => 'image' ) ),
+		);
+		$this->backup->move( 'group_t', array( $group ), array(), 1 );
+		$this->assertSame( array( 'hero_image_size' => 'big', '_hero_image_size' => 'field_s' ), $this->rows( $id ) );
+	}
+
+	/**
+	 * Rows made on one site are backed up in that site's table and leave the other site alone.
+	 *
+	 * @group ms-required
+	 */
+	public function test_multisite_tables_are_per_site(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$one  = $this->post();
+		$blog = self::factory()->blog->create();
+		switch_to_blog( $blog );
+		NF\Install\Schema::install();
+		$db = new \NF\Backend\MysqlBackend();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_meta_backup' ) );
+		$two = $this->post();
+		$ms  = new MetaBackup( $db );
+		$this->assertSame( 10, $ms->move( 'group_t', $this->fields, array(), 1 )['rows'] );
+		$this->assertSame( 10, $ms->lists()[0]['rows'] );
+		restore_current_blog();
+		$this->assertSame( 'Hello', get_post_meta( $one, 'subtitle', true ) );
+		$this->assertSame( array(), $this->backup->lists() );
+		switch_to_blog( $blog );
+		$this->assertSame( 10, $ms->restore( 'group_t' )['restored'] );
+		$this->assertSame( 'Hello', get_post_meta( $two, 'subtitle', true ) );
+		restore_current_blog();
 	}
 
 	/**

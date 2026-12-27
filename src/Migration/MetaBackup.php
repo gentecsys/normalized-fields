@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Moves the meta rows of a collection's fields (the value rows and their `_name` references) from the core meta
  * tables into `nf_meta_backup`, and puts them back. The backup table sits in the WordPress MySQL database, so it is
- * reached through a MySQL backend and never through nf_db() (contracts/schema.sql section 16). Core tables are
+ * reached through a MySQL backend and never through nf_db() (contracts/schema.sql section 17). Core tables are
  * read and changed with `$wpdb` and core's metadata API (ADR-0009).
  *
  * A field's rows are found through its `_name` reference row, which must hold the field's key, so a meta row of the
@@ -86,7 +86,7 @@ class MetaBackup {
 			}
 			++$out['fields'];
 			foreach ( self::KINDS as $type => $kind ) {
-				$this->moveField( $collection, $key, $name, (string) ( $field['type'] ?? '' ), $type, $kind, $userId, $dryRun, max( 1, $batch ), $out );
+				$this->moveField( $collection, $key, $name, $field, $type, $kind, $userId, $dryRun, max( 1, $batch ), $out );
 			}
 		}
 		return $out;
@@ -98,7 +98,7 @@ class MetaBackup {
 	 * @param string                                            $collection Collection key.
 	 * @param string                                            $key        Field key.
 	 * @param string                                            $name       Field name.
-	 * @param string                                            $fieldType  ACF type.
+	 * @param array<string,mixed>                               $field      The field.
 	 * @param int                                               $type       ObjectType value.
 	 * @param array{0:string,1:string,2:string,3:string}        $kind       Table description.
 	 * @param int                                               $userId     User.
@@ -107,7 +107,7 @@ class MetaBackup {
 	 * @param array{fields:int,objects:int,rows:int,failed:int} $out        Totals.
 	 * @return void
 	 */
-	private function moveField( string $collection, string $key, string $name, string $fieldType, int $type, array $kind, int $userId, bool $dryRun, int $batch, array &$out ): void {
+	private function moveField( string $collection, string $key, string $name, array $field, int $type, array $kind, int $userId, bool $dryRun, int $batch, array &$out ): void {
 		global $wpdb;
 		list( $metaType, $suffix, $objCol, $idCol ) = $kind;
 		$table   = $wpdb->$suffix;
@@ -126,7 +126,7 @@ class MetaBackup {
 					continue;
 				}
 				$handled[ $oid ] = true;
-				$rows            = $this->objectRows( $table, $objCol, $idCol, $oid, $name, $fieldType );
+				$rows            = $this->objectRows( $table, $objCol, $idCol, $oid, $name, $field );
 				++$out['objects'];
 				if ( $dryRun ) {
 					$out['rows'] += count( $rows );
@@ -160,12 +160,12 @@ class MetaBackup {
 	 * @param string $idCol     Row id column.
 	 * @param int    $oid       Object ID.
 	 * @param string $name      Field name.
-	 * @param string $fieldType ACF type.
+	 * @param array<string,mixed> $field The field.
 	 * @return array<int,array{id:int,key:string,value:string|null}>
 	 */
-	private function objectRows( string $table, string $objCol, string $idCol, int $oid, string $name, string $fieldType ): array {
+	private function objectRows( string $table, string $objCol, string $idCol, int $oid, string $name, array $field ): array {
 		global $wpdb;
-		$nested = in_array( $fieldType, array( 'repeater', 'group' ), true );
+		$nested = in_array( (string) ( $field['type'] ?? '' ), array( 'repeater', 'group' ), true );
 		$sql    = "SELECT {$idCol} AS id, meta_key, meta_value FROM {$table} WHERE {$objCol} = %d AND (meta_key = %s OR meta_key = %s";
 		$args   = array( $oid, $name, '_' . $name );
 		if ( $nested ) {
@@ -176,7 +176,7 @@ class MetaBackup {
 		$sql .= ") ORDER BY {$idCol} ASC";
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$found = (array) $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
-		$match = 'repeater' === $fieldType ? '/^_?' . preg_quote( $name, '/' ) . '(_\d+_.+)?$/' : ( 'group' === $fieldType ? '/^_?' . preg_quote( $name, '/' ) . '(_.+)?$/' : '/^_?' . preg_quote( $name, '/' ) . '$/' );
+		$match = '/^_?(?:' . self::pattern( $field, preg_quote( $name, '/' ) ) . ')$/';
 		$out   = array();
 		foreach ( $found as $row ) {
 			if ( 1 === preg_match( $match, (string) $row['meta_key'] ) ) {
@@ -188,6 +188,31 @@ class MetaBackup {
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Regex (no delimiters) for the meta keys a field owns: its own name, and for a group or Series the keys of its
+	 * sub-fields, so a separate field whose name merely starts with the group's name is never matched.
+	 *
+	 * @param array<string,mixed> $field  Field.
+	 * @param string              $prefix Regex of the meta key so far (the quoted name, with row indexes).
+	 * @return string
+	 */
+	private static function pattern( array $field, string $prefix ): string {
+		$own  = $prefix;
+		$type = (string) ( $field['type'] ?? '' );
+		if ( ! in_array( $type, array( 'repeater', 'group' ), true ) ) {
+			return $own;
+		}
+		$parts = array( $own );
+		foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
+			$name = is_array( $sub ) ? (string) ( $sub['name'] ?? '' ) : '';
+			if ( '' === $name ) {
+				continue;
+			}
+			$parts[] = self::pattern( $sub, $prefix . ( 'repeater' === $type ? '_\\d+_' : '_' ) . preg_quote( $name, '/' ) );
+		}
+		return implode( '|', $parts );
 	}
 
 	/**
