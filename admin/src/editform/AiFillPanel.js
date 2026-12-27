@@ -96,7 +96,7 @@ export default function AiFillPanel( { base, onResult } ) {
 						count
 					)
 				: __(
-						'No field could be filled from this text.',
+						'No field could be filled from this source.',
 						'normalized-fields'
 					);
 			setNotice( message );
