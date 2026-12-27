@@ -71,7 +71,7 @@ final class RegisterFields {
 			foreach ( array_keys( $fields ) as $key ) {
 				$message = $errors->get_error_message( 'nf_field_' . $key );
 				if ( '' !== $message ) {
-					$this->errors[ $key ] = $message;
+					$this->errors[ $key ] = wp_specialchars_decode( $message, ENT_QUOTES );
 				}
 			}
 		}
@@ -142,7 +142,9 @@ final class RegisterFields {
 		if ( did_action( 'register_post' ) < 1 || array() === $this->checked || array() !== $this->errors ) {
 			return;
 		}
-		$this->store( (int) $user_id, $this->checked );
+		$values        = $this->checked;
+		$this->checked = array();
+		$this->store( (int) $user_id, $values );
 	}
 
 	/**
@@ -228,17 +230,23 @@ final class RegisterFields {
 	}
 
 	/**
-	 * Whether a group has an OR rule set holding `user_form == register`.
+	 * Whether a group has an OR rule set made only of `user_form == register` rules (a set with any other rule, such as a role, does not qualify).
 	 *
 	 * @param array<string,mixed> $group Group.
 	 * @return bool
 	 */
 	public static function explicit( array $group ): bool {
 		foreach ( (array) ( $group['location'] ?? array() ) as $rules ) {
-			foreach ( (array) $rules as $rule ) {
-				if ( is_array( $rule ) && 'user_form' === ( $rule['param'] ?? '' ) && '==' === ( $rule['operator'] ?? '==' ) && 'register' === ( $rule['value'] ?? '' ) ) {
-					return true;
+			$rules = is_array( $rules ) ? $rules : array();
+			$pure  = array() !== $rules;
+			foreach ( $rules as $rule ) {
+				if ( ! is_array( $rule ) || 'user_form' !== ( $rule['param'] ?? '' ) || '==' !== ( $rule['operator'] ?? '==' ) || 'register' !== ( $rule['value'] ?? '' ) ) {
+					$pure = false;
+					break;
 				}
+			}
+			if ( $pure ) {
+				return true;
 			}
 		}
 		return false;

@@ -188,4 +188,44 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 		$service->activate( $other, '', array( 'nf_register_values' => array( 'field_nf_reg_company' => '' ) ) );
 		$this->assertEmpty( get_field( 'nf_reg_company', 'user_' . $other ) );
 	}
+
+	/**
+	 * A collection whose register rule shares its set with another rule never shows to visitors.
+	 */
+	public function test_mixed_rule_sets_do_not_qualify(): void {
+		$this->assertFalse(
+			NF\Acf\RegisterFields::explicit(
+				array(
+					'location' => array(
+						array( array( 'param' => 'user_form', 'operator' => '==', 'value' => 'all' ) ),
+						array(
+							array( 'param' => 'user_form', 'operator' => '==', 'value' => 'register' ),
+							array( 'param' => 'user_role', 'operator' => '==', 'value' => 'administrator' ),
+						),
+					),
+				)
+			)
+		);
+		$this->assertTrue(
+			NF\Acf\RegisterFields::explicit(
+				array( 'location' => array( array( array( 'param' => 'user_form', 'operator' => '==', 'value' => 'register' ) ) ) )
+			)
+		);
+	}
+
+	/**
+	 * Values are saved to the first registered user only.
+	 */
+	public function test_values_saved_once(): void {
+		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$this->post( $this->html( $service ), 'Acme' );
+		$service->validate( new WP_Error() );
+		do_action( 'register_post', 'x', 'x@example.org', new WP_Error() );
+		$first  = self::factory()->user->create();
+		$second = self::factory()->user->create();
+		$service->save( $first );
+		$service->save( $second );
+		$this->assertSame( 'Acme', get_field( 'nf_reg_company', 'user_' . $first ) );
+		$this->assertEmpty( get_field( 'nf_reg_company', 'user_' . $second ) );
+	}
 }
