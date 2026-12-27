@@ -38,7 +38,15 @@ final class ContentPackage {
 			$report = Plugin::contentExporter( $collections )->export( $dir, $types );
 			$groups = Plugin::standalone() ? SchemaExporter::fromRegistry( Plugin::localRegistry(), $collections ) : SchemaExporter::fromAcf( $collections );
 			file_put_contents( $dir . '/schema.json', SchemaExporter::encode( SchemaExporter::nf( $groups ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-			if ( ! ContentExporter::zip( $dir, $zip, array_merge( array( 'schema.json' ), $report['files'] ) ) ) {
+			$files = array_merge( array( 'schema.json' ), $report['files'] );
+			// Post type, taxonomy and options page definitions travel with a full package (not a one-collection one).
+			if ( Plugin::standalone() && array() === $collections ) {
+				$definitions = Plugin::definitionsPackage()->write( $dir );
+				if ( null !== $definitions ) {
+					$files[] = $definitions;
+				}
+			}
+			if ( ! ContentExporter::zip( $dir, $zip, $files ) ) {
 				throw new \RuntimeException( 'Could not write the zip file (is the zip extension loaded?).' );
 			}
 			return $report;

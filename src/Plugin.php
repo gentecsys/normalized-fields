@@ -626,6 +626,20 @@ final class Plugin {
 	}
 
 	/**
+	 * Definitions inside a content package (WP 5.10a): post types, taxonomies and options pages as `definitions.json`.
+	 *
+	 * @return Migration\DefinitionsPackage
+	 */
+	public static function definitionsPackage(): Migration\DefinitionsPackage {
+		$bundle = static fn(): Definitions\Bundle => new Definitions\Bundle( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry(), self::optionsPageRegistry() );
+		return new Migration\DefinitionsPackage(
+			static fn(): array => $bundle()->export(),
+			static fn( array $data ) => $bundle()->preview( $data ),
+			static fn( array $data, array $choices ) => $bundle()->apply( $data, $choices )
+		);
+	}
+
+	/**
 	 * Content package importer over the NF store (WP 4.6e).
 	 *
 	 * @return Migration\ContentImporter
