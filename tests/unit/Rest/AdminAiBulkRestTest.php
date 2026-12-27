@@ -217,7 +217,7 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 	 *
 	 * @return array<string,mixed>
 	 */
-	private function run(): array {
+	private function body(): array {
 		return array(
 			'post_type' => 'post',
 			'fields'    => array( 'summary' ),
@@ -231,9 +231,9 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 	public function test_only_administrators(): void {
 		wp_set_current_user( 0 );
 		$this->assertSame( 401, $this->call( 'GET', '' )->get_status() );
-		$this->assertSame( 401, $this->call( 'POST', '/dry-run', $this->run() )->get_status() );
+		$this->assertSame( 401, $this->call( 'POST', '/dry-run', $this->body() )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertSame( 403, $this->call( 'POST', '/start', $this->run() )->get_status() );
+		$this->assertSame( 403, $this->call( 'POST', '/start', $this->body() )->get_status() );
 		$this->assertSame( 0, $this->model->calls );
 	}
 
@@ -253,7 +253,7 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 	 * A dry run shows the values and writes nothing; a missing template is refused.
 	 */
 	public function test_dry_run_writes_nothing(): void {
-		$response = $this->call( 'POST', '/dry-run', $this->run() );
+		$response = $this->call( 'POST', '/dry-run', $this->body() );
 		$this->assertSame( 200, $response->get_status() );
 		$rows = $response->get_data()['rows'];
 		$this->assertSame( 11, $rows[0]['post_id'] );
@@ -265,7 +265,7 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 	 * Start, status, pause and resume; an unknown job is a 404.
 	 */
 	public function test_start_status_pause(): void {
-		$started = $this->call( 'POST', '/start', $this->run() );
+		$started = $this->call( 'POST', '/start', $this->body() );
 		$this->assertSame( 202, $started->get_status() );
 		$id = $started->get_data()['id'];
 		$this->assertSame( 200, $this->call( 'GET', '/' . $id )->get_status() );
