@@ -63,7 +63,7 @@ final class BulkFillCommand {
 	 *     wp nf ai fill book --fields=summary --template="Summarise: {post_content}" --apply --limit=50
 	 *
 	 * @param string[]             $args  Positional arguments.
-	 * @param array<string,string> $assoc Flags.
+	 * @param array<string,mixed> $assoc Flags.
 	 * @return void
 	 */
 	public function fill( array $args, array $assoc ): void {
@@ -74,9 +74,9 @@ final class BulkFillCommand {
 			'template'     => (string) ( $assoc['template'] ?? '' ),
 			'limit'        => (int) ( $assoc['limit'] ?? 0 ),
 			'token_budget' => (int) ( $assoc['token-budget'] ?? 0 ),
-			'overwrite'    => isset( $assoc['overwrite'] ),
+			'overwrite'    => $this->flag( $assoc, 'overwrite' ),
 		);
-		if ( ! isset( $assoc['apply'] ) ) {
+		if ( ! $this->flag( $assoc, 'apply' ) ) {
 			$rows = $this->bulk->dryRun( $run );
 			if ( $rows instanceof \WP_Error ) {
 				\WP_CLI::error( $rows->get_error_message() );
@@ -105,12 +105,15 @@ final class BulkFillCommand {
 	 * : Job id printed by fill.
 	 *
 	 * @param string[]             $args  Positional arguments.
-	 * @param array<string,string> $assoc Flags.
+	 * @param array<string,mixed> $assoc Flags.
 	 * @return void
 	 */
 	public function pause( array $args, array $assoc ): void {
 		$this->requireUser();
-		$this->bulk->pause( (string) ( $args[0] ?? '' ) );
+		$id = (string) ( $args[0] ?? '' );
+		if ( null === $this->jobs->record( $id ) || ! $this->bulk->pause( $id ) ) {
+			\WP_CLI::error( 'No such AI bulk fill job.' );
+		}
 		\WP_CLI::success( 'Pause requested. The run stops after its current post.' );
 	}
 
@@ -123,7 +126,7 @@ final class BulkFillCommand {
 	 * : Job id printed by fill.
 	 *
 	 * @param string[]             $args  Positional arguments.
-	 * @param array<string,string> $assoc Flags.
+	 * @param array<string,mixed> $assoc Flags.
 	 * @return void
 	 */
 	public function resume( array $args, array $assoc ): void {
@@ -144,7 +147,7 @@ final class BulkFillCommand {
 	 * : Job id printed by fill.
 	 *
 	 * @param string[]             $args  Positional arguments.
-	 * @param array<string,string> $assoc Flags.
+	 * @param array<string,mixed> $assoc Flags.
 	 * @return void
 	 */
 	public function undo( array $args, array $assoc ): void {
@@ -165,7 +168,7 @@ final class BulkFillCommand {
 	 * : Job id printed by fill.
 	 *
 	 * @param string[]             $args  Positional arguments.
-	 * @param array<string,string> $assoc Flags.
+	 * @param array<string,mixed> $assoc Flags.
 	 * @return void
 	 */
 	public function status( array $args, array $assoc ): void {
@@ -190,6 +193,15 @@ final class BulkFillCommand {
 			if ( in_array( $status, array( 'done', 'failed', 'blocked', 'missing' ), true ) ) {
 				break;
 			}
+			if ( 'running' === $status ) {
+				sleep( 1 );
+			}
+		}
+		if ( in_array( $status, array( 'blocked', 'missing' ), true ) ) {
+			\WP_CLI::error( 'The job cannot run. Update the NF database first (wp nf upgrade).' );
+		}
+		if ( ! in_array( $status, array( 'done', 'failed' ), true ) ) {
+			\WP_CLI::warning( 'The run has not finished. Use wp nf ai resume ' . $id . ' to carry on.' );
 		}
 		$progress = $this->bulk->status( $id );
 		if ( is_array( $progress ) ) {
@@ -246,6 +258,17 @@ final class BulkFillCommand {
 				\WP_CLI::line( '  nothing written: ' . (string) ( $row['error'] ?? '' ) );
 			}
 		}
+	}
+
+	/**
+	 * Whether a flag is on. WP-CLI gives false for --no-<flag>, which isset() would count as set.
+	 *
+	 * @param array<string,mixed> $assoc Flags.
+	 * @param string              $name  Flag name.
+	 * @return bool
+	 */
+	private function flag( array $assoc, string $name ): bool {
+		return isset( $assoc[ $name ] ) && false !== $assoc[ $name ];
 	}
 
 	/**
