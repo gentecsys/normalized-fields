@@ -77,12 +77,16 @@ final class ContentCommand {
 	 * [--types=<types>]
 	 * : Comma separated: post, term, user, comment, option. Default: all.
 	 *
+	 * [--definitions]
+	 * : Also create or replace the post types, taxonomies and options pages in the package (definitions.json) before the values are matched. Standalone sites only.
+	 *
 	 * [--dry-run]
 	 * : Match and count; write nothing.
 	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp nf content import content.zip --dry-run
+	 *     wp nf content import full.zip --definitions
 	 *
 	 * @param string[]             $args  Positional arguments.
 	 * @param array<string,string> $assoc Flags.
@@ -111,6 +115,15 @@ final class ContentCommand {
 		try {
 			if ( ! ContentImporter::unzip( $file, $dir ) ) {
 				throw new \RuntimeException( 'Could not read the zip file (is the zip extension loaded?).' );
+			}
+			if ( isset( $assoc['definitions'] ) ) {
+				if ( ! Plugin::standalone() ) {
+					throw new \RuntimeException( 'Definitions are imported only while NF runs without ACF.' );
+				}
+				$defs = Plugin::definitionsPackage()->import( $dir, isset( $assoc['dry-run'] ) );
+				if ( $defs['found'] ) {
+					\WP_CLI::line( sprintf( 'definitions: %d new, %d changed, %d identical%s', $defs['created'], $defs['replaced'], $defs['identical'], isset( $assoc['dry-run'] ) ? ' (dry run)' : '' ) );
+				}
 			}
 			$report = Plugin::contentImporter()->import( $dir, $types, isset( $assoc['dry-run'] ) );
 		} catch ( \RuntimeException $e ) {

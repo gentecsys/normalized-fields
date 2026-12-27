@@ -82,4 +82,27 @@ class PresentationTest extends WP_UnitTestCase {
 		$this->assertSame( 'top', $group['label_placement'] );
 		$this->assertSame( 7, $group['menu_order'] );
 	}
+
+	/**
+	 * Setting keys with a hyphen, such as ACF's `aria-label`, keep their name when a collection is saved.
+	 */
+	public function test_sanitizer_keeps_hyphenated_setting_keys(): void {
+		$group = ( new CollectionSanitizer() )->sanitize(
+			array(
+				'title'  => 'Hyphens',
+				'fields' => array(
+					array(
+						'key'        => 'field_aria',
+						'name'       => 'aria',
+						'label'      => 'Aria',
+						'type'       => 'text',
+						'aria-label' => 'Search terms',
+					),
+				),
+			)
+		);
+		$this->assertIsArray( $group );
+		$this->assertSame( 'Search terms', $group['fields'][0]['aria-label'] ?? null );
+		$this->assertArrayNotHasKey( 'arialabel', $group['fields'][0] );
+	}
 }

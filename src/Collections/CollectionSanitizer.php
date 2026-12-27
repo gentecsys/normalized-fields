@@ -230,7 +230,7 @@ final class CollectionSanitizer {
 				if ( 'fields' === $k || 'sub_fields' === $k ) {
 					continue;
 				}
-				$k = preg_replace( '/[^a-z0-9_]/i', '', $k );
+				$k = preg_replace( '/[^a-z0-9_-]/i', '', $k ); // Hyphens stay: ACF settings such as `aria-label` use them.
 				if ( '' === $k || null === $k ) {
 					continue;
 				}

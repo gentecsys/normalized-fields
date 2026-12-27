@@ -308,7 +308,7 @@ final class ContentImporter {
 			return false;
 		}
 		// Only the known flat package files are extracted, never a path from the archive.
-		$allowed = array( 'manifest.json', 'manifest.ndjson', 'schema.json' );
+		$allowed = array( 'manifest.json', 'manifest.ndjson', 'schema.json', DefinitionsPackage::FILE );
 		foreach ( array_keys( ContentExporter::TYPES ) as $type ) {
 			$allowed[] = 'values-' . $type . 's.ndjson';
 		}
