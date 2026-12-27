@@ -122,6 +122,7 @@ class MetaBackupTest extends WP_UnitTestCase {
 		add_post_meta( $foreign, 'subtitle', 'not ours' ); // No `_subtitle` reference naming the field.
 		$report = $this->backup->move( 'group_t', $this->fields, array( 'field_kept' ), 1 );
 		$this->assertSame( 8, $report['rows'] );
+		$this->assertSame( 1, $report['objects'] ); // One post, with two of its fields moved.
 		$this->assertSame( 0, $report['failed'] );
 		$this->assertSame(
 			array(

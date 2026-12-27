@@ -48,6 +48,13 @@ class MetaBackup {
 	private const SHARED_USER_META = 3;
 
 	/**
+	 * Objects counted in the current move, by "type:id", so an object with several fields counts once.
+	 *
+	 * @var array<string,bool>
+	 */
+	private array $seen = array();
+
+	/**
 	 * Backend on the MySQL side.
 	 *
 	 * @var BackendInterface
@@ -82,7 +89,8 @@ class MetaBackup {
 			do_action( 'nf/meta_backup/write_skipped', $collection ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return null;
 		}
-		$out = array(
+		$this->seen = array();
+		$out        = array(
 			'fields'  => 0,
 			'objects' => 0,
 			'rows'    => 0,
@@ -150,7 +158,10 @@ class MetaBackup {
 				}
 				$handled[ $oid ] = true;
 				$rows            = $this->objectRows( $table, $objCol, $idCol, $oid, $name, $field );
-				++$out['objects'];
+				if ( ! isset( $this->seen[ $type . ':' . $oid ] ) ) {
+					$this->seen[ $type . ':' . $oid ] = true;
+					++$out['objects'];
+				}
 				if ( $dryRun ) {
 					$out['rows'] += count( $rows );
 					continue;
