@@ -826,6 +826,11 @@ final class Plugin {
 		$services[] = new Rest\AdminSchemaController( self::localRegistry() );
 		$services[] = new Rest\AdminAiController( new Ai\CollectionGenerator( new Ai\AiSettings(), new Ai\CallLog(), new Ai\CoreModel() ) );
 		$services[] = new Rest\AdminAiSettingsController( new Ai\AiSettings(), new Ai\CallLog() );
+		$guide      = new Rest\AdminAgentGuideController( new Rest\CollectionsController( self::localRegistry(), new Rest\Exposure() ) );
+		$services[] = $guide;
+		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
+			\WP_CLI::add_command( 'nf abilities', new Abilities\AbilitiesCommand( $guide ) );
+		}
 		$services[] = new Rest\AdminContentController();
 		$services[] = new Admin\ContentDownload();
 		$services[] = new Rest\AdminHealthController();
