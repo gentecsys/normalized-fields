@@ -40,6 +40,14 @@ class MetaBackup {
 	);
 
 	/**
+	 * ObjectType value of users. On multisite the user meta table is shared by every site of the network, so a
+	 * collection going standalone on one site leaves its user rows in place: another site may still read them.
+	 *
+	 * @var int
+	 */
+	private const SHARED_USER_META = 3;
+
+	/**
 	 * Backend on the MySQL side.
 	 *
 	 * @var BackendInterface
@@ -56,7 +64,8 @@ class MetaBackup {
 	}
 
 	/**
-	 * Move the unmirrored meta rows of a collection into the backup.
+	 * Move the unmirrored meta rows of a collection into the backup. On multisite, user meta rows stay (see
+	 * SHARED_USER_META) and are only counted.
 	 *
 	 * @param string                         $collection Collection key.
 	 * @param array<int,array<string,mixed>> $fields     Top-level fields of the collection (`key`, `name`, `type`).
@@ -64,7 +73,8 @@ class MetaBackup {
 	 * @param int                            $userId     User who runs it.
 	 * @param bool                           $dryRun     Count only.
 	 * @param int                            $batch      Reference rows handled per round.
-	 * @return array{fields:int,objects:int,rows:int,failed:int}|null Null when the NF schema is behind.
+	 * @return array{fields:int,objects:int,rows:int,failed:int,shared:int}|null Null when the NF schema is behind. `shared`
+	 *                                                                            counts user meta rows left in place on multisite.
 	 */
 	public function move( string $collection, array $fields, array $mirrored, int $userId, bool $dryRun = false, int $batch = 200 ): ?array {
 		if ( ! Upgrader::isCurrent() ) {
@@ -77,6 +87,7 @@ class MetaBackup {
 			'objects' => 0,
 			'rows'    => 0,
 			'failed'  => 0,
+			'shared'  => 0,
 		);
 		foreach ( $fields as $field ) {
 			$key  = (string) ( $field['key'] ?? '' );
@@ -86,6 +97,18 @@ class MetaBackup {
 			}
 			++$out['fields'];
 			foreach ( self::KINDS as $type => $kind ) {
+				if ( self::SHARED_USER_META === $type && is_multisite() ) {
+					// Every site of the network reads the same user meta table, so another site may still use these rows.
+					$count = array(
+						'fields'  => 0,
+						'objects' => 0,
+						'rows'    => 0,
+						'failed'  => 0,
+					);
+					$this->moveField( $collection, $key, $name, $field, $type, $kind, $userId, true, max( 1, $batch ), $count );
+					$out['shared'] += $count['rows'];
+					continue;
+				}
 				$this->moveField( $collection, $key, $name, $field, $type, $kind, $userId, $dryRun, max( 1, $batch ), $out );
 			}
 		}
@@ -95,16 +118,16 @@ class MetaBackup {
 	/**
 	 * Move one field's rows in one meta table.
 	 *
-	 * @param string                                            $collection Collection key.
-	 * @param string                                            $key        Field key.
-	 * @param string                                            $name       Field name.
-	 * @param array<string,mixed>                               $field      The field.
-	 * @param int                                               $type       ObjectType value.
-	 * @param array{0:string,1:string,2:string,3:string}        $kind       Table description.
-	 * @param int                                               $userId     User.
-	 * @param bool                                              $dryRun     Count only.
-	 * @param int                                               $batch      Reference rows per round.
-	 * @param array{fields:int,objects:int,rows:int,failed:int} $out        Totals.
+	 * @param string                                     $collection Collection key.
+	 * @param string                                     $key        Field key.
+	 * @param string                                     $name       Field name.
+	 * @param array<string,mixed>                        $field      The field.
+	 * @param int                                        $type       ObjectType value.
+	 * @param array{0:string,1:string,2:string,3:string} $kind       Table description.
+	 * @param int                                        $userId     User.
+	 * @param bool                                       $dryRun     Count only.
+	 * @param int                                        $batch      Reference rows per round.
+	 * @param array<string,int>                          $out        Totals (`objects`, `rows`, `failed`).
 	 * @return void
 	 */
 	private function moveField( string $collection, string $key, string $name, array $field, int $type, array $kind, int $userId, bool $dryRun, int $batch, array &$out ): void {

@@ -215,6 +215,9 @@ final class StageCommand {
 			return false;
 		}
 		\WP_CLI::log( sprintf( '%s: %s %d meta row(s) of %d object(s) %s.', $collection, $dryRun ? 'would move' : 'moved', $report['rows'], $report['objects'], 'into the NF meta backup' ) );
+		if ( $report['shared'] > 0 ) {
+			\WP_CLI::log( sprintf( '%s: %d user meta row(s) stay where they are: every site of the network shares them.', $collection, $report['shared'] ) );
+		}
 		if ( $report['failed'] > 0 ) {
 			\WP_CLI::warning( sprintf( '%s: %d meta row(s) could not be moved; the stage is left as it was. Run it again.', $collection, $report['failed'] ) );
 			return false;

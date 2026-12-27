@@ -180,10 +180,13 @@ class MetaBackupTest extends WP_UnitTestCase {
 		if ( ! is_multisite() ) {
 			$this->markTestSkipped( 'Multisite only.' );
 		}
-		$one  = $this->post();
+		// Creating the site and its tables commits the test's transaction, so it comes before any row of this test.
 		$blog = self::factory()->blog->create();
 		switch_to_blog( $blog );
 		NF\Install\Schema::install();
+		restore_current_blog();
+		$one = $this->post();
+		switch_to_blog( $blog );
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		$db = new \NF\Backend\MysqlBackend();
 		$db->execute( 'DELETE FROM ' . $db->table( 'nf_meta_backup' ) );
@@ -311,9 +314,18 @@ class MetaBackupTest extends WP_UnitTestCase {
 			add_metadata( $type, $oid, '_subtitle', 'field_title' );
 		}
 		$report = $this->backup->move( 'group_t', array( $this->fields[0] ), array(), 1 );
-		$this->assertSame( 4, $report['rows'] );
+		if ( is_multisite() ) {
+			// The user meta table is shared by the whole network: the user's rows stay and are only counted.
+			$this->assertSame( 2, $report['rows'] );
+			$this->assertSame( 2, $report['shared'] );
+			$this->assertSame( 'v', get_user_meta( $user, 'subtitle', true ) );
+			$this->assertSame( 'field_title', get_user_meta( $user, '_subtitle', true ) );
+		} else {
+			$this->assertSame( 4, $report['rows'] );
+			$this->assertSame( 0, $report['shared'] );
+			$this->assertSame( '', get_user_meta( $user, 'subtitle', true ) );
+		}
 		$this->assertSame( '', get_term_meta( $term, 'subtitle', true ) );
-		$this->assertSame( '', get_user_meta( $user, 'subtitle', true ) );
 		$this->backup->restore( 'group_t' );
 		$this->assertSame( 'v', get_term_meta( $term, 'subtitle', true ) );
 		$this->assertSame( 'v', get_user_meta( $user, 'subtitle', true ) );
