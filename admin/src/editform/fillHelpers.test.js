@@ -1,7 +1,14 @@
 /* eslint-disable vitest/no-import-node-test -- plain node:test, no extra dev dependency. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyFill, fillTextOk, MAX_FILL_TEXT } from './fillHelpers.js';
+import {
+	applyFill,
+	fillBody,
+	fillSourceOk,
+	fillTextOk,
+	pickedPdf,
+	MAX_FILL_TEXT,
+} from './fillHelpers.js';
 
 const fields = [
 	{ key: 'field_a', name: 'title', type: 'text' },
@@ -36,4 +43,26 @@ test( 'unknown keys are ignored and an empty or odd response changes nothing', (
 	assert.deepEqual( result.filled, [] );
 	assert.deepEqual( applyFill( fields, current, null ).filled, [] );
 	assert.deepEqual( applyFill( fields, current, { values: [] } ).filled, [] );
+} );
+
+test( 'a chosen PDF or text is a source; the PDF wins in the body', () => {
+	assert.equal( fillSourceOk( '', null ), false );
+	assert.equal( fillSourceOk( '', 12 ), true );
+	assert.equal( fillSourceOk( ' hi ', null ), true );
+	assert.deepEqual( fillBody( 'text', 12 ), { attachment_id: 12 } );
+	assert.deepEqual( fillBody( ' text ', null ), { text: 'text' } );
+} );
+
+test( 'only a PDF with an id is picked', () => {
+	assert.deepEqual(
+		pickedPdf( { id: 5, mime: 'application/pdf', filename: 'a.pdf' } ),
+		{ id: 5, name: 'a.pdf' }
+	);
+	assert.deepEqual(
+		pickedPdf( { id: 6, mime: 'application/pdf', title: 'Sheet' } ),
+		{ id: 6, name: 'Sheet' }
+	);
+	assert.equal( pickedPdf( { id: 7, mime: 'image/png' } ), null );
+	assert.equal( pickedPdf( { id: 0, mime: 'application/pdf' } ), null );
+	assert.equal( pickedPdf( null ), null );
 } );
