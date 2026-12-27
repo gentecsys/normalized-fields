@@ -1678,6 +1678,11 @@ a.nf-collection-title:focus-visible {
 	flex: 0 1 320px;
 }
 
+/* The full-file option sits between the import text and the file row */
+.nf-tools__full {
+	margin: 16px 0 20px;
+}
+
 .nf-tools__label {
 	display: block;
 	margin-bottom: 8px;

@@ -248,7 +248,7 @@ export default function ContentPanel() {
 					) }
 				</p>
 				{ canFull && (
-					<>
+					<div className="nf-tools__full">
 						<CheckboxControl
 							__nextHasNoMarginBottom
 							label={ __(
@@ -269,7 +269,7 @@ export default function ContentPanel() {
 								}
 							} }
 						/>
-					</>
+					</div>
 				) }
 				<div className="nf-tools__row">
 					<div className="nf-tools__file">
