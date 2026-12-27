@@ -38,6 +38,8 @@ export default function AiFillPanel( { base, onResult } ) {
 	const pickRef = useRef( null );
 	const removeRef = useRef( null );
 	const moveFocus = useRef( false );
+	// One media frame for the panel, opened again on each pick, so the page never holds two copies of the dialog.
+	const frameRef = useRef( null );
 	useEffect( () => {
 		if ( ! moveFocus.current ) {
 			return;
@@ -57,11 +59,16 @@ export default function AiFillPanel( { base, onResult } ) {
 		if ( ! media ) {
 			return;
 		}
+		if ( frameRef.current ) {
+			frameRef.current.open();
+			return;
+		}
 		const frame = media( {
 			title: __( 'Select a PDF', 'normalized-fields' ),
 			multiple: false,
 			library: { type: 'application/pdf' },
 		} );
+		frameRef.current = frame;
 		frame.on( 'select', () => {
 			const chosen = pickedPdf(
 				frame.state().get( 'selection' ).first()?.toJSON()
