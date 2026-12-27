@@ -50,7 +50,15 @@ class SchemaPackageTest extends WP_UnitTestCase {
 					array(
 						'key'      => 'group_pkg1',
 						'title'    => 'Package one',
-						'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
+						'location' => array(
+							array(
+								array(
+									'param'    => 'post_type',
+									'operator' => '==',
+									'value'    => 'post',
+								),
+							),
+						),
 						'fields'   => array(
 							array(
 								'key'   => 'field_pkg1_a',
