@@ -206,8 +206,16 @@ final class BulkFillCommand {
 		if ( 'failed' === $status ) {
 			\WP_CLI::error( 'The job failed. See wp nf job status ' . $id . '.' );
 		}
-		if ( is_array( $progress ) && 'paused' === ( $progress['stopped'] ?? '' ) ) {
+		$stopped = is_array( $progress ) ? (string) ( $progress['stopped'] ?? '' ) : '';
+		if ( in_array( $stopped, BulkFillJob::STOPPING, true ) ) {
+			\WP_CLI::error( 'The run stopped: AI cannot be used (' . $stopped . '). Nothing more was sent. Fix it, then run wp nf ai resume ' . $id . '.' );
+		}
+		if ( 'paused' === $stopped ) {
 			\WP_CLI::success( 'Paused. Run wp nf ai resume ' . $id . ' to carry on.' );
+			return;
+		}
+		if ( is_array( $progress ) && (int) ( $progress['filled'] ?? 0 ) < 1 ) {
+			\WP_CLI::success( 'Run ended. No post was filled, so there is nothing to undo.' );
 			return;
 		}
 		\WP_CLI::success( 'Run ended. Undo with wp nf ai undo ' . $id . '.' );

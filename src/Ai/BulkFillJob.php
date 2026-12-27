@@ -34,6 +34,12 @@ final class BulkFillJob implements JobInterface {
 	public const NOT_EMPTY = 'nf_ai_bulk_not_empty';
 
 	/**
+	 * Errors that would fail every post the same way (AI off, no provider, not allowed). The run stops at the first
+	 * one, keeps that post for a resume, and records the code as the reason it stopped.
+	 */
+	public const STOPPING = array( 'nf_ai_off', 'nf_ai_forbidden', 'nf_ai_post_type', 'nf_ai_context', 'nf_ai_unavailable' );
+
+	/**
 	 * Characters per token, for the budget when the provider reports no usage.
 	 */
 	private const CHARS_PER_TOKEN = 4;
@@ -171,7 +177,11 @@ final class BulkFillJob implements JobInterface {
 			if ( $budget > 0 && (int) $state['tokens'] >= $budget ) {
 				return $this->finish( $state, 'budget' );
 			}
-			$outcome        = $this->fillPost( $state, $post_id );
+			$outcome = $this->fillPost( $state, $post_id );
+			if ( in_array( $outcome['error'], self::STOPPING, true ) ) {
+				// Every next post would fail the same way: stop now, and leave this post for the resume.
+				return $this->finish( $state, $outcome['error'] );
+			}
 			$state['after'] = $post_id;
 			++$state['seen'];
 			$state['tokens'] += $outcome['tokens'];
@@ -192,7 +202,7 @@ final class BulkFillJob implements JobInterface {
 	 *
 	 * @param array<string,mixed> $state   State.
 	 * @param int                 $post_id Post ID.
-	 * @return array{ok:bool,tokens:int,skipped:bool}
+	 * @return array{ok:bool,tokens:int,skipped:bool,error:string}
 	 */
 	private function fillPost( array $state, int $post_id ): array {
 		$run = $this->compute( $state, $post_id );
@@ -201,6 +211,7 @@ final class BulkFillJob implements JobInterface {
 				'ok'      => false,
 				'tokens'  => $run['tokens'],
 				'skipped' => self::NOT_EMPTY === $run['error'],
+				'error'   => $run['error'],
 			);
 		}
 		$values = $run['values'];
@@ -224,6 +235,7 @@ final class BulkFillJob implements JobInterface {
 			'ok'      => true,
 			'tokens'  => $used,
 			'skipped' => false,
+			'error'   => '',
 		);
 	}
 
@@ -390,7 +402,7 @@ final class BulkFillJob implements JobInterface {
 	 * Stop the run and say why.
 	 *
 	 * @param array<string,mixed> $state  State.
-	 * @param string              $reason `complete`, `limit`, `budget`, `paused` or `no_user`.
+	 * @param string              $reason `complete`, `limit`, `budget`, `paused`, `no_user`, or one of STOPPING.
 	 * @return array<string,mixed>
 	 */
 	private function finish( array $state, string $reason ): array {

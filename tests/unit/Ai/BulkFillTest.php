@@ -362,6 +362,36 @@ class BulkFillTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * AI switched off after the run started: the run stops at the first post instead of failing every post, keeps that
+	 * post, and a resume after AI is back on fills them all.
+	 */
+	public function test_run_stops_when_ai_is_switched_off_and_resumes(): void {
+		$id       = $this->bulk->start( $this->args() );
+		$settings = new AiSettings();
+		$settings->update(
+			array(
+				'enabled'    => '',
+				'post_types' => array( 'post' ),
+			)
+		);
+		$state = $this->finish( $id );
+		$this->assertSame( 'nf_ai_off', $state['stopped'] );
+		$this->assertSame( 0, $state['seen'] );
+		$this->assertSame( 0, $state['failed'] );
+		$this->assertSame( 0, $this->model->calls );
+		$settings->update(
+			array(
+				'enabled'    => '1',
+				'post_types' => array( 'post' ),
+			)
+		);
+		$this->assertTrue( $this->bulk->resume( $id ) );
+		$state = $this->finish( $id );
+		$this->assertSame( 'complete', $state['stopped'] );
+		$this->assertSame( 7, $this->source->writes );
+	}
+
+	/**
 	 * Refusals: AI off, post type not allowed, no capability, a logged-out visitor. None starts a job or calls the model.
 	 */
 	public function test_refusals_never_start_or_call_the_model(): void {
