@@ -95,7 +95,7 @@ Changing the key of a post type, or deleting a type with the move or trash choic
 
 ## AI bulk fill
 
-An AI bulk fill (job `ai_bulk_fill`) is queued from an admin screen or WP-CLI by an administrator and runs as that user. Each slice fills three posts, so a run moves forward only as often as WP-Cron fires; a run of 1,000 posts needs about 330 slices. It stops at its post limit or token budget, and can be paused and resumed. Progress and the values a run replaced are kept in options until the run is undone.
+An AI bulk fill (job `ai_bulk_fill`) is queued from the Tools screen or WP-CLI by an administrator and runs as that user. Each slice fills three posts, so a run moves forward only as often as WP-Cron fires; a run of 1,000 posts needs about 330 slices. It stops at its post limit or token budget, and can be paused and resumed. Progress and the values a run replaced are kept in options until the run is undone. The Tools screen checks progress every few seconds while it is open; the run itself still moves only when cron fires.
 
 ## Running and checking jobs
 

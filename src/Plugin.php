@@ -802,6 +802,7 @@ final class Plugin {
 			$object_form = new Rest\AdminObjectFormController( self::localRegistry(), new Rest\Headers(), null, null, $history );
 			$services[]  = $object_form;
 			$services[]  = new Rest\AdminAiFillController( $object_form, self::aiFill() );
+			$services[]  = new Rest\AdminAiBulkController( self::aiBulk(), self::aiBulkSource(), new Ai\FieldGuard( new Ai\AiSettings() ), self::jobs() );
 			$services[]  = new Admin\EditFormBox( self::localRegistry() );
 			$services[]  = new Admin\ObjectFormScreens( self::localRegistry(), $object_form );
 			$services[]  = new Admin\OptionsPages( self::localRegistry() );
