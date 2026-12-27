@@ -190,6 +190,58 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The signup check runs only on the public signup steps: core also runs it when an administrator adds a user
+	 * (site or network Add New User, the REST users route), and those must not be refused for a visitor-only field.
+	 */
+	public function test_signup_check_only_on_public_signup_steps(): void {
+		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$errors  = static fn( $result ): array => $result['errors']->get_error_codes();
+
+		$_POST = array();
+		$this->assertSame( array(), $errors( $service->validateSignup( array( 'errors' => new WP_Error() ) ) ), 'Admin Add New User: no stage.' );
+
+		$_POST = array( 'stage' => 'validate-user-signup' );
+		set_current_screen( 'user-new' );
+		$this->assertSame( array(), $errors( $service->validateSignup( array( 'errors' => new WP_Error() ) ) ), 'Never in the admin.' );
+		set_current_screen( 'front' );
+
+		$this->assertSame( array( 'nf_field_field_nf_reg_company' ), $errors( $service->validateSignup( array( 'errors' => new WP_Error() ) ) ), 'The public signup refuses a missing required value.' );
+	}
+
+	/**
+	 * A "user and site" signup: the values checked on the user step travel through the site step (which posts only
+	 * the hidden fields) and land in the signup meta.
+	 */
+	public function test_site_step_carries_the_values(): void {
+		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$this->post( $this->html( $service ), 'Acme' );
+		$_POST['stage'] = 'validate-user-signup';
+		$this->assertSame( array(), $service->validateSignup( array( 'errors' => new WP_Error() ) )['errors']->get_error_codes() );
+
+		ob_start();
+		$service->carry( 'validate-user' );
+		$this->assertSame( '', (string) ob_get_clean(), 'Only the site step carries values.' );
+		ob_start();
+		$service->carry( 'validate-site' );
+		$hidden = (string) ob_get_clean();
+		$this->assertStringContainsString( 'name="acf[field_nf_reg_company]" value="Acme"', $hidden );
+
+		// The site step, a new request: only what the site form posts.
+		preg_match_all( '/name="([^"]+)" value="([^"]*)"/', $hidden, $m, PREG_SET_ORDER );
+		$query = 'stage=validate-blog-signup';
+		foreach ( $m as $input ) {
+			$query .= '&' . rawurlencode( html_entity_decode( $input[1] ) ) . '=' . rawurlencode( html_entity_decode( $input[2] ) );
+		}
+		$_POST = array();
+		parse_str( $query, $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Test builds the request.
+		$next = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$this->assertSame( array(), $next->validateSignup( array( 'errors' => new WP_Error() ) )['errors']->get_error_codes() );
+		$meta = $next->signupMeta( array( 'public' => 1 ) );
+		$this->assertSame( array( 'field_nf_reg_company' => 'Acme' ), $meta['nf_register_values'] );
+		$this->assertSame( 1, $meta['public'] );
+	}
+
+	/**
 	 * A collection whose register rule shares its set with another rule never shows to visitors.
 	 */
 	public function test_mixed_rule_sets_do_not_qualify(): void {

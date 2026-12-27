@@ -53,6 +53,7 @@ final class RegisterFields {
 		add_action( 'signup_extra_fields', array( $this, 'render' ) );
 		add_filter( 'wpmu_validate_user_signup', array( $this, 'validateSignup' ) );
 		add_filter( 'add_signup_meta', array( $this, 'signupMeta' ) );
+		add_action( 'signup_hidden_fields', array( $this, 'carry' ) );
 		add_action( 'wpmu_activate_user', array( $this, 'activate' ), 10, 3 );
 	}
 
@@ -104,19 +105,43 @@ final class RegisterFields {
 	}
 
 	/**
-	 * Same checks for the multisite signup form.
+	 * Same checks for the multisite signup form. Core runs this filter for users added by an administrator (site and
+	 * network Add New User, the REST users route) too; those never show these fields, so they are left alone.
 	 *
 	 * @param mixed $result Validation result with an `errors` WP_Error.
 	 * @return mixed
 	 */
 	public function validateSignup( $result ) {
-		if ( ! is_array( $result ) || ! ( $result['errors'] ?? null ) instanceof \WP_Error ) {
+		if ( ! is_array( $result ) || ! ( $result['errors'] ?? null ) instanceof \WP_Error || ! self::publicSignup() ) {
 			return $result;
 		}
 		foreach ( $this->check() as $key => $message ) {
 			$result['errors']->add( 'nf_field_' . $key, esc_html( $message ) );
 		}
 		return $result;
+	}
+
+	/**
+	 * Carry the checked values through the site step of a "user and site" signup: that form posts only the user name
+	 * and email, and core checks the user again before it stores the signup.
+	 *
+	 * @param mixed $context Which hidden fields core is printing.
+	 * @return void
+	 */
+	public function carry( $context = '' ): void {
+		if ( 'validate-site' !== $context || array() === $this->checked || array() !== $this->errors ) {
+			return;
+		}
+		$names = implode( ',', array_keys( $this->fields() ) );
+		foreach ( $this->checked as $key => $value ) {
+			$name  = 'acf[' . $key . ']' . ( is_array( $value ) ? '[]' : '' );
+			$items = is_array( $value ) ? $value : array( $value );
+			foreach ( $items as $item ) {
+				echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( is_scalar( $item ) ? (string) $item : '' ) . '" />';
+			}
+		}
+		echo '<input type="hidden" name="_nf_register_fields" value="' . esc_attr( $names ) . '" />';
+		echo '<input type="hidden" name="_nf_register_sig" value="' . esc_attr( self::sign( $names ) ) . '" />';
 	}
 
 	/**
@@ -268,6 +293,20 @@ final class RegisterFields {
 			return array();
 		}
 		return array_intersect_key( $raw, array_flip( array_filter( explode( ',', $names ) ) ) );
+	}
+
+	/**
+	 * Whether this request is a step of the public signup form (wp-signup.php), not an administrator adding a user.
+	 *
+	 * @return bool
+	 */
+	private static function publicSignup(): bool {
+		if ( is_admin() || ( function_exists( 'wp_is_serving_rest_request' ) && wp_is_serving_rest_request() ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Only reads which signup step this is.
+		$stage = isset( $_POST['stage'] ) ? sanitize_key( wp_unslash( (string) $_POST['stage'] ) ) : '';
+		return in_array( $stage, array( 'validate-user-signup', 'validate-blog-signup' ), true );
 	}
 
 	/**
