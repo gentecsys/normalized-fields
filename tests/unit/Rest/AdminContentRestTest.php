@@ -195,5 +195,72 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		$zip = $this->zip( array( 'manifest.json' => '{"nf_content_version":1}' ) );
 		$this->assertSame( 403, $this->call( $zip, array( 'definitions' => '1' ) )->get_status() );
 		$this->assertSame( 200, $this->call( $zip )->get_status() );
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		grant_super_admin( $admin );
+		wp_set_current_user( $admin );
+		if ( \NF\Plugin::standalone() ) {
+			$this->assertSame( 200, $this->call( $zip, array( 'definitions' => '1' ) )->get_status() );
+		}
+	}
+
+	/**
+	 * A package zip carrying one collection in schema.json.
+	 *
+	 * @param bool $valid False for a file that is not valid JSON.
+	 * @return string Path.
+	 */
+	private function schemaZip( bool $valid = true ): string {
+		$schema = wp_json_encode(
+			array(
+				'nf_schema_version' => 1,
+				'collections'       => array(
+					array(
+						'key'      => 'group_restpkg1',
+						'title'    => 'Rest package',
+						'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
+						'fields'   => array( array( 'key' => 'field_restpkg1_a', 'label' => 'A', 'name' => 'restpkg_a', 'type' => 'text' ) ),
+					),
+				),
+			)
+		);
+		return $this->zip(
+			array(
+				'manifest.json' => '{"nf_content_version":1}',
+				'schema.json'   => $valid ? (string) $schema : '{not json',
+			)
+		);
+	}
+
+	/**
+	 * A dry run counts the package's collections and stores nothing; a real run stores them in the same request.
+	 */
+	public function test_definitions_import_applies_collections(): void {
+		if ( ! \NF\Plugin::standalone() ) {
+			$this->markTestSkipped( 'Definitions are imported only without ACF.' );
+		}
+		$repo = new \NF\Collections\CollectionRepository();
+		$zip  = $this->schemaZip();
+		$dry  = $this->call( $zip, array( 'definitions' => '1' ) )->get_data();
+		$this->assertTrue( $dry['collections']['found'] );
+		$this->assertSame( 1, $dry['collections']['created'] );
+		$this->assertSame( 0, $dry['collections']['written'] );
+		$this->assertArrayNotHasKey( 'group_restpkg1', $repo->all() );
+		$real = $this->call( $zip, array( 'definitions' => '1', 'dry_run' => '0' ) );
+		$this->assertSame( 200, $real->get_status() );
+		$this->assertSame( 1, $real->get_data()['collections']['written'] );
+		$this->assertArrayHasKey( 'group_restpkg1', $repo->all() );
+		$repo->delete( 'group_restpkg1' );
+	}
+
+	/**
+	 * A schema.json that cannot be read stops the import with 422 and writes nothing.
+	 */
+	public function test_definitions_import_refuses_a_bad_schema(): void {
+		if ( ! \NF\Plugin::standalone() ) {
+			$this->markTestSkipped( 'Definitions are imported only without ACF.' );
+		}
+		$response = $this->call( $this->schemaZip( false ), array( 'definitions' => '1', 'dry_run' => '0' ) );
+		$this->assertSame( 422, $response->get_status() );
+		$this->assertArrayNotHasKey( 'group_restpkg1', ( new \NF\Collections\CollectionRepository() )->all() );
 	}
 }
