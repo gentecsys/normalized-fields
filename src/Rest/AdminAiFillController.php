@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Rest;
 
 use NF\Ai\FillService;
+use NF\Ai\PdfSource;
 
 /**
  * Editors who can edit the post and manage the site. Each returned value is checked with the form's own validation;
@@ -22,8 +23,9 @@ final class AdminAiFillController {
 	 *
 	 * @param AdminObjectFormController $form    Edit form controller: target, fields and validation.
 	 * @param FillService               $service Fill service.
+	 * @param PdfSource                 $pdf     PDF checks.
 	 */
-	public function __construct( private readonly AdminObjectFormController $form, private readonly FillService $service ) {}
+	public function __construct( private readonly AdminObjectFormController $form, private readonly FillService $service, private readonly PdfSource $pdf = new PdfSource() ) {}
 
 	/**
 	 * Hook route registration.
@@ -67,7 +69,7 @@ final class AdminAiFillController {
 	/**
 	 * POST handler.
 	 *
-	 * @param \WP_REST_Request $request Request: `text`.
+	 * @param \WP_REST_Request $request Request: `text`, or `attachment_id` of a PDF.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function fill( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
@@ -79,7 +81,15 @@ final class AdminAiFillController {
 		$body   = $request->get_json_params();
 		$text   = is_array( $body ) && is_string( $body['text'] ?? null ) ? $body['text'] : '';
 		$fields = $this->form->fieldsOf( $target );
-		$made   = $this->service->fill( $post->post_type, $post->ID, $text, $fields );
+		$file   = null;
+		if ( is_array( $body ) && isset( $body['attachment_id'] ) ) {
+			$file = $this->pdf->resolve( absint( $body['attachment_id'] ) );
+			if ( $file instanceof \WP_Error ) {
+				return $file;
+			}
+			$text = '';
+		}
+		$made = $this->service->fill( $post->post_type, $post->ID, $text, $fields, $file );
 		if ( $made instanceof \WP_Error ) {
 			return $made;
 		}

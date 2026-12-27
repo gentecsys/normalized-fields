@@ -43,9 +43,10 @@ final class AiService {
 	 * @param string                         $prompt    Prompt text. Never include excluded values.
 	 * @param array<int,array<string,mixed>> $fields    Target field definitions.
 	 * @param bool                           $queued    True when run by a job a capable user queued.
+	 * @param array{path:string,mime:string}|null $file Optional file the model reads along with the prompt.
 	 * @return array<string,mixed>|\WP_Error Validated values by field name.
 	 */
-	public function fill( string $feature, string $post_type, string $target, string $prompt, array $fields, bool $queued = false ): array|\WP_Error {
+	public function fill( string $feature, string $post_type, string $target, string $prompt, array $fields, bool $queued = false, ?array $file = null ): array|\WP_Error {
 		$error = $this->precheck( $post_type, $queued );
 		if ( null === $error ) {
 			$allowed = $this->guard->filter( $fields );
@@ -58,7 +59,12 @@ final class AiService {
 			// Refusals are not logged: a denied or anonymous request must not write.
 			return $error;
 		}
-		$result = $this->model->generate( $prompt, $schema );
+		if ( null !== $file && ! $this->model instanceof FileModelInterface ) {
+			return new \WP_Error( 'nf_ai_file_unsupported', __( 'This AI provider cannot read files.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
+		$result = null !== $file && $this->model instanceof FileModelInterface
+			? $this->model->generateFromFile( $prompt, $schema, $file['path'], $file['mime'] )
+			: $this->model->generate( $prompt, $schema );
 		if ( is_wp_error( $result ) ) {
 			$this->log->record( $feature, get_current_user_id(), $target, null, $result->get_error_code() );
 			return $result;
