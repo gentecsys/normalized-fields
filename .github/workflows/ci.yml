@@ -272,7 +272,7 @@ jobs:
           NF_PGSQL_USER: nf
           NF_PGSQL_PASSWORD: nf
         run: |
-          for f in tests/unit/Migration/PgsqlBackendCopyTest.php tests/unit/Migration/PgsqlStructuralCopyTest.php; do
+          for f in tests/unit/Migration/PgsqlBackendCopyTest.php tests/unit/Migration/PgsqlStructuralCopyTest.php tests/unit/Migration/PgsqlFullRoundTripTest.php; do
             vendor/bin/phpunit --fail-on-skipped "$f"
           done
       - name: PostgreSQL server log (failed statements)
