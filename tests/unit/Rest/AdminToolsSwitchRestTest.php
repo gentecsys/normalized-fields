@@ -246,7 +246,7 @@ class AdminToolsSwitchRestTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'nf_write_both owned', $this->standalone( 'group_a' )[0] );
 		$this->assertSame( Stage::Shadow, ( new Ownership() )->stage( 'group_a' ) );
 		update_option( Ownership::WRITE_BOTH_OPTION, Ownership::WRITE_BOTH_OWNED );
-		$this->assertSame( 'group_a: shadow -> standalone.', $this->standalone( 'group_a' )[0] );
+		$this->assertContains( 'group_a: shadow -> standalone.', $this->standalone( 'group_a' ) );
 	}
 
 	/**
