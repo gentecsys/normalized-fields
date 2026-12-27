@@ -312,10 +312,10 @@ final class AdminBackendController {
 	/**
 	 * Private, uncached response.
 	 *
-	 * @param array<string,mixed> $data Body.
+	 * @param array<string,mixed>|null $data Body.
 	 * @return \WP_REST_Response
 	 */
-	private function respond( array $data ): \WP_REST_Response {
+	private function respond( ?array $data ): \WP_REST_Response {
 		$response = new \WP_REST_Response( $data );
 		$response->header( 'Cache-Control', 'private, no-store' );
 		return $response;
