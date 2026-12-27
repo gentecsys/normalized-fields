@@ -193,24 +193,25 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	 * A collection whose register rule shares its set with another rule never shows to visitors.
 	 */
 	public function test_mixed_rule_sets_do_not_qualify(): void {
-		$this->assertFalse(
-			NF\Acf\RegisterFields::explicit(
-				array(
-					'location' => array(
-						array( array( 'param' => 'user_form', 'operator' => '==', 'value' => 'all' ) ),
-						array(
-							array( 'param' => 'user_form', 'operator' => '==', 'value' => 'register' ),
-							array( 'param' => 'user_role', 'operator' => '==', 'value' => 'administrator' ),
-						),
-					),
-				)
-			)
+		$all      = array(
+			'param'    => 'user_form',
+			'operator' => '==',
+			'value'    => 'all',
 		);
-		$this->assertTrue(
-			NF\Acf\RegisterFields::explicit(
-				array( 'location' => array( array( array( 'param' => 'user_form', 'operator' => '==', 'value' => 'register' ) ) ) )
-			)
+		$register = array(
+			'param'    => 'user_form',
+			'operator' => '==',
+			'value'    => 'register',
 		);
+		$role     = array(
+			'param'    => 'user_role',
+			'operator' => '==',
+			'value'    => 'administrator',
+		);
+		$mixed    = array( 'location' => array( array( $all ), array( $register, $role ) ) );
+		$pure     = array( 'location' => array( array( $register ) ) );
+		$this->assertFalse( NF\Acf\RegisterFields::explicit( $mixed ) );
+		$this->assertTrue( NF\Acf\RegisterFields::explicit( $pure ) );
 	}
 
 	/**
