@@ -263,6 +263,39 @@ final class Plugin {
 	}
 
 	/**
+	 * The AI bulk fill job, which needs the object form and so exists only in standalone mode.
+	 *
+	 * @return Ai\BulkFillJob[]
+	 */
+	private static function aiBulkJobs(): array {
+		if ( ! self::standalone() ) {
+			return array();
+		}
+		$settings = new Ai\AiSettings();
+		$guard    = new Ai\FieldGuard( $settings );
+		return array( new Ai\BulkFillJob( self::aiFill(), self::aiBulkSource(), $guard ) );
+	}
+
+	/**
+	 * Posts, values and writes for the AI bulk fill.
+	 *
+	 * @return Ai\BulkFillSource
+	 */
+	public static function aiBulkSource(): Ai\BulkFillSource {
+		return new Ai\WpBulkFillSource( new Rest\AdminObjectFormController( self::localRegistry(), new Rest\Headers() ) );
+	}
+
+	/**
+	 * Bulk AI fill entry points: dry run, start, pause, resume and undo.
+	 *
+	 * @return Ai\BulkFill
+	 */
+	public static function aiBulk(): Ai\BulkFill {
+		$settings = new Ai\AiSettings();
+		return new Ai\BulkFill( self::aiFill(), self::aiBulkSource(), $settings, new Ai\FieldGuard( $settings ), self::jobs() );
+	}
+
+	/**
 	 * The background job runner.
 	 *
 	 * @return Core\Jobs\JobRunner
@@ -276,6 +309,7 @@ final class Plugin {
 				new Compat\MirrorDriftJob( self::mirror() ),
 				new Core\Jobs\FieldPurgeJob( self::retype() ),
 				new PostTypes\PostTypePostsJob(),
+				...self::aiBulkJobs(),
 				self::countRecomputeJob(),
 				new Migration\PostPortJob( new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ) ),
 				new Migration\ObjectPortJob( new Migration\AcfSource(), new Migration\AcfCopier( self::bridge() ) ),
