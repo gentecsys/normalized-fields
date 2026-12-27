@@ -339,7 +339,9 @@ function CopyRow( { direction, label, copy, blocker, busy, onStart } ) {
 					__next40pxDefaultSize
 					onClick={ () => onStart( direction ) }
 					isBusy={ busy === direction }
-					disabled={ !! busy || active || blocker !== '' }
+					disabled={
+						!! busy || active || blocker !== '' || !! copy?.ok
+					}
 					accessibleWhenDisabled
 				>
 					{ copy
@@ -417,7 +419,16 @@ function CopyCard() {
 	};
 
 	if ( failed && ! ready ) {
-		return null;
+		return (
+			<div className="nf-card nf-tools__panel">
+				<p className="nf-health__error" role="alert">
+					{ __(
+						'The copy status could not be loaded.',
+						'normalized-fields'
+					) }
+				</p>
+			</div>
+		);
 	}
 	if ( ! ready ) {
 		return null;
@@ -439,6 +450,12 @@ function CopyCard() {
 							'On a network, run it once for each site.',
 							'normalized-fields'
 						) }
+			</p>
+			<p className="nf-muted">
+				{ __(
+					'A copy needs an empty target. After a stopped copy, empty the target tables (or use a new database) before you start again.',
+					'normalized-fields'
+				) }
 			</p>
 			<p className="nf-muted">
 				{ __(

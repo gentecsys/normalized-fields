@@ -27,8 +27,8 @@ final class AdminBackendController {
 	/**
 	 * Constructor.
 	 *
-	 * @param BackendStatus   $status Status service.
-	 * @param JobRunner|null  $jobs   Job runner; null for the plugin's own.
+	 * @param BackendStatus    $status Status service.
+	 * @param JobRunner|null   $jobs   Job runner; null for the plugin's own.
 	 * @param OutboxStore|null $outbox Outbox of queued PostgreSQL writes; null for the default.
 	 */
 	public function __construct( private readonly BackendStatus $status = new BackendStatus(), private readonly ?JobRunner $jobs = null, private readonly ?OutboxStore $outbox = null ) {}
@@ -223,7 +223,10 @@ final class AdminBackendController {
 			return new \WP_Error( 'nf_copy_refused', CopyGuard::message( 'pgsql_not_configured' ), array( 'status' => 409 ) );
 		}
 		if ( ! CopyGuard::writesPaused() ) {
-			return new \WP_Error( 'nf_copy_refused', CopyGuard::message( CopyGuard::NOT_PAUSED ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nf_copy_refused', __( 'Writes are not paused. Stop traffic at the web server and define NF_WRITES_PAUSED as true in wp-config.php. Maintenance mode also stops this screen and WP-Cron.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
+		if ( ( $this->outbox ?? new OutboxStore() )->count() > 0 ) {
+			return new \WP_Error( 'nf_copy_refused', CopyGuard::message( CopyGuard::OUTBOX_FILLED ), array( 'status' => 409 ) );
 		}
 		$id = $this->runner()->start( 'backend_copy', $this->args( $direction ) );
 		if ( '' === $id ) {
@@ -299,7 +302,7 @@ final class AdminBackendController {
 			'rows'       => $rows,
 			'mismatches' => $mismatches,
 			'list'       => array_map( 'sanitize_text_field', array_map( 'strval', array_slice( (array) ( $state['list'] ?? array() ), 0, BackendCopyJob::MAX_LIST ) ) ),
-			'error'      => '' === $error ? '' : CopyGuard::message( $error ),
+			'error'      => '' === $error ? '' : ( CopyGuard::NOT_PAUSED === $error ? __( 'Writes are not paused. Stop traffic at the web server and define NF_WRITES_PAUSED as true in wp-config.php.', 'normalized-fields' ) : CopyGuard::message( $error ) ),
 			'ok'         => $done && '' === $error && 0 === $mismatches,
 			'started'    => $record['started'],
 			'updated'    => $record['updated'],

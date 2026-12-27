@@ -219,7 +219,7 @@ test( 'the copy starts, shows progress and ends with the cutover steps', async (
 	await expect(
 		page.getByText( 'Copied 900 rows and compared every one' )
 	).toBeVisible( { timeout: 10000 } );
-	await expect( page.getByText( 'Cutover' ) ).toBeVisible();
+	await expect( page.getByText( 'Cutover', { exact: true } ) ).toBeVisible();
 	const results = await new AxeBuilder( { page } )
 		.include( '.nf-backend__copies' )
 		.withTags( WCAG )
@@ -235,8 +235,8 @@ test( 'the copy buttons are disabled with the reason while writes are not paused
 	await answer( page, { status: status(), providers: PROVIDERS }, state );
 	await page.route(
 		( url ) =>
-			decodeURIComponent( url.href ).endsWith(
-				'/nf/v1/admin/backend/copy'
+			/\/nf\/v1\/admin\/backend\/copy(\?|$)/.test(
+				decodeURIComponent( url.href ).replace( 'rest_route=', '' )
 			),
 		( route ) =>
 			route.fulfill( { json: readiness( {}, { paused: false } ) } )

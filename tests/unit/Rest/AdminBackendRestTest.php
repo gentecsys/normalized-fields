@@ -163,4 +163,62 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 		$this->assertFalse( $data['ok'] );
 		delete_option( \NF\Core\Jobs\JobRunner::OPTION_PREFIX . $id );
 	}
+
+	/**
+	 * Seed a copy job record and read it through the route code.
+	 *
+	 * @param array<string,mixed> $record Fields to override.
+	 * @return array<string,mixed>
+	 */
+	private function describe_seeded( array $record ): array {
+		$args = array(
+			'direction' => 'to-mysql',
+			'chunk'     => \NF\Migration\Backend\BackendCopyJob::CHUNK,
+		);
+		$id   = \NF\Core\Jobs\JobRunner::idFor( 'backend_copy', $args );
+		update_option(
+			\NF\Core\Jobs\JobRunner::OPTION_PREFIX . $id,
+			array_replace(
+				array(
+					'key'     => 'backend_copy',
+					'args'    => $args,
+					'state'   => array(),
+					'status'  => 'done',
+					'steps'   => 3,
+					'started' => 1,
+					'updated' => 2,
+				),
+				$record
+			)
+		);
+		$controller = new \NF\Rest\AdminBackendController();
+		$request    = new WP_REST_Request( 'GET', '/nf/v1/admin/backend/copy/to-mysql' );
+		$request->set_url_params( array( 'direction' => 'to-mysql' ) );
+		$data = $controller->copyProgress( $request )->get_data();
+		delete_option( \NF\Core\Jobs\JobRunner::OPTION_PREFIX . $id );
+		return $data;
+	}
+
+	/**
+	 * Done with no mismatches is ok; mismatches or an error are not.
+	 */
+	public function test_copy_description_maps_state(): void {
+		$clean = $this->describe_seeded( array( 'state' => array( 'copied' => array( 'a' => 3, 'b' => 4 ), 'mismatches' => 0, 'error' => '' ) ) );
+		$this->assertTrue( $clean['ok'] );
+		$this->assertSame( 7, $clean['rows'] );
+		$this->assertSame( count( \NF\Migration\Backend\BackendCopyJob::tables() ), $clean['table'] );
+
+		$bad = $this->describe_seeded( array( 'state' => array( 'mismatches' => 2, 'list' => array( 'nf_pivot: differs 1' ) ) ) );
+		$this->assertFalse( $bad['ok'] );
+		$this->assertSame( 2, $bad['mismatches'] );
+		$this->assertSame( array( 'nf_pivot: differs 1' ), $bad['list'] );
+
+		$stopped = $this->describe_seeded( array( 'state' => array( 'error' => 'target_not_empty' ) ) );
+		$this->assertFalse( $stopped['ok'] );
+		$this->assertStringContainsString( 'empty target', $stopped['error'] );
+
+		$failed = $this->describe_seeded( array( 'status' => 'failed', 'error' => 'boom' ) );
+		$this->assertFalse( $failed['ok'] );
+		$this->assertSame( 'boom', $failed['error'] );
+	}
 }
