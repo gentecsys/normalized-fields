@@ -47,6 +47,7 @@ const INPUT_TYPES = {
  * @param {Object}                   props          Props.
  * @param {Object}                   props.field    ACF-format field definition.
  * @param {unknown}                  props.value    Current raw value.
+ * @param {boolean}                  props.filled   Whether the AI filled this field and the editor has not changed it since.
  * @param {(value: unknown) => void} props.onChange Called with the new raw value.
  * @param {string}                   props.error    Validation message for this field; read from `errors` when omitted.
  * @param {Object}                   props.errors   Validation messages by path (Series and Groups pass them down).
@@ -62,6 +63,7 @@ export default function FieldControl( {
 	errors = {},
 	path,
 	idBase,
+	filled = false,
 } ) {
 	const at = path ?? field.key;
 	if ( isContainer( field ) ) {
@@ -346,9 +348,19 @@ export default function FieldControl( {
 
 	return (
 		<div
-			className={ `nf-edit-field nf-type--${ typeFamily( field.type ) }` }
+			className={ `nf-edit-field nf-type--${ typeFamily( field.type ) }${
+				filled ? ' nf-edit-field--filled' : ''
+			}` }
 		>
 			{ control }
+			{ filled && (
+				<p className="nf-edit-field__filled">
+					{ __(
+						'Filled by AI. Check it before saving.',
+						'normalized-fields'
+					) }
+				</p>
+			) }
 			{ error && (
 				<p id={ errorId } className="nf-edit-field__error" role="alert">
 					{ error }

@@ -922,3 +922,28 @@
 		padding-inline: 16px;
 	}
 }
+
+/* AI fill: a field the AI filled is marked until the editor changes it. */
+.nf-edit-field--filled {
+	border-inline-start: 4px solid var(--nf-accent, #2271b1);
+	padding-inline-start: 10px;
+}
+
+.nf-edit-field__filled {
+	margin: 4px 0 0;
+	color: var(--nf-muted, #50575e);
+	font-size: 12px;
+}
+
+.nf-ai-fill {
+	margin: 0 0 16px;
+}
+
+.nf-ai-fill > summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.nf-ai-fill .nf-ai__form {
+	margin-top: 12px;
+}

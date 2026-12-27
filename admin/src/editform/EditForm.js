@@ -10,6 +10,8 @@ import {
 } from '@wordpress/element';
 import { Notice, Spinner } from '@wordpress/components';
 import FieldControl from './FieldControl';
+import AiFillPanel from './AiFillPanel';
+import { applyFill } from './fillHelpers';
 import { holdSubmit, openMenuItem } from './submitHold';
 import { installAcfCompat } from '../acfCompat/acfCompat';
 import {
@@ -94,6 +96,8 @@ export default function EditForm( {
 	const [ status, setStatus ] = useState( '' );
 	// Counts the terms added on this screen; a new round draws the controls afresh.
 	const [ round, setRound ] = useState( 0 );
+	// Keys of the fields the AI filled and the editor has not touched since.
+	const [ filled, setFilled ] = useState( [] );
 	const initial = useRef( {} );
 	const live = useRef( { form: null, values: {} } );
 	const base = `/nf/v1/admin/objects/${ type }/${ id }`;
@@ -127,6 +131,17 @@ export default function EditForm( {
 	}, [ base, query, refused ] );
 
 	live.current = { form, values };
+
+	// AI fill: place the returned values in the form and mark them; the post save carries them.
+	const fillForm = useCallback( ( result ) => {
+		const fields = ( live.current.form?.collections ?? [] ).flatMap(
+			( c ) => c.fields
+		);
+		const next = applyFill( fields, live.current.values, result );
+		setValues( next.values );
+		setFilled( next.filled );
+	}, [] );
+	const canFill = 'post' === type && ! isNewObject( id );
 
 	const save = useCallback( async () => {
 		const { form: f, values: v } = live.current;
@@ -310,6 +325,9 @@ export default function EditForm( {
 								{ loadError }
 							</Notice>
 						) }
+						{ canFill && mount === mounts[ 0 ] && (
+							<AiFillPanel base={ base } onResult={ fillForm } />
+						) }
 						<fieldset className="nf-edit-collection">
 							<legend className="screen-reader-text">
 								{ collection.title }
@@ -322,12 +340,18 @@ export default function EditForm( {
 									value={ values[ field.key ] }
 									errors={ errors }
 									path={ field.key }
-									onChange={ ( next ) =>
+									filled={ filled.includes( field.key ) }
+									onChange={ ( next ) => {
+										setFilled( ( old ) =>
+											old.filter(
+												( k ) => k !== field.key
+											)
+										);
 										setValues( ( old ) => ( {
 											...old,
 											[ field.key ]: next,
-										} ) )
-									}
+										} ) );
+									} }
 								/>
 							) ) }
 						</fieldset>
