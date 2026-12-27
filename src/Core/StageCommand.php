@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace NF\Core;
 
 use NF\Install\Upgrader;
+use NF\Migration\AcfSource;
 use NF\Migration\BackFill;
+use NF\Migration\MetaBackup;
 use NF\Migration\SwitchReport;
 use NF\Plugin;
 
@@ -29,8 +31,11 @@ final class StageCommand {
 	 * @param \Closure|null  $collections Every collection key: fn(): string[]. Defaults to ACF's field groups and the stored stages.
 	 * @param \Closure|null  $acfLoaded   Whether ACF itself is loaded: fn(): bool.
 	 * @param SwitchReport   $readiness   What stands between a collection and standalone.
+	 * @param MetaBackup     $backup      Moves the collection's core meta rows out at standalone.
+	 * @param \Closure|null  $fields      Top-level fields of a collection: fn( string ): array. Defaults to ACF's.
+	 * @param \Closure|null  $mirrored    Field keys the postmeta mirror keeps: fn(): string[]. Defaults to the mirror's.
 	 */
-	public function __construct( private ?Ownership $owner = null, private ?BackFill $backfill = null, private ?\Closure $collections = null, private ?\Closure $acfLoaded = null, private SwitchReport $readiness = new SwitchReport() ) {}
+	public function __construct( private ?Ownership $owner = null, private ?BackFill $backfill = null, private ?\Closure $collections = null, private ?\Closure $acfLoaded = null, private SwitchReport $readiness = new SwitchReport(), private MetaBackup $backup = new MetaBackup(), private ?\Closure $fields = null, private ?\Closure $mirrored = null ) {}
 
 	/**
 	 * Show the collection stages, or move collections to a stage.
@@ -41,7 +46,9 @@ final class StageCommand {
 	 * the fields are listed. ACF must be active for the back-fill.
 	 *
 	 * Moving a collection to standalone is refused while it holds flexible content, or while a field that code reads
-	 * with raw SQL, or of a type NF does not know, has no decision (see the Tools screen).
+	 * with raw SQL, or of a type NF does not know, has no decision (see the Tools screen). It then moves the collection's
+	 * core meta rows that the postmeta mirror does not keep (values and `_name` references) into NF's backup table;
+	 * restore them with `wp nf meta-backup restore <collection>`.
 	 *
 	 * ## OPTIONS
 	 *
@@ -62,6 +69,9 @@ final class StageCommand {
 	 *
 	 * [--skip-backfill]
 	 * : Move back to shadow or verify without writing NF's values to ACF's rows.
+	 *
+	 * [--keep-meta]
+	 * : Moving to standalone: leave the collection's core meta rows where they are (they stay as dead weight in wp_postmeta).
 	 *
 	 * ## EXAMPLES
 	 *
@@ -94,7 +104,7 @@ final class StageCommand {
 		$dryRun  = isset( $assoc['dry-run'] );
 		$refused = 0;
 		foreach ( $all ? $this->collections( $owner ) : array( (string) $args[0] ) as $collection ) {
-			$refused += $this->move( $owner, $collection, $stage, $dryRun, isset( $assoc['delete-missing'] ), isset( $assoc['skip-backfill'] ) ) ? 0 : 1;
+			$refused += $this->move( $owner, $collection, $stage, $dryRun, isset( $assoc['delete-missing'] ), isset( $assoc['skip-backfill'] ), isset( $assoc['keep-meta'] ) ) ? 0 : 1;
 		}
 		if ( $refused > 0 ) {
 			\WP_CLI::error( sprintf( '%d collection(s) not moved.', $refused ) );
@@ -111,9 +121,10 @@ final class StageCommand {
 	 * @param bool      $dryRun        Change nothing.
 	 * @param bool      $deleteMissing Delete ACF's rows of fields NF holds no value for.
 	 * @param bool      $skip          Skip the back-fill.
+	 * @param bool      $keepMeta      Leave the core meta rows in place at standalone.
 	 * @return bool False when the collection was refused.
 	 */
-	private function move( Ownership $owner, string $collection, Stage $to, bool $dryRun, bool $deleteMissing, bool $skip ): bool {
+	private function move( Ownership $owner, string $collection, Stage $to, bool $dryRun, bool $deleteMissing, bool $skip, bool $keepMeta = false ): bool {
 		$from = $owner->stage( $collection );
 		if ( $from === $to ) {
 			\WP_CLI::log( sprintf( '%s: already %s.', $collection, $to->value ) );
@@ -129,7 +140,13 @@ final class StageCommand {
 		if ( ! BackFill::needed( $from, $to ) || $skip ) {
 			if ( $dryRun ) {
 				\WP_CLI::log( sprintf( '%s: would move %s -> %s.', $collection, $from->value, $to->value ) );
+				if ( Stage::Standalone === $to ) {
+					$this->backUpMeta( $collection, $keepMeta, true );
+				}
 				return true;
+			}
+			if ( Stage::Standalone === $to && ! $this->backUpMeta( $collection, $keepMeta ) ) {
+				return false;
 			}
 			$owner->setStage( $collection, $to );
 			\WP_CLI::log( sprintf( '%s: %s -> %s.', $collection, $from->value, $to->value ) );
@@ -175,6 +192,37 @@ final class StageCommand {
 			)
 		);
 		return false;
+	}
+
+	/**
+	 * Move the collection's unmirrored core meta rows into the backup (or count them on a dry run).
+	 *
+	 * @param string $collection Collection key.
+	 * @param bool   $keep       Leave the rows where they are.
+	 * @param bool   $dryRun     Count only.
+	 * @return bool False when the move failed and the stage must stay.
+	 */
+	private function backUpMeta( string $collection, bool $keep, bool $dryRun = false ): bool {
+		if ( $keep ) {
+			\WP_CLI::warning( sprintf( '%s: its meta rows stay in the core meta tables (--keep-meta); nothing reads them any more.', $collection ) );
+			return true;
+		}
+		$fields = null !== $this->fields ? ( $this->fields )( $collection ) : ( ( new AcfSource() )->only( $collection )[0]['fields'] ?? array() );
+		$keys   = null !== $this->mirrored ? ( $this->mirrored )() : Plugin::mirror()->mirroredKeys();
+		$report = $this->backup->move( $collection, array_values( array_filter( (array) $fields, 'is_array' ) ), $keys, get_current_user_id(), $dryRun );
+		if ( null === $report ) {
+			\WP_CLI::warning( sprintf( '%s: the NF schema is behind; its meta rows were not moved.', $collection ) );
+			return false;
+		}
+		\WP_CLI::log( sprintf( '%s: %s %d meta row(s) of %d object(s) %s.', $collection, $dryRun ? 'would move' : 'moved', $report['rows'], $report['objects'], 'into the NF meta backup' ) );
+		if ( $report['shared'] > 0 ) {
+			\WP_CLI::log( sprintf( '%s: %d user meta row(s) stay where they are: every site of the network shares them.', $collection, $report['shared'] ) );
+		}
+		if ( $report['failed'] > 0 ) {
+			\WP_CLI::warning( sprintf( '%s: %d meta row(s) could not be moved; the stage is left as it was. Run it again.', $collection, $report['failed'] ) );
+			return false;
+		}
+		return true;
 	}
 
 	/**
