@@ -167,6 +167,7 @@ class AdminAiFillPdfTest extends WP_UnitTestCase {
 	public function test_pdf_is_sent_as_file(): void {
 		$id  = $this->setup_admin_post();
 		$att = $this->attachment( "%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n%%EOF" );
+
 		list( $c, $s ) = $this->controller( true );
 
 		$res = $c->fill( $this->request( $id, array( 'attachment_id' => $att ) ) );
@@ -184,6 +185,7 @@ class AdminAiFillPdfTest extends WP_UnitTestCase {
 	public function test_model_without_file_input_refused(): void {
 		$id  = $this->setup_admin_post();
 		$att = $this->attachment( '%PDF-1.4 /Type /Page' );
+
 		list( $c, $s ) = $this->controller( false );
 
 		$res = $c->fill( $this->request( $id, array( 'attachment_id' => $att ) ) );
@@ -198,6 +200,7 @@ class AdminAiFillPdfTest extends WP_UnitTestCase {
 	public function test_invalid_sources_refused(): void {
 		$id  = $this->setup_admin_post();
 		$png = $this->attachment( 'x', 'image/png' );
+
 		list( $c, $s ) = $this->controller( true );
 
 		foreach ( array( $png, $id, 999999, 0 ) as $bad ) {
