@@ -68,7 +68,8 @@ final class CoreModel implements FileModelInterface {
 		$builder->as_json_response( $schema );
 		if ( null !== $path ) {
 			$data = is_readable( $path ) ? file_get_contents( $path ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local upload file.
-			if ( false === $data || ! method_exists( $builder, 'with_file' ) ) {
+			// Core's builder offers `with_file` through `__call`, so method_exists() would not see it.
+			if ( false === $data || ! is_callable( array( $builder, 'with_file' ) ) ) {
 				return new \WP_Error( 'nf_ai_file_unsupported', __( 'This AI provider cannot read files.', 'normalized-fields' ), array( 'status' => 503 ) );
 			}
 			$builder->with_file( 'data:' . $mime . ';base64,' . base64_encode( $data ), $mime ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- file input encoding.
