@@ -30,11 +30,11 @@ test( 'says what a restore did', () => {
 test( 'says when and by whom', () => {
 	assert.equal(
 		h.takenText( { taken: '2026-12-27 09:01:02', taken_by: 'Ada' } ),
-		'Taken 2026-12-27 09:01 by Ada'
+		'Taken 2026-12-27 09:01 UTC by Ada'
 	);
 	assert.equal(
 		h.takenText( { taken: '2026-12-27 09:01:02', taken_by: '' } ),
-		'Taken 2026-12-27 09:01'
+		'Taken 2026-12-27 09:01 UTC'
 	);
 	assert.equal( h.takenText( { taken: '', taken_by: '' } ), '' );
 } );

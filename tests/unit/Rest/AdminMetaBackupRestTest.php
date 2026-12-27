@@ -97,7 +97,16 @@ class AdminMetaBackupRestTest extends WP_UnitTestCase {
 		$response = $this->call( 'GET', '' );
 		$data     = $response->get_data();
 		$this->assertSame( 'group_t', $data[0]['collection'] );
+		$this->assertSame( '', $data[0]['title'] ); // No stored collection of that key.
 		$this->assertSame( 2, $data[0]['rows'] );
+		( new \NF\Collections\CollectionRepository() )->save(
+			array(
+				'key'    => 'group_t',
+				'title'  => 'Team',
+				'fields' => array(),
+			)
+		);
+		$this->assertSame( 'Team', $this->call( 'GET', '' )->get_data()[0]['title'] );
 		$this->assertNotSame( '', $data[0]['taken_by'] );
 		$this->assertStringContainsString( 'no-store', (string) $response->get_headers()['Cache-Control'] );
 	}

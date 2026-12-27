@@ -75,7 +75,8 @@ export function restoreText( result ) {
  * @return {string} Text.
  */
 export function takenText( item ) {
-	const when = item.taken ? item.taken.slice( 0, 16 ) : '';
+	// The route gives the time in UTC (`Y-m-d H:i:s`).
+	const when = item.taken ? item.taken.slice( 0, 16 ) + ' UTC' : '';
 	if ( when && item.taken_by ) {
 		return sprintf(
 			/* translators: 1: date and time, 2: user name. */

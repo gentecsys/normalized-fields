@@ -109,17 +109,17 @@ export default function MetaBackupPanel() {
 		}
 	};
 
-	const remove = ( collection ) => {
+	const remove = ( collection, name ) => {
 		if (
 			// eslint-disable-next-line no-alert
 			window.confirm(
 				sprintf(
-					/* translators: %s: collection key. */
+					/* translators: %s: collection title or key. */
 					__(
 						'Delete the backed-up meta rows of %s? This cannot be undone.',
 						'normalized-fields'
 					),
-					collection
+					name
 				)
 			)
 		) {
@@ -155,8 +155,15 @@ export default function MetaBackupPanel() {
 							>
 								<div className="nf-tools__head">
 									<h3 className="nf-tools__subtitle">
-										<code>{ item.collection }</code>
+										{ item.title || (
+											<code>{ item.collection }</code>
+										) }
 									</h3>
+									{ item.title && (
+										<code className="nf-muted">
+											{ item.collection }
+										</code>
+									) }
 								</div>
 								<p className="nf-muted">
 									{ sprintf(
@@ -175,12 +182,12 @@ export default function MetaBackupPanel() {
 								<div className="nf-tools__row">
 									<Button
 										aria-label={ sprintf(
-											/* translators: %s: collection key. */
+											/* translators: %s: collection title or key. */
 											__(
 												'Restore %s',
 												'normalized-fields'
 											),
-											item.collection
+											item.title || item.collection
 										) }
 										variant="secondary"
 										isBusy={ busy === item.collection }
@@ -194,19 +201,22 @@ export default function MetaBackupPanel() {
 									</Button>
 									<Button
 										aria-label={ sprintf(
-											/* translators: %s: collection key. */
+											/* translators: %s: collection title or key. */
 											__(
 												'Delete %s',
 												'normalized-fields'
 											),
-											item.collection
+											item.title || item.collection
 										) }
 										variant="tertiary"
 										isDestructive
 										disabled={ busy !== '' }
 										accessibleWhenDisabled
 										onClick={ () =>
-											remove( item.collection )
+											remove(
+												item.collection,
+												item.title || item.collection
+											)
 										}
 									>
 										{ __( 'Delete', 'normalized-fields' ) }
@@ -232,7 +242,7 @@ export default function MetaBackupPanel() {
 			</h2>
 			<p className="nf-muted">
 				{ __(
-					'When a collection goes standalone, its ACF values are taken out of the WordPress meta tables and kept here. Restore puts them back as they were; a row is skipped when its key has a value again. Delete removes them for good.',
+					'When a collection goes standalone, its ACF values are taken out of the WordPress meta tables and kept here. Restore puts them back as they were, for when the collection goes back to ACF; while it is standalone, NF does not read them. A row is skipped when its key has a value again. Delete removes them for good.',
 					'normalized-fields'
 				) }
 			</p>

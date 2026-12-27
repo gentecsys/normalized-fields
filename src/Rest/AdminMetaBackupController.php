@@ -175,16 +175,19 @@ final class AdminMetaBackupController {
 	}
 
 	/**
-	 * The backups with who took them.
+	 * The backups with the collection's title (empty when it is no longer stored) and who took them.
 	 *
-	 * @return array<int,array{collection:string,rows:int,taken:string,taken_by:string}>
+	 * @return array<int,array{collection:string,title:string,rows:int,taken:string,taken_by:string}>
 	 */
 	private function listing(): array {
-		$out = array();
+		$out   = array();
+		$repo  = new \NF\Collections\CollectionRepository();
+		$known = $repo->all();
 		foreach ( $this->backup->lists() as $row ) {
 			$user  = $row['taken_by'] > 0 ? get_userdata( $row['taken_by'] ) : false;
 			$out[] = array(
 				'collection' => $row['collection'],
+				'title'      => (string) ( $known[ $row['collection'] ]['title'] ?? '' ),
 				'rows'       => $row['rows'],
 				'taken'      => $row['taken'],
 				'taken_by'   => $user ? $user->display_name : '',
