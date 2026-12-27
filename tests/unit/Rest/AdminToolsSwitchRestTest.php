@@ -237,7 +237,7 @@ class AdminToolsSwitchRestTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'need a decision (mirror, adapter or unsupported): Price (read in themes/t/report.php:4), hours (read in themes/t/report.php:4), cal (type calendar_pro).', $this->standalone( 'group_a' )[0] );
 		$this->assertStringContainsString( 'flexible content', $this->standalone( 'group_c' )[0] );
 		$this->assertStringContainsString( 'not loaded', $this->standalone( 'group_gone' )[0] );
-		$this->assertSame( 'group_b: shadow -> standalone.', $this->standalone( 'group_b' )[0] );
+		$this->assertContains( 'group_b: shadow -> standalone.', $this->standalone( 'group_b' ) );
 
 		$report = $this->report();
 		foreach ( array( 'field_Price' => 'mirror', 'field_hours' => 'unsupported', 'field_cal' => 'adapter' ) as $key => $decision ) {

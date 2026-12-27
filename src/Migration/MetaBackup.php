@@ -110,12 +110,12 @@ class MetaBackup {
 	private function moveField( string $collection, string $key, string $name, array $field, int $type, array $kind, int $userId, bool $dryRun, int $batch, array &$out ): void {
 		global $wpdb;
 		list( $metaType, $suffix, $objCol, $idCol ) = $kind;
-		$table   = $wpdb->$suffix;
-		$after   = 0;
-		$handled = array();
+		$table                                      = $wpdb->$suffix;
+		$after                                      = 0;
+		$handled                                    = array();
 		do {
 			// A dry run leaves the reference rows in place, so it walks them by id; a real run removes them, so it starts over.
-			$refs = (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$refs  = (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->prepare( "SELECT {$objCol} AS oid FROM {$table} WHERE meta_key = %s AND meta_value = %s AND {$idCol} > %d ORDER BY {$idCol} ASC LIMIT %d", '_' . $name, $key, $dryRun ? $after : 0, $batch ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				ARRAY_A
 			);
@@ -149,17 +149,18 @@ class MetaBackup {
 				$after = (int) ( $last[0]['m'] ?? 0 );
 			}
 			// A real run that moved nothing (every write failed) stops here instead of reading the same rows again.
-		} while ( count( $refs ) >= $batch && ( $dryRun || $moved > 0 ) );
+			$more = count( $refs ) >= $batch;
+		} while ( $more && ( $dryRun || $moved > 0 ) );
 	}
 
 	/**
 	 * One object's meta rows that belong to a field: its value and reference, and the rows below a Series or group.
 	 *
-	 * @param string $table     Core meta table.
-	 * @param string $objCol    Object column.
-	 * @param string $idCol     Row id column.
-	 * @param int    $oid       Object ID.
-	 * @param string $name      Field name.
+	 * @param string              $table     Core meta table.
+	 * @param string              $objCol    Object column.
+	 * @param string              $idCol     Row id column.
+	 * @param int                 $oid       Object ID.
+	 * @param string              $name      Field name.
 	 * @param array<string,mixed> $field The field.
 	 * @return array<int,array{id:int,key:string,value:string|null}>
 	 */
@@ -302,12 +303,12 @@ class MetaBackup {
 					continue;
 				}
 				list( $metaType, $suffix, $objCol, $idCol ) = $kind;
-				$table   = $wpdb->$suffix;
-				$oid     = (int) $row['object_id'];
-				$skipped = static fn( string $reason ): array => array(
+				$table                                      = $wpdb->$suffix;
+				$oid                                        = (int) $row['object_id'];
+				$skipped                                    = static fn( string $reason ): array => array(
 					'object_type' => (int) $row['object_type'],
 					'object_id'   => $oid,
-					'meta_key'    => (string) $row['meta_key'],
+					'meta_key'    => (string) $row['meta_key'], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 					'reason'      => $reason,
 				);
 				// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -339,7 +340,8 @@ class MetaBackup {
 				$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_meta_backup' ) . ' WHERE backup_id = ?', array( (int) $row['backup_id'] ) );
 				++$out['restored'];
 			}
-		} while ( count( $rows ) >= max( 1, $batch ) );
+			$more = count( $rows ) >= max( 1, $batch );
+		} while ( $more );
 		return $out;
 	}
 

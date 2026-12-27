@@ -5,6 +5,8 @@
  * @package NF
  */
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery
+
 use NF\Core\Ownership;
 use NF\Core\Stage;
 use NF\Core\StageCommand;
@@ -38,8 +40,8 @@ class MetaBackupTest extends WP_UnitTestCase {
 			'type' => 'text',
 		),
 		array(
-			'key'  => 'field_rows',
-			'name' => 'rows',
+			'key'        => 'field_rows',
+			'name'       => 'rows',
 			'type'       => 'repeater',
 			'sub_fields' => array(
 				array(
@@ -79,7 +81,9 @@ class MetaBackupTest extends WP_UnitTestCase {
 		global $wpdb;
 		$out = array();
 		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d ORDER BY meta_id", $id ), ARRAY_A ) as $row ) {
-			$out[ $row['meta_key'] ] = $row['meta_value'];
+			if ( ! in_array( $row['meta_key'], array( '_pingme', '_encloseme' ), true ) ) { // Added by core on post creation.
+				$out[ $row['meta_key'] ] = $row['meta_value'];
+			}
 		}
 		return $out;
 	}
@@ -92,17 +96,17 @@ class MetaBackupTest extends WP_UnitTestCase {
 	private function post(): int {
 		$id = self::factory()->post->create();
 		foreach ( array(
-			'subtitle'        => 'Hello',
-			'_subtitle'       => 'field_title',
-			'rows'            => '2',
-			'_rows'           => 'field_rows',
-			'rows_0_label'    => 'a',
-			'_rows_0_label'   => 'field_x',
-			'rows_1_label'    => 'b',
-			'_rows_1_label'   => 'field_x',
-			'kept'            => 'stay',
-			'_kept'           => 'field_kept',
-			'_edit_lock'      => 'other',
+			'subtitle'      => 'Hello',
+			'_subtitle'     => 'field_title',
+			'rows'          => '2',
+			'_rows'         => 'field_rows',
+			'rows_0_label'  => 'a',
+			'_rows_0_label' => 'field_x',
+			'rows_1_label'  => 'b',
+			'_rows_1_label' => 'field_x',
+			'kept'          => 'stay',
+			'_kept'         => 'field_kept',
+			'_edit_lock'    => 'other',
 		) as $key => $value ) {
 			add_post_meta( $id, $key, $value );
 		}
@@ -119,7 +123,14 @@ class MetaBackupTest extends WP_UnitTestCase {
 		$report = $this->backup->move( 'group_t', $this->fields, array( 'field_kept' ), 1 );
 		$this->assertSame( 8, $report['rows'] );
 		$this->assertSame( 0, $report['failed'] );
-		$this->assertSame( array( 'kept' => 'stay', '_kept' => 'field_kept', '_edit_lock' => 'other' ), $this->rows( $id ) );
+		$this->assertSame(
+			array(
+				'kept'       => 'stay',
+				'_kept'      => 'field_kept',
+				'_edit_lock' => 'other',
+			),
+			$this->rows( $id )
+		);
 		$this->assertSame( array( 'subtitle' => 'not ours' ), $this->rows( $foreign ) );
 		$this->assertSame( 8, $this->backup->lists()[0]['rows'] );
 	}
@@ -129,17 +140,35 @@ class MetaBackupTest extends WP_UnitTestCase {
 	 */
 	public function test_group_leaves_a_field_with_a_longer_name(): void {
 		$id = self::factory()->post->create();
-		foreach ( array( 'hero' => '', '_hero' => 'field_hero', 'hero_image' => 'g', '_hero_image' => 'field_g', 'hero_image_size' => 'big', '_hero_image_size' => 'field_s' ) as $key => $value ) {
+		foreach ( array(
+			'hero'             => '',
+			'_hero'            => 'field_hero',
+			'hero_image'       => 'g',
+			'_hero_image'      => 'field_g',
+			'hero_image_size'  => 'big',
+			'_hero_image_size' => 'field_s',
+		) as $key => $value ) {
 			add_post_meta( $id, $key, $value );
 		}
 		$group = array(
 			'key'        => 'field_hero',
 			'name'       => 'hero',
 			'type'       => 'group',
-			'sub_fields' => array( array( 'name' => 'image', 'type' => 'image' ) ),
+			'sub_fields' => array(
+				array(
+					'name' => 'image',
+					'type' => 'image',
+				),
+			),
 		);
 		$this->backup->move( 'group_t', array( $group ), array(), 1 );
-		$this->assertSame( array( 'hero_image_size' => 'big', '_hero_image_size' => 'field_s' ), $this->rows( $id ) );
+		$this->assertSame(
+			array(
+				'hero_image_size'  => 'big',
+				'_hero_image_size' => 'field_s',
+			),
+			$this->rows( $id )
+		);
 	}
 
 	/**
@@ -230,7 +259,17 @@ class MetaBackupTest extends WP_UnitTestCase {
 		add_post_meta( $id, 'subtitle', 'new' );
 		$report = $this->backup->restore( 'group_t' );
 		$this->assertSame( 9, $report['restored'] );
-		$this->assertSame( array( array( 'object_type' => 1, 'object_id' => $id, 'meta_key' => 'subtitle', 'reason' => 'has_value' ) ), $report['skipped'] );
+		$this->assertSame(
+			array(
+				array(
+					'object_type' => 1,
+					'object_id'   => $id,
+					'meta_key'    => 'subtitle',
+					'reason'      => 'has_value',
+				),
+			),
+			$report['skipped']
+		);
 		$this->assertSame( 'new', get_post_meta( $id, 'subtitle', true ) );
 		$this->assertSame( 1, $this->backup->lists()[0]['rows'] );
 	}
@@ -264,7 +303,10 @@ class MetaBackupTest extends WP_UnitTestCase {
 	public function test_other_object_kinds(): void {
 		$term = self::factory()->term->create();
 		$user = self::factory()->user->create();
-		foreach ( array( 'term' => $term, 'user' => $user ) as $type => $oid ) {
+		foreach ( array(
+			'term' => $term,
+			'user' => $user,
+		) as $type => $oid ) {
 			add_metadata( $type, $oid, 'subtitle', 'v' );
 			add_metadata( $type, $oid, '_subtitle', 'field_title' );
 		}
@@ -283,27 +325,42 @@ class MetaBackupTest extends WP_UnitTestCase {
 	public function test_stage_command(): void {
 		update_option( Ownership::MODE_OPTION, 'bridge' );
 		$owner  = new Ownership();
-		$report = new SwitchReport( new class() extends \NF\Migration\AcfSource {
-			/**
-			 * Available.
-			 *
-			 * @return bool
-			 */
-			public function available(): bool {
-				return true;
-			}
+		$report = new SwitchReport(
+			new class() extends \NF\Migration\AcfSource {
+				/**
+				 * Available.
+				 *
+				 * @return bool
+				 */
+				public function available(): bool {
+					return true;
+				}
 
-			/**
-			 * Groups.
-			 *
-			 * @return array<int,array<string,mixed>>
-			 */
-			public function groups(): array {
-				return array( array( 'key' => 'group_t', 'title' => 'T', 'fields' => array( array( 'key' => 'field_title', 'name' => 'subtitle', 'label' => 'S', 'type' => 'text' ) ) ) );
+				/**
+				 * Groups.
+				 *
+				 * @return array<int,array<string,mixed>>
+				 */
+				public function groups(): array {
+					return array(
+						array(
+							'key'    => 'group_t',
+							'title'  => 'T',
+							'fields' => array(
+								array(
+									'key'   => 'field_title',
+									'name'  => 'subtitle',
+									'label' => 'S',
+									'type'  => 'text',
+								),
+							),
+						),
+					);
+				}
 			}
-		} );
-		$run = fn( array $assoc ) => ( new StageCommand( $owner, null, null, null, $report, $this->backup, fn() => $this->fields, fn() => array() ) )( array( 'group_t', 'standalone' ), $assoc );
-		$id  = $this->post();
+		);
+		$run    = fn( array $assoc ) => ( new StageCommand( $owner, null, null, null, $report, $this->backup, fn() => $this->fields, fn() => array() ) )( array( 'group_t', 'standalone' ), $assoc );
+		$id     = $this->post();
 
 		WP_CLI::$lines = array();
 		$run( array( 'dry-run' => true ) );
