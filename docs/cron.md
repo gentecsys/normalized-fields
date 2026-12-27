@@ -93,6 +93,10 @@ While at least one field is mirrored to the WordPress meta table (the `nf_mirror
 
 Changing the key of a post type, or deleting a type with the move or trash choice, queues the job `post_type_posts`. Only an administrator action queues it, never a visitor. It handles 200 posts per step when moving (all statuses) and 50 per step when trashing, so on cron it moves as fast as cron fires. A post that cannot be trashed (a plugin blocks it) is skipped and counted in the job state as `failed`. It waits while the NF database update is pending. Run it to the end without cron with `wp nf job run post_type_posts --args='{"action":"move","from":"old_key","to":"new_key"}'`.
 
+## AI bulk fill
+
+An AI bulk fill (job `ai_bulk_fill`) is queued from an admin screen or WP-CLI by an administrator and runs as that user. Each slice fills three posts, so a run moves forward only as often as WP-Cron fires; a run of 1,000 posts needs about 330 slices. It stops at its post limit or token budget, and can be paused and resumed. Progress and the values a run replaced are kept in options until the run is undone.
+
 ## Running and checking jobs
 
 ```bash

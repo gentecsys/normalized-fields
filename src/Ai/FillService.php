@@ -35,9 +35,10 @@ final class FillService {
 	 * @param string                              $text      Source text.
 	 * @param array<string,array<string,mixed>>   $fields    Field definitions by field key.
 	 * @param array{path:string,mime:string}|null $file      Optional file (a PDF) read by the model instead of pasted text.
+	 * @param bool                                $queued    True when run by a job a capable user queued.
 	 * @return array{values:array<string,mixed>,skipped:string[]}|\WP_Error Values by field key; names of fields left out.
 	 */
-	public function fill( string $post_type, int $post_id, string $text, array $fields, ?array $file = null ): array|\WP_Error {
+	public function fill( string $post_type, int $post_id, string $text, array $fields, ?array $file = null, bool $queued = false ): array|\WP_Error {
 		$text = trim( $text );
 		if ( '' === $text && null === $file ) {
 			return new \WP_Error( 'nf_ai_empty', __( 'Add some text to fill from.', 'normalized-fields' ), array( 'status' => 400 ) );
@@ -55,7 +56,7 @@ final class FillService {
 			}
 		}
 		$allowed = array_values( array_filter( $fields, fn( $field ) => $this->guard->allows( $field ) ) );
-		$result  = $this->service->fill( 'fill', $post_type, 'post:' . $post_id, $this->prompt( $text, $allowed, null !== $file ), $allowed, false, $file );
+		$result  = $this->service->fill( 'fill', $post_type, 'post:' . $post_id, $this->prompt( $text, $allowed, null !== $file ), $allowed, $queued, $file );
 		if ( $result instanceof \WP_Error ) {
 			return $result;
 		}
