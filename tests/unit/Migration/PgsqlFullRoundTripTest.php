@@ -170,6 +170,10 @@ class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 
 	/**
 	 * A store on a backend, with the test fields registered on it when asked.
+	 *
+	 * @param BackendInterface $db       Backend.
+	 * @param bool             $register Register the test fields.
+	 * @return Store
 	 */
 	private function storeOn( BackendInterface $db, bool $register ): Store {
 		$fields = new FieldMap( $db );
@@ -187,16 +191,22 @@ class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 	/**
 	 * Create one object of each type and write values (with awkward text and a Series) on the store.
 	 *
+	 * @param Store $store Store to write to.
 	 * @return array<string,array<string,mixed>> What `read()` must return on any backend.
 	 */
 	private function seed( Store $store ): array {
 		$this->objects = array(
 			'post'   => self::factory()->post->create( array( 'post_title' => 'rt post' ) ),
-			'term'   => self::factory()->term->create( array( 'taxonomy' => 'category' ) ),
+			'term'   => self::factory()->term->create( array(
+					'taxonomy' => 'category',
+					'name'     => 'rt term ' . wp_generate_password( 6, false ),
+				) ),
 			'user'   => self::factory()->user->create( array( 'user_login' => 'rt_user' ) ),
 			'option' => 0,
 		);
+
 		$this->objects['comment'] = self::factory()->comment->create( array( 'comment_post_ID' => $this->objects['post'] ) );
+
 		$n = 0;
 		foreach ( ContentExporter::TYPES as $name => $type ) {
 			++$n;
@@ -233,6 +243,7 @@ class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 	/**
 	 * Every seeded value of every object, by object type name.
 	 *
+	 * @param Store $store Store to read from.
 	 * @return array<string,array<string,mixed>>
 	 */
 	private function read( Store $store ): array {
@@ -249,6 +260,9 @@ class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 
 	/**
 	 * Export the objects the test created from a store into a new directory.
+	 *
+	 * @param Store $store Store to read from.
+	 * @return string Directory.
 	 */
 	private function export( Store $store ): string {
 		$dir = get_temp_dir() . 'nf-rt-' . wp_generate_password( 8, false );
@@ -261,6 +275,12 @@ class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 		return $dir;
 	}
 
+	/**
+	 * Importer on a store.
+	 *
+	 * @param Store $store Store to write to.
+	 * @return ContentImporter
+	 */
 	private function importer( Store $store ): ContentImporter {
 		return new ContentImporter( $store, fn(): array => $this->defs, ContentResolver::find( ... ) );
 	}
@@ -268,6 +288,8 @@ class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 	/**
 	 * Run the copy job to the end, a few rows a batch, the state going through JSON between steps.
 	 *
+	 * @param BackendCopyJob $job       Job.
+	 * @param string         $direction Direction.
 	 * @return array<string,mixed>
 	 */
 	private function runJob( BackendCopyJob $job, string $direction ): array {
