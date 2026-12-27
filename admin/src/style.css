@@ -2197,7 +2197,7 @@ a.nf-collection-title:focus-visible {
 
 .nf-backend__copies {
 	list-style: none;
-	margin: 0;
+	margin: 16px 0 0;
 	padding: 0;
 }
 
