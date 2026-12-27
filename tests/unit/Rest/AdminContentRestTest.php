@@ -163,4 +163,37 @@ class AdminContentRestTest extends WP_UnitTestCase {
 			$this->assertSame( 0, $data['written'] );
 		}
 	}
+
+	/**
+	 * A full package: with `definitions` the report also carries the collection and definition counts (or the call is
+	 * refused while ACF is active), and without it the report has neither.
+	 */
+	public function test_definitions_flag(): void {
+		$zip   = $this->zip( array( 'manifest.json' => '{"nf_content_version":1}' ) );
+		$plain = $this->call( $zip )->get_data();
+		$this->assertArrayNotHasKey( 'collections', $plain );
+		$this->assertArrayNotHasKey( 'definitions', $plain );
+		$response = $this->call( $zip, array( 'definitions' => '1' ) );
+		if ( ! \NF\Plugin::standalone() ) {
+			$this->assertSame( 409, $response->get_status() );
+			return;
+		}
+		$this->assertSame( 200, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertTrue( $data['dry_run'] );
+		$this->assertFalse( $data['collections']['found'] );
+		$this->assertFalse( $data['definitions']['found'] );
+	}
+
+	/**
+	 * On multisite a full package needs a network admin; a plain values import does not.
+	 */
+	public function test_definitions_need_a_network_admin_on_multisite(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$zip = $this->zip( array( 'manifest.json' => '{"nf_content_version":1}' ) );
+		$this->assertSame( 403, $this->call( $zip, array( 'definitions' => '1' ) )->get_status() );
+		$this->assertSame( 200, $this->call( $zip )->get_status() );
+	}
 }
