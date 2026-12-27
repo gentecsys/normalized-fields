@@ -21,7 +21,6 @@ use NF\Migration\ContentObjects;
 use NF\Migration\ContentResolver;
 use NF\Storage\DataTable;
 use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
 use NF\Storage\Store;
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing,WordPress.DB.PreparedSQL,WordPress.DB.RestrictedClasses,WordPress.WP.AlternativeFunctions -- Fixture SQL with fixed names; the PostgreSQL side is reached with PDO.
@@ -157,13 +156,13 @@ class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 		$mysql  = $this->storeOn( $this->mysql, true );
 		$expect = $this->seed( $mysql );
 
-		$pg = $this->storeOn( $this->pgsql, true );
+		$pg     = $this->storeOn( $this->pgsql, true );
 		$report = $this->importer( $pg )->import( $this->export( $mysql ) );
 		$this->assertSame( 0, $report['unresolved_total'], 'Nothing unresolved importing on PostgreSQL' );
 		$this->assertSame( $expect, $this->read( $pg ), 'Values on PostgreSQL after importing the MySQL file' );
 
 		$this->clearMysql();
-		$mysql = $this->storeOn( $this->mysql, true );
+		$mysql  = $this->storeOn( $this->mysql, true );
 		$report = $this->importer( $mysql )->import( $this->export( $pg ) );
 		$this->assertSame( 0, $report['unresolved_total'], 'Nothing unresolved importing on MySQL' );
 		$this->assertSame( $expect, $this->read( $mysql ), 'Values on MySQL after importing the PostgreSQL file' );
@@ -195,7 +194,7 @@ class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 			'post'   => self::factory()->post->create( array( 'post_title' => 'rt post' ) ),
 			'term'   => self::factory()->term->create( array( 'taxonomy' => 'category' ) ),
 			'user'   => self::factory()->user->create( array( 'user_login' => 'rt_user' ) ),
-			'option'  => 0,
+			'option' => 0,
 		);
 		$this->objects['comment'] = self::factory()->comment->create( array( 'comment_post_ID' => $this->objects['post'] ) );
 		$n = 0;
@@ -227,7 +226,7 @@ class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 		}
 		$expect = $this->read( $store );
 		$this->assertCount( 5, $expect );
-		$this->assertSame( 3, count( $expect['post']['field_rt_rows'] ), 'The Series has its three rows.' );
+		$this->assertCount( 3, $expect['post']['field_rt_rows'], 'The Series has its three rows.' );
 		return $expect;
 	}
 
