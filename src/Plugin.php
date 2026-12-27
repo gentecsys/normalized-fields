@@ -640,6 +640,33 @@ final class Plugin {
 	}
 
 	/**
+	 * Collections inside a content package (WP 5.10b1).
+	 *
+	 * @return Migration\SchemaPackage
+	 */
+	public static function schemaPackage(): Migration\SchemaPackage {
+		return new Migration\SchemaPackage(
+			static fn( array $collections, bool $dryRun ) => ( new SchemaIO\SchemaApplier( new Collections\CollectionRepository(), new SchemaIO\StoredValueCounter( nf_db(), self::fields() ) ) )
+				->apply( $collections, array(), 'update', $dryRun ),
+			// The registry was filled when the request started: add the new and changed collections so their values
+			// are matched in the same import. A dry run adds the package's copy, in memory only; a real one the stored
+			// copy, then registers the fields in storage now (LocalSync would otherwise do it on the next request).
+			static function ( array $collections, bool $dryRun ): void {
+				$stored = $dryRun ? array() : ( new Collections\CollectionRepository() )->all();
+				foreach ( $collections as $group ) {
+					$group = $stored[ (string) ( $group['key'] ?? '' ) ] ?? $group;
+					if ( ! array_key_exists( 'active', $group ) || ! empty( $group['active'] ) ) {
+						self::localRegistry()->addGroup( $group );
+					}
+				}
+				if ( ! $dryRun ) {
+					( new Pivot\LocalSync( self::localRegistry() ) )->maybeSync();
+				}
+			}
+		);
+	}
+
+	/**
 	 * Content package importer over the NF store (WP 4.6e).
 	 *
 	 * @return Migration\ContentImporter
