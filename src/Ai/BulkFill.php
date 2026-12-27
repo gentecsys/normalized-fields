@@ -52,7 +52,7 @@ final class BulkFill {
 		if ( null !== $error ) {
 			return $error;
 		}
-		$job = new BulkFillJob( $this->fill, $this->source, $this->guard );
+		$job  = new BulkFillJob( $this->fill, $this->source, $this->guard );
 		$rows = array();
 		foreach ( $this->source->ids( sanitize_key( (string) $args['post_type'] ), 0, self::DRY_RUN_POSTS ) as $post_id ) {
 			$rows[] = $job->preview( $this->normalise( $args ), $post_id );

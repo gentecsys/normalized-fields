@@ -270,8 +270,8 @@ class BulkFillTest extends WP_UnitTestCase {
 	 */
 	public function test_run_and_undo_restore_exact_values(): void {
 		$this->source->values[12]['field_s'] = 'old twelve';
-		$id    = $this->bulk->start( $this->args() );
-		$state = $this->finish( $id );
+		$id                                  = $this->bulk->start( $this->args() );
+		$state                               = $this->finish( $id );
 		$this->assertSame( 'complete', $state['stopped'] );
 		$this->assertSame( 7, $state['filled'] );
 		$this->assertSame( 'AI summary', $this->source->values[12]['field_s'] );

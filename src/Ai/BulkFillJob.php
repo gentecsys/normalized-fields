@@ -164,7 +164,7 @@ final class BulkFillJob implements JobInterface {
 			if ( $budget > 0 && (int) $state['tokens'] >= $budget ) {
 				return $this->finish( $state, 'budget' );
 			}
-			$outcome = $this->fillPost( $state, $post_id );
+			$outcome        = $this->fillPost( $state, $post_id );
 			$state['after'] = $post_id;
 			++$state['seen'];
 			$state['tokens'] += $outcome['tokens'];
@@ -209,7 +209,7 @@ final class BulkFillJob implements JobInterface {
 		 * @param int                 $user    User who queued the run.
 		 * @param string              $job     Job id.
 		 */
-		do_action( 'nf/ai/write', $post_id, $values, (int) $state['user'], (string) $state['id'] );
+		do_action( 'nf/ai/write', $post_id, $values, (int) $state['user'], (string) $state['id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return array(
 			'ok'     => true,
 			'tokens' => $used,
