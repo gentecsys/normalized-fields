@@ -42,9 +42,9 @@ class DefinitionsPackageTest extends WP_UnitTestCase {
 	/**
 	 * Build a package over canned bundle behaviour.
 	 *
-	 * @param array<string,mixed> $export  Bundle to export.
-	 * @param array<int,array<string,mixed>> $items Preview items.
-	 * @param array<int,mixed>    $applied Receives the choices passed to apply.
+	 * @param array<string,mixed>            $export  Bundle to export.
+	 * @param array<int,array<string,mixed>> $items   Preview items.
+	 * @param array<int,mixed>               $applied Receives the choices passed to apply.
 	 */
 	private function pkg( array $export, array $items, array &$applied = array() ): DefinitionsPackage {
 		return new DefinitionsPackage(
@@ -61,6 +61,24 @@ class DefinitionsPackageTest extends WP_UnitTestCase {
 					'errors'  => array(),
 				);
 			}
+		);
+	}
+
+	/**
+	 * A preview item.
+	 *
+	 * @param string   $kind   Kind.
+	 * @param string   $key    Key.
+	 * @param string   $status Status.
+	 * @param string[] $errors Errors.
+	 * @return array<string,mixed>
+	 */
+	private static function item( string $kind, string $key, string $status, array $errors = array() ): array {
+		return array(
+			'kind'   => $kind,
+			'key'    => $key,
+			'status' => $status,
+			'errors' => $errors,
 		);
 	}
 
@@ -83,9 +101,9 @@ class DefinitionsPackageTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 'definitions.json', $this->pkg( $bundle, array() )->write( $this->dir ) );
 		$items   = array(
-			array( 'kind' => 'post_types', 'key' => 'book', 'status' => 'changed', 'errors' => array() ),
-			array( 'kind' => 'post_types', 'key' => 'film', 'status' => 'new', 'errors' => array() ),
-			array( 'kind' => 'taxonomies', 'key' => 'genre', 'status' => 'identical', 'errors' => array() ),
+			self::item( 'post_types', 'book', 'changed' ),
+			self::item( 'post_types', 'film', 'new' ),
+			self::item( 'taxonomies', 'genre', 'identical' ),
 		);
 		$applied = array();
 		$report  = $this->pkg( $bundle, $items, $applied )->import( $this->dir );
@@ -100,13 +118,13 @@ class DefinitionsPackageTest extends WP_UnitTestCase {
 	 */
 	public function test_dry_run_and_invalid_item(): void {
 		file_put_contents( $this->dir . '/definitions.json', '{"nf_schema_version":1}' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		$items   = array( array( 'kind' => 'post_types', 'key' => 'a', 'status' => 'changed', 'errors' => array() ) );
+		$items   = array( self::item( 'post_types', 'a', 'changed' ) );
 		$applied = array( 'untouched' );
 		$report  = $this->pkg( array(), $items, $applied )->import( $this->dir, true );
 		$this->assertSame( array( 'untouched' ), $applied );
 		$this->assertSame( 1, $report['replaced'] );
 
-		$bad = array( array( 'kind' => 'post_types', 'key' => 'b', 'status' => 'invalid', 'errors' => array( 'x' ) ) );
+		$bad = array( self::item( 'post_types', 'b', 'invalid', array( 'x' ) ) );
 		$this->expectException( \RuntimeException::class );
 		$this->pkg( array(), $bad )->import( $this->dir );
 	}
