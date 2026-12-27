@@ -81,6 +81,10 @@ final class ContentDownload {
 			wp_die( esc_html__( 'You are not allowed to export content.', 'normalized-fields' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( self::ACTION );
+		// A full package (every collection) carries definitions that serve the whole network.
+		if ( is_multisite() && array() === self::chosen() && ! current_user_can( 'manage_network_options' ) ) {
+			wp_die( esc_html__( 'Only a network administrator can export everything. Choose collections to export.', 'normalized-fields' ), '', array( 'response' => 403 ) );
+		}
 		if ( ! Upgrader::isCurrent() ) {
 			wp_die( esc_html__( 'The NF database is behind. Update it first.', 'normalized-fields' ), '', array( 'response' => 409 ) );
 		}

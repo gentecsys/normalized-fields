@@ -72,3 +72,33 @@ test( 'import needs a dry run with values to write', () => {
 	assert.equal( h.canRunImport( { dry_run: false, written: 4 } ), false );
 	assert.equal( h.canRunImport( null ), false );
 } );
+
+const full = {
+	dry_run: true,
+	written: 0,
+	collections: { created: 2, updated: 1 },
+	definitions: { created: 1, replaced: 1 },
+};
+
+test( 'definitions changes and tiles', () => {
+	assert.equal( h.definitionsChanges( full ), 5 );
+	assert.equal( h.definitionsChanges( dry ), 0 );
+	assert.deepEqual(
+		h.definitionTiles( full ).map( ( t ) => [ t.key, t.value ] ),
+		[
+			[ 'collections', 3 ],
+			[ 'definitions', 2 ],
+		]
+	);
+	assert.deepEqual( h.definitionTiles( dry ), [] );
+} );
+
+test( 'a full file with no values can still be imported', () => {
+	assert.equal( h.canRunImport( full ), true );
+	assert.equal( h.canRunImport( { ...full, dry_run: false } ), false );
+	assert.equal(
+		h.canRunImport( { dry_run: true, written: 0, collections: {} } ),
+		false
+	);
+	assert.match( h.summaryText( full ), /5 collections and definitions/ );
+} );

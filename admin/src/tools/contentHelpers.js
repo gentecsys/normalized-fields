@@ -80,7 +80,20 @@ export function summaryTiles( report ) {
  */
 export function summaryText( report ) {
 	const n = report?.written ?? 0;
+	const changes = definitionsChanges( report );
 	if ( report?.dry_run ) {
+		if ( changes > 0 && n === 0 ) {
+			return sprintf(
+				/* translators: %d: number of collections and definitions. */
+				_n(
+					'%d collection or definition would be created or changed. Nothing has been changed yet.',
+					'%d collections and definitions would be created or changed. Nothing has been changed yet.',
+					changes,
+					'normalized-fields'
+				),
+				changes
+			);
+		}
 		return n > 0
 			? sprintf(
 					/* translators: %d: number of values. */
@@ -111,5 +124,63 @@ export function summaryText( report ) {
  * @return {boolean} True when there is something to import.
  */
 export function canRunImport( report ) {
-	return !! report && report.dry_run === true && report.written > 0;
+	return (
+		!! report &&
+		report.dry_run === true &&
+		( report.written > 0 || definitionsChanges( report ) > 0 )
+	);
+}
+
+/**
+ * Collections and definitions (post types, taxonomies, options pages) a full file would create or change.
+ *
+ * @param {Object} report Import report from the REST route.
+ * @return {number} Count; 0 when the import did not ask for definitions.
+ */
+export function definitionsChanges( report ) {
+	const c = report?.collections;
+	const d = report?.definitions;
+	return (
+		( c?.created ?? 0 ) +
+		( c?.updated ?? 0 ) +
+		( d?.created ?? 0 ) +
+		( d?.replaced ?? 0 )
+	);
+}
+
+/**
+ * Tiles for the collections and definitions part of a full import.
+ *
+ * @param {Object} report Import report from the REST route.
+ * @return {Array<{key:string,value:number,label:string}>} Empty when the import did not ask for definitions.
+ */
+export function definitionTiles( report ) {
+	if ( ! report?.collections && ! report?.definitions ) {
+		return [];
+	}
+	const done = report.dry_run !== true;
+	const c = report.collections;
+	const d = report.definitions;
+	return [
+		{
+			key: 'collections',
+			value: ( c?.created ?? 0 ) + ( c?.updated ?? 0 ),
+			label: done
+				? __( 'Collections created or updated', 'normalized-fields' )
+				: __( 'Collections to create or update', 'normalized-fields' ),
+		},
+		{
+			key: 'definitions',
+			value: ( d?.created ?? 0 ) + ( d?.replaced ?? 0 ),
+			label: done
+				? __(
+						'Post types, taxonomies and options pages created or replaced',
+						'normalized-fields'
+					)
+				: __(
+						'Post types, taxonomies and options pages to create or replace',
+						'normalized-fields'
+					),
+		},
+	];
 }
