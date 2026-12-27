@@ -193,6 +193,8 @@ export default function AiBulkPanel() {
 	const [ view, setView ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
 	const [ failed, setFailed ] = useState( false );
+	// The routes exist only when NF runs standalone; with ACF active the panel stays hidden.
+	const [ absent, setAbsent ] = useState( false );
 
 	const set = ( change ) => setForm( ( f ) => ( { ...f, ...change } ) );
 
@@ -203,7 +205,11 @@ export default function AiBulkPanel() {
 					? setTypes( data.post_types )
 					: setFailed( true )
 			)
-			.catch( () => setFailed( true ) );
+			.catch( ( error ) =>
+				error?.code === 'rest_no_route'
+					? setAbsent( true )
+					: setFailed( true )
+			);
 		const id = remembered();
 		if ( id ) {
 			apiFetch( { path: `${ PATH }/${ id }` } )
@@ -299,6 +305,10 @@ export default function AiBulkPanel() {
 				setView( data );
 			}
 		} );
+
+	if ( absent ) {
+		return null;
+	}
 
 	let body;
 	if ( failed ) {
