@@ -160,9 +160,9 @@ final class AgentGuide {
 	public static function example( array $schema ): array {
 		$props    = is_array( $schema['properties'] ?? null ) ? $schema['properties'] : array();
 		$required = is_array( $schema['required'] ?? null ) ? $schema['required'] : array();
-		$out                  = array();
+		$out      = array();
 		foreach ( $required as $key ) {
-			$prop = is_array( $props[ $key ] ?? null ) ? $props[ $key ] : array();
+			$prop                 = is_array( $props[ $key ] ?? null ) ? $props[ $key ] : array();
 			$out[ (string) $key ] = self::sample( $prop );
 		}
 		return $out;
