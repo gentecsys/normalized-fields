@@ -62,7 +62,7 @@ final class BulkFillCommand {
 	 *     wp nf ai fill book --fields=summary --template="Summarise: {post_content}"
 	 *     wp nf ai fill book --fields=summary --template="Summarise: {post_content}" --apply --limit=50
 	 *
-	 * @param string[]             $args  Positional arguments.
+	 * @param string[]            $args  Positional arguments.
 	 * @param array<string,mixed> $assoc Flags.
 	 * @return void
 	 */
@@ -104,11 +104,10 @@ final class BulkFillCommand {
 	 * <job>
 	 * : Job id printed by fill.
 	 *
-	 * @param string[]             $args  Positional arguments.
-	 * @param array<string,mixed> $assoc Flags.
+	 * @param string[] $args Positional arguments.
 	 * @return void
 	 */
-	public function pause( array $args, array $assoc ): void {
+	public function pause( array $args ): void {
 		$this->requireUser();
 		$id = (string) ( $args[0] ?? '' );
 		if ( null === $this->jobs->record( $id ) || ! $this->bulk->pause( $id ) ) {
@@ -125,11 +124,10 @@ final class BulkFillCommand {
 	 * <job>
 	 * : Job id printed by fill.
 	 *
-	 * @param string[]             $args  Positional arguments.
-	 * @param array<string,mixed> $assoc Flags.
+	 * @param string[] $args Positional arguments.
 	 * @return void
 	 */
-	public function resume( array $args, array $assoc ): void {
+	public function resume( array $args ): void {
 		$this->requireUser();
 		$id = (string) ( $args[0] ?? '' );
 		if ( ! $this->bulk->resume( $id ) ) {
@@ -146,11 +144,10 @@ final class BulkFillCommand {
 	 * <job>
 	 * : Job id printed by fill.
 	 *
-	 * @param string[]             $args  Positional arguments.
-	 * @param array<string,mixed> $assoc Flags.
+	 * @param string[] $args Positional arguments.
 	 * @return void
 	 */
-	public function undo( array $args, array $assoc ): void {
+	public function undo( array $args ): void {
 		$this->requireUser();
 		$count = $this->bulk->undo( (string) ( $args[0] ?? '' ) );
 		if ( $count instanceof \WP_Error ) {
@@ -167,11 +164,10 @@ final class BulkFillCommand {
 	 * <job>
 	 * : Job id printed by fill.
 	 *
-	 * @param string[]             $args  Positional arguments.
-	 * @param array<string,mixed> $assoc Flags.
+	 * @param string[] $args Positional arguments.
 	 * @return void
 	 */
-	public function status( array $args, array $assoc ): void {
+	public function status( array $args ): void {
 		$this->requireUser();
 		$status = $this->bulk->status( (string) ( $args[0] ?? '' ) );
 		if ( null === $status ) {
