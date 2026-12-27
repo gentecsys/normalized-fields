@@ -158,6 +158,20 @@ final class Schema {
   PRIMARY KEY  (outbox_id),
   KEY by_object (object_type, object_id)
 ) {$charset};";
+		$sql[] = "CREATE TABLE {$p}nf_meta_backup (
+  backup_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  collection VARCHAR(191) NOT NULL,
+  object_type TINYINT UNSIGNED NOT NULL,
+  object_id BIGINT UNSIGNED NOT NULL,
+  meta_id BIGINT UNSIGNED NOT NULL,
+  meta_key VARCHAR(255) NOT NULL,
+  meta_value LONGTEXT NULL,
+  taken DATETIME NOT NULL,
+  taken_by BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY  (backup_id),
+  KEY by_collection (collection, backup_id),
+  KEY by_object (object_type, object_id)
+) {$charset};";
 		foreach ( $sql as $statement ) {
 			dbDelta( self::withDisplayWidths( $statement ) );
 		}
