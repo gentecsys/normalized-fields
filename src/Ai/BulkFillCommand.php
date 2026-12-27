@@ -284,6 +284,10 @@ final class BulkFillCommand {
 				)
 			);
 			$id     = (int) ( $admins[0] ?? 0 );
+			if ( $id > 0 ) {
+				// The AI call log names this user, so say who it is.
+				\WP_CLI::log( sprintf( 'Running as administrator %s (user %d). Pass --user to choose another.', (string) get_userdata( $id )->user_login, $id ) );
+			}
 		}
 		if ( $id < 1 || ! user_can( $id, 'manage_options' ) ) {
 			\WP_CLI::error( 'No administrator to run as. Pass --user=<id> of an administrator.' );
