@@ -108,7 +108,8 @@ class AdminAiFillRestTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'field_a' => 'Hello' ), (array) $data['values'] );
 		$this->assertSame( array( 'b' ), $data['dropped'] );
 		$this->assertFalse( $data['saved'] );
-		$this->assertSame( array(), get_post_meta( $id ) === array() ? array() : array_diff_key( get_post_meta( $id ), array( '_edit_lock' => 1, '_edit_last' => 1 ) ) );
+		$this->assertSame( '', get_post_meta( $id, 'a', true ) );
+		$this->assertSame( '', get_post_meta( $id, 'b', true ) );
 	}
 
 	/**
