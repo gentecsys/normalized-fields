@@ -20,7 +20,7 @@ export default function AgentGuideCard() {
 			return await apiFetch( {
 				path: `${ PATH }?collections=${ withNames ? 'true' : 'false' }`,
 			} );
-		} catch ( error ) {
+		} catch {
 			notify(
 				'error',
 				__( 'The guide could not be loaded.', 'normalized-fields' )
@@ -54,7 +54,7 @@ export default function AgentGuideCard() {
 		try {
 			await window.navigator.clipboard.writeText( guide.markdown );
 			notify( 'success', __( 'Guide copied.', 'normalized-fields' ) );
-		} catch ( error ) {
+		} catch {
 			notify(
 				'error',
 				__( 'The guide could not be copied.', 'normalized-fields' )
@@ -82,10 +82,20 @@ export default function AgentGuideCard() {
 				onChange={ setWithNames }
 			/>
 			<div className="nf-settings__actions">
-				<Button variant="primary" onClick={ download } disabled={ busy }>
+				<Button
+					variant="primary"
+					onClick={ download }
+					disabled={ busy }
+					accessibleWhenDisabled
+				>
 					{ __( 'Download .md', 'normalized-fields' ) }
 				</Button>{ ' ' }
-				<Button variant="secondary" onClick={ copy } disabled={ busy }>
+				<Button
+					variant="secondary"
+					onClick={ copy }
+					disabled={ busy }
+					accessibleWhenDisabled
+				>
 					{ __( 'Copy', 'normalized-fields' ) }
 				</Button>
 			</div>
