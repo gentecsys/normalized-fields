@@ -203,12 +203,30 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 	 * Done with no mismatches is ok; mismatches or an error are not.
 	 */
 	public function test_copy_description_maps_state(): void {
-		$clean = $this->describe_seeded( array( 'state' => array( 'copied' => array( 'a' => 3, 'b' => 4 ), 'mismatches' => 0, 'error' => '' ) ) );
+		$clean = $this->describe_seeded(
+			array(
+				'state' => array(
+					'copied'     => array(
+						'a' => 3,
+						'b' => 4,
+					),
+					'mismatches' => 0,
+					'error'      => '',
+				),
+			)
+		);
 		$this->assertTrue( $clean['ok'] );
 		$this->assertSame( 7, $clean['rows'] );
 		$this->assertSame( count( \NF\Migration\Backend\BackendCopyJob::tables() ), $clean['table'] );
 
-		$bad = $this->describe_seeded( array( 'state' => array( 'mismatches' => 2, 'list' => array( 'nf_pivot: differs 1' ) ) ) );
+		$bad = $this->describe_seeded(
+			array(
+				'state' => array(
+					'mismatches' => 2,
+					'list'       => array( 'nf_pivot: differs 1' ),
+				),
+			)
+		);
 		$this->assertFalse( $bad['ok'] );
 		$this->assertSame( 2, $bad['mismatches'] );
 		$this->assertSame( array( 'nf_pivot: differs 1' ), $bad['list'] );
@@ -217,7 +235,12 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 		$this->assertFalse( $stopped['ok'] );
 		$this->assertStringContainsString( 'empty target', $stopped['error'] );
 
-		$failed = $this->describe_seeded( array( 'status' => 'failed', 'error' => 'boom' ) );
+		$failed = $this->describe_seeded(
+			array(
+				'status' => 'failed',
+				'error'  => 'boom',
+			)
+		);
 		$this->assertFalse( $failed['ok'] );
 		$this->assertSame( 'boom', $failed['error'] );
 	}
