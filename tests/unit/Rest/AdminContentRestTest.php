@@ -66,6 +66,17 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A full package needs a network admin on multisite: make the current administrator one there.
+	 *
+	 * @return void
+	 */
+	private function networkAdmin(): void {
+		if ( is_multisite() ) {
+			grant_super_admin( get_current_user_id() );
+		}
+	}
+
+	/**
 	 * Send an upload.
 	 *
 	 * @param string|null          $path  Zip path, or null for no file.
@@ -171,6 +182,7 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	public function test_definitions_flag(): void {
 		$zip   = $this->zip( array( 'manifest.json' => '{"nf_content_version":1}' ) );
 		$plain = $this->call( $zip )->get_data();
+		$this->networkAdmin();
 		$this->assertArrayNotHasKey( 'collections', $plain );
 		$this->assertArrayNotHasKey( 'definitions', $plain );
 		$response = $this->call( $zip, array( 'definitions' => '1' ) );
@@ -238,6 +250,7 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		if ( ! \NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'Definitions are imported only without ACF.' );
 		}
+		$this->networkAdmin();
 		$repo = new \NF\Collections\CollectionRepository();
 		$zip  = $this->schemaZip();
 		$dry  = $this->call( $zip, array( 'definitions' => '1' ) )->get_data();
@@ -259,6 +272,7 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		if ( ! \NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'Definitions are imported only without ACF.' );
 		}
+		$this->networkAdmin();
 		$response = $this->call( $this->schemaZip( false ), array( 'definitions' => '1', 'dry_run' => '0' ) );
 		$this->assertSame( 422, $response->get_status() );
 		$this->assertArrayNotHasKey( 'group_restpkg1', ( new \NF\Collections\CollectionRepository() )->all() );
@@ -272,6 +286,7 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		if ( ! \NF\Plugin::standalone() ) {
 			$this->markTestSkipped( 'Definitions are imported only without ACF.' );
 		}
+		$this->networkAdmin();
 		$post   = self::factory()->post->create( array( 'post_name' => 'nf-restpkg-values' ) );
 		$schema = wp_json_encode(
 			array(
