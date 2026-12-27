@@ -970,6 +970,12 @@ a.nf-collection-title:focus-visible {
 	text-transform: uppercase;
 }
 
+/* Room between a table caption and its column headings. */
+.nf-rest caption {
+	padding: 0 4px 12px;
+	text-align: left;
+}
+
 .nf-rest tbody tr:last-child > * {
 	border-bottom: 0;
 }
