@@ -444,6 +444,16 @@ final class AdminObjectFormController {
 	}
 
 	/**
+	 * Fields of the collections that apply to an object, by field key, for callers outside REST.
+	 *
+	 * @param array<string,mixed> $target Resolved object (`target()` shape).
+	 * @return array<string,array<string,mixed>>
+	 */
+	public function fieldsOf( array $target ): array {
+		return $this->knownFields( $target );
+	}
+
+	/**
 	 * Resolve an object by type and ID for callers outside REST.
 	 *
 	 * @param string $type Object type.

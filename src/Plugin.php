@@ -359,6 +359,17 @@ final class Plugin {
 	private static ?Acf\LocalRegistry $local_registry = null;
 
 	/**
+	 * The AI fill service.
+	 *
+	 * @return Ai\FillService
+	 */
+	public static function aiFill(): Ai\FillService {
+		$settings = new Ai\AiSettings();
+		$guard    = new Ai\FieldGuard( $settings );
+		return new Ai\FillService( new Ai\AiService( $settings, $guard, new Ai\SchemaBuilder(), new Ai\ResponseValidator(), new Ai\CallLog(), new Ai\CoreModel() ), $guard );
+	}
+
+	/**
 	 * The shared local field group registry.
 	 *
 	 * @return Acf\LocalRegistry
@@ -756,6 +767,7 @@ final class Plugin {
 			$services[]  = $history;
 			$object_form = new Rest\AdminObjectFormController( self::localRegistry(), new Rest\Headers(), null, null, $history );
 			$services[]  = $object_form;
+			$services[]  = new Rest\AdminAiFillController( $object_form, self::aiFill() );
 			$services[]  = new Admin\EditFormBox( self::localRegistry() );
 			$services[]  = new Admin\ObjectFormScreens( self::localRegistry(), $object_form );
 			$services[]  = new Admin\OptionsPages( self::localRegistry() );
