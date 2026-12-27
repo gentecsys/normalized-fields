@@ -174,15 +174,34 @@ final class EditFormBox {
 		if ( null === $screen || '' === $screen->post_type || ! $this->hasCollection( $screen->post_type ) ) {
 			return;
 		}
-		self::enqueueAssets();
+		self::enqueueAssets( $screen->post_type );
+	}
+
+	/**
+	 * Whether the AI fill panel may show on this post type's edit form: the user may use the AI features, they are on,
+	 * the post type is allowed and a provider is connected. The route checks all of this again.
+	 *
+	 * @param string        $post_type Post type being edited.
+	 * @param \Closure|null $connected Whether a provider is connected: fn(): bool. Defaults to core's AI client.
+	 * @return bool
+	 */
+	public static function aiFill( string $post_type, ?\Closure $connected = null ): bool {
+		if ( ! current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) ) {
+			return false;
+		}
+		if ( ! ( new \NF\Ai\FieldGuard( new \NF\Ai\AiSettings() ) )->allowsPostType( $post_type ) ) {
+			return false;
+		}
+		return null !== $connected ? $connected() : \NF\Ai\CoreModel::connected();
 	}
 
 	/**
 	 * Enqueue the form script and styles (shared with the term and user screens).
 	 *
+	 * @param string|null $post_type Post type on a post edit screen; the AI fill panel is only offered there.
 	 * @return void
 	 */
-	public static function enqueueAssets(): void {
+	public static function enqueueAssets( ?string $post_type = null ): void {
 		$dir       = dirname( __DIR__, 2 ) . '/admin/build/';
 		$assetFile = $dir . 'edit-form.asset.php';
 		if ( ! is_readable( $assetFile ) ) {
@@ -195,7 +214,7 @@ final class EditFormBox {
 		wp_enqueue_script( self::HANDLE, $url . 'edit-form.js', $asset['dependencies'], (string) $asset['version'], true );
 		wp_add_inline_script(
 			self::HANDLE,
-			'window.nfAdmin = window.nfAdmin || {}; window.nfAdmin.site = Object.assign( window.nfAdmin.site || {}, { dateFormats: ' . wp_json_encode( ( new \NF\Core\PluginSettings() )->effective() ) . ' } );',
+			'window.nfAdmin = window.nfAdmin || {}; window.nfAdmin.site = Object.assign( window.nfAdmin.site || {}, { dateFormats: ' . wp_json_encode( ( new \NF\Core\PluginSettings() )->effective() ) . ' } ); window.nfAdmin.aiFill = ' . wp_json_encode( null !== $post_type && self::aiFill( $post_type ) ) . ';',
 			'before'
 		);
 		wp_set_script_translations( self::HANDLE, 'normalized-fields' );

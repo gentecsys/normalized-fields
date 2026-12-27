@@ -207,4 +207,29 @@ class EditFormBoxTest extends WP_UnitTestCase {
 		( new EditFormBox( $this->registry() ) )->enqueue( 'edit.php' );
 		$this->assertFalse( wp_script_is( EditFormBox::HANDLE, 'enqueued' ) );
 	}
+
+	/**
+	 * The AI fill panel is offered only to administrators, with AI on, the post type allowed and a provider connected.
+	 */
+	public function test_ai_fill_only_when_every_condition_holds(): void {
+		$yes = static fn(): bool => true;
+		$no  = static fn(): bool => false;
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		if ( is_multisite() ) {
+			grant_super_admin( get_current_user_id() );
+		}
+		$this->assertFalse( EditFormBox::aiFill( 'post', $yes ), 'AI off' );
+		( new \NF\Ai\AiSettings() )->update(
+			array(
+				'enabled'    => '1',
+				'post_types' => array( 'post' ),
+			)
+		);
+		$this->assertTrue( EditFormBox::aiFill( 'post', $yes ) );
+		$this->assertFalse( EditFormBox::aiFill( 'page', $yes ), 'post type not allowed' );
+		$this->assertFalse( EditFormBox::aiFill( 'post', $no ), 'no provider' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertFalse( EditFormBox::aiFill( 'post', $yes ), 'not an administrator' );
+		wp_set_current_user( 0 );
+	}
 }

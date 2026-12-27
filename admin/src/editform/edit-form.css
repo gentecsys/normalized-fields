@@ -925,7 +925,7 @@
 
 /* AI fill: a field the AI filled is marked until the editor changes it. */
 .nf-edit-field--filled {
-	border-inline-start: 4px solid var(--nf-accent, #2271b1);
+	border-inline-start: 4px solid var(--nf-accent, #ed5f18);
 	padding-inline-start: 10px;
 }
 
@@ -946,4 +946,9 @@
 
 .nf-ai-fill .nf-ai__form {
 	margin-top: 12px;
+}
+
+.nf-ai-fill .components-notice,
+.nf-ai-fill .nf-ai__note {
+	margin: 12px 0 0;
 }
