@@ -57,6 +57,29 @@ class ContentDownloadTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * On multisite a site administrator cannot export everything (it carries network-wide definitions), but may
+	 * export chosen collections.
+	 */
+	public function test_site_admin_cannot_export_everything_on_multisite(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $admin );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( ContentDownload::ACTION );
+		try {
+			( new ContentDownload() )->prepare();
+			$this->fail( 'Expected wp_die.' );
+		} catch ( WPDieException $e ) {
+			$this->assertStringContainsString( 'network administrator', $e->getMessage() );
+		}
+		grant_super_admin( $admin );
+		$zip = ( new ContentDownload() )->prepare();
+		$this->assertFileExists( $zip );
+		wp_delete_file( $zip );
+	}
+
+	/**
 	 * Without a valid nonce an administrator is refused too.
 	 */
 	public function test_bad_nonce_is_refused(): void {
@@ -73,7 +96,11 @@ class ContentDownloadTest extends WP_UnitTestCase {
 		if ( ! class_exists( ZipArchive::class ) ) {
 			$this->markTestSkipped( 'No zip extension.' );
 		}
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		if ( is_multisite() ) {
+			grant_super_admin( $admin ); // Exporting everything needs a network admin there.
+		}
+		wp_set_current_user( $admin );
 		$_REQUEST['_wpnonce'] = wp_create_nonce( ContentDownload::ACTION );
 		$zip                  = ( new ContentDownload() )->prepare();
 		$archive              = new ZipArchive();

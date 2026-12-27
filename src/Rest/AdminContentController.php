@@ -114,7 +114,11 @@ final class AdminContentController {
 			$collections = null;
 			$defs        = null;
 			if ( $definitions ) {
-				// Same order as `wp nf content import --definitions`: collections, then definitions, then values.
+				// Same order as `wp nf content import --definitions`: collections, then definitions, then values. The
+				// definitions are checked first, so a refused one stops the import before any collection is written.
+				if ( ! $dry ) {
+					Plugin::definitionsPackage()->import( $dir, true );
+				}
 				$collections = Plugin::schemaPackage()->import( $dir, $dry );
 				$defs        = Plugin::definitionsPackage()->import( $dir, $dry );
 			}

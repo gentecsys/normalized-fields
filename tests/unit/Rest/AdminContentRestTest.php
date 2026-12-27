@@ -318,4 +318,37 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'from the package', \NF\Plugin::store()->get( \NF\Storage\ObjectType::Post, $post, 'field_restpkg2_a' ) );
 		( new \NF\Collections\CollectionRepository() )->delete( 'group_restpkg2' );
 	}
+
+	/**
+	 * A bad definitions.json stops a full import before the collections are written.
+	 */
+	public function test_definitions_import_checks_definitions_before_collections(): void {
+		if ( ! \NF\Plugin::standalone() ) {
+			$this->markTestSkipped( 'Definitions are imported only without ACF.' );
+		}
+		$this->networkAdmin();
+		$schema = wp_json_encode(
+			array(
+				'nf_schema_version' => 1,
+				'collections'       => array(
+					array(
+						'key'      => 'group_restpkg3',
+						'title'    => 'Rest package order',
+						'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
+						'fields'   => array( array( 'key' => 'field_restpkg3_a', 'label' => 'A', 'name' => 'restpkg3_a', 'type' => 'text' ) ),
+					),
+				),
+			)
+		);
+		$zip    = $this->zip(
+			array(
+				'manifest.json'    => '{"nf_content_version":1}',
+				'schema.json'      => (string) $schema,
+				'definitions.json' => '{not json',
+			)
+		);
+		$response = $this->call( $zip, array( 'definitions' => '1', 'dry_run' => '0' ) );
+		$this->assertSame( 422, $response->get_status() );
+		$this->assertArrayNotHasKey( 'group_restpkg3', ( new \NF\Collections\CollectionRepository() )->all(), 'Nothing is written when a definition is refused.' );
+	}
 }

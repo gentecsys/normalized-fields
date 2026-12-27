@@ -1,10 +1,15 @@
 import { useId, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
-import { Button, Spinner } from '@wordpress/components';
+import { Button, CheckboxControl, Spinner } from '@wordpress/components';
 import { speak } from '@wordpress/a11y';
 import { notify } from '../toasts/store';
-import { canRunImport, summaryText, summaryTiles } from './contentHelpers';
+import {
+	canRunImport,
+	definitionTiles,
+	summaryText,
+	summaryTiles,
+} from './contentHelpers';
 import { chosenKeys, downloadLabel, exportKeys } from './schemaHelpers';
 import CollectionPicker, { useExportCollections } from './CollectionPicker';
 
@@ -14,7 +19,10 @@ function Report( { report } ) {
 	return (
 		<div className="nf-tools__report">
 			<div className="nf-stats nf-tools__stats">
-				{ summaryTiles( report ).map( ( tile ) => (
+				{ [
+					...definitionTiles( report ),
+					...summaryTiles( report ),
+				].map( ( tile ) => (
 					<div className="nf-stat" key={ tile.key }>
 						<span className="nf-stat__value">{ tile.value }</span>
 						<span className="nf-stat__label">{ tile.label }</span>
@@ -97,9 +105,15 @@ export default function ContentPanel() {
 	const [ unticked, setUnticked ] = useState( {} );
 	const { collections } = useExportCollections();
 	const keys = exportKeys( collections, unticked );
+	const exportAll =
+		( typeof window !== 'undefined' &&
+			window.nfAdmin?.contentExportAll ) !== false;
+	// Without the right to export everything, the download needs a chosen subset.
+	const needsSubset = ! exportAll && keys.length === 0;
 	const none =
-		!! collections?.length &&
-		chosenKeys( collections, unticked ).length === 0;
+		needsSubset ||
+		( !! collections?.length &&
+			chosenKeys( collections, unticked ).length === 0 );
 	const href = keys.length
 		? `${ exportUrl }&collections=${ encodeURIComponent( keys.join( ',' ) ) }`
 		: exportUrl;
@@ -110,13 +124,20 @@ export default function ContentPanel() {
 	const [ report, setReport ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( '' );
+	const canFull =
+		( typeof window !== 'undefined' && window.nfAdmin?.contentFull ) ||
+		false;
+	const [ full, setFull ] = useState( false );
 
-	const send = async ( chosen, dryRun ) => {
+	const send = async ( chosen, dryRun, withDefinitions = full ) => {
 		setBusy( true );
 		setError( '' );
 		const data = new window.FormData();
 		data.append( 'file', chosen );
 		data.append( 'dry_run', dryRun ? '1' : '0' );
+		if ( canFull && withDefinitions ) {
+			data.append( 'definitions', '1' );
+		}
 		try {
 			const next = await apiFetch( {
 				path: PATH,
@@ -172,6 +193,14 @@ export default function ContentPanel() {
 						unticked={ unticked }
 						onChange={ setUnticked }
 					/>
+					{ needsSubset && (
+						<p className="nf-muted">
+							{ __(
+								'Only a network administrator can export everything. Untick at least one collection to enable the download.',
+								'normalized-fields'
+							) }
+						</p>
+					) }
 					<div className="nf-tools__row">
 						{ none ? (
 							<Button
@@ -214,10 +243,34 @@ export default function ContentPanel() {
 				</p>
 				<p className="nf-muted">
 					{ __(
-						'Import the posts, terms and users first (for example with the WordPress importer). The values are then matched to them and stored here. Nothing is created or deleted, and choosing a file only checks it.',
+						'Import the posts, terms and users first (for example with the WordPress importer). The values are then matched to them and stored here. Without the full-file option nothing is created or deleted, and choosing a file only checks it.',
 						'normalized-fields'
 					) }
 				</p>
+				{ canFull && (
+					<div className="nf-tools__full">
+						<CheckboxControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Full file: also create or update the collections, post types, taxonomies and options pages',
+								'normalized-fields'
+							) }
+							help={ __(
+								'The file’s own collections and definitions are applied first, then the values. If any of them is refused, nothing is written. Choosing a file only checks it.',
+								'normalized-fields'
+							) }
+							checked={ full }
+							disabled={ busy }
+							onChange={ ( on ) => {
+								setFull( on );
+								setReport( null );
+								if ( file ) {
+									send( file, true, on );
+								}
+							} }
+						/>
+					</div>
+				) }
 				<div className="nf-tools__row">
 					<div className="nf-tools__file">
 						<span id={ labelId } className="nf-tools__label">
@@ -280,7 +333,12 @@ export default function ContentPanel() {
 							disabled={ busy }
 							accessibleWhenDisabled
 						>
-							{ __( 'Import the values', 'normalized-fields' ) }
+							{ canFull && full
+								? __( 'Import everything', 'normalized-fields' )
+								: __(
+										'Import the values',
+										'normalized-fields'
+									) }
 						</Button>
 					</div>
 				) }

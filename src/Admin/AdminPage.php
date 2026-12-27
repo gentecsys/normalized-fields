@@ -129,6 +129,8 @@ final class AdminPage {
 						'enabled' => ( new \NF\Ai\AiSettings() )->enabled(),
 						'client'  => \NF\Ai\CoreModel::connected(),
 					) : null,
+					'contentFull'         => \NF\Plugin::standalone() && current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) && ( ! is_multisite() || current_user_can( 'manage_network_options' ) ),
+					'contentExportAll'    => ! is_multisite() || current_user_can( 'manage_network_options' ),
 					'contentExportUrl'    => current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) ? ContentDownload::url() : '',
 				)
 			) . ';',
