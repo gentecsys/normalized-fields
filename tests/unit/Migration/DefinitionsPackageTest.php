@@ -49,7 +49,7 @@ class DefinitionsPackageTest extends WP_UnitTestCase {
 	private function pkg( array $export, array $items, array &$applied = array() ): DefinitionsPackage {
 		return new DefinitionsPackage(
 			static fn(): array => $export,
-			static fn( array $b ): array => array(
+			static fn(): array => array(
 				'items' => $items,
 				'valid' => true,
 			),

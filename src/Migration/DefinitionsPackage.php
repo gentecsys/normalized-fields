@@ -51,7 +51,7 @@ final class DefinitionsPackage {
 		}
 		$json = wp_json_encode( $bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 		if ( ! is_string( $json ) || false === file_put_contents( rtrim( $dir, '/\\' ) . '/' . self::FILE, $json ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-			throw new \RuntimeException( 'Could not write ' . self::FILE . '.' );
+			throw new \RuntimeException( esc_html( 'Could not write ' . self::FILE . '.' ) );
 		}
 		return self::FILE;
 	}
@@ -80,11 +80,11 @@ final class DefinitionsPackage {
 		$report['found'] = true;
 		$bundle          = json_decode( (string) file_get_contents( $path ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		if ( ! is_array( $bundle ) ) {
-			throw new \RuntimeException( self::FILE . ' is not valid JSON.' );
+			throw new \RuntimeException( esc_html( self::FILE . ' is not valid JSON.' ) );
 		}
 		$preview = ( $this->preview )( $bundle );
 		if ( is_wp_error( $preview ) ) {
-			throw new \RuntimeException( $preview->get_error_message() );
+			throw new \RuntimeException( esc_html( $preview->get_error_message() ) );
 		}
 		$choices = array();
 		foreach ( (array) $preview['items'] as $item ) {
@@ -101,17 +101,17 @@ final class DefinitionsPackage {
 			}
 		}
 		if ( array() !== $report['invalid'] ) {
-			throw new \RuntimeException( 'Definitions that are not valid here, nothing was written: ' . implode( ', ', $report['invalid'] ) );
+			throw new \RuntimeException( esc_html( 'Definitions that are not valid here, nothing was written: ' . implode( ', ', $report['invalid'] ) ) );
 		}
 		if ( $dryRun ) {
 			return $report;
 		}
 		$result = ( $this->apply )( $bundle, $choices );
 		if ( is_wp_error( $result ) ) {
-			throw new \RuntimeException( $result->get_error_message() );
+			throw new \RuntimeException( esc_html( $result->get_error_message() ) );
 		}
 		if ( array() !== $result['errors'] ) {
-			throw new \RuntimeException( 'Definitions could not be saved: ' . implode( ', ', array_keys( $result['errors'] ) ) );
+			throw new \RuntimeException( esc_html( 'Definitions could not be saved: ' . implode( ', ', array_keys( $result['errors'] ) ) ) );
 		}
 		$report['written'] = $result['saved'];
 		return $report;
