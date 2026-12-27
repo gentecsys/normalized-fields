@@ -256,7 +256,7 @@ export default function ContentPanel() {
 								'normalized-fields'
 							) }
 							help={ __(
-								'The file’s own collections and definitions are applied first, then the values. Collections are written before the definitions are checked, so a refused definition can leave the collections in place. Choosing a file only checks it.',
+								'The file’s own collections and definitions are applied first, then the values. If any of them is refused, nothing is written. Choosing a file only checks it.',
 								'normalized-fields'
 							) }
 							checked={ full }

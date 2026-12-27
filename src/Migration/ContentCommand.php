@@ -120,6 +120,9 @@ final class ContentCommand {
 				if ( ! Plugin::standalone() ) {
 					throw new \RuntimeException( 'Definitions are imported only while NF runs without ACF.' );
 				}
+				if ( ! isset( $assoc['dry-run'] ) ) {
+					Plugin::definitionsPackage()->import( $dir, true ); // Check the definitions before any collection is written.
+				}
 				$cols = Plugin::schemaPackage()->import( $dir, isset( $assoc['dry-run'] ) );
 				if ( $cols['found'] ) {
 					\WP_CLI::line( sprintf( 'collections: %d new, %d changed, %d identical%s', $cols['created'], $cols['updated'], $cols['unchanged'], isset( $assoc['dry-run'] ) ? ' (dry run)' : '' ) );
