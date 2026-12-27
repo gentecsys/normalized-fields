@@ -1,4 +1,4 @@
-import { useId, useState } from '@wordpress/element';
+import { useEffect, useId, useRef, useState } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 import {
 	Button,
@@ -33,6 +33,18 @@ export default function AiFillPanel( { base, onResult } ) {
 	const [ notice, setNotice ] = useState( '' );
 	const [ dropped, setDropped ] = useState( [] );
 	const errorId = useId();
+	// Picking or removing a PDF swaps one button for the other; focus follows to the button that is now shown, so
+	// a keyboard user is not left on the page body.
+	const pickRef = useRef( null );
+	const removeRef = useRef( null );
+	const moveFocus = useRef( false );
+	useEffect( () => {
+		if ( ! moveFocus.current ) {
+			return;
+		}
+		moveFocus.current = false;
+		( pdf ? removeRef : pickRef ).current?.focus();
+	}, [ pdf ] );
 
 	// The edit screen says whether this user may fill this post type with AI (AI on, post type allowed, provider
 	// connected, administrator); without that word the panel stays hidden.
@@ -54,17 +66,26 @@ export default function AiFillPanel( { base, onResult } ) {
 			const chosen = pickedPdf(
 				frame.state().get( 'selection' ).first()?.toJSON()
 			);
-			if ( chosen ) {
-				setPdf( chosen );
+			if ( ! chosen ) {
 				speak(
-					sprintf(
-						/* translators: %s: file name. */
-						__( 'PDF chosen: %s', 'normalized-fields' ),
-						chosen.name
+					__(
+						'Only a PDF can be used. Nothing was chosen.',
+						'normalized-fields'
 					),
-					'polite'
+					'assertive'
 				);
+				return;
 			}
+			moveFocus.current = true;
+			setPdf( chosen );
+			speak(
+				sprintf(
+					/* translators: %s: file name. */
+					__( 'PDF chosen: %s', 'normalized-fields' ),
+					chosen.name
+				),
+				'polite'
+			);
 		} );
 		frame.open();
 	};
@@ -166,7 +187,9 @@ export default function AiFillPanel( { base, onResult } ) {
 							<Button
 								type="button"
 								variant="tertiary"
+								ref={ removeRef }
 								onClick={ () => {
+									moveFocus.current = true;
 									setPdf( null );
 									speak(
 										__(
@@ -184,6 +207,7 @@ export default function AiFillPanel( { base, onResult } ) {
 						<Button
 							type="button"
 							variant="tertiary"
+							ref={ pickRef }
 							onClick={ pick }
 							disabled={ ! window.wp?.media }
 							accessibleWhenDisabled
