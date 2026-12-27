@@ -164,6 +164,13 @@ final class AdminAiBulkController {
 		if ( $rows instanceof \WP_Error ) {
 			return $this->fail( $rows );
 		}
+		foreach ( $rows as $row ) {
+			// AI off, no provider or no permission fails every post the same way: say it once, as a preview error.
+			$code = (string) $row['error'];
+			if ( in_array( $code, BulkFillJob::STOPPING, true ) ) {
+				return $this->error( $code, $this->previewMessage( $code ), 'nf_ai_unavailable' === $code ? 503 : 403 );
+			}
+		}
 		foreach ( $rows as $i => $row ) {
 			$rows[ $i ]['title'] = wp_strip_all_tags( get_the_title( (int) $row['post_id'] ) );
 			$rows[ $i ]['error'] = '' === $row['error'] ? '' : $this->message( (string) $row['error'] );
@@ -318,6 +325,23 @@ final class AdminAiBulkController {
 			'nf_ai_bulk_nothing'   => __( 'Nothing to fill for this post.', 'normalized-fields' ),
 		);
 		return $map[ $code ] ?? $code;
+	}
+
+	/**
+	 * Plain words for an error that stopped a preview.
+	 *
+	 * @param string $code One of BulkFillJob::STOPPING.
+	 * @return string
+	 */
+	private function previewMessage( string $code ): string {
+		$map = array(
+			'nf_ai_off'         => __( 'AI features are off. Turn them on in the AI settings, then preview again.', 'normalized-fields' ),
+			'nf_ai_forbidden'   => __( 'You are not allowed to use AI features.', 'normalized-fields' ),
+			'nf_ai_post_type'   => __( 'AI features are not allowed for this post type. Allow it in the AI settings, then preview again.', 'normalized-fields' ),
+			'nf_ai_context'     => __( 'AI features run only from the admin.', 'normalized-fields' ),
+			'nf_ai_unavailable' => __( 'No AI provider answered. Connect one in WordPress, then preview again.', 'normalized-fields' ),
+		);
+		return $map[ $code ] ?? $this->message( $code );
 	}
 
 	/**

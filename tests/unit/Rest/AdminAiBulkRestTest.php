@@ -69,14 +69,24 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 			public int $calls = 0;
 
 			/**
+			 * Error to answer with instead, as a provider that is not there.
+			 *
+			 * @var WP_Error|null
+			 */
+			public ?WP_Error $fail = null;
+
+			/**
 			 * Fixed answer.
 			 *
 			 * @param string              $prompt Prompt.
 			 * @param array<string,mixed> $schema Schema.
-			 * @return array{text:string,tokens:?int}
+			 * @return array{text:string,tokens:?int}|WP_Error
 			 */
-			public function generate( string $prompt, array $schema ): array {
+			public function generate( string $prompt, array $schema ): array|WP_Error {
 				++$this->calls;
+				if ( null !== $this->fail ) {
+					return $this->fail;
+				}
 				return array(
 					'text'   => '{"summary":"AI summary"}',
 					'tokens' => null,
@@ -261,6 +271,18 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 		$this->assertSame( 11, $rows[0]['post_id'] );
 		$this->assertSame( 0, $this->source->writes );
 		$this->assertSame( 400, $this->call( 'POST', '/dry-run', array( 'post_type' => 'post' ) )->get_status() );
+	}
+
+	/**
+	 * With no provider every post would fail alike: the preview is one 503 with plain words, not five failed rows.
+	 */
+	public function test_dry_run_without_provider_is_one_error(): void {
+		$this->model->fail = new WP_Error( 'nf_ai_unavailable', 'No provider.' );
+		$response          = $this->call( 'POST', '/dry-run', $this->body() );
+		$this->assertSame( 503, $response->get_status() );
+		$this->assertSame( 'nf_ai_unavailable', $response->get_data()['code'] );
+		$this->assertStringContainsString( 'preview again', $response->get_data()['message'] );
+		$this->assertSame( 0, $this->source->writes );
 	}
 
 	/**
