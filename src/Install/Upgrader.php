@@ -106,7 +106,7 @@ final class Upgrader {
 	/**
 	 * Set when an upgrade ran while writes were paused (a backend cutover): `nf/upgraded` then fires on the first
 	 * trusted request after writes resume, so its follow-up syncs do not write into a copy target. Holds the version
-	 * the first deferred upgrade started from.
+	 * the first deferred upgrade started from; UpgradedFollowUp fires it.
 	 */
 	public const UPGRADED_PENDING = 'nf_upgraded_pending';
 
@@ -129,7 +129,6 @@ final class Upgrader {
 	public function register(): void {
 		add_action( 'admin_notices', array( $this, 'notice' ) );
 		add_action( 'admin_post_' . self::ACTION, array( $this, 'handleButton' ) );
-		add_action( 'init', array( $this, 'firePending' ), 100 );
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
 			\WP_CLI::add_command( 'nf upgrade', array( $this, 'cliUpgrade' ) );
 		}
@@ -354,35 +353,12 @@ final class Upgrader {
 	}
 
 	/**
-	 * `init` (late): fire the `nf/upgraded` an upgrade deferred while writes were paused, once they resume. Only an
-	 * administrator in the admin or WP-CLI, as for the upgrade itself; visitors never pay for the check.
-	 *
-	 * @return void
-	 */
-	public function firePending(): void {
-		if ( ! \NF\Pivot\SlotSync::trusted() || self::writesPaused() ) {
-			return;
-		}
-		$from = get_option( self::UPGRADED_PENDING, false );
-		if ( false === $from ) {
-			return;
-		}
-		delete_option( self::UPGRADED_PENDING );
-		do_action( 'nf/upgraded', (int) $from, self::SCHEMA_VERSION ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-	}
-
-	/**
 	 * Whether writes are paused (maintenance mode or `NF_WRITES_PAUSED`).
 	 *
 	 * @return bool
 	 */
-	private static function writesPaused(): bool {
-		/**
-		 * Filters whether writes count as paused for the upgrade's follow-up syncs.
-		 *
-		 * @param bool $paused Paused.
-		 */
-		return (bool) apply_filters( 'nf/upgrade/writes_paused', \NF\Migration\Backend\CopyGuard::writesPaused() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	public static function writesPaused(): bool {
+		return \NF\Migration\Backend\CopyGuard::writesPaused();
 	}
 
 	/**

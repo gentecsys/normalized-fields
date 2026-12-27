@@ -81,6 +81,9 @@ final class LocalSync {
 		if ( ! Plugin::standalone() || ! ( $callerChecked || SlotSync::trusted() ) ) {
 			return false;
 		}
+		if ( \NF\Migration\Backend\CopyGuard::writesPaused() ) {
+			return false; // A backend cutover: nothing may land in the copy target. The sync runs once writes resume.
+		}
 		$groups = $this->groups();
 		if ( array() === $groups ) {
 			return false;
