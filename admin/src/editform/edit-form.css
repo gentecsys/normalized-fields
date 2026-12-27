@@ -952,3 +952,8 @@
 .nf-ai-fill .nf-ai__note {
 	margin: 12px 0 0;
 }
+
+.nf-ai-fill__file {
+	overflow-wrap: anywhere;
+	font-weight: 600;
+}

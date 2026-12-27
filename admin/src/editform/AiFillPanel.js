@@ -9,7 +9,12 @@ import {
 import { speak } from '@wordpress/a11y';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { describeError } from '../ai/aiHelpers';
-import { MAX_FILL_TEXT, fillTextOk } from './fillHelpers';
+import {
+	MAX_FILL_TEXT,
+	fillBody,
+	fillSourceOk,
+	pickedPdf,
+} from './fillHelpers';
 
 /**
  * Fill the form from pasted text. This sits inside the post's own form, so it is a plain div with a button, never a nested form. The route returns values for this form's fields; they are placed in the form and
@@ -22,6 +27,7 @@ import { MAX_FILL_TEXT, fillTextOk } from './fillHelpers';
  */
 export default function AiFillPanel( { base, onResult } ) {
 	const [ text, setText ] = useState( '' );
+	const [ pdf, setPdf ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( null );
 	const [ notice, setNotice ] = useState( '' );
@@ -34,8 +40,37 @@ export default function AiFillPanel( { base, onResult } ) {
 		return null;
 	}
 
+	const pick = () => {
+		const media = window.wp?.media;
+		if ( ! media ) {
+			return;
+		}
+		const frame = media( {
+			title: __( 'Select a PDF', 'normalized-fields' ),
+			multiple: false,
+			library: { type: 'application/pdf' },
+		} );
+		frame.on( 'select', () => {
+			const chosen = pickedPdf(
+				frame.state().get( 'selection' ).first()?.toJSON()
+			);
+			if ( chosen ) {
+				setPdf( chosen );
+				speak(
+					sprintf(
+						/* translators: %s: file name. */
+						__( 'PDF chosen: %s', 'normalized-fields' ),
+						chosen.name
+					),
+					'polite'
+				);
+			}
+		} );
+		frame.open();
+	};
+
 	const send = async () => {
-		if ( busy || ! fillTextOk( text ) ) {
+		if ( busy || ! fillSourceOk( text, pdf?.id ) ) {
 			return;
 		}
 		setBusy( true );
@@ -46,7 +81,7 @@ export default function AiFillPanel( { base, onResult } ) {
 			const result = await apiFetch( {
 				path: `${ base }/ai-fill`,
 				method: 'POST',
-				data: { text: text.trim() },
+				data: fillBody( text, pdf?.id ),
 			} );
 			const count = Object.keys( result?.values ?? {} ).length;
 			const message = count
@@ -108,7 +143,7 @@ export default function AiFillPanel( { base, onResult } ) {
 					__nextHasNoMarginBottom
 					label={ __( 'Text to read', 'normalized-fields' ) }
 					help={ __(
-						'Paste text such as an announcement or a datasheet. The AI fills this form from it; nothing is saved until you save the post.',
+						'Paste text such as an announcement, or pick a PDF. The AI fills this form from it; nothing is saved until you save the post.',
 						'normalized-fields'
 					) }
 					value={ text }
@@ -116,13 +151,51 @@ export default function AiFillPanel( { base, onResult } ) {
 					maxLength={ MAX_FILL_TEXT }
 					onChange={ setText }
 					aria-describedby={ error ? errorId : undefined }
+					disabled={ !! pdf }
 				/>
 				<div className="nf-ai__actions">
+					{ pdf ? (
+						<>
+							<span className="nf-ai-fill__file">
+								{ sprintf(
+									/* translators: %s: PDF file name. */
+									__( 'PDF: %s', 'normalized-fields' ),
+									pdf.name
+								) }
+							</span>
+							<Button
+								type="button"
+								variant="tertiary"
+								onClick={ () => {
+									setPdf( null );
+									speak(
+										__(
+											'PDF removed',
+											'normalized-fields'
+										),
+										'polite'
+									);
+								} }
+							>
+								{ __( 'Remove the PDF', 'normalized-fields' ) }
+							</Button>
+						</>
+					) : (
+						<Button
+							type="button"
+							variant="tertiary"
+							onClick={ pick }
+							disabled={ ! window.wp?.media }
+							accessibleWhenDisabled
+						>
+							{ __( 'Pick a PDF', 'normalized-fields' ) }
+						</Button>
+					) }
 					<Button
 						type="button"
 						variant="secondary"
 						onClick={ send }
-						disabled={ busy || ! fillTextOk( text ) }
+						disabled={ busy || ! fillSourceOk( text, pdf?.id ) }
 						accessibleWhenDisabled
 					>
 						{ busy ? <Spinner /> : null }
