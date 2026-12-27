@@ -155,6 +155,7 @@ class MetaBackupTest extends WP_UnitTestCase {
 		$blog = self::factory()->blog->create();
 		switch_to_blog( $blog );
 		NF\Install\Schema::install();
+		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		$db = new \NF\Backend\MysqlBackend();
 		$db->execute( 'DELETE FROM ' . $db->table( 'nf_meta_backup' ) );
 		$two = $this->post();
