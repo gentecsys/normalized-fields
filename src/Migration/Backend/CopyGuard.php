@@ -39,10 +39,13 @@ final class CopyGuard {
 	 * @return bool
 	 */
 	public static function writesPaused(): bool {
-		if ( defined( 'NF_WRITES_PAUSED' ) && true === NF_WRITES_PAUSED ) {
-			return true;
-		}
-		return function_exists( 'wp_is_maintenance_mode' ) && wp_is_maintenance_mode();
+		$paused = ( defined( 'NF_WRITES_PAUSED' ) && true === NF_WRITES_PAUSED ) || ( function_exists( 'wp_is_maintenance_mode' ) && wp_is_maintenance_mode() );
+		/**
+		 * Filters whether NF treats writes as paused (a backend cutover): automatic syncs then write nothing.
+		 *
+		 * @param bool $paused NF_WRITES_PAUSED is true, or maintenance mode is on.
+		 */
+		return (bool) apply_filters( 'nf/writes_paused', $paused ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**

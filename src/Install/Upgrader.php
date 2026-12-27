@@ -104,6 +104,13 @@ final class Upgrader {
 	public const ACTION = 'nf_upgrade';
 
 	/**
+	 * Set when an upgrade ran while writes were paused (a backend cutover): `nf/upgraded` then fires on the first
+	 * trusted request after writes resume, so its follow-up syncs do not write into a copy target. Holds the version
+	 * the first deferred upgrade started from; UpgradedFollowUp fires it.
+	 */
+	public const UPGRADED_PENDING = 'nf_upgraded_pending';
+
+	/**
 	 * Message of the last failed upgrade in this request.
 	 *
 	 * @var string|null
@@ -333,9 +340,25 @@ final class Upgrader {
 		$ran  = $this->runUpgrade();
 		if ( $ran ) {
 			\NF\Core\Ownership::refresh();
-			do_action( 'nf/upgraded', $from, self::SCHEMA_VERSION ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			if ( self::writesPaused() ) {
+				// The follow-up syncs write field registrations and slots; during a cutover they would fill the copy target.
+				if ( false === get_option( self::UPGRADED_PENDING, false ) ) {
+					update_option( self::UPGRADED_PENDING, $from, false );
+				}
+			} else {
+				do_action( 'nf/upgraded', $from, self::SCHEMA_VERSION ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			}
 		}
 		return $ran;
+	}
+
+	/**
+	 * Whether writes are paused (maintenance mode or `NF_WRITES_PAUSED`).
+	 *
+	 * @return bool
+	 */
+	public static function writesPaused(): bool {
+		return \NF\Migration\Backend\CopyGuard::writesPaused();
 	}
 
 	/**

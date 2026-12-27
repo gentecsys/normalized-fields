@@ -83,6 +83,26 @@ class LocalSyncTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * While writes are paused (a backend cutover) the sync writes nothing; it runs once they resume.
+	 */
+	public function test_paused_writes_hold_the_sync(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		set_current_screen( 'dashboard' );
+		if ( ! NF\Plugin::standalone() ) {
+			$this->markTestSkipped( 'ACF is loaded.' );
+		}
+		$sync = new LocalSync( $this->registry() );
+		add_filter( 'nf/writes_paused', '__return_true' );
+		$this->assertFalse( $sync->maybeSync() );
+		$this->assertFalse( $sync->maybeSync( true ), 'Not even for a checked caller.' );
+		$this->assertNull( NF\Plugin::fields()->byKey( 'field_t312a_price' ) );
+		$this->assertFalse( get_option( LocalSync::OPTION ) );
+		remove_filter( 'nf/writes_paused', '__return_true' );
+		$this->assertTrue( $sync->maybeSync() );
+		$this->assertNotNull( NF\Plugin::fields()->byKey( 'field_t312a_price' ) );
+	}
+
+	/**
 	 * A field whose type changed to another storage table is moved to it (it used to throw on every request).
 	 */
 	public function test_storage_change_is_applied_not_fatal(): void {

@@ -177,3 +177,166 @@ export function snippetBody( form ) {
 	} );
 	return body;
 }
+
+/**
+ * Words for the state of a copy.
+ *
+ * @param {Object|null} copy Description from the copy route, or null when none ran.
+ * @return {{tone:string,label:string}} Badge.
+ */
+export function copyBadge( copy ) {
+	if ( ! copy ) {
+		return { tone: 'neutral', label: __( 'Not run', 'normalized-fields' ) };
+	}
+	if ( copy.ok ) {
+		return {
+			tone: 'success',
+			label: __( 'Copied and verified', 'normalized-fields' ),
+		};
+	}
+	if ( copy.status === 'done' || copy.status === 'failed' ) {
+		return { tone: 'error', label: __( 'Stopped', 'normalized-fields' ) };
+	}
+	return { tone: 'info', label: __( 'Running', 'normalized-fields' ) };
+}
+
+/**
+ * One line of progress for a copy.
+ *
+ * @param {Object|null} copy Description from the copy route.
+ * @return {string} Text.
+ */
+export function copyProgressText( copy ) {
+	if ( ! copy ) {
+		return __( 'No copy has run on this site.', 'normalized-fields' );
+	}
+	if ( copy.error ) {
+		return copy.error;
+	}
+	if ( copy.ok ) {
+		return sprintf(
+			/* translators: %d: number of rows. */
+			__(
+				'Copied %d rows and compared every one: zero mismatches.',
+				'normalized-fields'
+			),
+			copy.rows
+		);
+	}
+	if ( copy.status === 'done' ) {
+		return sprintf(
+			/* translators: %d: number of differences. */
+			__( 'The comparison found %d differences.', 'normalized-fields' ),
+			copy.mismatches
+		);
+	}
+	const step =
+		copy.phase === 'verify'
+			? __( 'Comparing', 'normalized-fields' )
+			: __( 'Copying', 'normalized-fields' );
+	return sprintf(
+		/* translators: 1: Copying or Comparing, 2: tables done, 3: number of tables, 4: rows copied so far. */
+		__(
+			'%1$s: table %2$d of %3$d, %4$d rows copied so far.',
+			'normalized-fields'
+		),
+		step,
+		Math.min( copy.table + 1, copy.tables ),
+		copy.tables,
+		copy.rows
+	);
+}
+
+/**
+ * Percent done across both phases (copy, then compare), 0 to 100.
+ *
+ * @param {Object|null} copy Description from the copy route.
+ * @return {number} Percent.
+ */
+export function copyPercent( copy ) {
+	if ( ! copy || ! copy.tables ) {
+		return 0;
+	}
+	if ( copy.status === 'done' ) {
+		return 100;
+	}
+	const base = copy.phase === 'verify' ? copy.tables : 0;
+	return Math.min(
+		99,
+		Math.floor( ( ( base + copy.table ) / ( copy.tables * 2 ) ) * 100 )
+	);
+}
+
+/**
+ * Whether the screen should keep asking for progress.
+ *
+ * @param {Object|null} copy Description from the copy route.
+ * @return {boolean} True while the job is queued or running.
+ */
+export function copyActive( copy ) {
+	return !! copy && ( copy.status === 'queued' || copy.status === 'running' );
+}
+
+/**
+ * Why a copy cannot start now, or an empty string.
+ *
+ * @param {Object} ready Readiness from the copy route.
+ * @return {string} Reason.
+ */
+export function copyBlocker( ready ) {
+	if ( ! ready.configured ) {
+		return __(
+			'PostgreSQL is not configured. Add the connection lines to wp-config.php first (see Change the backend).',
+			'normalized-fields'
+		);
+	}
+	if ( ! ready.paused ) {
+		return __(
+			'Writes are not paused. Stop traffic at the web server, then define NF_WRITES_PAUSED as true in wp-config.php. Maintenance mode also blocks this screen and WP-Cron, so use WP-CLI (wp nf backend copy) with it.',
+			'normalized-fields'
+		);
+	}
+	if ( ready.outbox > 0 ) {
+		return __(
+			'The outbox still holds queued writes. Replay them first with wp nf outbox replay.',
+			'normalized-fields'
+		);
+	}
+	return '';
+}
+
+/**
+ * Steps after a verified copy.
+ *
+ * @param {string} direction from-mysql or to-mysql.
+ * @return {string[]} Steps.
+ */
+export function cutoverSteps( direction ) {
+	if ( direction === 'to-mysql' ) {
+		return [
+			__(
+				'Keep writes paused. Remove the NF_PGSQL_* lines from wp-config.php so NF reads MySQL again.',
+				'normalized-fields'
+			),
+			__(
+				'Open Health and check that every NF table has its rows.',
+				'normalized-fields'
+			),
+			__( 'Turn the pause off.', 'normalized-fields' ),
+		];
+	}
+	return [
+		__(
+			'Keep writes paused. Make sure the NF_PGSQL_* lines you copied from the snippet stay in wp-config.php.',
+			'normalized-fields'
+		),
+		__(
+			'Open Health and check that the active backend is PostgreSQL and every NF table has its rows.',
+			'normalized-fields'
+		),
+		__(
+			'Turn the pause off. Keep the MySQL tables until you are happy; they are no longer written.',
+			'normalized-fields'
+		),
+	];
+}

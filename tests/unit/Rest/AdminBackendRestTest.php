@@ -106,4 +106,143 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertArrayHasKey( 'ok', $response->get_data() );
 	}
+
+	/**
+	 * The copy routes are for administrators only.
+	 */
+	public function test_copy_routes_require_administrator(): void {
+		foreach ( array( array( 'GET', '/copy', array() ), array( 'POST', '/copy', array( 'direction' => 'from-mysql' ) ), array( 'GET', '/copy/to-mysql', array() ) ) as $route ) {
+			$this->assertSame( 401, $this->call( $route[0], $route[1], '', $route[2] )->get_status() );
+			$this->assertSame( 403, $this->call( $route[0], $route[1], 'editor', $route[2] )->get_status() );
+		}
+	}
+
+	/**
+	 * Readiness reports the pause, the outbox and both directions, with no secret.
+	 */
+	public function test_copy_readiness_shape(): void {
+		$data = $this->call( 'GET', '/copy', 'administrator' )->get_data();
+		foreach ( array( 'configured', 'paused', 'outbox', 'multisite', 'copies' ) as $key ) {
+			$this->assertArrayHasKey( $key, $data );
+		}
+		$this->assertArrayHasKey( 'from-mysql', $data['copies'] );
+		$this->assertArrayHasKey( 'to-mysql', $data['copies'] );
+		$this->assertStringNotContainsStringIgnoringCase( 'password', (string) wp_json_encode( $data ) );
+	}
+
+	/**
+	 * Without PostgreSQL settings a copy is refused, and an unknown direction is a 400.
+	 */
+	public function test_copy_start_refused_without_postgresql(): void {
+		if ( \NF\Backend\BackendFactory::isPgsql() ) {
+			$this->markTestSkipped( 'MySQL-only check.' );
+		}
+		$response = $this->call( 'POST', '/copy', 'administrator', array( 'direction' => 'from-mysql' ) );
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertSame( 'nf_copy_refused', $response->get_data()['code'] );
+		$this->assertSame( 400, $this->call( 'POST', '/copy', 'administrator', array( 'direction' => 'sideways' ) )->get_status() );
+	}
+
+	/**
+	 * A queued copy (from the CLI or this screen) is described the same way.
+	 */
+	public function test_copy_progress_describes_the_job(): void {
+		$this->assertNull( $this->call( 'GET', '/copy/from-mysql', 'administrator' )->get_data() );
+		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION ); // A job starts only on a current schema.
+		$id = \NF\Plugin::jobs()->start(
+			'backend_copy',
+			array(
+				'direction' => 'from-mysql',
+				'chunk'     => \NF\Migration\Backend\BackendCopyJob::CHUNK,
+			)
+		);
+		$this->assertNotSame( '', $id );
+		$data = $this->call( 'GET', '/copy/from-mysql', 'administrator' )->get_data();
+		$this->assertSame( 'queued', $data['status'] );
+		$this->assertSame( 'copy', $data['phase'] );
+		$this->assertSame( 0, $data['mismatches'] );
+		$this->assertFalse( $data['ok'] );
+		delete_option( \NF\Core\Jobs\JobRunner::OPTION_PREFIX . $id );
+	}
+
+	/**
+	 * Seed a copy job record and read it through the route code.
+	 *
+	 * @param array<string,mixed> $record Fields to override.
+	 * @return array<string,mixed>
+	 */
+	private function describe_seeded( array $record ): array {
+		$args = array(
+			'direction' => 'to-mysql',
+			'chunk'     => \NF\Migration\Backend\BackendCopyJob::CHUNK,
+		);
+		$id   = \NF\Core\Jobs\JobRunner::idFor( 'backend_copy', $args );
+		update_option(
+			\NF\Core\Jobs\JobRunner::OPTION_PREFIX . $id,
+			array_replace(
+				array(
+					'key'     => 'backend_copy',
+					'args'    => $args,
+					'state'   => array(),
+					'status'  => 'done',
+					'steps'   => 3,
+					'started' => 1,
+					'updated' => 2,
+				),
+				$record
+			)
+		);
+		$controller = new \NF\Rest\AdminBackendController();
+		$request    = new WP_REST_Request( 'GET', '/nf/v1/admin/backend/copy/to-mysql' );
+		$request->set_url_params( array( 'direction' => 'to-mysql' ) );
+		$data = $controller->copyProgress( $request )->get_data();
+		delete_option( \NF\Core\Jobs\JobRunner::OPTION_PREFIX . $id );
+		return $data;
+	}
+
+	/**
+	 * Done with no mismatches is ok; mismatches or an error are not.
+	 */
+	public function test_copy_description_maps_state(): void {
+		$clean = $this->describe_seeded(
+			array(
+				'state' => array(
+					'copied'     => array(
+						'a' => 3,
+						'b' => 4,
+					),
+					'mismatches' => 0,
+					'error'      => '',
+				),
+			)
+		);
+		$this->assertTrue( $clean['ok'] );
+		$this->assertSame( 7, $clean['rows'] );
+		$this->assertSame( count( \NF\Migration\Backend\BackendCopyJob::tables() ), $clean['table'] );
+
+		$bad = $this->describe_seeded(
+			array(
+				'state' => array(
+					'mismatches' => 2,
+					'list'       => array( 'nf_pivot: differs 1' ),
+				),
+			)
+		);
+		$this->assertFalse( $bad['ok'] );
+		$this->assertSame( 2, $bad['mismatches'] );
+		$this->assertSame( array( 'nf_pivot: differs 1' ), $bad['list'] );
+
+		$stopped = $this->describe_seeded( array( 'state' => array( 'error' => 'target_not_empty' ) ) );
+		$this->assertFalse( $stopped['ok'] );
+		$this->assertStringContainsString( 'empty target', $stopped['error'] );
+
+		$failed = $this->describe_seeded(
+			array(
+				'status' => 'failed',
+				'error'  => 'boom',
+			)
+		);
+		$this->assertFalse( $failed['ok'] );
+		$this->assertSame( 'boom', $failed['error'] );
+	}
 }

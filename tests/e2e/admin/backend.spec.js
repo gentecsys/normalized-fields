@@ -46,12 +46,43 @@ const status = ( over = {} ) => ( {
 	...over,
 } );
 
+const RUNNING = {
+	status: 'queued',
+	phase: 'copy',
+	table: 2,
+	tables: 12,
+	rows: 40,
+	mismatches: 0,
+	list: [],
+	error: '',
+	ok: false,
+};
+
+const readiness = ( copies = {}, over = {} ) => ( {
+	configured: true,
+	paused: true,
+	outbox: 0,
+	multisite: false,
+	copies: { 'from-mysql': null, 'to-mysql': null, ...copies },
+	...over,
+} );
+
 async function answer( page, body, state = {} ) {
 	await page.route(
 		( url ) =>
 			decodeURIComponent( url.href ).includes( '/nf/v1/admin/backend' ),
 		( route ) => {
 			const url = decodeURIComponent( route.request().url() );
+			if ( url.includes( '/backend/copy' ) ) {
+				if ( route.request().method() === 'POST' ) {
+					state.copyStarted = route.request().postDataJSON();
+					state.copy = {
+						...( state.copy ?? {} ),
+						'from-mysql': RUNNING,
+					};
+				}
+				return route.fulfill( { json: readiness( state.copy ) } );
+			}
 			if ( url.includes( '/backend/snippet' ) ) {
 				state.snippetBody = route.request().postDataJSON();
 				return route.fulfill( {
@@ -156,4 +187,63 @@ test( 'Test connection reports the latency', async ( { page } ) => {
 	await page.getByRole( 'button', { name: 'Test connection' } ).click();
 	await expect( page.getByText( 'Connected in 4.2 ms.' ) ).toBeVisible();
 	expect( state.tested ).toBe( true );
+} );
+
+test( 'the copy starts, shows progress and ends with the cutover steps', async ( {
+	page,
+} ) => {
+	await login( page );
+	const state = {};
+	await answer( page, { status: status(), providers: PROVIDERS }, state );
+	await page.goto( SCREEN );
+	await expect(
+		page.getByRole( 'heading', { name: 'Copy the data' } )
+	).toBeVisible();
+	await page
+		.getByRole( 'button', { name: 'Start the copy' } )
+		.first()
+		.click();
+	await expect(
+		page.getByText( 'Copying: table 3 of 12, 40 rows copied so far.' )
+	).toBeVisible();
+	expect( state.copyStarted ).toEqual( { direction: 'from-mysql' } );
+	state.copy = {
+		'from-mysql': {
+			...RUNNING,
+			status: 'done',
+			table: 12,
+			ok: true,
+			rows: 900,
+		},
+	};
+	await expect(
+		page.getByText( 'Copied 900 rows and compared every one' )
+	).toBeVisible( { timeout: 10000 } );
+	await expect( page.getByText( 'Cutover', { exact: true } ) ).toBeVisible();
+	const results = await new AxeBuilder( { page } )
+		.include( '.nf-backend__copies' )
+		.withTags( WCAG )
+		.analyze();
+	expect( results.violations ).toEqual( [] );
+} );
+
+test( 'the copy buttons are disabled with the reason while writes are not paused', async ( {
+	page,
+} ) => {
+	await login( page );
+	const state = { copy: {} };
+	await answer( page, { status: status(), providers: PROVIDERS }, state );
+	await page.route(
+		( url ) =>
+			/\/nf\/v1\/admin\/backend\/copy(\?|$)/.test(
+				decodeURIComponent( url.href ).replace( 'rest_route=', '' )
+			),
+		( route ) =>
+			route.fulfill( { json: readiness( {}, { paused: false } ) } )
+	);
+	await page.goto( SCREEN );
+	await expect( page.getByText( 'Writes are not paused.' ) ).toBeVisible();
+	await expect(
+		page.getByRole( 'button', { name: 'Start the copy' } ).first()
+	).toBeDisabled();
 } );
