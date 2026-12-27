@@ -105,9 +105,15 @@ export default function ContentPanel() {
 	const [ unticked, setUnticked ] = useState( {} );
 	const { collections } = useExportCollections();
 	const keys = exportKeys( collections, unticked );
+	const exportAll =
+		( typeof window !== 'undefined' &&
+			window.nfAdmin?.contentExportAll ) !== false;
+	// Without the right to export everything, the download needs a chosen subset.
+	const needsSubset = ! exportAll && keys.length === 0;
 	const none =
-		!! collections?.length &&
-		chosenKeys( collections, unticked ).length === 0;
+		needsSubset ||
+		( !! collections?.length &&
+			chosenKeys( collections, unticked ).length === 0 );
 	const href = keys.length
 		? `${ exportUrl }&collections=${ encodeURIComponent( keys.join( ',' ) ) }`
 		: exportUrl;
@@ -187,6 +193,14 @@ export default function ContentPanel() {
 						unticked={ unticked }
 						onChange={ setUnticked }
 					/>
+					{ needsSubset && (
+						<p className="nf-muted">
+							{ __(
+								'Only a network administrator can export everything. Untick at least one collection to enable the download.',
+								'normalized-fields'
+							) }
+						</p>
+					) }
 					<div className="nf-tools__row">
 						{ none ? (
 							<Button

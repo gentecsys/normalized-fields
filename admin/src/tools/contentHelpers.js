@@ -110,6 +110,18 @@ export function summaryText( report ) {
 					'normalized-fields'
 				);
 	}
+	if ( changes > 0 && n === 0 ) {
+		return sprintf(
+			/* translators: %d: number of collections and definitions. */
+			_n(
+				'%d collection or definition created or changed.',
+				'%d collections and definitions created or changed.',
+				changes,
+				'normalized-fields'
+			),
+			changes
+		);
+	}
 	return sprintf(
 		/* translators: %d: number of values. */
 		_n( '%d value written.', '%d values written.', n, 'normalized-fields' ),

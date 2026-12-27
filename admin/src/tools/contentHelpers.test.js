@@ -102,3 +102,10 @@ test( 'a full file with no values can still be imported', () => {
 	);
 	assert.match( h.summaryText( full ), /5 collections and definitions/ );
 } );
+
+test( 'summary after a real full-file import without values', () => {
+	assert.match(
+		h.summaryText( { ...full, dry_run: false } ),
+		/5 collections and definitions created or changed/
+	);
+} );
