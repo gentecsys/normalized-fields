@@ -96,7 +96,11 @@ class ContentDownloadTest extends WP_UnitTestCase {
 		if ( ! class_exists( ZipArchive::class ) ) {
 			$this->markTestSkipped( 'No zip extension.' );
 		}
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		if ( is_multisite() ) {
+			grant_super_admin( $admin ); // Exporting everything needs a network admin there.
+		}
+		wp_set_current_user( $admin );
 		$_REQUEST['_wpnonce'] = wp_create_nonce( ContentDownload::ACTION );
 		$zip                  = ( new ContentDownload() )->prepare();
 		$archive              = new ZipArchive();
