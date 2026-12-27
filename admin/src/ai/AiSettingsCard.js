@@ -4,6 +4,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { CheckboxControl, TextareaControl } from '@wordpress/components';
 import { notify } from '../toasts/store';
 import { parseNames, toggleIn } from './aiSettingsHelpers';
+import AgentGuideCard from './AgentGuideCard';
 
 const PATH = '/nf/v1/admin/ai/settings';
 
@@ -230,6 +231,7 @@ export default function AiSettingsCard() {
 						: __( 'Save AI settings', 'normalized-fields' ) }
 				</button>
 			</div>
+			<AgentGuideCard />
 			<div className="nf-settings__group">
 				<h3 className="nf-settings__sub">
 					{ __( 'Recent AI calls', 'normalized-fields' ) }

@@ -7,7 +7,39 @@ import { notify } from '../toasts/store';
 const PATH = '/nf/v1/admin/ai/guide';
 
 /**
- * A Markdown guide that people give to their AI agents so the agents can discover NF's abilities. The guide is built on
+ * Copy text. Browsers offer the clipboard API only on https pages, so a plain http site falls back to a hidden text area.
+ *
+ * @param {string} text Text to copy.
+ * @return {Promise<boolean>} Whether the text was copied.
+ */
+async function copyText( text ) {
+	try {
+		if ( window.navigator.clipboard?.writeText ) {
+			await window.navigator.clipboard.writeText( text );
+			return true;
+		}
+	} catch {
+		// Fall through to the text area.
+	}
+	const area = document.createElement( 'textarea' );
+	area.value = text;
+	area.setAttribute( 'readonly', '' );
+	area.style.position = 'fixed';
+	area.style.opacity = '0';
+	document.body.appendChild( area );
+	area.select();
+	let copied = false;
+	try {
+		copied = document.execCommand( 'copy' );
+	} catch {
+		copied = false;
+	}
+	area.remove();
+	return copied;
+}
+
+/**
+ * The Agent guide group of the AI card: a Markdown guide that people give to their AI agents so the agents can discover NF's abilities. The guide is built on
  * the server from the registered abilities. Collection and field names are left out unless the box is ticked.
  */
 export default function AgentGuideCard() {
@@ -51,22 +83,24 @@ export default function AgentGuideCard() {
 		if ( ! guide ) {
 			return;
 		}
-		try {
-			await window.navigator.clipboard.writeText( guide.markdown );
+		if ( await copyText( guide.markdown ) ) {
 			notify( 'success', __( 'Guide copied.', 'normalized-fields' ) );
-		} catch {
-			notify(
-				'error',
-				__( 'The guide could not be copied.', 'normalized-fields' )
-			);
+			return;
 		}
+		notify(
+			'error',
+			__(
+				'This browser did not allow copying here. Use Download .md instead.',
+				'normalized-fields'
+			)
+		);
 	};
 
 	return (
-		<div className="nf-card nf-settings">
-			<h2 className="nf-settings__title">
+		<div className="nf-settings__group">
+			<h3 className="nf-settings__sub">
 				{ __( 'Agent guide', 'normalized-fields' ) }
-			</h2>
+			</h3>
 			<p className="nf-muted">
 				{ __(
 					'A Markdown file that tells an AI agent which NF abilities this site offers and how to call them. It holds no secrets and no field values.',
@@ -74,6 +108,7 @@ export default function AgentGuideCard() {
 				) }
 			</p>
 			<CheckboxControl
+				__nextHasNoMarginBottom
 				label={ __(
 					"Include this site's collections and field names",
 					'normalized-fields'
