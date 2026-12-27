@@ -195,6 +195,37 @@ class UpgraderTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * While writes are paused the upgrade runs but `nf/upgraded` waits; a trusted request after they resume fires it once.
+	 */
+	public function test_upgraded_hook_waits_while_writes_are_paused() {
+		$fired = array();
+		$spy   = static function ( $from ) use ( &$fired ) {
+			$fired[] = (int) $from;
+		};
+		add_action( 'nf/upgraded', $spy );
+		add_filter( 'nf/upgrade/writes_paused', '__return_true' );
+		delete_option( Upgrader::UPGRADED_PENDING );
+		update_option( Upgrader::OPTION, 0 );
+		$up = new Upgrader( array() );
+		$this->assertTrue( $up->maybe_upgrade() );
+		$this->assertSame( array(), $fired, 'Nothing fires while writes are paused.' );
+		$this->assertSame( 0, (int) get_option( Upgrader::UPGRADED_PENDING ) );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		set_current_screen( 'dashboard' );
+		$up->firePending();
+		$this->assertSame( array(), $fired, 'Still paused: still waiting.' );
+
+		remove_filter( 'nf/upgrade/writes_paused', '__return_true' );
+		$up->firePending();
+		$up->firePending();
+		$this->assertSame( array( 0 ), $fired, 'Fires once, from the version the upgrade started at.' );
+		$this->assertFalse( get_option( Upgrader::UPGRADED_PENDING, false ) );
+		set_current_screen( 'front' );
+		remove_action( 'nf/upgraded', $spy );
+	}
+
+	/**
 	 * No request upgrades on its own: visitor, editor or admin, front end, admin page, REST or cron.
 	 * wp-cron.php is public, so cron is not a trusted context.
 	 */

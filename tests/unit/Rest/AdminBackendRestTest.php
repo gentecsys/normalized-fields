@@ -148,6 +148,7 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 	 */
 	public function test_copy_progress_describes_the_job(): void {
 		$this->assertNull( $this->call( 'GET', '/copy/from-mysql', 'administrator' )->get_data() );
+		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION ); // A job starts only on a current schema.
 		$id = \NF\Plugin::jobs()->start(
 			'backend_copy',
 			array(

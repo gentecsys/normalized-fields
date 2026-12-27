@@ -104,6 +104,13 @@ final class Upgrader {
 	public const ACTION = 'nf_upgrade';
 
 	/**
+	 * Set when an upgrade ran while writes were paused (a backend cutover): `nf/upgraded` then fires on the first
+	 * trusted request after writes resume, so its follow-up syncs do not write into a copy target. Holds the version
+	 * the first deferred upgrade started from.
+	 */
+	public const UPGRADED_PENDING = 'nf_upgraded_pending';
+
+	/**
 	 * Message of the last failed upgrade in this request.
 	 *
 	 * @var string|null
@@ -122,6 +129,7 @@ final class Upgrader {
 	public function register(): void {
 		add_action( 'admin_notices', array( $this, 'notice' ) );
 		add_action( 'admin_post_' . self::ACTION, array( $this, 'handleButton' ) );
+		add_action( 'init', array( $this, 'firePending' ), 100 );
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
 			\WP_CLI::add_command( 'nf upgrade', array( $this, 'cliUpgrade' ) );
 		}
@@ -333,9 +341,48 @@ final class Upgrader {
 		$ran  = $this->runUpgrade();
 		if ( $ran ) {
 			\NF\Core\Ownership::refresh();
-			do_action( 'nf/upgraded', $from, self::SCHEMA_VERSION ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			if ( self::writesPaused() ) {
+				// The follow-up syncs write field registrations and slots; during a cutover they would fill the copy target.
+				if ( false === get_option( self::UPGRADED_PENDING, false ) ) {
+					update_option( self::UPGRADED_PENDING, $from, false );
+				}
+			} else {
+				do_action( 'nf/upgraded', $from, self::SCHEMA_VERSION ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			}
 		}
 		return $ran;
+	}
+
+	/**
+	 * `init` (late): fire the `nf/upgraded` an upgrade deferred while writes were paused, once they resume. Only an
+	 * administrator in the admin or WP-CLI, as for the upgrade itself; visitors never pay for the check.
+	 *
+	 * @return void
+	 */
+	public function firePending(): void {
+		if ( ! \NF\Pivot\SlotSync::trusted() || self::writesPaused() ) {
+			return;
+		}
+		$from = get_option( self::UPGRADED_PENDING, false );
+		if ( false === $from ) {
+			return;
+		}
+		delete_option( self::UPGRADED_PENDING );
+		do_action( 'nf/upgraded', (int) $from, self::SCHEMA_VERSION ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+	}
+
+	/**
+	 * Whether writes are paused (maintenance mode or `NF_WRITES_PAUSED`).
+	 *
+	 * @return bool
+	 */
+	private static function writesPaused(): bool {
+		/**
+		 * Filters whether writes count as paused for the upgrade's follow-up syncs.
+		 *
+		 * @param bool $paused Paused.
+		 */
+		return (bool) apply_filters( 'nf/upgrade/writes_paused', \NF\Migration\Backend\CopyGuard::writesPaused() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
