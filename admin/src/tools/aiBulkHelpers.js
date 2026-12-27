@@ -16,6 +16,15 @@ export const isRunView = ( data ) =>
 	data.progress !== null;
 
 /**
+ * Whether the job has not ended yet (a pause takes effect at its next step).
+ *
+ * @param {Object} view Run view.
+ * @return {boolean} Whether to keep checking.
+ */
+export const isOpen = ( view ) =>
+	!! view && ( view.status === 'queued' || view.status === 'running' );
+
+/**
  * Whether a run is still working: queued or running, and not paused.
  *
  * @param {Object} view Run view.

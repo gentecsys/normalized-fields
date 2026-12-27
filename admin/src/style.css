@@ -2223,3 +2223,15 @@ a.nf-collection-title:focus-visible {
 	font-weight: 600;
 	margin: 0;
 }
+
+.nf-tools__fieldset {
+	border: 0;
+	margin: 0 0 16px;
+	padding: 0;
+}
+
+.nf-tools__fieldset legend {
+	font-weight: 600;
+	margin-bottom: 8px;
+	padding: 0;
+}

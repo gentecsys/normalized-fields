@@ -15,6 +15,7 @@ import {
 	actionsFor,
 	addPlaceholder,
 	canSend,
+	isOpen,
 	isRunView,
 	isWorking,
 	POLL_MS,
@@ -126,11 +127,11 @@ function Run( { view, busy, onAct } ) {
 	}
 	return (
 		<div className={ `nf-tools__job nf-tools__job--${ tone }` }>
-			<p className="nf-tools__status" role="status">
+			<p className="nf-tools__status">
 				{ isWorking( view ) && <Spinner /> }
 				{ progressText( view.progress ) }
 			</p>
-			{ view.message && <p>{ view.message }</p> }
+			{ view.message && <p role="status">{ view.message }</p> }
 			<div className="nf-tools__row">
 				{ actions.pause && (
 					<Button
@@ -158,7 +159,19 @@ function Run( { view, busy, onAct } ) {
 						isDestructive
 						disabled={ busy }
 						accessibleWhenDisabled
-						onClick={ () => onAct( 'undo' ) }
+						onClick={ () => {
+							if (
+								// eslint-disable-next-line no-alert
+								window.confirm(
+									__(
+										'Put back the values this run replaced? Edits made to those fields since the run will be lost.',
+										'normalized-fields'
+									)
+								)
+							) {
+								onAct( 'undo' );
+							}
+						} }
 					>
 						{ __( 'Undo this run', 'normalized-fields' ) }
 					</Button>
@@ -218,7 +231,7 @@ export default function AiBulkPanel() {
 	}, [ form.postType ] );
 
 	useEffect( () => {
-		if ( ! isWorking( view ) ) {
+		if ( ! isOpen( view ) ) {
 			return undefined;
 		}
 		const timer = window.setTimeout( () => {
@@ -362,6 +375,7 @@ export default function AiBulkPanel() {
 					</fieldset>
 				) }
 				<TextareaControl
+					maxLength={ 4000 }
 					label={ __( 'Template', 'normalized-fields' ) }
 					help={ __(
 						'What to ask the model. Put {field_name} where a field’s value goes; {post_title} and {post_content} work too.',

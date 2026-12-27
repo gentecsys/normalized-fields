@@ -65,10 +65,14 @@ final class AdminAiBulkController {
 				'sanitize_callback' => 'sanitize_key',
 			),
 			'fields'       => array(
-				'type'  => 'array',
-				'items' => array( 'type' => 'string' ),
+				'type'     => 'array',
+				'maxItems' => 50,
+				'items'    => array( 'type' => 'string' ),
 			),
-			'template'     => array( 'type' => 'string' ),
+			'template'     => array(
+				'type'      => 'string',
+				'maxLength' => 4000,
+			),
 			'limit'        => array(
 				'type'    => 'integer',
 				'minimum' => 0,
@@ -197,7 +201,11 @@ final class AdminAiBulkController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function pause( \WP_REST_Request $request ) {
-		$id = sanitize_key( (string) $request['id'] );
+		$id     = sanitize_key( (string) $request['id'] );
+		$status = $this->jobs->record( $id )['status'] ?? '';
+		if ( ! in_array( $status, array( 'queued', 'running' ), true ) && $this->known( $id ) ) {
+			return $this->error( 'nf_ai_job_ended', __( 'This run has already ended.', 'normalized-fields' ), 409 );
+		}
 		return $this->known( $id ) && $this->bulk->pause( $id ) ? $this->respond( $this->view( $id ) ) : $this->error( 'nf_job_not_found', __( 'No such job.', 'normalized-fields' ), 404 );
 	}
 
