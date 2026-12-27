@@ -73,10 +73,12 @@ final class LocalSync {
 	/**
 	 * Sync when the definitions changed since the last sync.
 	 *
+	 * @param bool $callerChecked The caller already checked the user (a REST route's capability check): REST
+	 *                            requests are not is_admin(), so SlotSync::trusted() cannot see it.
 	 * @return bool Whether a sync ran.
 	 */
-	public function maybeSync(): bool {
-		if ( ! Plugin::standalone() || ! SlotSync::trusted() ) {
+	public function maybeSync( bool $callerChecked = false ): bool {
+		if ( ! Plugin::standalone() || ! ( $callerChecked || SlotSync::trusted() ) ) {
 			return false;
 		}
 		$groups = $this->groups();

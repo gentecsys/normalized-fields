@@ -263,4 +263,44 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		$this->assertSame( 422, $response->get_status() );
 		$this->assertArrayNotHasKey( 'group_restpkg1', ( new \NF\Collections\CollectionRepository() )->all() );
 	}
+
+	/**
+	 * A real full import writes the values of a collection the same package creates, in one request (REST requests
+	 * are not is_admin(), so the field registration cannot wait for the next admin page load).
+	 */
+	public function test_definitions_import_writes_values_of_new_collections(): void {
+		if ( ! \NF\Plugin::standalone() ) {
+			$this->markTestSkipped( 'Definitions are imported only without ACF.' );
+		}
+		$post   = self::factory()->post->create( array( 'post_name' => 'nf-restpkg-values' ) );
+		$schema = wp_json_encode(
+			array(
+				'nf_schema_version' => 1,
+				'collections'       => array(
+					array(
+						'key'      => 'group_restpkg2',
+						'title'    => 'Rest package values',
+						'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
+						'fields'   => array( array( 'key' => 'field_restpkg2_a', 'label' => 'A', 'name' => 'restpkg2_a', 'type' => 'text' ) ),
+					),
+				),
+			)
+		);
+		$zip    = $this->zip(
+			array(
+				'manifest.json'       => '{"nf_content_version":1}',
+				'schema.json'         => (string) $schema,
+				'manifest.ndjson'     => wp_json_encode( array( 't' => 'post', 'id' => 902, 'slug' => 'nf-restpkg-values', 'type' => 'post', 'guid' => get_post_field( 'guid', $post ) ) ) . "\n",
+				'values-posts.ndjson' => wp_json_encode( array( 'id' => 902, 'values' => array( 'restpkg2_a' => 'from the package' ) ) ) . "\n",
+			)
+		);
+		$dry    = $this->call( $zip, array( 'definitions' => '1' ) )->get_data();
+		$this->assertSame( 1, $dry['written'], 'The dry run counts the value of the new collection.' );
+		$real = $this->call( $zip, array( 'definitions' => '1', 'dry_run' => '0' ) );
+		$this->assertSame( 200, $real->get_status() );
+		$this->assertSame( 1, $real->get_data()['written'] );
+		$this->assertSame( array(), $real->get_data()['skipped_fields'] );
+		$this->assertSame( 'from the package', \NF\Plugin::store()->get( \NF\Storage\ObjectType::Post, $post, 'field_restpkg2_a' ) );
+		( new \NF\Collections\CollectionRepository() )->delete( 'group_restpkg2' );
+	}
 }
