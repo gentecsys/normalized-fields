@@ -272,7 +272,7 @@ class BulkFillTest extends WP_UnitTestCase {
 	 */
 	public function test_run_and_undo_restore_exact_values(): void {
 		$this->source->values[12]['field_s'] = 'old twelve';
-		$id                                  = $this->bulk->start( $this->args() );
+		$id                                  = $this->bulk->start( $this->args( array( 'overwrite' => true ) ) );
 		$state                               = $this->finish( $id );
 		$this->assertSame( 'complete', $state['stopped'] );
 		$this->assertSame( 7, $state['filled'] );
@@ -281,6 +281,45 @@ class BulkFillTest extends WP_UnitTestCase {
 		$this->assertSame( 'old twelve', $this->source->values[12]['field_s'] );
 		$this->assertArrayNotHasKey( 'field_s', $this->source->values[13] );
 		$this->assertWPError( $this->bulk->undo( $id ) );
+	}
+
+	/**
+	 * A run keeps values that are already set unless it is asked to overwrite them.
+	 */
+	public function test_existing_values_are_kept_without_overwrite(): void {
+		$this->source->values[12]['field_s'] = 'written by a person';
+		$state                               = $this->finish( $this->bulk->start( $this->args() ) );
+		$this->assertSame( 6, $state['filled'] );
+		$this->assertSame( 1, $state['skipped'] );
+		$this->assertSame( 0, $state['failed'] );
+		$this->assertSame( 'written by a person', $this->source->values[12]['field_s'] );
+		$this->assertSame( 'AI summary', $this->source->values[13]['field_s'] );
+		$this->assertSame( 6, $this->model->calls );
+	}
+
+	/**
+	 * With overwrite the same post is replaced, and a different job id is used.
+	 */
+	public function test_overwrite_replaces_existing_values(): void {
+		$this->source->values[12]['field_s'] = 'written by a person';
+		$keep                                = $this->bulk->start( $this->args() );
+		$replace                             = $this->bulk->start( $this->args( array( 'overwrite' => true ) ) );
+		$this->assertNotSame( $keep, $replace );
+		$this->finish( $replace );
+		$this->assertSame( 'AI summary', $this->source->values[12]['field_s'] );
+	}
+
+	/**
+	 * The dry run says which fields it would skip and does not ask the model about them.
+	 */
+	public function test_dry_run_lists_skipped_fields(): void {
+		$this->source->values[11]['field_s'] = 'kept';
+		$rows                                = $this->bulk->dryRun( $this->args() );
+		$this->assertNull( $rows[0]['values'] );
+		$this->assertSame( array( 'summary' ), $rows[0]['skipped'] );
+		$this->assertSame( BulkFillJob::NOT_EMPTY, $rows[0]['error'] );
+		$this->assertSame( 4, $this->model->calls );
+		$this->assertSame( 0, $this->source->writes );
 	}
 
 	/**

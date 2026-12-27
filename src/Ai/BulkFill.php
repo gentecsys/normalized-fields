@@ -63,7 +63,7 @@ final class BulkFill {
 	/**
 	 * Queue a run as the current user.
 	 *
-	 * @param array<string,mixed> $args Job arguments (`post_type`, `fields`, `template`, `limit`, `token_budget`).
+	 * @param array<string,mixed> $args Job arguments (`post_type`, `fields`, `template`, `limit`, `token_budget`, `overwrite`).
 	 * @return string|\WP_Error Job id.
 	 */
 	public function start( array $args ): string|\WP_Error {
@@ -199,6 +199,7 @@ final class BulkFill {
 			'template'     => (string) $args['template'],
 			'limit'        => max( 0, (int) ( $args['limit'] ?? 0 ) ),
 			'token_budget' => max( 0, (int) ( $args['token_budget'] ?? 0 ) ),
+			'overwrite'    => ! empty( $args['overwrite'] ),
 			'user'         => get_current_user_id(),
 		);
 	}
