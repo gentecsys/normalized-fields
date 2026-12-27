@@ -55,16 +55,24 @@ final class AdminContentController {
 	/**
 	 * Whether the caller may use the tools.
 	 *
+	 * @param \WP_REST_Request|null $request Request: `definitions` needs a network admin on multisite.
 	 * @return bool
 	 */
-	public function canManage(): bool {
-		return current_user_can( AdminCollectionsController::CAPABILITY );
+	public function canManage( ?\WP_REST_Request $request = null ): bool {
+		if ( ! current_user_can( AdminCollectionsController::CAPABILITY ) ) {
+			return false;
+		}
+		// A full package also writes collections and definitions, which serve the whole network.
+		if ( null !== $request && is_multisite() && rest_sanitize_boolean( (string) ( $request['definitions'] ?? '' ) ) ) {
+			return current_user_can( 'manage_network_options' );
+		}
+		return true;
 	}
 
 	/**
 	 * Match a package to this site's objects and store its values (or count them only).
 	 *
-	 * @param \WP_REST_Request $request Request: file (zip upload), types (comma separated), dry_run.
+	 * @param \WP_REST_Request $request Request: file (zip upload), types (comma separated), dry_run, definitions (also apply the package's collections and definitions first).
 	 * @return \WP_REST_Response|\WP_Error
 	 * @throws \RuntimeException Caught here and returned as an error.
 	 */
@@ -88,7 +96,11 @@ final class AdminContentController {
 		if ( array() !== array_diff( $types, array_keys( ContentExporter::TYPES ) ) ) {
 			return new \WP_Error( 'nf_content_bad_type', __( 'The types must be post, term, user, comment or option.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
-		$dry = rest_sanitize_boolean( (string) ( $request['dry_run'] ?? '1' ) );
+		$dry         = rest_sanitize_boolean( (string) ( $request['dry_run'] ?? '1' ) );
+		$definitions = rest_sanitize_boolean( (string) ( $request['definitions'] ?? '' ) );
+		if ( $definitions && ! Plugin::standalone() ) {
+			return new \WP_Error( 'nf_content_definitions_acf', __( 'Definitions are imported only while NF runs without ACF.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
 		$dir = trailingslashit( get_temp_dir() ) . 'nf-content-' . wp_generate_password( 12, false );
 		if ( ! wp_mkdir_p( $dir ) ) {
 			return new \WP_Error( 'nf_content_tmp', __( 'Could not create a working directory.', 'normalized-fields' ), array( 'status' => 500 ) );
@@ -99,7 +111,18 @@ final class AdminContentController {
 			if ( ! ContentImporter::unzip( $tmp, $dir ) ) {
 				throw new \RuntimeException( __( 'This file is not a Normalized Fields content package. Export one on the other site (Normalized Fields › Tools, or wp nf content export).', 'normalized-fields' ) );
 			}
+			$collections = null;
+			$defs        = null;
+			if ( $definitions ) {
+				// Same order as `wp nf content import --definitions`: collections, then definitions, then values.
+				$collections = Plugin::schemaPackage()->import( $dir, $dry );
+				$defs        = Plugin::definitionsPackage()->import( $dir, $dry );
+			}
 			$report = Plugin::contentImporter()->import( $dir, $types, $dry );
+			if ( $definitions ) {
+				$report['collections'] = $collections;
+				$report['definitions'] = $defs;
+			}
 		} catch ( \RuntimeException $e ) {
 			$failed = $e->getMessage();
 		} finally {
