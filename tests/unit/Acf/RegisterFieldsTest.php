@@ -1,0 +1,191 @@
+<?php
+/**
+ * Fields on the public registration form.
+ *
+ * @package NF
+ */
+
+/**
+ * Rendering only for explicit register rules, every field checked, saving only for real registrations.
+ */
+class RegisterFieldsTest extends WP_UnitTestCase {
+
+	/**
+	 * Local registry state before the test, by property name.
+	 *
+	 * @var array<string,mixed>
+	 */
+	private array $registry = array();
+
+	/**
+	 * Skip when real ACF is loaded; register collections.
+	 */
+	public function set_up() {
+		parent::set_up();
+		if ( ! NF\Plugin::standalone() || is_multisite() ) {
+			$this->markTestSkipped( 'Standalone single-site test.' );
+		}
+		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( 'users_can_register', 1 );
+		$local = NF\Plugin::localRegistry();
+		foreach ( array( 'groups', 'fields', 'aliases', 'children' ) as $name ) {
+			$this->registry[ $name ] = ( new ReflectionProperty( $local, $name ) )->getValue( $local );
+		}
+		$this->group( 'group_nf_reg', 'field_nf_reg_company', 'nf_reg_company', '==', 'register', 1 );
+		$this->group( 'group_nf_all', 'field_nf_reg_all', 'nf_reg_all', '==', 'all', 0 );
+		$this->group( 'group_nf_ne', 'field_nf_reg_ne', 'nf_reg_ne', '!=', 'edit', 0 );
+	}
+
+	/**
+	 * Restore the registry and the request.
+	 */
+	public function tear_down() {
+		$local = NF\Plugin::localRegistry();
+		foreach ( $this->registry as $name => $value ) {
+			( new ReflectionProperty( $local, $name ) )->setValue( $local, $value );
+		}
+		$_POST = array();
+		parent::tear_down();
+	}
+
+	/**
+	 * Register a one-field user collection.
+	 *
+	 * @param string $group    Group key.
+	 * @param string $key      Field key.
+	 * @param string $name     Field name.
+	 * @param string $operator Rule operator.
+	 * @param string $value    Rule value.
+	 * @param int    $required Required flag.
+	 */
+	private function group( string $group, string $key, string $name, string $operator, string $value, int $required ): void {
+		acf_add_local_field_group(
+			array(
+				'key'      => $group,
+				'title'    => $group,
+				'fields'   => array(
+					array(
+						'key'      => $key,
+						'name'     => $name,
+						'label'    => 'Company',
+						'type'     => 'text',
+						'required' => $required,
+					),
+				),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'user_form',
+							'operator' => $operator,
+							'value'    => $value,
+						),
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Rendered form output.
+	 *
+	 * @param NF\Acf\RegisterFields $fields Service.
+	 * @return string
+	 */
+	private function html( NF\Acf\RegisterFields $fields ): string {
+		ob_start();
+		$fields->render();
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Post the form as a visitor would.
+	 *
+	 * @param string $html  Rendered form.
+	 * @param string $value Submitted value.
+	 */
+	private function post( string $html, string $value ): void {
+		preg_match( '/name="_nf_register_sig" value="([^"]*)"/', $html, $m );
+		$_POST = array(
+			'_nf_register_fields' => 'field_nf_reg_company',
+			'_nf_register_sig'    => $m[1] ?? '',
+			'acf'                 => array( 'field_nf_reg_company' => $value ),
+		);
+	}
+
+	/**
+	 * Only the explicit register collection renders; all-only and not-equal ones never do.
+	 */
+	public function test_renders_only_explicit_register_rule(): void {
+		$html = $this->html( new NF\Acf\RegisterFields( NF\Plugin::form() ) );
+		$this->assertStringContainsString( 'name="acf[field_nf_reg_company]"', $html );
+		$this->assertStringNotContainsString( 'field_nf_reg_all', $html );
+		$this->assertStringNotContainsString( 'field_nf_reg_ne', $html );
+	}
+
+	/**
+	 * Nothing renders when registration is closed.
+	 */
+	public function test_closed_registration_renders_nothing(): void {
+		update_option( 'users_can_register', 0 );
+		$this->assertSame( '', $this->html( new NF\Acf\RegisterFields( NF\Plugin::form() ) ) );
+	}
+
+	/**
+	 * A missing required value, a stripped list and a forged signature are all refused.
+	 */
+	public function test_required_value_refused_however_posted(): void {
+		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$html    = $this->html( $service );
+		$this->post( $html, '' );
+		$this->assertTrue( $service->validate( new WP_Error() )->has_errors() );
+		$_POST = array();
+		$this->assertTrue( $service->validate( new WP_Error() )->has_errors() );
+		$this->post( $html, 'Acme' );
+		$_POST['_nf_register_sig'] = 'forged';
+		$this->assertTrue( $service->validate( new WP_Error() )->has_errors() );
+	}
+
+	/**
+	 * A valid value is saved for a registration, not for a user created from code.
+	 */
+	public function test_saves_valid_value_only_for_registration(): void {
+		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$html    = $this->html( $service );
+		$this->post( $html, 'Acme' );
+		$this->assertFalse( $service->validate( new WP_Error() )->has_errors() );
+		$code = self::factory()->user->create();
+		$service->save( $code );
+		$this->assertEmpty( get_field( 'nf_reg_company', 'user_' . $code ) );
+		do_action( 'register_post', 'x', 'x@example.org', new WP_Error() );
+		$user = self::factory()->user->create();
+		$service->save( $user );
+		$this->assertSame( 'Acme', get_field( 'nf_reg_company', 'user_' . $user ) );
+	}
+
+	/**
+	 * Nothing is saved when the check failed.
+	 */
+	public function test_nothing_saved_when_check_failed(): void {
+		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$html    = $this->html( $service );
+		$this->post( $html, '' );
+		$service->validate( new WP_Error() );
+		do_action( 'register_post', 'x', 'x@example.org', new WP_Error() );
+		$user = self::factory()->user->create();
+		$service->save( $user );
+		$this->assertEmpty( get_field( 'nf_reg_company', 'user_' . $user ) );
+	}
+
+	/**
+	 * Signup values stay in the meta and are saved on activation; an invalid one is dropped.
+	 */
+	public function test_activation_saves_and_rechecks(): void {
+		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$user    = self::factory()->user->create();
+		$service->activate( $user, '', array( 'nf_register_values' => array( 'field_nf_reg_company' => 'Acme' ) ) );
+		$this->assertSame( 'Acme', get_field( 'nf_reg_company', 'user_' . $user ) );
+		$other = self::factory()->user->create();
+		$service->activate( $other, '', array( 'nf_register_values' => array( 'field_nf_reg_company' => '' ) ) );
+		$this->assertEmpty( get_field( 'nf_reg_company', 'user_' . $other ) );
+	}
+}

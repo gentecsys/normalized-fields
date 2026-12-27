@@ -1,0 +1,274 @@
+<?php
+/**
+ * Fields on the public registration form.
+ *
+ * @package NF
+ */
+
+declare( strict_types=1 );
+
+namespace NF\Acf;
+
+use NF\Install\Upgrader;
+
+/**
+ * Shows the fields of collections with an explicit `user_form == register` rule on the registration form
+ * (`wp-login.php?action=register`, and `wp-signup.php` on multisite), checks every one of them and saves the values
+ * once WordPress has created the user. Rendering the form writes nothing.
+ */
+final class RegisterFields {
+
+	private const SCREEN = array( 'user_form' => 'register' );
+
+	/**
+	 * Cleaned values checked in this request, by field key.
+	 *
+	 * @var array<string,mixed>
+	 */
+	private array $checked = array();
+
+	/**
+	 * Error messages of this request, by field key.
+	 *
+	 * @var array<string,string>
+	 */
+	private array $errors = array();
+
+	/**
+	 * Constructor.
+	 *
+	 * @param Form $form Form renderer and checker.
+	 */
+	public function __construct( private readonly Form $form ) {}
+
+	/**
+	 * Add the hooks.
+	 *
+	 * @return void
+	 */
+	public function register(): void {
+		add_action( 'register_form', array( $this, 'render' ) );
+		add_filter( 'registration_errors', array( $this, 'validate' ) );
+		add_action( 'user_register', array( $this, 'save' ) );
+		add_action( 'signup_extra_fields', array( $this, 'render' ) );
+		add_filter( 'wpmu_validate_user_signup', array( $this, 'validateSignup' ) );
+		add_filter( 'add_signup_meta', array( $this, 'signupMeta' ) );
+		add_action( 'wpmu_activate_user', array( $this, 'activate' ), 10, 3 );
+	}
+
+	/**
+	 * Echo the fields and the signed list of their keys.
+	 *
+	 * @param mixed $errors Signup errors (multisite), unused otherwise.
+	 * @return void
+	 */
+	public function render( $errors = null ): void {
+		$fields = $this->fields();
+		if ( array() === $fields ) {
+			return;
+		}
+		if ( $errors instanceof \WP_Error ) {
+			foreach ( array_keys( $fields ) as $key ) {
+				$message = $errors->get_error_message( 'nf_field_' . $key );
+				if ( '' !== $message ) {
+					$this->errors[ $key ] = $message;
+				}
+			}
+		}
+		$raw   = $this->rawValues();
+		$names = implode( ',', array_keys( $fields ) );
+		echo '<div class="acf-fields acf-register-fields">';
+		foreach ( $fields as $key => $field ) {
+			$value = array_key_exists( $key, $raw ) ? $this->form->cleanValue( $field, $raw[ $key ] ) : ( $field['default_value'] ?? '' );
+			echo $this->form->fieldHtml( $field, $value, $this->errors[ $key ] ?? '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Form::renderField().
+		}
+		echo '</div>';
+		echo '<input type="hidden" name="_nf_register_fields" value="' . esc_attr( $names ) . '" />';
+		echo '<input type="hidden" name="_nf_register_sig" value="' . esc_attr( self::sign( $names ) ) . '" />';
+	}
+
+	/**
+	 * Refuse a registration whose fields fail the checks (single site).
+	 *
+	 * @param \WP_Error $errors Registration errors.
+	 * @return \WP_Error
+	 */
+	public function validate( $errors ) {
+		if ( ! $errors instanceof \WP_Error ) {
+			return $errors;
+		}
+		foreach ( $this->check() as $key => $message ) {
+			$errors->add( 'nf_field_' . $key, esc_html( $message ) );
+		}
+		return $errors;
+	}
+
+	/**
+	 * Same checks for the multisite signup form.
+	 *
+	 * @param mixed $result Validation result with an `errors` WP_Error.
+	 * @return mixed
+	 */
+	public function validateSignup( $result ) {
+		if ( ! is_array( $result ) || ! ( $result['errors'] ?? null ) instanceof \WP_Error ) {
+			return $result;
+		}
+		foreach ( $this->check() as $key => $message ) {
+			$result['errors']->add( 'nf_field_' . $key, esc_html( $message ) );
+		}
+		return $result;
+	}
+
+	/**
+	 * Keep the checked values in the signup meta until the account is activated.
+	 *
+	 * @param mixed $meta Signup meta.
+	 * @return mixed
+	 */
+	public function signupMeta( $meta ) {
+		if ( is_array( $meta ) && array() !== $this->checked && array() === $this->errors ) {
+			$meta['nf_register_values'] = $this->checked;
+		}
+		return $meta;
+	}
+
+	/**
+	 * Save the values for a user created by the registration form (single site).
+	 *
+	 * @param int $user_id User ID.
+	 * @return void
+	 */
+	public function save( $user_id ): void {
+		if ( did_action( 'register_post' ) < 1 || array() === $this->checked || array() !== $this->errors ) {
+			return;
+		}
+		$this->store( (int) $user_id, $this->checked );
+	}
+
+	/**
+	 * Save the signup values when a multisite account is activated, re-checking each against today's definition.
+	 *
+	 * @param int          $user_id  User ID.
+	 * @param string       $password Password.
+	 * @param array<mixed> $meta     Signup meta.
+	 * @return void
+	 */
+	public function activate( $user_id, $password = '', $meta = array() ): void {
+		$stored = is_array( $meta ) && is_array( $meta['nf_register_values'] ?? null ) ? $meta['nf_register_values'] : array();
+		$values = array();
+		foreach ( $this->fields() as $key => $field ) {
+			if ( ! array_key_exists( $key, $stored ) ) {
+				continue;
+			}
+			$value = $this->form->cleanValue( $field, $stored[ $key ] );
+			if ( null === $this->form->checkValue( $field, $value ) ) {
+				$values[ $key ] = $value;
+			}
+		}
+		$this->store( (int) $user_id, $values );
+	}
+
+	/**
+	 * Write values to a user, or flag a resync while the schema is behind.
+	 *
+	 * @param int                 $user_id User ID.
+	 * @param array<string,mixed> $values  Values by field key.
+	 * @return void
+	 */
+	private function store( int $user_id, array $values ): void {
+		if ( array() === $values ) {
+			return;
+		}
+		if ( ! Upgrader::isCurrent() ) {
+			Form::flagResync();
+			do_action( 'nf/acf_form/schema_behind', 'user_' . $user_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			return;
+		}
+		foreach ( $values as $key => $value ) {
+			update_field( $key, wp_slash( $value ), 'user_' . $user_id );
+		}
+	}
+
+	/**
+	 * Check every qualifying field of the screen, whatever was posted.
+	 *
+	 * @return array<string,string> Messages by field key.
+	 */
+	private function check(): array {
+		$this->checked = array();
+		$this->errors  = array();
+		$fields        = $this->fields();
+		if ( array() === $fields ) {
+			return array();
+		}
+		$raw = $this->rawValues();
+		foreach ( $fields as $key => $field ) {
+			$value   = $this->form->cleanValue( $field, $raw[ $key ] ?? null );
+			$message = $this->form->checkValue( $field, $value );
+			if ( null !== $message ) {
+				$this->errors[ $key ] = ( (string) ( $field['label'] ?? '' ) ) . ': ' . $message;
+			} else {
+				$this->checked[ $key ] = $value;
+			}
+		}
+		return $this->errors;
+	}
+
+	/**
+	 * Fields of the collections with an explicit register rule, when registration is open.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function fields(): array {
+		$open = is_multisite() ? in_array( get_site_option( 'registration' ), array( 'user', 'all' ), true ) : (bool) get_option( 'users_can_register' );
+		if ( ! $open ) {
+			return array();
+		}
+		return $this->form->fieldsForScreen( self::SCREEN, array( self::class, 'explicit' ) );
+	}
+
+	/**
+	 * Whether a group has an OR rule set holding `user_form == register`.
+	 *
+	 * @param array<string,mixed> $group Group.
+	 * @return bool
+	 */
+	public static function explicit( array $group ): bool {
+		foreach ( (array) ( $group['location'] ?? array() ) as $rules ) {
+			foreach ( (array) $rules as $rule ) {
+				if ( is_array( $rule ) && 'user_form' === ( $rule['param'] ?? '' ) && '==' === ( $rule['operator'] ?? '==' ) && 'register' === ( $rule['value'] ?? '' ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Posted values of the signed field list, by field key (uncleaned). Empty when the list or signature is
+	 * missing or forged.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function rawValues(): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Core's registration form has no nonce; the field list is signed.
+		$names = isset( $_POST['_nf_register_fields'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nf_register_fields'] ) ) : '';
+		$sig   = isset( $_POST['_nf_register_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nf_register_sig'] ) ) : '';
+		$raw   = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? wp_unslash( $_POST['acf'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned per field type in Form::cleanValue().
+		// phpcs:enable
+		if ( '' === $names || ! hash_equals( self::sign( $names ), $sig ) ) {
+			return array();
+		}
+		return array_intersect_key( $raw, array_flip( array_filter( explode( ',', $names ) ) ) );
+	}
+
+	/**
+	 * Signature of a field list.
+	 *
+	 * @param string $names Comma separated field keys.
+	 * @return string
+	 */
+	private static function sign( string $names ): string {
+		return wp_hash( 'nf_register_fields|' . $names );
+	}
+}
