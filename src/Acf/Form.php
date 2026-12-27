@@ -403,12 +403,13 @@ final class Form {
 	 * Fields of the collections that match a screen, limited to the types the form renders.
 	 *
 	 * @param array<string,mixed> $screen Screen params.
+	 * @param callable|null       $accept Optional filter taking a group array; false skips the group.
 	 * @return array<string,array<string,mixed>>
 	 */
-	public function fieldsForScreen( array $screen ): array {
+	public function fieldsForScreen( array $screen, ?callable $accept = null ): array {
 		$out = array();
 		foreach ( $this->registry->groups( $screen ) as $group ) {
-			if ( isset( $group['active'] ) && ! $group['active'] ) {
+			if ( ( isset( $group['active'] ) && ! $group['active'] ) || ( null !== $accept && ! $accept( $group ) ) ) {
 				continue;
 			}
 			foreach ( $this->registry->fields( (string) $group['key'] ) as $field ) {

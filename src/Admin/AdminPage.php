@@ -194,6 +194,14 @@ final class AdminPage {
 					'value' => 'edit',
 					'label' => __( 'Edit user', 'normalized-fields' ),
 				),
+				array(
+					'value' => 'add',
+					'label' => __( 'Add new user', 'normalized-fields' ),
+				),
+				array(
+					'value' => 'register',
+					'label' => __( 'Register form (shown to visitors; only collections with this rule appear there)', 'normalized-fields' ),
+				),
 			),
 			'menus'        => array(),
 			'optionsPages' => OptionsPages::ruleChoices( $this->registry ?? new \NF\Acf\LocalRegistry() ),

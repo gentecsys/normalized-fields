@@ -725,6 +725,7 @@ final class Plugin {
 			$services[] = self::localRegistry();
 			$services[] = new Acf\Formatters();
 			$services[] = new Acf\CommentFields( self::form() );
+			$services[] = new Acf\RegisterFields( self::form() );
 			$services[] = self::blockData();
 			$services[] = self::blocks();
 			$services[] = new Rest\BlockEditor( self::blocks(), self::localRegistry(), new Rest\Headers() );
