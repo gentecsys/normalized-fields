@@ -165,10 +165,12 @@ class AdminAiFillPdfTest extends WP_UnitTestCase {
 	 * A PDF reaches the model as a file and its answer comes back as values; nothing is saved.
 	 */
 	public function test_pdf_is_sent_as_file(): void {
-		$id           = $this->setup_admin_post();
-		$att          = $this->attachment( "%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n%%EOF" );
+		$id = $this->setup_admin_post();
+		$att = $this->attachment( "%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n%%EOF" );
+		
 		list( $c, $s ) = $this->controller( true );
-		$res          = $c->fill( $this->request( $id, array( 'attachment_id' => $att ) ) );
+
+		$res = $c->fill( $this->request( $id, array( 'attachment_id' => $att ) ) );
 		$this->assertNotWPError( $res );
 		$this->assertSame( array( 'field_a' => 'From PDF' ), (array) $res->get_data()['values'] );
 		$this->assertSame( 'application/pdf', $s->mime );
@@ -181,10 +183,12 @@ class AdminAiFillPdfTest extends WP_UnitTestCase {
 	 * A provider without file input is refused without a text call.
 	 */
 	public function test_model_without_file_input_refused(): void {
-		$id           = $this->setup_admin_post();
-		$att          = $this->attachment( '%PDF-1.4 /Type /Page' );
+		$id = $this->setup_admin_post();
+		$att = $this->attachment( '%PDF-1.4 /Type /Page' );
+		
 		list( $c, $s ) = $this->controller( false );
-		$res          = $c->fill( $this->request( $id, array( 'attachment_id' => $att ) ) );
+
+		$res = $c->fill( $this->request( $id, array( 'attachment_id' => $att ) ) );
 		$this->assertWPError( $res );
 		$this->assertSame( 'nf_ai_file_unsupported', $res->get_error_code() );
 		$this->assertObjectNotHasProperty( 'text', $s );
@@ -194,11 +198,13 @@ class AdminAiFillPdfTest extends WP_UnitTestCase {
 	 * Not a PDF, not an attachment, or one the user cannot read is refused before the model.
 	 */
 	public function test_invalid_sources_refused(): void {
-		$id            = $this->setup_admin_post();
+		$id = $this->setup_admin_post();
+		
 		list( $c, $s ) = $this->controller( true );
-		$png           = $this->attachment( 'x', 'image/png' );
+		$png = $this->attachment( 'x', 'image/png' );
 		foreach ( array( $png, $id, 999999, 0 ) as $bad ) {
-			$res = $c->fill( $this->request( $id, array( 'attachment_id' => $bad ) ) );
+	
+		$res = $c->fill( $this->request( $id, array( 'attachment_id' => $bad ) ) );
 			$this->assertWPError( $res );
 			$this->assertSame( 'nf_ai_pdf_invalid', $res->get_error_code() );
 		}

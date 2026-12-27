@@ -37,13 +37,13 @@ final class AiService {
 	/**
 	 * Ask the model for values of some fields of one object.
 	 *
-	 * @param string                         $feature   Feature slug, for the log.
-	 * @param string                         $post_type Post type of the object.
-	 * @param string                         $target    Object label for the log, such as `post:12`.
-	 * @param string                         $prompt    Prompt text. Never include excluded values.
-	 * @param array<int,array<string,mixed>> $fields    Target field definitions.
-	 * @param bool                           $queued    True when run by a job a capable user queued.
-	 * @param array{path:string,mime:string}|null $file Optional file the model reads along with the prompt.
+	 * @param string                              $feature   Feature slug, for the log.
+	 * @param string                              $post_type Post type of the object.
+	 * @param string                              $target    Object label for the log, such as `post:12`.
+	 * @param string                              $prompt    Prompt text. Never include excluded values.
+	 * @param array<int,array<string,mixed>>      $fields    Target field definitions.
+	 * @param bool                                $queued    True when run by a job a capable user queued.
+	 * @param array{path:string,mime:string}|null $file      Optional file the model reads along with the prompt.
 	 * @return array<string,mixed>|\WP_Error Validated values by field name.
 	 */
 	public function fill( string $feature, string $post_type, string $target, string $prompt, array $fields, bool $queued = false, ?array $file = null ): array|\WP_Error {
