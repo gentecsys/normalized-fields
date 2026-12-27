@@ -81,7 +81,7 @@ final class AdminAgentGuideController {
 	public function show( \WP_REST_Request $request ): \WP_REST_Response {
 		$response = new \WP_REST_Response(
 			array(
-				'markdown' => $this->markdown( true, rest_sanitize_boolean( $request['collections'] ) ),
+				'markdown' => $this->markdown( true, true === $request->get_param( 'collections' ) ),
 				'filename' => 'nf-agent-guide.md',
 			)
 		);
