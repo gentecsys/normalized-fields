@@ -2194,3 +2194,32 @@ a.nf-collection-title:focus-visible {
 	min-width: 0;
 	padding: 0;
 }
+
+.nf-backend__copies {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.nf-backend__copy {
+	border-top: 1px solid var(--nf-border, #dcdcde);
+	margin: 0;
+	padding: 16px 0;
+}
+
+.nf-backend__progress {
+	display: block;
+	width: 100%;
+	max-width: 480px;
+}
+
+.nf-backend__list {
+	margin: 8px 0;
+	padding-left: 20px;
+}
+
+.nf-settings__subtitle {
+	font-size: 14px;
+	font-weight: 600;
+	margin: 0;
+}

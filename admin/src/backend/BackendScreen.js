@@ -1,5 +1,5 @@
 import { useEffect, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
 import {
 	Button,
@@ -13,7 +13,13 @@ import { notify } from '../toasts/store';
 import {
 	backendBadge,
 	breakerText,
+	copyActive,
+	copyBadge,
+	copyBlocker,
+	copyPercent,
+	copyProgressText,
 	copyStateText,
+	cutoverSteps,
 	settingRows,
 	snippetBody,
 	testText,
@@ -288,6 +294,180 @@ function SnippetCard( { providers } ) {
 	);
 }
 
+const DIRECTIONS = [
+	[ 'from-mysql', __( 'MySQL to PostgreSQL', 'normalized-fields' ) ],
+	[ 'to-mysql', __( 'PostgreSQL to MySQL', 'normalized-fields' ) ],
+];
+
+function CopyRow( { direction, label, copy, blocker, busy, onStart } ) {
+	const badge = copyBadge( copy );
+	const percent = copyPercent( copy );
+	const active = copyActive( copy );
+	return (
+		<li className="nf-backend__copy">
+			<div className="nf-tools__head">
+				<h3 className="nf-settings__subtitle">{ label }</h3>
+				<Badge tone={ badge.tone }>{ badge.label }</Badge>
+			</div>
+			{ ( active || copy?.status === 'done' ) && (
+				<progress
+					className="nf-backend__progress"
+					max="100"
+					value={ percent }
+					aria-label={ sprintf(
+						/* translators: %s: direction, for example "MySQL to PostgreSQL". */
+						__( 'Progress of the copy, %s', 'normalized-fields' ),
+						label
+					) }
+				/>
+			) }
+			<p className={ copy?.error ? 'nf-health__error' : undefined }>
+				{ copyProgressText( copy ) }
+			</p>
+			{ copy?.list?.length > 0 && (
+				<ul className="nf-backend__list">
+					{ copy.list.map( ( line ) => (
+						<li key={ line }>
+							<code>{ line }</code>
+						</li>
+					) ) }
+				</ul>
+			) }
+			<div className="nf-tools__row">
+				<Button
+					variant="secondary"
+					__next40pxDefaultSize
+					onClick={ () => onStart( direction ) }
+					isBusy={ busy === direction }
+					disabled={ !! busy || active || blocker !== '' }
+					accessibleWhenDisabled
+				>
+					{ copy
+						? __( 'Copy again', 'normalized-fields' )
+						: __( 'Start the copy', 'normalized-fields' ) }
+				</Button>
+			</div>
+			{ copy?.ok && (
+				<>
+					<h4 className="nf-settings__subtitle">
+						{ __( 'Cutover', 'normalized-fields' ) }
+					</h4>
+					<ol>
+						{ cutoverSteps( direction ).map( ( step ) => (
+							<li key={ step }>{ step }</li>
+						) ) }
+					</ol>
+				</>
+			) }
+		</li>
+	);
+}
+
+function CopyCard() {
+	const [ ready, setReady ] = useState( null );
+	const [ failed, setFailed ] = useState( false );
+	const [ busy, setBusy ] = useState( '' );
+	const copies = ready?.copies;
+	const polling =
+		!! copies && Object.values( copies ).some( ( c ) => copyActive( c ) );
+
+	const load = () =>
+		apiFetch( { path: '/nf/v1/admin/backend/copy' } )
+			.then( ( out ) => {
+				setReady( out );
+				setFailed( false );
+			} )
+			.catch( () => setFailed( true ) );
+
+	useEffect( () => {
+		load();
+	}, [] );
+
+	useEffect( () => {
+		if ( ! polling ) {
+			return undefined;
+		}
+		const timer = window.setTimeout( load, 3000 );
+		return () => window.clearTimeout( timer );
+	}, [ polling, ready ] );
+
+	const start = async ( direction ) => {
+		setBusy( direction );
+		try {
+			await apiFetch( {
+				path: '/nf/v1/admin/backend/copy',
+				method: 'POST',
+				data: { direction },
+			} );
+			speak(
+				__(
+					'The copy is queued. It moves as often as WP-Cron runs.',
+					'normalized-fields'
+				)
+			);
+			await load();
+		} catch ( error ) {
+			notify(
+				'error',
+				error?.message ??
+					__( 'The copy could not be started.', 'normalized-fields' )
+			);
+		}
+		setBusy( '' );
+	};
+
+	if ( failed && ! ready ) {
+		return null;
+	}
+	if ( ! ready ) {
+		return null;
+	}
+	const blocker = copyBlocker( ready );
+	return (
+		<div className="nf-card nf-tools__panel">
+			<h2 className="nf-settings__title">
+				{ __( 'Copy the data', 'normalized-fields' ) }
+			</h2>
+			<p>
+				{ __(
+					'Copies every NF table of this site to the other database, then compares each row. The target must be empty and writes must stay paused until you have switched.',
+					'normalized-fields'
+				) }
+				{ ready.multisite &&
+					' ' +
+						__(
+							'On a network, run it once for each site.',
+							'normalized-fields'
+						) }
+			</p>
+			<p className="nf-muted">
+				{ __(
+					'The copy runs on WP-Cron and moves only as often as cron fires. See docs/cron.md.',
+					'normalized-fields'
+				) }
+			</p>
+			{ blocker !== '' && (
+				<p className="nf-health__error" role="status">
+					{ blocker }
+				</p>
+			) }
+			<ul className="nf-backend__copies">
+				{ DIRECTIONS.map( ( [ direction, label ] ) => (
+					<CopyRow
+						key={ direction }
+						direction={ direction }
+						label={ label }
+						copy={ ready.copies?.[ direction ] ?? null }
+						blocker={ blocker }
+						busy={ busy }
+						onStart={ start }
+					/>
+				) ) }
+			</ul>
+		</div>
+	);
+}
+
 export default function BackendScreen() {
 	const [ data, setData ] = useState( null );
 	const [ failed, setFailed ] = useState( false );
@@ -365,6 +545,7 @@ export default function BackendScreen() {
 				result={ result }
 			/>
 			<SnippetCard providers={ data.providers } />
+			<CopyCard />
 		</section>
 	);
 }

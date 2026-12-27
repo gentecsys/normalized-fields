@@ -106,4 +106,61 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertArrayHasKey( 'ok', $response->get_data() );
 	}
+
+	/**
+	 * The copy routes are for administrators only.
+	 */
+	public function test_copy_routes_require_administrator(): void {
+		foreach ( array( array( 'GET', '/copy', array() ), array( 'POST', '/copy', array( 'direction' => 'from-mysql' ) ), array( 'GET', '/copy/to-mysql', array() ) ) as $route ) {
+			$this->assertSame( 401, $this->call( $route[0], $route[1], '', $route[2] )->get_status() );
+			$this->assertSame( 403, $this->call( $route[0], $route[1], 'editor', $route[2] )->get_status() );
+		}
+	}
+
+	/**
+	 * Readiness reports the pause, the outbox and both directions, with no secret.
+	 */
+	public function test_copy_readiness_shape(): void {
+		$data = $this->call( 'GET', '/copy', 'administrator' )->get_data();
+		foreach ( array( 'configured', 'paused', 'outbox', 'multisite', 'copies' ) as $key ) {
+			$this->assertArrayHasKey( $key, $data );
+		}
+		$this->assertArrayHasKey( 'from-mysql', $data['copies'] );
+		$this->assertArrayHasKey( 'to-mysql', $data['copies'] );
+		$this->assertStringNotContainsStringIgnoringCase( 'password', (string) wp_json_encode( $data ) );
+	}
+
+	/**
+	 * Without PostgreSQL settings a copy is refused, and an unknown direction is a 400.
+	 */
+	public function test_copy_start_refused_without_postgresql(): void {
+		if ( \NF\Backend\BackendFactory::isPgsql() ) {
+			$this->markTestSkipped( 'MySQL-only check.' );
+		}
+		$response = $this->call( 'POST', '/copy', 'administrator', array( 'direction' => 'from-mysql' ) );
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertSame( 'nf_copy_refused', $response->get_data()['code'] );
+		$this->assertSame( 400, $this->call( 'POST', '/copy', 'administrator', array( 'direction' => 'sideways' ) )->get_status() );
+	}
+
+	/**
+	 * A queued copy (from the CLI or this screen) is described the same way.
+	 */
+	public function test_copy_progress_describes_the_job(): void {
+		$this->assertNull( $this->call( 'GET', '/copy/from-mysql', 'administrator' )->get_data() );
+		$id = \NF\Plugin::jobs()->start(
+			'backend_copy',
+			array(
+				'direction' => 'from-mysql',
+				'chunk'     => \NF\Migration\Backend\BackendCopyJob::CHUNK,
+			)
+		);
+		$this->assertNotSame( '', $id );
+		$data = $this->call( 'GET', '/copy/from-mysql', 'administrator' )->get_data();
+		$this->assertSame( 'queued', $data['status'] );
+		$this->assertSame( 'copy', $data['phase'] );
+		$this->assertSame( 0, $data['mismatches'] );
+		$this->assertFalse( $data['ok'] );
+		delete_option( \NF\Core\Jobs\JobRunner::OPTION_PREFIX . $id );
+	}
 }

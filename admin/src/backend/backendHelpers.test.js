@@ -89,3 +89,54 @@ test( 'snippetBody sends only typed values', () => {
 		{ provider: 'neon', host: 'h', user: 'u' }
 	);
 } );
+
+test( 'copy progress reads clearly in each state', () => {
+	assert.equal( h.copyBadge( null ).tone, 'neutral' );
+	assert.equal( h.copyBadge( { ok: true } ).tone, 'success' );
+	assert.equal( h.copyBadge( { status: 'done', ok: false } ).tone, 'error' );
+	assert.equal( h.copyBadge( { status: 'queued' } ).tone, 'info' );
+	const running = {
+		status: 'queued',
+		phase: 'verify',
+		table: 3,
+		tables: 10,
+		rows: 120,
+	};
+	assert.match( h.copyProgressText( running ), /Comparing: table 4 of 10/ );
+	assert.equal( h.copyPercent( running ), 65 );
+	assert.equal( h.copyPercent( { status: 'done', tables: 10 } ), 100 );
+	assert.equal( h.copyActive( running ), true );
+	assert.equal( h.copyActive( { status: 'done' } ), false );
+	assert.match(
+		h.copyProgressText( { ok: true, rows: 7, status: 'done' } ),
+		/zero mismatches/
+	);
+	assert.equal(
+		h.copyProgressText( { error: 'Writes are not paused.' } ),
+		'Writes are not paused.'
+	);
+} );
+
+test( 'a copy is blocked until PostgreSQL is set and writes are paused', () => {
+	assert.match(
+		h.copyBlocker( { configured: false, paused: true, outbox: 0 } ),
+		/not configured/
+	);
+	assert.match(
+		h.copyBlocker( { configured: true, paused: false, outbox: 0 } ),
+		/not paused/
+	);
+	assert.match(
+		h.copyBlocker( { configured: true, paused: true, outbox: 2 } ),
+		/outbox/
+	);
+	assert.equal(
+		h.copyBlocker( { configured: true, paused: true, outbox: 0 } ),
+		''
+	);
+	assert.equal( h.cutoverSteps( 'to-mysql' ).length, 3 );
+	assert.notDeepEqual(
+		h.cutoverSteps( 'to-mysql' ),
+		h.cutoverSteps( 'from-mysql' )
+	);
+} );

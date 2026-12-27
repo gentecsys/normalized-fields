@@ -12,6 +12,11 @@ namespace NF\Rest;
 use InvalidArgumentException;
 use NF\Backend\BackendStatus;
 use NF\Backend\ProviderPresets;
+use NF\Core\Jobs\JobRunner;
+use NF\Migration\Backend\BackendCopyJob;
+use NF\Migration\Backend\CopyGuard;
+use NF\Outbox\OutboxStore;
+use NF\Plugin;
 
 /**
  * Nothing here writes: settings live in wp-config.php or the environment, never in the database. No response holds the
@@ -22,9 +27,11 @@ final class AdminBackendController {
 	/**
 	 * Constructor.
 	 *
-	 * @param BackendStatus $status Status service.
+	 * @param BackendStatus   $status Status service.
+	 * @param JobRunner|null  $jobs   Job runner; null for the plugin's own.
+	 * @param OutboxStore|null $outbox Outbox of queued PostgreSQL writes; null for the default.
 	 */
-	public function __construct( private readonly BackendStatus $status = new BackendStatus() ) {}
+	public function __construct( private readonly BackendStatus $status = new BackendStatus(), private readonly ?JobRunner $jobs = null, private readonly ?OutboxStore $outbox = null ) {}
 
 	/**
 	 * Hook route registration.
@@ -78,6 +85,48 @@ final class AdminBackendController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'test' ),
+				'permission_callback' => array( $this, 'canManage' ),
+			)
+		);
+		$this->registerCopyRoutes();
+	}
+
+	/**
+	 * Register the copy routes.
+	 *
+	 * @return void
+	 */
+	private function registerCopyRoutes(): void {
+		$ns = CollectionsController::NAMESPACE;
+		register_rest_route(
+			$ns,
+			'/admin/backend/copy',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, 'copyReadiness' ),
+					'permission_callback' => array( $this, 'canManage' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'copyStart' ),
+					'permission_callback' => array( $this, 'canManage' ),
+					'args'                => array(
+						'direction' => array(
+							'type'     => 'string',
+							'required' => true,
+							'enum'     => array( BackendCopyJob::FROM_MYSQL, BackendCopyJob::TO_MYSQL ),
+						),
+					),
+				),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/admin/backend/copy/(?P<direction>from-mysql|to-mysql)',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'copyProgress' ),
 				'permission_callback' => array( $this, 'canManage' ),
 			)
 		);
@@ -140,6 +189,121 @@ final class AdminBackendController {
 	 */
 	public function test(): \WP_REST_Response {
 		return $this->respond( $this->status->test() );
+	}
+
+	/**
+	 * What a copy needs and what the last copy of each direction did.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function copyReadiness(): \WP_REST_Response {
+		return $this->respond(
+			array(
+				'configured' => null !== Plugin::copyBackends( BackendCopyJob::FROM_MYSQL ),
+				'paused'     => CopyGuard::writesPaused(),
+				'outbox'     => ( $this->outbox ?? new OutboxStore() )->count(),
+				'multisite'  => is_multisite(),
+				'copies'     => array(
+					BackendCopyJob::FROM_MYSQL => $this->describe( BackendCopyJob::FROM_MYSQL ),
+					BackendCopyJob::TO_MYSQL   => $this->describe( BackendCopyJob::TO_MYSQL ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Start a copy of this site's NF tables (the same job as `wp nf backend copy`).
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function copyStart( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$direction = BackendCopyJob::TO_MYSQL === $request->get_param( 'direction' ) ? BackendCopyJob::TO_MYSQL : BackendCopyJob::FROM_MYSQL;
+		if ( null === Plugin::copyBackends( $direction ) ) {
+			return new \WP_Error( 'nf_copy_refused', CopyGuard::message( 'pgsql_not_configured' ), array( 'status' => 409 ) );
+		}
+		if ( ! CopyGuard::writesPaused() ) {
+			return new \WP_Error( 'nf_copy_refused', CopyGuard::message( CopyGuard::NOT_PAUSED ), array( 'status' => 409 ) );
+		}
+		$id = $this->runner()->start( 'backend_copy', $this->args( $direction ) );
+		if ( '' === $id ) {
+			return new \WP_Error( 'nf_copy_refused', __( 'The NF schema is behind. Update the NF database first.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
+		return $this->respond( $this->describe( $direction ) );
+	}
+
+	/**
+	 * Progress of the last copy in one direction.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function copyProgress( \WP_REST_Request $request ): \WP_REST_Response {
+		$direction = BackendCopyJob::TO_MYSQL === $request['direction'] ? BackendCopyJob::TO_MYSQL : BackendCopyJob::FROM_MYSQL;
+		return $this->respond( $this->describe( $direction ) );
+	}
+
+	/**
+	 * Job arguments; the same as the WP-CLI command uses, so both follow one job.
+	 *
+	 * @param string $direction Direction.
+	 * @return array<string,mixed>
+	 */
+	private function args( string $direction ): array {
+		return array(
+			'direction' => $direction,
+			'chunk'     => BackendCopyJob::CHUNK,
+		);
+	}
+
+	/**
+	 * The job runner.
+	 *
+	 * @return JobRunner
+	 */
+	private function runner(): JobRunner {
+		return $this->jobs ?? Plugin::jobs();
+	}
+
+	/**
+	 * A plain description of the last copy in a direction, or null when none ran.
+	 *
+	 * @param string $direction Direction.
+	 * @return array<string,mixed>|null
+	 */
+	private function describe( string $direction ): ?array {
+		$runner = $this->runner();
+		$record = $runner->record( JobRunner::idFor( 'backend_copy', $this->args( $direction ) ) );
+		if ( null === $record ) {
+			return null;
+		}
+		$state  = $record['state'];
+		$total  = count( BackendCopyJob::tables() );
+		$phase  = (string) ( $state['phase'] ?? 'copy' );
+		$error  = (string) ( $state['error'] ?? '' );
+		$failed = 'failed' === $record['status'];
+		if ( '' === $error && $failed ) {
+			$error = (string) ( $record['error'] ?? '' );
+		}
+		$rows = 0;
+		foreach ( (array) ( $state['copied'] ?? array() ) as $count ) {
+			$rows += absint( $count );
+		}
+		$mismatches = absint( $state['mismatches'] ?? 0 );
+		$done       = 'done' === $record['status'];
+		return array(
+			'status'     => $record['status'],
+			'phase'      => $phase,
+			'table'      => $done ? $total : absint( $state['table'] ?? 0 ),
+			'tables'     => $total,
+			'rows'       => $rows,
+			'mismatches' => $mismatches,
+			'list'       => array_map( 'sanitize_text_field', array_map( 'strval', array_slice( (array) ( $state['list'] ?? array() ), 0, BackendCopyJob::MAX_LIST ) ) ),
+			'error'      => '' === $error ? '' : CopyGuard::message( $error ),
+			'ok'         => $done && '' === $error && 0 === $mismatches,
+			'started'    => $record['started'],
+			'updated'    => $record['updated'],
+		);
 	}
 
 	/**
