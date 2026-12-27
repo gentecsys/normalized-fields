@@ -180,6 +180,17 @@ class BulkFillTest extends WP_UnitTestCase {
 			}
 
 			/**
+			 * Clear a value.
+			 *
+			 * @param int    $post_id   Post ID.
+			 * @param string $field_key Key.
+			 * @return void
+			 */
+			public function clear( int $post_id, string $field_key ): void {
+				unset( $this->values[ $post_id ][ $field_key ] );
+			}
+
+			/**
 			 * Write.
 			 *
 			 * @param int                 $post_id Post ID.
@@ -266,7 +277,7 @@ class BulkFillTest extends WP_UnitTestCase {
 		$this->assertSame( 'AI summary', $this->source->values[12]['field_s'] );
 		$this->assertSame( 7, $this->bulk->undo( $id ) );
 		$this->assertSame( 'old twelve', $this->source->values[12]['field_s'] );
-		$this->assertNull( $this->source->values[13]['field_s'] );
+		$this->assertArrayNotHasKey( 'field_s', $this->source->values[13] );
 		$this->assertWPError( $this->bulk->undo( $id ) );
 	}
 
@@ -297,6 +308,8 @@ class BulkFillTest extends WP_UnitTestCase {
 		$id = $this->bulk->start( $this->args() );
 		$this->runner->run( $id );
 		$this->assertTrue( $this->bulk->pause( $id ) );
+		wp_cache_delete( BulkFillJob::pauseOption( $id ), 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
 		$state = $this->finish( $id );
 		$this->assertSame( 'paused', $state['stopped'] );
 		$done = $this->source->writes;
@@ -355,5 +368,14 @@ class BulkFillTest extends WP_UnitTestCase {
 		$state = $this->finish( $id );
 		$this->assertSame( 'no_user', $state['stopped'] );
 		$this->assertSame( 0, $this->model->calls );
+	}
+
+	/**
+	 * Undo is refused while the run is still queued.
+	 */
+	public function test_undo_refused_while_active(): void {
+		$id = $this->bulk->start( $this->args() );
+		$this->runner->run( $id );
+		$this->assertWPError( $this->bulk->undo( $id ) );
 	}
 }

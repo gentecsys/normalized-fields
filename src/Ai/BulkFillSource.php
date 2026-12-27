@@ -58,4 +58,13 @@ interface BulkFillSource {
 	 * @return void
 	 */
 	public function write( int $post_id, array $values ): void;
+
+	/**
+	 * Remove a field's value, as it was before a run wrote one.
+	 *
+	 * @param int    $post_id   Post ID.
+	 * @param string $field_key Field key.
+	 * @return void
+	 */
+	public function clear( int $post_id, string $field_key ): void;
 }

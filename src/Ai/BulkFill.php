@@ -87,7 +87,7 @@ final class BulkFill {
 	 * @return bool
 	 */
 	public function pause( string $id ): bool {
-		return $this->may() && update_option( BulkFillJob::pauseOption( $id ), true, false );
+		return $this->may() && update_option( BulkFillJob::pauseOption( $id ), 1, false );
 	}
 
 	/**
@@ -115,16 +115,28 @@ final class BulkFill {
 		if ( ! $this->may() ) {
 			return new \WP_Error( 'nf_ai_forbidden', __( 'You are not allowed to use AI features.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
+		$record = $this->jobs->record( $id );
+		if ( null !== $record && ! in_array( $record['status'], array( 'done', 'failed' ), true ) ) {
+			return new \WP_Error( 'nf_ai_job_active', __( 'Pause the run and let it stop before undoing it.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
 		$saved = get_option( BulkFillJob::undoOption( $id ), array() );
 		if ( ! is_array( $saved ) || array() === $saved ) {
 			return new \WP_Error( 'nf_ai_nothing_to_undo', __( 'Nothing to undo for this run.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$count = 0;
 		foreach ( $saved as $post_id => $before ) {
-			$this->source->write( (int) $post_id, (array) $before );
+			foreach ( (array) $before as $key => $value ) {
+				if ( null === $value ) {
+					$this->source->clear( (int) $post_id, (string) $key );
+				} else {
+					$this->source->write( (int) $post_id, array( (string) $key => $value ) );
+				}
+			}
 			++$count;
 		}
 		delete_option( BulkFillJob::undoOption( $id ) );
+		delete_option( BulkFillJob::progressOption( $id ) );
+		delete_option( BulkFillJob::pauseOption( $id ) );
 		return $count;
 	}
 

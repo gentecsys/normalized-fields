@@ -116,7 +116,7 @@ final class BulkFillJob implements JobInterface {
 	 */
 	public function step( array $state ): array {
 		$id = (string) $state['id'];
-		if ( true === get_option( self::pauseOption( $id ), false ) ) {
+		if ( (bool) get_option( self::pauseOption( $id ), 0 ) ) {
 			return $this->finish( $state, 'paused' );
 		}
 		$user = (int) $state['user'];

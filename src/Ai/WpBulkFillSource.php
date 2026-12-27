@@ -84,4 +84,15 @@ final class WpBulkFillSource implements BulkFillSource {
 	public function write( int $post_id, array $values ): void {
 		$this->form->write( $values, $post_id );
 	}
+
+	/**
+	 * Remove a field's value.
+	 *
+	 * @param int    $post_id   Post ID.
+	 * @param string $field_key Field key.
+	 * @return void
+	 */
+	public function clear( int $post_id, string $field_key ): void {
+		delete_field( $field_key, $post_id );
+	}
 }
