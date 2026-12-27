@@ -178,6 +178,8 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 		$this->runner              = new JobRunner( array( new BulkFillJob( $fill, $this->source, $guard ) ) );
 		$bulk                      = new BulkFill( $fill, $this->source, $settings, $guard, $this->runner );
 		$GLOBALS['wp_rest_server'] = null;
+		// The booted plugin registers the real routes first; only the test's controller may answer.
+		remove_all_actions( 'rest_api_init' );
 		( new AdminAiBulkController( $bulk, $this->source, $guard, $this->runner ) )->register();
 		rest_get_server();
 	}
@@ -245,7 +247,7 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'post' ), wp_list_pluck( $options->get_data()['post_types'], 'name' ) );
 		$this->assertSame( 'private, no-store', $options->get_headers()['Cache-Control'] );
 		$fields = $this->call( 'GET', '/fields', array( 'post_type' => 'post' ) );
-		$this->assertSame( array( 'summary' ), wp_list_pluck( $fields->get_data()['fields'], 'name' ), wp_json_encode( array( $fields->get_status(), $fields->get_data(), $this->source->ids( 'post', 0, 1 ) ) ) );
+		$this->assertSame( array( 'summary' ), wp_list_pluck( $fields->get_data()['fields'], 'name' ) );
 		$this->assertSame( 403, $this->call( 'GET', '/fields', array( 'post_type' => 'page' ) )->get_status() );
 	}
 
@@ -256,7 +258,7 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 		$response = $this->call( 'POST', '/dry-run', $this->body() );
 		$this->assertSame( 200, $response->get_status() );
 		$rows = $response->get_data()['rows'];
-		$this->assertSame( 11, $rows[0]['post_id'] ?? null, wp_json_encode( $response->get_data() ) );
+		$this->assertSame( 11, $rows[0]['post_id'] );
 		$this->assertSame( 0, $this->source->writes );
 		$this->assertSame( 400, $this->call( 'POST', '/dry-run', array( 'post_type' => 'post' ) )->get_status() );
 	}
