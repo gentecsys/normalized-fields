@@ -647,7 +647,18 @@ final class Plugin {
 	public static function schemaPackage(): Migration\SchemaPackage {
 		return new Migration\SchemaPackage(
 			static fn( array $collections, bool $dryRun ) => ( new SchemaIO\SchemaApplier( new Collections\CollectionRepository(), new SchemaIO\StoredValueCounter( nf_db(), self::fields() ) ) )
-				->apply( $collections, array(), 'update', $dryRun )
+				->apply( $collections, array(), 'update', $dryRun ),
+			// The registry was filled when the request started: add the new and changed collections so their values
+			// are matched in the same import. A dry run adds the package's copy, in memory only; a real one the stored copy.
+			static function ( array $collections, bool $dryRun ): void {
+				$stored = $dryRun ? array() : ( new Collections\CollectionRepository() )->all();
+				foreach ( $collections as $group ) {
+					$group = $stored[ (string) ( $group['key'] ?? '' ) ] ?? $group;
+					if ( ! array_key_exists( 'active', $group ) || ! empty( $group['active'] ) ) {
+						self::localRegistry()->addGroup( $group );
+					}
+				}
+			}
 		);
 	}
 

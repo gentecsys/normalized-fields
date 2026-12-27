@@ -12,6 +12,8 @@ use NF\Migration\SchemaPackage;
  */
 class SchemaPackageTest extends WP_UnitTestCase {
 
+	use ResetsDefinitions;
+
 	/**
 	 * Working directory.
 	 *
@@ -36,6 +38,7 @@ class SchemaPackageTest extends WP_UnitTestCase {
 			wp_delete_file( (string) $f );
 		}
 		rmdir( $this->dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+		( new NF\Collections\CollectionRepository() )->delete( 'group_pkg1' );
 		parent::tear_down();
 	}
 
@@ -79,8 +82,9 @@ class SchemaPackageTest extends WP_UnitTestCase {
 	 *
 	 * @param string           $action Action for the collection.
 	 * @param array<int,mixed> $calls  Receives the dry-run flag of each call.
+	 * @param Closure|null     $loaded Registry closure, if any.
 	 */
-	private function pkg( string $action, array &$calls = array() ): SchemaPackage {
+	private function pkg( string $action, array &$calls = array(), ?Closure $loaded = null ): SchemaPackage {
 		return new SchemaPackage(
 			static function ( array $collections, bool $dry ) use ( $action, &$calls ): array {
 				$calls[] = $dry;
@@ -95,7 +99,8 @@ class SchemaPackageTest extends WP_UnitTestCase {
 					),
 					'written' => $dry ? 0 : 1,
 				);
-			}
+			},
+			$loaded
 		);
 	}
 
@@ -161,5 +166,50 @@ class SchemaPackageTest extends WP_UnitTestCase {
 		} finally {
 			$this->assertSame( array(), $calls );
 		}
+	}
+
+	/**
+	 * Created and changed collections are handed to the registry closure after the plan (dry run) or the write.
+	 */
+	public function test_changed_collections_are_handed_on(): void {
+		$this->writeSchema();
+		foreach ( array( true, false ) as $dry ) {
+			$seen  = array();
+			$calls = array();
+			$this->pkg(
+				'created',
+				$calls,
+				static function ( array $cols, bool $d ) use ( &$seen ): void {
+					$seen[] = array( array_column( $cols, 'key' ), $d );
+				}
+			)->import( $this->dir, $dry );
+			$this->assertSame( array( array( array( 'group_pkg1' ), $dry ) ), $seen );
+		}
+		$seen = array();
+		$this->pkg(
+			'unchanged',
+			$calls,
+			static function () use ( &$seen ): void {
+				$seen[] = true;
+			}
+		)->import( $this->dir );
+		$this->assertSame( array(), $seen, 'An identical collection is already registered.' );
+	}
+
+	/**
+	 * A real import makes the new collection's fields known in the same request, so its values are not skipped.
+	 */
+	public function test_new_collection_is_registered_in_the_same_request(): void {
+		if ( ! NF\Plugin::standalone() ) {
+			$this->markTestSkipped( 'ACF is active.' );
+		}
+		$this->reset_definitions();
+		$this->writeSchema();
+		$this->assertFalse( NF\Plugin::localRegistry()->group( 'group_pkg1' ) );
+		$report = NF\Plugin::schemaPackage()->import( $this->dir );
+		$this->assertSame( 1, $report['created'] );
+		$this->assertIsArray( NF\Plugin::localRegistry()->group( 'group_pkg1' ) );
+		$this->assertIsArray( NF\Plugin::localRegistry()->field( 'field_pkg1_a' ) );
+		$this->tear_down_definitions();
 	}
 }

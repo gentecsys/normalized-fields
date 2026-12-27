@@ -15,7 +15,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Applies the package's `schema.json` (NF JSON) so the collections exist before values are matched. The schema
- * applier is passed in as a closure, so this class holds only the file reading and the all-or-nothing checks.
+ * applier is passed in as a closure, so this class holds only the file reading and the all-or-nothing checks. The
+ * field registry was loaded when the request started, so the created and changed collections are handed to a second
+ * closure that adds them to it; without that, the values of a new collection would be skipped in the same import.
  */
 final class SchemaPackage {
 
@@ -27,9 +29,10 @@ final class SchemaPackage {
 	/**
 	 * Constructor.
 	 *
-	 * @param \Closure $apply fn( array $collections, bool $dryRun ): array{results:array<int,array<string,mixed>>,written:int}|\WP_Error.
+	 * @param \Closure      $apply  fn( array $collections, bool $dryRun ): array{results:array<int,array<string,mixed>>,written:int}|\WP_Error.
+	 * @param \Closure|null $loaded fn( array $collections, bool $dryRun ): void, given the package's created and changed collections once they are planned (dry run) or written.
 	 */
-	public function __construct( private \Closure $apply ) {}
+	public function __construct( private \Closure $apply, private ?\Closure $loaded = null ) {}
 
 	/**
 	 * Apply schema.json in mode "update": new collections are created, changed ones merged, identical ones left.
@@ -66,13 +69,16 @@ final class SchemaPackage {
 			throw new \RuntimeException( esc_html( $plan->get_error_message() ) );
 		}
 		$refused = array();
+		$changed = array();
 		foreach ( $plan['results'] as $r ) {
 			if ( 'refused' === $r['action'] ) {
 				$refused[] = $r['key'] . ( array() !== $r['reasons'] ? ' (' . implode( '; ', $r['reasons'] ) . ')' : '' );
 			} elseif ( 'created' === $r['action'] ) {
 				++$report['created'];
+				$changed[ (string) $r['key'] ] = true;
 			} elseif ( in_array( $r['action'], array( 'updated', 'replaced' ), true ) ) {
 				++$report['updated'];
+				$changed[ (string) $r['key'] ] = true;
 			} elseif ( 'unchanged' === $r['action'] ) {
 				++$report['unchanged'];
 			}
@@ -80,7 +86,9 @@ final class SchemaPackage {
 		if ( array() !== $refused ) {
 			throw new \RuntimeException( esc_html( 'Collections refused, nothing was written: ' . implode( ', ', $refused ) ) );
 		}
+		$touched = array_values( array_filter( $read['collections'], static fn( array $c ): bool => isset( $changed[ (string) ( $c['key'] ?? '' ) ] ) ) );
 		if ( $dryRun ) {
+			$this->load( $touched, true );
 			return $report;
 		}
 		$result = ( $this->apply )( $read['collections'], false );
@@ -88,6 +96,20 @@ final class SchemaPackage {
 			throw new \RuntimeException( esc_html( $result->get_error_message() ) );
 		}
 		$report['written'] = (int) $result['written'];
+		$this->load( $touched, false );
 		return $report;
+	}
+
+	/**
+	 * Hand the created and changed collections to the registry closure.
+	 *
+	 * @param array<int,array<string,mixed>> $collections Package collections.
+	 * @param bool                           $dryRun      Planned only.
+	 * @return void
+	 */
+	private function load( array $collections, bool $dryRun ): void {
+		if ( null !== $this->loaded && array() !== $collections ) {
+			( $this->loaded )( $collections, $dryRun );
+		}
 	}
 }
