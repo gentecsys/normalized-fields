@@ -22,11 +22,11 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		if ( ! NF\Plugin::standalone() || is_multisite() ) {
-			$this->markTestSkipped( 'Standalone single-site test.' );
+		if ( ! NF\Plugin::standalone() ) {
+			$this->markTestSkipped( 'Standalone test.' );
 		}
 		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		update_option( 'users_can_register', 1 );
+		self::registration( true );
 		$local = NF\Plugin::localRegistry();
 		foreach ( array( 'groups', 'fields', 'aliases', 'children' ) as $name ) {
 			$this->registry[ $name ] = ( new ReflectionProperty( $local, $name ) )->getValue( $local );
@@ -46,6 +46,19 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 		}
 		$_POST = array();
 		parent::tear_down();
+	}
+
+	/**
+	 * Open or close registration: the site option on a single site, the network option on multisite.
+	 *
+	 * @param bool $open Open.
+	 */
+	private static function registration( bool $open ): void {
+		if ( is_multisite() ) {
+			update_site_option( 'registration', $open ? 'user' : 'none' );
+		} else {
+			update_option( 'users_can_register', $open ? 1 : 0 );
+		}
 	}
 
 	/**
@@ -126,7 +139,7 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	 * Nothing renders when registration is closed.
 	 */
 	public function test_closed_registration_renders_nothing(): void {
-		update_option( 'users_can_register', 0 );
+		self::registration( false );
 		$this->assertSame( '', $this->html( new NF\Acf\RegisterFields( NF\Plugin::form() ) ) );
 	}
 
@@ -251,7 +264,7 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '.acf-register-fields .acf-error-text', implode( '', (array) wp_styles()->get_data( 'login', 'after' ) ) );
 		wp_deregister_style( 'login' );
 		wp_register_style( 'login', false, array(), '1' );
-		update_option( 'users_can_register', 0 );
+		self::registration( false );
 		$service->loginStyles();
 		$this->assertFalse( wp_styles()->get_data( 'login', 'after' ) );
 		wp_deregister_style( 'login' );
