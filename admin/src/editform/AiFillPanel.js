@@ -28,8 +28,9 @@ export default function AiFillPanel( { base, onResult } ) {
 	const [ dropped, setDropped ] = useState( [] );
 	const errorId = useId();
 
-	const known = window.nfAdmin?.ai;
-	if ( known && ( ! known.enabled || ! known.client ) ) {
+	// The edit screen says whether this user may fill this post type with AI (AI on, post type allowed, provider
+	// connected, administrator); without that word the panel stays hidden.
+	if ( true !== window.nfAdmin?.aiFill ) {
 		return null;
 	}
 
