@@ -63,6 +63,8 @@ class BulkFillTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
+		// The job runner starts jobs only on a current schema; do not rely on an earlier test having set it.
+		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
 		$this->admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $this->admin );
 		set_current_screen( 'edit-post' );
