@@ -11,6 +11,7 @@ import SchemaPanel from './SchemaPanel';
 import ContentPanel from './ContentPanel';
 import DefinitionsPanel from './DefinitionsPanel';
 import IntegrationsPanel from './IntegrationsPanel';
+import MetaBackupPanel from './MetaBackupPanel';
 import {
 	advance,
 	collectionStatus,
@@ -592,6 +593,7 @@ export default function ToolsScreen() {
 				<DefinitionsPanel />
 				<ContentPanel />
 				<IntegrationsPanel />
+				<MetaBackupPanel />
 				<div className="nf-card nf-empty">
 					<Icon
 						className="nf-empty__icon"
@@ -669,6 +671,7 @@ export default function ToolsScreen() {
 			) }
 			{ offtype.length > 0 && <OffType items={ offtype } /> }
 			<SwitchPanel />
+			<MetaBackupPanel />
 			<IntegrationsPanel />
 			<SchemaPanel canImportHere={ false } />
 			<DefinitionsPanel />
