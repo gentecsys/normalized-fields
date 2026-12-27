@@ -171,7 +171,8 @@ class AdminMetaBackupRestTest extends WP_UnitTestCase {
 		$this->backedUp();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION - 1 );
 		$this->assertSame( array(), $this->call( 'GET', '' )->get_data() );
-		$this->assertSame( 404, $this->call( 'POST', '/delete', array( 'collection' => 'group_t' ) )->get_status() );
+		$this->assertSame( 409, $this->call( 'POST', '/delete', array( 'collection' => 'group_t' ) )->get_status() );
+		$this->assertSame( 409, $this->call( 'POST', '/restore', array( 'collection' => 'group_t' ) )->get_status() );
 	}
 
 	/**

@@ -107,6 +107,9 @@ final class AdminMetaBackupController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function restore( \WP_REST_Request $request ) {
+		if ( ! Upgrader::isCurrent() ) {
+			return new \WP_Error( 'nf_schema_behind', __( 'The NF database needs an update first.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
 		$collection = $this->known( (string) $request['collection'] );
 		if ( null === $collection ) {
 			return new \WP_Error( 'nf_backup_not_found', __( 'There is no backup for that collection.', 'normalized-fields' ), array( 'status' => 404 ) );
@@ -141,12 +144,12 @@ final class AdminMetaBackupController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function delete( \WP_REST_Request $request ) {
+		if ( ! Upgrader::isCurrent() ) {
+			return new \WP_Error( 'nf_schema_behind', __( 'The NF database needs an update first.', 'normalized-fields' ), array( 'status' => 409 ) );
+		}
 		$collection = $this->known( (string) $request['collection'] );
 		if ( null === $collection ) {
 			return new \WP_Error( 'nf_backup_not_found', __( 'There is no backup for that collection.', 'normalized-fields' ), array( 'status' => 404 ) );
-		}
-		if ( ! Upgrader::isCurrent() ) {
-			return new \WP_Error( 'nf_schema_behind', __( 'The NF database needs an update first.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		return $this->respond(
 			array(

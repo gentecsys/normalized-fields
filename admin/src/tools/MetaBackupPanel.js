@@ -174,6 +174,14 @@ export default function MetaBackupPanel() {
 								</p>
 								<div className="nf-tools__row">
 									<Button
+										aria-label={ sprintf(
+											/* translators: %s: collection key. */
+											__(
+												'Restore %s',
+												'normalized-fields'
+											),
+											item.collection
+										) }
 										variant="secondary"
 										isBusy={ busy === item.collection }
 										disabled={ busy !== '' }
@@ -185,6 +193,14 @@ export default function MetaBackupPanel() {
 										{ __( 'Restore', 'normalized-fields' ) }
 									</Button>
 									<Button
+										aria-label={ sprintf(
+											/* translators: %s: collection key. */
+											__(
+												'Delete %s',
+												'normalized-fields'
+											),
+											item.collection
+										) }
 										variant="tertiary"
 										isDestructive
 										disabled={ busy !== '' }
