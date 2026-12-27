@@ -15,8 +15,7 @@ Use core's Abilities REST routes under `/wp-json/wp-abilities/v1/`. Authenticate
 
 - List the abilities: `GET /wp-json/wp-abilities/v1/abilities?category=nf`
 - Run a read ability: `GET /wp-json/wp-abilities/v1/abilities/<name>/run?input[<key>]=<value>`
-- Run a write ability: `POST /wp-json/wp-abilities/v1/abilities/<name>/run` with a JSON body `{"input": { ... }}`
-- Run a destructive ability: `DELETE` on the same route, with the same JSON body.
+- Run any other ability: `POST` on the same route with a JSON body `{"input": { ... }}`; abilities that delete use `DELETE` with the same body. Each ability below names its method.
 
 ## Abilities
 
@@ -26,7 +25,9 @@ Use core's Abilities REST routes under `/wp-json/wp-abilities/v1/`. Authenticate
 
 Counts the posts that match the same JSON filters as nf/query.
 
-Needs a signed-in user who may read what is asked for.
+Method: `GET`
+
+Needs: any signed-in user; counts are limited to what that user may read
 
 Input schema:
 
@@ -85,7 +86,9 @@ Example input:
 
 Creates a definition. Off until an administrator allows AI changes to post types and taxonomies in the NF settings.
 
-Needs AI writes on, and a user who may edit the object.
+Method: `POST`
+
+Needs: the NF admin capability (manage_options), and AI changes to post types and taxonomies on
 
 Input schema:
 
@@ -131,7 +134,9 @@ Example input:
 
 Creates a definition. Off until an administrator allows AI changes to post types and taxonomies in the NF settings.
 
-Needs AI writes on, and a user who may edit the object.
+Method: `POST`
+
+Needs: the NF admin capability (manage_options), and AI changes to post types and taxonomies on
 
 Input schema:
 
@@ -177,7 +182,9 @@ Example input:
 
 Deletes an NF-held definition. The posts or terms stay in the database; the answer says how many there are. Off until an administrator allows AI changes to post types and taxonomies in the NF settings.
 
-Needs AI writes on, and a user who may edit the object.
+Method: `DELETE`
+
+Needs: the NF admin capability (manage_options), and AI changes to post types and taxonomies on
 
 Input schema:
 
@@ -222,7 +229,9 @@ Example input:
 
 Deletes an NF-held definition. The posts or terms stay in the database; the answer says how many there are. Off until an administrator allows AI changes to post types and taxonomies in the NF settings.
 
-Needs AI writes on, and a user who may edit the object.
+Method: `DELETE`
+
+Needs: the NF admin capability (manage_options), and AI changes to post types and taxonomies on
 
 Input schema:
 
@@ -267,7 +276,9 @@ Example input:
 
 Lists the collections and fields that the REST API exposes, with their types.
 
-Needs a signed-in user who may read what is asked for.
+Method: `GET`
+
+Needs: edit_posts
 
 Input schema:
 
@@ -311,7 +322,9 @@ Example input:
 
 Exports NF-held post types and taxonomies as JSON or as PHP for a theme or plugin.
 
-Needs a signed-in user who may read what is asked for.
+Method: `GET`
+
+Needs: the NF admin capability (manage_options)
 
 Input schema:
 
@@ -364,7 +377,9 @@ Example input:
 
 Reads the exposed field values of one post, term, user, comment or options page, as the REST API does.
 
-Needs a signed-in user who may read what is asked for.
+Method: `GET`
+
+Needs: any signed-in user; the object is checked per call
 
 Input schema:
 
@@ -435,7 +450,7 @@ Example input:
 ```json
 {
     "type": "post",
-    "id": "example"
+    "id": 1
 }
 ```
 
@@ -445,7 +460,9 @@ Example input:
 
 Reads one definition with its settings.
 
-Needs a signed-in user who may read what is asked for.
+Method: `GET`
+
+Needs: the NF admin capability (manage_options)
 
 Input schema:
 
@@ -486,7 +503,9 @@ Example input:
 
 Reads one definition with its settings.
 
-Needs a signed-in user who may read what is asked for.
+Method: `GET`
+
+Needs: the NF admin capability (manage_options)
 
 Input schema:
 
@@ -527,7 +546,9 @@ Example input:
 
 Reports the schema version, background jobs, cache and limits.
 
-Needs a signed-in user who may read what is asked for.
+Method: `GET`
+
+Needs: manage_options
 
 Input schema:
 
@@ -571,7 +592,9 @@ Example input:
 
 Lists the NF-held and code-registered definitions, each with a source flag.
 
-Needs a signed-in user who may read what is asked for.
+Method: `GET`
+
+Needs: the NF admin capability (manage_options)
 
 Input schema:
 
@@ -604,7 +627,9 @@ Example input:
 
 Lists the NF-held and code-registered definitions, each with a source flag.
 
-Needs a signed-in user who may read what is asked for.
+Method: `GET`
+
+Needs: the NF admin capability (manage_options)
 
 Input schema:
 
@@ -637,7 +662,9 @@ Example input:
 
 Runs the same JSON query as the REST /query route: filters on exposed fields, sorting, paging. Never SQL.
 
-Needs a signed-in user who may read what is asked for.
+Method: `GET`
+
+Needs: any signed-in user; results are limited to what that user may read
 
 Input schema:
 
@@ -723,7 +750,9 @@ Example input:
 
 Saves field values of one post, term, user, comment or options page, as PATCH on the REST fields route does: the user needs the edit capability, every value is validated, and nothing is saved if one fails. Off until an administrator allows AI writes in the NF settings.
 
-Needs AI writes on, and a user who may edit the object.
+Method: `POST`
+
+Needs: AI writes on, and the edit capability for the object
 
 Input schema:
 
@@ -792,7 +821,7 @@ Example input:
 ```json
 {
     "type": "post",
-    "id": "example",
+    "id": 1,
     "fields": {}
 }
 ```
@@ -803,7 +832,9 @@ Example input:
 
 Changes the settings of an NF-held definition; settings not sent stay. Off until an administrator allows AI changes to post types and taxonomies in the NF settings.
 
-Needs AI writes on, and a user who may edit the object.
+Method: `POST`
+
+Needs: the NF admin capability (manage_options), and AI changes to post types and taxonomies on
 
 Input schema:
 
@@ -854,7 +885,9 @@ Example input:
 
 Changes the settings of an NF-held definition; settings not sent stay. Off until an administrator allows AI changes to post types and taxonomies in the NF settings.
 
-Needs AI writes on, and a user who may edit the object.
+Method: `POST`
+
+Needs: the NF admin capability (manage_options), and AI changes to post types and taxonomies on
 
 Input schema:
 

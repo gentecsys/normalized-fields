@@ -42,8 +42,13 @@ final class AbilitiesCommand {
 	 * @return void
 	 */
 	public function guide( array $args, array $assoc ): void {
-		$site     = isset( $assoc['site'] );
-		$markdown = $this->guide->markdown( $site, $site && isset( $assoc['collections'] ) );
+		$site        = self::flag( $assoc, 'site' );
+		$collections = $site && self::flag( $assoc, 'collections' );
+		$switched    = function_exists( 'switch_to_locale' ) && switch_to_locale( 'en_US' );
+		$markdown    = $this->guide->markdown( $site, (bool) $collections );
+		if ( $switched ) {
+			restore_previous_locale();
+		}
 		if ( isset( $assoc['output'] ) && '' !== $assoc['output'] ) {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			if ( false === file_put_contents( $assoc['output'], $markdown ) ) {
@@ -53,5 +58,16 @@ final class AbilitiesCommand {
 			return;
 		}
 		\WP_CLI::line( rtrim( $markdown ) );
+	}
+
+	/**
+	 * Whether a boolean flag is on; `--flag=false` is off.
+	 *
+	 * @param array<string,mixed> $assoc Options.
+	 * @param string              $name  Flag name.
+	 * @return bool
+	 */
+	private static function flag( array $assoc, string $name ): bool {
+		return isset( $assoc[ $name ] ) && ! in_array( $assoc[ $name ], array( false, 'false', '0', 0 ), true );
 	}
 }

@@ -98,6 +98,8 @@ class AgentGuideTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertStringContainsString( '(write)', $md );
+		$this->assertStringContainsString( 'Method: `POST`', $md );
+		$this->assertStringContainsString( 'Needs: a signed-in user', $md );
 		$this->assertSame(
 			array(
 				'type' => 'post',
@@ -105,6 +107,19 @@ class AgentGuideTest extends WP_UnitTestCase {
 			),
 			AgentGuide::example( array( 'properties' => array( 'type' => array( 'enum' => array( 'post' ) ), 'id' => array( 'type' => 'integer' ) ), 'required' => array( 'type', 'id' ) ) )
 		);
+	}
+
+	/**
+	 * Every registered ability names a capability, and deletes use DELETE as core's run route expects.
+	 */
+	public function test_capabilities_and_methods(): void {
+		$this->needAbilities();
+		$md = AgentGuide::render( AgentGuide::registered() );
+		$this->assertStringNotContainsString( 'Needs: a signed-in user', $md );
+		$this->assertMatchesRegularExpression( '/### `nf\/health`.*?Method: `GET`.*?Needs: manage_options/s', $md );
+		if ( str_contains( $md, 'nf/delete-post-type' ) ) {
+			$this->assertMatchesRegularExpression( '/### `nf\/delete-post-type`.*?Method: `DELETE`/s', $md );
+		}
 	}
 
 	/**

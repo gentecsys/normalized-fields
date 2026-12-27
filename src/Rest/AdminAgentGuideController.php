@@ -107,7 +107,7 @@ final class AdminAgentGuideController {
 			'post_types' => $this->settings->allowedPostTypes(),
 		);
 		if ( $collections ) {
-			$data                = $this->collections->index()->get_data();
+			$data                 = $this->collections->index()->get_data();
 			$facts['collections'] = is_array( $data['collections'] ?? null ) ? $data['collections'] : array();
 		}
 		return AgentGuide::render( $abilities, $facts );

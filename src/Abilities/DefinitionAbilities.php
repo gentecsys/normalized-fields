@@ -522,8 +522,9 @@ final class DefinitionAbilities {
 			'annotations'  => array(
 				'readonly'    => $read,
 				'destructive' => $destructive,
-				'idempotent'  => $read,
+				'idempotent'  => $read || $destructive,
 			),
+			'nf_capability' => $read ? 'the NF admin capability (manage_options)' : 'the NF admin capability (manage_options), and AI changes to post types and taxonomies on',
 			'show_in_rest' => true,
 			'mcp'          => array(
 				'public' => true,

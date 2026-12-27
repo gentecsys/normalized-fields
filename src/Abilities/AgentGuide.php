@@ -34,12 +34,14 @@ final class AgentGuide {
 			$meta          = $ability->get_meta();
 			$annotations   = is_array( $meta['annotations'] ?? null ) ? $meta['annotations'] : array();
 			$out[ $name ] = array(
-				'name'         => $name,
-				'label'        => (string) $ability->get_label(),
-				'description'  => (string) $ability->get_description(),
-				'readonly'     => ! empty( $annotations['readonly'] ),
-				'destructive'  => ! empty( $annotations['destructive'] ),
-				'input_schema' => $ability->get_input_schema(),
+				'name'          => $name,
+				'label'         => (string) $ability->get_label(),
+				'description'   => (string) $ability->get_description(),
+				'readonly'      => ! empty( $annotations['readonly'] ),
+				'destructive'   => ! empty( $annotations['destructive'] ),
+				'idempotent'    => ! empty( $annotations['idempotent'] ),
+				'capability'    => (string) ( $meta['nf_capability'] ?? '' ),
+				'input_schema'  => $ability->get_input_schema(),
 				'output_schema' => $ability->get_output_schema(),
 			);
 		}
@@ -67,8 +69,7 @@ final class AgentGuide {
 		$md .= "Use core's Abilities REST routes under `/wp-json/wp-abilities/v1/`. Authenticate with an application password of a user who has the needed capability (HTTP Basic auth).\n\n";
 		$md .= "- List the abilities: `GET /wp-json/wp-abilities/v1/abilities?category=nf`\n";
 		$md .= "- Run a read ability: `GET /wp-json/wp-abilities/v1/abilities/<name>/run?input[<key>]=<value>`\n";
-		$md .= "- Run a write ability: `POST /wp-json/wp-abilities/v1/abilities/<name>/run` with a JSON body `{\"input\": { ... }}`\n";
-		$md .= "- Run a destructive ability: `DELETE` on the same route, with the same JSON body.\n\n";
+		$md .= "- Run any other ability: `POST` on the same route with a JSON body `{\"input\": { ... }}`; abilities that delete use `DELETE` with the same body. Each ability below names its method.\n\n";
 
 		if ( null !== $site ) {
 			$md .= self::renderSite( $site );
@@ -129,11 +130,25 @@ final class AgentGuide {
 		$md    = '### `' . $name . "`\n\n";
 		$md   .= '**' . self::line( (string) ( $a['label'] ?? '' ) ) . '** (' . $kind . ")\n\n";
 		$md   .= self::line( (string) ( $a['description'] ?? '' ) ) . "\n\n";
-		$md   .= empty( $a['readonly'] ) ? "Needs AI writes on, and a user who may edit the object.\n\n" : "Needs a signed-in user who may read what is asked for.\n\n";
+		$md   .= 'Method: `' . self::method( $a ) . "`\n\n";
+		$md   .= 'Needs: ' . ( '' !== (string) ( $a['capability'] ?? '' ) ? self::line( (string) $a['capability'] ) : 'a signed-in user' ) . "\n\n";
 		$md   .= "Input schema:\n\n" . self::json( $input ) . "\n\n";
 		$md   .= "Output schema:\n\n" . self::json( is_array( $a['output_schema'] ?? null ) ? $a['output_schema'] : array() ) . "\n\n";
 		$md   .= "Example input:\n\n" . self::json( self::example( $input ) ) . "\n\n";
 		return $md;
+	}
+
+	/**
+	 * HTTP method of the run route, by the rule core uses: read-only is GET, destructive and idempotent is DELETE, else POST.
+	 *
+	 * @param array<string,mixed> $a Descriptor.
+	 * @return string
+	 */
+	private static function method( array $a ): string {
+		if ( ! empty( $a['readonly'] ) ) {
+			return 'GET';
+		}
+		return ! empty( $a['destructive'] ) && ! empty( $a['idempotent'] ) ? 'DELETE' : 'POST';
 	}
 
 	/**
@@ -164,7 +179,7 @@ final class AgentGuide {
 			return reset( $prop['enum'] );
 		}
 		$type = $prop['type'] ?? 'string';
-		$type = is_array( $type ) ? (string) reset( $type ) : (string) $type;
+		$type = is_array( $type ) ? ( in_array( 'integer', $type, true ) ? 'integer' : (string) reset( $type ) ) : (string) $type;
 		return match ( $type ) {
 			'integer', 'number' => 1,
 			'boolean' => true,
@@ -192,6 +207,6 @@ final class AgentGuide {
 	 * @return string
 	 */
 	public static function line( string $text ): string {
-		return trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $text ) ) );
+		return trim( str_replace( array( '`', '*' ), array( "'", '' ), (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $text ) ) ) );
 	}
 }

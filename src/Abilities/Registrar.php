@@ -103,7 +103,7 @@ final class Registrar {
 				),
 				'execute_callback'    => array( $this, 'describeSchema' ),
 				'permission_callback' => array( $this, 'canRead' ),
-				'meta'                => self::meta(),
+				'meta'                => self::meta( 'edit_posts' ),
 			)
 		);
 		wp_register_ability(
@@ -140,7 +140,7 @@ final class Registrar {
 				),
 				'execute_callback'    => array( $this, 'getFields' ),
 				'permission_callback' => array( $this, 'canUse' ),
-				'meta'                => self::meta(),
+				'meta'                => self::meta( 'any signed-in user; the object is checked per call' ),
 			)
 		);
 		wp_register_ability(
@@ -161,7 +161,7 @@ final class Registrar {
 				),
 				'execute_callback'    => array( $this, 'query' ),
 				'permission_callback' => array( $this, 'canUse' ),
-				'meta'                => self::meta(),
+				'meta'                => self::meta( 'any signed-in user; results are limited to what that user may read' ),
 			)
 		);
 		wp_register_ability(
@@ -181,7 +181,7 @@ final class Registrar {
 				),
 				'execute_callback'    => array( $this, 'count' ),
 				'permission_callback' => array( $this, 'canUse' ),
-				'meta'                => self::meta(),
+				'meta'                => self::meta( 'any signed-in user; counts are limited to what that user may read' ),
 			)
 		);
 		wp_register_ability(
@@ -223,6 +223,7 @@ final class Registrar {
 						'destructive' => false,
 						'idempotent'  => true,
 					),
+					'nf_capability' => 'AI writes on, and the edit capability for the object',
 					'show_in_rest' => true,
 					'mcp'          => array(
 						'public' => true,
@@ -254,7 +255,7 @@ final class Registrar {
 				),
 				'execute_callback'    => array( $this, 'health' ),
 				'permission_callback' => array( $this, 'canManage' ),
-				'meta'                => self::meta(),
+				'meta'                => self::meta( 'manage_options' ),
 			)
 		);
 	}
@@ -553,13 +554,14 @@ final class Registrar {
 	 *
 	 * @return array<string,mixed>
 	 */
-	private static function meta(): array {
+	private static function meta( string $capability ): array {
 		return array(
 			'annotations'  => array(
 				'readonly'    => true,
 				'destructive' => false,
 				'idempotent'  => true,
 			),
+			'nf_capability' => $capability,
 			'show_in_rest' => true,
 			'mcp'          => array(
 				'public' => true,
