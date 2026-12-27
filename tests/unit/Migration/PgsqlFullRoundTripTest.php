@@ -195,13 +195,17 @@ class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 	 * @return array<string,array<string,mixed>> What `read()` must return on any backend.
 	 */
 	private function seed( Store $store ): array {
+		$term = self::factory()->term->create(
+			array(
+				'taxonomy' => 'category',
+				'name'     => 'rt term ' . wp_generate_password( 6, false ),
+			)
+		);
+
 		$this->objects = array(
 			'post'   => self::factory()->post->create( array( 'post_title' => 'rt post' ) ),
-			'term'   => self::factory()->term->create( array(
-					'taxonomy' => 'category',
-					'name'     => 'rt term ' . wp_generate_password( 6, false ),
-				) ),
-			'user'   => self::factory()->user->create( array( 'user_login' => 'rt_user' ) ),
+			'term'   => $term,
+			'user'   => self::factory()->user->create( array( 'user_login' => 'rt_user_' . wp_generate_password( 6, false ) ) ),
 			'option' => 0,
 		);
 
