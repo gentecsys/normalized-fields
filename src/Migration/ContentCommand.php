@@ -78,7 +78,7 @@ final class ContentCommand {
 	 * : Comma separated: post, term, user, comment, option. Default: all.
 	 *
 	 * [--definitions]
-	 * : Also create or replace the post types, taxonomies and options pages in the package (definitions.json) before the values are matched. Standalone sites only.
+	 * : Also create or update the collections (schema.json) and create or replace the post types, taxonomies and options pages (definitions.json) in the package before the values are matched. Standalone sites only.
 	 *
 	 * [--dry-run]
 	 * : Match and count; write nothing.
@@ -119,6 +119,10 @@ final class ContentCommand {
 			if ( isset( $assoc['definitions'] ) ) {
 				if ( ! Plugin::standalone() ) {
 					throw new \RuntimeException( 'Definitions are imported only while NF runs without ACF.' );
+				}
+				$cols = Plugin::schemaPackage()->import( $dir, isset( $assoc['dry-run'] ) );
+				if ( $cols['found'] ) {
+					\WP_CLI::line( sprintf( 'collections: %d new, %d changed, %d identical%s', $cols['created'], $cols['updated'], $cols['unchanged'], isset( $assoc['dry-run'] ) ? ' (dry run)' : '' ) );
 				}
 				$defs = Plugin::definitionsPackage()->import( $dir, isset( $assoc['dry-run'] ) );
 				if ( $defs['found'] ) {

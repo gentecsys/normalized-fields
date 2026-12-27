@@ -640,6 +640,18 @@ final class Plugin {
 	}
 
 	/**
+	 * Collections inside a content package (WP 5.10b1).
+	 *
+	 * @return Migration\SchemaPackage
+	 */
+	public static function schemaPackage(): Migration\SchemaPackage {
+		return new Migration\SchemaPackage(
+			static fn( array $collections, bool $dryRun ) => ( new SchemaIO\SchemaApplier( new Collections\CollectionRepository(), new SchemaIO\StoredValueCounter( nf_db(), self::fields() ) ) )
+				->apply( $collections, array(), 'update', $dryRun )
+		);
+	}
+
+	/**
 	 * Content package importer over the NF store (WP 4.6e).
 	 *
 	 * @return Migration\ContentImporter
