@@ -12,6 +12,7 @@ import ContentPanel from './ContentPanel';
 import DefinitionsPanel from './DefinitionsPanel';
 import IntegrationsPanel from './IntegrationsPanel';
 import MetaBackupPanel from './MetaBackupPanel';
+import AiBulkPanel from './AiBulkPanel';
 import {
 	advance,
 	collectionStatus,
@@ -594,6 +595,7 @@ export default function ToolsScreen() {
 				<ContentPanel />
 				<IntegrationsPanel />
 				<MetaBackupPanel />
+				<AiBulkPanel />
 				<div className="nf-card nf-empty">
 					<Icon
 						className="nf-empty__icon"
