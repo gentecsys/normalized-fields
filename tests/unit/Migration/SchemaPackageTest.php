@@ -46,7 +46,7 @@ class SchemaPackageTest extends WP_UnitTestCase {
 		$json = wp_json_encode(
 			array(
 				'nf_schema_version' => 1,
-				'collections' => array(
+				'collections'       => array(
 					array(
 						'key'      => 'group_pkg1',
 						'title'    => 'Package one',
