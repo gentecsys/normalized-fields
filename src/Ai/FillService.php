@@ -41,8 +41,8 @@ final class FillService {
 		if ( '' === $text ) {
 			return new \WP_Error( 'nf_ai_empty', __( 'Add some text to fill from.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
-		$text = function_exists( 'mb_substr' ) ? mb_substr( $text, 0, self::MAX_TEXT ) : substr( $text, 0, self::MAX_TEXT );
-		$text = str_replace( array( '<<<SOURCE', 'SOURCE>>>' ), '', $text );
+		$text    = function_exists( 'mb_substr' ) ? mb_substr( $text, 0, self::MAX_TEXT ) : substr( $text, 0, self::MAX_TEXT );
+		$text    = str_replace( array( '<<<SOURCE', 'SOURCE>>>' ), '', $text );
 		$by_name = array();
 		$skipped = array();
 		foreach ( $fields as $key => $field ) {
