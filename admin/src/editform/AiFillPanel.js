@@ -12,7 +12,7 @@ import { describeError } from '../ai/aiHelpers';
 import { MAX_FILL_TEXT, fillTextOk } from './fillHelpers';
 
 /**
- * Fill the form from pasted text. The route returns values for this form's fields; they are placed in the form and
+ * Fill the form from pasted text. This sits inside the post's own form, so it is a plain div with a button, never a nested form. The route returns values for this form's fields; they are placed in the form and
  * marked, and nothing is saved until the editor saves the post.
  *
  * @param {Object}                   props          Props.
@@ -33,8 +33,7 @@ export default function AiFillPanel( { base, onResult } ) {
 		return null;
 	}
 
-	const send = async ( event ) => {
-		event.preventDefault();
+	const send = async () => {
 		if ( busy || ! fillTextOk( text ) ) {
 			return;
 		}
@@ -103,7 +102,7 @@ export default function AiFillPanel( { base, onResult } ) {
 			<summary>
 				{ __( 'Fill fields with AI', 'normalized-fields' ) }
 			</summary>
-			<form className="nf-ai__form" onSubmit={ send } noValidate>
+			<div className="nf-ai__form">
 				<TextareaControl
 					__nextHasNoMarginBottom
 					label={ __( 'Text to read', 'normalized-fields' ) }
@@ -119,8 +118,9 @@ export default function AiFillPanel( { base, onResult } ) {
 				/>
 				<div className="nf-ai__actions">
 					<Button
-						type="submit"
+						type="button"
 						variant="secondary"
+						onClick={ send }
 						disabled={ busy || ! fillTextOk( text ) }
 						accessibleWhenDisabled
 					>
@@ -130,7 +130,7 @@ export default function AiFillPanel( { base, onResult } ) {
 							: __( 'Fill the fields', 'normalized-fields' ) }
 					</Button>
 				</div>
-			</form>
+			</div>
 			{ errorText && (
 				<Notice
 					status="error"
@@ -140,11 +140,7 @@ export default function AiFillPanel( { base, onResult } ) {
 					<span id={ errorId }>{ errorText }</span>
 				</Notice>
 			) }
-			{ notice && (
-				<p className="nf-ai__note" role="status">
-					{ notice }
-				</p>
-			) }
+			{ notice && <p className="nf-ai__note">{ notice }</p> }
 			{ dropped.length > 0 && (
 				<Notice status="warning" isDismissible={ false }>
 					{ sprintf(
