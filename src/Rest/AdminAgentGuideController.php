@@ -103,7 +103,7 @@ final class AdminAgentGuideController {
 		}
 		$facts = array(
 			'url'        => home_url( '/' ),
-			'ai_writes'  => $this->plugin->all()['ai_writes'] === '1',
+			'ai_writes'  => '1' === $this->plugin->all()['ai_writes'],
 			'post_types' => $this->settings->allowedPostTypes(),
 		);
 		if ( $collections ) {

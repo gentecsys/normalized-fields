@@ -31,8 +31,8 @@ final class AgentGuide {
 			if ( ! str_starts_with( $name, Registrar::CATEGORY . '/' ) || Registrar::CATEGORY !== $ability->get_category() ) {
 				continue;
 			}
-			$meta          = $ability->get_meta();
-			$annotations   = is_array( $meta['annotations'] ?? null ) ? $meta['annotations'] : array();
+			$meta         = $ability->get_meta();
+			$annotations  = is_array( $meta['annotations'] ?? null ) ? $meta['annotations'] : array();
 			$out[ $name ] = array(
 				'name'          => $name,
 				'label'         => (string) $ability->get_label(),
@@ -58,7 +58,7 @@ final class AgentGuide {
 	 */
 	public static function render( array $abilities, ?array $site = null ): string {
 		$md  = "# Normalized Fields: guide for AI agents\n\n";
-		$md .= "Normalized Fields (NF) is a WordPress plugin that stores custom field data in typed database tables and keeps the ACF PHP API. ";
+		$md .= 'Normalized Fields (NF) is a WordPress plugin that stores custom field data in typed database tables and keeps the ACF PHP API. ';
 		$md .= "You reach it through WordPress's Abilities API. Each ability below has a name, a JSON input schema and a JSON output schema.\n\n";
 		$md .= "## Rules\n\n";
 		$md .= "- Call `nf/describe-schema` before anything else, and never guess collection names, field names or field keys.\n";
@@ -92,9 +92,9 @@ final class AgentGuide {
 	 * @return string
 	 */
 	private static function renderSite( array $site ): string {
-		$md  = "## This site\n\n";
-		$md .= '- Site URL: ' . self::line( (string) ( $site['url'] ?? '' ) ) . "\n";
-		$md .= '- AI writes: ' . ( ! empty( $site['ai_writes'] ) ? 'on (write abilities can save data)' : 'off (write abilities are refused)' ) . "\n";
+		$md    = "## This site\n\n";
+		$md   .= '- Site URL: ' . self::line( (string) ( $site['url'] ?? '' ) ) . "\n";
+		$md   .= '- AI writes: ' . ( ! empty( $site['ai_writes'] ) ? 'on (write abilities can save data)' : 'off (write abilities are refused)' ) . "\n";
 		$types = array_map( 'strval', is_array( $site['post_types'] ?? null ) ? $site['post_types'] : array() );
 		$md   .= '- Post types AI may touch: ' . ( array() === $types ? 'none' : '`' . implode( '`, `', array_map( array( self::class, 'line' ), $types ) ) . '`' ) . "\n";
 		if ( isset( $site['collections'] ) && is_array( $site['collections'] ) ) {
@@ -160,7 +160,7 @@ final class AgentGuide {
 	public static function example( array $schema ): array {
 		$props    = is_array( $schema['properties'] ?? null ) ? $schema['properties'] : array();
 		$required = is_array( $schema['required'] ?? null ) ? $schema['required'] : array();
-		$out      = array();
+		$out                  = array();
 		foreach ( $required as $key ) {
 			$prop = is_array( $props[ $key ] ?? null ) ? $props[ $key ] : array();
 			$out[ (string) $key ] = self::sample( $prop );

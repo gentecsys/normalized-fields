@@ -105,7 +105,15 @@ class AgentGuideTest extends WP_UnitTestCase {
 				'type' => 'post',
 				'id'   => 1,
 			),
-			AgentGuide::example( array( 'properties' => array( 'type' => array( 'enum' => array( 'post' ) ), 'id' => array( 'type' => 'integer' ) ), 'required' => array( 'type', 'id' ) ) )
+			AgentGuide::example(
+				array(
+					'properties' => array(
+						'type' => array( 'enum' => array( 'post' ) ),
+						'id'   => array( 'type' => 'integer' ),
+					),
+					'required'   => array( 'type', 'id' ),
+				)
+			)
 		);
 	}
 
@@ -153,7 +161,13 @@ class AgentGuideTest extends WP_UnitTestCase {
 		);
 		update_option( 'connectors_ai_anthropic_api_key', 'sk-test-key-zz' );
 		update_option( 'blogname', 'Private Blog Name ZZ' );
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator', 'user_login' => 'agentguideuserzz' ) ) );
+		$admin = self::factory()->user->create(
+			array(
+				'role'       => 'administrator',
+				'user_login' => 'agentguideuserzz',
+			)
+		);
+		wp_set_current_user( $admin );
 		$md = $this->controller()->markdown( true, true );
 		foreach ( array( 'secret_field_name_zz', 'sk-test-key-zz', 'Private Blog Name ZZ', 'agentguideuserzz' ) as $needle ) {
 			$this->assertStringNotContainsString( $needle, $md );

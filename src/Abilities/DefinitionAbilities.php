@@ -519,14 +519,14 @@ final class DefinitionAbilities {
 	 */
 	private static function meta( bool $read, bool $destructive = false ): array {
 		return array(
-			'annotations'  => array(
+			'annotations'   => array(
 				'readonly'    => $read,
 				'destructive' => $destructive,
 				'idempotent'  => $read || $destructive,
 			),
 			'nf_capability' => $read ? 'the NF admin capability (manage_options)' : 'the NF admin capability (manage_options), and AI changes to post types and taxonomies on',
-			'show_in_rest' => true,
-			'mcp'          => array(
+			'show_in_rest'  => true,
+			'mcp'           => array(
 				'public' => true,
 				'type'   => 'tool',
 			),

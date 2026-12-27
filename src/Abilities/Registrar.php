@@ -218,14 +218,14 @@ final class Registrar {
 				'execute_callback'    => array( $this, 'updateFields' ),
 				'permission_callback' => array( $this, 'canWrite' ),
 				'meta'                => array(
-					'annotations'  => array(
+					'annotations'   => array(
 						'readonly'    => false,
 						'destructive' => false,
 						'idempotent'  => true,
 					),
 					'nf_capability' => 'AI writes on, and the edit capability for the object',
-					'show_in_rest' => true,
-					'mcp'          => array(
+					'show_in_rest'  => true,
+					'mcp'           => array(
 						'public' => true,
 						'type'   => 'tool',
 					),
@@ -552,18 +552,19 @@ final class Registrar {
 	/**
 	 * Annotations for a read-only ability, flagged for the MCP Adapter.
 	 *
+	 * @param string $capability What the caller needs, as shown in the agent guide.
 	 * @return array<string,mixed>
 	 */
 	private static function meta( string $capability ): array {
 		return array(
-			'annotations'  => array(
+			'annotations'   => array(
 				'readonly'    => true,
 				'destructive' => false,
 				'idempotent'  => true,
 			),
 			'nf_capability' => $capability,
-			'show_in_rest' => true,
-			'mcp'          => array(
+			'show_in_rest'  => true,
+			'mcp'           => array(
 				'public' => true,
 				'type'   => 'tool',
 			),
