@@ -29,6 +29,17 @@ final class BulkFillJob implements JobInterface {
 	public const CHUNK = 3;
 
 	/**
+	 * Error code for a post whose target fields all hold values already (not counted as a failure).
+	 */
+	public const NOT_EMPTY = 'nf_ai_bulk_not_empty';
+
+	/**
+	 * Errors that would fail every post the same way (AI off, no provider, not allowed). The run stops at the first
+	 * one, keeps that post for a resume, and records the code as the reason it stopped.
+	 */
+	public const STOPPING = array( 'nf_ai_off', 'nf_ai_forbidden', 'nf_ai_post_type', 'nf_ai_context', 'nf_ai_unavailable' );
+
+	/**
 	 * Characters per token, for the budget when the provider reports no usage.
 	 */
 	private const CHARS_PER_TOKEN = 4;
@@ -92,16 +103,18 @@ final class BulkFillJob implements JobInterface {
 			'limit'        => max( 0, (int) ( $args['limit'] ?? 0 ) ),
 			'token_budget' => max( 0, (int) ( $args['token_budget'] ?? 0 ) ),
 			'user'         => (int) ( $args['user'] ?? 0 ),
+			'overwrite'    => ! empty( $args['overwrite'] ),
 			'after'        => 0,
 			'seen'         => 0,
 			'filled'       => 0,
 			'failed'       => 0,
+			'skipped'      => 0,
 			'tokens'       => 0,
 			'stopped'      => '',
 			'done'         => false,
 		);
 		if ( is_array( $saved ) ) {
-			foreach ( array( 'after', 'seen', 'filled', 'failed', 'tokens' ) as $key ) {
+			foreach ( array( 'after', 'seen', 'filled', 'failed', 'skipped', 'tokens' ) as $key ) {
 				$state[ $key ] = (int) ( $saved[ $key ] ?? 0 );
 			}
 		}
@@ -164,11 +177,17 @@ final class BulkFillJob implements JobInterface {
 			if ( $budget > 0 && (int) $state['tokens'] >= $budget ) {
 				return $this->finish( $state, 'budget' );
 			}
-			$outcome        = $this->fillPost( $state, $post_id );
+			$outcome = $this->fillPost( $state, $post_id );
+			if ( in_array( $outcome['error'], self::STOPPING, true ) ) {
+				// Every next post would fail the same way: stop now, and leave this post for the resume.
+				return $this->finish( $state, $outcome['error'] );
+			}
 			$state['after'] = $post_id;
 			++$state['seen'];
 			$state['tokens'] += $outcome['tokens'];
-			if ( $outcome['ok'] ) {
+			if ( $outcome['skipped'] ) {
+				++$state['skipped'];
+			} elseif ( $outcome['ok'] ) {
 				++$state['filled'];
 			} else {
 				++$state['failed'];
@@ -183,14 +202,16 @@ final class BulkFillJob implements JobInterface {
 	 *
 	 * @param array<string,mixed> $state   State.
 	 * @param int                 $post_id Post ID.
-	 * @return array{ok:bool,tokens:int}
+	 * @return array{ok:bool,tokens:int,skipped:bool,error:string}
 	 */
 	private function fillPost( array $state, int $post_id ): array {
 		$run = $this->compute( $state, $post_id );
 		if ( null === $run['values'] ) {
 			return array(
-				'ok'     => false,
-				'tokens' => $run['tokens'],
+				'ok'      => false,
+				'tokens'  => $run['tokens'],
+				'skipped' => self::NOT_EMPTY === $run['error'],
+				'error'   => $run['error'],
 			);
 		}
 		$values = $run['values'];
@@ -211,8 +232,10 @@ final class BulkFillJob implements JobInterface {
 		 */
 		do_action( 'nf/ai/write', $post_id, $values, (int) $state['user'], (string) $state['id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return array(
-			'ok'     => true,
-			'tokens' => $used,
+			'ok'      => true,
+			'tokens'  => $used,
+			'skipped' => false,
+			'error'   => '',
 		);
 	}
 
@@ -221,7 +244,7 @@ final class BulkFillJob implements JobInterface {
 	 *
 	 * @param array<string,mixed> $args    Normalised job arguments.
 	 * @param int                 $post_id Post ID.
-	 * @return array{post_id:int,values:array<string,mixed>|null,error:string}
+	 * @return array{post_id:int,values:array<string,mixed>|null,error:string,skipped:string[]}
 	 */
 	public function preview( array $args, int $post_id ): array {
 		$state = $this->init( $args );
@@ -230,6 +253,7 @@ final class BulkFillJob implements JobInterface {
 			'post_id' => $post_id,
 			'values'  => $run['values'],
 			'error'   => $run['error'],
+			'skipped' => $run['skipped'],
 		);
 	}
 
@@ -238,31 +262,47 @@ final class BulkFillJob implements JobInterface {
 	 *
 	 * @param array<string,mixed> $state   State.
 	 * @param int                 $post_id Post ID.
-	 * @return array{values:array<string,mixed>|null,tokens:int,error:string}
+	 * @return array{values:array<string,mixed>|null,tokens:int,error:string,skipped:string[]}
 	 */
 	private function compute( array $state, int $post_id ): array {
-		$all    = $this->source->fields( $post_id );
-		$target = array();
+		$all     = $this->source->fields( $post_id );
+		$target  = array();
+		$skipped = array();
 		foreach ( $all as $key => $field ) {
-			if ( in_array( (string) ( $field['name'] ?? '' ), $state['fields'], true ) ) {
-				$target[ (string) $key ] = $field;
+			if ( ! in_array( (string) ( $field['name'] ?? '' ), $state['fields'], true ) ) {
+				continue;
 			}
+			if ( empty( $state['overwrite'] ) && ! self::isEmpty( $this->source->read( $post_id, (string) $key ) ) ) {
+				$skipped[] = (string) ( $field['name'] ?? '' );
+				continue;
+			}
+			$target[ (string) $key ] = $field;
+		}
+		if ( array() === $target && array() !== $skipped ) {
+			return array(
+				'values'  => null,
+				'tokens'  => 0,
+				'error'   => self::NOT_EMPTY,
+				'skipped' => $skipped,
+			);
 		}
 		$text = $this->render( (string) $state['template'], $post_id, $all );
 		if ( array() === $target || '' === trim( $text ) ) {
 			return array(
-				'values' => null,
-				'tokens' => 0,
-				'error'  => 'nf_ai_bulk_nothing',
+				'values'  => null,
+				'tokens'  => 0,
+				'error'   => 'nf_ai_bulk_nothing',
+				'skipped' => $skipped,
 			);
 		}
 		$result = $this->fill->fill( (string) $state['post_type'], $post_id, $text, $target, null, true );
 		$used   = (int) ceil( strlen( $text ) / self::CHARS_PER_TOKEN );
 		if ( $result instanceof \WP_Error ) {
 			return array(
-				'values' => null,
-				'tokens' => $used,
-				'error'  => $result->get_error_code(),
+				'values'  => null,
+				'tokens'  => $used,
+				'error'   => $result->get_error_code(),
+				'skipped' => $skipped,
 			);
 		}
 		$used  += (int) ceil( strlen( (string) wp_json_encode( $result['values'] ) ) / self::CHARS_PER_TOKEN );
@@ -270,16 +310,28 @@ final class BulkFillJob implements JobInterface {
 		if ( $values instanceof \WP_Error ) {
 			// One bad value rejects the whole answer for this post; nothing is half-written.
 			return array(
-				'values' => null,
-				'tokens' => $used,
-				'error'  => $values->get_error_code(),
+				'values'  => null,
+				'tokens'  => $used,
+				'error'   => $values->get_error_code(),
+				'skipped' => $skipped,
 			);
 		}
 		return array(
-			'values' => array() === $values ? null : $values,
-			'tokens' => $used,
-			'error'  => array() === $values ? 'nf_ai_bulk_nothing' : '',
+			'values'  => array() === $values ? null : $values,
+			'tokens'  => $used,
+			'error'   => array() === $values ? 'nf_ai_bulk_nothing' : '',
+			'skipped' => $skipped,
 		);
+	}
+
+	/**
+	 * Whether a stored value counts as empty (nothing a person would lose).
+	 *
+	 * @param mixed $value Raw value.
+	 * @return bool
+	 */
+	private static function isEmpty( mixed $value ): bool {
+		return null === $value || '' === $value || false === $value || array() === $value;
 	}
 
 	/**
@@ -339,7 +391,7 @@ final class BulkFillJob implements JobInterface {
 	 */
 	private function saveProgress( array $state ): void {
 		$keep = array();
-		foreach ( array( 'after', 'seen', 'filled', 'failed', 'tokens' ) as $key ) {
+		foreach ( array( 'after', 'seen', 'filled', 'failed', 'skipped', 'tokens' ) as $key ) {
 			$keep[ $key ] = (int) $state[ $key ];
 		}
 		$keep['stopped'] = (string) $state['stopped'];
@@ -350,7 +402,7 @@ final class BulkFillJob implements JobInterface {
 	 * Stop the run and say why.
 	 *
 	 * @param array<string,mixed> $state  State.
-	 * @param string              $reason `complete`, `limit`, `budget`, `paused` or `no_user`.
+	 * @param string              $reason `complete`, `limit`, `budget`, `paused`, `no_user`, or one of STOPPING.
 	 * @return array<string,mixed>
 	 */
 	private function finish( array $state, string $reason ): array {

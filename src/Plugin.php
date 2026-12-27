@@ -847,6 +847,7 @@ final class Plugin {
 				$services[] = new Admin\NetworkSyncPage();
 			}
 			if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
+				\WP_CLI::add_command( 'nf ai', new Ai\BulkFillCommand( self::aiBulk(), self::jobs() ) );
 				\WP_CLI::add_command( 'nf post-type', new Definitions\DefinitionsCommand( 'post_types', $bundle ) );
 				\WP_CLI::add_command( 'nf taxonomy', new Definitions\DefinitionsCommand( 'taxonomies', $bundle ) );
 				if ( is_multisite() ) {
