@@ -242,6 +242,22 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The field styles go on the login screen only while there are fields to show.
+	 */
+	public function test_login_styles_only_with_fields(): void {
+		wp_register_style( 'login', false, array(), '1' );
+		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$service->loginStyles();
+		$this->assertStringContainsString( '.acf-register-fields .acf-error-text', implode( '', (array) wp_styles()->get_data( 'login', 'after' ) ) );
+		wp_deregister_style( 'login' );
+		wp_register_style( 'login', false, array(), '1' );
+		update_option( 'users_can_register', 0 );
+		$service->loginStyles();
+		$this->assertFalse( wp_styles()->get_data( 'login', 'after' ) );
+		wp_deregister_style( 'login' );
+	}
+
+	/**
 	 * A collection whose register rule shares its set with another rule never shows to visitors.
 	 */
 	public function test_mixed_rule_sets_do_not_qualify(): void {

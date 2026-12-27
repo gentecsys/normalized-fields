@@ -21,6 +21,16 @@ final class RegisterFields {
 	private const SCREEN = array( 'user_form' => 'register' );
 
 	/**
+	 * Styles for the fields on the register and signup forms (core styles the inputs themselves).
+	 */
+	private const CSS = '.acf-register-fields .acf-field{margin:0 0 16px}'
+		. '.acf-register-fields .acf-label,.acf-register-fields .acf-field>label{display:block;margin-bottom:3px}'
+		. '.acf-register-fields .acf-field .description{margin:0 0 6px}'
+		. '.acf-register-fields [role=group] label{display:inline-block;margin:4px 16px 4px 0}'
+		. '.acf-register-fields .acf-error input,.acf-register-fields .acf-error textarea,.acf-register-fields .acf-error select{border-color:#d63638}'
+		. '.acf-register-fields .acf-error-text{color:#d63638;margin:4px 0 0}';
+
+	/**
 	 * Cleaned values checked in this request, by field key.
 	 *
 	 * @var array<string,mixed>
@@ -54,6 +64,8 @@ final class RegisterFields {
 		add_filter( 'wpmu_validate_user_signup', array( $this, 'validateSignup' ) );
 		add_filter( 'add_signup_meta', array( $this, 'signupMeta' ) );
 		add_action( 'signup_hidden_fields', array( $this, 'carry' ) );
+		add_action( 'login_enqueue_scripts', array( $this, 'loginStyles' ) );
+		add_action( 'signup_header', array( $this, 'signupStyles' ) );
 		add_action( 'wpmu_activate_user', array( $this, 'activate' ), 10, 3 );
 	}
 
@@ -293,6 +305,28 @@ final class RegisterFields {
 			return array();
 		}
 		return array_intersect_key( $raw, array_flip( array_filter( explode( ',', $names ) ) ) );
+	}
+
+	/**
+	 * Spacing and error colours for the fields on the login screen's register form.
+	 *
+	 * @return void
+	 */
+	public function loginStyles(): void {
+		if ( array() !== $this->fields() ) {
+			wp_add_inline_style( 'login', self::CSS );
+		}
+	}
+
+	/**
+	 * The same styles on the multisite signup page, which prints its own head styles.
+	 *
+	 * @return void
+	 */
+	public function signupStyles(): void {
+		if ( array() !== $this->fields() ) {
+			echo '<style id="nf-register-fields">' . self::CSS . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed stylesheet.
+		}
 	}
 
 	/**
