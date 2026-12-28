@@ -38,7 +38,8 @@
 	},
 	"autoload-dev": {
 		"classmap": [
-			"tests/unit/Core/CleanDefinitionsHook.php"
+			"tests/unit/Core/CleanDefinitionsHook.php",
+			"tests/compat/lib"
 		]
 	}
 }
