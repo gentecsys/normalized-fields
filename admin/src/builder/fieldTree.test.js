@@ -152,6 +152,36 @@ describe( 'duplicate', () => {
 		expect( new Set( keys ).size ).toBe( keys.length );
 		expect( validateTree( res.fields ) ).toEqual( [] );
 	} );
+	it( 'points rules and the collapsed title inside the copy at the copied sub-fields', () => {
+		const rule = ( field ) => [ [ { field, operator: '==', value: '1' } ] ];
+		const t = [
+			{ key: 'field_on', name: 'on', label: 'On', type: 'true_false' },
+			{
+				key: 'field_s',
+				name: 's',
+				label: 'S',
+				type: 'repeater',
+				collapsed: 'field_b',
+				conditional_logic: rule( 'field_on' ),
+				sub_fields: [
+					{ key: 'field_a', name: 'a', label: 'A', type: 'text' },
+					{
+						key: 'field_b',
+						name: 'b',
+						label: 'B',
+						type: 'text',
+						conditional_logic: rule( 'field_a' ),
+					},
+				],
+			},
+		];
+		const { fields } = duplicateField( t, [ 1 ], seq() );
+		const [ a, b ] = fields[ 2 ].sub_fields;
+		expect( b.conditional_logic ).toEqual( rule( a.key ) );
+		expect( fields[ 2 ].collapsed ).toBe( b.key );
+		expect( fields[ 2 ].conditional_logic ).toEqual( rule( 'field_on' ) );
+		expect( fields[ 1 ] ).toEqual( t[ 1 ] );
+	} );
 } );
 
 describe( 'move, indent, outdent', () => {

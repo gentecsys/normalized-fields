@@ -325,6 +325,54 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A copy's conditional logic and clone references name the copy's own new field keys.
+	 */
+	public function test_duplicate_remaps_conditions_and_clone_references(): void {
+		$server = $this->server();
+		$body   = array(
+			'title'    => 'Event',
+			'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'event' ) ) ),
+			'fields'   => array(
+				array( 'key' => 'field_pricekey', 'name' => 'price', 'label' => 'Price', 'type' => 'number' ),
+				array(
+					'key'        => 'field_sessionskey',
+					'label'      => 'Sessions',
+					'name'       => 'sessions',
+					'type'       => 'repeater',
+					'collapsed'  => 'field_titlekey',
+					'sub_fields' => array(
+						array(
+							'key'               => 'field_titlekey',
+							'label'             => 'L',
+							'name'              => 'title',
+							'type'              => 'text',
+							'conditional_logic' => array( array( array( 'field' => 'field_pricekey', 'operator' => '==', 'value' => '1' ) ) ),
+						),
+					),
+				),
+				array(
+					'label'             => 'Extra',
+					'name'              => 'extra',
+					'type'              => 'text',
+					'conditional_logic' => array( array( array( 'field' => 'field_sessionskey', 'operator' => '!=empty' ), array( 'field' => 'field_other', 'operator' => '==', 'value' => 'x' ) ) ),
+					'clone'             => array( 'field_pricekey', 'group_elsewhere' ),
+				),
+			),
+		);
+		$orig   = $this->send( $server, 'POST', '/nf/v1/admin/collections', $body );
+		$this->assertSame( 201, $orig->get_status() );
+		$orig = $orig->get_data();
+		$copy = $this->send( $server, 'POST', '/nf/v1/admin/collections/' . $orig['key'] . '/duplicate' )->get_data();
+		$f    = $copy['fields'];
+		$this->assertSame( $f[0]['key'], $f[1]['sub_fields'][0]['conditional_logic'][0][0]['field'] );
+		$this->assertSame( $f[1]['sub_fields'][0]['key'], $f[1]['collapsed'] );
+		$this->assertSame( $f[1]['key'], $f[2]['conditional_logic'][0][0]['field'] );
+		$this->assertSame( 'field_other', $f[2]['conditional_logic'][0][1]['field'] );
+		$this->assertSame( array( $f[0]['key'], 'group_elsewhere' ), $f[2]['clone'] );
+		$this->assertNotSame( 'field_pricekey', $f[0]['key'] );
+	}
+
+	/**
 	 * The list shows inactive stored collections (a fresh copy is inactive), marked inactive.
 	 */
 	public function test_index_lists_inactive_stored_collections(): void {
