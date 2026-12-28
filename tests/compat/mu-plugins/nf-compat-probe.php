@@ -27,7 +27,15 @@ add_action(
 						'type'  => 'text',
 					),
 				),
-				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'post_type',
+							'operator' => '==',
+							'value'    => 'post',
+						),
+					),
+				),
 			)
 		);
 	}
