@@ -618,6 +618,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$ids = $this->acfGroup( 'group_adopt7' );
 		\NF\Definitions\DefinitionReader::forget();
 		\NF\Definitions\DefinitionReader::useStore(
+			// phpcs:disable Squiz.Commenting,Generic.Commenting,WordPress.NamingConventions.ValidVariableName,Generic.CodeAnalysis.UnusedFunctionParameter -- a store double that fails like an outage.
 			new class() extends \NF\Definitions\DefinitionStore {
 				public function __construct() {}
 				public function all( \NF\Definitions\DefinitionKind $kind ): array {
@@ -633,6 +634,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 					return false;
 				}
 			}
+			// phpcs:enable
 		);
 		$res = ( new \NF\Collections\AcfAdopter( new CollectionRepository() ) )->adopt( 'group_adopt7' );
 		\NF\Definitions\DefinitionReader::useStore( null );
