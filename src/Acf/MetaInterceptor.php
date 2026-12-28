@@ -639,7 +639,7 @@ final class MetaInterceptor {
 		$op   = $isAdd ? 'add' : 'update';
 		$both = $this->writesBoth( $top['key'] );
 		if ( $ref || DataTable::None === $leaf['table'] ) {
-			return $both ? $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev ) : true;
+			return $both ? $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev, true ) : true;
 		}
 		$list = $value;
 		if ( $leaf['multi'] && ! is_array( $value ) ) {
@@ -655,7 +655,7 @@ final class MetaInterceptor {
 			do_action( 'nf/meta/error', $e, $key, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
-		return $both ? $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev ) : true;
+		return $both ? $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev, true ) : true;
 	}
 
 	/**
