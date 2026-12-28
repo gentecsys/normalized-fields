@@ -806,6 +806,7 @@ final class Plugin {
 			$services[]  = new Admin\EditFormBox( self::localRegistry() );
 			$services[]  = new Admin\ObjectFormScreens( self::localRegistry(), $object_form );
 			$services[]  = new Admin\OptionsPages( self::localRegistry() );
+			$services[]  = new Admin\PersonalData( $object_form, new Admin\HistoryText( new Core\PluginSettings() ) );
 		}
 		$adapters   = new Compat\AdapterRegistry(
 			array(

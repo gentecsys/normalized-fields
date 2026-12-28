@@ -52,10 +52,11 @@ final class ContentImporter {
 	 * @param string   $dir    Directory holding manifest.ndjson and values-<type>s.ndjson files.
 	 * @param string[] $types  Types to import (post, term, user, comment, option); every type when empty.
 	 * @param bool     $dryRun Count only; write nothing.
+	 * @param bool     $kses   Keep only the HTML allowed in post content.
 	 * @return array<string,mixed> Report: `matched`, `unmatched` (per type), `written`, `skipped_fields`, `unresolved_total`, `unresolved`.
 	 * @throws \RuntimeException When the package is missing or from a newer format.
 	 */
-	public function import( string $dir, array $types = array(), bool $dryRun = false ): array {
+	public function import( string $dir, array $types = array(), bool $dryRun = false, bool $kses = false ): array {
 		$dir  = rtrim( $dir, '/\\' );
 		$meta = json_decode( (string) @file_get_contents( $dir . '/manifest.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged
 		if ( ! is_array( $meta ) || ! isset( $meta['nf_content_version'] ) ) {
@@ -150,6 +151,9 @@ final class ContentImporter {
 					$miss = array();
 					try {
 						$out = $this->remap( $def, $value, $maps, $miss );
+						if ( $kses ) {
+							$out = map_deep( $out, static fn( $leaf ) => is_string( $leaf ) ? wp_kses_post( $leaf ) : $leaf );
+						}
 					} catch ( \Throwable ) {
 						$skipped[ (string) $name ] = true;
 						continue;
