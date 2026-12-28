@@ -122,7 +122,7 @@ final class FieldRetype {
 		if ( ! $def->table->hasValues() ) {
 			return 0;
 		}
-		$row = $this->db->select( 'SELECT COUNT(*) AS n FROM ' . $this->db->table( $def->table->value ) . ' WHERE field_id = ? AND position > 0', array( $def->id ) );
+		$row = $this->db->select( 'SELECT COUNT(*) AS n FROM ' . $this->db->table( $def->table->table() ) . ' WHERE field_id = ? AND position > 0', array( $def->id ) );
 		return (int) ( $row[0]['n'] ?? 0 );
 	}
 
@@ -140,7 +140,7 @@ final class FieldRetype {
 		if ( $multi || ! $def->table->hasValues() ) {
 			return;
 		}
-		$table = $this->db->table( $def->table->value );
+		$table = $this->db->table( $def->table->table() );
 		do {
 			$gone = $this->db->execute( $this->db->dialect()->deleteLimited( $table, 'field_id = ? AND position > 0', self::CHUNK ), array( $def->id ) );
 		} while ( $gone >= self::CHUNK );
