@@ -77,12 +77,15 @@ async function openEditor( page, id ) {
 			.set( 'core/edit-post', 'welcomeGuide', false )
 	);
 	const make = page.getByLabel( 'Bound make', { exact: true } );
-	if ( ! ( await make.isVisible() ) ) {
-		await page
-			.getByRole( 'button', { name: 'Meta Boxes', exact: true } )
-			.dispatchEvent( 'click' );
-	}
-	await expect( make ).toBeVisible();
+	// The drawer's open state is a stored preference that may apply after the first look: toggle until the panel shows.
+	await expect( async () => {
+		if ( ! ( await make.isVisible() ) ) {
+			await page
+				.getByRole( 'button', { name: 'Meta Boxes', exact: true } )
+				.dispatchEvent( 'click' );
+		}
+		await expect( make ).toBeVisible( { timeout: 1500 } );
+	} ).toPass( { timeout: 20000 } );
 }
 
 test.describe( 'block bindings in the editor', () => {
@@ -200,5 +203,48 @@ test.describe( 'block bindings in the editor', () => {
 			)
 		).toHaveText( [ 'Kia', 'Corolla Sportage' ] );
 		expect( errors ).toEqual( [] );
+	} );
+
+	test( 'an undone block edit goes back to the stored value', async ( {
+		page,
+	} ) => {
+		await openEditor( page, id );
+		const c = await canvas( page );
+		const model = c.locator( '[data-type="core/paragraph"]' ).nth( 1 );
+		const panel = page.getByLabel( 'Bound model', { exact: true } );
+		await expect( model ).toHaveText( 'Corolla' );
+
+		// A panel change made before the block edit is kept by the undo.
+		await panel.fill( 'Yaris' );
+		await expect( model ).toHaveText( 'Yaris' );
+		await model.click();
+		await page.keyboard.press( 'End' );
+		await page.keyboard.type( 'XY' );
+		await expect( panel ).toHaveValue( 'YarisXY' );
+
+		await expect( async () => {
+			await page.evaluate( () =>
+				window.wp.data.dispatch( 'core/editor' ).undo()
+			);
+			expect(
+				await page.evaluate(
+					( post ) =>
+						window.wp.data
+							.select( 'core' )
+							.getEntityRecordEdits( 'postType', 'page', post )
+							?.nf ?? null,
+					id
+				)
+			).toBeNull();
+		} ).toPass();
+		await expect( panel ).toHaveValue( 'Yaris' );
+		await expect( model ).toHaveText( 'Yaris' );
+
+		await page.evaluate( () =>
+			window.wp.data.dispatch( 'core/editor' ).savePost()
+		);
+		await expect( page.getByText( 'Fields saved.' ) ).toBeVisible();
+		await openEditor( page, id );
+		await expect( panel ).toHaveValue( 'Yaris' );
 	} );
 } );

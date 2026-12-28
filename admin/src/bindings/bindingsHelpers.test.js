@@ -90,4 +90,15 @@ test( 'binding helpers', async () => {
 		{}
 	);
 	assert.deepEqual( h.fromBlockEdits( panel, undefined, {} ), {} );
+
+	// An undone (or saved) block edit is reported once, with the value it had.
+	assert.deepEqual(
+		h.goneBlockEdits( panel, undefined, { make: 'Mazda', photo: 4 } ),
+		{ field_a: 'Mazda' }
+	);
+	assert.deepEqual(
+		h.goneBlockEdits( panel, { make: 'Mazda' }, { make: 'Kia', price: 3 } ),
+		{ field_c: 3 }
+	);
+	assert.deepEqual( h.goneBlockEdits( panel, undefined, undefined ), {} );
 } );

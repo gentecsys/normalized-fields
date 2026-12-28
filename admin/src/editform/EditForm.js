@@ -17,6 +17,7 @@ import { installAcfCompat } from '../acfCompat/acfCompat';
 import {
 	LIVE_STORE,
 	fromBlockEdits,
+	goneBlockEdits,
 	liveValues,
 } from '../bindings/bindingsHelpers';
 import {
@@ -234,22 +235,51 @@ export default function EditForm( {
 		},
 		[ isPost, id ]
 	);
+	const postSaving = useSelect(
+		( sel ) => isPost && !! sel( 'core/editor' )?.isSavingPost?.(),
+		[ isPost ]
+	);
 	const seenEdits = useRef( undefined );
+	const wasSaving = useRef( false );
+	// What the panel held before a block edit, by field key: an undone edit puts it back.
+	const beforeEdits = useRef( {} );
 	useEffect( () => {
 		if ( ! form ) {
 			return;
 		}
-		const taken = fromBlockEdits(
-			form.collections.flatMap( ( c ) => c.fields ),
-			blockEdits,
-			seenEdits.current
-		);
+		const fields = form.collections.flatMap( ( c ) => c.fields );
+		const now = live.current.values;
+		const taken = fromBlockEdits( fields, blockEdits, seenEdits.current );
+		const gone = goneBlockEdits( fields, blockEdits, seenEdits.current );
+		// A post save also clears the edits; the values it wrote stay.
+		const saved = postSaving || wasSaving.current;
 		seenEdits.current = blockEdits;
-		if ( Object.keys( taken ).length > 0 ) {
-			initial.current = { ...initial.current, ...taken };
-			setValues( ( old ) => ( { ...old, ...taken } ) );
+		wasSaving.current = postSaving;
+
+		const next = { ...taken };
+		for ( const key of Object.keys( taken ) ) {
+			beforeEdits.current[ key ] ??= {
+				value: now[ key ],
+				initial: initial.current[ key ],
+			};
+			initial.current = { ...initial.current, [ key ]: taken[ key ] };
 		}
-	}, [ form, blockEdits ] );
+		for ( const [ key, edit ] of Object.entries( gone ) ) {
+			const before = beforeEdits.current[ key ];
+			delete beforeEdits.current[ key ];
+			if ( saved || ! before ) {
+				continue;
+			}
+			initial.current = { ...initial.current, [ key ]: before.initial };
+			// A value typed in the panel after the block edit stays.
+			if ( now[ key ] === edit ) {
+				next[ key ] = before.value;
+			}
+		}
+		if ( Object.keys( next ).length > 0 ) {
+			setValues( ( old ) => ( { ...old, ...next } ) );
+		}
+	}, [ form, blockEdits, postSaving ] );
 
 	// Block editor: save the fields when the post save completes.
 	const state = useSelect( saveState, [] );

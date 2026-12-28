@@ -231,3 +231,26 @@ export function fromBlockEdits( fields, edits, previous ) {
 	}
 	return out;
 }
+
+/**
+ * Fields whose block edit is gone (undone, or written by a post save): in the edits the panel saw last time, not now.
+ *
+ * @param {Object[]} fields   Panel fields: `{ key, name, type }`.
+ * @param {?Object}  edits    Current `nf` entity edits, by field name.
+ * @param {?Object}  previous The edits the panel saw last time.
+ * @return {Object} `{ [field key]: value the edit had }`.
+ */
+export function goneBlockEdits( fields, edits, previous ) {
+	const out = {};
+	for ( const field of fields ?? [] ) {
+		if (
+			field?.name &&
+			EDITABLE_TYPES.includes( field.type ) &&
+			field.name in ( previous ?? {} ) &&
+			! ( field.name in ( edits ?? {} ) )
+		) {
+			out[ field.key ] = previous[ field.name ];
+		}
+	}
+	return out;
+}
