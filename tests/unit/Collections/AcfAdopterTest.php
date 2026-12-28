@@ -115,4 +115,32 @@ class AcfAdopterTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( array( 'field_a' ), AcfAdopter::unsafeFields( $fields ) );
 	}
+
+	/**
+	 * A Message field gets its text as HTML, following its settings; scripts never pass.
+	 */
+	public function test_message_html_follows_the_field_settings(): void {
+		$html = static fn( array $more ): string => CollectionSanitizer::forDisplay( array( array( 'type' => 'message' ) + $more ) )[0]['message_html'];
+		$this->assertSame( "<p>A &amp; <b>B</b></p>\n", $html( array( 'message' => 'A & <b>B</b>' ) ) );
+		$this->assertSame(
+			'&lt;b&gt;B&lt;/b&gt;',
+			$html(
+				array(
+					'message'   => '<b>B</b>',
+					'esc_html'  => 1,
+					'new_lines' => '',
+				)
+			)
+		);
+		$this->assertStringContainsString(
+			'<br />',
+			$html(
+				array(
+					'message'   => "One\nTwo",
+					'new_lines' => 'br',
+				)
+			)
+		);
+		$this->assertStringNotContainsString( '<script', $html( array( 'message' => '<script>x()</script>Hi' ) ) );
+	}
 }

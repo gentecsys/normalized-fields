@@ -371,4 +371,86 @@ class JsonSyncTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'group_prices' ), $sync->import()['imported'] );
 		$this->assertSame( \NF\Storage\DataTable::Str, \NF\Plugin::fields()->byKey( 'field_syncprice' )->table );
 	}
+
+	/**
+	 * When the database refuses the save, neither an import nor an accepted file clears values, and the file stays held.
+	 */
+	public function test_failed_save_keeps_values_and_file(): void {
+		update_option( JsonSync::OPTION, '1' );
+		list( $sync, $repo ) = $this->sync();
+		$repo->save( $this->priced() );
+		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
+		$def    = \NF\Plugin::fields()->byKey( 'field_syncprice' );
+		$failed = new class( nf_db() ) extends \NF\Definitions\DefinitionStore {
+			/**
+			 * Refuse every write.
+			 *
+			 * @param \NF\Definitions\DefinitionKind $kind      Kind.
+			 * @param string                         $key       Key.
+			 * @param array<mixed>                   $settings  Settings.
+			 * @param bool                           $active    Active.
+			 * @param int|null                       $updated_by User id.
+			 * @return bool
+			 */
+			public function put( \NF\Definitions\DefinitionKind $kind, string $key, array $settings, bool $active = true, ?int $updated_by = null ): bool {
+				unset( $kind, $key, $settings, $active, $updated_by );
+				return false;
+			}
+		};
+
+		$this->edit_file( 'group_prices', array( 'type' => 'text' ) );
+		$file = (string) file_get_contents( $this->dir . '/group_prices.json' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		\NF\Definitions\DefinitionReader::useStore( $failed );
+		$res = $sync->import();
+		$this->assertSame( array(), $res['imported'] );
+		$this->assertSame( array( 'group_prices.json' ), $res['errors'] );
+		$this->assertStringEqualsFile( $this->dir . '/group_prices.json', $file );
+		$this->assertSame( $def->table, \NF\Plugin::fields()->byKey( 'field_syncprice' )->table );
+
+		\NF\Definitions\DefinitionReader::useStore( null );
+		$post = self::factory()->post->create();
+		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '3' ) );
+		$this->assertSame( array( 'group_prices' ), $sync->import()['pending'] );
+		\NF\Definitions\DefinitionReader::useStore( $failed );
+		$this->assertFalse( $sync->resolve( 'group_prices', true ) );
+		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $def ) );
+		$this->assertArrayHasKey( 'group_prices', $sync->pending() );
+		\NF\Definitions\DefinitionReader::useStore( null );
+	}
+
+	/**
+	 * The notice says what is lost: every value for a type change, all but the first for a field that stops allowing several.
+	 */
+	public function test_notice_tells_a_type_change_from_a_single_value_change(): void {
+		update_option( JsonSync::OPTION, '1' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$held = static fn( bool ...$flags ): array => array(
+			'group_x' => array(
+				'reason' => 'type',
+				'hash'   => 'x',
+				'fields' => array_map(
+					static fn( bool $flag ): array => array(
+						'key'    => 'field_x',
+						'label'  => $flag ? 'Colours' : 'Price',
+						'values' => 2,
+						'flag'   => $flag,
+					),
+					$flags
+				),
+			),
+		);
+		$html = function ( array $pending ): string {
+			update_option( JsonSync::PENDING, $pending );
+			return get_echo( array( $this->sync()[0], 'notice' ) );
+		};
+		$flag = $html( $held( true ) );
+		$this->assertStringContainsString( 'keeps only the first of each list: Colours (2 saved values)', $flag );
+		$this->assertStringContainsString( 'keep the first values', $flag );
+		$this->assertStringNotContainsString( 'remove the values', $flag );
+		$both = $html( $held( true, false ) );
+		$this->assertStringContainsString( 'which removes them: Price (2 saved values)', $both );
+		$this->assertStringContainsString( 'keeps only the first of each list: Colours', $both );
+		$this->assertStringContainsString( 'remove the values', $both );
+		delete_option( JsonSync::PENDING );
+	}
 }

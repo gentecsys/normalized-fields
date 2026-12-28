@@ -154,6 +154,22 @@ final class CollectionSanitizer {
 	}
 
 	/**
+	 * A Message field's text as HTML, following its "Show HTML as text" and "New lines" settings.
+	 *
+	 * @param array<mixed> $field Message field.
+	 * @return string
+	 */
+	private static function messageHtml( array $field ): string {
+		$text = is_string( $field['message'] ?? null ) ? $field['message'] : '';
+		$html = empty( $field['esc_html'] ) ? wp_kses_post( $text ) : esc_html( $text );
+		return match ( $field['new_lines'] ?? 'wpautop' ) {
+			'wpautop' => wpautop( $html ),
+			'br'      => nl2br( $html ),
+			default   => $html,
+		};
+	}
+
+	/**
 	 * Fields as the edit form may show them: it draws tags in instructions and messages, so those are sanitised here
 	 * whatever registered the field, through `sub_fields`.
 	 *
@@ -169,6 +185,9 @@ final class CollectionSanitizer {
 				if ( isset( $field[ $name ] ) && is_string( $field[ $name ] ) ) {
 					$field[ $name ] = self::html( $field[ $name ] );
 				}
+			}
+			if ( 'message' === ( $field['type'] ?? '' ) ) {
+				$field['message_html'] = self::messageHtml( $field );
 			}
 			if ( isset( $field['sub_fields'] ) && is_array( $field['sub_fields'] ) ) {
 				$field['sub_fields'] = self::forDisplay( $field['sub_fields'] );

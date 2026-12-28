@@ -10,6 +10,7 @@ import {
 } from '@wordpress/components';
 import FieldText from './FieldText';
 import {
+	LAYOUT_TYPES,
 	choiceOptions,
 	errorFor,
 	dateTimeToInput,
@@ -41,6 +42,36 @@ const INPUT_TYPES = {
 	password: 'password',
 	number: 'number',
 };
+
+/**
+ * A field that holds no value: a Message with its text, or the heading of a Tab or Accordion section.
+ *
+ * @param {Object} props       Props.
+ * @param {Object} props.field Field definition.
+ * @return {?Element} The text or heading; null for an unnamed section end.
+ */
+function LayoutField( { field } ) {
+	if ( field.type !== 'message' ) {
+		return field.label && ! Number( field.endpoint ) ? (
+			<h3 className="nf-edit-field__section">{ field.label }</h3>
+		) : null;
+	}
+	return (
+		<div
+			className={ `nf-edit-field nf-edit-field--message nf-type--${ typeFamily(
+				field.type
+			) }` }
+		>
+			{ field.label && (
+				<span className="nf-edit-field__label">{ field.label }</span>
+			) }
+			<div
+				className="nf-edit-field__message"
+				dangerouslySetInnerHTML={ { __html: field.message_html ?? '' } }
+			/>
+		</div>
+	);
+}
 
 /**
  * One field control. Unsupported types render a read-only note and are never sent back on save.
@@ -85,6 +116,9 @@ export default function FieldControl( {
 				/>
 			</div>
 		);
+	}
+	if ( LAYOUT_TYPES.includes( field.type ) ) {
+		return <LayoutField field={ field } />;
 	}
 	const error = ownError ?? errorFor( errors, at );
 	const label = field.required
