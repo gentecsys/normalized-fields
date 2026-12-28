@@ -458,4 +458,108 @@ class ImportRemapperTest extends WP_UnitTestCase {
 		$this->assertContains( 66, array_column( $report['unresolved'], 'old' ) );
 		$this->assertContains( 'cta', array_column( $report['unresolved'], 'field' ) );
 	}
+
+	/**
+	 * Term and user values follow the importer's own mapping tables; an unmapped user or term is listed, not kept silently.
+	 */
+	public function test_term_and_user_references_use_the_importer_maps(): void {
+		$db     = nf_db();
+		$fields = new FieldMap( $db );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t46b%' ) );
+		$fields->flush();
+		$fields->register( 'field_t46b_tax', 'topics', DataTable::Int, true );
+		$fields->register( 'field_t46b_usr', 'editor', DataTable::Int );
+		$store = new Store( $db, $fields );
+		$defs  = array(
+			array(
+				'key'  => 'field_t46b_tax',
+				'name' => 'topics',
+				'type' => 'taxonomy',
+			),
+			array(
+				'key'  => 'field_t46b_usr',
+				'name' => 'editor',
+				'type' => 'user',
+			),
+		);
+		$remap = new ImportRemapper( $store, static fn(): array => $defs );
+		add_action( 'import_start', array( $remap, 'start' ) );
+		add_action( 'import_end', array( $remap, 'onEnd' ) );
+
+		$importer = new class( $remap ) {
+			/**
+			 * Term map.
+			 *
+			 * @var array<int,int>
+			 */
+			public array $processed_terms = array(
+				5 => 105,
+				6 => 106,
+			);
+
+			/**
+			 * Author map.
+			 *
+			 * @var array<int,int>
+			 */
+			public array $processed_authors = array( 2 => 12 );
+
+			/**
+			 * Constructor.
+			 *
+			 * @param ImportRemapper $remap Service.
+			 */
+			public function __construct( private ImportRemapper $remap ) {}
+
+			/**
+			 * Fire the start as the importer's import_start does.
+			 */
+			public function begin(): void {
+				do_action( 'import_start' );
+			}
+		};
+		$importer->begin();
+		$remap->onRawPost(
+			array(
+				'post_id'   => 20,
+				'post_type' => 'post',
+			)
+		);
+		$remap->onInsert( 2020, (object) array( 'post_type' => 'post' ), false );
+		$remap->onImported( 2020, 20 );
+		$store->set( ObjectType::Post, 2020, 'field_t46b_tax', array( 5, 6, 9 ) );
+		$store->set( ObjectType::Post, 2020, 'field_t46b_usr', 3 );
+		$remap->onRawPost(
+			array(
+				'post_id'   => 21,
+				'post_type' => 'post',
+			)
+		);
+		$remap->onInsert( 2021, (object) array( 'post_type' => 'post' ), false );
+		$remap->onImported( 2021, 21 );
+		$store->set( ObjectType::Post, 2021, 'field_t46b_usr', 2 );
+
+		do_action( 'import_end' );
+		remove_action( 'import_start', array( $remap, 'start' ) );
+		remove_action( 'import_end', array( $remap, 'onEnd' ) );
+		$this->assertSame( 12, $store->get( ObjectType::Post, 2021, 'field_t46b_usr' ), 'A mapped user is rewritten.' );
+
+		$this->assertSame( array( 105, 106, 9 ), $store->get( ObjectType::Post, 2020, 'field_t46b_tax' ) );
+		$this->assertSame( 3, $store->get( ObjectType::Post, 2020, 'field_t46b_usr' ), 'An unmapped user stays as stored.' );
+		$report = get_option( ImportRemapper::UNRESOLVED_OPTION );
+		$this->assertSame( 2, $report['unresolved_total'] );
+		$this->assertEqualsCanonicalizing( array( 9, 3 ), array_column( $report['unresolved'], 'old' ) );
+		$this->assertEqualsCanonicalizing( array( 'topics', 'editor' ), array_column( $report['unresolved'], 'field' ) );
+	}
+
+	/**
+	 * With no importer known, term and user values are left alone.
+	 */
+	public function test_term_and_user_values_untouched_without_an_importer(): void {
+		$this->remapper->reset();
+		$this->imported( 30, 3030 );
+		$this->remapper->onEnd();
+		$report = get_option( ImportRemapper::UNRESOLVED_OPTION );
+		$this->assertSame( 0, $report['unresolved_total'] );
+	}
 }

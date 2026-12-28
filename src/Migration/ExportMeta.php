@@ -63,6 +63,15 @@ final class ExportMeta {
 	 */
 	public function register(): void {
 		add_action( 'export_wp', array( $this, 'start' ) );
+		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\WP_CLI' ) ) {
+			// The `wp export` command writes the file with its own code, which never fires `export_wp`.
+			\WP_CLI::add_hook(
+				'before_invoke:export',
+				static function (): void {
+					\WP_CLI::warning( __( 'Normalized Fields values are not included by "wp export". Use Tools > Export in the admin, or "wp nf content export".', 'normalized-fields' ) );
+				}
+			);
+		}
 	}
 
 	/**

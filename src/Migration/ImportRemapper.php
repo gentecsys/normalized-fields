@@ -23,8 +23,10 @@ defined( 'ABSPATH' ) || exit;
  * The values themselves land in NF through the core meta API (the meta interceptor), so nothing here reads wp_postmeta.
  * A reference whose target was not imported stays as it is and is listed (capped) in the `nf_import_unresolved` option
  * and in the `nf/import/remapped` action. A reference to a post the importer skipped because it already exists points
- * at that post; values of skipped posts are left alone. User and term references are not remapped yet. Group fields are not
- * remapped yet. Runs only inside an import request; never writes while the schema is behind.
+ * at that post; values of skipped posts are left alone. Term and user references go through the importer's own
+ * `processed_terms` and `processed_authors` tables, read from the running importer at the end of the import; a user
+ * or term ID the importer did not map is listed as unresolved, never kept silently. Runs only inside an import
+ * request; never writes while the schema is behind.
  */
 final class ImportRemapper {
 
@@ -68,6 +70,13 @@ final class ImportRemapper {
 	private string $currentType = '';
 
 	/**
+	 * The running WordPress Importer, whose public mapping tables hold the term and author maps.
+	 *
+	 * @var object|null
+	 */
+	private ?object $importer = null;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Store    $store  Value store.
@@ -81,7 +90,7 @@ final class ImportRemapper {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'import_start', array( $this, 'reset' ) );
+		add_action( 'import_start', array( $this, 'start' ) );
 		add_filter( 'wp_import_post_data_raw', array( $this, 'onRawPost' ) );
 		add_filter( 'wp_import_existing_post', array( $this, 'onExisting' ), 10, 2 );
 		add_action( 'wp_insert_post', array( $this, 'onInsert' ), 10, 3 );
@@ -135,6 +144,41 @@ final class ImportRemapper {
 	}
 
 	/**
+	 * Action `import_start`: reset, and keep the importer object that fired it (the action passes nothing).
+	 *
+	 * @return void
+	 */
+	public function start(): void {
+		$this->reset();
+		foreach ( debug_backtrace( DEBUG_BACKTRACE_PROVIDE_OBJECT | DEBUG_BACKTRACE_IGNORE_ARGS, 12 ) as $frame ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace
+			$object = $frame['object'] ?? null;
+			if ( is_object( $object ) && property_exists( $object, 'processed_terms' ) && property_exists( $object, 'processed_authors' ) ) {
+				$this->importer = $object;
+				break;
+			}
+		}
+	}
+
+	/**
+	 * Old-to-new IDs from one of the importer's public tables.
+	 *
+	 * @param string $property `processed_terms` or `processed_authors`.
+	 * @return array<int,int>|null Null when no importer is known.
+	 */
+	private function importerMap( string $property ): ?array {
+		if ( null === $this->importer || ! isset( $this->importer->$property ) || ! is_array( $this->importer->$property ) ) {
+			return null;
+		}
+		$out = array();
+		foreach ( $this->importer->$property as $old => $new ) {
+			if ( is_numeric( $old ) && is_numeric( $new ) && (int) $old > 0 && (int) $new > 0 ) {
+				$out[ (int) $old ] = (int) $new;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Forget the map (import start, or after the remap).
 	 *
 	 * @return void
@@ -145,6 +189,7 @@ final class ImportRemapper {
 		$this->existing    = array();
 		$this->current     = 0;
 		$this->currentType = '';
+		$this->importer    = null;
 	}
 
 	/**
@@ -247,6 +292,15 @@ final class ImportRemapper {
 	public function onEnd(): void {
 		$map     = $this->map;
 		$created = array_keys( $this->created );
+		$extra   = array();
+		$terms   = $this->importerMap( 'processed_terms' );
+		$users   = $this->importerMap( 'processed_authors' );
+		if ( null !== $terms ) {
+			$extra['term'] = $terms;
+		}
+		if ( null !== $users ) {
+			$extra['user'] = $users;
+		}
 		$this->reset();
 		if ( array() === $map || array() === $created ) {
 			return;
@@ -271,7 +325,7 @@ final class ImportRemapper {
 			do_action( 'nf/import/schema_behind', $created ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
-		$report = $this->remap( $map, $created );
+		$report = $this->remap( $map, $created, $extra );
 		update_option( self::UNRESOLVED_OPTION, $report, false );
 		/**
 		 * An import's references were rewritten.
@@ -284,25 +338,27 @@ final class ImportRemapper {
 	/**
 	 * Rewrite every reference field of the given posts.
 	 *
-	 * @param array<int,int> $map Old post ID => new post ID.
-	 * @param int[]|null     $ids Posts to rewrite; null for every new ID in the map.
+	 * @param array<int,int>               $map   Old post ID => new post ID.
+	 * @param int[]|null                   $ids   Posts to rewrite; null for every new ID in the map.
+	 * @param array<string,array<int,int>> $extra Old to new IDs of other kinds: `term`, `user`; a kind left out is not mapped.
 	 * @return array<string,mixed> Report: remapped, unresolved_total, unresolved.
 	 */
-	public function remap( array $map, ?array $ids = null ): array {
+	public function remap( array $map, ?array $ids = null, array $extra = array() ): array {
 		$ids        = array_values( array_unique( array_map( 'intval', $ids ?? array_values( $map ) ) ) );
 		$remapped   = 0;
 		$unresolved = array();
 		$total      = 0;
+		$maps       = array( 'post' => $map ) + $extra;
+		$kinds      = array_keys( $maps );
 		foreach ( (array) ( $this->fields )() as $field ) {
 			if ( ! is_array( $field ) || empty( $field['key'] ) ) {
 				continue;
 			}
 			$key = (string) $field['key'];
-			if ( ! ReferenceMap::holds( $field, array( 'post' ) ) ) {
+			if ( ! ReferenceMap::holds( $field, $kinds ) ) {
 				continue;
 			}
 			$name = (string) ( $field['name'] ?? $key );
-			$maps = array( 'post' => $map );
 			try {
 				if ( 'repeater' === ( $field['type'] ?? '' ) ) {
 					foreach ( $this->store->getRowsMany( ObjectType::Post, $ids, $key ) as $id => $rows ) {
