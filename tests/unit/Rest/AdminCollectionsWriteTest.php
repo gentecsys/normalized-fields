@@ -207,6 +207,52 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Turning Select multiple off warns with the number of values after the first, then keeps the first one.
+	 */
+	public function test_multiple_off_confirms_and_keeps_the_first_value(): void {
+		$server                        = $this->server();
+		$body                          = $this->body();
+		$body['fields'][0]['type']     = 'select';
+		$body['fields'][0]['multiple'] = 1;
+		$body['fields'][0]['choices']  = array(
+			'a' => 'A',
+			'b' => 'B',
+		);
+		$group                         = $this->send( $server, 'POST', '/nf/v1/admin/collections', $body )->get_data();
+		$field                         = $group['fields'][0];
+		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $field );
+		$def = \NF\Plugin::fields()->byKey( $field['key'] );
+		$this->assertTrue( $def->multi );
+		$post = self::factory()->post->create();
+		foreach ( array( 'b', 'a' ) as $position => $value ) {
+			nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_str' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, ?, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, $position, $value ) );
+		}
+		$group['fields'][0]['multiple'] = 0;
+		$path                           = '/nf/v1/admin/collections/' . $group['key'];
+		$res                            = $this->send( $server, 'PUT', $path, $group );
+		$this->assertSame( 409, $res->get_status() );
+		$this->assertStringContainsString( 'first saved value', $res->get_data()['message'] );
+		$this->assertSame( 1, $res->get_data()['data']['fields'][0]['values'] );
+		$this->assertTrue( $res->get_data()['data']['fields'][0]['flag'] );
+
+		$req = new WP_REST_Request( 'PUT', $path );
+		$req->set_header( 'Content-Type', 'application/json' );
+		$req->set_query_params( array( 'confirm_type_change' => '1' ) );
+		$req->set_body( (string) wp_json_encode( $group ) );
+		$this->assertSame( 200, $server->dispatch( $req )->get_status() );
+		$after = \NF\Plugin::fields()->byKey( $field['key'] );
+		$this->assertSame( $def->id, $after->id );
+		$this->assertFalse( $after->multi );
+		$this->assertSame( array( 'b' ), array_column( nf_db()->select( 'SELECT value FROM ' . nf_db()->table( 'nf_str' ) . ' WHERE field_id = ?', array( $def->id ) ), 'value' ) );
+
+		// Turning it on again loses nothing and does not ask.
+		$group['fields'][0]['multiple'] = 1;
+		$this->assertSame( 200, $this->send( $server, 'PUT', $path, $group )->get_status() );
+		$this->assertTrue( \NF\Plugin::fields()->byKey( $field['key'] )->multi );
+		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $after ) );
+	}
+
+	/**
 	 * A type change within the same storage (number to range) also removes the values (owner: a field whose type
 	 * changes loses its values); the field stays registered as it was.
 	 */

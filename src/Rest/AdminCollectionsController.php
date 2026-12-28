@@ -325,11 +325,15 @@ final class AdminCollectionsController {
 				'key'    => $key,
 				'label'  => $c['label'],
 				'values' => $c['values'],
+				'flag'   => $c['flag'],
 			);
 		}
+		$only_flag = array() === array_filter( $lossy, static fn( array $c ): bool => ! $c['flag'] );
 		return new \WP_Error(
 			'nf_field_type_change',
-			__( 'Changing a field type removes the values saved for that field.', 'normalized-fields' ),
+			$only_flag
+				? __( 'A field that no longer allows several values keeps only the first saved value of each list; the others are removed.', 'normalized-fields' )
+				: __( 'Changing a field type removes the values saved for that field.', 'normalized-fields' ),
 			array(
 				'status' => 409,
 				'fields' => $fields,

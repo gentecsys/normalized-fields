@@ -90,27 +90,28 @@ final class FieldRegistrar {
 	 * Fields of a definition already registered with a different storage than the definition now needs (a type
 	 * change that would move their values to another table). Walks the same fields ensure() registers.
 	 *
-	 * @param array<string,mixed> $field ACF field array.
+	 * @param array<string,mixed> $field    ACF field array.
+	 * @param array<string,true>  $flagOnly Receives the keys whose only change is the multi flag.
 	 * @return array<string,string> Field key => field label or name.
 	 */
-	public function conflicts( array $field ): array {
+	public function conflicts( array $field, array &$flagOnly = array() ): array {
 		$out               = array();
 		[ $table, $multi ] = TypeMap::storage( $field );
-		$this->check( $field, $table, $multi, $out );
+		$this->check( $field, $table, $multi, $out, $flagOnly );
 		if ( DataTable::Rows === $table ) {
 			foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
 				if ( ! is_array( $sub ) || empty( $sub['key'] ) || 'repeater' === ( $sub['type'] ?? '' ) ) {
 					continue;
 				}
 				[ $sub_table, $sub_multi ] = TypeMap::storage( $sub );
-				$this->check( $sub, DataTable::None === $sub_table ? DataTable::Json : $sub_table, $sub_multi, $out );
+				$this->check( $sub, DataTable::None === $sub_table ? DataTable::Json : $sub_table, $sub_multi, $out, $flagOnly );
 			}
 		}
 		if ( DataTable::None === $table ) {
-			$this->checkParts( $field, $out );
+			$this->checkParts( $field, $out, $flagOnly );
 		}
 		foreach ( TypeMap::seamlessFields( $field ) as $cloned ) {
-			$out += $this->conflicts( $cloned );
+			$out += $this->conflicts( $cloned, $flagOnly );
 		}
 		return $out;
 	}
@@ -120,14 +121,15 @@ final class FieldRegistrar {
 	 *
 	 * @param array<string,mixed>  $field Field.
 	 * @param array<string,string> $out   Conflicts so far.
+	 * @param array<string,true>   $flagOnly Keys whose only change is the multi flag.
 	 * @return void
 	 */
-	private function checkParts( array $field, array &$out ): void {
+	private function checkParts( array $field, array &$out, array &$flagOnly ): void {
 		foreach ( TypeMap::composite( $field ) ?? array() as $part ) {
 			$sub = is_array( $part['field'] ) ? $part['field'] : array( 'name' => $part['name'] );
-			$this->check( array( 'key' => $part['key'] ) + $sub, $part['table'], $part['multi'], $out );
+			$this->check( array( 'key' => $part['key'] ) + $sub, $part['table'], $part['multi'], $out, $flagOnly );
 			if ( DataTable::None === $part['table'] && is_array( $part['field'] ) ) {
-				$this->checkParts( $part['field'], $out );
+				$this->checkParts( $part['field'], $out, $flagOnly );
 			}
 		}
 	}
@@ -139,12 +141,16 @@ final class FieldRegistrar {
 	 * @param DataTable            $table Wanted table.
 	 * @param bool                 $multi Wanted multi flag.
 	 * @param array<string,string> $out   Conflicts so far.
+	 * @param array<string,true>   $flagOnly Keys whose only change is the multi flag.
 	 * @return void
 	 */
-	private function check( array $field, DataTable $table, bool $multi, array &$out ): void {
+	private function check( array $field, DataTable $table, bool $multi, array &$out, array &$flagOnly ): void {
 		$key = (string) ( $field['key'] ?? '' );
 		$def = '' === $key ? null : $this->fields->byKey( $key );
 		if ( null !== $def && ( $def->table !== $table || $def->multi !== $multi ) ) {
+			if ( $def->table === $table ) {
+				$flagOnly[ $key ] = true;
+			}
 			$out[ $key ] = (string) ( $field['label'] ?? '' ) !== '' ? (string) $field['label'] : (string) ( $field['name'] ?? $key );
 		}
 	}

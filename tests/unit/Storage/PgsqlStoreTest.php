@@ -140,6 +140,22 @@ class PgsqlStoreTest extends TestCase {
 		$this->assertSame( array(), $this->store->get( $o, 101, 'field_t_rel' ) );
 	}
 
+	public function test_multi_off_keeps_the_first_value(): void {
+		$o = ObjectType::Post;
+		$this->store->set( $o, 151, 'field_t_rel', array( 9, 3, 7 ) );
+		$this->store->set( $o, 152, 'field_t_rel', array( 4 ) );
+		$retype = new \NF\Storage\FieldRetype( $this->db, $this->fields );
+		$def    = $this->fields->byKey( 'field_t_rel' );
+		$this->assertSame( 2, $retype->extraValues( $def ) );
+		$this->assertSame( $def->id, $retype->retype( $def, DataTable::Int, false )->id );
+		$fresh = new Store( $this->db, new FieldMap( $this->db ) );
+		$this->assertSame( 9, $fresh->get( $o, 151, 'field_t_rel' ) );
+		$this->assertSame( 4, $fresh->get( $o, 152, 'field_t_rel' ) );
+		$retype->retype( $this->fields->byKey( 'field_t_rel' ), DataTable::Int, true );
+		$fresh = new Store( $this->db, new FieldMap( $this->db ) );
+		$this->assertSame( array( 9 ), $fresh->get( $o, 151, 'field_t_rel' ) );
+	}
+
 	public function test_series_round_trip_and_off_type_values(): void {
 		$o    = ObjectType::Post;
 		$rows = array(

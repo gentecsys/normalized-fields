@@ -128,6 +128,116 @@ class FieldRetypeTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Turning Select multiple on keeps the value as a one-item list; turning it off keeps the first value.
+	 */
+	public function test_multi_flag_change_keeps_values(): void {
+		$select = array(
+			'key'      => 'field_t42f6_multi',
+			'name'     => 't42f6_multi',
+			'type'     => 'select',
+			'multiple' => 0,
+			'choices'  => array(
+				'a' => 'A',
+				'b' => 'B',
+			),
+		);
+		$reg    = new FieldRegistrar( Plugin::fields() );
+		$def    = $reg->ensure( $select );
+		$post   = self::factory()->post->create();
+		Plugin::store()->set( ObjectType::Post, $post, $select['key'], 'a' );
+
+		$stored = array(
+			'key'    => 'group_t42f6',
+			'fields' => array( $select ),
+		);
+		$edited = array(
+			'key'    => 'group_t42f6',
+			'fields' => array( array( 'multiple' => 1 ) + $select ),
+		);
+		$this->assertSame( array(), ( new NF\Collections\ChangeCheck( new NF\Collections\CollectionRepository() ) )->lossy( $edited, $stored ) );
+		$multi = $reg->ensure( array( 'multiple' => 1 ) + $select );
+		$this->assertSame( $def->id, $multi->id, 'The field keeps its id.' );
+		$this->assertTrue( $multi->multi );
+		Plugin::store()->refresh( ObjectType::Post, $post );
+		$this->assertSame( array( 'a' ), Plugin::store()->get( ObjectType::Post, $post, $select['key'] ) );
+
+		Plugin::store()->set( ObjectType::Post, $post, $select['key'], array( 'b', 'a' ) );
+		$this->assertSame( 1, Plugin::retype()->extraValues( Plugin::fields()->byKey( $select['key'] ) ) );
+		$single = $reg->ensure( $select );
+		$this->assertSame( $def->id, $single->id );
+		$this->assertFalse( $single->multi );
+		Plugin::store()->refresh( ObjectType::Post, $post );
+		$this->assertSame( 'b', Plugin::store()->get( ObjectType::Post, $post, $select['key'] ) );
+		$this->assertSame( 0, Plugin::retype()->extraValues( $single ) );
+	}
+
+	/**
+	 * A list turned single drops the later items' long texts too, so turning it on again does not bring them back.
+	 */
+	public function test_multi_off_drops_long_texts(): void {
+		$def  = Plugin::fields()->register( 'field_t42f6_long', 't42f6_long', DataTable::Str, true );
+		$post = self::factory()->post->create();
+		Plugin::store()->set( ObjectType::Post, $post, $def->key, array( str_repeat( 'a', 300 ), str_repeat( 'b', 300 ) ) );
+		$this->assertSame( 2, $this->rowsOf( 'nf_text', array( $def->id ) ) );
+		Plugin::retype()->retype( $def, DataTable::Str, false );
+		$this->assertSame( 1, $this->rowsOf( 'nf_str', array( $def->id ) ) );
+		$this->assertSame( 1, $this->rowsOf( 'nf_text', array( $def->id ) ) );
+		Plugin::store()->refresh( ObjectType::Post, $post );
+		$this->assertSame( str_repeat( 'a', 300 ), Plugin::store()->get( ObjectType::Post, $post, $def->key ) );
+	}
+
+	/**
+	 * A Select inside a Series: every row keeps its own first value.
+	 */
+	public function test_multi_off_in_a_series_keeps_each_row(): void {
+		$sub    = array(
+			'key'      => 'field_t42f6_tag',
+			'name'     => 'tag',
+			'type'     => 'select',
+			'multiple' => 1,
+			'choices'  => array(
+				'a' => 'A',
+				'b' => 'B',
+			),
+		);
+		$series = array(
+			'key'        => 'field_t42f6_rows',
+			'name'       => 't42f6_rows',
+			'type'       => 'repeater',
+			'sub_fields' => array( $sub ),
+		);
+		$reg    = new FieldRegistrar( Plugin::fields() );
+		$reg->ensure( $series );
+		$post = self::factory()->post->create();
+		Plugin::store()->setRows( ObjectType::Post, $post, $series['key'], array( array( 'tag' => array( 'a', 'b' ) ), array( 'tag' => array( 'b', 'a' ) ) ) );
+		$series['sub_fields'][0]['multiple'] = 0;
+		$reg->ensure( $series );
+		$def = Plugin::fields()->byKey( $sub['key'] );
+		$this->assertFalse( $def->multi );
+		$left = nf_db()->select( 'SELECT value FROM ' . nf_db()->table( 'nf_str' ) . ' WHERE field_id = ? ORDER BY row_id', array( $def->id ) );
+		$this->assertSame( array( 'a', 'b' ), array_column( $left, 'value' ) );
+	}
+
+	/**
+	 * After the change a query on the field finds the kept values, with the old slot gone.
+	 */
+	public function test_query_finds_values_after_multi_change(): void {
+		$def   = Plugin::fields()->register( 'field_t42f6_find', 't42f6_find', DataTable::Str );
+		$pivot = new NF\Pivot\Pivot( nf_db(), Plugin::fields(), Plugin::store() );
+		$pid   = $pivot->setId( ObjectType::Post, 'post' );
+		$taken = array_column( nf_db()->select( 'SELECT slot FROM ' . nf_db()->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $pid ) ), 'slot' );
+		$pivot->assignSlot( $pid, $def->key, current( array_diff( array( 's1', 's2', 's3', 's4' ), $taken ) ) );
+		$post = self::factory()->post->create();
+		Plugin::store()->set( ObjectType::Post, $post, $def->key, 'a' );
+		$pivot->syncObject( $pid, $post );
+		foreach ( array( true, false ) as $multi ) {
+			$def = Plugin::retype()->retype( $def, DataTable::Str, $multi );
+			$this->assertSame( 0, $this->rowsOf( 'nf_pivot_slots', array( $def->id ) ) );
+			$this->assertSame( array( $post ), array_map( 'intval', nf_query( 'post' )->where( 't42f6_find', 'in', array( 'a' ) )->ids() ), $multi ? 'list' : 'single' );
+		}
+	}
+
+	/**
 	 * The same storage changes nothing.
 	 */
 	public function test_same_storage_is_a_no_op(): void {

@@ -400,6 +400,10 @@ export default function CollectionBuilder( {
 	const [ error, setError ] = useState( '' );
 	// Fields whose type change would remove saved values, waiting for the editor's confirmation.
 	const [ typeChanges, setTypeChanges ] = useState( null );
+	// The server marks fields that only lose the later items of a list (multiple turned off).
+	const onlyMultipleOff =
+		( typeChanges ?? [] ).length > 0 &&
+		typeChanges.every( ( f ) => f.flag );
 	const [ attempt, setAttempt ] = useState( 0 );
 	const [ announcement, setAnnouncement ] = useState( '' );
 	const focusPath = useRef( null );
@@ -932,32 +936,55 @@ export default function CollectionBuilder( {
 			</div>
 			{ typeChanges && (
 				<Modal
-					title={ __( 'Change field types?', 'normalized-fields' ) }
+					title={
+						onlyMultipleOff
+							? __(
+									'Keep only the first value?',
+									'normalized-fields'
+								)
+							: __( 'Change field types?', 'normalized-fields' )
+					}
 					onRequestClose={ () => setTypeChanges( null ) }
 					size="medium"
 				>
 					<div className="nf-confirm">
 						<p className="nf-confirm__text">
-							{ __(
-								'Changing a field’s type removes the values saved for it when you save. This cannot be undone.',
-								'normalized-fields'
-							) }
+							{ onlyMultipleOff
+								? __(
+										'These fields now hold a single value. When you save, the first value of each list is kept and the others are removed. This cannot be undone.',
+										'normalized-fields'
+									)
+								: __(
+										'Changing a field’s type removes the values saved for it when you save. This cannot be undone.',
+										'normalized-fields'
+									) }
 						</p>
 						<ul className="nf-confirm__list">
 							{ typeChanges.map( ( f ) => (
 								<li key={ f.key }>
 									<strong>{ f.label }</strong>
 									{ ': ' }
-									{ sprintf(
-										/* translators: %d: number of saved values. */
-										_n(
-											'%d saved value',
-											'%d saved values',
-											f.values,
-											'normalized-fields'
-										),
-										f.values
-									) }
+									{ f.flag
+										? sprintf(
+												/* translators: %d: number of values after the first of each list. */
+												_n(
+													'%d value after the first is removed',
+													'%d values after the first are removed',
+													f.values,
+													'normalized-fields'
+												),
+												f.values
+											)
+										: sprintf(
+												/* translators: %d: number of saved values. */
+												_n(
+													'%d saved value',
+													'%d saved values',
+													f.values,
+													'normalized-fields'
+												),
+												f.values
+											) }
 								</li>
 							) ) }
 						</ul>
@@ -973,10 +1000,15 @@ export default function CollectionBuilder( {
 								isDestructive
 								onClick={ () => save( true ) }
 							>
-								{ __(
-									'Remove the values and save',
-									'normalized-fields'
-								) }
+								{ onlyMultipleOff
+									? __(
+											'Keep the first and save',
+											'normalized-fields'
+										)
+									: __(
+											'Remove the values and save',
+											'normalized-fields'
+										) }
 							</Button>
 						</div>
 					</div>
