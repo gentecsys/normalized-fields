@@ -610,4 +610,58 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$data = $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt6/adopt' )->get_data();
 		$this->assertEqualsCanonicalizing( array( 'field_adopt_series', 'field_adopt_heading' ), \NF\Collections\CollectionSanitizer::fieldKeys( $data ) );
 	}
+
+	/**
+	 * A failed save returns 503 and trashes nothing.
+	 */
+	public function test_adopt_save_failure_returns_503_and_trashes_nothing(): void {
+		$ids = $this->acfGroup( 'group_adopt7' );
+		\NF\Definitions\DefinitionReader::forget();
+		\NF\Definitions\DefinitionReader::useStore(
+			new class() extends \NF\Definitions\DefinitionStore {
+				public function __construct() {}
+				public function all( \NF\Definitions\DefinitionKind $kind ): array {
+					throw new \NF\Backend\Pgsql\PgsqlUnavailableException( 'down' );
+				}
+				public function allActive(): array {
+					throw new \NF\Backend\Pgsql\PgsqlUnavailableException( 'down' );
+				}
+				public function version(): string {
+					throw new \NF\Backend\Pgsql\PgsqlUnavailableException( 'down' );
+				}
+				public function put( \NF\Definitions\DefinitionKind $kind, string $key, array $settings, bool $active = true, ?int $updatedBy = null ): bool {
+					return false;
+				}
+			}
+		);
+		$res = ( new \NF\Collections\AcfAdopter( new CollectionRepository() ) )->adopt( 'group_adopt7' );
+		\NF\Definitions\DefinitionReader::useStore( null );
+		$this->assertWPError( $res );
+		$this->assertSame( 503, $res->get_error_data()['status'] );
+		foreach ( $ids as $id ) {
+			$this->assertSame( 'publish', get_post_status( $id ) );
+		}
+	}
+
+	/**
+	 * A group whose field name or key would be rewritten is refused, naming the fields, with nothing changed.
+	 */
+	public function test_adopt_refuses_names_the_sanitizer_would_change(): void {
+		$ids = $this->acfGroup( 'group_adopt8' );
+		wp_update_post(
+			array(
+				'ID'           => $ids[1],
+				'post_excerpt' => 'MixedCase',
+			)
+		);
+		$res = ( new \NF\Collections\AcfAdopter( new CollectionRepository() ) )->adopt( 'group_adopt8' );
+		$this->assertWPError( $res );
+		$this->assertSame( 'nf_adopt_names', $res->get_error_code() );
+		$this->assertSame( 409, $res->get_error_data()['status'] );
+		$this->assertStringContainsString( 'MixedCase', $res->get_error_message() );
+		$this->assertNull( ( new CollectionRepository() )->get( 'group_adopt8' ) );
+		foreach ( $ids as $id ) {
+			$this->assertSame( 'publish', get_post_status( $id ) );
+		}
+	}
 }

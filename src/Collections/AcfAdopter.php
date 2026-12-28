@@ -113,8 +113,11 @@ final class AcfAdopter {
 			}
 			$name = (string) ( $field['name'] ?? '' );
 			$fkey = (string) ( $field['key'] ?? '' );
-			if ( sanitize_key( $name ) !== $name || ( '' !== $fkey && 1 !== preg_match( '/^field_[a-z0-9_]{1,60}$/', $fkey ) ) ) {
-				$out[] = '' !== $name ? $name : $fkey;
+			if ( sanitize_key( $name ) !== $name ) {
+				$out[] = $name;
+			}
+			if ( '' !== $fkey && 1 !== preg_match( '/^field_[a-z0-9_]{1,60}$/', $fkey ) ) {
+				$out[] = $fkey;
 			}
 			$out = array_merge( $out, self::unsafeFields( (array) ( $field['sub_fields'] ?? array() ) ) );
 		}

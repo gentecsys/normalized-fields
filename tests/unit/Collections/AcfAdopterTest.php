@@ -35,7 +35,7 @@ class AcfAdopterTest extends WP_UnitTestCase {
 				),
 			),
 		);
-		$this->assertSame( array( 'Outer', 'inner' ), AcfAdopter::unsafeFields( $fields ) );
+		$this->assertSame( array( 'Outer', 'Bad Key' ), AcfAdopter::unsafeFields( $fields ) );
 		$this->assertSame( array(), AcfAdopter::unsafeFields( array( $fields[0] ) ) );
 	}
 
