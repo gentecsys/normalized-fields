@@ -144,7 +144,7 @@ final class ImportRemapper {
 		$id  = is_numeric( $existing ) ? (int) $existing : 0;
 		$old = is_array( $post ) ? absint( $post['post_id'] ?? 0 ) : 0;
 		if ( $id > 0 && $old > 0 && get_post_type( $id ) === (string) ( $post['post_type'] ?? '' ) ) {
-			$this->map[ $old ]   = $id;
+			$this->map[ $old ]     = $id;
 			$this->existing[ $id ] = array(); // The importer skips this post only when the types match, as checked here.
 		}
 		return $existing;
