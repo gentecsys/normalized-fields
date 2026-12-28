@@ -33,6 +33,20 @@ final class CompatRunTest extends TestCase {
 	}
 
 	/**
+	 * The wp-env harness runs free plugins of the asked areas and leaves out those that need a server.
+	 */
+	public function test_runnable_filters_by_area_and_service(): void {
+		$seo = PluginManifest::runnable( array( 'SEO' ) );
+		$this->assertSame( 'wordpress-seo', $seo['yoast-seo'] );
+		$this->assertArrayNotHasKey( 'relevanssi', $seo );
+
+		$search = PluginManifest::runnable( array( 'Search and filtering' ) );
+		$this->assertSame( array( 'relevanssi' ), array_keys( $search ) );
+		$this->assertArrayNotHasKey( 'elasticpress', $search );
+		$this->assertArrayNotHasKey( 'facetwp', $search );
+	}
+
+	/**
 	 * The audit flags reads of NF-owned keys only.
 	 */
 	public function test_audit_flags_nf_owned_key_reads_only(): void {
@@ -51,12 +65,15 @@ final class CompatRunTest extends TestCase {
 	public function test_results_table_validates_and_renders(): void {
 		$t = new ResultTable();
 		$t->add( 'relevanssi', '4.24', 'nf-only', ResultTable::PASS );
+		$t->add( 'relevanssi', '4.24', 'bridge-standalone', ResultTable::PASS );
 		$t->add( 'elasticpress', '5.1', 'nf-only', ResultTable::UNSUPPORTED, 'no adapter | yet' );
 		$md = $t->toMarkdown();
 		$this->assertStringContainsString( '| Relevanssi | 4.24 | nf-only | pass |', $md );
 		$this->assertStringContainsString( 'no adapter \\| yet', $md );
 		$this->assertContains( 'relevanssi:acf-stage', $t->missingFree() );
+		$this->assertContains( 'relevanssi:acf-verify', $t->missingFree() );
 		$this->assertNotContains( 'relevanssi:nf-only', $t->missingFree() );
+		$this->assertNotContains( 'relevanssi:bridge-standalone', $t->missingFree() );
 	}
 
 	/**
@@ -84,5 +101,21 @@ final class CompatRunTest extends TestCase {
 			'no version'       => array( array( 'relevanssi', ' ', 'nf-only', 'pass' ) ),
 			'unsupported bare' => array( array( 'relevanssi', '1', 'nf-only', 'unsupported' ) ),
 		);
+	}
+
+	/**
+	 * Premium plugins are the complement of the free ones and every scenario is open until a result is added.
+	 */
+	public function test_premium_ids_and_missing(): void {
+		$premium = PluginManifest::premiumIds();
+		$this->assertCount( 32, array_merge( $premium, PluginManifest::freeIds() ) );
+		$this->assertContains( 'facetwp', $premium );
+		$this->assertNotContains( 'relevanssi', $premium );
+
+		$table = new ResultTable();
+		$this->assertCount( count( $premium ) * count( PluginManifest::SCENARIOS ), $table->missingPremium() );
+		$table->add( 'facetwp', '4.3', 'nf-only', 'pass' );
+		$this->assertNotContains( 'facetwp:nf-only', $table->missingPremium() );
+		$this->assertContains( 'facetwp:acf-stage', $table->missingPremium() );
 	}
 }
