@@ -401,7 +401,7 @@ final class AdminCollectionsController {
 	}
 
 	/**
-	 * Point conditional logic rules and clone references at the new keys of the copy.
+	 * Point conditional logic rules, clone references and a Series' collapsed setting at the new keys of the copy.
 	 *
 	 * @param array<int,mixed>     $fields Fields.
 	 * @param array<string,string> $map    Old key => new key.
@@ -423,6 +423,9 @@ final class AdminCollectionsController {
 						}
 					}
 				}
+			}
+			if ( isset( $field['collapsed'] ) && is_string( $field['collapsed'] ) ) {
+				$field['collapsed'] = $map[ $field['collapsed'] ] ?? $field['collapsed'];
 			}
 			if ( isset( $field['clone'] ) && is_array( $field['clone'] ) ) {
 				foreach ( $field['clone'] as $c => $ref ) {

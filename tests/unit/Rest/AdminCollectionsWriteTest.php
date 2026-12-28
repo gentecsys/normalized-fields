@@ -339,6 +339,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 					'label'      => 'Sessions',
 					'name'       => 'sessions',
 					'type'       => 'repeater',
+					'collapsed'  => 'field_titlekey',
 					'sub_fields' => array(
 						array(
 							'key'               => 'field_titlekey',
@@ -364,6 +365,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$copy = $this->send( $server, 'POST', '/nf/v1/admin/collections/' . $orig['key'] . '/duplicate' )->get_data();
 		$f    = $copy['fields'];
 		$this->assertSame( $f[0]['key'], $f[1]['sub_fields'][0]['conditional_logic'][0][0]['field'] );
+		$this->assertSame( $f[1]['sub_fields'][0]['key'], $f[1]['collapsed'] );
 		$this->assertSame( $f[1]['key'], $f[2]['conditional_logic'][0][0]['field'] );
 		$this->assertSame( 'field_other', $f[2]['conditional_logic'][0][1]['field'] );
 		$this->assertSame( array( $f[0]['key'], 'group_elsewhere' ), $f[2]['clone'] );

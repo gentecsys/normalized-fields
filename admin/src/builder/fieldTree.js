@@ -309,21 +309,61 @@ export function removeField( fields, path ) {
  * @param {Object[]}           tree   Whole tree, so new keys stay unique.
  * @param {function(): number} random Random source, for tests.
  * @param {string[]}           taken  Keys handed out in this run.
+ * @param {Map}                map    Old key to new key, filled in.
  * @return {Object} Copy with new keys.
  */
-function rekey( field, tree, random, taken ) {
+function rekey( field, tree, random, taken, map ) {
 	let key;
 	do {
 		key = generateKey( tree, random );
 	} while ( taken.includes( key ) );
 	taken.push( key );
+	if ( field.key ) {
+		map.set( field.key, key );
+	}
 	const copy = { ...field, key };
 	if ( field.sub_fields ) {
 		copy.sub_fields = field.sub_fields.map( ( f ) =>
-			rekey( f, tree, random, taken )
+			rekey( f, tree, random, taken, map )
 		);
 	}
 	return copy;
+}
+
+/**
+ * Point the settings of a copied field that name fields by key (conditional logic, clone, a Series' collapsed title)
+ * at the copies. Keys of fields outside the copy stay.
+ *
+ * @param {Object} field Copied field.
+ * @param {Map}    map   Old key to new key.
+ * @return {Object} Field with its references changed.
+ */
+function remapReferences( field, map ) {
+	const to = ( key ) => map.get( key ) ?? key;
+	const next = { ...field };
+	if ( Array.isArray( field.conditional_logic ) ) {
+		next.conditional_logic = field.conditional_logic.map( ( group ) =>
+			Array.isArray( group )
+				? group.map( ( rule ) =>
+						rule?.field
+							? { ...rule, field: to( rule.field ) }
+							: rule
+					)
+				: group
+		);
+	}
+	if ( Array.isArray( field.clone ) ) {
+		next.clone = field.clone.map( to );
+	}
+	if ( field.collapsed ) {
+		next.collapsed = to( field.collapsed );
+	}
+	if ( Array.isArray( field.sub_fields ) ) {
+		next.sub_fields = field.sub_fields.map( ( f ) =>
+			remapReferences( f, map )
+		);
+	}
+	return next;
 }
 
 /**
@@ -344,7 +384,11 @@ export function duplicateField( fields, path, random ) {
 	}
 	const parent = path.slice( 0, -1 );
 	const list = listAt( fields, parent );
-	const copy = rekey( source, fields, random, [] );
+	const map = new Map();
+	const copy = remapReferences(
+		rekey( source, fields, random, [], map ),
+		map
+	);
 	copy.name = uniqueName(
 		source.name,
 		list.map( ( f ) => f.name )
