@@ -53,8 +53,16 @@ jobs:
           REPO: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/nf:ready" >/dev/null
-          echo "Removed nf:ready from PR #$NUMBER after a new push."
+          # A 404 means the label is already gone (a relabel race or the watcher removed it first): that is the goal, not a failure.
+          # Any other error must fail the job, or the label would stay on an unreviewed head.
+          if out=$(gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/nf:ready" 2>&1 >/dev/null); then
+            echo "Removed nf:ready from PR #$NUMBER after a new push."
+          elif grep -q "HTTP 404" <<<"$out"; then
+            echo "::notice::nf:ready was already gone from PR #$NUMBER."
+          else
+            echo "::error::Could not remove nf:ready from PR #$NUMBER: $out"
+            exit 1
+          fi
 
   merge:
     runs-on: ubuntu-latest
