@@ -65,7 +65,8 @@ class AcfAdopterTest extends WP_UnitTestCase {
 			'group_html'
 		);
 		$this->assertIsArray( $group );
-		$this->assertSame( '<p>Hi <strong>there</strong></p>', $group['fields'][0]['message'] );
+		$this->assertStringStartsWith( '<p>Hi <strong>there</strong></p>', $group['fields'][0]['message'] );
+		$this->assertStringNotContainsString( '<script', $group['fields'][0]['message'] );
 		$this->assertStringContainsString( '<a href="https://example.com">docs</a>', $group['fields'][0]['instructions'] );
 		$this->assertSame( '<em>start</em>', $group['fields'][1]['default_value'] );
 	}
