@@ -26,7 +26,7 @@ class AcfAdopterTest extends WP_UnitTestCase {
 			),
 			array(
 				'key'        => 'field_group1',
-				'name'       => 'Outer',
+				'name'       => 'Prénom',
 				'sub_fields' => array(
 					array(
 						'key'  => 'Bad Key',
@@ -35,7 +35,7 @@ class AcfAdopterTest extends WP_UnitTestCase {
 				),
 			),
 		);
-		$this->assertSame( array( 'Outer', 'Bad Key' ), AcfAdopter::unsafeFields( $fields ) );
+		$this->assertSame( array( 'Prénom', 'Bad Key' ), AcfAdopter::unsafeFields( $fields ) );
 		$this->assertSame( array(), AcfAdopter::unsafeFields( array( $fields[0] ) ) );
 	}
 

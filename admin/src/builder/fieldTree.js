@@ -10,6 +10,12 @@ export const CONTAINER_TYPES = [ 'group', 'repeater' ];
 export const MAX_DEPTH = 8;
 export const MAX_FIELDS = 500;
 
+/** Types that hold no value; ACF saves them without a name. */
+export const NAMELESS_TYPES = [ 'message', 'tab', 'accordion' ];
+
+// Names that differ only by case would share a meta key in MySQL, so they count as the same name.
+const foldName = ( name ) => String( name ?? '' ).toLowerCase();
+
 const KEY_PATTERN = /^field_[a-z0-9_]{1,60}$/;
 
 /**
@@ -118,12 +124,12 @@ export function manualNameKeys( fields = [] ) {
  */
 export function uniqueName( base, siblings ) {
 	const root = base || 'field';
-	const used = new Set( siblings );
-	if ( ! used.has( root ) ) {
+	const used = new Set( siblings.map( foldName ) );
+	if ( ! used.has( foldName( root ) ) ) {
 		return root;
 	}
 	let n = 2;
-	while ( used.has( `${ root }_${ n }` ) ) {
+	while ( used.has( foldName( `${ root }_${ n }` ) ) ) {
 		n++;
 	}
 	return `${ root }_${ n }`;
@@ -514,11 +520,14 @@ export function validateTree( fields ) {
 			}
 			seen.add( f.key );
 			if ( ! f.name ) {
-				problems.push( { path, code: 'name' } );
-			} else if ( names.has( f.name ) ) {
+				if ( ! NAMELESS_TYPES.includes( f.type ) ) {
+					problems.push( { path, code: 'name' } );
+				}
+			} else if ( names.has( foldName( f.name ) ) ) {
 				problems.push( { path, code: 'name_duplicate' } );
+			} else {
+				names.add( foldName( f.name ) );
 			}
-			names.add( f.name );
 			walk( f.sub_fields ?? [], path );
 		} );
 	};

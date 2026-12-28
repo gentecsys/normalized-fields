@@ -79,6 +79,25 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Names with capital letters, also in a Series, are read and written by their exact name.
+	 */
+	public function test_names_with_capitals(): void {
+		$db     = nf_db();
+		$fields = new FieldMap( $db );
+		$fields->register( 'field_t24cap', 't24HeroTitle', DataTable::Str );
+		$series = $fields->register( 'field_t24rows', 't24HeroRows', DataTable::Rows );
+		$fields->register( 'field_t24cell', 'rowTitle', DataTable::Str, false, $series->id );
+		$store = new Store( $db, $fields );
+		( new MetaInterceptor( $store, $db, static fn(): bool => true ) )->register();
+		update_post_meta( $this->post, 't24HeroTitle', 'Hi' );
+		$this->assertSame( 'Hi', $store->get( ObjectType::Post, $this->post, 'field_t24cap' ) );
+		$this->assertSame( 'Hi', get_post_meta( $this->post, 't24HeroTitle', true ) );
+		$this->assertSame( '', get_post_meta( $this->post, 't24herotitle', true ) );
+		$store->setRows( ObjectType::Post, $this->post, 'field_t24rows', array( array( 'rowTitle' => 'a' ) ) );
+		$this->assertSame( 'a', get_post_meta( $this->post, 't24HeroRows_0_rowTitle', true ) );
+	}
+
+	/**
 	 * A serialized-looking string stays a string, as in core; it never becomes an array or object.
 	 */
 	public function test_serialized_looking_string_stays_a_string(): void {

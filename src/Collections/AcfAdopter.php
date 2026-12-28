@@ -60,7 +60,7 @@ final class AcfAdopter {
 				'nf_adopt_names',
 				sprintf(
 					/* translators: %s: comma separated field names or keys. */
-					__( 'This field group cannot be moved without renaming fields (names must be lowercase letters, digits, underscores and hyphens; keys start with field_ and are used once): %s. Nothing was changed.', 'normalized-fields' ),
+					__( 'This field group cannot be moved without renaming fields (names must be unaccented letters, digits, underscores and hyphens; keys start with field_ and are used once): %s. Nothing was changed.', 'normalized-fields' ),
 					implode( ', ', $changed )
 				),
 				array( 'status' => 409 )
@@ -114,7 +114,7 @@ final class AcfAdopter {
 			}
 			$name = (string) ( $field['name'] ?? '' );
 			$fkey = (string) ( $field['key'] ?? '' );
-			if ( sanitize_key( $name ) !== $name ) {
+			if ( CollectionSanitizer::fieldName( $name ) !== $name ) {
 				$out[] = $name;
 			}
 			if ( '' !== $fkey && ( isset( $seen[ $fkey ] ) || 1 !== preg_match( '/^field_[a-z0-9_]{1,60}$/', $fkey ) ) ) {

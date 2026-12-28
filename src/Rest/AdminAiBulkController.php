@@ -264,7 +264,7 @@ final class AdminAiBulkController {
 	private function args( \WP_REST_Request $request ): array {
 		return array(
 			'post_type'    => (string) $request['post_type'],
-			'fields'       => array_map( 'sanitize_key', (array) $request['fields'] ),
+			'fields'       => BulkFill::names( $request['fields'] ),
 			'template'     => sanitize_textarea_field( (string) $request['template'] ),
 			'limit'        => absint( $request['limit'] ),
 			'token_budget' => absint( $request['token_budget'] ),
