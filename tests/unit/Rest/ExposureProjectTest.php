@@ -39,7 +39,7 @@ class ExposureProjectTest extends WP_UnitTestCase {
 	 * Raw Series rows (keyed by sub-field key) project to name-keyed rows, hidden sub-fields dropped.
 	 */
 	public function test_project_accepts_rows_keyed_by_key_or_name(): void {
-		$field = array(
+		$field    = array(
 			'key'          => 'field_p_rows',
 			'name'         => 'p_rows',
 			'type'         => 'repeater',
