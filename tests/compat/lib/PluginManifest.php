@@ -76,4 +76,25 @@ final class PluginManifest {
 	public static function freeIds(): array {
 		return array_values( array_filter( array_keys( self::plugins() ), array( self::class, 'isFree' ) ) );
 	}
+
+	/**
+	 * Free plugins that need an outside service (a search server, a Redis server) and cannot run in wp-env.
+	 */
+	public const NEEDS_SERVICE = array( 'elasticpress', 'redis-cache' );
+
+	/**
+	 * Free plugins of the given areas that the wp-env harness can run, with their wordpress.org slug.
+	 *
+	 * @param string[] $areas Area names from the manifest.
+	 * @return array<string, string> Plugin id => slug.
+	 */
+	public static function runnable( array $areas ): array {
+		$out = array();
+		foreach ( self::plugins() as $id => $plugin ) {
+			if ( null !== $plugin['slug'] && in_array( $plugin['area'], $areas, true ) && ! in_array( $id, self::NEEDS_SERVICE, true ) ) {
+				$out[ $id ] = $plugin['slug'];
+			}
+		}
+		return $out;
+	}
 }
