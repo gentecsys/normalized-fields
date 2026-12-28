@@ -46,6 +46,14 @@ final class ImportRemapper {
 	private array $created = array();
 
 	/**
+	 * Posts the importer skipped because they exist (new ID => true). The importer still adds the file's postmeta to
+	 * them, with the file's old IDs; their NF field rows are dropped so the values they have stay as they are.
+	 *
+	 * @var array<int,true>
+	 */
+	private array $existing = array();
+
+	/**
 	 * Old ID of the post the importer is processing now.
 	 *
 	 * @var int
@@ -80,6 +88,50 @@ final class ImportRemapper {
 		add_action( 'add_attachment', array( $this, 'onAttachment' ) );
 		add_action( 'wp_import_insert_post', array( $this, 'onImported' ), 10, 2 );
 		add_action( 'import_end', array( $this, 'onEnd' ) );
+		add_filter( 'add_post_metadata', array( $this, 'onMetaAdd' ), 1, 3 );
+	}
+
+	/**
+	 * Filter `add_post_metadata` (before NF's own): an NF field row the importer adds to a post it skipped is dropped.
+	 *
+	 * Rewriting such rows after the import cannot be done safely: a field the add left unchanged already holds new IDs,
+	 * and a new ID can equal another post's old ID in the file. Rows of other plugins pass.
+	 *
+	 * @param mixed $check Short-circuit value.
+	 * @param mixed $post  Post ID.
+	 * @param mixed $key   Meta key.
+	 * @return mixed True to skip the row, else unchanged.
+	 */
+	public function onMetaAdd( mixed $check, mixed $post = 0, mixed $key = '' ): mixed {
+		$id = is_numeric( $post ) ? (int) $post : 0;
+		if ( null !== $check || ! isset( $this->existing[ $id ] ) || ! is_string( $key ) || '' === $key ) {
+			return $check;
+		}
+		return $this->isFieldRow( $key ) ? true : $check;
+	}
+
+	/**
+	 * Whether a meta key is a row of an NF field: its name, its `_name` reference row, or a sub-field row of a Group or
+	 * Series (`name_…`).
+	 *
+	 * @param string $key Meta key.
+	 * @return bool
+	 */
+	private function isFieldRow( string $key ): bool {
+		$name = '_' === $key[0] ? substr( $key, 1 ) : $key;
+		foreach ( (array) ( $this->fields )() as $field ) {
+			if ( ! is_array( $field ) || empty( $field['name'] ) ) {
+				continue;
+			}
+			$own = (string) $field['name'];
+			if ( $own === $name ) {
+				return true;
+			}
+			if ( ! empty( $field['sub_fields'] ) && str_starts_with( $name, $own . '_' ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -90,6 +142,7 @@ final class ImportRemapper {
 	public function reset(): void {
 		$this->map         = array();
 		$this->created     = array();
+		$this->existing    = array();
 		$this->current     = 0;
 		$this->currentType = '';
 	}
@@ -118,7 +171,8 @@ final class ImportRemapper {
 		$id  = is_numeric( $existing ) ? (int) $existing : 0;
 		$old = is_array( $post ) ? absint( $post['post_id'] ?? 0 ) : 0;
 		if ( $id > 0 && $old > 0 && get_post_type( $id ) === (string) ( $post['post_type'] ?? '' ) ) {
-			$this->map[ $old ] = $id; // The importer skips this post only when the types match, as checked here.
+			$this->map[ $old ]     = $id;
+			$this->existing[ $id ] = true; // The importer skips this post only when the types match, as checked here.
 		}
 		return $existing;
 	}

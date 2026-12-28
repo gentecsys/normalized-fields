@@ -592,6 +592,92 @@ final class MetaInterceptor {
 	}
 
 	/**
+	 * Raw write of a Group key (`group_sub`, nested `group_inner_sub`, and the `_` reference rows): the leaf lands in
+	 * the group's NF value, the group's own row and the reference rows are not stored (NF holds the field keys).
+	 * Link and Google Map parents and Group-in-Series keys are not handled.
+	 *
+	 * @param string     $key    Meta key.
+	 * @param ObjectType $type   Object type.
+	 * @param int        $id     Object ID.
+	 * @param mixed      $value  Value.
+	 * @param bool       $unique Unique flag of an add.
+	 * @param bool       $isAdd  Called from add.
+	 * @param mixed      $prev   Previous value of an update.
+	 * @return mixed Result for the filter, or null when the key is not a Group key NF handles.
+	 */
+	private function groupWrite( string $key, ObjectType $type, int $id, mixed $value, bool $unique, bool $isAdd, mixed $prev ): mixed {
+		if ( '' === $key || array() === $this->groupNames() ) {
+			return null;
+		}
+		$ref    = '_' === $key[0];
+		$name   = $ref ? substr( $key, 1 ) : $key;
+		$offset = 0;
+		$top    = null;
+		$leaf   = null;
+		while ( true ) {
+			$cut    = strpos( $name, '_', $offset );
+			$prefix = false === $cut ? $name : substr( $name, 0, $cut );
+			if ( isset( $this->groupNames()[ $prefix ] ) ) {
+				$found = $this->field( $prefix, $type, $id );
+				if ( null !== $found && DataTable::None === $found['table'] ) {
+					$hit = $this->groupLeaf( $found['key'], false === $cut ? '' : substr( $name, $cut + 1 ), array(), $ref );
+					if ( null !== $hit ) {
+						$top  = $found;
+						$leaf = $hit;
+						break;
+					}
+				}
+			}
+			if ( false === $cut ) {
+				return null;
+			}
+			$offset = $cut + 1;
+		}
+		if ( in_array( $this->acfType( $top['key'] ), array( 'link', 'google_map' ), true ) ) {
+			return null;
+		}
+		$op   = $isAdd ? 'add' : 'update';
+		$both = $this->writesBoth( $top['key'] );
+		if ( $ref || DataTable::None === $leaf['table'] ) {
+			return $both ? $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev, true ) : true;
+		}
+		$list = $value;
+		if ( $leaf['multi'] && ! is_array( $value ) ) {
+			$list = '' === $value || null === $value ? array() : array( $value );
+		}
+		try {
+			$normal = TypeMap::normalize( $list, $leaf['table'], $leaf['multi'] );
+			$whole  = $this->store->get( $type, $id, $top['key'] );
+			$whole  = is_array( $whole ) ? $whole : array();
+			$whole  = self::setPath( $whole, $leaf['path'], ( null === $normal || array() === $normal ) ? null : $normal );
+			$this->store->set( $type, $id, $top['key'], $whole );
+		} catch ( \Throwable $e ) {
+			do_action( 'nf/meta/error', $e, $key, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			return false;
+		}
+		return $both ? $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev, true ) : true;
+	}
+
+	/**
+	 * Put a value at a nested path of a group value.
+	 *
+	 * @param array<string,mixed> $whole Group value.
+	 * @param string[]            $path  Child names, outermost first.
+	 * @param mixed               $value Value for the last child.
+	 * @return array<string,mixed>
+	 */
+	private static function setPath( array $whole, array $path, mixed $value ): array {
+		$head = (string) array_shift( $path );
+		if ( array() === $path ) {
+			$whole[ $head ] = $value;
+			return $whole;
+		}
+		$inner          = isset( $whole[ $head ] ) && is_array( $whole[ $head ] ) ? $whole[ $head ] : array();
+		$whole[ $head ] = self::setPath( $inner, $path, $value );
+		return $whole;
+	}
+
+	/**
 	 * Whether a group's value holds anything: an unsaved group reads as its sub-fields without values.
 	 *
 	 * @param mixed $value Value.
@@ -723,6 +809,8 @@ final class MetaInterceptor {
 			}
 			$raw = $prefix . '_' . $sub['name'];
 			if ( DataTable::None === $sub['table'] ) {
+				$core[ $raw ]       = array( '' ); // A Group's own row, as ACF saves it (exports carry it).
+				$core[ '_' . $raw ] = array( $sub['key'] );
 				$this->addGroup( $core, $raw, $sub['key'], $part );
 				continue;
 			}
@@ -903,6 +991,10 @@ final class MetaInterceptor {
 			if ( DataTable::None === $table ) {
 				$parts = $this->store->get( $type, $id, (string) $row['field_key'] );
 				$this->addGroup( $over, (string) $row['field_name'], (string) $row['field_key'], $parts );
+				if ( self::holdsValue( $parts ) && ! in_array( $this->acfType( (string) $row['field_key'] ), array( 'link', 'google_map' ), true ) ) {
+					$over[ (string) $row['field_name'] ]       = array( '' ); // The Group's own row, as ACF saves it (exports carry it).
+					$over[ '_' . (string) $row['field_name'] ] = array( (string) $row['field_key'] );
+				}
 				if ( in_array( $this->acfType( (string) $row['field_key'] ), array( 'link', 'google_map' ), true ) ) {
 					// One serialised row in core; '' when saved empty.
 					$leaf = array(
@@ -1010,6 +1102,12 @@ final class MetaInterceptor {
 			$done   = $this->seriesWrite( $key, $type, $id, $value, false, $series );
 			if ( true === $done && $this->writesBoth( $series ) ) {
 				return $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev );
+			}
+			if ( null === $done ) {
+				$grouped = $this->groupWrite( $key, $type, $id, $value, $unique, $isAdd, $prev );
+				if ( null !== $grouped ) {
+					return $grouped;
+				}
 			}
 			if ( null === $done && ! $isAdd && null !== $this->groupGet( $key, $type, $id ) ) {
 				// A Group key is written by core, but core first reads the old value to skip an unchanged write, and
