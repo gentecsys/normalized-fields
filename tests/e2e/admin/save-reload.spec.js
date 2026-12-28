@@ -829,7 +829,20 @@ test.describe( 'save and reload on every location', () => {
 		await page.locator( '#user_login' ).fill( loginName );
 		await page.locator( '#email' ).fill( `${ loginName }@example.com` );
 		await page.locator( '#send_user_notification' ).uncheck();
+		// Record what the form posts, so a failure tells a client loss (value missing from the post) from a server one.
+		const posted = page.waitForRequest(
+			( r ) => r.method() === 'POST' && r.url().includes( 'user-new.php' )
+		);
 		await page.locator( '#createusersub' ).click();
+		const body = new URLSearchParams( ( await posted ).postData() ?? '' );
+		expect(
+			body.has( 'nf_new_values' ),
+			'the form posts nf_new_values'
+		).toBe( true );
+		expect(
+			body.get( 'nf_new_values' ),
+			'text value is in the posted nf_new_values'
+		).toContain( `Hello ${ RUN }` );
 		await page.waitForURL( /users\.php\?.*id=\d+/ );
 		const id = new URL( page.url() ).searchParams.get( 'id' );
 		await page.goto( `/wp-admin/user-edit.php?user_id=${ id }` );
