@@ -82,6 +82,27 @@ final class ResultTable {
 	}
 
 	/**
+	 * Premium plugins of the manifest with no result for some scenario (filled in by hand on a local site).
+	 *
+	 * @return string[] Entries like "facetwp:nf-only".
+	 */
+	public function missingPremium(): array {
+		$have = array();
+		foreach ( $this->rows as $row ) {
+			$have[ $row['plugin'] . ':' . $row['scenario'] ] = true;
+		}
+		$missing = array();
+		foreach ( PluginManifest::premiumIds() as $id ) {
+			foreach ( PluginManifest::SCENARIOS as $scenario ) {
+				if ( ! isset( $have[ $id . ':' . $scenario ] ) ) {
+					$missing[] = $id . ':' . $scenario;
+				}
+			}
+		}
+		return $missing;
+	}
+
+	/**
 	 * Markdown table, sorted by plugin, version and scenario.
 	 */
 	public function toMarkdown(): string {

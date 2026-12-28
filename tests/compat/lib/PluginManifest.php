@@ -78,6 +78,15 @@ final class PluginManifest {
 	}
 
 	/**
+	 * Ids of the premium plugins, which are checked by hand on a local site and never in CI.
+	 *
+	 * @return string[]
+	 */
+	public static function premiumIds(): array {
+		return array_values( array_filter( array_keys( self::plugins() ), static fn( string $id ): bool => ! self::isFree( $id ) ) );
+	}
+
+	/**
 	 * Free plugins that cannot run from wordpress.org in wp-env: they need an outside service (a search server, a Redis server), or are no longer distributed there (Timber is a Composer package).
 	 */
 	public const NEEDS_SERVICE = array( 'elasticpress', 'redis-cache', 'timber' );

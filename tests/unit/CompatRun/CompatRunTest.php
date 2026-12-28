@@ -102,4 +102,20 @@ final class CompatRunTest extends TestCase {
 			'unsupported bare' => array( array( 'relevanssi', '1', 'nf-only', 'unsupported' ) ),
 		);
 	}
+
+	/**
+	 * Premium plugins are the complement of the free ones and every scenario is open until a result is added.
+	 */
+	public function test_premium_ids_and_missing(): void {
+		$premium = PluginManifest::premiumIds();
+		$this->assertCount( 32, array_merge( $premium, PluginManifest::freeIds() ) );
+		$this->assertContains( 'facetwp', $premium );
+		$this->assertNotContains( 'relevanssi', $premium );
+
+		$table = new ResultTable();
+		$this->assertCount( count( $premium ) * count( PluginManifest::SCENARIOS ), $table->missingPremium() );
+		$table->add( 'facetwp', '4.3', 'nf-only', 'pass' );
+		$this->assertNotContains( 'facetwp:nf-only', $table->missingPremium() );
+		$this->assertContains( 'facetwp:acf-stage', $table->missingPremium() );
+	}
 }
