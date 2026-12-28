@@ -16,8 +16,14 @@ require_once dirname( __DIR__, 2 ) . '/compat/lib/PluginManifest.php';
 require_once dirname( __DIR__, 2 ) . '/compat/lib/QueryLogAudit.php';
 require_once dirname( __DIR__, 2 ) . '/compat/lib/ResultTable.php';
 
+/**
+ * Compatibility run core.
+ */
 final class CompatRunTest extends TestCase {
 
+	/**
+	 * The manifest lists every plugin of the design table.
+	 */
 	public function test_manifest_covers_design_table(): void {
 		$plugins = PluginManifest::plugins();
 		$this->assertCount( 33, $plugins );
@@ -26,16 +32,22 @@ final class CompatRunTest extends TestCase {
 		$this->assertNotContains( 'wpml', PluginManifest::freeIds() );
 	}
 
+	/**
+	 * The audit flags reads of NF-owned keys only.
+	 */
 	public function test_audit_flags_nf_owned_key_reads_only(): void {
 		$queries = array(
 			"SELECT meta_value FROM wp_postmeta WHERE post_id = 4 AND meta_key = 'subtitle'",
 			"SELECT meta_value FROM wp_postmeta WHERE post_id = 4 AND meta_key = '_yoast_wpseo_title'",
 			"UPDATE wp_postmeta SET meta_value = 'x' WHERE meta_key = 'subtitle'",
-			"SELECT * FROM wp_nf_str WHERE field_id = 3",
+			'SELECT * FROM wp_nf_str WHERE field_id = 3',
 		);
 		$this->assertSame( array( $queries[0] ), QueryLogAudit::violations( $queries, array( 'subtitle', '_subtitle' ) ) );
 	}
 
+	/**
+	 * The results table renders valid rows.
+	 */
 	public function test_results_table_validates_and_renders(): void {
 		$t = new ResultTable();
 		$t->add( 'relevanssi', '4.24', 'nf-only', ResultTable::PASS );
@@ -48,6 +60,8 @@ final class CompatRunTest extends TestCase {
 	}
 
 	/**
+	 * The results table refuses invalid rows.
+	 *
 	 * @dataProvider invalidResults
 	 * @param array<int, mixed> $args Arguments for add().
 	 */
@@ -57,15 +71,17 @@ final class CompatRunTest extends TestCase {
 	}
 
 	/**
+	 * Invalid argument sets.
+	 *
 	 * @return array<string, array<int, array<int, mixed>>>
 	 */
 	public static function invalidResults(): array {
 		return array(
-			'unknown plugin'  => array( array( 'nope', '1', 'nf-only', 'pass' ) ),
-			'premium in ci'   => array( array( 'facetwp', '4', 'nf-only', 'pass', '', true ) ),
-			'bad scenario'    => array( array( 'relevanssi', '1', 'other', 'pass' ) ),
-			'bad status'      => array( array( 'relevanssi', '1', 'nf-only', 'ok' ) ),
-			'no version'      => array( array( 'relevanssi', ' ', 'nf-only', 'pass' ) ),
+			'unknown plugin'   => array( array( 'nope', '1', 'nf-only', 'pass' ) ),
+			'premium in ci'    => array( array( 'facetwp', '4', 'nf-only', 'pass', '', true ) ),
+			'bad scenario'     => array( array( 'relevanssi', '1', 'other', 'pass' ) ),
+			'bad status'       => array( array( 'relevanssi', '1', 'nf-only', 'ok' ) ),
+			'no version'       => array( array( 'relevanssi', ' ', 'nf-only', 'pass' ) ),
 			'unsupported bare' => array( array( 'relevanssi', '1', 'nf-only', 'unsupported' ) ),
 		);
 	}
