@@ -13,12 +13,14 @@ const AREAS = ( process.env.NF_COMPAT_AREAS || 'SEO,Search and filtering' ).spli
 const ONLY = process.env.NF_COMPAT_ONLY ? process.env.NF_COMPAT_ONLY.split( ',' ) : null;
 const PHP_ERROR = /(Fatal error|Parse error|Warning|Notice|Deprecated):/;
 
-// Site scenarios: ACF (Secure Custom Fields) active or not, and the NF stage.
+// Site scenarios, in the order they run: ACF (Secure Custom Fields) active or not, and the NF stage.
 const SCENARIOS = {
 	'acf-stage': { acf: true, stage: 'shadow' },
 	'nf-only': { acf: false, stage: null },
 	'long-term-bridge': { acf: true, stage: 'read-nf' },
 };
+
+const HELPERS = 'wp-content/plugins/normalized-fields/tests/compat/bin';
 
 function wp( ...args ) {
 	return execFileSync( 'npx', [ 'wp-env', 'run', 'cli', 'wp', ...args ], {
@@ -36,7 +38,7 @@ function tryWp( ...args ) {
 }
 
 function logLines() {
-	const out = tryWp( 'eval', 'echo file_exists( WP_CONTENT_DIR . "/debug.log" ) ? file_get_contents( WP_CONTENT_DIR . "/debug.log" ) : "";' );
+	const out = wp( 'eval-file', `${ HELPERS }/php-log.php` );
 	return out.split( '\n' ).filter( ( line ) => PHP_ERROR.test( line ) );
 }
 
@@ -46,29 +48,31 @@ const plugins = JSON.parse(
 const results = [];
 
 test.beforeAll( () => {
-	wp( 'eval', '$d = WP_CONTENT_DIR . "/mu-plugins"; @mkdir( $d ); copy( WP_PLUGIN_DIR . "/normalized-fields/tests/compat/mu-plugins/nf-compat-probe.php", $d . "/nf-compat-probe.php" );' );
+	wp( 'eval-file', `${ HELPERS }/install-probe.php` );
+	wp( 'plugin', 'install', 'secure-custom-fields' );
 } );
 
 test.afterAll( () => {
+	tryWp( 'eval-file', `${ HELPERS }/install-probe.php`, 'remove' );
 	fs.mkdirSync( 'test-results', { recursive: true } );
 	fs.writeFileSync( 'test-results/compat-results.json', JSON.stringify( results, null, 2 ) );
 } );
 
-for ( const [ id, slug ] of Object.entries( plugins ) ) {
-	if ( ONLY && ! ONLY.includes( id ) ) {
-		continue;
-	}
-	for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
+// Scenarios in the outer loop, so the NF stage only ever moves forward (shadow, then read-nf, then NF only).
+for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
+	for ( const [ id, slug ] of Object.entries( plugins ) ) {
+		if ( ONLY && ! ONLY.includes( id ) ) {
+			continue;
+		}
 		test( `${ id } / ${ scenario }`, async ( { page } ) => {
 			const row = { plugin: id, scenario, version: '', status: 'fail', note: '' };
 			results.push( row );
 
 			// Set the scenario, then add the plugin.
 			if ( config.acf ) {
-				wp( 'plugin', 'install', 'secure-custom-fields', '--activate' );
-				if ( config.stage ) {
-					tryWp( 'nf', 'stage', '--all', config.stage );
-				}
+				wp( 'plugin', 'activate', 'secure-custom-fields' );
+				// A failing stage change fails the test: the scenario must run at the stage its name says.
+				wp( 'nf', 'stage', '--all', config.stage );
 			} else {
 				tryWp( 'plugin', 'deactivate', 'secure-custom-fields' );
 			}
@@ -89,7 +93,12 @@ for ( const [ id, slug ] of Object.entries( plugins ) ) {
 				// Write and read a value in one request, with the query log audited.
 				const probe = await ( await page.request.get( '/wp-admin/admin-ajax.php?action=nf_compat_probe&mode=create' ) ).json();
 				expect( probe.value ).toBe( 'hello compat' );
-				expect( probe.violations ).toEqual( [] );
+				expect( probe.acf ).toBe( config.acf );
+				// While ACF is still the source (shadow stage) it reads post meta by design.
+				const audited = 'shadow' !== config.stage;
+				if ( audited ) {
+					expect( probe.violations ).toEqual( [] );
+				}
 
 				// Front end.
 				const front = await page.request.get( probe.link );
@@ -104,7 +113,9 @@ for ( const [ id, slug ] of Object.entries( plugins ) ) {
 				await page.waitForFunction( () => ! window.wp.data.select( 'core/editor' ).isSavingPost() );
 				const after = await ( await page.request.get( `/wp-admin/admin-ajax.php?action=nf_compat_probe&mode=read&post=${ probe.post }` ) ).json();
 				expect( after.value ).toBe( 'hello compat' );
-				expect( after.violations ).toEqual( [] );
+				if ( audited ) {
+					expect( after.violations ).toEqual( [] );
+				}
 
 				expect( consoleErrors ).toEqual( [] );
 				expect( logLines().length ).toBe( phpBefore );

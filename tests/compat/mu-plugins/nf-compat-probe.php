@@ -2,7 +2,7 @@
 /**
  * Compatibility run only: a field collection, and an admin-ajax probe that writes and reads a value in-process.
  *
- * @package NF
+ * @package NormalizedFields
  */
 
 if ( ! defined( 'SAVEQUERIES' ) ) {
@@ -52,6 +52,8 @@ add_action(
 			);
 			update_field( 'compat_note', 'hello compat', $id );
 		}
+		// Cold cache, so the read really reaches storage and the audit can see it.
+		wp_cache_flush();
 		$wpdb->queries = array();
 		$value         = get_field( 'compat_note', $id );
 		apply_filters( 'the_content', get_post_field( 'post_content', $id ) );
@@ -65,6 +67,7 @@ add_action(
 				'post'       => $id,
 				'value'      => $value,
 				'link'       => get_permalink( $id ),
+				'acf'        => in_array( 'secure-custom-fields/secure-custom-fields.php', (array) get_option( 'active_plugins' ), true ),
 				'violations' => $violations,
 			)
 		);
