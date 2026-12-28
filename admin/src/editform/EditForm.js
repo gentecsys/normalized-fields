@@ -17,7 +17,6 @@ import { installAcfCompat } from '../acfCompat/acfCompat';
 import {
 	hostForm,
 	valuesToSend,
-	dirtyValues,
 	saveJustFinished,
 	startValue,
 } from './formHelpers';
@@ -123,18 +122,9 @@ export default function EditForm( {
 						}
 					}
 				}
-				// A second answer for the same form (the effect ran again) must not wipe what was typed meanwhile.
-				const before = live.current;
-				const kept = before.form
-					? dirtyValues(
-							before.form.collections.flatMap( ( c ) => c.fields ),
-							initial.current,
-							before.values
-					  )
-					: {};
 				initial.current = start;
 				setForm( res );
-				setValues( { ...start, ...kept, ...typed } );
+				setValues( { ...start, ...typed } );
 				setErrors( refused?.errors ?? {} );
 			} )
 			.catch( ( e ) => setLoadError( e.message ) );
