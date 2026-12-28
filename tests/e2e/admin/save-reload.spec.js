@@ -356,9 +356,10 @@ async function chooseMedia( form, label, button, title ) {
  */
 async function fill( page ) {
 	const form = nfForm( page );
-	await form
-		.getByLabel( 'Text field', { exact: true } )
-		.fill( `Hello ${ RUN }` );
+	const text = form.getByLabel( 'Text field', { exact: true } );
+	await text.fill( `Hello ${ RUN }` );
+	// Typed text goes to whichever element has focus; check it reached the field.
+	await expect( text ).toHaveValue( `Hello ${ RUN }` );
 	await form
 		.getByLabel( 'Textarea field', { exact: true } )
 		.fill( 'Line one\nLine two' );
@@ -825,6 +826,9 @@ test.describe( 'save and reload on every location', () => {
 	test( 'user add screen', async ( { page } ) => {
 		const loginName = `e2e_user_${ Date.now() }`;
 		await page.goto( '/wp-admin/user-new.php' );
+		// WordPress fills in a generated password once its strength meter has loaded, and on some versions moves
+		// focus to that field; typing before then can land in the password field instead of NF's.
+		await expect( page.locator( '#pass1' ) ).not.toHaveValue( '' );
 		await fill( page );
 		await page.locator( '#user_login' ).fill( loginName );
 		await page.locator( '#email' ).fill( `${ loginName }@example.com` );
