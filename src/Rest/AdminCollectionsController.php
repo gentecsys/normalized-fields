@@ -264,7 +264,9 @@ final class AdminCollectionsController {
 			(string) ( $existing['title'] ?? '' )
 		);
 		$existing['active'] = false;
-		$existing['fields'] = $this->rekey( (array) ( $existing['fields'] ?? array() ) );
+		$map                = array();
+		$existing['fields'] = $this->rekey( (array) ( $existing['fields'] ?? array() ), $map );
+		$existing['fields'] = $this->remapReferences( $existing['fields'], $map );
 		$group              = ( new CollectionSanitizer() )->sanitize( $existing );
 		if ( $group instanceof \WP_Error ) {
 			return $group;
@@ -375,20 +377,64 @@ final class AdminCollectionsController {
 	}
 
 	/**
-	 * Drop field keys so the sanitiser generates new ones, through `sub_fields`.
+	 * Give every field (and sub-field) a fresh key and record old key => new key.
 	 *
-	 * @param array<int,mixed> $fields Fields.
+	 * @param array<int,mixed>      $fields Fields.
+	 * @param array<string,string>  $map    Old key => new key, filled in.
 	 * @return array<int,mixed>
 	 */
-	private function rekey( array $fields ): array {
+	private function rekey( array $fields, array &$map ): array {
 		foreach ( $fields as $i => $field ) {
 			if ( is_array( $field ) ) {
-				unset( $field['key'] );
+				$new = 'field_' . strtolower( wp_generate_password( 13, false ) );
+				if ( isset( $field['key'] ) && is_string( $field['key'] ) && '' !== $field['key'] ) {
+					$map[ $field['key'] ] = $new;
+				}
+				$field['key'] = $new;
 				if ( isset( $field['sub_fields'] ) && is_array( $field['sub_fields'] ) ) {
-					$field['sub_fields'] = $this->rekey( $field['sub_fields'] );
+					$field['sub_fields'] = $this->rekey( $field['sub_fields'], $map );
 				}
 				$fields[ $i ] = $field;
 			}
+		}
+		return $fields;
+	}
+
+	/**
+	 * Point conditional logic rules and clone references at the new keys of the copy.
+	 *
+	 * @param array<int,mixed>     $fields Fields.
+	 * @param array<string,string> $map    Old key => new key.
+	 * @return array<int,mixed>
+	 */
+	private function remapReferences( array $fields, array $map ): array {
+		foreach ( $fields as $i => $field ) {
+			if ( ! is_array( $field ) ) {
+				continue;
+			}
+			if ( isset( $field['conditional_logic'] ) && is_array( $field['conditional_logic'] ) ) {
+				foreach ( $field['conditional_logic'] as $g => $rules ) {
+					if ( ! is_array( $rules ) ) {
+						continue;
+					}
+					foreach ( $rules as $r => $rule ) {
+						if ( is_array( $rule ) && isset( $rule['field'] ) && is_string( $rule['field'] ) && isset( $map[ $rule['field'] ] ) ) {
+							$field['conditional_logic'][ $g ][ $r ]['field'] = $map[ $rule['field'] ];
+						}
+					}
+				}
+			}
+			if ( isset( $field['clone'] ) && is_array( $field['clone'] ) ) {
+				foreach ( $field['clone'] as $c => $ref ) {
+					if ( is_string( $ref ) && isset( $map[ $ref ] ) ) {
+						$field['clone'][ $c ] = $map[ $ref ];
+					}
+				}
+			}
+			if ( isset( $field['sub_fields'] ) && is_array( $field['sub_fields'] ) ) {
+				$field['sub_fields'] = $this->remapReferences( $field['sub_fields'], $map );
+			}
+			$fields[ $i ] = $field;
 		}
 		return $fields;
 	}
