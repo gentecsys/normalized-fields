@@ -38,6 +38,19 @@ class PgsqlBackendTest extends TestCase {
 		return $db;
 	}
 
+	public function test_delete_limited_removes_at_most_the_limit_on_postgresql(): void {
+		$db = $this->backend();
+		for ( $i = 1; $i <= 12; $i++ ) {
+			$db->execute( 'INSERT INTO nf_fields (site_id, k, n) VALUES (?, ?, ?)', array( 7, 'k' . $i, $i % 3 ) );
+		}
+		$sql = $db->dialect()->deleteLimited( 'nf_fields', 'n IN (?, ?)', 3 );
+		$this->assertSame( 3, $db->execute( $sql, array( 1, 2 ) ) );
+		$this->assertSame( 3, $db->execute( $sql, array( 1, 2 ) ) );
+		$this->assertSame( 2, $db->execute( $sql, array( 1, 2 ) ) ); // 8 rows matched: 3 + 3 + 2.
+		$this->assertSame( 0, $db->execute( $sql, array( 1, 2 ) ) );
+		$this->assertSame( '4', (string) $db->select( 'SELECT COUNT(*) AS c FROM nf_fields' )[0]['c'] );
+	}
+
 	public function test_upsert_uses_on_conflict(): void {
 		$d = new PgsqlDialect();
 		$this->assertSame( 'INSERT INTO "t" ("a", "b", "c") VALUES (?, ?, ?) ON CONFLICT ("a", "b") DO UPDATE SET "c" = EXCLUDED."c"', $d->upsert( 't', array( 'a', 'b' ), array( 'c' ) ) );

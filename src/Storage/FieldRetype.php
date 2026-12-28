@@ -177,7 +177,7 @@ final class FieldRetype {
 		$in   = implode( ',', array_fill( 0, count( $ids ), '?' ) );
 		$done = true;
 		foreach ( array_merge( self::VALUE_TABLES, array( 'nf_rows' ) ) as $table ) {
-			$gone = $this->db->execute( 'DELETE FROM ' . $this->db->table( $table ) . ' WHERE field_id IN (' . $in . ') LIMIT ' . self::CHUNK, $ids );
+			$gone = $this->db->execute( $this->db->dialect()->deleteLimited( $this->db->table( $table ), 'field_id IN (' . $in . ')', self::CHUNK ), $ids );
 			if ( $gone >= self::CHUNK ) {
 				$done = false;
 			}

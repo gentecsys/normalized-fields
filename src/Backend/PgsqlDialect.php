@@ -70,6 +70,18 @@ final class PgsqlDialect implements DialectInterface {
 	}
 
 	/**
+	 * DELETE with a row cap: PostgreSQL has no LIMIT on DELETE, so pick the rows by ctid.
+	 *
+	 * @param string $table Physical table.
+	 * @param string $where Condition SQL.
+	 * @param int    $limit Maximum rows to delete.
+	 * @return string
+	 */
+	public function deleteLimited( string $table, string $where, int $limit ): string {
+		return 'DELETE FROM ' . $table . ' WHERE ctid IN (SELECT ctid FROM ' . $table . ' WHERE ' . $where . ' LIMIT ' . max( 1, $limit ) . ')';
+	}
+
+	/**
 	 * ORDER BY item with explicit null placement.
 	 *
 	 * @param string $column Column.

@@ -44,6 +44,16 @@ interface DialectInterface {
 	public function limit( int $limit, int $offset ): string;
 
 	/**
+	 * A DELETE statement that removes at most $limit rows matching $where.
+	 *
+	 * @param string $table Physical table (already quoted or prefixed).
+	 * @param string $where Condition SQL, with placeholders bound by the caller.
+	 * @param int    $limit Maximum rows to delete.
+	 * @return string
+	 */
+	public function deleteLimited( string $table, string $where, int $limit ): string;
+
+	/**
 	 * ORDER BY item with explicit null placement.
 	 *
 	 * @param string $column Column.

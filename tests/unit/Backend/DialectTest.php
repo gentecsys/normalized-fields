@@ -160,4 +160,18 @@ class DialectTest extends WP_UnitTestCase {
 		$sql    = $d->prefixMatch( $d->quoteIdentifier( 'name' ), 'abc!', $params );
 		$this->assertSame( array( 6 ), array_map( 'intval', array_column( nf_db()->select( "SELECT id FROM {$this->table} WHERE {$sql}", $params ), 'id' ) ) );
 	}
+
+	/**
+	 * A capped delete removes at most the limit and only matching rows; the PostgreSQL form selects by ctid.
+	 */
+	public function test_delete_limited(): void {
+		nf_db()->execute( "INSERT INTO {$this->table} (id, n, flags, name) VALUES (7, 5, 0, 'x'), (8, 5, 0, 'x'), (9, 5, 0, 'x')" );
+		$sql  = nf_db()->dialect()->deleteLimited( $this->table, 'n IN (?)', 2 );
+		$gone = nf_db()->execute( $sql, array( 5 ) );
+		$this->assertSame( 2, $gone );
+		$this->assertSame( 4, (int) nf_db()->select( "SELECT COUNT(*) AS c FROM {$this->table}" )[0]['c'] );
+		$pg = ( new \NF\Backend\PgsqlDialect() )->deleteLimited( 't', 'a = ?', 3 );
+		$this->assertSame( 'DELETE FROM t WHERE ctid IN (SELECT ctid FROM t WHERE a = ? LIMIT 3)', $pg );
+		$this->assertStringNotContainsString( 'LIMIT 3 LIMIT', $pg );
+	}
 }
