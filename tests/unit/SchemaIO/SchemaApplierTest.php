@@ -155,13 +155,18 @@ class SchemaApplierTest extends WP_UnitTestCase {
 		$repo->save( $this->group( array( $select ) ) );
 		$def  = ( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $select );
 		$post = self::factory()->post->create();
+		// The import commits, so a row of an earlier run may still be there.
+		$clean = static fn(): int => nf_db()->execute( 'DELETE FROM ' . nf_db()->table( 'nf_str' ) . ' WHERE field_id = ?', array( $def->id ) );
+		$clean();
 		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_str' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, 'a' ) );
 		$out = ( new SchemaApplier( $repo ) )->apply( array( $this->group( array( array( 'multiple' => 1 ) + $select ) ) ), array(), 'update', false, true );
 		$this->assertSame( 'updated', $out['results'][0]['action'] );
 		$after = \NF\Plugin::fields()->byKey( $select['key'] );
+		$left  = \NF\Plugin::retype()->valueCount( $after );
+		$clean();
 		$this->assertTrue( $after->multi );
 		$this->assertSame( $def->id, $after->id );
-		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $after ) );
+		$this->assertSame( 1, $left );
 	}
 
 	/**
