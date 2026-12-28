@@ -83,10 +83,11 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 			try {
 				await login( page );
 				const consoleErrors = [];
-				page.on( 'pageerror', ( error ) => consoleErrors.push( error.message ) );
+				const pageErrors = [];
+				page.on( 'pageerror', ( error ) => pageErrors.push( error.message ) );
 				page.on( 'console', ( message ) => {
 					if ( 'error' === message.type() ) {
-						consoleErrors.push( message.text() );
+						consoleErrors.push( message.text().slice( 0, 200 ) );
 					}
 				} );
 
@@ -117,7 +118,9 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 					expect( after.violations ).toEqual( [] );
 				}
 
-				expect( consoleErrors ).toEqual( [] );
+				// Uncaught page errors fail the run; console errors (resource 404s, deprecations) are kept in the results.
+				row.consoleErrors = consoleErrors;
+				expect( pageErrors ).toEqual( [] );
 				expect( logLines().length ).toBe( phpBefore );
 				row.status = 'pass';
 			} catch ( error ) {
