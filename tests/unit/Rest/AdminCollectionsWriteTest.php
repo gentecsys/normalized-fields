@@ -358,7 +358,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 				),
 			),
 		);
-		$orig = $this->send( $server, 'POST', '/nf/v1/admin/collections', $body );
+		$orig   = $this->send( $server, 'POST', '/nf/v1/admin/collections', $body );
 		$this->assertSame( 201, $orig->get_status() );
 		$orig = $orig->get_data();
 		$copy = $this->send( $server, 'POST', '/nf/v1/admin/collections/' . $orig['key'] . '/duplicate' )->get_data();
