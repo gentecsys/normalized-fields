@@ -14,7 +14,7 @@ namespace NF\Tests\Compat;
  */
 final class PluginManifest {
 
-	public const SCENARIOS = array( 'acf-stage', 'nf-only', 'long-term-bridge' );
+	public const SCENARIOS = array( 'acf-stage', 'acf-verify', 'long-term-bridge', 'bridge-standalone', 'nf-only' );
 
 	/**
 	 * Plugins: id => area, name, wordpress.org slug (null for premium).
