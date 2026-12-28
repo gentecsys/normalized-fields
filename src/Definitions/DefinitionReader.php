@@ -205,16 +205,30 @@ final class DefinitionReader {
 	 * @return bool False when the write was skipped or failed.
 	 */
 	public static function put( DefinitionKind $kind, string $key, array $settings ): bool {
-		$defs = self::all( $kind );
-		if ( self::STATE_OK !== self::state() ) {
+		if ( self::STATE_OK !== self::stateAfterRead( $kind ) ) {
 			return false;
 		}
-		$defs[ $key ] = $settings;
-		return self::replace( $kind, $defs );
+		if ( array() !== self::legacy( $kind ) ) {
+			// Definitions still in options: move them all into the table with this one.
+			$defs         = self::all( $kind );
+			$defs[ $key ] = $settings;
+			return self::replace( $kind, $defs );
+		}
+		if ( self::schemaPending() ) {
+			return false;
+		}
+		try {
+			$ok = self::store()->put( $kind, $key, $settings, (bool) ( $settings['active'] ?? true ) );
+		} catch ( PgsqlUnavailableException $e ) {
+			self::fallback( get_current_blog_id() );
+			return false;
+		}
+		self::afterOwnWrite();
+		return $ok;
 	}
 
 	/**
-	 * Delete one definition.
+	 * Delete one definition. Only its own row is deleted; a definition another request saved meanwhile stays.
 	 *
 	 * @param DefinitionKind $kind Kind.
 	 * @param string         $key  Definition key.
@@ -225,8 +239,42 @@ final class DefinitionReader {
 		if ( self::STATE_OK !== self::state() || ! isset( $defs[ $key ] ) ) {
 			return false;
 		}
-		unset( $defs[ $key ] );
-		return self::replace( $kind, $defs );
+		if ( array() !== self::legacy( $kind ) ) {
+			unset( $defs[ $key ] );
+			return self::replace( $kind, $defs );
+		}
+		if ( self::schemaPending() ) {
+			return false;
+		}
+		try {
+			$ok = self::store()->delete( $kind, $key );
+		} catch ( PgsqlUnavailableException $e ) {
+			self::fallback( get_current_blog_id() );
+			return false;
+		}
+		self::afterOwnWrite();
+		return $ok;
+	}
+
+	/**
+	 * Read a kind once so the state says whether the backend is reachable, then return that state.
+	 *
+	 * @param DefinitionKind $kind Kind.
+	 * @return string One of the STATE_ constants.
+	 */
+	private static function stateAfterRead( DefinitionKind $kind ): string {
+		self::all( $kind );
+		return self::state();
+	}
+
+	/**
+	 * Clear what was read and refresh the last-good copy after a single-row write.
+	 *
+	 * @return void
+	 */
+	private static function afterOwnWrite(): void {
+		self::forget();
+		self::refreshSnapshot();
 	}
 
 	/**

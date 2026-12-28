@@ -236,4 +236,31 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 		$this->assertWPError( $page );
 		$this->assertSame( 'nf_definitions_unavailable', $page->get_error_code() );
 	}
+
+	/**
+	 * A save of one definition leaves a row another request added after this request read the set.
+	 */
+	public function test_put_keeps_row_added_behind_the_cache(): void {
+		$kind = DefinitionKind::PostType;
+		$this->assertTrue( DefinitionReader::put( $kind, 'a', array( 'label' => 'A' ) ) );
+		DefinitionReader::all( $kind ); // Warm the request cache.
+		( new \NF\Definitions\DefinitionStore( nf_db() ) )->put( $kind, 'b', array( 'label' => 'B' ) );
+		$this->assertTrue( DefinitionReader::put( $kind, 'c', array( 'label' => 'C' ) ) );
+		DefinitionReader::forget();
+		$this->assertSame( array( 'a', 'b', 'c' ), array_keys( DefinitionReader::all( $kind ) ) );
+	}
+
+	/**
+	 * A removal deletes only its own row.
+	 */
+	public function test_remove_keeps_row_added_behind_the_cache(): void {
+		$kind = DefinitionKind::PostType;
+		DefinitionReader::put( $kind, 'a', array( 'label' => 'A' ) );
+		DefinitionReader::put( $kind, 'c', array( 'label' => 'C' ) );
+		DefinitionReader::all( $kind );
+		( new \NF\Definitions\DefinitionStore( nf_db() ) )->put( $kind, 'b', array( 'label' => 'B' ) );
+		$this->assertTrue( DefinitionReader::remove( $kind, 'a' ) );
+		DefinitionReader::forget();
+		$this->assertSame( array( 'b', 'c' ), array_keys( DefinitionReader::all( $kind ) ) );
+	}
 }
