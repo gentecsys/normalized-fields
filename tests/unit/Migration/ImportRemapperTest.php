@@ -483,6 +483,8 @@ class ImportRemapperTest extends WP_UnitTestCase {
 			),
 		);
 		$remap = new ImportRemapper( $store, static fn(): array => $defs );
+		add_action( 'import_start', array( $remap, 'start' ) );
+		add_action( 'import_end', array( $remap, 'onEnd' ) );
 
 		$importer = new class( $remap ) {
 			/**
@@ -513,7 +515,7 @@ class ImportRemapperTest extends WP_UnitTestCase {
 			 * Fire the start as the importer's import_start does.
 			 */
 			public function begin(): void {
-				$this->remap->start();
+				do_action( 'import_start' );
 			}
 		};
 		$importer->begin();
@@ -527,8 +529,20 @@ class ImportRemapperTest extends WP_UnitTestCase {
 		$remap->onImported( 2020, 20 );
 		$store->set( ObjectType::Post, 2020, 'field_t46b_tax', array( 5, 6, 9 ) );
 		$store->set( ObjectType::Post, 2020, 'field_t46b_usr', 3 );
+		$remap->onRawPost(
+			array(
+				'post_id'   => 21,
+				'post_type' => 'post',
+			)
+		);
+		$remap->onInsert( 2021, (object) array( 'post_type' => 'post' ), false );
+		$remap->onImported( 2021, 21 );
+		$store->set( ObjectType::Post, 2021, 'field_t46b_usr', 2 );
 
-		$remap->onEnd();
+		do_action( 'import_end' );
+		remove_action( 'import_start', array( $remap, 'start' ) );
+		remove_action( 'import_end', array( $remap, 'onEnd' ) );
+		$this->assertSame( 12, $store->get( ObjectType::Post, 2021, 'field_t46b_usr' ), 'A mapped user is rewritten.' );
 
 		$this->assertSame( array( 105, 106, 9 ), $store->get( ObjectType::Post, 2020, 'field_t46b_tax' ) );
 		$this->assertSame( 3, $store->get( ObjectType::Post, 2020, 'field_t46b_usr' ), 'An unmapped user stays as stored.' );

@@ -150,7 +150,7 @@ final class ImportRemapper {
 	 */
 	public function start(): void {
 		$this->reset();
-		foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 6 ) as $frame ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace
+		foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 12 ) as $frame ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace
 			$object = $frame['object'] ?? null;
 			if ( is_object( $object ) && property_exists( $object, 'processed_terms' ) && property_exists( $object, 'processed_authors' ) ) {
 				$this->importer = $object;
