@@ -117,8 +117,8 @@ final class LocalSync {
 				}
 				try {
 					$registrar->ensure( $field );
-				} catch ( \InvalidArgumentException $e ) {
-					// Type changes are applied by the registrar; anything it still cannot register is skipped, not fatal.
+				} catch ( \InvalidArgumentException | \RuntimeException $e ) {
+					// Type changes are applied by the registrar; anything it still cannot register or retype is listed, not fatal.
 					$conflicts[ (string) $field['key'] ] = (string) ( $field['name'] ?? '' );
 				}
 			}

@@ -65,6 +65,18 @@ class MysqlDialect implements DialectInterface {
 	}
 
 	/**
+	 * DELETE with a row cap (MySQL supports LIMIT on single-table DELETE).
+	 *
+	 * @param string $table Physical table.
+	 * @param string $where Condition SQL.
+	 * @param int    $limit Maximum rows to delete.
+	 * @return string
+	 */
+	public function deleteLimited( string $table, string $where, int $limit ): string {
+		return 'DELETE FROM ' . $table . ' WHERE ' . $where . ' LIMIT ' . max( 1, $limit );
+	}
+
+	/**
 	 * Explicit null placement (MySQL has no NULLS FIRST/LAST).
 	 *
 	 * @param string $column Column.
