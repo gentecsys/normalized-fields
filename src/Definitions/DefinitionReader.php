@@ -197,7 +197,7 @@ final class DefinitionReader {
 	}
 
 	/**
-	 * Create or replace one definition. Definitions an earlier version kept in options are moved into the table first.
+	 * Create or replace one definition. Only its own row is written; a definition another request saved meanwhile stays.
 	 *
 	 * @param DefinitionKind      $kind     Kind.
 	 * @param string              $key      Definition key.
@@ -205,28 +205,63 @@ final class DefinitionReader {
 	 * @return bool False when the write was skipped or failed.
 	 */
 	public static function put( DefinitionKind $kind, string $key, array $settings ): bool {
-		$defs = self::all( $kind );
-		if ( self::STATE_OK !== self::state() ) {
-			return false;
-		}
-		$defs[ $key ] = $settings;
-		return self::replace( $kind, $defs );
+		return self::change( $kind, array( $key => $settings ) );
 	}
 
 	/**
-	 * Delete one definition.
+	 * Delete one definition. Only its own row is deleted.
 	 *
 	 * @param DefinitionKind $kind Kind.
 	 * @param string         $key  Definition key.
 	 * @return bool False when it did not exist or the write failed.
 	 */
 	public static function remove( DefinitionKind $kind, string $key ): bool {
-		$defs = self::all( $kind );
-		if ( self::STATE_OK !== self::state() || ! isset( $defs[ $key ] ) ) {
+		return isset( self::all( $kind )[ $key ] ) && self::change( $kind, array(), array( $key ) );
+	}
+
+	/**
+	 * Write and delete the named definitions and leave every other row alone. Definitions an earlier version kept in
+	 * options are moved into the table first. Nothing is deleted when a write failed, so a rename cannot lose a definition.
+	 *
+	 * @param DefinitionKind                        $kind   Kind.
+	 * @param array<int|string,array<string,mixed>> $put    Settings by key; `active` says whether a definition is on (default on).
+	 * @param array<int,int|string>                 $remove Keys to delete.
+	 * @return bool False when a write was skipped or failed (schema behind, backend unreachable, database error).
+	 */
+	public static function change( DefinitionKind $kind, array $put, array $remove = array() ): bool {
+		self::all( $kind ); // The state is known after a read.
+		if ( self::STATE_OK !== self::state() || self::schemaPending() ) {
 			return false;
 		}
-		unset( $defs[ $key ] );
-		return self::replace( $kind, $defs );
+		$store = self::store();
+		$ok    = true;
+		try {
+			$legacy = self::legacy( $kind );
+			if ( array() !== $legacy && array() === $store->all( $kind ) ) {
+				$put   += array_diff_key( $legacy, array_flip( $remove ) );
+				$remove = array_diff( $remove, array_keys( $legacy ) ); // These have no row yet: they are just not moved.
+			}
+			foreach ( $put as $key => $settings ) {
+				$ok = $store->put( $kind, (string) $key, $settings, (bool) ( $settings['active'] ?? true ) ) && $ok;
+			}
+			foreach ( $ok ? $remove : array() as $key ) {
+				$ok = $store->delete( $kind, (string) $key ) && $ok;
+			}
+		} catch ( PgsqlUnavailableException $e ) {
+			self::forget();
+			self::fallback( get_current_blog_id() );
+			return false;
+		}
+		self::forget();
+		if ( $ok ) {
+			foreach ( array() !== $legacy ? self::LEGACY[ $kind->value ] : array() as $option ) {
+				if ( '' !== $option ) {
+					delete_option( $option );
+				}
+			}
+		}
+		self::refreshSnapshot();
+		return $ok;
 	}
 
 	/**

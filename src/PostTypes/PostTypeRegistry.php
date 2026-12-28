@@ -84,9 +84,8 @@ final class PostTypeRegistry {
 			return $def;
 		}
 		$old = $stored[ $existing ] ?? null;
-
-		$stored[ $def['key'] ] = $def;
-		if ( ! $this->persist( $stored, $this->urlChanged( $old, $def ) ) ) {
+		$ok  = DefinitionReader::put( DefinitionKind::PostType, $def['key'], $def );
+		if ( ! $this->written( $ok, $this->urlChanged( $old, $def ) ) ) {
 			return $this->unavailable();
 		}
 		return $def;
@@ -114,11 +113,7 @@ final class PostTypeRegistry {
 		if ( $def['key'] === $old ) {
 			return $this->save( $input, $old );
 		}
-		$next = array();
-		foreach ( $stored as $key => $existing ) {
-			$next[ $key === $old ? $def['key'] : $key ] = $key === $old ? $def : $existing;
-		}
-		if ( ! $this->persist( $next, true ) ) {
+		if ( ! $this->written( DefinitionReader::change( DefinitionKind::PostType, array( $def['key'] => $def ), array( $old ) ), true ) ) {
 			return $this->unavailable();
 		}
 		return $def;
@@ -161,7 +156,7 @@ final class PostTypeRegistry {
 				$stale = $stale || $this->urlChanged( $old, $new );
 			}
 		}
-		if ( ! $this->persist( $out, $stale, false ) ) {
+		if ( ! $this->written( DefinitionReader::replace( DefinitionKind::PostType, $out ), $stale, false ) ) {
 			return array(
 				'saved'  => array(),
 				'errors' => array( 'definitions' ),
@@ -184,9 +179,7 @@ final class PostTypeRegistry {
 		if ( ! isset( $stored[ $key ] ) ) {
 			return false;
 		}
-		$was = $stored[ $key ];
-		unset( $stored[ $key ] );
-		return $this->persist( $stored, ! empty( $was['active'] ) );
+		return $this->written( DefinitionReader::remove( DefinitionKind::PostType, $key ), ! empty( $stored[ $key ]['active'] ) );
 	}
 
 	/**
@@ -280,17 +273,19 @@ final class PostTypeRegistry {
 	}
 
 	/**
-	 * Store the definitions and mark the rewrite rules stale when needed.
+	 * After a write: mark the rewrite rules stale when needed and tell listeners. Works from the definitions read back,
+	 * so one that another request saved meanwhile is included.
 	 *
-	 * @param array<string,array<string,mixed>> $stored Definitions by key.
-	 * @param bool                              $stale  Whether a URL-affecting setting changed.
-	 * @param bool                              $notify Fire `nf/post_types/saved`; false when reading a file back.
+	 * @param bool $ok     Whether the write succeeded.
+	 * @param bool $stale  Whether a URL-affecting setting changed.
+	 * @param bool $notify Fire `nf/post_types/saved`; false when reading a file back.
 	 * @return bool False when the table could not be written (schema behind or database error); nothing else happens then.
 	 */
-	private function persist( array $stored, bool $stale, bool $notify = true ): bool {
-		if ( ! DefinitionReader::replace( DefinitionKind::PostType, $stored ) ) {
+	private function written( bool $ok, bool $stale, bool $notify = true ): bool {
+		if ( ! $ok ) {
 			return false;
 		}
+		$stored = $this->all();
 		PostTypeCaps::sync( $stored );
 		if ( $stale ) {
 			// Autoloaded, so the registrar reads it from the options already loaded and an idle site pays no query.

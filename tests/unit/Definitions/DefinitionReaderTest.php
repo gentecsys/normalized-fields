@@ -236,4 +236,110 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 		$this->assertWPError( $page );
 		$this->assertSame( 'nf_definitions_unavailable', $page->get_error_code() );
 	}
+
+	/**
+	 * A save of one definition leaves a row another request added after this request read the set.
+	 */
+	public function test_put_keeps_row_added_behind_the_cache(): void {
+		$kind = DefinitionKind::PostType;
+		$this->assertTrue( DefinitionReader::put( $kind, 'a', array( 'label' => 'A' ) ) );
+		DefinitionReader::all( $kind ); // Warm the request cache.
+		( new \NF\Definitions\DefinitionStore( nf_db() ) )->put( $kind, 'b', array( 'label' => 'B' ) );
+		$this->assertTrue( DefinitionReader::put( $kind, 'c', array( 'label' => 'C' ) ) );
+		DefinitionReader::forget();
+		$this->assertSame( array( 'a', 'b', 'c' ), array_keys( DefinitionReader::all( $kind ) ) );
+	}
+
+	/**
+	 * A removal deletes only its own row.
+	 */
+	public function test_remove_keeps_row_added_behind_the_cache(): void {
+		$kind = DefinitionKind::PostType;
+		DefinitionReader::put( $kind, 'a', array( 'label' => 'A' ) );
+		DefinitionReader::put( $kind, 'c', array( 'label' => 'C' ) );
+		DefinitionReader::all( $kind );
+		( new \NF\Definitions\DefinitionStore( nf_db() ) )->put( $kind, 'b', array( 'label' => 'B' ) );
+		$this->assertTrue( DefinitionReader::remove( $kind, 'a' ) );
+		DefinitionReader::forget();
+		$this->assertSame( array( 'b', 'c' ), array_keys( DefinitionReader::all( $kind ) ) );
+	}
+
+	/**
+	 * Post types, taxonomies and options pages: create, rename and delete leave a row added behind the cache, and
+	 * listeners get it too.
+	 */
+	public function test_registries_keep_rows_added_behind_the_cache(): void {
+		$store = new \NF\Definitions\DefinitionStore( nf_db() );
+		$types = new PostTypeRegistry();
+		$taxes = new TaxonomyRegistry();
+		$pages = new \NF\Admin\OptionsPageRegistry();
+		$types->save( $this->input( 'nfdr_one', 'One', 'Ones' ) );
+		$taxes->save( $this->input( 'nfdr_tax', 'Tax', 'Taxes', array( 'object_types' => array( 'post' ) ) ) );
+		$pages->save( array( 'title' => 'Parent page' ) );
+		$pages->save(
+			array(
+				'title'  => 'Child page',
+				'parent' => 'parent-page',
+			)
+		);
+		$seen = array();
+		foreach ( array( 'post_types', 'taxonomies', 'options_pages' ) as $name ) {
+			add_action(
+				"nf/$name/saved",
+				static function ( array $stored ) use ( &$seen, $name ): void {
+					$seen[ $name ] = array_map( 'strval', array_keys( $stored ) );
+				}
+			);
+		}
+		$other = function ( string $n ) use ( $types, $taxes, $pages, $store ): void {
+			$types->all();
+			$taxes->all();
+			$pages->stored();
+			$store->put( DefinitionKind::PostType, "nfdr_p$n", array( 'key' => "nfdr_p$n" ) + $this->input( '', 'P', 'Ps' ) );
+			$store->put( DefinitionKind::Taxonomy, "nfdr_t$n", array( 'key' => "nfdr_t$n" ) + $this->input( '', 'T', 'Ts' ) );
+			$store->put( DefinitionKind::OptionsPage, "other-$n", array( 'title' => "Other $n" ) );
+		};
+
+		$other( '1' );
+		$this->assertIsArray( $types->save( $this->input( 'nfdr_two', 'Two', 'Twos' ) ) );
+		$this->assertIsArray( $taxes->save( $this->input( 'nfdr_tax2', 'Tax2', 'Taxes2', array( 'object_types' => array( 'post' ) ) ) ) );
+		$this->assertIsArray( $pages->save( array( 'title' => 'Second page' ) ) );
+		$this->assertContains( 'nfdr_p1', $seen['post_types'] );
+		$this->assertContains( 'nfdr_t1', $seen['taxonomies'] );
+		$this->assertContains( 'other-1', $seen['options_pages'] );
+
+		$other( '2' );
+		$this->assertIsArray( $types->rekey( 'nfdr_one', array( 'key' => 'nfdr_uno' ) ) );
+		$this->assertIsArray( $pages->save( array( 'slug' => 'top-page' ), 'parent-page' ) );
+		$this->assertTrue( $taxes->delete( 'nfdr_tax' ) );
+
+		$other( '3' );
+		$this->assertTrue( $types->delete( 'nfdr_two' ) );
+		$this->assertTrue( $pages->delete( 'second-page' ) );
+
+		DefinitionReader::forget();
+		$this->assertEqualsCanonicalizing( array( 'nfdr_uno', 'nfdr_p1', 'nfdr_p2', 'nfdr_p3' ), array_keys( $types->all() ) );
+		$this->assertEqualsCanonicalizing( array( 'nfdr_tax2', 'nfdr_t1', 'nfdr_t2', 'nfdr_t3' ), array_keys( $taxes->all() ) );
+		$this->assertEqualsCanonicalizing( array( 'top-page', 'child-page', 'other-1', 'other-2', 'other-3' ), array_keys( $pages->stored() ) );
+		$this->assertSame( 'top-page', $pages->stored()['child-page']['parent'] );
+	}
+
+	/**
+	 * Deleting a definition still kept in options moves the others and does not bring it back.
+	 */
+	public function test_remove_moves_the_other_legacy_definitions(): void {
+		$defs = array();
+		foreach ( array( 'group_a', 'group_b' ) as $key ) {
+			$defs[ $key ] = array(
+				'key'    => $key,
+				'title'  => $key,
+				'fields' => array(),
+			);
+		}
+		update_option( 'nf_collections', $defs, false );
+		DefinitionReader::forget();
+		$this->assertTrue( DefinitionReader::remove( DefinitionKind::Collection, 'group_a' ) );
+		$this->assertFalse( get_option( 'nf_collections' ) );
+		$this->assertSame( array( 'group_b' ), array_keys( DefinitionReader::all( DefinitionKind::Collection ) ) );
+	}
 }

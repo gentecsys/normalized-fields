@@ -83,9 +83,8 @@ final class TaxonomyRegistry {
 		if ( is_wp_error( $def ) ) {
 			return $def;
 		}
-		$old                   = $stored[ $existing ] ?? null;
-		$stored[ $def['key'] ] = $def;
-		if ( ! $this->persist( $stored, $this->urlChanged( $old, $def ) ) ) {
+		$ok = DefinitionReader::put( DefinitionKind::Taxonomy, $def['key'], $def );
+		if ( ! $this->written( $ok, $this->urlChanged( $stored[ $existing ] ?? null, $def ) ) ) {
 			return new \WP_Error( 'nf_definitions_unavailable', __( 'The taxonomy could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		return $def;
@@ -102,9 +101,7 @@ final class TaxonomyRegistry {
 		if ( ! isset( $stored[ $key ] ) ) {
 			return false;
 		}
-		$was = $stored[ $key ];
-		unset( $stored[ $key ] );
-		return $this->persist( $stored, ! empty( $was['active'] ) );
+		return $this->written( DefinitionReader::remove( DefinitionKind::Taxonomy, $key ), ! empty( $stored[ $key ]['active'] ) );
 	}
 
 	/**
@@ -202,16 +199,18 @@ final class TaxonomyRegistry {
 	}
 
 	/**
-	 * Store the definitions and mark the rewrite rules stale when needed.
+	 * After a write: mark the rewrite rules stale when needed and tell listeners. Works from the definitions read back,
+	 * so one that another request saved meanwhile is included.
 	 *
-	 * @param array<string,array<string,mixed>> $stored Definitions by key.
-	 * @param bool                              $stale  Whether a URL-affecting setting changed.
+	 * @param bool $ok    Whether the write succeeded.
+	 * @param bool $stale Whether a URL-affecting setting changed.
 	 * @return bool False when the table could not be written (schema behind or database error); nothing else happens then.
 	 */
-	private function persist( array $stored, bool $stale ): bool {
-		if ( ! DefinitionReader::replace( DefinitionKind::Taxonomy, $stored ) ) {
+	private function written( bool $ok, bool $stale ): bool {
+		if ( ! $ok ) {
 			return false;
 		}
+		$stored = $this->all();
 		if ( $stale ) {
 			// Autoloaded, so the registrar reads it from the options already loaded and an idle site pays no query.
 			delete_option( self::FLUSH );
