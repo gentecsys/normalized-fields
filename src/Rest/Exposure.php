@@ -126,8 +126,12 @@ final class Exposure {
 		$clean = function ( array $row ) use ( $subs ): array {
 			$out = array();
 			foreach ( $subs as $name => $sub ) {
+				// Raw rows are keyed by sub-field key, formatted ones by name: accept both.
+				$key = (string) ( $sub['key'] ?? '' );
 				if ( array_key_exists( $name, $row ) ) {
 					$out[ $name ] = $this->project( $sub, $row[ $name ], array() );
+				} elseif ( '' !== $key && array_key_exists( $key, $row ) ) {
+					$out[ $name ] = $this->project( $sub, $row[ $key ], array() );
 				}
 			}
 			return $out;
