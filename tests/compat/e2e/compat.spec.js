@@ -13,11 +13,12 @@ const AREAS = ( process.env.NF_COMPAT_AREAS || 'SEO,Search and filtering' ).spli
 const ONLY = process.env.NF_COMPAT_ONLY ? process.env.NF_COMPAT_ONLY.split( ',' ) : null;
 const PHP_ERROR = /(Fatal error|Parse error|Warning|Notice|Deprecated):/;
 
-// Site scenarios, in the order they run: ACF (Secure Custom Fields) active or not, and the NF stage.
+// Site scenarios, in the order they run: ACF (Secure Custom Fields) active or not, and the NF stage. The stage only
+// moves forward: shadow (ACF is the source), then read-nf (NF is the source, ACF stays), then ACF switched off.
 const SCENARIOS = {
 	'acf-stage': { acf: true, stage: 'shadow' },
-	'nf-only': { acf: false, stage: null },
 	'long-term-bridge': { acf: true, stage: 'read-nf' },
+	'nf-only': { acf: false, stage: null },
 };
 
 const HELPERS = 'wp-content/plugins/normalized-fields/tests/compat/bin';
