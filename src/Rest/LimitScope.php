@@ -35,6 +35,26 @@ final class LimitScope {
 	}
 
 	/**
+	 * Password-protected posts to leave out of a query: all of them for a limited requester, otherwise the ones the
+	 * user may not edit.
+	 *
+	 * @param string $post_type Post type.
+	 * @param bool   $limited   Whether the visitor limits apply.
+	 * @return int[]|null Null when there are more than the cap.
+	 */
+	public static function hiddenIds( string $post_type, bool $limited ): ?array {
+		$type = get_post_type_object( $post_type );
+		if ( ! $limited && $type instanceof \WP_Post_Type && current_user_can( $type->cap->edit_others_posts ) && current_user_can( $type->cap->edit_published_posts ) ) {
+			return array();
+		}
+		$ids = self::protectedIds( $post_type );
+		if ( $limited || null === $ids ) {
+			return $ids;
+		}
+		return array_values( array_filter( $ids, static fn( int $id ): bool => ! current_user_can( 'edit_post', $id ) ) );
+	}
+
+	/**
 	 * IDs of published, password-protected posts of a type. A limited query leaves them out, so filters, counts and
 	 * facets cannot be used to guess their values. A core table, so `$wpdb` and no join with NF tables.
 	 *

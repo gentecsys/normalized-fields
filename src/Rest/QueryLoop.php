@@ -159,7 +159,7 @@ final class QueryLoop {
 		$key      = self::key( array( 'page', $spec, $type, $status, $offset, $per_page ) );
 		$page     = wp_cache_get( $key, self::GROUP );
 		if ( ! is_array( $page ) ) {
-			$page = $this->query->matchingPage( $spec, $type, $status, $offset, $per_page );
+			$page = $this->query->matchingPage( $spec, $type, $status, $offset, $per_page, true );
 			if ( ! is_array( $page ) ) {
 				do_action( 'nf/query_loop/refused', $page, $type ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				$vars['post__in'] = array( 0 );
