@@ -78,9 +78,9 @@ final class PluginManifest {
 	}
 
 	/**
-	 * Free plugins that need an outside service (a search server, a Redis server) and cannot run in wp-env.
+	 * Free plugins that cannot run from wordpress.org in wp-env: they need an outside service (a search server, a Redis server), or are no longer distributed there (Timber is a Composer package).
 	 */
-	public const NEEDS_SERVICE = array( 'elasticpress', 'redis-cache' );
+	public const NEEDS_SERVICE = array( 'elasticpress', 'redis-cache', 'timber' );
 
 	/**
 	 * Free plugins of the given areas that the wp-env harness can run, with their wordpress.org slug.
