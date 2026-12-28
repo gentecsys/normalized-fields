@@ -31,11 +31,25 @@ const SCENARIOS = {
 
 const HELPERS = 'wp-content/plugins/normalized-fields/tests/compat/bin';
 
+// A dropped connection between wp-env and its container says nothing about the plugin under test: retry once.
+const TRANSIENT = /Socket closed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN/;
+
 function wp( ...args ) {
-	return execFileSync( 'npx', [ 'wp-env', 'run', 'cli', 'wp', ...args ], {
-		encoding: 'utf8',
-		stdio: [ 'ignore', 'pipe', 'pipe' ],
-	} );
+	const run = () =>
+		execFileSync( 'npx', [ 'wp-env', 'run', 'cli', 'wp', ...args ], {
+			encoding: 'utf8',
+			stdio: [ 'ignore', 'pipe', 'pipe' ],
+		} );
+	try {
+		return run();
+	} catch ( error ) {
+		if (
+			! TRANSIENT.test( `${ error.message } ${ error.stderr || '' }` )
+		) {
+			throw error;
+		}
+		return run();
+	}
 }
 
 function tryWp( ...args ) {
