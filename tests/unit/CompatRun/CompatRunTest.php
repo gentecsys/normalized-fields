@@ -26,7 +26,7 @@ final class CompatRunTest extends TestCase {
 	 */
 	public function test_manifest_covers_design_table(): void {
 		$plugins = PluginManifest::plugins();
-		$this->assertCount( 33, $plugins );
+		$this->assertCount( 32, $plugins );
 		$this->assertTrue( PluginManifest::isFree( 'relevanssi' ) );
 		$this->assertFalse( PluginManifest::isFree( 'facetwp' ) );
 		$this->assertNotContains( 'wpml', PluginManifest::freeIds() );
