@@ -51,44 +51,63 @@ class RouteAccessSweepTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Admin and write routes answer 401 or 403 to a visitor and a subscriber.
+	 * A value that matches a route placeholder's own pattern.
+	 *
+	 * @param string $pattern The placeholder's regex.
+	 * @return string
+	 */
+	private function sample( string $pattern ): string {
+		foreach ( array( '1', 'post', 'group_sweep', 'field_sweep', 'from-mysql', 'sweep' ) as $candidate ) {
+			if ( 1 === preg_match( '#^(?:' . $pattern . ')$#', $candidate ) ) {
+				return $candidate;
+			}
+		}
+		return '1';
+	}
+
+	/**
+	 * Every non-public route's permission check refuses a visitor and a subscriber.
+	 *
+	 * The check is called directly: WordPress validates arguments before it asks for permission,
+	 * so dispatching an empty request would stop at a 400 and prove nothing about access.
 	 */
 	public function test_non_public_routes_refuse_low_privilege_users(): void {
 		$GLOBALS['wp_rest_server'] = null;
-		$server                    = rest_get_server();
+		$routes                    = rest_get_server()->get_routes( 'nf/v1' );
 		$subscriber                = self::factory()->user->create( array( 'role' => 'subscriber' ) );
 		$checked                   = 0;
 		$leaks                     = array();
 
-		foreach ( array_keys( $server->get_routes( 'nf/v1' ) ) as $route ) {
-			$url = preg_replace( '#\(\?P<[^>]+>[^)]*\)#', '1', $route );
-			foreach ( array( 'GET', 'POST', 'PUT', 'PATCH', 'DELETE' ) as $method ) {
-				if ( $this->is_public( $route, $method ) ) {
-					continue;
-				}
-				$registered = false;
-				foreach ( $server->get_routes( 'nf/v1' )[ $route ] as $handler ) {
-					if ( ! empty( $handler['methods'][ $method ] ) ) {
-						$registered = true;
+		foreach ( $routes as $route => $handlers ) {
+			if ( '/nf/v1' === $route ) {
+				continue; // The namespace index, served by core.
+			}
+			$params = array();
+			preg_match_all( '#\(\?P<([a-z_]+)>([^)]*)\)#', $route, $groups, PREG_SET_ORDER );
+			foreach ( $groups as $group ) {
+				$params[ $group[1] ] = $this->sample( $group[2] );
+			}
+			foreach ( $handlers as $handler ) {
+				foreach ( array_keys( array_filter( (array) $handler['methods'] ) ) as $method ) {
+					if ( $this->is_public( $route, (string) $method ) ) {
+						continue;
 					}
-				}
-				if ( ! $registered ) {
-					continue;
-				}
-				foreach ( array( 0, $subscriber ) as $user ) {
-					wp_set_current_user( $user );
-					$status = $server->dispatch( new WP_REST_Request( $method, $url ) )->get_status();
-					++$checked;
-					// Object routes resolve the target first; a missing target is a 404 that reveals nothing.
-					$allowed = str_contains( $route, '(?P<type>' ) ? array( 401, 403, 404 ) : array( 401, 403 );
-					if ( ! in_array( $status, $allowed, true ) ) {
-						$leaks[] = sprintf( '%s %s as user %d: %d', $method, $route, $user, $status );
+					$this->assertIsCallable( $handler['permission_callback'] ?? null, "{$method} {$route} has a permission check." );
+					foreach ( array( 0, $subscriber ) as $user ) {
+						wp_set_current_user( $user );
+						$request = new WP_REST_Request( (string) $method, $route );
+						$request->set_url_params( $params );
+						$result = call_user_func( $handler['permission_callback'], $request );
+						++$checked;
+						if ( true === $result ) {
+							$leaks[] = sprintf( '%s %s as user %d', $method, $route, $user );
+						}
 					}
 				}
 			}
 		}
 
 		$this->assertGreaterThan( 50, $checked, 'The sweep should cover the admin routes.' );
-		$this->assertSame( array(), $leaks );
+		$this->assertSame( array(), $leaks, 'Routes that let a visitor or subscriber in.' );
 	}
 }
