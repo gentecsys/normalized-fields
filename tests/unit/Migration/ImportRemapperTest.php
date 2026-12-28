@@ -152,6 +152,28 @@ class ImportRemapperTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Meta the importer re-adds to a skipped post carries the file's old IDs: those fields are rewritten, others stay.
+	 */
+	public function test_meta_readded_to_a_skipped_post_is_rewritten(): void {
+		$existing = self::factory()->post->create();
+		$this->remapper->reset();
+		$raw = array(
+			'post_id'   => 70,
+			'post_type' => 'post',
+		);
+		$this->remapper->onRawPost( $raw );
+		$this->remapper->onExisting( $existing, $raw );
+		$this->imported( 71, 7071 );
+		$this->store->set( ObjectType::Post, $existing, 'field_t46a_rel', array( 70, 71 ) ); // Re-added by the importer.
+		$this->store->set( ObjectType::Post, $existing, 'field_t46a_img', 71 ); // Not in the file: already a new ID.
+		$this->remapper->onMetaAdd( null, $existing, 'related' );
+		$this->remapper->onMetaAdd( null, 999999, 'hero' );
+		$this->remapper->onEnd();
+		$this->assertSame( array( $existing, 7071 ), $this->store->get( ObjectType::Post, $existing, 'field_t46a_rel' ) );
+		$this->assertSame( 71, $this->store->get( ObjectType::Post, $existing, 'field_t46a_img' ) );
+	}
+
+	/**
 	 * A post another plugin inserts while the importer works is not mistaken for the imported one.
 	 */
 	public function test_stray_inserts_are_not_paired(): void {

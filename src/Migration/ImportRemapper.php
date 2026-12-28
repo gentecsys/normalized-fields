@@ -46,6 +46,14 @@ final class ImportRemapper {
 	private array $created = array();
 
 	/**
+	 * Posts the importer skipped because they exist: new ID => meta keys the import re-added to them. The importer
+	 * adds a skipped post's postmeta again, with the file's old IDs.
+	 *
+	 * @var array<int,array<string,true>>
+	 */
+	private array $existing = array();
+
+	/**
 	 * Old ID of the post the importer is processing now.
 	 *
 	 * @var int
@@ -80,6 +88,23 @@ final class ImportRemapper {
 		add_action( 'add_attachment', array( $this, 'onAttachment' ) );
 		add_action( 'wp_import_insert_post', array( $this, 'onImported' ), 10, 2 );
 		add_action( 'import_end', array( $this, 'onEnd' ) );
+		add_filter( 'add_post_metadata', array( $this, 'onMetaAdd' ), 1, 3 );
+	}
+
+	/**
+	 * Filter `add_post_metadata`: note the field names an import re-adds to a skipped, existing post.
+	 *
+	 * @param mixed $check Short-circuit value, passed on.
+	 * @param mixed $post  Post ID.
+	 * @param mixed $key   Meta key.
+	 * @return mixed Unchanged.
+	 */
+	public function onMetaAdd( mixed $check, mixed $post = 0, mixed $key = '' ): mixed {
+		$id = is_numeric( $post ) ? (int) $post : 0;
+		if ( isset( $this->existing[ $id ] ) && is_string( $key ) && '' !== $key && '_' !== $key[0] ) {
+			$this->existing[ $id ][ $key ] = true;
+		}
+		return $check;
 	}
 
 	/**
@@ -90,6 +115,7 @@ final class ImportRemapper {
 	public function reset(): void {
 		$this->map         = array();
 		$this->created     = array();
+		$this->existing    = array();
 		$this->current     = 0;
 		$this->currentType = '';
 	}
@@ -118,7 +144,8 @@ final class ImportRemapper {
 		$id  = is_numeric( $existing ) ? (int) $existing : 0;
 		$old = is_array( $post ) ? absint( $post['post_id'] ?? 0 ) : 0;
 		if ( $id > 0 && $old > 0 && get_post_type( $id ) === (string) ( $post['post_type'] ?? '' ) ) {
-			$this->map[ $old ] = $id; // The importer skips this post only when the types match, as checked here.
+			$this->map[ $old ]   = $id;
+			$this->existing[ $id ] = array(); // The importer skips this post only when the types match, as checked here.
 		}
 		return $existing;
 	}
@@ -191,10 +218,11 @@ final class ImportRemapper {
 	 * @return void
 	 */
 	public function onEnd(): void {
-		$map     = $this->map;
-		$created = array_keys( $this->created );
+		$map      = $this->map;
+		$created  = array_keys( $this->created );
+		$existing = array_filter( $this->existing );
 		$this->reset();
-		if ( array() === $map || array() === $created ) {
+		if ( array() === $map || ( array() === $created && array() === $existing ) ) {
 			return;
 		}
 		if ( ! Upgrader::isCurrent() ) {
@@ -217,7 +245,7 @@ final class ImportRemapper {
 			do_action( 'nf/import/schema_behind', $created ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
-		$report = $this->remap( $map, $created );
+		$report = $this->remap( $map, $created, $existing );
 		update_option( self::UNRESOLVED_OPTION, $report, false );
 		/**
 		 * An import's references were rewritten.
@@ -230,12 +258,13 @@ final class ImportRemapper {
 	/**
 	 * Rewrite every reference field of the given posts.
 	 *
-	 * @param array<int,int> $map Old post ID => new post ID.
-	 * @param int[]|null     $ids Posts to rewrite; null for every new ID in the map.
+	 * @param array<int,int>                $map  Old post ID => new post ID.
+	 * @param int[]|null                    $ids  Posts to rewrite; null for every new ID in the map.
+	 * @param array<int,array<string,true>> $only Skipped posts the import re-added meta to: post => meta keys. Only those fields are rewritten.
 	 * @return array<string,mixed> Report: remapped, unresolved_total, unresolved.
 	 */
-	public function remap( array $map, ?array $ids = null ): array {
-		$ids        = array_values( array_unique( array_map( 'intval', $ids ?? array_values( $map ) ) ) );
+	public function remap( array $map, ?array $ids = null, array $only = array() ): array {
+		$created    = array_values( array_unique( array_map( 'intval', $ids ?? array_values( $map ) ) ) );
 		$remapped   = 0;
 		$unresolved = array();
 		$total      = 0;
@@ -248,6 +277,15 @@ final class ImportRemapper {
 				continue;
 			}
 			$name = (string) ( $field['name'] ?? $key );
+			$ids  = $created;
+			foreach ( $only as $post => $names ) {
+				if ( isset( $names[ $name ] ) ) {
+					$ids[] = (int) $post;
+				}
+			}
+			if ( array() === $ids ) {
+				continue;
+			}
 			$maps = array( 'post' => $map );
 			try {
 				if ( 'repeater' === ( $field['type'] ?? '' ) ) {

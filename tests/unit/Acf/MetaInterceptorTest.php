@@ -256,6 +256,41 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Raw writes of Group keys (an import's meta rows) land in the group's NF value; its own and reference rows are not stored.
+	 */
+	public function test_group_raw_meta_writes(): void {
+		global $wpdb;
+		$db     = nf_db();
+		$fields = new FieldMap( $db );
+		$g      = $fields->register( 'field_t24w', 't24w_grp', DataTable::None );
+		$fields->register( 'field_t24wa', 'title', DataTable::Str, false, $g->id );
+		$in = $fields->register( 'field_t24wi', 'inner', DataTable::None, false, $g->id );
+		$fields->register( 'field_t24wb', 'n', DataTable::Int, false, $in->id );
+		$store = new Store( $db, $fields );
+		( new MetaInterceptor( $store, $db, static fn(): bool => true ) )->register();
+		add_post_meta( $this->post, 't24w_grp_title', 'T' );
+		add_post_meta( $this->post, '_t24w_grp_title', 'field_t24wa' );
+		add_post_meta( $this->post, 't24w_grp', '' );
+		add_post_meta( $this->post, '_t24w_grp', 'field_t24w' );
+		update_post_meta( $this->post, 't24w_grp_inner_n', '7' );
+		$this->assertSame(
+			array(
+				'title' => 'T',
+				'inner' => array( 'n' => 7 ),
+			),
+			$store->get( ObjectType::Post, $this->post, 'field_t24w' )
+		);
+		update_post_meta( $this->post, 't24w_grp_title', 'U' );
+		$this->assertSame( 'U', get_post_meta( $this->post, 't24w_grp_title', true ) );
+		$all = get_post_meta( $this->post );
+		$this->assertSame( array( '' ), $all['t24w_grp'] );
+		$this->assertSame( array( 'field_t24w' ), $all['_t24w_grp'] );
+		$this->assertSame( array( 'field_t24wi' ), $all['_t24w_grp_inner'] );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test asserts nothing reached core meta.
+		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s", $this->post, '%t24w\\_grp%' ) ) );
+	}
+
+	/**
 	 * Delete removes the value.
 	 */
 	public function test_delete(): void {
