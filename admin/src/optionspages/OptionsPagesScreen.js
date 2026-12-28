@@ -8,6 +8,7 @@ import { notify } from '../toasts/store';
 import { LockedNotice, definitionsLocked } from '../definitions/lock';
 import { BASE, loadPages } from './loadPages';
 import { NEW_PAGE } from './optionsPageHelpers';
+import ListTitle from '../ListTitle';
 
 const STATUSES = [
 	{ value: 'active', label: __( 'Active', 'normalized-fields' ) },
@@ -128,7 +129,7 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 	);
 }
 
-function TitleCell( { item, onOpen } ) {
+function TitleLink( { item, onOpen } ) {
 	if ( item.read_only ) {
 		return <span className="nf-collection-title">{ item.title }</span>;
 	}
@@ -150,6 +151,14 @@ function TitleCell( { item, onOpen } ) {
 		>
 			{ item.title }
 		</a>
+	);
+}
+
+function TitleCell( props ) {
+	return (
+		<ListTitle>
+			<TitleLink { ...props } />
+		</ListTitle>
 	);
 }
 

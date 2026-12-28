@@ -22,6 +22,7 @@ import {
 	pluralFromSingular,
 	runtimeState,
 } from './postTypeHelpers';
+import ListTitle from '../ListTitle';
 
 const BASE = '/nf/v1/admin/post-types';
 
@@ -340,7 +341,7 @@ function DeleteModal( { items, closeModal, onDeleted, moveTo } ) {
  * @param {(key: string) => void} props.onOpen Opens the editor for a key.
  * @return {Element} Title.
  */
-function TitleCell( { item, onOpen } ) {
+function TitleLink( { item, onOpen } ) {
 	if ( item.source === 'code' ) {
 		return <span className="nf-collection-title">{ item.plural }</span>;
 	}
@@ -362,6 +363,14 @@ function TitleCell( { item, onOpen } ) {
 		>
 			{ item.plural }
 		</a>
+	);
+}
+
+function TitleCell( props ) {
+	return (
+		<ListTitle>
+			<TitleLink { ...props } />
+		</ListTitle>
 	);
 }
 

@@ -13,6 +13,7 @@ import { clearPendingDraft } from './ai/aiHelpers';
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews/wp';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { arrowRight, copy, pencil, trash } from '@wordpress/icons';
+import ListTitle from './ListTitle';
 
 const SOURCES = [
 	{ value: 'database', label: __( 'Database', 'normalized-fields' ) },
@@ -136,7 +137,7 @@ function Preview( { item } ) {
 
 const OpenContext = createContext( () => {} );
 
-function TitleCell( { item } ) {
+function TitleLink( { item } ) {
 	const onOpen = useContext( OpenContext );
 	if ( item.source !== 'database' || item.owner !== 'nf' ) {
 		return <span className="nf-collection-title">{ item.title }</span>;
@@ -157,6 +158,14 @@ function TitleCell( { item } ) {
 		>
 			{ item.title }
 		</a>
+	);
+}
+
+function TitleCell( props ) {
+	return (
+		<ListTitle>
+			<TitleLink { ...props } />
+		</ListTitle>
 	);
 }
 
