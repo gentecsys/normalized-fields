@@ -70,4 +70,49 @@ class AcfAdopterTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<a href="https://example.com">docs</a>', $group['fields'][0]['instructions'] );
 		$this->assertSame( '<em>start</em>', $group['fields'][1]['default_value'] );
 	}
+
+	/**
+	 * Text without tags stays as typed; the edit form gets allowed tags only, through sub fields.
+	 */
+	public function test_plain_text_stays_and_display_is_filtered(): void {
+		foreach ( array( 'Bed & breakfast', '5 < 10 > 3', '5 < 10', "Two\nlines" ) as $text ) {
+			$this->assertSame( $text, CollectionSanitizer::html( $text ) );
+		}
+		$this->assertStringNotContainsString( 'onerror', CollectionSanitizer::html( '<img src=x onerror=alert(1)>a' ) );
+		$shown = CollectionSanitizer::forDisplay(
+			array(
+				array(
+					'instructions' => 'A & B',
+					'sub_fields'   => array( array( 'message' => '<a href="javascript:x()" onclick="y()">Terms</a>' ) ),
+				),
+			)
+		);
+		$this->assertSame( 'A & B', $shown[0]['instructions'] );
+		$this->assertStringContainsString( 'Terms</a>', $shown[0]['sub_fields'][0]['message'] );
+		$this->assertStringNotContainsString( 'onclick', $shown[0]['sub_fields'][0]['message'] );
+		$this->assertStringNotContainsString( 'javascript:', $shown[0]['sub_fields'][0]['message'] );
+	}
+
+	/**
+	 * A key used twice, also in a sub field, is listed: the sanitizer would give the second one a new key.
+	 */
+	public function test_unsafe_fields_lists_repeated_keys(): void {
+		$fields = array(
+			array(
+				'key'  => 'field_a',
+				'name' => 'a',
+			),
+			array(
+				'key'        => 'field_b',
+				'name'       => 'b',
+				'sub_fields' => array(
+					array(
+						'key'  => 'field_a',
+						'name' => 'c',
+					),
+				),
+			),
+		);
+		$this->assertSame( array( 'field_a' ), AcfAdopter::unsafeFields( $fields ) );
+	}
 }

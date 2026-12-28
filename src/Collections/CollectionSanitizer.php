@@ -143,6 +143,42 @@ final class CollectionSanitizer {
 	}
 
 	/**
+	 * Text that may hold markup: allowed tags stay and scripts go. Text without tags stays as typed:
+	 * wp_kses_post() would turn "A & B" into "A &amp; B", and sanitize_textarea_field() "5 < 10" into "5 &lt; 10".
+	 *
+	 * @param string $text Text or HTML.
+	 * @return string
+	 */
+	public static function html( string $text ): string {
+		return 1 === preg_match( '/<[a-z!\/]/i', $text ) ? wp_kses_post( $text ) : trim( wp_check_invalid_utf8( $text ) );
+	}
+
+	/**
+	 * Fields as the edit form may show them: it draws tags in instructions and messages, so those are sanitised here
+	 * whatever registered the field, through `sub_fields`.
+	 *
+	 * @param array<mixed> $fields Fields.
+	 * @return array<mixed>
+	 */
+	public static function forDisplay( array $fields ): array {
+		foreach ( $fields as $i => $field ) {
+			if ( ! is_array( $field ) ) {
+				continue;
+			}
+			foreach ( array( 'message', 'instructions' ) as $name ) {
+				if ( isset( $field[ $name ] ) && is_string( $field[ $name ] ) ) {
+					$field[ $name ] = self::html( $field[ $name ] );
+				}
+			}
+			if ( isset( $field['sub_fields'] ) && is_array( $field['sub_fields'] ) ) {
+				$field['sub_fields'] = self::forDisplay( $field['sub_fields'] );
+			}
+			$fields[ $i ] = $field;
+		}
+		return $fields;
+	}
+
+	/**
 	 * Sanitise a list of fields, recursively through `sub_fields`.
 	 *
 	 * @param mixed $fields Raw list.
@@ -202,11 +238,11 @@ final class CollectionSanitizer {
 			$clean['type']       = $type;
 			foreach ( array( 'message', 'instructions' ) as $html ) {
 				if ( isset( $field[ $html ] ) && is_string( $field[ $html ] ) ) {
-					$clean[ $html ] = wp_kses_post( $field[ $html ] ); // Markup the editor may use stays; scripts go.
+					$clean[ $html ] = self::html( $field[ $html ] );
 				}
 			}
 			if ( 'wysiwyg' === $type && isset( $field['default_value'] ) && is_string( $field['default_value'] ) ) {
-				$clean['default_value'] = wp_kses_post( $field['default_value'] );
+				$clean['default_value'] = self::html( $field['default_value'] );
 			}
 			if ( array() !== $subs ) {
 				$clean['sub_fields'] = $subs;

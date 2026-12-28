@@ -7,6 +7,7 @@ import {
 	dateToInput,
 	dirtyValues,
 	errorFor,
+	hasTags,
 	hostForm,
 	initialValue,
 	inputToDate,
@@ -231,5 +232,13 @@ describe( 'hostForm', () => {
 			hostForm( [ { el: { closest: () => null } } ], false ),
 			null
 		);
+	} );
+} );
+
+describe( 'hasTags', () => {
+	it( 'tells markup from plain text', () => {
+		assert.equal( hasTags( 'See <a href="#">docs</a>' ), true );
+		assert.equal( hasTags( 'Bed & breakfast, 5 < 10' ), false );
+		assert.equal( hasTags( undefined ), false );
 	} );
 } );

@@ -11,6 +11,7 @@ namespace NF\Rest;
 
 use NF\Acf\Blocks;
 use NF\Acf\LocalRegistry;
+use NF\Collections\CollectionSanitizer;
 
 /**
  * Hands the block editor the fields of each ACF block (the collections whose location is that block) and loads the
@@ -94,7 +95,7 @@ final class BlockEditor {
 			$out[] = array(
 				'key'    => (string) $group['key'],
 				'title'  => (string) ( $group['title'] ?? '' ),
-				'fields' => $this->registry->fields( (string) $group['key'] ),
+				'fields' => CollectionSanitizer::forDisplay( $this->registry->fields( (string) $group['key'] ) ),
 			);
 		}
 		return $out;
