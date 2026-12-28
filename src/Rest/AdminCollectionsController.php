@@ -378,9 +378,9 @@ final class AdminCollectionsController {
 
 	/**
 	 * Give every field (and sub-field) a fresh key and record old key => new key.
+	 *
 	 * @param array<int,mixed>     $fields Fields.
 	 * @param array<string,string> $map    Old key => new key, filled in.
-	 * @param array<string,string>  $map    Old key => new key, filled in.
 	 * @return array<int,mixed>
 	 */
 	private function rekey( array $fields, array &$map ): array {
