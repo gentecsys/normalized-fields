@@ -122,7 +122,7 @@ final class AdminContentController {
 				$collections = Plugin::schemaPackage()->import( $dir, $dry );
 				$defs        = Plugin::definitionsPackage()->import( $dir, $dry );
 			}
-			$report = Plugin::contentImporter()->import( $dir, $types, $dry );
+			$report = Plugin::contentImporter()->import( $dir, $types, $dry, ! current_user_can( 'unfiltered_html' ) );
 			if ( $definitions ) {
 				$report['collections'] = $collections;
 				$report['definitions'] = $defs;

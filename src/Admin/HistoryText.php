@@ -57,6 +57,17 @@ final class HistoryText {
 	}
 
 	/**
+	 * A whole value as text, not shortened; passwords inside a Series or group are left out.
+	 *
+	 * @param array<string,mixed> $field Field definition.
+	 * @param mixed               $value Raw value.
+	 * @return string
+	 */
+	public function full( array $field, mixed $value ): string {
+		return $this->text( $field, $value, null );
+	}
+
+	/**
 	 * One value as text.
 	 *
 	 * @param array<string,mixed> $field Field definition.

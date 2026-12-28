@@ -179,6 +179,28 @@ class ContentImporterTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * With `$kses`, imported text keeps only the HTML allowed in post content; without it the text is stored as it came.
+	 */
+	public function test_text_is_cleaned_on_request(): void {
+		$target = self::factory()->post->create(
+			array(
+				'post_name' => 't46e-target',
+				'guid'      => 'http://old.example/?p=113',
+			)
+		);
+		$dir    = $this->package( 113 );
+		$file   = $dir . '/values-posts.ndjson';
+		$html   = '<b>Bold</b><script>x</script>';
+		file_put_contents( $file, str_replace( '"Imported"', (string) wp_json_encode( $html ), (string) file_get_contents( $file ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$this->importer()->import( $dir, array( 'post' ) );
+		$this->assertSame( $html, $this->store->get( ObjectType::Post, $target, 'field_t46e_title' ) );
+		$this->importer()->import( $dir, array( 'post' ), false, true );
+		$clean = (string) $this->store->get( ObjectType::Post, $target, 'field_t46e_title' );
+		$this->assertStringStartsWith( '<b>Bold</b>', $clean );
+		$this->assertStringNotContainsString( '<script', $clean );
+	}
+
+	/**
 	 * A dry run matches and counts but writes nothing; an unmatched object is reported.
 	 */
 	public function test_dry_run_writes_nothing(): void {
