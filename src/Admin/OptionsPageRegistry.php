@@ -258,16 +258,18 @@ final class OptionsPageRegistry {
 		}
 		// A renamed default-storage page keeps its values: they are under `options`, not under the slug.
 		unset( $stored[ $existing ], $this->changed[ $existing ] );
+		$put    = array( $page['slug'] => $page );
+		$remove = array();
 		if ( '' !== $existing && $page['slug'] !== $existing ) {
+			$remove[] = $existing;
 			// Sub pages follow the new slug.
 			foreach ( $stored as $slug => $child ) {
 				if ( $child['parent'] === $existing ) {
-					$stored[ $slug ]['parent'] = $page['slug'];
+					$put[ $slug ] = array( 'parent' => $page['slug'] ) + $child;
 				}
 			}
 		}
-		$stored[ $page['slug'] ] = $page;
-		if ( ! $this->persist( $stored ) ) {
+		if ( ! $this->written( DefinitionReader::change( DefinitionKind::OptionsPage, self::rows( $put ), $remove ) ) ) {
 			return new \WP_Error( 'nf_definitions_unavailable', __( 'The options page could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		if ( '' !== $existing && $page['slug'] !== $existing ) {
@@ -289,12 +291,11 @@ final class OptionsPageRegistry {
 	 * @return bool Whether a stored page was removed.
 	 */
 	public function delete( string $slug ): bool {
-		$stored = $this->stored();
-		if ( ! isset( $stored[ $slug ] ) ) {
+		if ( ! isset( $this->stored()[ $slug ] ) ) {
 			return false;
 		}
-		unset( $stored[ $slug ], $this->changed[ $slug ] );
-		return $this->persist( $stored );
+		unset( $this->changed[ $slug ] );
+		return $this->written( DefinitionReader::remove( DefinitionKind::OptionsPage, $slug ) );
 	}
 
 	/**
@@ -324,7 +325,7 @@ final class OptionsPageRegistry {
 			);
 		}
 		$this->changed = array();
-		$this->persist( $out, false );
+		DefinitionReader::replace( DefinitionKind::OptionsPage, self::rows( $out ) );
 		return array(
 			'saved'  => array_map( 'strval', array_keys( $out ) ),
 			'errors' => array(),
@@ -332,21 +333,29 @@ final class OptionsPageRegistry {
 	}
 
 	/**
-	 * Store the pages and tell the JSON sync.
+	 * Pages as they are stored: without `source`, which is worked out on every read.
 	 *
-	 * @param array<string,array<string,mixed>> $stored Normalised pages.
-	 * @param bool                              $notify Fire `nf/options_pages/saved`; false when reading a file back.
-	 * @return bool False when the table could not be written.
+	 * @param array<int|string,array<string,mixed>> $pages Normalised pages.
+	 * @return array<int|string,array<string,mixed>>
 	 */
-	private function persist( array $stored, bool $notify = true ): bool {
-		$ok = DefinitionReader::replace( DefinitionKind::OptionsPage, array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $stored ) );
-		if ( $notify && $ok ) {
+	private static function rows( array $pages ): array {
+		return array_map( static fn( array $p ): array => array_diff_key( $p, array( 'source' => 1 ) ), $pages );
+	}
+
+	/**
+	 * Tell the JSON sync after a write.
+	 *
+	 * @param bool $ok Whether the write succeeded.
+	 * @return bool The same.
+	 */
+	private function written( bool $ok ): bool {
+		if ( $ok ) {
 			/**
 			 * Fires after the stored options pages changed.
 			 *
 			 * @param array<string,array<string,mixed>> $stored Stored pages by slug.
 			 */
-			do_action( 'nf/options_pages/saved', $stored ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nf/options_pages/saved', $this->stored() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		return $ok;
 	}
