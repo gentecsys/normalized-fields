@@ -58,6 +58,12 @@ class FormTest extends WP_UnitTestCase {
 						'label' => 'Flag',
 						'type'  => 'true_false',
 					),
+					array(
+						'key'   => 'field_nf_form_pw',
+						'name'  => 'nf_form_pw',
+						'label' => 'Password',
+						'type'  => 'password',
+					),
 				),
 				'location' => array(
 					array(
@@ -249,6 +255,32 @@ class FormTest extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'field_nf_form_name', $errors );
 		$this->assertSame( 1, $fired );
 		$this->assertEmpty( get_field( 'nf_form_name', $id ) );
+	}
+
+	/**
+	 * An empty password submission keeps the stored password; a typed one replaces it.
+	 */
+	public function test_empty_password_keeps_stored_value(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id = self::factory()->post->create();
+		update_field( 'field_nf_form_pw', 'secret', $id );
+		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		$this->submit(
+			$this->render( $id ),
+			array(
+				'field_nf_form_name' => 'A',
+				'field_nf_form_pw'   => '',
+			)
+		);
+		$this->assertSame( 'secret', get_field( 'nf_form_pw', $id, false ) );
+		$this->submit(
+			$this->render( $id ),
+			array(
+				'field_nf_form_name' => 'A',
+				'field_nf_form_pw'   => 'changed',
+			)
+		);
+		$this->assertSame( 'changed', get_field( 'nf_form_pw', $id, false ) );
 	}
 
 	/**

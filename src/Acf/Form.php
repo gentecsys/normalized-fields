@@ -234,12 +234,21 @@ final class Form {
 			}
 		}
 		$values = array();
+		$kept   = array();
 		foreach ( $fields as $key => $field ) {
 			$value          = $raw[ $key ] ?? null;
 			$values[ $key ] = $this->clean( $field, $value, ! empty( $meta['kses'] ) );
+			if ( 'password' === $field['type'] && '' === (string) $values[ $key ] && 'new_post' !== $target['type'] && '' !== (string) get_field( $key, $post_id, false ) ) {
+				// The input renders empty: an untouched password keeps the stored value.
+				$kept[ $key ] = true;
+			}
 		}
 		$this->submitted = $values;
+		$values          = array_diff_key( $values, $kept );
 		foreach ( $fields as $key => $field ) {
+			if ( isset( $kept[ $key ] ) ) {
+				continue;
+			}
 			$message = $this->validate( $field, $values[ $key ] );
 			if ( null !== $message ) {
 				$this->errors[ $key ] = $message;
