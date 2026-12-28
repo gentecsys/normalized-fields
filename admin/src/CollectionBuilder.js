@@ -938,7 +938,10 @@ export default function CollectionBuilder( {
 				<Modal
 					title={
 						onlyMultipleOff
-							? __( 'Turn off multiple?', 'normalized-fields' )
+							? __(
+									'Keep only the first value?',
+									'normalized-fields'
+								)
 							: __( 'Change field types?', 'normalized-fields' )
 					}
 					onRequestClose={ () => setTypeChanges( null ) }
@@ -948,7 +951,7 @@ export default function CollectionBuilder( {
 						<p className="nf-confirm__text">
 							{ onlyMultipleOff
 								? __(
-										'Turning off multiple keeps only the first value of each list when you save. The other values are removed. This cannot be undone.',
+										'These fields now hold a single value. When you save, the first value of each list is kept and the others are removed. This cannot be undone.',
 										'normalized-fields'
 									)
 								: __(
@@ -997,10 +1000,15 @@ export default function CollectionBuilder( {
 								isDestructive
 								onClick={ () => save( true ) }
 							>
-								{ __(
-									'Remove the values and save',
-									'normalized-fields'
-								) }
+								{ onlyMultipleOff
+									? __(
+											'Keep the first and save',
+											'normalized-fields'
+										)
+									: __(
+											'Remove the values and save',
+											'normalized-fields'
+										) }
 							</Button>
 						</div>
 					</div>

@@ -332,7 +332,7 @@ final class AdminCollectionsController {
 		return new \WP_Error(
 			'nf_field_type_change',
 			$only_flag
-				? __( 'Turning off multiple keeps only the first saved value of each affected field and removes the others.', 'normalized-fields' )
+				? __( 'A field that no longer allows several values keeps only the first saved value of each list; the others are removed.', 'normalized-fields' )
 				: __( 'Changing a field type removes the values saved for that field.', 'normalized-fields' ),
 			array(
 				'status' => 409,
