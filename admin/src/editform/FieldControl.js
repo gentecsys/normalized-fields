@@ -8,6 +8,7 @@ import {
 	TextareaControl,
 	ToggleControl,
 } from '@wordpress/components';
+import FieldText from './FieldText';
 import {
 	choiceOptions,
 	errorFor,
@@ -91,18 +92,21 @@ export default function FieldControl( {
 		: field.label;
 	const current = initialValue( field, value );
 	const shown = displayText( field, current );
-	const help = [
-		field.instructions,
-		shown
-			? sprintf(
-					/* translators: %s: the date or time in the field's display format. */
-					__( 'Shown as %s', 'normalized-fields' ),
-					shown
-				)
-			: '',
-	]
-		.filter( Boolean )
-		.join( ' ' );
+	const shownAs = shown
+		? sprintf(
+				/* translators: %s: the date or time in the field's display format. */
+				__( 'Shown as %s', 'normalized-fields' ),
+				shown
+			)
+		: '';
+	const help =
+		field.instructions || shownAs ? (
+			<>
+				<FieldText text={ field.instructions } />
+				{ field.instructions && shownAs ? ' ' : '' }
+				{ shownAs }
+			</>
+		) : undefined;
 	const id = `${ idBase }-${ at.replace( /\./g, '-' ) }`;
 	const errorId = `${ id }-error`;
 	const describedBy = error ? errorId : undefined;
@@ -255,7 +259,13 @@ export default function FieldControl( {
 			control = (
 				<ToggleControl
 					__nextHasNoMarginBottom
-					label={ field.message ? field.message : label }
+					label={
+						field.message ? (
+							<FieldText text={ field.message } />
+						) : (
+							label
+						)
+					}
 					help={ help }
 					checked={ current === 1 }
 					onChange={ ( on ) => onChange( on ? 1 : 0 ) }

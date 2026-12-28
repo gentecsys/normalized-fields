@@ -49,6 +49,16 @@ export const SUPPORTED_TYPES = [
 ];
 
 /**
+ * Whether a text holds HTML tags.
+ *
+ * @param {string} text Text.
+ * @return {boolean} True when it does; "5 < 10" does not.
+ */
+export function hasTags( text ) {
+	return /<[a-z!/]/i.test( String( text ?? '' ) );
+}
+
+/**
  * Whether the renderer can edit a field type.
  *
  * @param {string} type Field type.

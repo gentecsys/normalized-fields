@@ -901,7 +901,7 @@ final class Form {
 				$ml = (int) ( $field['maxlength'] ?? 0 );
 				return '<input type="' . esc_attr( $type ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( 'password' === $type ? '' : $scalar ) . '"' . $common . $ph . ( $ml > 0 ? ' maxlength="' . $ml . '"' : '' ) . ' />';
 			case 'true_false':
-				$message = '' !== (string) ( $field['message'] ?? '' ) ? ' ' . esc_html( (string) $field['message'] ) : '';
+				$message = '' !== (string) ( $field['message'] ?? '' ) ? ' ' . wp_kses_post( (string) $field['message'] ) : '';
 				return '<input type="hidden" name="' . esc_attr( $name ) . '" value="0" /><label><input type="checkbox" name="' . esc_attr( $name ) . '" value="1"' . $common . checked( ! empty( $value ), true, false ) . ' />' . $message . '</label>';
 			case 'select':
 				$multiple = ! empty( $field['multiple'] );

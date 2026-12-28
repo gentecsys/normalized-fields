@@ -54,6 +54,18 @@ final class AcfAdopter {
 		if ( null === $source ) {
 			return new \WP_Error( 'nf_collection_not_adoptable', __( 'This field group cannot be moved: it holds unsupported fields.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
+		$changed = self::unsafeFields( (array) ( $source['fields'] ?? array() ) );
+		if ( array() !== $changed ) {
+			return new \WP_Error(
+				'nf_adopt_names',
+				sprintf(
+					/* translators: %s: comma separated field names or keys. */
+					__( 'This field group cannot be moved without renaming fields (names must be lowercase letters, digits, underscores and hyphens; keys start with field_ and are used once): %s. Nothing was changed.', 'normalized-fields' ),
+					implode( ', ', $changed )
+				),
+				array( 'status' => 409 )
+			);
+		}
 		$group = ( new CollectionSanitizer() )->sanitize( $source, $key );
 		if ( $group instanceof \WP_Error ) {
 			return $group;
@@ -63,7 +75,9 @@ final class AcfAdopter {
 				return new \WP_Error( 'nf_field_key_taken', __( 'A field key is already used by another collection.', 'normalized-fields' ), array( 'status' => 409 ) );
 			}
 		}
-		$this->repository->save( $group );
+		if ( ! $this->repository->save( $group ) ) {
+			return new \WP_Error( 'nf_adopt_save_failed', __( 'The collection could not be saved. Nothing was changed.', 'normalized-fields' ), array( 'status' => 503 ) );
+		}
 		$trashed = array();
 		foreach ( $ids as $id ) {
 			$status = (string) get_post_status( $id );
@@ -83,6 +97,33 @@ final class AcfAdopter {
 			$trashed[ $id ] = $status;
 		}
 		return $group;
+	}
+
+	/**
+	 * Fields whose name or key the sanitizer would change, through sub fields; a key used twice counts too.
+	 *
+	 * @param array<mixed>       $fields ACF field arrays.
+	 * @param array<string,true> $seen   Keys met so far.
+	 * @return string[] Name (or key) of each such field.
+	 */
+	public static function unsafeFields( array $fields, array &$seen = array() ): array {
+		$out = array();
+		foreach ( $fields as $field ) {
+			if ( ! is_array( $field ) ) {
+				continue;
+			}
+			$name = (string) ( $field['name'] ?? '' );
+			$fkey = (string) ( $field['key'] ?? '' );
+			if ( sanitize_key( $name ) !== $name ) {
+				$out[] = $name;
+			}
+			if ( '' !== $fkey && ( isset( $seen[ $fkey ] ) || 1 !== preg_match( '/^field_[a-z0-9_]{1,60}$/', $fkey ) ) ) {
+				$out[] = $fkey;
+			}
+			$seen[ $fkey ] = true;
+			$out           = array_merge( $out, self::unsafeFields( (array) ( $field['sub_fields'] ?? array() ), $seen ) );
+		}
+		return $out;
 	}
 
 	/**

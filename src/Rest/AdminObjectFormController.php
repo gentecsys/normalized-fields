@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Rest;
 
+use NF\Collections\CollectionSanitizer;
 use NF\Acf\LinkValue;
 use NF\Acf\LocalRegistry;
 use NF\Admin\HistoryText;
@@ -192,7 +193,7 @@ final class AdminObjectFormController {
 			$collections[] = array(
 				'key'    => (string) $group['key'],
 				'title'  => (string) ( $group['title'] ?? '' ),
-				'fields' => $fields,
+				'fields' => CollectionSanitizer::forDisplay( $fields ),
 			);
 		}
 		return $this->headers->respond(

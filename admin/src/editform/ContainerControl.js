@@ -18,6 +18,7 @@ import {
 	plus,
 	trash,
 } from '@wordpress/icons';
+import FieldText from './FieldText';
 import FieldControl from './FieldControl';
 import { errorFor, startValue } from './formHelpers';
 import {
@@ -132,7 +133,9 @@ export function GroupControl( {
 				{ labelOf( field ) }
 			</legend>
 			{ field.instructions && (
-				<p className="description">{ field.instructions }</p>
+				<p className="description">
+					<FieldText text={ field.instructions } />
+				</p>
 			) }
 			<SubFields
 				field={ field }
@@ -363,7 +366,9 @@ export function SeriesControl( {
 				) }
 			</div>
 			{ field.instructions && (
-				<p className="description">{ field.instructions }</p>
+				<p className="description">
+					<FieldText text={ field.instructions } />
+				</p>
 			) }
 			{ ( ownError || errorRows.length > 0 ) && (
 				<p className="nf-edit-field__error" role="alert">
