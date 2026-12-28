@@ -679,4 +679,26 @@ class QueryRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'nf_rest_limit_exceeded', $res->get_data()['code'] );
 		$this->assertSame( 404, $this->get( '/nf/v1/facets/nope', array( 'facets' => 'cat' ) )->get_status() );
 	}
+
+	/**
+	 * Password-protected posts are in a query only for users who may edit them.
+	 */
+	public function test_protected_posts_follow_the_edit_capability(): void {
+		$author = self::factory()->user->create( array( 'role' => 'author' ) );
+		$mine   = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'pw' ) );
+		$this->boot();
+		$left_out = function ( int $user, string $route, array $params ): array {
+			wp_set_current_user( $user );
+			$this->seen = null;
+			$this->get( $route, $params );
+			$this->assertNotNull( $this->seen );
+			$hit = array_filter( $this->seen->toSpec()->conditions, static fn( $c ): bool => 'ID' === $c->field && 'not_in' === $c->op );
+			return array() === $hit ? array() : array_map( 'intval', reset( $hit )->value );
+		};
+		foreach ( array( '/nf/v1/query/page' => array( 'fields' => 'pub' ), '/nf/v1/facets/page' => array( 'facets' => 'cat' ) ) as $route => $params ) {
+			$this->assertSame( array( $mine ), $left_out( self::factory()->user->create( array( 'role' => 'contributor' ) ), $route, $params ) );
+			$this->assertSame( array( $mine ), $left_out( $author, $route, $params ) );
+			$this->assertSame( array(), $left_out( self::factory()->user->create( array( 'role' => 'editor' ) ), $route, $params ) );
+		}
+	}
 }

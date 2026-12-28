@@ -587,7 +587,7 @@ final class QueryController {
 		}
 		$inner = new \WP_REST_Request( 'GET' );
 		$inner->set_query_params( $params + ( ( ! $anon || is_user_logged_in() ) && '' !== $status ? array( 'status' => $status ) : array() ) );
-		$builder = $this->build( $inner, $post_type, $fields, $anon );
+		$builder = $this->build( $inner, $post_type, $fields, $anon, $trusted );
 		if ( $builder instanceof \WP_Error ) {
 			return $builder;
 		}
@@ -627,14 +627,15 @@ final class QueryController {
 	 * @param string              $status    Post status, or empty.
 	 * @param int                 $offset    Rows to skip.
 	 * @param int                 $per_page  Rows on the page.
+	 * @param bool                $trusted   The spec comes from saved content, as in matchingIds().
 	 * @return array{ids:int[],total:int}|\WP_Error|\WP_REST_Response
 	 */
-	public function matchingPage( array $spec, string $post_type, string $status, int $offset, int $per_page ): array|\WP_Error|\WP_REST_Response {
+	public function matchingPage( array $spec, string $post_type, string $status, int $offset, int $per_page, bool $trusted = false ): array|\WP_Error|\WP_REST_Response {
 		$fields = $this->fieldsFor( $post_type );
 		$params = array_intersect_key( $spec, array_flip( array( 'where', 'any', 'all', 'related', 'tax', 'row', 'search', 'orderby', 'order' ) ) );
 		$inner  = new \WP_REST_Request( 'GET' );
 		$inner->set_query_params( $params + ( '' !== $status ? array( 'status' => $status ) : array() ) );
-		$builder = $this->build( $inner, $post_type, $fields, false );
+		$builder = $this->build( $inner, $post_type, $fields, false, $trusted );
 		if ( $builder instanceof \WP_Error ) {
 			return $builder;
 		}
@@ -660,9 +661,10 @@ final class QueryController {
 	 * @param string                            $post_type Post type.
 	 * @param array<string,array<string,mixed>> $fields    Exposed fields by name.
 	 * @param bool                              $anon      Anonymous request.
+	 * @param bool                              $trusted   The query comes from saved content, not from the requester.
 	 * @return Builder|\WP_Error
 	 */
-	public function build( \WP_REST_Request $request, string $post_type, array $fields, bool $anon ): Builder|\WP_Error {
+	public function build( \WP_REST_Request $request, string $post_type, array $fields, bool $anon, bool $trusted = false ): Builder|\WP_Error {
 		$builder = new Builder( $post_type, \NF\Plugin::queryContext() );
 		$count   = 0;
 
@@ -800,8 +802,8 @@ final class QueryController {
 				return $this->limit( 'conditions', $max );
 			}
 
-			if ( $anon ) {
-				$hidden = LimitScope::protectedIds( $post_type );
+			if ( ! $trusted ) {
+				$hidden = LimitScope::hiddenIds( $post_type, $anon );
 				if ( null === $hidden ) {
 					return new \WP_Error( 'nf_rest_busy', __( 'This query is not available right now.', 'normalized-fields' ), array( 'status' => 503 ) );
 				}
