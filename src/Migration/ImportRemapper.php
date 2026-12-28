@@ -46,10 +46,10 @@ final class ImportRemapper {
 	private array $created = array();
 
 	/**
-	 * Posts the importer skipped because they exist: new ID => meta keys the import re-added to them. The importer
-	 * adds a skipped post's postmeta again, with the file's old IDs.
+	 * Posts the importer skipped because they exist (new ID => true). The importer still adds the file's postmeta to
+	 * them, with the file's old IDs; their NF field rows are dropped so the values they have stay as they are.
 	 *
-	 * @var array<int,array<string,true>>
+	 * @var array<int,true>
 	 */
 	private array $existing = array();
 
@@ -92,19 +92,46 @@ final class ImportRemapper {
 	}
 
 	/**
-	 * Filter `add_post_metadata`: note the field names an import re-adds to a skipped, existing post.
+	 * Filter `add_post_metadata` (before NF's own): an NF field row the importer adds to a post it skipped is dropped.
 	 *
-	 * @param mixed $check Short-circuit value, passed on.
+	 * Rewriting such rows after the import cannot be done safely: a field the add left unchanged already holds new IDs,
+	 * and a new ID can equal another post's old ID in the file. Rows of other plugins pass.
+	 *
+	 * @param mixed $check Short-circuit value.
 	 * @param mixed $post  Post ID.
 	 * @param mixed $key   Meta key.
-	 * @return mixed Unchanged.
+	 * @return mixed True to skip the row, else unchanged.
 	 */
 	public function onMetaAdd( mixed $check, mixed $post = 0, mixed $key = '' ): mixed {
 		$id = is_numeric( $post ) ? (int) $post : 0;
-		if ( isset( $this->existing[ $id ] ) && is_string( $key ) && '' !== $key && '_' !== $key[0] ) {
-			$this->existing[ $id ][ $key ] = true;
+		if ( null !== $check || ! isset( $this->existing[ $id ] ) || ! is_string( $key ) || '' === $key ) {
+			return $check;
 		}
-		return $check;
+		return $this->isFieldRow( $key ) ? true : $check;
+	}
+
+	/**
+	 * Whether a meta key is a row of an NF field: its name, its `_name` reference row, or a sub-field row of a Group or
+	 * Series (`name_…`).
+	 *
+	 * @param string $key Meta key.
+	 * @return bool
+	 */
+	private function isFieldRow( string $key ): bool {
+		$name = '_' === $key[0] ? substr( $key, 1 ) : $key;
+		foreach ( (array) ( $this->fields )() as $field ) {
+			if ( ! is_array( $field ) || empty( $field['name'] ) ) {
+				continue;
+			}
+			$own = (string) $field['name'];
+			if ( $own === $name ) {
+				return true;
+			}
+			if ( ! empty( $field['sub_fields'] ) && str_starts_with( $name, $own . '_' ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -145,7 +172,7 @@ final class ImportRemapper {
 		$old = is_array( $post ) ? absint( $post['post_id'] ?? 0 ) : 0;
 		if ( $id > 0 && $old > 0 && get_post_type( $id ) === (string) ( $post['post_type'] ?? '' ) ) {
 			$this->map[ $old ]     = $id;
-			$this->existing[ $id ] = array(); // The importer skips this post only when the types match, as checked here.
+			$this->existing[ $id ] = true; // The importer skips this post only when the types match, as checked here.
 		}
 		return $existing;
 	}
@@ -218,11 +245,10 @@ final class ImportRemapper {
 	 * @return void
 	 */
 	public function onEnd(): void {
-		$map      = $this->map;
-		$created  = array_keys( $this->created );
-		$existing = array_filter( $this->existing );
+		$map     = $this->map;
+		$created = array_keys( $this->created );
 		$this->reset();
-		if ( array() === $map || ( array() === $created && array() === $existing ) ) {
+		if ( array() === $map || array() === $created ) {
 			return;
 		}
 		if ( ! Upgrader::isCurrent() ) {
@@ -245,7 +271,7 @@ final class ImportRemapper {
 			do_action( 'nf/import/schema_behind', $created ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
-		$report = $this->remap( $map, $created, $existing );
+		$report = $this->remap( $map, $created );
 		update_option( self::UNRESOLVED_OPTION, $report, false );
 		/**
 		 * An import's references were rewritten.
@@ -258,13 +284,12 @@ final class ImportRemapper {
 	/**
 	 * Rewrite every reference field of the given posts.
 	 *
-	 * @param array<int,int>                $map  Old post ID => new post ID.
-	 * @param int[]|null                    $ids  Posts to rewrite; null for every new ID in the map.
-	 * @param array<int,array<string,true>> $only Skipped posts the import re-added meta to: post => meta keys. Only those fields are rewritten.
+	 * @param array<int,int> $map Old post ID => new post ID.
+	 * @param int[]|null     $ids Posts to rewrite; null for every new ID in the map.
 	 * @return array<string,mixed> Report: remapped, unresolved_total, unresolved.
 	 */
-	public function remap( array $map, ?array $ids = null, array $only = array() ): array {
-		$created    = array_values( array_unique( array_map( 'intval', $ids ?? array_values( $map ) ) ) );
+	public function remap( array $map, ?array $ids = null ): array {
+		$ids        = array_values( array_unique( array_map( 'intval', $ids ?? array_values( $map ) ) ) );
 		$remapped   = 0;
 		$unresolved = array();
 		$total      = 0;
@@ -277,15 +302,6 @@ final class ImportRemapper {
 				continue;
 			}
 			$name = (string) ( $field['name'] ?? $key );
-			$ids  = $created;
-			foreach ( $only as $post => $names ) {
-				if ( isset( $names[ $name ] ) ) {
-					$ids[] = (int) $post;
-				}
-			}
-			if ( array() === $ids ) {
-				continue;
-			}
 			$maps = array( 'post' => $map );
 			try {
 				if ( 'repeater' === ( $field['type'] ?? '' ) ) {

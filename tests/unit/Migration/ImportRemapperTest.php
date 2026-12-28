@@ -152,9 +152,10 @@ class ImportRemapperTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Meta the importer re-adds to a skipped post carries the file's old IDs: those fields are rewritten, others stay.
+	 * The importer adds the file's postmeta to a post it skipped: NF field rows are dropped (the post keeps its values,
+	 * which may hold new IDs equal to other posts' old IDs), rows of other plugins and of other posts pass.
 	 */
-	public function test_meta_readded_to_a_skipped_post_is_rewritten(): void {
+	public function test_field_rows_readded_to_a_skipped_post_are_dropped(): void {
 		$existing = self::factory()->post->create();
 		$this->remapper->reset();
 		$raw = array(
@@ -164,13 +165,41 @@ class ImportRemapperTest extends WP_UnitTestCase {
 		$this->remapper->onRawPost( $raw );
 		$this->remapper->onExisting( $existing, $raw );
 		$this->imported( 71, 7071 );
-		$this->store->set( ObjectType::Post, $existing, 'field_t46a_rel', array( 70, 71 ) ); // Re-added by the importer.
-		$this->store->set( ObjectType::Post, $existing, 'field_t46a_img', 71 ); // Not in the file: already a new ID.
-		$this->remapper->onMetaAdd( null, $existing, 'related' );
-		$this->remapper->onMetaAdd( null, 999999, 'hero' );
+		foreach ( array( 'related', '_related', 'hero', 'blocks', 'blocks_0_pic', '_blocks_0_pic' ) as $key ) {
+			$this->assertTrue( $this->remapper->onMetaAdd( null, $existing, $key ), $key . ' is dropped on a skipped post.' );
+		}
+		$this->assertNull( $this->remapper->onMetaAdd( null, $existing, 'seo_title' ), 'Other plugins\' rows pass.' );
+		$this->assertNull( $this->remapper->onMetaAdd( null, $existing, 'hero_credit' ), 'A scalar field name is not a prefix.' );
+		$this->assertNull( $this->remapper->onMetaAdd( null, 7071, 'related' ), 'Rows of created posts pass.' );
+		$this->assertFalse( $this->remapper->onMetaAdd( false, $existing, 'related' ), 'An earlier short-circuit is kept.' );
 		$this->remapper->onEnd();
-		$this->assertSame( array( $existing, 7071 ), $this->store->get( ObjectType::Post, $existing, 'field_t46a_rel' ) );
-		$this->assertSame( 71, $this->store->get( ObjectType::Post, $existing, 'field_t46a_img' ) );
+		$this->assertNull( $this->remapper->onMetaAdd( null, $existing, 'related' ), 'Nothing is dropped after the import.' );
+	}
+
+	/**
+	 * End to end through the meta API: a second import of the same file leaves a skipped post's values as they are,
+	 * also where a new ID equals another post's old ID.
+	 */
+	public function test_second_import_keeps_values_of_skipped_posts(): void {
+		add_filter( 'add_post_metadata', array( $this->remapper, 'onMetaAdd' ), 1, 3 );
+		$existing = self::factory()->post->create();
+		$this->store->set( ObjectType::Post, $existing, 'field_t46a_rel', array( 71 ) );
+		$this->remapper->reset();
+		$raw = array(
+			'post_id'   => 70,
+			'post_type' => 'post',
+		);
+		$this->remapper->onRawPost( $raw );
+		$this->remapper->onExisting( $existing, $raw );
+		$this->imported( 71, 7071 );
+		add_post_meta( $existing, 'related', array( '70', '71' ) );
+		add_post_meta( $existing, '_related', 'field_t46a_rel' );
+		$this->remapper->onEnd();
+		remove_filter( 'add_post_metadata', array( $this->remapper, 'onMetaAdd' ), 1 );
+		$this->assertSame( array( 71 ), $this->store->get( ObjectType::Post, $existing, 'field_t46a_rel' ) );
+		global $wpdb;
+		$rows = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key IN ('related', '_related')", $existing ) );
+		$this->assertSame( 0, $rows, 'Nothing reached wp_postmeta either.' );
 	}
 
 	/**
