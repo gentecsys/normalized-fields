@@ -1,10 +1,13 @@
 import { registerBlockBindingsSource } from '@wordpress/blocks';
+import { createReduxStore, register } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import {
+	LIVE_STORE,
 	bindingArgs,
 	editedValue,
 	fieldsList,
 	isEditable,
+	newValues,
 	readBinding,
 } from './bindingsHelpers';
 
@@ -16,6 +19,39 @@ import {
  */
 const fields = window.nfBindings?.fields ?? [];
 const byName = Object.fromEntries( fields.map( ( f ) => [ f.name, f ] ) );
+
+/*
+ * The NF panel under the editor keeps its own values and saves them after the post. It puts what it holds here, by
+ * post ID and field name, so a bound block shows a value typed in the panel at once; a block edit goes here too, so
+ * both read the same text while the post is unsaved.
+ */
+const NONE = {};
+register(
+	createReduxStore( LIVE_STORE, {
+		reducer( state = {}, action ) {
+			if ( 'NF_LIVE_MERGE' !== action.type ) {
+				return state;
+			}
+			return {
+				...state,
+				[ action.id ]: {
+					...( state[ action.id ] ?? {} ),
+					...action.values,
+				},
+			};
+		},
+		actions: {
+			merge: ( id, values ) => ( {
+				type: 'NF_LIVE_MERGE',
+				id: String( id ),
+				values,
+			} ),
+		},
+		selectors: {
+			values: ( state, id ) => state[ String( id ) ] ?? NONE,
+		},
+	} )
+);
 
 /**
  * The edited post's record.
@@ -36,7 +72,10 @@ registerBlockBindingsSource( {
 	label: __( 'NF field', 'normalized-fields' ),
 	usesContext: [ 'postId', 'postType' ],
 	getValues( { select, context, bindings } ) {
-		const nf = record( select, context )?.nf;
+		const nf = {
+			...( record( select, context )?.nf ?? {} ),
+			...select( LIVE_STORE ).values( context?.postId ),
+		};
 		const values = {};
 		for ( const [ attribute, binding ] of Object.entries( bindings ) ) {
 			const text = readBinding( nf, bindingArgs( binding ), attribute );
@@ -48,6 +87,7 @@ registerBlockBindingsSource( {
 	},
 	setValues( { dispatch, select, context, bindings, values } ) {
 		const { postType, postId } = context ?? {};
+		const written = newValues( bindings, values );
 		// Only what was edited so far is sent with the post save, never the whole read map.
 		const pending =
 			select( 'core' ).getEntityRecordEdits?.(
@@ -61,7 +101,7 @@ registerBlockBindingsSource( {
 			const args = bindingArgs( binding );
 			if (
 				! isEditable( args, byName[ args.key ] ) ||
-				! ( attribute in values )
+				! ( attribute in written )
 			) {
 				continue;
 			}
@@ -70,7 +110,7 @@ registerBlockBindingsSource( {
 				...editedValue(
 					{ ...nf, ...edits },
 					args,
-					values[ attribute ]
+					written[ attribute ]
 				),
 			};
 		}
@@ -78,6 +118,13 @@ registerBlockBindingsSource( {
 			dispatch( 'core' ).editEntityRecord( 'postType', postType, postId, {
 				nf: { ...pending, ...edits },
 			} );
+			// Plain values also replace what the panel last put in, so the block keeps the text being typed.
+			const plain = Object.fromEntries(
+				Object.entries( edits ).filter(
+					( [ , v ] ) => ! Array.isArray( v )
+				)
+			);
+			dispatch( LIVE_STORE ).merge( postId, plain );
 		}
 	},
 	canUserEditValue( { select, context, args } ) {

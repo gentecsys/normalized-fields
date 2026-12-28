@@ -55,6 +55,12 @@ export default function RestCard( { fields, onChange } ) {
 					'normalized-fields'
 				) }
 			</p>
+			<p className="nf-muted nf-rest__intro">
+				{ __(
+					'Shown fields can also fill blocks: in the block editor, select a Paragraph, Heading, Button or Image block and connect it to an NF field under Attributes in the block settings. Only shown fields are offered there.',
+					'normalized-fields'
+				) }
+			</p>
 			<table className="nf-rest">
 				<thead>
 					<tr>

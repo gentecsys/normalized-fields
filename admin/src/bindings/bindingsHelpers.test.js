@@ -53,4 +53,41 @@ test( 'binding helpers', async () => {
 			},
 		]
 	);
+
+	// WordPress 7.x passes the text inside each binding; rich text turns into its HTML.
+	const rich = { toString: () => 'Hi <b>there</b>' };
+	assert.deepEqual(
+		h.newValues( {
+			content: { args: { key: 'make' }, newValue: rich },
+			url: { args: { key: 'link' }, newValue: null },
+			alt: { args: { key: 'x' } },
+		} ),
+		{ content: 'Hi <b>there</b>', url: '' }
+	);
+	assert.deepEqual(
+		h.newValues( { content: { args: {} } }, { content: 'old shape' } ),
+		{ content: 'old shape' }
+	);
+	assert.deepEqual( h.newValues( undefined ), {} );
+
+	const panel = [
+		{ key: 'field_a', name: 'make', type: 'text' },
+		{ key: 'field_b', name: 'photo', type: 'image' },
+		{ key: 'field_c', name: 'price', type: 'number' },
+	];
+	assert.deepEqual(
+		h.liveValues( panel, { field_a: 'Kia', field_b: 9, field_c: 3 } ),
+		{ make: 'Kia', price: 3 }
+	);
+	assert.deepEqual( h.liveValues( panel, undefined ), {} );
+	assert.deepEqual(
+		h.fromBlockEdits( panel, { make: 'Mazda', photo: 4 }, undefined ),
+		{ field_a: 'Mazda' }
+	);
+	// A later panel change is not undone by an older block edit.
+	assert.deepEqual(
+		h.fromBlockEdits( panel, { make: 'Mazda' }, { make: 'Mazda' } ),
+		{}
+	);
+	assert.deepEqual( h.fromBlockEdits( panel, undefined, {} ), {} );
 } );

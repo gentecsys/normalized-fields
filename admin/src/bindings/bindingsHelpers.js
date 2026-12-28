@@ -151,3 +151,83 @@ export function fieldsList( fields ) {
 			args: { key: f.name, object: 'current' },
 		} ) );
 }
+
+/** Data store holding the NF panel's unsaved values, so bound blocks show them before the post is saved. */
+export const LIVE_STORE = 'nf/bindings-live';
+
+/**
+ * The new text per attribute from one `setValues` call. WordPress passes it as `bindings[ attribute ].newValue`;
+ * a separate `values` map is still read when given.
+ *
+ * @param {Object} bindings Bindings being written: `{ [attribute]: { args, newValue } }`.
+ * @param {Object} values   Optional `{ [attribute]: value }`.
+ * @return {Object} `{ [attribute]: string }`.
+ */
+export function newValues( bindings, values ) {
+	const out = {};
+	for ( const [ attribute, binding ] of Object.entries( bindings ?? {} ) ) {
+		let value;
+		if ( values && typeof values === 'object' && attribute in values ) {
+			value = values[ attribute ];
+		} else if (
+			binding &&
+			typeof binding === 'object' &&
+			'newValue' in binding
+		) {
+			value = binding.newValue;
+		} else {
+			continue;
+		}
+		// Rich text arrives as an object whose string form is its HTML.
+		out[ attribute ] =
+			value === null || value === undefined ? '' : String( value );
+	}
+	return out;
+}
+
+/**
+ * The panel values bound blocks can show: top-level fields of a type a binding writes, by field name.
+ *
+ * @param {Object[]} fields Panel fields: `{ key, name, type }`.
+ * @param {Object}   values Panel values by field key.
+ * @return {Object} `{ [name]: value }`.
+ */
+export function liveValues( fields, values ) {
+	const out = {};
+	for ( const field of fields ?? [] ) {
+		if (
+			field?.name &&
+			EDITABLE_TYPES.includes( field.type ) &&
+			field.key in ( values ?? {} )
+		) {
+			out[ field.name ] = values[ field.key ];
+		}
+	}
+	return out;
+}
+
+/**
+ * Values the panel takes over from bound blocks: the `nf` entity edits that changed since the panel last looked.
+ *
+ * @param {Object[]} fields   Panel fields: `{ key, name, type }`.
+ * @param {?Object}  edits    Current `nf` entity edits, by field name.
+ * @param {?Object}  previous The edits the panel saw last time.
+ * @return {Object} `{ [field key]: value }`.
+ */
+export function fromBlockEdits( fields, edits, previous ) {
+	const out = {};
+	if ( ! edits || typeof edits !== 'object' ) {
+		return out;
+	}
+	for ( const field of fields ?? [] ) {
+		if (
+			field?.name &&
+			EDITABLE_TYPES.includes( field.type ) &&
+			field.name in edits &&
+			edits[ field.name ] !== previous?.[ field.name ]
+		) {
+			out[ field.key ] = edits[ field.name ];
+		}
+	}
+	return out;
+}

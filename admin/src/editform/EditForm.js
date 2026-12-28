@@ -15,6 +15,11 @@ import { applyFill } from './fillHelpers';
 import { holdSubmit, openMenuItem } from './submitHold';
 import { installAcfCompat } from '../acfCompat/acfCompat';
 import {
+	LIVE_STORE,
+	fromBlockEdits,
+	liveValues,
+} from '../bindings/bindingsHelpers';
+import {
 	hostForm,
 	valuesToSend,
 	saveJustFinished,
@@ -197,6 +202,54 @@ export default function EditForm( {
 		() => () => window.nfAcfCompat?.clear( compatSource ),
 		[ compatSource ]
 	);
+
+	// Block editor: blocks bound to this post's fields show what the panel holds before the post is saved.
+	const isPost = 'post' === type && ! isNewObject( id );
+	useEffect( () => {
+		if ( ! isPost || ! form ) {
+			return;
+		}
+		const shown = liveValues(
+			form.collections.flatMap( ( c ) => c.fields ),
+			values
+		);
+		if ( Object.keys( shown ).length > 0 ) {
+			// The store is there only when the editor loaded NF's binding source.
+			dispatch( LIVE_STORE )?.merge?.( id, shown );
+		}
+	}, [ isPost, id, form, values ] );
+
+	// ... and text typed into a bound block shows here. The post save writes it, so the panel does not send it again.
+	const blockEdits = useSelect(
+		( sel ) => {
+			const editor = sel( 'core/editor' );
+			if ( ! isPost || editor?.getCurrentPostId?.() !== id ) {
+				return undefined;
+			}
+			return sel( 'core' ).getEntityRecordEdits(
+				'postType',
+				editor.getCurrentPostType(),
+				id
+			)?.nf;
+		},
+		[ isPost, id ]
+	);
+	const seenEdits = useRef( undefined );
+	useEffect( () => {
+		if ( ! form ) {
+			return;
+		}
+		const taken = fromBlockEdits(
+			form.collections.flatMap( ( c ) => c.fields ),
+			blockEdits,
+			seenEdits.current
+		);
+		seenEdits.current = blockEdits;
+		if ( Object.keys( taken ).length > 0 ) {
+			initial.current = { ...initial.current, ...taken };
+			setValues( ( old ) => ( { ...old, ...taken } ) );
+		}
+	}, [ form, blockEdits ] );
 
 	// Block editor: save the fields when the post save completes.
 	const state = useSelect( saveState, [] );
