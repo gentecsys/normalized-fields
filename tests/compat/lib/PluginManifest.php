@@ -14,7 +14,7 @@ namespace NF\Tests\Compat;
  */
 final class PluginManifest {
 
-	public const SCENARIOS = array( 'acf-stage', 'nf-only', 'long-term-bridge' );
+	public const SCENARIOS = array( 'acf-stage', 'acf-verify', 'long-term-bridge', 'bridge-standalone', 'nf-only' );
 
 	/**
 	 * Plugins: id => area, name, wordpress.org slug (null for premium).
@@ -78,9 +78,9 @@ final class PluginManifest {
 	}
 
 	/**
-	 * Free plugins that need an outside service (a search server, a Redis server) and cannot run in wp-env.
+	 * Free plugins that cannot run from wordpress.org in wp-env: they need an outside service (a search server, a Redis server), or are no longer distributed there (Timber is a Composer package).
 	 */
-	public const NEEDS_SERVICE = array( 'elasticpress', 'redis-cache' );
+	public const NEEDS_SERVICE = array( 'elasticpress', 'redis-cache', 'timber' );
 
 	/**
 	 * Free plugins of the given areas that the wp-env harness can run, with their wordpress.org slug.

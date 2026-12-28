@@ -1,6 +1,6 @@
 const { defineConfig } = require( '@playwright/test' );
 
-// Compatibility run against wp-env (`npm run env:start`): one free plugin at a time, three site scenarios.
+// Compatibility run against wp-env (`npm run env:start`): one free plugin at a time, five site scenarios.
 module.exports = defineConfig( {
 	testDir: './tests/compat/e2e',
 	timeout: 180000,

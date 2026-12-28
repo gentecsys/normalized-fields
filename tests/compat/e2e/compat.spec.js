@@ -10,28 +10,46 @@ const { login } = require( '../../e2e/login' );
  */
 
 const AREAS = (
-	process.env.NF_COMPAT_AREAS || 'SEO,Search and filtering'
-).split( ',' );
+	process.env.NF_COMPAT_AREAS ||
+	'SEO|Search and filtering|Translation|Forms|Admin and editing|Import, export and migration|Backup|Caching|Templating and debugging'
+).split( '|' );
 const ONLY = process.env.NF_COMPAT_ONLY
 	? process.env.NF_COMPAT_ONLY.split( ',' )
 	: null;
 const PHP_ERROR = /(Fatal error|Parse error|Warning|Notice|Deprecated):/;
 
 // Site scenarios, in the order they run: ACF (Secure Custom Fields) active or not, and the NF stage. The stage only
-// moves forward: shadow (ACF is the source), then read-nf (NF is the source, ACF stays), then ACF switched off.
+// moves forward: shadow (ACF is the source), verify, read-nf (NF is the source, ACF stays), standalone with ACF still
+// active, then ACF switched off.
 const SCENARIOS = {
 	'acf-stage': { acf: true, stage: 'shadow' },
+	'acf-verify': { acf: true, stage: 'verify' },
 	'long-term-bridge': { acf: true, stage: 'read-nf' },
+	'bridge-standalone': { acf: true, stage: 'standalone' },
 	'nf-only': { acf: false, stage: null },
 };
 
 const HELPERS = 'wp-content/plugins/normalized-fields/tests/compat/bin';
 
+// A dropped connection between wp-env and its container says nothing about the plugin under test: retry once.
+const TRANSIENT = /Socket closed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN/;
+
 function wp( ...args ) {
-	return execFileSync( 'npx', [ 'wp-env', 'run', 'cli', 'wp', ...args ], {
-		encoding: 'utf8',
-		stdio: [ 'ignore', 'pipe', 'pipe' ],
-	} );
+	const run = () =>
+		execFileSync( 'npx', [ 'wp-env', 'run', 'cli', 'wp', ...args ], {
+			encoding: 'utf8',
+			stdio: [ 'ignore', 'pipe', 'pipe' ],
+		} );
+	try {
+		return run();
+	} catch ( error ) {
+		if (
+			! TRANSIENT.test( `${ error.message } ${ error.stderr || '' }` )
+		) {
+			throw error;
+		}
+		return run();
+	}
 }
 
 function tryWp( ...args ) {
@@ -68,7 +86,7 @@ test.afterAll( () => {
 	);
 } );
 
-// Scenarios in the outer loop, so the NF stage only ever moves forward (shadow, then read-nf, then NF only).
+// Scenarios in the outer loop, so the NF stage only ever moves forward (shadow, verify, read-nf, standalone, then NF only).
 for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 	for ( const [ id, slug ] of Object.entries( plugins ) ) {
 		if ( ONLY && ! ONLY.includes( id ) ) {
@@ -117,8 +135,10 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 				).json();
 				expect( probe.value ).toBe( 'hello compat' );
 				expect( probe.acf ).toBe( config.acf );
-				// While ACF is still the source (shadow stage) it reads post meta by design.
-				const audited = 'shadow' !== config.stage;
+				// While ACF is still the source (shadow and verify stages) it reads post meta by design.
+				const audited = ! [ 'shadow', 'verify' ].includes(
+					config.stage
+				);
 				if ( audited ) {
 					expect( probe.violations ).toEqual( [] );
 				}
@@ -128,10 +148,16 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 				expect( front.status() ).toBe( 200 );
 				expect( await front.text() ).not.toMatch( PHP_ERROR );
 
-				// Editor: open, save, and check the value after the save.
-				await page.goto(
-					`/wp-admin/post.php?post=${ probe.post }&action=edit`
-				);
+				// Editor: open, save, and check the value after the save. Some plugins send the first admin page
+				// after activation to a setup wizard (Polylang does); that redirect happens once, so open the
+				// editor again.
+				const editor = `/wp-admin/post.php?post=${ probe.post }&action=edit`;
+				await page.goto( editor );
+				if ( ! page.url().includes( 'post.php' ) ) {
+					row.redirectedTo = new URL( page.url() ).pathname;
+					await page.goto( editor );
+				}
+				expect( page.url() ).toContain( 'post.php' );
 				await page.waitForFunction( () =>
 					window.wp?.data
 						?.select( 'core/editor' )

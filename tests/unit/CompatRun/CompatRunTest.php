@@ -65,12 +65,15 @@ final class CompatRunTest extends TestCase {
 	public function test_results_table_validates_and_renders(): void {
 		$t = new ResultTable();
 		$t->add( 'relevanssi', '4.24', 'nf-only', ResultTable::PASS );
+		$t->add( 'relevanssi', '4.24', 'bridge-standalone', ResultTable::PASS );
 		$t->add( 'elasticpress', '5.1', 'nf-only', ResultTable::UNSUPPORTED, 'no adapter | yet' );
 		$md = $t->toMarkdown();
 		$this->assertStringContainsString( '| Relevanssi | 4.24 | nf-only | pass |', $md );
 		$this->assertStringContainsString( 'no adapter \\| yet', $md );
 		$this->assertContains( 'relevanssi:acf-stage', $t->missingFree() );
+		$this->assertContains( 'relevanssi:acf-verify', $t->missingFree() );
 		$this->assertNotContains( 'relevanssi:nf-only', $t->missingFree() );
+		$this->assertNotContains( 'relevanssi:bridge-standalone', $t->missingFree() );
 	}
 
 	/**
