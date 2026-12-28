@@ -200,6 +200,14 @@ final class CollectionSanitizer {
 			$clean['key']        = $fkey;
 			$clean['name']       = sanitize_key( (string) ( $clean['name'] ?? '' ) );
 			$clean['type']       = $type;
+			foreach ( array( 'message', 'instructions' ) as $html ) {
+				if ( isset( $field[ $html ] ) && is_string( $field[ $html ] ) ) {
+					$clean[ $html ] = wp_kses_post( $field[ $html ] ); // Markup the editor may use stays; scripts go.
+				}
+			}
+			if ( 'wysiwyg' === $type && isset( $field['default_value'] ) && is_string( $field['default_value'] ) ) {
+				$clean['default_value'] = wp_kses_post( $field['default_value'] );
+			}
 			if ( array() !== $subs ) {
 				$clean['sub_fields'] = $subs;
 			} else {
