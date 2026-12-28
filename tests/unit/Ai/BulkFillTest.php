@@ -254,7 +254,35 @@ class BulkFillTest extends WP_UnitTestCase {
 		$this->assertCount( 5, $rows );
 		$this->assertSame( array( 'field_s' => 'AI summary' ), $rows[0]['values'] );
 		$this->assertSame( 0, $this->source->writes );
-		$this->assertFalse( get_option( BulkFillJob::undoOption( 'x' ), false ) );
+		$this->assertSame( array(), BulkFillJob::undoOptions( 'x' ) );
+	}
+
+	/**
+	 * Replaced values are kept in one option per range of post IDs, and all of them are put back.
+	 */
+	public function test_undo_values_are_kept_in_parts(): void {
+		$this->assertNotSame( BulkFillJob::undoOption( 'x', 199 ), BulkFillJob::undoOption( 'x', 200 ) );
+		update_option( BulkFillJob::undoOption( 'x', 1 ), array( 1 => array( 'field_s' => 'one' ) ), false );
+		update_option( BulkFillJob::undoOption( 'x', 900 ), array( 900 => array( 'field_s' => 'two' ) ), false );
+		update_option( BulkFillJob::undoOption( 'xy', 1 ), array( 1 => array( 'field_s' => 'other run' ) ), false );
+		$this->assertSame( 2, $this->bulk->undo( 'x' ) );
+		$this->assertSame( 'one', $this->source->values[1]['field_s'] );
+		$this->assertSame( 'two', $this->source->values[900]['field_s'] );
+		$this->assertSame( array(), BulkFillJob::undoOptions( 'x' ) );
+		$this->assertCount( 1, BulkFillJob::undoOptions( 'xy' ) );
+	}
+
+	/**
+	 * When the old values cannot be stored, the post is left as it is.
+	 */
+	public function test_no_write_without_undo_values(): void {
+		$refuse = static fn( $value, $name, $old ) => str_starts_with( (string) $name, 'nf_ai_undo_' ) ? $old : $value;
+		add_filter( 'pre_update_option', $refuse, 10, 3 );
+		$state  = $this->finish( (string) $this->bulk->start( $this->args() ) );
+		remove_filter( 'pre_update_option', $refuse, 10 );
+		$this->assertSame( 0, $this->source->writes );
+		$this->assertSame( 0, $state['filled'] );
+		$this->assertGreaterThan( 0, $state['failed'] );
 	}
 
 	/**

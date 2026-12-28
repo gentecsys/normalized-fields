@@ -120,22 +120,25 @@ final class BulkFill {
 		if ( null !== $record && ! in_array( $record['status'], array( 'done', 'failed' ), true ) ) {
 			return new \WP_Error( 'nf_ai_job_active', __( 'Pause the run and let it stop before undoing it.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
-		$saved = get_option( BulkFillJob::undoOption( $id ), array() );
-		if ( ! is_array( $saved ) || array() === $saved ) {
+		$names = BulkFillJob::undoOptions( $id );
+		if ( array() === $names ) {
 			return new \WP_Error( 'nf_ai_nothing_to_undo', __( 'Nothing to undo for this run.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$count = 0;
-		foreach ( $saved as $post_id => $before ) {
-			foreach ( (array) $before as $key => $value ) {
-				if ( null === $value ) {
-					$this->source->clear( (int) $post_id, (string) $key );
-				} else {
-					$this->source->write( (int) $post_id, array( (string) $key => $value ) );
+		foreach ( $names as $name ) {
+			$saved = get_option( $name, array() );
+			foreach ( is_array( $saved ) ? $saved : array() as $post_id => $before ) {
+				foreach ( (array) $before as $key => $value ) {
+					if ( null === $value ) {
+						$this->source->clear( (int) $post_id, (string) $key );
+					} else {
+						$this->source->write( (int) $post_id, array( (string) $key => $value ) );
+					}
 				}
+				++$count;
 			}
-			++$count;
+			delete_option( $name );
 		}
-		delete_option( BulkFillJob::undoOption( $id ) );
 		delete_option( BulkFillJob::progressOption( $id ) );
 		delete_option( BulkFillJob::pauseOption( $id ) );
 		return $count;
