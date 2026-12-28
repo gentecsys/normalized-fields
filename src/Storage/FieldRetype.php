@@ -93,6 +93,12 @@ final class FieldRetype {
 		if ( $def->table === $table && $def->multi === $multi ) {
 			return $def;
 		}
+		if ( $def->table === $table ) {
+			// Only the multi flag changed: both layouts keep the first value at position 0, so values are converted, not cleared.
+			$this->convertMulti( $def, $multi );
+			$new = $this->fields->retype( $def->key, $table, $multi ) ?? $def;
+			return $new;
+		}
 		$this->clear( $def );
 		$new = $this->fields->retype( $def->key, $table, $multi ) ?? $def;
 		/**
@@ -104,6 +110,40 @@ final class FieldRetype {
 		 */
 		do_action( 'nf/field/retyped', $def->key, $def->table, $table ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return $new;
+	}
+
+	/**
+	 * Saved values a list-to-single change would drop: rows after the first position, in the field's own table.
+	 *
+	 * @param FieldDef $def Field.
+	 * @return int Values.
+	 */
+	public function extraValues( FieldDef $def ): int {
+		if ( ! $def->table->hasValues() ) {
+			return 0;
+		}
+		$row = $this->db->select( 'SELECT COUNT(*) AS n FROM ' . $this->db->table( $def->table->value ) . ' WHERE field_id = ? AND position > 0', array( $def->id ) );
+		return (int) ( $row[0]['n'] ?? 0 );
+	}
+
+	/**
+	 * Switch a field between one value and a list in the same table. A single value becomes a one-item list, a list
+	 * keeps its first value. Slots, dictionary and row pivot entries go (the next slot assignment rebuilds them).
+	 *
+	 * @param FieldDef $def   Field as registered now.
+	 * @param bool     $multi New multi flag.
+	 * @return void
+	 */
+	private function convertMulti( FieldDef $def, bool $multi ): void {
+		$this->releaseSlots( array( $def->id ) );
+		$this->clearSide( array( $def->id ) );
+		if ( $multi || ! $def->table->hasValues() ) {
+			return;
+		}
+		$table = $this->db->table( $def->table->value );
+		do {
+			$gone = $this->db->execute( $this->db->dialect()->deleteLimited( $table, 'field_id = ? AND position > 0', self::CHUNK ), array( $def->id ) );
+		} while ( $gone >= self::CHUNK );
 	}
 
 	/**

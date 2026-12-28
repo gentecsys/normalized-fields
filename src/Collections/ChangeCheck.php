@@ -70,7 +70,7 @@ final class ChangeCheck {
 	 *
 	 * @param array<string,mixed>      $group    Sanitised collection.
 	 * @param array<string,mixed>|null $existing Stored collection before the save (null when new).
-	 * @return array<string,array{label:string,values:int}> Field key => label and saved values.
+	 * @return array<string,array{label:string,values:int,flag:bool}> Field key => label and saved values.
 	 */
 	public function typeChanges( array $group, ?array $existing ): array {
 		$registrar = new FieldRegistrar( Plugin::fields() );
@@ -83,17 +83,21 @@ final class ChangeCheck {
 				$labels[ $key ] = $f['label'];
 			}
 		}
+		$flag = array();
 		foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
 			if ( is_array( $field ) ) {
-				$labels += $registrar->conflicts( $field );
+				$labels += $registrar->conflicts( $field, $flag );
 			}
 		}
 		$out = array();
 		foreach ( $labels as $key => $label ) {
-			$def         = Plugin::fields()->byKey( (string) $key );
+			$def = Plugin::fields()->byKey( (string) $key );
+			// A change of the multi flag alone keeps the values: only a list losing its later items counts.
+			$flag_only   = isset( $flag[ $key ] ) && ( ! isset( $old[ $key ] ) || ! isset( $new[ $key ] ) || $old[ $key ]['type'] === $new[ $key ]['type'] );
 			$out[ $key ] = array(
 				'label'  => $label,
-				'values' => null === $def ? 0 : $retype->valueCount( $def ),
+				'values' => null === $def ? 0 : ( $flag_only ? $retype->extraValues( $def ) : $retype->valueCount( $def ) ),
+				'flag'   => $flag_only,
 			);
 		}
 		return $out;
@@ -104,7 +108,7 @@ final class ChangeCheck {
 	 *
 	 * @param array<string,mixed>      $group    Sanitised collection.
 	 * @param array<string,mixed>|null $existing Stored collection before the save.
-	 * @return array<string,array{label:string,values:int}>
+	 * @return array<string,array{label:string,values:int,flag:bool}>
 	 */
 	public function lossy( array $group, ?array $existing ): array {
 		return array_filter( $this->typeChanges( $group, $existing ), static fn( array $c ): bool => $c['values'] > 0 );
@@ -123,9 +127,9 @@ final class ChangeCheck {
 			return;
 		}
 		$retype = Plugin::retype();
-		foreach ( array_keys( $changes ) as $key ) {
+		foreach ( $changes as $key => $change ) {
 			$def = Plugin::fields()->byKey( (string) $key );
-			if ( null !== $def ) {
+			if ( null !== $def && ! $change['flag'] ) {
 				$retype->clear( $def );
 			}
 		}

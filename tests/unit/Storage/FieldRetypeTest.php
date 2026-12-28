@@ -128,6 +128,39 @@ class FieldRetypeTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Turning Select multiple on keeps the value as a one-item list; turning it off keeps the first value.
+	 */
+	public function test_multi_flag_change_keeps_values(): void {
+		$select = array(
+			'key'      => 'field_t42f6_multi',
+			'name'     => 't42f6_multi',
+			'type'     => 'select',
+			'multiple' => 0,
+			'choices'  => array( 'a' => 'A', 'b' => 'B' ),
+		);
+		$reg    = new FieldRegistrar( Plugin::fields() );
+		$def    = $reg->ensure( $select );
+		$post   = self::factory()->post->create();
+		Plugin::store()->set( ObjectType::Post, $post, $select['key'], 'a' );
+
+		$this->assertSame( array(), ( new NF\Collections\ChangeCheck( new NF\Collections\CollectionRepository() ) )->lossy( array( 'key' => 'group_t42f6', 'fields' => array( array( 'multiple' => 1 ) + $select ) ), array( 'key' => 'group_t42f6', 'fields' => array( $select ) ) ) );
+		$multi = $reg->ensure( array( 'multiple' => 1 ) + $select );
+		$this->assertSame( $def->id, $multi->id, 'The field keeps its id.' );
+		$this->assertTrue( $multi->multi );
+		Plugin::store()->refresh( ObjectType::Post, $post );
+		$this->assertSame( array( 'a' ), Plugin::store()->get( ObjectType::Post, $post, $select['key'] ) );
+
+		Plugin::store()->set( ObjectType::Post, $post, $select['key'], array( 'b', 'a' ) );
+		$this->assertSame( 1, Plugin::retype()->extraValues( Plugin::fields()->byKey( $select['key'] ) ) );
+		$single = $reg->ensure( $select );
+		$this->assertSame( $def->id, $single->id );
+		$this->assertFalse( $single->multi );
+		Plugin::store()->refresh( ObjectType::Post, $post );
+		$this->assertSame( 'b', Plugin::store()->get( ObjectType::Post, $post, $select['key'] ) );
+		$this->assertSame( 0, Plugin::retype()->extraValues( $single ) );
+	}
+
+	/**
 	 * The same storage changes nothing.
 	 */
 	public function test_same_storage_is_a_no_op(): void {
