@@ -449,4 +449,12 @@ class BulkFillTest extends WP_UnitTestCase {
 		$this->runner->run( $id );
 		$this->assertWPError( $this->bulk->undo( $id ) );
 	}
+
+	/**
+	 * Field names keep their case; blanks and values that are not text are dropped.
+	 */
+	public function test_names_keep_their_case(): void {
+		$this->assertSame( array( 'heroTitle', 'sub-title' ), \NF\Ai\BulkFill::names( array( 'heroTitle', ' ', array( 'x' ), 'sub-title' ) ) );
+		$this->assertSame( array(), \NF\Ai\BulkFill::names( null ) );
+	}
 }

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace NF\Ai;
 
+use NF\Collections\CollectionSanitizer;
 use NF\Core\Jobs\JobRunner;
 
 defined( 'ABSPATH' ) || exit;
@@ -187,6 +188,20 @@ final class BulkFill {
 	}
 
 	/**
+	 * Field names from a request, without blanks. Case is kept.
+	 *
+	 * @param mixed $fields Raw list.
+	 * @return string[]
+	 */
+	public static function names( mixed $fields ): array {
+		$names = array();
+		foreach ( (array) $fields as $name ) {
+			$names[] = is_scalar( $name ) ? CollectionSanitizer::fieldName( (string) $name ) : '';
+		}
+		return array_values( array_filter( $names, static fn( string $name ): bool => '' !== $name ) );
+	}
+
+	/**
 	 * Arguments as the job stores them, with the current user.
 	 *
 	 * @param array<string,mixed> $args Arguments.
@@ -195,7 +210,7 @@ final class BulkFill {
 	private function normalise( array $args ): array {
 		return array(
 			'post_type'    => sanitize_key( (string) $args['post_type'] ),
-			'fields'       => array_values( array_filter( array_map( 'sanitize_key', (array) $args['fields'] ) ) ),
+			'fields'       => self::names( $args['fields'] ),
 			'template'     => (string) $args['template'],
 			'limit'        => max( 0, (int) ( $args['limit'] ?? 0 ) ),
 			'token_budget' => max( 0, (int) ( $args['token_budget'] ?? 0 ) ),

@@ -98,7 +98,7 @@ final class BulkFillJob implements JobInterface {
 		$state = array(
 			'id'           => $id,
 			'post_type'    => sanitize_key( (string) ( $args['post_type'] ?? '' ) ),
-			'fields'       => array_values( array_filter( array_map( 'sanitize_key', (array) ( $args['fields'] ?? array() ) ) ) ),
+			'fields'       => BulkFill::names( $args['fields'] ?? array() ),
 			'template'     => (string) ( $args['template'] ?? '' ),
 			'limit'        => max( 0, (int) ( $args['limit'] ?? 0 ) ),
 			'token_budget' => max( 0, (int) ( $args['token_budget'] ?? 0 ) ),
@@ -348,7 +348,7 @@ final class BulkFillJob implements JobInterface {
 			$by_name[ (string) ( $field['name'] ?? '' ) ] = array( (string) $key, $field );
 		}
 		return (string) preg_replace_callback(
-			'/\{([a-z0-9_]+)\}/i',
+			'/\{([a-z0-9_-]+)\}/i',
 			function ( array $m ) use ( $by_name, $post_id ): string {
 				if ( 'post_title' === $m[1] ) {
 					return get_the_title( $post_id );

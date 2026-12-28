@@ -325,3 +325,36 @@ describe( 'isAutoName and manualNameKeys', () => {
 		);
 	} );
 } );
+
+describe( 'names with capitals and fields without a name', () => {
+	const field = ( key, name, type = 'text' ) => ( {
+		key,
+		name,
+		type,
+		label: 'L',
+	} );
+	it( 'accepts capitals and refuses names that differ only by case', () => {
+		assert.deepEqual(
+			validateTree( [ field( 'field_a', 'heroTitle' ) ] ),
+			[]
+		);
+		assert.deepEqual(
+			validateTree( [
+				field( 'field_a', 'heroTitle' ),
+				field( 'field_b', 'herotitle' ),
+			] ).map( ( p ) => p.code ),
+			[ 'name_duplicate' ]
+		);
+		assert.equal( uniqueName( 'title', [ 'Title' ] ), 'title_2' );
+	} );
+	it( 'lets a tab, accordion or message go without a name', () => {
+		assert.deepEqual(
+			validateTree( [
+				field( 'field_a', '', 'tab' ),
+				field( 'field_b', '', 'message' ),
+				field( 'field_c', '', 'accordion' ),
+			] ),
+			[]
+		);
+	} );
+} );

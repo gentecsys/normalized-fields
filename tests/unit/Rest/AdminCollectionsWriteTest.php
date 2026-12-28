@@ -117,7 +117,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$data = $res->get_data();
 		$this->assertSame( 'Event x', $data['title'] );
 		$this->assertMatchesRegularExpression( '/^group_[a-z0-9]+$/', $data['key'] );
-		$this->assertSame( 'price', $data['fields'][0]['name'] );
+		$this->assertSame( 'Price', $data['fields'][0]['name'] );
 		$this->assertMatchesRegularExpression( '/^field_[a-z0-9]+$/', $data['fields'][1]['sub_fields'][0]['key'] );
 		$this->assertStringContainsString( 'no-store', $res->get_headers()['Cache-Control'] );
 
@@ -694,6 +694,32 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Capital letters in names stay when a group is moved and when the admin saves it.
+	 */
+	public function test_names_keep_their_case(): void {
+		$ids = $this->acfGroup( 'group_adopt9' );
+		wp_update_post(
+			array(
+				'ID'           => $ids[1],
+				'post_excerpt' => 'heroRows',
+			)
+		);
+		wp_update_post(
+			array(
+				'ID'           => $ids[2],
+				'post_excerpt' => 'Heading-Text',
+			)
+		);
+		$server = $this->server();
+		$group  = $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt9/adopt' )->get_data();
+		$saved  = $this->send( $server, 'PUT', '/nf/v1/admin/collections/group_adopt9', $group )->get_data();
+		foreach ( array( $group, $saved ) as $data ) {
+			$this->assertSame( 'heroRows', $data['fields'][0]['name'] );
+			$this->assertSame( 'Heading-Text', $data['fields'][0]['sub_fields'][0]['name'] );
+		}
+	}
+
+	/**
 	 * A group whose field name or key would be rewritten is refused, naming the fields, with nothing changed.
 	 */
 	public function test_adopt_refuses_names_the_sanitizer_would_change(): void {
@@ -701,14 +727,14 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		wp_update_post(
 			array(
 				'ID'           => $ids[1],
-				'post_excerpt' => 'MixedCase',
+				'post_excerpt' => 'Prénom field',
 			)
 		);
 		$res = ( new \NF\Collections\AcfAdopter( new CollectionRepository() ) )->adopt( 'group_adopt8' );
 		$this->assertWPError( $res );
 		$this->assertSame( 'nf_adopt_names', $res->get_error_code() );
 		$this->assertSame( 409, $res->get_error_data()['status'] );
-		$this->assertStringContainsString( 'MixedCase', $res->get_error_message() );
+		$this->assertStringContainsString( 'Prénom field', $res->get_error_message() );
 		$this->assertNull( ( new CollectionRepository() )->get( 'group_adopt8' ) );
 		foreach ( $ids as $id ) {
 			$this->assertSame( 'publish', get_post_status( $id ) );

@@ -143,6 +143,17 @@ final class CollectionSanitizer {
 	}
 
 	/**
+	 * A field name: letters of either case, digits, underscores and hyphens. Case is kept, as in ACF, because templates
+	 * ask for a field by its exact name.
+	 *
+	 * @param string $name Raw name.
+	 * @return string
+	 */
+	public static function fieldName( string $name ): string {
+		return (string) preg_replace( '/[^A-Za-z0-9_-]/', '', $name );
+	}
+
+	/**
 	 * Text that may hold markup: allowed tags stay and scripts go. Text without tags stays as typed:
 	 * wp_kses_post() would turn "A & B" into "A &amp; B", and sanitize_textarea_field() "5 < 10" into "5 &lt; 10".
 	 *
@@ -253,7 +264,7 @@ final class CollectionSanitizer {
 			}
 			$this->seen[ $fkey ] = true;
 			$clean['key']        = $fkey;
-			$clean['name']       = sanitize_key( (string) ( $clean['name'] ?? '' ) );
+			$clean['name']       = self::fieldName( (string) ( $clean['name'] ?? '' ) );
 			$clean['type']       = $type;
 			foreach ( array( 'message', 'instructions' ) as $html ) {
 				if ( isset( $field[ $html ] ) && is_string( $field[ $html ] ) ) {
