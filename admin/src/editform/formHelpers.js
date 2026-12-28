@@ -58,6 +58,9 @@ export function hasTags( text ) {
 	return /<[a-z!/]/i.test( String( text ?? '' ) );
 }
 
+/** Types that hold no value: a Message shows its text, a Tab or Accordion starts a section. */
+export const LAYOUT_TYPES = [ 'message', 'tab', 'accordion' ];
+
 /**
  * Whether the renderer can edit a field type.
  *

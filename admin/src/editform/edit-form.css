@@ -957,3 +957,18 @@
 	overflow-wrap: anywhere;
 	font-weight: 600;
 }
+
+.nf-edit-form .nf-edit-field__section {
+	margin: 24px 0 8px;
+	padding: 0;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.nf-edit-field__message > :first-child {
+	margin-top: 4px;
+}
+
+.nf-edit-field__message > :last-child {
+	margin-bottom: 0;
+}

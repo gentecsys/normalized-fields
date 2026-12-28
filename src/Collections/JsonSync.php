@@ -264,8 +264,11 @@ final class JsonSync {
 				$result['pending'][] = $key;
 				continue;
 			}
+			if ( ! $this->repository->save( $clean, false ) ) {
+				$result['errors'][] = $name; // Not stored: leave the values and the file alone.
+				continue;
+			}
 			$this->setPending( $key, null );
-			$this->repository->save( $clean, false );
 			$check->apply( $clean, $current );
 			$this->write( $clean ); // Sanitised form back to the file; remembers its hash.
 			$result['imported'][] = $key;
@@ -280,7 +283,7 @@ final class JsonSync {
 	 * @param array<string,mixed>      $clean   Sanitised collection from the file.
 	 * @param array<string,mixed>|null $current Stored collection.
 	 * @param string                   $hash    Hash of the file.
-	 * @return array{reason:string,hash:string,fields:array<int,array{key:string,label:string,values:int}>}|null
+	 * @return array{reason:string,hash:string,fields:array<int,array{key:string,label:string,values:int,flag?:bool}>}|null
 	 */
 	private function hold( ChangeCheck $check, array $clean, ?array $current, string $hash ): ?array {
 		if ( $check->keyTaken( $clean ) ) {
@@ -296,6 +299,7 @@ final class JsonSync {
 				'key'    => (string) $field_key,
 				'label'  => $c['label'],
 				'values' => $c['values'],
+				'flag'   => $c['flag'],
 			);
 		}
 		return array() === $fields ? null : array(
@@ -308,7 +312,7 @@ final class JsonSync {
 	/**
 	 * Files held back for confirmation.
 	 *
-	 * @return array<string,array{reason:string,hash:string,fields:array<int,array{key:string,label:string,values:int}>}>
+	 * @return array<string,array{reason:string,hash:string,fields:array<int,array{key:string,label:string,values:int,flag?:bool}>}>
 	 */
 	public function pending(): array {
 		$stored = get_option( self::PENDING, array() );
@@ -337,7 +341,8 @@ final class JsonSync {
 
 	/**
 	 * Accept or discard a held-back file. Accepting a file with a key clash is refused; a type change goes ahead,
-	 * removing the values of the changed fields, as the collection editor does after its confirmation.
+	 * removing the values of the changed fields (or all but the first of each list when a field only stops allowing
+	 * several), as the collection editor does after its confirmation.
 	 *
 	 * @param string $key    Collection key.
 	 * @param bool   $accept True to apply the file; false to write the database version back over it.
@@ -364,7 +369,9 @@ final class JsonSync {
 				$this->setPending( $key, $again ); // What would be removed differs from what was shown: confirm again.
 				return false;
 			}
-			$this->repository->save( $new, false );
+			if ( ! $this->repository->save( $new, false ) ) {
+				return false; // Not stored: the values stay and the file stays held.
+			}
 			$chk->apply( $new, $current );
 			$this->write( $new );
 		} elseif ( null !== $current ) {
@@ -400,27 +407,43 @@ final class JsonSync {
 					'<code>' . esc_html( $key ) . '.json</code>'
 				);
 			} else {
-				$list = array();
+				$list = array(
+					'type' => array(),
+					'flag' => array(),
+				);
 				foreach ( $held['fields'] as $f ) {
-					$list[] = sprintf(
+					$list[ empty( $f['flag'] ) ? 'type' : 'flag' ][] = sprintf(
 						/* translators: 1: field label, 2: number of saved values. */
 						_n( '%1$s (%2$d saved value)', '%1$s (%2$d saved values)', $f['values'], 'normalized-fields' ),
 						$f['label'],
 						$f['values']
 					);
 				}
-				printf(
-					/* translators: 1: file name, 2: list of fields. */
-					esc_html__( '%1$s changes the type of fields that hold values, which removes them: %2$s.', 'normalized-fields' ),
-					'<code>' . esc_html( $key ) . '.json</code>',
-					esc_html( implode( ', ', $list ) )
-				);
+				$file = '<code>' . esc_html( $key ) . '.json</code>';
+				if ( array() !== $list['type'] ) {
+					printf(
+						/* translators: 1: file name, 2: list of fields. */
+						esc_html__( '%1$s changes the type of fields that hold values, which removes them: %2$s.', 'normalized-fields' ),
+						$file, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+						esc_html( implode( ', ', $list['type'] ) )
+					);
+					echo ' ';
+				}
+				if ( array() !== $list['flag'] ) {
+					printf(
+						/* translators: 1: file name, 2: list of fields. */
+						esc_html__( '%1$s stops fields from allowing several values, which keeps only the first of each list: %2$s.', 'normalized-fields' ),
+						$file, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+						esc_html( implode( ', ', $list['flag'] ) )
+					);
+				}
 			}
 			echo '</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-bottom:1em">';
 			wp_nonce_field( self::RESOLVE_ACTION . $key );
 			echo '<input type="hidden" name="action" value="' . esc_attr( self::RESOLVE_ACTION ) . '" /><input type="hidden" name="key" value="' . esc_attr( (string) $key ) . '" />';
 			if ( 'type' === $held['reason'] ) {
-				echo '<button type="submit" name="decision" value="accept" class="button button-primary">' . esc_html__( 'Apply the file and remove the values', 'normalized-fields' ) . '</button> ';
+				$only_flag = array() === array_filter( $held['fields'], static fn( array $f ): bool => empty( $f['flag'] ) );
+				echo '<button type="submit" name="decision" value="accept" class="button button-primary">' . ( $only_flag ? esc_html__( 'Apply the file and keep the first values', 'normalized-fields' ) : esc_html__( 'Apply the file and remove the values', 'normalized-fields' ) ) . '</button> ';
 			}
 			echo '<button type="submit" name="decision" value="discard" class="button">' . esc_html__( 'Discard the file', 'normalized-fields' ) . '</button></form>';
 		}
