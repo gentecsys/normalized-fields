@@ -10,6 +10,12 @@
 
 class WP_CLI {
 	/**
+	 * @param string   $when     Hook name.
+	 * @param callable $callback Callback.
+	 */
+	public static function add_hook( $when, $callback ): void {}
+
+	/**
 	 * @param string   $tag      Hook name.
 	 * @param callable $callback Callback.
 	 * @param int      $priority Priority.
