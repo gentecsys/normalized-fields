@@ -1,5 +1,11 @@
 import { registerBlockBindingsSource } from '@wordpress/blocks';
-import { createReduxStore, register } from '@wordpress/data';
+import {
+	createReduxStore,
+	dispatch as dataDispatch,
+	register,
+	select as dataSelect,
+	subscribe,
+} from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import {
 	LIVE_STORE,
@@ -67,6 +73,36 @@ function record( select, context ) {
 		: null;
 }
 
+/*
+ * WordPress 7.0 undoes the first block edit by putting the whole `nf` map the post was read with into the edits. That
+ * map is no edit: it would be sent with the post save and overwrite values saved since. Take it out again, as later
+ * versions do.
+ */
+const readMaps = new WeakSet();
+const watched = new Map();
+
+/**
+ * Take read maps out of the edits of the posts bound blocks wrote to.
+ */
+function dropReadMaps() {
+	for ( const [ postType, postId ] of watched.values() ) {
+		const nf = dataSelect( 'core' ).getEntityRecordEdits(
+			'postType',
+			postType,
+			postId
+		)?.nf;
+		if ( nf && readMaps.has( nf ) ) {
+			dataDispatch( 'core' ).editEntityRecord(
+				'postType',
+				postType,
+				postId,
+				{ nf: undefined },
+				{ undoIgnore: true }
+			);
+		}
+	}
+}
+
 registerBlockBindingsSource( {
 	name: 'nf/field',
 	label: __( 'NF field', 'normalized-fields' ),
@@ -95,7 +131,8 @@ registerBlockBindingsSource( {
 				postType,
 				postId
 			)?.nf ?? {};
-		const nf = { ...( record( select, context )?.nf ?? {} ), ...pending };
+		const read = record( select, context )?.nf;
+		const nf = { ...( read ?? {} ), ...pending };
 		let edits = {};
 		for ( const [ attribute, binding ] of Object.entries( bindings ) ) {
 			const args = bindingArgs( binding );
@@ -115,6 +152,13 @@ registerBlockBindingsSource( {
 			};
 		}
 		if ( postType && postId && Object.keys( edits ).length > 0 ) {
+			if ( read && Object.keys( pending ).length === 0 ) {
+				readMaps.add( read );
+			}
+			if ( watched.size === 0 ) {
+				subscribe( dropReadMaps, 'core' );
+			}
+			watched.set( `${ postType }:${ postId }`, [ postType, postId ] );
 			dispatch( 'core' ).editEntityRecord( 'postType', postType, postId, {
 				nf: { ...pending, ...edits },
 			} );
