@@ -140,10 +140,13 @@ final class FieldRetype {
 		if ( $multi || ! $def->table->hasValues() ) {
 			return;
 		}
-		$table = $this->db->table( $def->table->table() );
-		do {
-			$gone = $this->db->execute( $this->db->dialect()->deleteLimited( $table, 'field_id = ? AND position > 0', self::CHUNK ), array( $def->id ) );
-		} while ( $gone >= self::CHUNK );
+		// Long texts also have a row in nf_text at the same position.
+		$tables = DataTable::Str === $def->table ? array( 'nf_str', 'nf_text' ) : array( $def->table->table() );
+		foreach ( $tables as $name ) {
+			do {
+				$gone = $this->db->execute( $this->db->dialect()->deleteLimited( $this->db->table( $name ), 'field_id = ? AND position > 0', self::CHUNK ), array( $def->id ) );
+			} while ( $gone >= self::CHUNK );
+		}
 	}
 
 	/**

@@ -351,13 +351,24 @@ final class SchemaApplier {
 		if ( array() === $moving ) {
 			return;
 		}
+		$registrar = new FieldRegistrar( Plugin::fields() );
+		$flag      = array();
+		foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
+			if ( is_array( $field ) ) {
+				$registrar->conflicts( $field, $flag );
+			}
+		}
+		$types = array_column( $changes, null, 'key' );
 		foreach ( $moving as $key ) {
+			// Turning multiple on or off keeps the values: ensure() below converts them.
+			if ( isset( $flag[ $key ] ) && $types[ $key ]['from'] === $types[ $key ]['to'] ) {
+				continue;
+			}
 			$def = Plugin::fields()->byKey( (string) $key );
 			if ( null !== $def ) {
 				Plugin::retype()->clear( $def );
 			}
 		}
-		$registrar = new FieldRegistrar( Plugin::fields() );
 		foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
 			if ( is_array( $field ) && array() !== $registrar->conflicts( $field ) ) {
 				$registrar->ensure( $field );

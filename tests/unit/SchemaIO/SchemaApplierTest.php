@@ -147,6 +147,24 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An import that only turns Select multiple on keeps the saved value.
+	 */
+	public function test_multiple_change_keeps_values(): void {
+		$repo   = new CollectionRepository();
+		$select = array( 'type' => 'select', 'multiple' => 0, 'choices' => array( 'a' => 'A' ) ) + $this->text( 'field_t418i_sel', 't418i_sel' );
+		$repo->save( $this->group( array( $select ) ) );
+		$def  = ( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $select );
+		$post = self::factory()->post->create();
+		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_str' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, 'a' ) );
+		$out = ( new SchemaApplier( $repo ) )->apply( array( $this->group( array( array( 'multiple' => 1 ) + $select ) ) ), array(), 'update', false, true );
+		$this->assertSame( 'updated', $out['results'][0]['action'] );
+		$after = \NF\Plugin::fields()->byKey( $select['key'] );
+		$this->assertTrue( $after->multi );
+		$this->assertSame( $def->id, $after->id );
+		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $after ) );
+	}
+
+	/**
 	 * When the data step fails, the old definitions are put back, so they still match the stored values.
 	 */
 	public function test_failed_data_step_restores_the_definitions(): void {
