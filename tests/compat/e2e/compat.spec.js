@@ -11,7 +11,7 @@ const { login } = require( '../../e2e/login' );
 
 const AREAS = (
 	process.env.NF_COMPAT_AREAS ||
-		'SEO|Search and filtering|Translation|Forms|Admin and editing|Import, export and migration|Backup|Caching|Templating and debugging'
+	'SEO|Search and filtering|Translation|Forms|Admin and editing|Import, export and migration|Backup|Caching|Templating and debugging'
 ).split( '|' );
 const ONLY = process.env.NF_COMPAT_ONLY
 	? process.env.NF_COMPAT_ONLY.split( ',' )
@@ -122,7 +122,9 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 				expect( probe.value ).toBe( 'hello compat' );
 				expect( probe.acf ).toBe( config.acf );
 				// While ACF is still the source (shadow and verify stages) it reads post meta by design.
-				const audited = ! [ 'shadow', 'verify' ].includes( config.stage );
+				const audited = ! [ 'shadow', 'verify' ].includes(
+					config.stage
+				);
 				if ( audited ) {
 					expect( probe.violations ).toEqual( [] );
 				}
@@ -132,10 +134,16 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 				expect( front.status() ).toBe( 200 );
 				expect( await front.text() ).not.toMatch( PHP_ERROR );
 
-				// Editor: open, save, and check the value after the save.
-				await page.goto(
-					`/wp-admin/post.php?post=${ probe.post }&action=edit`
-				);
+				// Editor: open, save, and check the value after the save. Some plugins send the first admin page
+				// after activation to a setup wizard (Polylang does); that redirect happens once, so open the
+				// editor again.
+				const editor = `/wp-admin/post.php?post=${ probe.post }&action=edit`;
+				await page.goto( editor );
+				if ( ! page.url().includes( 'post.php' ) ) {
+					row.redirectedTo = new URL( page.url() ).pathname;
+					await page.goto( editor );
+				}
+				expect( page.url() ).toContain( 'post.php' );
 				await page.waitForFunction( () =>
 					window.wp?.data
 						?.select( 'core/editor' )
