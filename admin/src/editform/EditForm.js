@@ -15,6 +15,12 @@ import { applyFill } from './fillHelpers';
 import { holdSubmit, openMenuItem } from './submitHold';
 import { installAcfCompat } from '../acfCompat/acfCompat';
 import {
+	LIVE_STORE,
+	fromBlockEdits,
+	goneBlockEdits,
+	liveValues,
+} from '../bindings/bindingsHelpers';
+import {
 	hostForm,
 	valuesToSend,
 	saveJustFinished,
@@ -197,6 +203,83 @@ export default function EditForm( {
 		() => () => window.nfAcfCompat?.clear( compatSource ),
 		[ compatSource ]
 	);
+
+	// Block editor: blocks bound to this post's fields show what the panel holds before the post is saved.
+	const isPost = 'post' === type && ! isNewObject( id );
+	useEffect( () => {
+		if ( ! isPost || ! form ) {
+			return;
+		}
+		const shown = liveValues(
+			form.collections.flatMap( ( c ) => c.fields ),
+			values
+		);
+		if ( Object.keys( shown ).length > 0 ) {
+			// The store is there only when the editor loaded NF's binding source.
+			dispatch( LIVE_STORE )?.merge?.( id, shown );
+		}
+	}, [ isPost, id, form, values ] );
+
+	// ... and text typed into a bound block shows here. The post save writes it, so the panel does not send it again.
+	const blockEdits = useSelect(
+		( sel ) => {
+			const editor = sel( 'core/editor' );
+			if ( ! isPost || editor?.getCurrentPostId?.() !== id ) {
+				return undefined;
+			}
+			return sel( 'core' ).getEntityRecordEdits(
+				'postType',
+				editor.getCurrentPostType(),
+				id
+			)?.nf;
+		},
+		[ isPost, id ]
+	);
+	const postSaving = useSelect(
+		( sel ) => isPost && !! sel( 'core/editor' )?.isSavingPost?.(),
+		[ isPost ]
+	);
+	const seenEdits = useRef( undefined );
+	const wasSaving = useRef( false );
+	// What the panel held before a block edit, by field key: an undone edit puts it back.
+	const beforeEdits = useRef( {} );
+	useEffect( () => {
+		if ( ! form ) {
+			return;
+		}
+		const fields = form.collections.flatMap( ( c ) => c.fields );
+		const now = live.current.values;
+		const taken = fromBlockEdits( fields, blockEdits, seenEdits.current );
+		const gone = goneBlockEdits( fields, blockEdits, seenEdits.current );
+		// A post save also clears the edits; the values it wrote stay.
+		const saved = postSaving || wasSaving.current;
+		seenEdits.current = blockEdits;
+		wasSaving.current = postSaving;
+
+		const next = { ...taken };
+		for ( const key of Object.keys( taken ) ) {
+			beforeEdits.current[ key ] ??= {
+				value: now[ key ],
+				initial: initial.current[ key ],
+			};
+			initial.current = { ...initial.current, [ key ]: taken[ key ] };
+		}
+		for ( const [ key, edit ] of Object.entries( gone ) ) {
+			const before = beforeEdits.current[ key ];
+			delete beforeEdits.current[ key ];
+			if ( saved || ! before ) {
+				continue;
+			}
+			initial.current = { ...initial.current, [ key ]: before.initial };
+			// A value typed in the panel after the block edit stays.
+			if ( now[ key ] === edit ) {
+				next[ key ] = before.value;
+			}
+		}
+		if ( Object.keys( next ).length > 0 ) {
+			setValues( ( old ) => ( { ...old, ...next } ) );
+		}
+	}, [ form, blockEdits, postSaving ] );
 
 	// Block editor: save the fields when the post save completes.
 	const state = useSelect( saveState, [] );
