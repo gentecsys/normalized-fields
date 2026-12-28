@@ -136,14 +136,25 @@ class FieldRetypeTest extends WP_UnitTestCase {
 			'name'     => 't42f6_multi',
 			'type'     => 'select',
 			'multiple' => 0,
-			'choices'  => array( 'a' => 'A', 'b' => 'B' ),
+			'choices'  => array(
+				'a' => 'A',
+				'b' => 'B',
+			),
 		);
 		$reg    = new FieldRegistrar( Plugin::fields() );
 		$def    = $reg->ensure( $select );
 		$post   = self::factory()->post->create();
 		Plugin::store()->set( ObjectType::Post, $post, $select['key'], 'a' );
 
-		$this->assertSame( array(), ( new NF\Collections\ChangeCheck( new NF\Collections\CollectionRepository() ) )->lossy( array( 'key' => 'group_t42f6', 'fields' => array( array( 'multiple' => 1 ) + $select ) ), array( 'key' => 'group_t42f6', 'fields' => array( $select ) ) ) );
+		$stored = array(
+			'key'    => 'group_t42f6',
+			'fields' => array( $select ),
+		);
+		$edited = array(
+			'key'    => 'group_t42f6',
+			'fields' => array( array( 'multiple' => 1 ) + $select ),
+		);
+		$this->assertSame( array(), ( new NF\Collections\ChangeCheck( new NF\Collections\CollectionRepository() ) )->lossy( $edited, $stored ) );
 		$multi = $reg->ensure( array( 'multiple' => 1 ) + $select );
 		$this->assertSame( $def->id, $multi->id, 'The field keeps its id.' );
 		$this->assertTrue( $multi->multi );
