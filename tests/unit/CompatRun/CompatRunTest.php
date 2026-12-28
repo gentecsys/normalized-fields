@@ -1,0 +1,88 @@
+<?php
+/**
+ * Tests for the compatibility run core.
+ *
+ * @package NormalizedFields
+ */
+
+declare(strict_types=1);
+
+use NF\Tests\Compat\PluginManifest;
+use NF\Tests\Compat\QueryLogAudit;
+use NF\Tests\Compat\ResultTable;
+use PHPUnit\Framework\TestCase;
+
+require_once dirname( __DIR__, 2 ) . '/compat/lib/PluginManifest.php';
+require_once dirname( __DIR__, 2 ) . '/compat/lib/QueryLogAudit.php';
+require_once dirname( __DIR__, 2 ) . '/compat/lib/ResultTable.php';
+
+/**
+ * Compatibility run core.
+ */
+final class CompatRunTest extends TestCase {
+
+	/**
+	 * The manifest lists every plugin of the design table.
+	 */
+	public function test_manifest_covers_design_table(): void {
+		$plugins = PluginManifest::plugins();
+		$this->assertCount( 32, $plugins );
+		$this->assertTrue( PluginManifest::isFree( 'relevanssi' ) );
+		$this->assertFalse( PluginManifest::isFree( 'facetwp' ) );
+		$this->assertNotContains( 'wpml', PluginManifest::freeIds() );
+	}
+
+	/**
+	 * The audit flags reads of NF-owned keys only.
+	 */
+	public function test_audit_flags_nf_owned_key_reads_only(): void {
+		$queries = array(
+			"SELECT meta_value FROM wp_postmeta WHERE post_id = 4 AND meta_key = 'subtitle'",
+			"SELECT meta_value FROM wp_postmeta WHERE post_id = 4 AND meta_key = '_yoast_wpseo_title'",
+			"UPDATE wp_postmeta SET meta_value = 'x' WHERE meta_key = 'subtitle'",
+			'SELECT * FROM wp_nf_str WHERE field_id = 3',
+		);
+		$this->assertSame( array( $queries[0] ), QueryLogAudit::violations( $queries, array( 'subtitle', '_subtitle' ) ) );
+	}
+
+	/**
+	 * The results table renders valid rows.
+	 */
+	public function test_results_table_validates_and_renders(): void {
+		$t = new ResultTable();
+		$t->add( 'relevanssi', '4.24', 'nf-only', ResultTable::PASS );
+		$t->add( 'elasticpress', '5.1', 'nf-only', ResultTable::UNSUPPORTED, 'no adapter | yet' );
+		$md = $t->toMarkdown();
+		$this->assertStringContainsString( '| Relevanssi | 4.24 | nf-only | pass |', $md );
+		$this->assertStringContainsString( 'no adapter \\| yet', $md );
+		$this->assertContains( 'relevanssi:acf-stage', $t->missingFree() );
+		$this->assertNotContains( 'relevanssi:nf-only', $t->missingFree() );
+	}
+
+	/**
+	 * The results table refuses invalid rows.
+	 *
+	 * @dataProvider invalidResults
+	 * @param array<int, mixed> $args Arguments for add().
+	 */
+	public function test_results_table_refuses_invalid( array $args ): void {
+		$this->expectException( InvalidArgumentException::class );
+		( new ResultTable() )->add( ...$args );
+	}
+
+	/**
+	 * Invalid argument sets.
+	 *
+	 * @return array<string, array<int, array<int, mixed>>>
+	 */
+	public static function invalidResults(): array {
+		return array(
+			'unknown plugin'   => array( array( 'nope', '1', 'nf-only', 'pass' ) ),
+			'premium in ci'    => array( array( 'facetwp', '4', 'nf-only', 'pass', '', true ) ),
+			'bad scenario'     => array( array( 'relevanssi', '1', 'other', 'pass' ) ),
+			'bad status'       => array( array( 'relevanssi', '1', 'nf-only', 'ok' ) ),
+			'no version'       => array( array( 'relevanssi', ' ', 'nf-only', 'pass' ) ),
+			'unsupported bare' => array( array( 'relevanssi', '1', 'nf-only', 'unsupported' ) ),
+		);
+	}
+}
