@@ -34,6 +34,11 @@ final class BulkFillJob implements JobInterface {
 	public const NOT_EMPTY = 'nf_ai_bulk_not_empty';
 
 	/**
+	 * Post IDs per option of replaced values.
+	 */
+	private const UNDO_RANGE = 200;
+
+	/**
 	 * Errors that would fail every post the same way (AI off, no provider, not allowed). The run stops at the first
 	 * one, keeps that post for a resume, and records the code as the reason it stopped.
 	 */
@@ -77,13 +82,26 @@ final class BulkFillJob implements JobInterface {
 	}
 
 	/**
-	 * Option that holds the values a run replaced.
+	 * Option that holds the values a run replaced in one range of post IDs, so no option grows with the whole run.
 	 *
-	 * @param string $id Job id.
+	 * @param string $id      Job id.
+	 * @param int    $post_id Post ID.
 	 * @return string
 	 */
-	public static function undoOption( string $id ): string {
-		return 'nf_ai_undo_' . sanitize_key( $id );
+	public static function undoOption( string $id, int $post_id ): string {
+		return 'nf_ai_undo_' . sanitize_key( $id ) . '_b' . intdiv( $post_id, self::UNDO_RANGE );
+	}
+
+	/**
+	 * Every option with replaced values of a run.
+	 *
+	 * @param string $id Job id.
+	 * @return string[]
+	 */
+	public static function undoOptions( string $id ): array {
+		global $wpdb;
+		$like = $wpdb->esc_like( 'nf_ai_undo_' . sanitize_key( $id ) . '_b' ) . '%';
+		return array_map( 'strval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id", $like ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	/**
@@ -220,7 +238,15 @@ final class BulkFillJob implements JobInterface {
 		foreach ( array_keys( $values ) as $key ) {
 			$before[ (string) $key ] = $this->source->read( $post_id, (string) $key );
 		}
-		$this->remember( (string) $state['id'], $post_id, $before );
+		if ( ! $this->remember( (string) $state['id'], $post_id, $before ) ) {
+			// Without the old values the run could not be undone: leave the post as it is.
+			return array(
+				'ok'      => false,
+				'tokens'  => $used,
+				'skipped' => false,
+				'error'   => 'nf_ai_bulk_undo',
+			);
+		}
 		$this->source->write( $post_id, $values );
 		/**
 		 * Fires after an AI bulk fill wrote values to a post.
@@ -372,15 +398,17 @@ final class BulkFillJob implements JobInterface {
 	 * @param string              $id      Job id.
 	 * @param int                 $post_id Post ID.
 	 * @param array<string,mixed> $before  Previous values by field key.
-	 * @return void
+	 * @return bool Whether the old values are stored.
 	 */
-	private function remember( string $id, int $post_id, array $before ): void {
-		$saved = get_option( self::undoOption( $id ), array() );
+	private function remember( string $id, int $post_id, array $before ): bool {
+		$name  = self::undoOption( $id, $post_id );
+		$saved = get_option( $name, array() );
 		$saved = is_array( $saved ) ? $saved : array();
-		if ( ! isset( $saved[ $post_id ] ) ) {
-			$saved[ $post_id ] = $before;
-			update_option( self::undoOption( $id ), $saved, false );
+		if ( isset( $saved[ $post_id ] ) ) {
+			return true;
 		}
+		$saved[ $post_id ] = $before;
+		return update_option( $name, $saved, false );
 	}
 
 	/**

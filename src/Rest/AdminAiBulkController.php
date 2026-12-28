@@ -299,7 +299,7 @@ final class AdminAiBulkController {
 			'progress' => null === $progress ? new \stdClass() : $progress,
 			'stopped'  => null === $progress ? '' : (string) ( $progress['stopped'] ?? '' ),
 			'message'  => null === $progress || '' === ( $progress['stopped'] ?? '' ) ? '' : $this->message( (string) $progress['stopped'] ),
-			'can_undo' => array() !== (array) get_option( BulkFillJob::undoOption( $id ), array() ),
+			'can_undo' => array() !== BulkFillJob::undoOptions( $id ),
 		);
 	}
 
@@ -322,6 +322,7 @@ final class AdminAiBulkController {
 			'nf_ai_context'        => __( 'Stopped: the AI provider could not be used for this run. Check the AI settings, then resume.', 'normalized-fields' ),
 			'nf_ai_unavailable'    => __( 'Stopped: no AI provider answered. Connect one in WordPress, then resume.', 'normalized-fields' ),
 			'nf_ai_bulk_not_empty' => __( 'Every chosen field already has a value. Turn on "replace existing values" to fill them.', 'normalized-fields' ),
+			'nf_ai_bulk_undo'      => __( 'The old values could not be kept for undo, so nothing was changed.', 'normalized-fields' ),
 			'nf_ai_bulk_nothing'   => __( 'Nothing to fill for this post.', 'normalized-fields' ),
 		);
 		return $map[ $code ] ?? $code;
