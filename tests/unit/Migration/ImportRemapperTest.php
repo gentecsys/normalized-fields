@@ -198,6 +198,7 @@ class ImportRemapperTest extends WP_UnitTestCase {
 		remove_filter( 'add_post_metadata', array( $this->remapper, 'onMetaAdd' ), 1 );
 		$this->assertSame( array( 71 ), $this->store->get( ObjectType::Post, $existing, 'field_t46a_rel' ) );
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test asserts nothing reached core meta.
 		$rows = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key IN ('related', '_related')", $existing ) );
 		$this->assertSame( 0, $rows, 'Nothing reached wp_postmeta either.' );
 	}
