@@ -87,9 +87,23 @@ final class PluginManifest {
 	}
 
 	/**
-	 * Free plugins that cannot run from wordpress.org in wp-env: they need an outside service (a search server, a Redis server), or are no longer distributed there (Timber is a Composer package).
+	 * Free plugins that need an outside service (a search server, a Redis server), so wp-env cannot run them.
 	 */
-	public const NEEDS_SERVICE = array( 'elasticpress', 'redis-cache', 'timber' );
+	public const NEEDS_SERVICE = array( 'elasticpress', 'redis-cache' );
+
+	/**
+	 * Free plugins that are no longer distributed on wordpress.org (Timber is a Composer package, covered by the Timber CI job).
+	 */
+	public const COMPOSER_ONLY = array( 'timber' );
+
+	/**
+	 * Ids the wp-env harness never installs, with the reason in the constant that lists them.
+	 *
+	 * @return string[]
+	 */
+	public static function notRunnable(): array {
+		return array_merge( self::NEEDS_SERVICE, self::COMPOSER_ONLY );
+	}
 
 	/**
 	 * Free plugins of the given areas that the wp-env harness can run, with their wordpress.org slug.
@@ -100,7 +114,7 @@ final class PluginManifest {
 	public static function runnable( array $areas ): array {
 		$out = array();
 		foreach ( self::plugins() as $id => $plugin ) {
-			if ( null !== $plugin['slug'] && in_array( $plugin['area'], $areas, true ) && ! in_array( $id, self::NEEDS_SERVICE, true ) ) {
+			if ( null !== $plugin['slug'] && in_array( $plugin['area'], $areas, true ) && ! in_array( $id, self::notRunnable(), true ) ) {
 				$out[ $id ] = $plugin['slug'];
 			}
 		}

@@ -47,6 +47,16 @@ final class CompatRunTest extends TestCase {
 	}
 
 	/**
+	 * Timber has its own reason (Composer only) and is still left out of the wp-env run.
+	 */
+	public function test_timber_is_composer_only_and_not_runnable(): void {
+		$this->assertContains( 'timber', PluginManifest::COMPOSER_ONLY );
+		$this->assertNotContains( 'timber', PluginManifest::NEEDS_SERVICE );
+		$this->assertContains( 'timber', PluginManifest::notRunnable() );
+		$this->assertArrayNotHasKey( 'timber', PluginManifest::runnable( array( 'Templating and debugging' ) ) );
+	}
+
+	/**
 	 * The audit flags reads of NF-owned keys only.
 	 */
 	public function test_audit_flags_nf_owned_key_reads_only(): void {
