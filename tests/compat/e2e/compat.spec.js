@@ -9,8 +9,12 @@ const { login } = require( '../../e2e/login' );
  * check the console, the PHP log and the query log. Results go to test-results/compat-results.json.
  */
 
-const AREAS = ( process.env.NF_COMPAT_AREAS || 'SEO,Search and filtering' ).split( ',' );
-const ONLY = process.env.NF_COMPAT_ONLY ? process.env.NF_COMPAT_ONLY.split( ',' ) : null;
+const AREAS = (
+	process.env.NF_COMPAT_AREAS || 'SEO,Search and filtering'
+).split( ',' );
+const ONLY = process.env.NF_COMPAT_ONLY
+	? process.env.NF_COMPAT_ONLY.split( ',' )
+	: null;
 const PHP_ERROR = /(Fatal error|Parse error|Warning|Notice|Deprecated):/;
 
 // Site scenarios, in the order they run: ACF (Secure Custom Fields) active or not, and the NF stage. The stage only
@@ -44,7 +48,9 @@ function logLines() {
 }
 
 const plugins = JSON.parse(
-	execFileSync( 'php', [ 'tests/compat/bin/runnable.php', ...AREAS ], { encoding: 'utf8' } )
+	execFileSync( 'php', [ 'tests/compat/bin/runnable.php', ...AREAS ], {
+		encoding: 'utf8',
+	} )
 );
 const results = [];
 
@@ -56,7 +62,10 @@ test.beforeAll( () => {
 test.afterAll( () => {
 	tryWp( 'eval-file', `${ HELPERS }/install-probe.php`, 'remove' );
 	fs.mkdirSync( 'test-results', { recursive: true } );
-	fs.writeFileSync( 'test-results/compat-results.json', JSON.stringify( results, null, 2 ) );
+	fs.writeFileSync(
+		'test-results/compat-results.json',
+		JSON.stringify( results, null, 2 )
+	);
 } );
 
 // Scenarios in the outer loop, so the NF stage only ever moves forward (shadow, then read-nf, then NF only).
@@ -66,7 +75,13 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 			continue;
 		}
 		test( `${ id } / ${ scenario }`, async ( { page } ) => {
-			const row = { plugin: id, scenario, version: '', status: 'fail', note: '' };
+			const row = {
+				plugin: id,
+				scenario,
+				version: '',
+				status: 'fail',
+				note: '',
+			};
 			results.push( row );
 
 			// Set the scenario, then add the plugin.
@@ -85,7 +100,9 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 				await login( page );
 				const consoleErrors = [];
 				const pageErrors = [];
-				page.on( 'pageerror', ( error ) => pageErrors.push( error.message ) );
+				page.on( 'pageerror', ( error ) =>
+					pageErrors.push( error.message )
+				);
 				page.on( 'console', ( message ) => {
 					if ( 'error' === message.type() ) {
 						consoleErrors.push( message.text().slice( 0, 200 ) );
@@ -93,7 +110,11 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 				} );
 
 				// Write and read a value in one request, with the query log audited.
-				const probe = await ( await page.request.get( '/wp-admin/admin-ajax.php?action=nf_compat_probe&mode=create' ) ).json();
+				const probe = await (
+					await page.request.get(
+						'/wp-admin/admin-ajax.php?action=nf_compat_probe&mode=create'
+					)
+				).json();
 				expect( probe.value ).toBe( 'hello compat' );
 				expect( probe.acf ).toBe( config.acf );
 				// While ACF is still the source (shadow stage) it reads post meta by design.
@@ -108,12 +129,31 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 				expect( await front.text() ).not.toMatch( PHP_ERROR );
 
 				// Editor: open, save, and check the value after the save.
-				await page.goto( `/wp-admin/post.php?post=${ probe.post }&action=edit` );
-				await page.waitForFunction( () => window.wp?.data?.select( 'core/editor' )?.getCurrentPostId?.() );
-				await page.evaluate( () => window.wp.data.dispatch( 'core/editor' ).editPost( { title: 'Compat probe saved' } ) );
-				await page.evaluate( () => window.wp.data.dispatch( 'core/editor' ).savePost() );
-				await page.waitForFunction( () => ! window.wp.data.select( 'core/editor' ).isSavingPost() );
-				const after = await ( await page.request.get( `/wp-admin/admin-ajax.php?action=nf_compat_probe&mode=read&post=${ probe.post }` ) ).json();
+				await page.goto(
+					`/wp-admin/post.php?post=${ probe.post }&action=edit`
+				);
+				await page.waitForFunction( () =>
+					window.wp?.data
+						?.select( 'core/editor' )
+						?.getCurrentPostId?.()
+				);
+				await page.evaluate( () =>
+					window.wp.data
+						.dispatch( 'core/editor' )
+						.editPost( { title: 'Compat probe saved' } )
+				);
+				await page.evaluate( () =>
+					window.wp.data.dispatch( 'core/editor' ).savePost()
+				);
+				await page.waitForFunction(
+					() =>
+						! window.wp.data.select( 'core/editor' ).isSavingPost()
+				);
+				const after = await (
+					await page.request.get(
+						`/wp-admin/admin-ajax.php?action=nf_compat_probe&mode=read&post=${ probe.post }`
+					)
+				).json();
 				expect( after.value ).toBe( 'hello compat' );
 				if ( audited ) {
 					expect( after.violations ).toEqual( [] );
@@ -125,7 +165,9 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 				expect( logLines().length ).toBe( phpBefore );
 				row.status = 'pass';
 			} catch ( error ) {
-				row.note = String( error.message ).split( '\n' )[ 0 ].slice( 0, 200 );
+				row.note = String( error.message )
+					.split( '\n' )[ 0 ]
+					.slice( 0, 200 );
 				throw error;
 			} finally {
 				tryWp( 'plugin', 'deactivate', slug );
