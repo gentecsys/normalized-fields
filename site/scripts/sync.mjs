@@ -84,6 +84,7 @@ for ( const name of names ) {
 					title: 'Normalized Fields',
 					description: 'ACF-compatible custom fields for WordPress, kept in typed and indexed tables, so filtered and sorted lists stay fast on large sites.',
 					template: 'splash',
+					head: [ { tag: 'title', content: 'Normalized Fields: ACF-compatible custom fields that stay fast' } ],
 					editUrl,
 					hero: {
 						title: 'Custom fields that stay fast',
