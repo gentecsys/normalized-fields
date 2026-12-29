@@ -53,7 +53,7 @@ jobs:
   lint:
     name: PHPCS + PHPStan
     needs: changes
-    if: needs.changes.outputs.plugin == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.plugin != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -69,7 +69,7 @@ jobs:
   test:
     name: PHP ${{ matrix.php }} / WP ${{ matrix.wp }} / ${{ matrix.db }}
     needs: changes
-    if: needs.changes.outputs.plugin == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.plugin != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -109,7 +109,7 @@ jobs:
   timber:
     name: Timber ${{ matrix.timber }} / PHP ${{ matrix.php }}
     needs: changes
-    if: needs.changes.outputs.plugin == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.plugin != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -154,7 +154,7 @@ jobs:
   e2e-admin:
     name: Admin e2e (Playwright) / WP ${{ matrix.wp }}
     needs: changes
-    if: needs.changes.outputs.plugin == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.plugin != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -196,7 +196,7 @@ jobs:
   compat-run:
     name: Compatibility run (free plugins)
     needs: changes
-    if: needs.changes.outputs.plugin == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.plugin != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     # Not required for merge until it has been green ten times.
@@ -232,7 +232,7 @@ jobs:
   differential:
     name: Differential (PHP ${{ matrix.php }}, Timber ${{ matrix.timber }})
     needs: changes
-    if: needs.changes.outputs.plugin == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.plugin != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -295,7 +295,7 @@ jobs:
   differential-pgsql:
     name: Differential, NF on PostgreSQL ${{ matrix.pg }}
     needs: changes
-    if: needs.changes.outputs.plugin == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.plugin != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -358,7 +358,7 @@ jobs:
   pgsql-schema:
     name: PostgreSQL schema and migrations (${{ matrix.pg }})
     needs: changes
-    if: needs.changes.outputs.plugin == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.plugin != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -400,7 +400,7 @@ jobs:
   bench-spike:
     name: Spike benchmark (10k posts, ACF meta vs NF pivot)
     needs: changes
-    if: needs.changes.outputs.plugin == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.plugin != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -447,7 +447,7 @@ jobs:
   bench-perf:
     name: ACF vs NF (10k posts, whole queries, field reads and a save)
     needs: changes
-    if: needs.changes.outputs.plugin == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.plugin != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     services:
@@ -580,7 +580,7 @@ jobs:
   release-build:
     name: Release zip builds
     needs: changes
-    if: needs.changes.outputs.plugin == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.plugin != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
