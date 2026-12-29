@@ -164,7 +164,8 @@ final class Upgrader {
 		}
 		$failed = get_option( self::FAILED );
 		echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Normalized Fields needs a database update.', 'normalized-fields' ) . '</strong> ';
-		if ( 0 === (int) get_option( self::OPTION, 0 ) && PrefixMove::pending() ) {
+		$rename = 0 === (int) get_option( self::OPTION, 0 ) && PrefixMove::pending();
+		if ( $rename ) {
 			esc_html_e( 'This version uses new names for its tables and settings. Until the update renames them, field groups and values are not shown and NF does not write to its tables.', 'normalized-fields' );
 		} else {
 			printf(
@@ -175,7 +176,7 @@ final class Upgrader {
 			);
 		}
 		echo '</p>';
-		if ( $pgsql ) {
+		if ( $pgsql && ! $rename ) {
 			echo '<p>' . esc_html__( 'The PostgreSQL database has no NF tables yet, so NF shows no collections, post types, taxonomies or options pages until the update runs.', 'normalized-fields' ) . '</p>';
 		}
 		if ( is_array( $failed ) && (int) ( $failed['version'] ?? 0 ) === self::SCHEMA_VERSION ) {
