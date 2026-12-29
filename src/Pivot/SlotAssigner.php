@@ -17,7 +17,7 @@ use NF\Storage\ObjectType;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Gives every post type with NF fields a pivot set and puts its eligible top-level fields into the next free slot
+ * Gives every post type, taxonomy and the users with NF fields a pivot set and puts its eligible top-level fields into the next free slot
  * of the matching letter, in field order, until the slots run out; a Series' eligible sub-fields get row slots the
  * same way, so conditions can ask for one row that meets them all. Existing assignments never move. It writes only
  * when called from a trusted context (WP-CLI, capability-checked admin save); the caller decides.
@@ -99,21 +99,82 @@ final class SlotAssigner {
 	}
 
 	/**
+	 * What a collection is attached to: post types (`event`), taxonomies (`term:genre`) and users (USERS).
+	 *
+	 * @param array<string,mixed> $group ACF field group.
+	 * @return string[]
+	 */
+	public static function targets( array $group ): array {
+		$out = self::postTypes( $group );
+		foreach ( (array) ( $group['location'] ?? array() ) as $and ) {
+			foreach ( (array) $and as $rule ) {
+				$param = is_array( $rule ) ? ( $rule['param'] ?? '' ) : '';
+				$value = is_array( $rule ) && is_string( $rule['value'] ?? null ) ? $rule['value'] : '';
+				if ( 'taxonomy' === $param && '==' === ( $rule['operator'] ?? '' ) && '' !== $value && 'all' !== $value ) {
+					$out[] = 'term:' . $value;
+				} elseif ( 'user_form' === $param || 'user_role' === $param ) {
+					$out[] = self::USERS; // One set holds every user, whatever the role or form.
+				}
+			}
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * Target of the user set. The colon keeps it apart from a post type named `user`.
+	 */
+	public const USERS = 'user:';
+
+	/**
+	 * Object type and subtype of a target.
+	 *
+	 * @param string $target Target from targets().
+	 * @return array{0:ObjectType,1:string}
+	 */
+	public static function parse( string $target ): array {
+		if ( self::USERS === $target ) {
+			return array( ObjectType::User, '' );
+		}
+		return str_starts_with( $target, 'term:' ) ? array( ObjectType::Term, substr( $target, 5 ) ) : array( ObjectType::Post, $target );
+	}
+
+	/**
+	 * Fields per target from ACF field groups, in group then field order.
+	 *
+	 * @param array<int,array<string,mixed>> $groups Groups with a `fields` array.
+	 * @return array<string,array<int,array<string,mixed>>>
+	 */
+	public static function fieldsByTarget( array $groups ): array {
+		return self::collect( $groups, array( self::class, 'targets' ) );
+	}
+
+	/**
 	 * Fields per post type from ACF field groups, in group then field order.
 	 *
 	 * @param array<int,array<string,mixed>> $groups Groups with a `fields` array.
 	 * @return array<string,array<int,array<string,mixed>>>
 	 */
 	public static function fieldsByPostType( array $groups ): array {
+		return self::collect( $groups, array( self::class, 'postTypes' ) );
+	}
+
+	/**
+	 * Fields of the active groups under each name a callback gives for a group.
+	 *
+	 * @param array<int,array<string,mixed>> $groups Groups with a `fields` array.
+	 * @param callable                       $names  Names of a group: fn( array $group ): string[].
+	 * @return array<string,array<int,array<string,mixed>>>
+	 */
+	private static function collect( array $groups, callable $names ): array {
 		$out = array();
 		foreach ( $groups as $group ) {
 			if ( empty( $group['active'] ) && array_key_exists( 'active', $group ) ) {
 				continue;
 			}
-			foreach ( self::postTypes( $group ) as $post_type ) {
+			foreach ( $names( $group ) as $name ) {
 				foreach ( (array) ( $group['fields'] ?? array() ) as $field ) {
 					if ( is_array( $field ) ) {
-						$out[ $post_type ][] = $field;
+						$out[ $name ][] = $field;
 					}
 				}
 			}
@@ -122,18 +183,18 @@ final class SlotAssigner {
 	}
 
 	/**
-	 * Assign slots for one post type.
+	 * Assign slots for one post type, taxonomy or the users.
 	 *
-	 * @param string                         $post_type Post type.
-	 * @param array<int,array<string,mixed>> $fields    Its ACF top-level fields.
-	 * @param bool                           $dry_run   Only report; create and write nothing.
+	 * @param string                         $target  Post type, or another target from targets().
+	 * @param array<int,array<string,mixed>> $fields  Its ACF top-level fields.
+	 * @param bool                           $dry_run Only report; create and write nothing.
 	 * @return array{pivot_id:int|null,assigned:array<string,string>,skipped:string[],rows:array<string,string>,rows_skipped:string[],created:bool}
 	 *         `rows` and `rows_skipped` are the sub-fields of Series.
 	 */
-	public function assign( string $post_type, array $fields, bool $dry_run = false ): array {
+	public function assign( string $target, array $fields, bool $dry_run = false ): array {
 		if ( ! $dry_run && ! \NF\Install\Upgrader::isCurrent() ) {
 			update_option( \NF\Install\Upgrader::NEEDS_RESYNC, 1, false );
-			do_action( 'nf/pivot/slots_skipped', $post_type ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nf/pivot/slots_skipped', $target ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return array(
 				'pivot_id'     => null,
 				'assigned'     => array(),
@@ -143,7 +204,9 @@ final class SlotAssigner {
 				'created'      => false,
 			);
 		}
-		$set_id  = $this->pivot->findSetId( ObjectType::Post, $post_type );
+		[ $type, $subtype ] = self::parse( $target );
+
+		$set_id  = $this->pivot->findSetId( $type, $subtype );
 		$created = false;
 		$taken   = array();
 		$have    = array();
@@ -195,7 +258,7 @@ final class SlotAssigner {
 			);
 		}
 		if ( null === $set_id ) {
-			$set_id  = $this->pivot->setId( ObjectType::Post, $post_type );
+			$set_id  = $this->pivot->setId( $type, $subtype );
 			$created = true;
 		}
 		// Register every planned field first (idempotent; a failure here leaves no slot written), then hide the new

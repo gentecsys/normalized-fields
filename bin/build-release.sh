@@ -31,6 +31,7 @@ rsync -a --exclude-from=- "$ROOT/" "$STAGE/" <<'LIST'
 /.env.*
 /.neon
 /README.md
+/CHANGELOG.md
 /.wp-env.override.json
 /.phpunit.result.cache
 /reports

@@ -47,27 +47,28 @@ final class PivotCommand {
 		if ( ! $source->available() ) {
 			\WP_CLI::error( 'ACF (or Secure Custom Fields) is not active.' );
 		}
-		$by_type = SlotAssigner::fieldsByPostType( $source->groups() );
+		$by_type = SlotAssigner::fieldsByTarget( $source->groups() );
 		$assign  = new SlotAssigner( new Pivot( Plugin::db(), Plugin::fields(), Plugin::store() ), Plugin::fields() );
 		$changed = 0;
-		foreach ( $by_type as $post_type => $fields ) {
+		foreach ( $by_type as $target => $fields ) {
+			$label = rtrim( (string) $target, ':' );
 			try {
-				$res = $assign->assign( (string) $post_type, $fields, $dry );
+				$res = $assign->assign( (string) $target, $fields, $dry );
 			} catch ( \InvalidArgumentException $e ) {
-				\WP_CLI::warning( sprintf( '%s: %s', $post_type, $e->getMessage() ) );
+				\WP_CLI::warning( sprintf( '%s: %s', $label, $e->getMessage() ) );
 				continue;
 			}
 			foreach ( $res['assigned'] as $key => $slot ) {
-				\WP_CLI::log( sprintf( '%s: %s => %s%s', $post_type, $key, $slot, $dry ? ' (dry run)' : '' ) );
+				\WP_CLI::log( sprintf( '%s: %s => %s%s', $label, $key, $slot, $dry ? ' (dry run)' : '' ) );
 			}
 			foreach ( $res['skipped'] as $key ) {
-				\WP_CLI::warning( sprintf( '%s: no free slot for %s; it stays on the typed-table probe path.', $post_type, $key ) );
+				\WP_CLI::warning( sprintf( '%s: no free slot for %s; it stays on the typed-table probe path.', $label, $key ) );
 			}
 			foreach ( $res['rows'] as $key => $slot ) {
-				\WP_CLI::log( sprintf( '%s: %s => row %s%s', $post_type, $key, $slot, $dry ? ' (dry run)' : '' ) );
+				\WP_CLI::log( sprintf( '%s: %s => row %s%s', $label, $key, $slot, $dry ? ' (dry run)' : '' ) );
 			}
 			foreach ( $res['rows_skipped'] as $key ) {
-				\WP_CLI::warning( sprintf( '%s: no free row slot for %s; whereRow() cannot use it.', $post_type, $key ) );
+				\WP_CLI::warning( sprintf( '%s: no free row slot for %s; whereRow() cannot use it.', $label, $key ) );
 			}
 			if ( ! $dry && ( array() !== $res['assigned'] || array() !== $res['rows'] || isset( $assoc['rebuild'] ) ) && null !== $res['pivot_id'] ) {
 				++$changed;

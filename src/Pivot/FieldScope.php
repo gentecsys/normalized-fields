@@ -70,7 +70,7 @@ final class FieldScope {
 	 *
 	 * @param array<int,array<string,mixed>> $rows    Candidate rows, each with `field_key`.
 	 * @param ObjectType                     $type    Queried object type.
-	 * @param string                         $subtype Post type or ''.
+	 * @param string                         $subtype Post type, taxonomy or ''.
 	 * @param string                         $name    Field name (for the error).
 	 * @return array<string,mixed>|null Null when there are no candidates.
 	 * @throws \InvalidArgumentException When several collections attached to the post type define the name.
@@ -87,17 +87,22 @@ final class FieldScope {
 	/**
 	 * The rows a name may stand for on an object type: those attached to the post type, in field group order.
 	 *
-	 * A single row is returned as is. With nothing known about the type's collections (terms, users, comments, or no
-	 * group source) the first definition stands; with collections attached but none defining the name, none.
+	 * A single row is returned as is. With nothing known about the type's collections (comments, or no group source) the
+	 * first definition stands. On a post type with collections attached but none defining the name, none; on terms and
+	 * users the first.
 	 *
 	 * @param array<int,array<string,mixed>> $rows    Candidate rows, each with `field_key`.
 	 * @param ObjectType                     $type    Queried object type.
-	 * @param string                         $subtype Post type or ''.
+	 * @param string                         $subtype Post type, taxonomy or ''.
 	 * @return array<int,array<string,mixed>>
 	 */
 	public function candidates( array $rows, ObjectType $type, string $subtype ): array {
 		if ( count( $rows ) < 2 ) {
 			return array_values( $rows );
+		}
+		if ( ObjectType::User === $type || ( ObjectType::Term === $type && '' !== $subtype ) ) {
+			$hits = $this->attachedRows( $rows, ObjectType::User === $type ? SlotAssigner::USERS : 'term:' . $subtype );
+			return array() === $hits ? array( $rows[0] ) : $hits;
 		}
 		$keys = ObjectType::Post === $type && '' !== $subtype ? $this->attachedKeys( $subtype ) : array();
 		if ( array() === $keys ) {
@@ -184,7 +189,7 @@ final class FieldScope {
 	 * The rows attached to a post type, in field group order, whatever their number.
 	 *
 	 * @param array<int,array<string,mixed>> $rows     Rows, each with `field_key`.
-	 * @param string                         $postType Post type.
+	 * @param string                         $postType Post type, or another target from SlotAssigner::targets().
 	 * @return array<int,array<string,mixed>>
 	 */
 	public function attachedRows( array $rows, string $postType ): array {
@@ -204,7 +209,7 @@ final class FieldScope {
 	/**
 	 * Top-level field keys of the collections attached to a post type, in field group order.
 	 *
-	 * @param string $postType Post type.
+	 * @param string $postType Post type, or another target from SlotAssigner::targets().
 	 * @return array<string,true>
 	 */
 	private function attachedKeys( string $postType ): array {
@@ -213,7 +218,7 @@ final class FieldScope {
 		}
 		$source = $this->source ?? self::$shared ?? new AcfSource();
 		$out    = array();
-		foreach ( SlotAssigner::fieldsByPostType( $source->groups() )[ $postType ] ?? array() as $field ) {
+		foreach ( SlotAssigner::fieldsByTarget( $source->groups() )[ $postType ] ?? array() as $field ) {
 			if ( ! empty( $field['key'] ) ) {
 				$out[ (string) $field['key'] ] = true;
 			}

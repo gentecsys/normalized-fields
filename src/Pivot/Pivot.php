@@ -770,23 +770,25 @@ final class Pivot {
 			}
 		}
 		if ( ObjectType::Term === $type ) {
-			// Terms: published in the pivot status; parent from term_taxonomy; no author, dates or menu order.
-			$sql  = $wpdb->prepare( "SELECT term_id, parent FROM {$wpdb->term_taxonomy} WHERE taxonomy = %s AND term_id > %d ORDER BY term_id LIMIT %d", $subtype, $after, $limit );
+			// Terms: published in the pivot status; parent from term_taxonomy; the name as title; no author, dates or menu order.
+			$sql  = $wpdb->prepare( "SELECT tt.term_id, tt.parent, t.name FROM {$wpdb->term_taxonomy} tt INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id WHERE tt.taxonomy = %s AND tt.term_id > %d ORDER BY tt.term_id LIMIT %d", $subtype, $after, $limit );
 			$rows = $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared
 			foreach ( (array) $rows as $r ) {
 				$out[ (int) $r['term_id'] ] = array(
 					'status'    => Status::Publish->value,
 					'parent_id' => (int) $r['parent'],
+					'title'     => mb_substr( (string) $r['name'], 0, 191 ),
 				);
 			}
 		} elseif ( ObjectType::User === $type ) {
-			// Users: one set for all users (the subtype is only a label); registration date goes to published.
-			$sql  = $wpdb->prepare( "SELECT ID, user_registered FROM {$wpdb->users} WHERE ID > %d ORDER BY ID LIMIT %d", $after, $limit );
+			// Users: one set for all users (the subtype is only a label); registration date goes to published, the display name to title.
+			$sql  = $wpdb->prepare( "SELECT ID, user_registered, display_name FROM {$wpdb->users} WHERE ID > %d ORDER BY ID LIMIT %d", $after, $limit );
 			$rows = $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared
 			foreach ( (array) $rows as $r ) {
 				$out[ (int) $r['ID'] ] = array(
 					'status'    => Status::Publish->value,
 					'published' => $this->date( (string) $r['user_registered'] ),
+					'title'     => mb_substr( (string) $r['display_name'], 0, 191 ),
 				);
 			}
 		}

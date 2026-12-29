@@ -11,6 +11,7 @@ namespace NF\Acf;
 
 use NF\Backend\BackendInterface;
 use NF\Pivot\FieldScope;
+use NF\Pivot\SlotAssigner;
 use NF\Storage\DataTable;
 use NF\Storage\FieldMap;
 use NF\Storage\ObjectType;
@@ -87,6 +88,33 @@ final class FieldNames {
 	}
 
 	/**
+	 * Keys of the fields with a name that several fields share, attached to the object: to a post's type, a term's
+	 * taxonomy, or users.
+	 *
+	 * @param string     $name Field name.
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return string[] Empty when the name is not shared, or nothing attached there has it.
+	 */
+	public function attachedTo( string $name, ObjectType $type, int $id ): array {
+		$rows = FieldMap::topRows( $this->db )[ $name ] ?? array();
+		if ( count( $rows ) < 2 ) {
+			return array();
+		}
+		$term   = ObjectType::Term === $type ? get_term( $id ) : null;
+		$target = match ( $type ) {
+			ObjectType::Post => (string) get_post_type( $id ),
+			ObjectType::Term => $term instanceof \WP_Term ? 'term:' . $term->taxonomy : '',
+			ObjectType::User => SlotAssigner::USERS,
+			default          => '',
+		};
+		if ( '' === $target ) {
+			return array();
+		}
+		return array_column( ( $this->scope ?? new FieldScope() )->attachedRows( $rows, $target ), 'field_key' );
+	}
+
+	/**
 	 * The top-level field a name stands for on an object.
 	 *
 	 * @param string     $name Field name.
@@ -99,8 +127,12 @@ final class FieldNames {
 			return null;
 		}
 		$subtype = ObjectType::Post === $type && $id > 0 ? (string) get_post_type( $id ) : '';
-		$table   = $this->db->table( 'nf_fields' );
-		$memo    = $table . '|' . $type->value . '|' . $name . '|' . $subtype;
+		if ( ObjectType::Term === $type && count( FieldMap::topRows( $this->db )[ $name ] ?? array() ) > 1 ) {
+			$term    = get_term( $id ); // Only a name several fields share needs the taxonomy.
+			$subtype = $term instanceof \WP_Term ? $term->taxonomy : '';
+		}
+		$table = $this->db->table( 'nf_fields' );
+		$memo  = $table . '|' . $type->value . '|' . $name . '|' . $subtype;
 		$this->fresh();
 		if ( array_key_exists( $memo, $this->names ) ) {
 			return $this->names[ $memo ];

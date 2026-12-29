@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * With no ACF loaded, collections come from PHP registration (`acf_add_local_field_group()`, `nf_register_collection()`)
  * or NF JSON, all held by the local registry. From a trusted context (an administrator in the admin, or WP-CLI) a
- * changed set of definitions is written to `nf_fields` and its post types get default pivot sets and slots. Visitors,
+ * changed set of definitions is written to `nf_fields` and its post types, taxonomies and users get default pivot sets and slots. Visitors,
  * REST and cron requests never write, and nothing runs while the schema is behind.
  */
 final class LocalSync {
@@ -30,9 +30,9 @@ final class LocalSync {
 	public const OPTION = 'nf_local_sync_hash';
 
 	/**
-	 * Version of the slot rules, part of the hash: a new number syncs every site once more. 2 = Series sub-fields get row slots.
+	 * Version of the slot rules, part of the hash: a new number syncs every site once more. 2 = Series sub-fields get row slots, 3 = sets for terms and users.
 	 */
-	private const RULES = '2';
+	private const RULES = '3';
 
 	/**
 	 * Option listing fields the last sync skipped because their storage type changed (key => name).
@@ -107,10 +107,10 @@ final class LocalSync {
 	}
 
 	/**
-	 * Register every field in the field map and assign slots per post type.
+	 * Register every field in the field map and assign slots per post type, taxonomy and for users.
 	 *
 	 * @param array<int,array<string,mixed>> $groups Groups with their fields.
-	 * @return array<string,string[]> Post type => slots assigned.
+	 * @return array<string,string[]> Target (SlotAssigner::targets()) => slots assigned.
 	 */
 	public function sync( array $groups ): array {
 		$registrar = new FieldRegistrar( Plugin::fields() );

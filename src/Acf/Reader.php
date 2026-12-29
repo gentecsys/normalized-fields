@@ -293,6 +293,9 @@ final class Reader {
 			return false;
 		}
 		$ref = $this->reference( (string) $selector, $post_id );
+		if ( ! $strict ) {
+			$ref = $this->saveKey( (string) $selector, $post_id, is_string( $ref ) ? $ref : '' );
+		}
 		if ( ! is_string( $ref ) || '' === $ref ) {
 			return $strict ? false : $this->lookup( (string) $selector );
 		}
@@ -962,6 +965,28 @@ final class Reader {
 	 */
 	private static function cacheKey( mixed $post_id, string $name ): string {
 		return ( is_scalar( $post_id ) ? (string) $post_id : '' ) . ':' . $name;
+	}
+
+	/**
+	 * The field a save by name goes to when several fields share the name: one attached to the object, which queries on
+	 * its kind read. A post that already has a value keeps the field it was saved with, as in ACF.
+	 *
+	 * @param string $name    Field name.
+	 * @param mixed  $post_id ACF post ID.
+	 * @param string $ref     Key the object's value refers to, '' when there is none.
+	 * @return string Field key, or '' when the name decides.
+	 */
+	private function saveKey( string $name, mixed $post_id, string $ref ): string {
+		$object = PostId::object( PostId::decode( PostId::valid( $post_id ) ) );
+		if ( null === $object || ( '' !== $ref && \NF\Storage\ObjectType::Post === $object[0] ) ) {
+			return $ref;
+		}
+		$keys = $this->names->attachedTo( $name, $object[0], $object[1] );
+		if ( array() === $keys || in_array( $ref, $keys, true ) ) {
+			return $ref;
+		}
+		$named = $this->lookup( $name ); // What ACF would take: the field registered last under the name.
+		return false !== $named && in_array( $named['key'] ?? '', $keys, true ) ? (string) $named['key'] : $keys[ count( $keys ) - 1 ];
 	}
 
 	/**
