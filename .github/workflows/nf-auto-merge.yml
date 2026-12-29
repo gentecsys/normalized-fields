@@ -4,7 +4,8 @@
 #   - its branch is wp/* in this repository (no forks, no Dependabot)
 #   - it carries the label `nf:ready` (added by the daily agent after a clean review)
 #   - every check run on the head commit has finished with success, skipped or neutral
-#   - every check named in REQUIRED_CHECKS below is among them and succeeded
+#   - every check named in REQUIRED_CHECKS below is among them and succeeded; a PR that changes only site/ needs the
+#     site build instead, since CI skips its jobs for it
 #   - the head commit is the one that was checked (no newer push since)
 #
 # After a merge it deletes the wp/* branch and starts CI on main: a merge made with GITHUB_TOKEN
@@ -22,7 +23,7 @@ name: NF auto-merge
 
 on:
   workflow_run:
-    workflows: [ CI ]
+    workflows: [ CI, Site ]
     types: [ completed ]
   pull_request:
     types: [ labeled, synchronize ]
@@ -111,10 +112,21 @@ jobs:
           total=$(jq 'length' <<<"$checks")
           pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$checks")
           failed=$(jq '[.[] | select(.status == "completed" and (.conclusion | IN("success","skipped","neutral") | not))] | length' <<<"$checks")
-          lint=$(jq '[.[] | select(.name == "PHPCS + PHPStan" and .conclusion == "success")] | length' <<<"$checks")
-          echo "checks: $total total, $pending pending, $failed failed, lint ok: $lint"
+          # Both names of a moved file count, so moving a plugin file into site/ is not a site-only change.
+          other=$(gh api --paginate "repos/$REPO/pulls/$number/files?per_page=100" \
+            --jq '.[] | .filename, (.previous_filename // empty) | select(startswith("site/") | not)')
+          first="PHPCS + PHPStan"
+          if [ -z "$other" ]; then
+            site_only=true
+            first="Build"
+            REQUIRED_CHECKS="Build"
+          else
+            site_only=false
+          fi
+          started=$(jq --arg n "$first" '[.[] | select(.name == $n and .conclusion == "success")] | length' <<<"$checks")
+          echo "checks: $total total, $pending pending, $failed failed, site only: $site_only, $first ok: $started"
 
-          if [ "$total" -eq 0 ] || [ "$lint" -eq 0 ]; then echo "CI has not reported on $sha yet."; exit 0; fi
+          if [ "$total" -eq 0 ] || [ "$started" -eq 0 ]; then echo "$first has not succeeded on $sha yet."; exit 0; fi
           missing=""
           while IFS= read -r name; do
             [ -z "$name" ] && continue
@@ -139,8 +151,10 @@ jobs:
             echo "::notice::Could not delete $BRANCH (already deleted?)."
           fi
 
-          # The merge commit gets no push-triggered CI (GITHUB_TOKEN); run CI on main explicitly.
-          gh workflow run ci.yml --repo "$REPO" --ref main
-          echo "Dispatched CI on main."
+          # The merge commit gets no push-triggered CI (GITHUB_TOKEN); run CI on main explicitly, unless only the site changed.
+          if [ "$site_only" = "false" ]; then
+            gh workflow run ci.yml --repo "$REPO" --ref main
+            echo "Dispatched CI on main."
+          fi
           gh workflow run site.yml --repo "$REPO" --ref main
           echo "Dispatched the site build."
