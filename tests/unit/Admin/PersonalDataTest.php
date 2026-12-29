@@ -6,7 +6,7 @@
  */
 
 /**
- * User and comment fields of one email address; passwords never leave, and nothing is erased unless a site says so.
+ * User and comment fields of one email address; passwords are never exported, and a site can keep fields from being erased.
  */
 class PersonalDataTest extends WP_UnitTestCase {
 
@@ -137,22 +137,129 @@ class PersonalDataTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The eraser keeps and names values by default; a field the site chooses is erased, before core clears the email.
+	 * The eraser deletes every value, passwords and backed-up copies included, and leaves other people's alone. It runs
+	 * before core clears the email address from comments.
 	 */
 	public function test_erase(): void {
+		global $wpdb;
 		list( $user, $mine ) = $this->person();
-		$out                 = $this->tool( 'erasers' )( $this->email, 1 );
-		$this->assertFalse( $out['items_removed'] );
-		$this->assertTrue( $out['items_retained'] );
-		$this->assertStringContainsString( 'City', $out['messages'][0] );
-		$this->assertSame( 'Sofia', get_field( 'field_pd_city', 'comment_' . $mine, false ) );
+		$other               = (int) get_comments(
+			array(
+				'author_email' => 'else@example.org',
+				'fields'       => 'ids',
+				'number'       => 1,
+			)
+		)[0];
+		// NF's own transactions commit, so rows of an earlier run may still be there.
+		$wpdb->delete( $wpdb->prefix . 'nf_meta_backup', array( 'collection' => 'group_pd_user' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		foreach ( array( array( $user, 'pd_phone' ), array( $user, '_pd_phone' ), array( $user, 'pd_phone_other' ), array( $user + 1000, 'pd_phone' ) ) as $row ) {
+			$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prefix . 'nf_meta_backup',
+				array(
+					'collection'  => 'group_pd_user',
+					'object_type' => 3,
+					'object_id'   => $row[0],
+					'meta_id'     => 1,
+					'meta_key'    => $row[1], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+					'meta_value'  => 'old', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+					'taken'       => '2026-01-01 00:00:00',
+				)
+			);
+		}
+		$out = $this->tool( 'erasers' )( $this->email, 1 );
+		$this->assertTrue( $out['items_removed'] );
+		$this->assertFalse( $out['items_retained'] );
+		$this->assertSame( array(), $out['messages'] );
+		foreach ( array( 'field_pd_phone', 'field_pd_pin', 'field_pd_source' ) as $key ) {
+			$this->assertEmpty( get_field( $key, 'user_' . $user, false ), $key );
+		}
+		$this->assertEmpty( get_field( 'field_pd_city', 'comment_' . $mine, false ) );
+		$this->assertSame( 'Plovdiv', get_field( 'field_pd_city', 'comment_' . $other, false ) );
+		$this->assertSame( array( 'pd_phone_other', 'pd_phone' ), $wpdb->get_col( "SELECT meta_key FROM {$wpdb->prefix}nf_meta_backup WHERE collection = 'group_pd_user' ORDER BY backup_id" ) ); // phpcs:ignore WordPress.DB
+		$this->assertSame( 'normalized-fields', array_key_first( apply_filters( 'wp_privacy_personal_data_erasers', array() ) ) );
+		$this->assertFalse( $this->tool( 'erasers' )( $this->email, 1 )['items_removed'] );
+	}
 
-		add_filter( 'nf/privacy/erase_field', static fn( $erase, $field ) => 'pd_city' === $field['name'] ? true : $erase, 10, 2 );
+	/**
+	 * A field the site keeps is left as it is and named.
+	 */
+	public function test_erase_keeps_chosen_fields(): void {
+		list( $user, $mine ) = $this->person();
+		add_filter( 'nf/privacy/erase_field', static fn( $erase, $field ) => 'pd_city' === $field['name'] ? false : $erase, 10, 2 );
 		$out = $this->tool( 'erasers' )( $this->email, 1 );
 		remove_all_filters( 'nf/privacy/erase_field' );
 		$this->assertTrue( $out['items_removed'] );
-		$this->assertEmpty( get_field( 'field_pd_city', 'comment_' . $mine, false ) );
-		$this->assertSame( 'Radio', get_field( 'field_pd_source', 'user_' . $user, false ) );
-		$this->assertSame( 'normalized-fields', array_key_first( apply_filters( 'wp_privacy_personal_data_erasers', array() ) ) );
+		$this->assertTrue( $out['items_retained'] );
+		$this->assertStringContainsString( 'City', $out['messages'][0] );
+		$this->assertSame( 'Sofia', get_field( 'field_pd_city', 'comment_' . $mine, false ) );
+		$this->assertEmpty( get_field( 'field_pd_phone', 'user_' . $user, false ) );
+	}
+
+	/**
+	 * A default shown for a missing value is not the person's: it is neither exported nor reported as kept. Yes/no
+	 * fields, groups and Series are erased like the rest.
+	 */
+	public function test_defaults_and_containers(): void {
+		$sub    = static fn( string $key ): array => array(
+			array(
+				'key'   => $key,
+				'name'  => 'part',
+				'label' => 'Part',
+				'type'  => 'text',
+			),
+		);
+		$fields = array(
+			'pd_def' => array(
+				'type'          => 'text',
+				'default_value' => 'Shown default',
+			),
+			'pd_yes' => array( 'type' => 'true_false' ),
+			'pd_grp' => array(
+				'type'       => 'group',
+				'sub_fields' => $sub( 'field_pd_grp_part' ),
+			),
+			'pd_ser' => array(
+				'type'       => 'repeater',
+				'sub_fields' => $sub( 'field_pd_ser_part' ),
+			),
+		);
+		foreach ( $fields as $name => $field ) {
+			$fields[ $name ] = $field + array(
+				'key'   => 'field_' . $name,
+				'name'  => $name,
+				'label' => $name,
+			);
+		}
+		acf_add_local_field_group(
+			array(
+				'key'      => 'group_pd_more',
+				'title'    => 'More',
+				'fields'   => array_values( $fields ),
+				'location' => array(
+					array(
+						array(
+							'param'    => 'user_form',
+							'operator' => '==',
+							'value'    => 'edit',
+						),
+					),
+				),
+			)
+		);
+		$user = 'user_' . $this->person()[0];
+		$this->assertStringNotContainsString( 'Shown default', (string) wp_json_encode( $this->tool( 'exporters' )( $this->email, 1 ) ) );
+		update_field( 'field_pd_def', 'Own', $user );
+		update_field( 'field_pd_yes', 0, $user );
+		update_field( 'field_pd_grp', array( 'part' => 'In group' ), $user );
+		update_field( 'field_pd_ser', array( array( 'part' => 'In row' ) ), $user );
+		$json = (string) wp_json_encode( $this->tool( 'exporters' )( $this->email, 1 ) );
+		foreach ( array( 'Own', 'In group', 'In row' ) as $text ) {
+			$this->assertStringContainsString( $text, $json );
+		}
+		$out = $this->tool( 'erasers' )( $this->email, 1 );
+		$this->assertTrue( $out['items_removed'] );
+		$this->assertSame( array(), $out['messages'] );
+		$this->assertStringNotContainsString( 'pd_', (string) wp_json_encode( NF\Plugin::reader()->meta( $user ) ) );
+		$this->assertEmpty( get_field( 'field_pd_ser', $user, false ) );
 	}
 }

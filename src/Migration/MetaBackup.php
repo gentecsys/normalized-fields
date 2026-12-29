@@ -12,6 +12,7 @@ namespace NF\Migration;
 use NF\Backend\BackendInterface;
 use NF\Backend\MysqlBackend;
 use NF\Install\Upgrader;
+use NF\Storage\ObjectType;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -377,6 +378,29 @@ class MetaBackup {
 			$more = count( $rows ) >= max( 1, $batch );
 		} while ( $more );
 		return $out;
+	}
+
+	/**
+	 * Delete the backed-up rows of one field of one object, in every collection.
+	 *
+	 * @param ObjectType          $type  Object type.
+	 * @param int                 $id    Object ID.
+	 * @param array<string,mixed> $field The field.
+	 * @return int Rows deleted.
+	 */
+	public function forget( ObjectType $type, int $id, array $field ): int {
+		$name = (string) ( $field['name'] ?? '' );
+		if ( '' === $name || ! Upgrader::isCurrent() ) {
+			return 0;
+		}
+		$own  = '/^_?(?:' . self::pattern( $field, preg_quote( $name, '/' ) ) . ')$/D';
+		$gone = 0;
+		foreach ( $this->db->select( 'SELECT backup_id, meta_key FROM ' . $this->db->table( 'nf_meta_backup' ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $id ) ) as $row ) {
+			if ( 1 === preg_match( $own, (string) $row['meta_key'] ) ) {
+				$gone += $this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_meta_backup' ) . ' WHERE backup_id = ?', array( (int) $row['backup_id'] ) );
+			}
+		}
+		return $gone;
 	}
 
 	/**

@@ -7,11 +7,14 @@
 
 namespace NF\Admin;
 
+use NF\Migration\MetaBackup;
+use NF\Plugin;
 use NF\Rest\AdminObjectFormController;
+use NF\Storage\ObjectType;
 
 /**
- * Exports the values of user and comment fields for a person's email address. Values are only erased for the fields a
- * site names with the `nf/privacy/erase_field` filter; the rest are reported as kept.
+ * Exports and erases the values of user and comment fields for a person's email address. A site can keep a field with the
+ * `nf/privacy/erase_field` filter; kept fields are reported.
  */
 final class PersonalData {
 
@@ -30,8 +33,9 @@ final class PersonalData {
 	 *
 	 * @param AdminObjectFormController $form Finds the fields of an object.
 	 * @param HistoryText               $text Turns a raw value into text.
+	 * @param MetaBackup                $backup Backup of core meta rows, which may hold earlier values.
 	 */
-	public function __construct( private readonly AdminObjectFormController $form, private readonly HistoryText $text ) {}
+	public function __construct( private readonly AdminObjectFormController $form, private readonly HistoryText $text, private readonly MetaBackup $backup = new MetaBackup() ) {}
 
 	/**
 	 * Add the exporter and the eraser. The eraser goes before core's, which removes the email address from comments.
@@ -88,6 +92,9 @@ final class PersonalData {
 		foreach ( $objects['items'] as $item ) {
 			$data = array();
 			foreach ( $this->values( $item['type'], $item['id'] ) as $row ) {
+				if ( 'password' === ( $row['field']['type'] ?? '' ) || ! self::stored( $row['field'], $row['acf_id'] ) ) {
+					continue;
+				}
 				$value = $this->text->full( $row['field'], $row['value'] );
 				if ( '' !== $value ) {
 					$data[] = array(
@@ -112,7 +119,7 @@ final class PersonalData {
 	}
 
 	/**
-	 * Erase one page of a person's field values: only the fields the site chose.
+	 * Erase one page of a person's field values, with the copies in the meta backup, except the fields the site keeps.
 	 *
 	 * @param string $email Email address.
 	 * @param int    $page  Page, from 1.
@@ -124,22 +131,34 @@ final class PersonalData {
 		$kept    = array();
 		foreach ( $objects['items'] as $item ) {
 			foreach ( $this->values( $item['type'], $item['id'] ) as $row ) {
-				if ( '' === $this->text->full( $row['field'], $row['value'] ) ) {
-					continue;
-				}
+				$object = 'user' === $item['type'] ? ObjectType::User : ObjectType::Comment;
+				$stored = self::stored( $row['field'], $row['acf_id'] );
 				/**
-				 * Filters whether the personal data eraser deletes a field's value. Default false: the value is kept and reported.
+				 * Filters whether the personal data eraser deletes a field's value. Return false to keep and report it.
 				 *
 				 * @param bool                $erase Whether to delete the value.
 				 * @param array<string,mixed> $field Field definition.
 				 * @param string              $type  `user` or `comment`.
 				 * @param int                 $id    User or comment ID.
 				 */
-				if ( true === apply_filters( 'nf/privacy/erase_field', false, $row['field'], $item['type'], $item['id'] ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-					delete_field( (string) $row['field']['key'], $row['acf_id'] );
+				if ( false === apply_filters( 'nf/privacy/erase_field', true, $row['field'], $item['type'], $item['id'] ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+					if ( $stored ) {
+						$kept[ self::label( $row['field'] ) ] = true;
+					}
+					continue;
+				}
+				if ( $this->backup->forget( $object, $item['id'], $row['field'] ) > 0 ) {
 					$removed = true;
-				} else {
+				}
+				if ( ! $stored ) {
+					continue;
+				}
+				delete_field( (string) $row['field']['key'], $row['acf_id'] );
+				// A value that is still there (a failed or refused delete) is reported, never counted as erased.
+				if ( self::stored( $row['field'], $row['acf_id'] ) ) {
 					$kept[ self::label( $row['field'] ) ] = true;
+				} else {
+					$removed = true;
 				}
 			}
 		}
@@ -197,7 +216,7 @@ final class PersonalData {
 	}
 
 	/**
-	 * Raw values of an object's fields. Passwords are left out.
+	 * Raw values of an object's fields.
 	 *
 	 * @param string $type `user` or `comment`.
 	 * @param int    $id   Object ID.
@@ -216,15 +235,26 @@ final class PersonalData {
 		}
 		$out = array();
 		foreach ( $fields as $key => $field ) {
-			if ( 'password' !== ( $field['type'] ?? '' ) ) {
-				$out[] = array(
-					'field'  => $field,
-					'value'  => get_field( (string) $key, $target['acf_id'], false ),
-					'acf_id' => (string) $target['acf_id'],
-				);
-			}
+			$out[] = array(
+				'field'  => $field,
+				'value'  => get_field( (string) $key, $target['acf_id'], false ),
+				'acf_id' => (string) $target['acf_id'],
+			);
 		}
 		return $out;
+	}
+
+	/**
+	 * Whether a field has a value of its own on an object: a default shown for a missing value does not count.
+	 *
+	 * @param array<string,mixed> $field  Field definition.
+	 * @param string              $acf_id ACF object ID.
+	 * @return bool
+	 */
+	private static function stored( array $field, string $acf_id ): bool {
+		$rows  = in_array( $field['type'] ?? '', array( 'repeater', 'flexible_content' ), true );
+		$value = $rows ? get_field( (string) $field['key'], $acf_id, false ) : Plugin::reader()->metadata( $acf_id, $field, false );
+		return ! in_array( $value, array( null, '', false, array() ), true );
 	}
 
 	/**
