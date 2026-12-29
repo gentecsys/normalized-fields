@@ -104,9 +104,15 @@ final class CommentFields {
 			do_action( 'nf/acf_form/schema_behind', 'comment_' . (int) $comment_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
-		foreach ( $values as $key => $value ) {
-			update_field( $key, wp_slash( $value ), 'comment_' . (int) $comment_id );
-		}
+		$id = 'comment_' . (int) $comment_id;
+		\NF\Plugin::writer()->together(
+			$id,
+			static function () use ( $values, $id ): void {
+				foreach ( $values as $key => $value ) {
+					update_field( $key, wp_slash( $value ), $id );
+				}
+			}
+		);
 	}
 
 	/**

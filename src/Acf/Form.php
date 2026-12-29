@@ -349,9 +349,14 @@ final class Form {
 		}
 		// The save runs as a priority 10 callback, as in ACF: earlier callbacks see the old values.
 		$save = static function ( $save_id ) use ( $values ): void {
-			foreach ( $values as $key => $value ) {
-				update_field( $key, wp_slash( $value ), $save_id );
-			}
+			\NF\Plugin::writer()->together(
+				$save_id,
+				static function () use ( $values, $save_id ): void {
+					foreach ( $values as $key => $value ) {
+						update_field( $key, wp_slash( $value ), $save_id );
+					}
+				}
+			);
 		};
 		add_action( 'acf/save_post', $save, 10 );
 		do_action( 'acf/save_post', $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName

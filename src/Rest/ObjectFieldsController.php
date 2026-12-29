@@ -210,13 +210,18 @@ final class ObjectFieldsController {
 			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		$values = array();
-		foreach ( $in as $name => $value ) {
-			$field = $exposed[ (string) $name ];
-			$value = $this->filterHtml( $value );
-			// The writer returns false for an unchanged value, so its result is not an error.
-			( $this->write )( (string) $field['key'], $value, $target['acf_id'] );
-			$values[ (string) $name ] = $this->project( $field, ( $this->read )( (string) $field['key'], $target['acf_id'] ), array() );
-		}
+		\NF\Plugin::writer()->together(
+			$target['acf_id'],
+			function () use ( $in, $exposed, $target, &$values ): void {
+				foreach ( $in as $name => $value ) {
+					$field = $exposed[ (string) $name ];
+					$value = $this->filterHtml( $value );
+					// The writer returns false for an unchanged value, so its result is not an error.
+					( $this->write )( (string) $field['key'], $value, $target['acf_id'] );
+					$values[ (string) $name ] = $this->project( $field, ( $this->read )( (string) $field['key'], $target['acf_id'] ), array() );
+				}
+			}
+		);
 		return $values;
 	}
 

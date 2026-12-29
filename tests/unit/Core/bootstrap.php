@@ -44,8 +44,8 @@ require __DIR__ . '/CleanDefinitionsHook.php';
 
 /*
  * Each test runs in one transaction that is rolled back at the end. MySQL ends an open transaction when another starts,
- * so a definitions write (DefinitionStore, through MysqlBackend::transaction) would commit what the test wrote before
- * it, and the clean-up after it would be rolled back. Inside the tests, those transactions are savepoints in the test's
+ * so a definitions write (DefinitionStore, through MysqlBackend::transaction) or a grouped save (Store::together()) would
+ * commit what the test wrote before it, and the clean-up after it would be rolled back. Inside the tests, those transactions are savepoints in the test's
  * transaction instead. Other NF transactions are left as they are.
  */
 add_filter(
@@ -53,7 +53,8 @@ add_filter(
 	static function ( $sql ) {
 		static $open = null, $committed = false;
 		if ( 'START TRANSACTION' === $sql ) {
-			$open      = in_array( 'NF\\Definitions\\DefinitionStore', array_column( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 12 ), 'class' ), true ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace
+			$trace     = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 12 ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace
+			$open      = in_array( 'NF\\Definitions\\DefinitionStore', array_column( $trace, 'class' ), true ) || in_array( 'sendPostponed', array_column( $trace, 'function' ), true );
 			$committed = false;
 			return $open ? 'SAVEPOINT nf_test_tx' : $sql;
 		}

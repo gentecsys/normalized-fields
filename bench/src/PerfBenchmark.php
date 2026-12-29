@@ -150,6 +150,10 @@ final class PerfBenchmark {
 				'ids'  => array( $middle ),
 				'read' => 'save',
 			),
+			'Save every field of one post, as its form does' => array(
+				'ids'  => array( $middle ),
+				'read' => 'form',
+			),
 		);
 		// phpcs:enable
 	}
@@ -217,6 +221,7 @@ final class PerfBenchmark {
 		$values   = match ( $work['read'] ) {
 			'card' => array_map( array( $this, 'card' ), $ids ),
 			'save' => array_map( fn( int $id ): array => $this->save( $id, $turn ), $ids ),
+			'form' => array_map( fn( int $id ): array => $this->save( $id, $turn, true ), $ids ),
 			default => array_map( array( $this, 'everything' ), $ids ),
 		};
 		return array(
@@ -267,14 +272,17 @@ final class PerfBenchmark {
 	}
 
 	/**
-	 * Save every field of a post, as an importer does. Values change on every turn, so none is skipped as unchanged.
+	 * Save every field of a post, one by one as an importer does, or in one call as the edit screen does. Values change on
+	 * every turn, so none is skipped as unchanged.
 	 *
-	 * @param int $id   Post ID.
-	 * @param int $turn Run number.
+	 * @param int  $id   Post ID.
+	 * @param int  $turn Run number.
+	 * @param bool $form Whether to save them in one call.
 	 * @return array<string,mixed> What the post holds afterwards.
 	 */
-	private function save( int $id, int $turn ): array {
+	private function save( int $id, int $turn, bool $form = false ): array {
 		$record = $this->dataset->record( $id - $this->dataset->start_id );
+		$values = array();
 		foreach ( $record['fields'] as $name => $value ) {
 			if ( 'event_date' === $name ) {
 				$value = '2026' . sprintf( '%02d', 1 + $turn % 12 ) . '15';
@@ -285,10 +293,17 @@ final class PerfBenchmark {
 			} else {
 				$value = is_int( $value ) ? $value + $turn : $value . ' ' . $turn;
 			}
-			update_field( AcfMeta::key( $name ), $value, $id );
+			$values[ AcfMeta::key( $name ) ] = $value;
 		}
-		$record['sessions'][0]['room'] .= ' ' . $turn;
-		update_field( AcfMeta::key( 'sessions' ), $record['sessions'], $id );
+		$record['sessions'][0]['room']       .= ' ' . $turn;
+		$values[ AcfMeta::key( 'sessions' ) ] = $record['sessions'];
+		if ( $form ) {
+			acf_update_values( $values, $id );
+		} else {
+			foreach ( $values as $key => $value ) {
+				update_field( $key, $value, $id );
+			}
+		}
 		do_action( 'nf/query/before' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- NF updates its query tables at the end of a request or before its next query; count it here.
 		return array();
 	}

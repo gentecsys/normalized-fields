@@ -610,4 +610,181 @@ class StoreTest extends WP_UnitTestCase {
 		$this->assertNotSame( $old->id, $new->id );
 		$this->assertSame( $new->id, $this->fields->byKey( 'field_t11_cap' )->id );
 	}
+
+	/**
+	 * Statements that change NF's tables while a closure runs.
+	 *
+	 * @param \Closure $work Work.
+	 * @return string[]
+	 */
+	private function changesDuring( \Closure $work ): array {
+		$out = array();
+		$log = static function ( $query ) use ( &$out ) {
+			if ( preg_match( '/^\s*(INSERT|UPDATE|DELETE)\b.*nf_(int|dec|date|str|text|json|rows)\b/is', $query ) ) {
+				$out[] = $query;
+			}
+			return $query;
+		};
+		add_filter( 'query', $log );
+		try {
+			$work();
+		} finally {
+			remove_filter( 'query', $log );
+		}
+		return $out;
+	}
+
+	/**
+	 * What the database holds, read by a store that remembers nothing.
+	 *
+	 * @param string $key Field key.
+	 * @param int    $id  Object ID.
+	 * @return mixed
+	 */
+	private function inDatabase( string $key, int $id = 101 ): mixed {
+		return ( new Store( nf_db(), $this->fields ) )->get( ObjectType::Post, $id, $key );
+	}
+
+	/**
+	 * Fields saved together reach the database with one statement per table, and read right before and after.
+	 */
+	public function test_together_sends_one_statement_per_table(): void {
+		$this->store->set( ObjectType::Post, 101, 'field_t11_rel', array( 1, 2, 3 ) );
+		$sent = $this->changesDuring(
+			function (): void {
+				$result = $this->store->together(
+					ObjectType::Post,
+					101,
+					function (): string {
+						$this->store->set( ObjectType::Post, 101, 'field_t11_title', 'First' );
+						$this->store->set( ObjectType::Post, 101, 'field_t11_title', 'Second' );
+						$this->store->set( ObjectType::Post, 101, 'field_t11_price', 12.5 );
+						$this->store->set( ObjectType::Post, 101, 'field_t11_cap', 7 );
+						$this->store->set( ObjectType::Post, 101, 'field_t11_rel', array( 9 ) );
+						$this->assertSame( 'Second', $this->store->get( ObjectType::Post, 101, 'field_t11_title' ) );
+						$this->assertSame( array( 9 ), $this->store->get( ObjectType::Post, 101, 'field_t11_rel' ) );
+						$this->assertNull( $this->inDatabase( 'field_t11_title' ) );
+						return 'done';
+					}
+				);
+				$this->assertSame( 'done', $result );
+			}
+		);
+		$this->assertCount( 4, $sent, implode( "\n", $sent ) ); // The old rows of the list, then int, dec and str.
+		$this->assertSame( 'Second', $this->inDatabase( 'field_t11_title' ) );
+		$this->assertSame( 7, $this->inDatabase( 'field_t11_cap' ) );
+		$this->assertSame( array( 9 ), $this->inDatabase( 'field_t11_rel' ) );
+		$this->assertEquals( $this->store->get( ObjectType::Post, 101, 'field_t11_price' ), $this->inDatabase( 'field_t11_price' ) );
+	}
+
+	/**
+	 * A query, a delete of the object and an error send or drop what is held back in the right order.
+	 */
+	public function test_together_sends_early_when_the_database_is_read(): void {
+		$this->store->together(
+			ObjectType::Post,
+			101,
+			function (): void {
+				$this->store->set( ObjectType::Post, 101, 'field_t11_cap', 1 );
+				do_action( 'nf/query/before', null ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				$this->assertSame( 1, $this->inDatabase( 'field_t11_cap' ) );
+				$this->store->set( ObjectType::Post, 101, 'field_t11_cap', 2 );
+				$this->store->deleteObject( ObjectType::Post, 101 );
+				$this->store->set( ObjectType::Post, 101, 'field_t11_title', 'After' );
+			}
+		);
+		$this->assertNull( $this->inDatabase( 'field_t11_cap' ) );
+		$this->assertSame( 'After', $this->inDatabase( 'field_t11_title' ) );
+		try {
+			$this->store->together(
+				ObjectType::Post,
+				101,
+				function (): void {
+					$this->store->set( ObjectType::Post, 101, 'field_t11_cap', 3 );
+					throw new RuntimeException( 'Stop.' );
+				}
+			);
+			$this->fail( 'The error was swallowed.' );
+		} catch ( RuntimeException ) {
+			$this->assertSame( 3, $this->inDatabase( 'field_t11_cap' ) ); // Saved before the error, as without grouping.
+		}
+	}
+
+	/**
+	 * Values held back when the request switches to another site are written to the site they were saved on.
+	 */
+	public function test_together_keeps_to_its_site(): void {
+		global $wpdb;
+		$prefix = $wpdb->prefix;
+		$sent   = $this->changesDuring(
+			function () use ( $wpdb, $prefix ): void {
+				$this->store->together(
+					ObjectType::Post,
+					101,
+					function () use ( $wpdb, $prefix ): void {
+						$this->store->set( ObjectType::Post, 101, 'field_t11_cap', 5 );
+						$wpdb->prefix = $prefix . '9_'; // As switch_to_blog() does before the action.
+						try {
+							do_action( 'switch_blog', 9, 1, 'switch' );
+						} finally {
+							$wpdb->prefix = $prefix;
+						}
+					}
+				);
+			}
+		);
+		$this->assertCount( 1, $sent );
+		$this->assertStringContainsString( $prefix . 'nf_int', $sent[0] );
+		$this->assertStringNotContainsString( $prefix . '9_', $sent[0] );
+		$this->assertSame( 5, $this->inDatabase( 'field_t11_cap' ) );
+	}
+
+	/**
+	 * Values held back survive the store dropping what it remembers to save memory.
+	 */
+	public function test_together_survives_the_memory_cap(): void {
+		$cap = (int) ( new ReflectionClassConstant( Store::class, 'PRIMED_CAP' ) )->getValue();
+		$this->store->together(
+			ObjectType::Post,
+			101,
+			function () use ( $cap ): void {
+				$this->store->set( ObjectType::Post, 101, 'field_t11_cap', 6 );
+				$this->store->primeMany( ObjectType::Post, range( 900001, 900001 + $cap ) );
+				$this->assertSame( 6, $this->store->get( ObjectType::Post, 101, 'field_t11_cap' ) );
+			}
+		);
+		$this->assertSame( 6, $this->inDatabase( 'field_t11_cap' ) );
+	}
+
+	/**
+	 * One value the database refuses is reported and doesn't take the others with it.
+	 */
+	public function test_together_writes_the_rest_when_one_value_is_refused(): void {
+		global $wpdb;
+		$errors = array();
+		$note   = static function ( $error, $name ) use ( &$errors ): void {
+			$errors[] = $name;
+		};
+		$refuse = static fn( $query ) => preg_match( '/^INSERT.*nf_str/s', $query ) ? 'INSERT INTO nf_no_such_table VALUES (1)' : $query;
+		add_action( 'nf/meta/error', $note, 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_filter( 'query', $refuse, 200 );
+		$shown = $wpdb->suppress_errors( true );
+		try {
+			$this->store->together(
+				ObjectType::Post,
+				101,
+				function (): void {
+					$this->store->set( ObjectType::Post, 101, 'field_t11_title', 'Refused' );
+					$this->store->set( ObjectType::Post, 101, 'field_t11_cap', 8 );
+				}
+			);
+		} finally {
+			remove_filter( 'query', $refuse, 200 );
+			remove_action( 'nf/meta/error', $note );
+			$wpdb->suppress_errors( $shown );
+		}
+		$this->assertSame( array( 'title' ), $errors );
+		$this->assertSame( 8, $this->inDatabase( 'field_t11_cap' ) );
+		$this->assertNull( $this->store->get( ObjectType::Post, 101, 'field_t11_title' ) );
+	}
 }

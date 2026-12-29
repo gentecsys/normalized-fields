@@ -261,11 +261,16 @@ final class AdminObjectFormController {
 			}
 		}
 		$saved = array();
-		foreach ( $in as $key => $value ) {
-			// The writer returns false for an unchanged value, so its result is not an error.
-			( $this->write )( (string) $key, $value, $target['acf_id'] );
-			$saved[ (string) $key ] = ( $this->read )( (string) $key, $target['acf_id'] );
-		}
+		\NF\Plugin::writer()->together(
+			$target['acf_id'],
+			function () use ( $in, $target, &$saved ): void {
+				foreach ( $in as $key => $value ) {
+					// The writer returns false for an unchanged value, so its result is not an error.
+					( $this->write )( (string) $key, $value, $target['acf_id'] );
+					$saved[ (string) $key ] = ( $this->read )( (string) $key, $target['acf_id'] );
+				}
+			}
+		);
 		if ( $track ) {
 			$known   = $this->knownFields( $target );
 			$changes = array();
@@ -439,9 +444,14 @@ final class AdminObjectFormController {
 	 * @return void
 	 */
 	public function write( array $in, mixed $acf_id ): void {
-		foreach ( $in as $key => $value ) {
-			( $this->write )( (string) $key, $value, $acf_id );
-		}
+		\NF\Plugin::writer()->together(
+			$acf_id,
+			function () use ( $in, $acf_id ): void {
+				foreach ( $in as $key => $value ) {
+					( $this->write )( (string) $key, $value, $acf_id );
+				}
+			}
+		);
 	}
 
 	/**

@@ -91,12 +91,32 @@ final class Writer {
 	 */
 	public function updateValues( mixed $values, mixed $post_id ): void {
 		$post_id = PostId::valid( $post_id );
-		foreach ( (array) $values as $key => $value ) {
-			$field = $this->reader->maybeField( $key, $post_id );
-			if ( false !== $field ) {
-				$this->updateValue( $value, $post_id, $field );
+		$this->together(
+			$post_id,
+			function () use ( $values, $post_id ): void {
+				foreach ( (array) $values as $key => $value ) {
+					$field = $this->reader->maybeField( $key, $post_id );
+					if ( false !== $field ) {
+						$this->updateValue( $value, $post_id, $field );
+					}
+				}
 			}
+		);
+	}
+
+	/**
+	 * Save many fields of one object at once: their writes reach the database together (see Store::together()).
+	 *
+	 * @param mixed    $post_id ACF post ID.
+	 * @param \Closure $work    Saves the fields.
+	 * @return mixed What it returns.
+	 */
+	public function together( mixed $post_id, \Closure $work ): mixed {
+		$object = PostId::object( PostId::decode( PostId::valid( $post_id ) ) );
+		if ( null === $object || ! Upgrader::isCurrent() ) {
+			return $work();
 		}
+		return $this->store->together( $object[0], $object[1], $work );
 	}
 
 	/**

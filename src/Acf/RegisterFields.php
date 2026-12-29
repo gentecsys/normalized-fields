@@ -223,9 +223,15 @@ final class RegisterFields {
 			do_action( 'nf/acf_form/schema_behind', 'user_' . $user_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
-		foreach ( $values as $key => $value ) {
-			update_field( $key, wp_slash( $value ), 'user_' . $user_id );
-		}
+		$id = 'user_' . $user_id;
+		\NF\Plugin::writer()->together(
+			$id,
+			static function () use ( $values, $id ): void {
+				foreach ( $values as $key => $value ) {
+					update_field( $key, wp_slash( $value ), $id );
+				}
+			}
+		);
 	}
 
 	/**
