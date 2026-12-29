@@ -121,6 +121,28 @@ class BlocksTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Saved block content never picks the template or the callback: both come from the registration only.
+	 */
+	public function test_saved_block_cannot_choose_its_template(): void {
+		$this->block(
+			array(
+				'name'            => 'nf-test-fixed',
+				'title'           => 'Fixed',
+				'render_callback' => static function (): void {
+					echo 'registered';
+				},
+			)
+		);
+		$saved = array(
+			'name'            => 'acf/nf-test-fixed',
+			'data'            => array( 'render_template' => __FILE__ ),
+			'render_template' => __FILE__,
+			'render_callback' => 'phpinfo',
+		);
+		$this->assertSame( 'registered', trim( do_blocks( '<!-- wp:acf/nf-test-fixed ' . wp_json_encode( $saved ) . ' /-->' ) ) );
+	}
+
+	/**
 	 * Registration gives ACF's defaults and a WordPress block named `acf/<name>`.
 	 */
 	public function test_registration_defaults_and_wp_block(): void {

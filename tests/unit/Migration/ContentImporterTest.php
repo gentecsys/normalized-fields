@@ -434,4 +434,31 @@ class ContentImporterTest extends WP_UnitTestCase {
 		$this->assertSame( '{"nf_content_version":1}', file_get_contents( $dir . '/manifest.json' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$this->assertSame( array( 'manifest.json' ), array_values( array_diff( scandir( $dir ), array( '.', '..' ) ) ) );
 	}
+
+	/**
+	 * One damaged file refuses the whole package and leaves none of it behind.
+	 */
+	public function test_unzip_leaves_nothing_of_a_damaged_package(): void {
+		if ( ! class_exists( \ZipArchive::class ) ) {
+			$this->markTestSkipped( 'ZipArchive is not available.' );
+		}
+		$zip = get_temp_dir() . 'nf-unzip-' . wp_generate_password( 8, false ) . '.zip';
+		$a   = new \ZipArchive();
+		$a->open( $zip, \ZipArchive::CREATE );
+		$a->addFromString( 'manifest.json', '{"nf_content_version":1}' );
+		$a->addFromString( 'schema.json', '{"collections":[]}' );
+		$a->addFromString( 'values-posts.ndjson', '{}' );
+		$a->close();
+		// Make the archive's directory claim a longer schema.json than it holds.
+		$bytes = (string) file_get_contents( $zip ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$entry = strrpos( $bytes, 'schema.json' ) - 46;
+		$this->assertSame( "PK\x01\x02", substr( $bytes, $entry, 4 ) );
+		file_put_contents( $zip, substr_replace( $bytes, pack( 'V', 900 ), $entry + 24, 4 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$dir = get_temp_dir() . 'nf-unzip-' . wp_generate_password( 8, false );
+		wp_mkdir_p( $dir );
+		$this->assertFalse( ContentImporter::unzip( $zip, $dir ) );
+		$this->assertSame( array(), array_values( array_diff( scandir( $dir ), array( '.', '..' ) ) ) );
+		wp_delete_file( $zip );
+		rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+	}
 }

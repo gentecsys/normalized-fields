@@ -316,7 +316,8 @@ final class ContentImporter {
 		foreach ( array_keys( ContentExporter::TYPES ) as $type ) {
 			$allowed[] = 'values-' . $type . 's.ndjson';
 		}
-		$ok = true;
+		$ok      = true;
+		$written = array();
 		foreach ( $allowed as $name ) {
 			$stat = $archive->statName( $name );
 			if ( false === $stat ) {
@@ -324,16 +325,18 @@ final class ContentImporter {
 			}
 			if ( $stat['size'] > self::ENTRY_MAX ) {
 				$ok = false;
-				continue;
+				break;
 			}
-			$in  = $archive->getStream( $name );
-			$out = fopen( rtrim( $dir, '/\\' ) . '/' . $name, 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+			$path      = rtrim( $dir, '/\\' ) . '/' . $name;
+			$written[] = $path;
+			$in        = $archive->getStream( $name );
+			$out       = fopen( $path, 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 			if ( false === $in || false === $out ) {
 				$ok = false;
-				if ( false !== $out ) {
-					fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+				foreach ( array_filter( array( $in, $out ) ) as $handle ) {
+					fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 				}
-				continue;
+				break;
 			}
 			// Copy in chunks and stop at the cap, whatever size the archive header claims.
 			$bytes = 0;
@@ -354,11 +357,17 @@ final class ContentImporter {
 			}
 			fclose( $in ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 			fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+			if ( $bytes !== (int) $stat['size'] ) {
+				$ok = false; // Cut short, damaged, or past the cap.
+			}
 			if ( ! $ok ) {
-				wp_delete_file( rtrim( $dir, '/\\' ) . '/' . $name ); // A partial file is never left behind.
+				break;
 			}
 		}
 		$archive->close();
+		if ( ! $ok ) {
+			array_map( 'wp_delete_file', $written ); // All of the package or nothing.
+		}
 		return $ok;
 	}
 }

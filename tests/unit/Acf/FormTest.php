@@ -133,9 +133,11 @@ class FormTest extends WP_UnitTestCase {
 			'_acf_sig'     => $this->hidden( $html, '_acf_sig' ),
 			'_acf_new'     => $this->hidden( $html, '_acf_new' ),
 			'_acf_new_sig' => $this->hidden( $html, '_acf_new_sig' ),
-			'_acf_meta'    => array(
-				'return' => '',
-				'kses'   => '1',
+			'_acf_meta'    => wp_slash(
+				array(
+					'return' => $this->hidden( $html, '_acf_meta[return]' ),
+					'kses'   => $this->hidden( $html, '_acf_meta[kses]' ),
+				)
 			),
 			'acf'          => $values,
 		);
@@ -364,6 +366,10 @@ class FormTest extends WP_UnitTestCase {
 			'_acf_post_id' => $this->hidden( $html, '_acf_post_id' ),
 			'_acf_fields'  => $this->hidden( $html, '_acf_fields' ),
 			'_acf_sig'     => $this->hidden( $html, '_acf_sig' ),
+			'_acf_meta'    => array(
+				'return' => '',
+				'kses'   => '1',
+			),
 			'acf'          => array( 'field_nf_form_name' => 'Kept' ),
 		);
 		$form                      = new NF\Acf\Form( NF\Plugin::localRegistry() );
@@ -385,6 +391,59 @@ class FormTest extends WP_UnitTestCase {
 		$errors = $this->submit( $html, array( 'field_nf_form_size' => 's' ) );
 		$this->assertArrayHasKey( '', $errors );
 		$this->assertEmpty( get_field( 'nf_form_size', $id ) );
+	}
+
+	/**
+	 * The form's own settings come back as they were rendered, or nothing is saved.
+	 */
+	public function test_changed_form_settings_refused(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$id = self::factory()->post->create();
+		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		$html = $this->render( $id );
+		foreach ( array(
+			array( '[kses]" value="1"', '[kses]" value=""' ),
+			array( '[return]" value=""', '[return]" value="/elsewhere/"' ),
+		) as list( $from, $to ) ) {
+			$changed = str_replace( $from, $to, $html );
+			$this->assertNotSame( $html, $changed );
+			$this->assertArrayHasKey( '', $this->submit( $changed, array( 'field_nf_form_name' => 'Changed' ) ) );
+			$this->assertEmpty( get_field( 'nf_form_name', $id ) );
+		}
+	}
+
+	/**
+	 * A return address with a query, quotes or encoded characters survives the round trip.
+	 */
+	public function test_return_address_round_trip(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$seen = '';
+		add_filter(
+			'nf/acf_form_redirect',
+			static function ( $url ) use ( &$seen ) {
+				$seen = $url;
+				return '';
+			}
+		);
+		foreach ( array(
+			'%post_url%'                  => null,
+			'/thanks/?a=1&b=2'            => '/thanks/?a=1&b=2&updated=true',
+			'/thanks/?a=1&amp;b=2'        => '/thanks/?a=1&b=2&updated=true',
+			'/thanks/?name=O%27Neil%20Jr' => '/thanks/?name=O%27Neil+Jr&updated=true', // Core writes the space as a plus.
+		) as $return => $expected ) {
+			$id = self::factory()->post->create();
+			ob_start();
+			acf_form(
+				array(
+					'post_id' => $id,
+					'return'  => $return,
+				)
+			);
+			$html = (string) ob_get_clean();
+			$this->assertSame( array(), $this->submit( $html, array( 'field_nf_form_name' => 'Saved' ) ), $return );
+			$this->assertSame( 'Saved', get_field( 'nf_form_name', $id ) );
+			$this->assertSame( $expected ?? add_query_arg( 'updated', 'true', get_permalink( $id ) ), $seen );
+		}
 	}
 
 	/**
