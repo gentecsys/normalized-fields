@@ -14,6 +14,7 @@ A standalone, ACF-compatible WordPress plugin that stores field data in typed, p
 
 - Documentation: [wiki](https://github.com/gentecsys/normalized-fields/wiki)
 - Cron setup (needed for background jobs): [docs/cron.md](docs/cron.md)
+- Caching (object cache, page caches, hooks): [docs/caching.md](docs/caching.md)
 - AI agents: [docs/ai-agents.md](docs/ai-agents.md) lists the abilities an agent can call; `wp nf abilities guide` regenerates it
 
 ## Licence

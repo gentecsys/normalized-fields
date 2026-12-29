@@ -67,14 +67,19 @@ class AcfCopier {
 		if ( null === $bridge ) {
 			return false;
 		}
-		if ( 'series' === $kind ) {
-			$bridge->beforeSeries( $value, $post_id, $field );
-			$bridge->afterSeries( $value );
-		} elseif ( 'group' === $kind ) {
-			$bridge->beforeGroup( $value, $post_id, $field );
-		} else {
-			$bridge->onUpdate( $value, $post_id, $field );
-		}
+		// The values are the ones the site shows already: no page cache has to go.
+		\NF\Plugin::changeSignal()->muted(
+			static function () use ( $bridge, $kind, $value, $post_id, $field ): void {
+				if ( 'series' === $kind ) {
+					$bridge->beforeSeries( $value, $post_id, $field );
+					$bridge->afterSeries( $value );
+				} elseif ( 'group' === $kind ) {
+					$bridge->beforeGroup( $value, $post_id, $field );
+				} else {
+					$bridge->onUpdate( $value, $post_id, $field );
+				}
+			}
+		);
 		return true;
 	}
 
@@ -84,6 +89,6 @@ class AcfCopier {
 	 * @return void
 	 */
 	public function flush(): void {
-		$this->bridge?->flush();
+		\NF\Plugin::changeSignal()->muted( fn() => $this->bridge?->flush() );
 	}
 }

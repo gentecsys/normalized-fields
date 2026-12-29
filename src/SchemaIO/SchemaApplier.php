@@ -133,6 +133,7 @@ final class SchemaApplier {
 						return true;
 					}
 				);
+				\NF\Storage\ValueCache::reset( nf_db() ); // Once more, now that the changes are committed.
 			} catch ( \Throwable $e ) {
 				// The data step rolled back: put the old definitions back, so they still match the stored values.
 				$this->repository->replaceAll( $before );

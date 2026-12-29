@@ -147,6 +147,7 @@ final class FieldRetype {
 				$gone = $this->db->execute( $this->db->dialect()->deleteLimited( $this->db->table( $name ), 'field_id = ? AND position > 0', self::CHUNK ), array( $def->id ) );
 			} while ( $gone >= self::CHUNK );
 		}
+		ValueCache::reset( $this->db );
 	}
 
 	/**

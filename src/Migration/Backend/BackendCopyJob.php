@@ -122,6 +122,7 @@ final class BackendCopyJob implements JobInterface {
 			$state['cursor']                 = $res['cursor'];
 			if ( $res['done'] ) {
 				( new TableCopier( $source, $target ) )->finish( $spec );
+				\NF\Storage\ValueCache::reset( $target );
 				$state = $this->advance( $state, count( $names ), 'verify' );
 			}
 			return $state;

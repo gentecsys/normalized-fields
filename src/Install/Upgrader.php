@@ -339,6 +339,7 @@ final class Upgrader {
 		$from = (int) get_option( self::OPTION, 0 );
 		$ran  = $this->runUpgrade();
 		if ( $ran ) {
+			\NF\Storage\ValueCache::reset( nf_db() );
 			\NF\Core\Ownership::refresh();
 			if ( self::writesPaused() ) {
 				// The follow-up syncs write field registrations and slots; during a cutover they would fill the copy target.
