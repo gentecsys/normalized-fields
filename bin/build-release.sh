@@ -63,6 +63,12 @@ for f in nf bindings; do
 	perl -0pi -e 's{// No ABSPATH guard:.*?\n\n}{defined( '"'ABSPATH'"' ) || exit;\n\n}s' "$STAGE/src/functions/$f.php"
 	grep -q "^defined( 'ABSPATH' ) || exit;" "$STAGE/src/functions/$f.php" || { echo "No guard in $f.php." >&2; exit 1; }
 done
+# WordPress.org asks for the same guard in every file. Class files get theirs after the namespace line.
+grep -rLE "ABSPATH" "$STAGE/src" --include='*.php' | while read -r f; do
+	perl -0pi -e 's{^(namespace [^;]+;\n)}{$1\ndefined( '"'ABSPATH'"' ) || exit;\n}m' "$f"
+	grep -q "ABSPATH" "$f" || { echo "No guard in $f." >&2; exit 1; }
+	php -l "$f" >/dev/null || exit 1
+done
 ( cd "$STAGE" && composer install --no-dev --no-interaction --optimize-autoloader --classmap-authoritative )
 VERSION="$(sed -n 's/^ \* Version: *//p' "$ROOT/normalized-fields.php")"
 README="$(sed -n 's/^Stable tag: *//p' "$ROOT/readme.txt")"

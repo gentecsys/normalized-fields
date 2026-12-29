@@ -1,6 +1,6 @@
 === Normalized Fields ===
 Contributors: gentec
-Tags: custom fields, acf, performance, meta query, repeater
+Tags: custom fields, meta query, repeater, performance, postgresql
 Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.2

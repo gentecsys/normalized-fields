@@ -331,7 +331,9 @@ final class RegisterFields {
 	 */
 	public function signupStyles(): void {
 		if ( array() !== $this->fields() ) {
-			echo '<style id="nf-register-fields">' . self::CSS . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed stylesheet.
+			wp_register_style( 'nf-register-fields', false, array(), NF_VERSION );
+			wp_add_inline_style( 'nf-register-fields', self::CSS );
+			wp_print_styles( array( 'nf-register-fields' ) );
 		}
 	}
 

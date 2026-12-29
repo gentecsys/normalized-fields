@@ -1,10 +1,13 @@
 <?php
 /**
  * Plugin Name:       Normalized Fields
+ * Plugin URI:        https://normalized-fields.com
  * Description:       ACF-compatible custom fields stored in typed, pivot and lookup tables instead of wp_postmeta.
  * Version:           1.0.0
  * Requires at least: 7.0
  * Requires PHP:      8.2
+ * Author:            gentecsys
+ * Author URI:        https://github.com/gentecsys
  * License:           GPL-3.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain:       normalized-fields
