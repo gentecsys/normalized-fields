@@ -182,14 +182,16 @@ final class Form {
 		$list    = isset( $_POST['_acf_fields'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_acf_fields'] ) ) : '';
 		$sig     = isset( $_POST['_acf_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_acf_sig'] ) ) : '';
 		$raw     = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? wp_unslash( $_POST['acf'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned per field type in clean().
-		$meta    = isset( $_POST['_acf_meta'] ) && is_array( $_POST['_acf_meta'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['_acf_meta'] ) ) : array();
+		$meta    = isset( $_POST['_acf_meta'] ) && is_array( $_POST['_acf_meta'] ) ? wp_unslash( $_POST['_acf_meta'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared with the signature as sent.
+		$return  = is_string( $meta['return'] ?? null ) ? $meta['return'] : '';
+		$kses    = ! empty( $meta['kses'] );
 		// phpcs:enable
 		$guest = ! is_user_logged_in();
 		if ( $guest && ( ! self::guestsAllowed() || ! str_starts_with( $post_id, 'new_post' ) ) ) {
 			$this->errors[''] = __( 'You must be logged in to submit this form.', 'normalized-fields' );
 			return;
 		}
-		if ( '' === $post_id || ! wp_verify_nonce( $nonce, self::nonceAction( $post_id ) ) || ! hash_equals( self::sign( $post_id, $list ), $sig ) ) {
+		if ( '' === $post_id || ! wp_verify_nonce( $nonce, self::nonceAction( $post_id ) ) || ! hash_equals( self::signForm( $post_id, $list, $return, $kses ), $sig ) ) {
 			$this->errors[''] = __( 'The form has expired. Reload the page and try again.', 'normalized-fields' );
 			return;
 		}
@@ -237,7 +239,7 @@ final class Form {
 		$kept   = array();
 		foreach ( $fields as $key => $field ) {
 			$value          = $raw[ $key ] ?? null;
-			$values[ $key ] = $this->clean( $field, $value, ! empty( $meta['kses'] ) );
+			$values[ $key ] = $this->clean( $field, $value, $kses );
 			if ( 'password' === $field['type'] && '' === (string) $values[ $key ] && 'new_post' !== $target['type'] && '' !== (string) get_field( $key, $post_id, false ) ) {
 				// The input renders empty: an untouched password keeps the stored value.
 				$kept[ $key ] = true;
@@ -272,7 +274,6 @@ final class Form {
 			$this->errors[''] = __( 'Saving failed.', 'normalized-fields' );
 			return;
 		}
-		$return = (string) ( $meta['return'] ?? '' );
 		$return = '' === $return ? self::currentUrl() : str_replace( '%post_url%', (string) get_permalink( (int) $post_id ), $return );
 		$return = add_query_arg( 'updated', 'true', remove_query_arg( 'updated', $return ) );
 		/**
@@ -534,12 +535,13 @@ final class Form {
 			wp_nonce_field( self::nonceAction( $post_id ), '_acf_nonce' );
 			echo '<input type="hidden" name="_acf_post_id" value="' . esc_attr( $post_id ) . '" />';
 			echo '<input type="hidden" name="_acf_fields" value="' . esc_attr( $list ) . '" />';
-			echo '<input type="hidden" name="_acf_sig" value="' . esc_attr( self::sign( $post_id, $list ) ) . '" />';
+			$return = wp_specialchars_decode( (string) $args['return'], ENT_QUOTES ); // As the browser sends it back: esc_attr() leaves entities alone.
+			echo '<input type="hidden" name="_acf_sig" value="' . esc_attr( self::signForm( $post_id, $list, $return, (bool) $args['kses'] ) ) . '" />';
 			if ( $guest ) {
 				echo '<input type="hidden" name="_acf_new" value="' . esc_attr( $new_raw ) . '" />';
 				echo '<input type="hidden" name="_acf_new_sig" value="' . esc_attr( self::sign( 'new_post', 'new:' . $new_raw ) ) . '" />';
 			}
-			echo '<input type="hidden" name="_acf_meta[return]" value="' . esc_attr( (string) $args['return'] ) . '" />';
+			echo '<input type="hidden" name="_acf_meta[return]" value="' . esc_attr( $return ) . '" />';
 			echo '<input type="hidden" name="_acf_meta[kses]" value="' . esc_attr( $args['kses'] ? '1' : '' ) . '" />';
 		}
 		echo wp_kses_post( (string) $args['html_before_fields'] );
@@ -754,14 +756,27 @@ final class Form {
 	}
 
 	/**
-	 * Signature binding the field list to the object and the user.
+	 * Signature binding the field list and the form's own settings to the object and the user.
 	 *
-	 * @param string $post_id Submitted ID.
-	 * @param string $fields  Comma separated field keys.
+	 * @param string $post_id  Submitted ID.
+	 * @param string $fields   Comma separated field keys.
+	 * @param string $redirect Where the form goes after a save.
+	 * @param bool   $kses     Whether the form strips markup for everyone.
 	 * @return string
 	 */
-	private static function sign( string $post_id, string $fields ): string {
-		return wp_hash( 'nf_acf_form|' . get_current_user_id() . '|' . $post_id . '|' . $fields );
+	private static function signForm( string $post_id, string $fields, string $redirect, bool $kses ): string {
+		return self::sign( $post_id, 'form:' . wp_json_encode( array( $fields, $redirect, $kses ) ) );
+	}
+
+	/**
+	 * Signature of a value of the form, for the object and the user.
+	 *
+	 * @param string $post_id Submitted ID.
+	 * @param string $value   Signed value, starting with its kind.
+	 * @return string
+	 */
+	private static function sign( string $post_id, string $value ): string {
+		return wp_hash( 'nf_acf_form|' . get_current_user_id() . '|' . $post_id . '|' . $value );
 	}
 
 	/**

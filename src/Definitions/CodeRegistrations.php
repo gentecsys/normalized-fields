@@ -211,8 +211,11 @@ final class CodeRegistrations {
 	private static function records(): array {
 		if ( null === self::$memo ) {
 			// From the autoloaded options: get_option() on a missing option costs a query per request without a persistent object cache.
-			$loaded     = wp_load_alloptions();
-			$records    = isset( $loaded[ self::OPTION ] ) ? maybe_unserialize( $loaded[ self::OPTION ] ) : array();
+			$loaded  = wp_load_alloptions();
+			$records = $loaded[ self::OPTION ] ?? array();
+			if ( is_string( $records ) ) {
+				$records = is_serialized( $records ) ? @unserialize( trim( $records ), array( 'allowed_classes' => false ) ) : array(); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- Arrays only, never objects.
+			}
 			self::$memo = is_array( $records ) ? $records : array();
 		}
 		return self::$memo;

@@ -5,6 +5,9 @@ build/
 .wp-env.override.json
 *.log
 .DS_Store
+.env
+.env.*
+.neon
 .phpunit.result.cache
 /bench/data/
 .claude/settings.local.json

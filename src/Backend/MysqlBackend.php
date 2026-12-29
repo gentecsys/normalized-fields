@@ -181,7 +181,7 @@ final class MysqlBackend implements BackendInterface {
 	}
 
 	/**
-	 * Replace ? with %d / %f / %s by value type and prepare.
+	 * Replace ? with %d or %s by value type and prepare. Floats go as text: %f would round them to six decimals.
 	 *
 	 * @param string                        $sql    SQL.
 	 * @param array<int|string,scalar|null> $params Values.

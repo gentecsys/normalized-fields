@@ -221,4 +221,20 @@ class CodeRegistrationsTest extends WP_UnitTestCase {
 		$this->assertCount( 1, rest_do_request( $back )->get_data()['taken_back'] );
 		$this->assertFalse( CodeRegistrations::marked( 'post_types', 'nf_book' ) );
 	}
+
+	/**
+	 * Records load as arrays; an object in the option is never created.
+	 */
+	public function test_records_hold_no_objects(): void {
+		$records = new ReflectionMethod( CodeRegistrations::class, 'records' );
+		$array   = array( 'post_types' => array( 'nf_book' => array( 'hash' => 'x' ) ) );
+		update_option( CodeRegistrations::OPTION, $array, true );
+		CodeRegistrations::forget();
+		$this->assertSame( $array, $records->invoke( null ) );
+
+		update_option( CodeRegistrations::OPTION, array( 'post_types' => array( 'nf_book' => new ArrayObject() ) ), true );
+		CodeRegistrations::forget();
+		$this->assertInstanceOf( '__PHP_Incomplete_Class', $records->invoke( null )['post_types']['nf_book'] );
+		CodeRegistrations::forget();
+	}
 }
