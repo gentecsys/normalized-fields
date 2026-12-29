@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Normalized Fields
  * Description:       ACF-compatible custom fields stored in typed, pivot and lookup tables instead of wp_postmeta.
- * Version:           1.0.0-rc.2
+ * Version:           1.0.0
  * Requires at least: 7.0
  * Requires PHP:      8.2
  * License:           GPL-3.0-or-later
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NF_VERSION', '1.0.0-rc.2' );
+define( 'NF_VERSION', '1.0.0' );
 define( 'NF_MIN_WP', '7.0' );
 define( 'NF_MIN_PHP', '8.2' );
 define( 'NF_FILE', __FILE__ );

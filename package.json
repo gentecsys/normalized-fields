@@ -1,6 +1,6 @@
 {
 	"name": "normalized-fields",
-	"version": "1.0.0-rc.2",
+	"version": "1.0.0",
 	"private": true,
 	"description": "NF (Normalized Fields): dev tooling.",
 	"license": "GPL-3.0-or-later",

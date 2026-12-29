@@ -57,6 +57,12 @@ rsync -a --exclude-from=- "$ROOT/" "$STAGE/" <<'LIST'
 /vendor
 LIST
 cp -R "$JS/admin/build" "$STAGE/admin/build"
+# Only this plugin loads the zip's autoloader, always inside WordPress, so its two autoloaded files can refuse direct
+# access. In the Composer package they can't: a site's own autoloader loads them before WordPress starts.
+for f in nf bindings; do
+	perl -0pi -e 's{// No ABSPATH guard:.*?\n\n}{defined( '"'ABSPATH'"' ) || exit;\n\n}s' "$STAGE/src/functions/$f.php"
+	grep -q "^defined( 'ABSPATH' ) || exit;" "$STAGE/src/functions/$f.php" || { echo "No guard in $f.php." >&2; exit 1; }
+done
 ( cd "$STAGE" && composer install --no-dev --no-interaction --optimize-autoloader --classmap-authoritative )
 VERSION="$(sed -n 's/^ \* Version: *//p' "$ROOT/normalized-fields.php")"
 README="$(sed -n 's/^Stable tag: *//p' "$ROOT/readme.txt")"
