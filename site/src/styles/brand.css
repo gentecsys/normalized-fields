@@ -13,10 +13,27 @@
 
 /* Reference tables need room; the theme's text column is 37rem. Its page frame and header follow this variable. */
 :root {
-	--sl-exquisitus-measure: 52rem;
+	--sl-exquisitus-measure: 66rem;
+	--sl-exquisitus-toc-width: 14rem;
+}
+/* Running text keeps a readable line; tables and code use the whole column. */
+.sl-markdown-content > :is(p, ul, ol) {
+	max-width: 56rem;
 }
 .sl-markdown-content table {
+	font-family: var(--sl-exquisitus-font-register);
 	font-size: 0.875em;
+	line-height: 1.45;
+}
+.sl-markdown-content table code {
+	font-size: 0.8125em;
+}
+.sl-markdown-content :is(th, td) {
+	padding: 0.5em 0.625em;
+	text-wrap: wrap;
+}
+.sl-markdown-content :is(th, td):first-child {
+	padding-inline-start: 0;
 }
 
 /* The name a row is about stays on one line; on small screens the table scrolls inside its own box. */
