@@ -31,7 +31,7 @@
 		"@wordpress/hooks": "^5.4.1",
 		"@wordpress/i18n": "^7.3.0",
 		"@wordpress/icons": "^21.1.0",
-		"@wordpress/scripts": "^37.3.0"
+		"@wordpress/scripts": "^38.0.1"
 	},
 	"overrides": {
 		"markdownlint-cli": "^0.50.1",
