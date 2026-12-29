@@ -30,6 +30,11 @@ final class LocalSync {
 	public const OPTION = 'nf_local_sync_hash';
 
 	/**
+	 * Version of the slot rules, part of the hash: a new number syncs every site once more. 2 = Series sub-fields get row slots.
+	 */
+	private const RULES = '2';
+
+	/**
 	 * Option listing fields the last sync skipped because their storage type changed (key => name).
 	 */
 	public const CONFLICTS = 'nf_storage_conflicts';
@@ -92,7 +97,7 @@ final class LocalSync {
 			do_action( 'nf/pivot/slots_skipped', '' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
-		$hash = md5( (string) wp_json_encode( $groups ) );
+		$hash = md5( self::RULES . (string) wp_json_encode( $groups ) );
 		if ( get_option( self::OPTION ) === $hash ) {
 			return false;
 		}

@@ -207,16 +207,23 @@ final class AdminHealthController {
 			} catch ( \InvalidArgumentException $e ) {
 				continue;
 			}
-			$names  = array_column( $fields, 'name', 'key' );
+			$names = array_column( $fields, 'name', 'key' );
+			foreach ( $fields as $field ) {
+				foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
+					if ( is_array( $sub ) && isset( $sub['key'] ) ) {
+						$names[ $sub['key'] ] = ( $field['name'] ?? '' ) . ' / ' . ( $sub['name'] ?? '' );
+					}
+				}
+			}
 			$name   = static fn( string $key ): string => (string) ( $names[ $key ] ?? $key );
 			$set    = $pivot->findSetId( ObjectType::Post, $type );
 			$object = get_post_type_object( $type );
 			$out[]  = array(
 				'post_type' => $type,
 				'label'     => null === $object ? $type : (string) $object->labels->name,
-				'used'      => null === $set ? 0 : count( $pivot->slots( $set ) ),
-				'missing'   => array_map( $name, array_map( 'strval', array_keys( $plan['assigned'] ) ) ),
-				'full'      => array_map( $name, array_map( 'strval', $plan['skipped'] ) ),
+				'used'      => null === $set ? 0 : count( $pivot->slots( $set ) ) + count( $pivot->rows()->rowSlots( $set ) ),
+				'missing'   => array_map( $name, array_map( 'strval', array_keys( $plan['assigned'] + $plan['rows'] ) ) ),
+				'full'      => array_map( $name, array_map( 'strval', array_merge( $plan['skipped'], $plan['rows_skipped'] ) ) ),
 				'filled'    => null === $set ? 0 : count( $pivot->pendingSlots( $set ) ),
 			);
 		}

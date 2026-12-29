@@ -63,7 +63,13 @@ final class PivotCommand {
 			foreach ( $res['skipped'] as $key ) {
 				\WP_CLI::warning( sprintf( '%s: no free slot for %s; it stays on the typed-table probe path.', $post_type, $key ) );
 			}
-			if ( ! $dry && ( array() !== $res['assigned'] || isset( $assoc['rebuild'] ) ) && null !== $res['pivot_id'] ) {
+			foreach ( $res['rows'] as $key => $slot ) {
+				\WP_CLI::log( sprintf( '%s: %s => row %s%s', $post_type, $key, $slot, $dry ? ' (dry run)' : '' ) );
+			}
+			foreach ( $res['rows_skipped'] as $key ) {
+				\WP_CLI::warning( sprintf( '%s: no free row slot for %s; whereRow() cannot use it.', $post_type, $key ) );
+			}
+			if ( ! $dry && ( array() !== $res['assigned'] || array() !== $res['rows'] || isset( $assoc['rebuild'] ) ) && null !== $res['pivot_id'] ) {
 				++$changed;
 				$this->rebuild( $res['pivot_id'] );
 			}

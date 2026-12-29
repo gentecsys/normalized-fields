@@ -14,6 +14,7 @@ use NF\Backend\BackendInterface;
 use NF\Pivot\Dictionary;
 use NF\Pivot\FieldScope;
 use NF\Pivot\Pivot;
+use NF\Pivot\RowPivot;
 use NF\Rest\ColdSlots;
 use NF\Storage\DataTable;
 use NF\Storage\FieldDef;
@@ -1126,6 +1127,7 @@ final class QueryContext {
 		}
 		$slots    = array();
 		$rowSlots = array();
+		$pending  = array_flip( $this->pivot->pendingSlots( $pivotId ) );
 		$defs     = FieldMap::rows( $this->db );
 		foreach ( $this->sets()[ $pivotId ]['slots'] as $slot ) {
 			$f = $defs[ $slot['field'] ] ?? null;
@@ -1147,7 +1149,17 @@ final class QueryContext {
 			if ( null === $series ) {
 				continue;
 			}
-			$sn                = (string) $series['field_name'];
+			$sn = (string) $series['field_name'];
+			if ( isset( $pending[ RowPivot::pendingName( $slot['series'], $slot['slot'] ) ] ) ) {
+				continue; // Not filled yet.
+			}
+			if ( isset( $rowSlots[ $sn ] ) && $rowSlots[ $sn ]['id'] !== $slot['series'] ) {
+				// Two Series of one name on the post type: the one a plain condition on that name reads, or the first.
+				if ( ! isset( $fields[ $sn ] ) || $fields[ $sn ]->id !== $slot['series'] ) {
+					continue;
+				}
+				unset( $rowSlots[ $sn ] );
+			}
 			$rowSlots[ $sn ] ??= array(
 				'id'    => $slot['series'],
 				'slots' => array(),
@@ -1162,7 +1174,7 @@ final class QueryContext {
 
 		return array(
 			'pivot'    => $pivotId,
-			'slots'    => array_diff_key( $slots, array_flip( $this->pivot->pendingSlots( $pivotId ) ) ),
+			'slots'    => array_diff_key( $slots, $pending ),
 			'fields'   => $fields,
 			'rowSlots' => $rowSlots,
 			'stats'    => $stats,
