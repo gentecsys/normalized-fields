@@ -1,6 +1,6 @@
 <?php
 /**
- * Guards the PostgreSQL differential run: when NF_DIFF_PGSQL is set, NF's tables must really be on PostgreSQL, so a
+ * Guards the PostgreSQL differential run: when NFIELDS_DIFF_PGSQL is set, NF's tables must really be on PostgreSQL, so a
  * zero-diff result cannot come from a silent fall back to MySQL.
  *
  * @package NormalizedFields
@@ -8,18 +8,18 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Backend\PgsqlBackend;
+use NFields\Backend\PgsqlBackend;
 use PHPUnit\Framework\TestCase;
 
 final class NfPgsqlBackendActiveTest extends TestCase {
 
-	public function test_nf_tables_are_on_postgresql(): void {
-		if ( '1' !== getenv( 'NF_DIFF_PGSQL' ) ) {
+	public function test_nfields_tables_are_on_postgresql(): void {
+		if ( '1' !== getenv( 'NFIELDS_DIFF_PGSQL' ) ) {
 			$this->markTestSkipped( 'Not a PostgreSQL differential run.' );
 		}
-		$this->assertInstanceOf( PgsqlBackend::class, nf_db() );
-		$this->assertTrue( \NF\Install\Upgrader::isCurrent() );
+		$this->assertInstanceOf( PgsqlBackend::class, nfields_db() );
+		$this->assertTrue( \NFields\Install\Upgrader::isCurrent() );
 	}
 }

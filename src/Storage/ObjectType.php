@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Storage;
+namespace NFields\Storage;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * What a value belongs to (nf_*.object_type).
+ * What a value belongs to (nfields_*.object_type).
  */
 enum ObjectType: int {
 	case Post    = 1;

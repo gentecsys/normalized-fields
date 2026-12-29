@@ -7,13 +7,13 @@
 
 declare(strict_types=1);
 
-namespace NF\Definitions;
+namespace NFields\Definitions;
 
-use NF\Admin\OptionsPageRegistry;
-use NF\PostTypes\PostTypeRegistry;
-use NF\PostTypes\PostTypeValidator;
-use NF\Taxonomies\TaxonomyRegistry;
-use NF\Taxonomies\TaxonomyValidator;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\PostTypes\PostTypeValidator;
+use NFields\Taxonomies\TaxonomyRegistry;
+use NFields\Taxonomies\TaxonomyValidator;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -27,7 +27,7 @@ final class PhpExporter {
 	/**
 	 * Default target file, relative to the theme.
 	 */
-	public const TARGET = 'inc/nf-registrations.php';
+	public const TARGET = 'inc/nfields-registrations.php';
 
 	/**
 	 * Text arguments that are translated.
@@ -61,12 +61,12 @@ final class PhpExporter {
 	 * @param string              $name        Name of the function hooked on `init`.
 	 * @return string PHP source.
 	 */
-	public function emit( array $bundle, string $text_domain, string $name = 'nf_registrations' ): string {
+	public function emit( array $bundle, string $text_domain, string $name = 'nfields_registrations' ): string {
 		$this->domain = self::clean( $text_domain, 'default' );
-		$name         = str_replace( '-', '_', self::clean( $name, 'nf_registrations' ) );
-		if ( ! str_starts_with( $name, 'nf_' ) ) {
+		$name         = str_replace( '-', '_', self::clean( $name, 'nfields_registrations' ) );
+		if ( ! str_starts_with( $name, 'nfields_' ) ) {
 			// A prefix keeps the name clear of PHP keywords and built-in functions.
-			$name = 'nf_' . $name;
+			$name = 'nfields_' . $name;
 		}
 
 		$calls = array();

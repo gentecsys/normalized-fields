@@ -7,20 +7,20 @@
 
 declare(strict_types=1);
 
-namespace NF\Outbox;
+namespace NFields\Outbox;
 
-use NF\Backend\BackendInterface;
-use NF\Backend\Pgsql\PgsqlUnavailableException;
-use NF\Storage\ObjectType;
+use NFields\Backend\BackendInterface;
+use NFields\Backend\Pgsql\PgsqlUnavailableException;
+use NFields\Storage\ObjectType;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Applies `nf_outbox` entries to the NF database in id order and stops at the first failure, so a later write of an
+ * Applies `nfields_outbox` entries to the NF database in id order and stops at the first failure, so a later write of an
  * object never lands before an earlier one. An entry that fails because PostgreSQL is down or its circuit breaker is
  * open waits; an entry that fails for any other reason counts an attempt and is retried later with a longer wait.
  * Nothing is ever dropped. After an entry replays, and no further entry waits for the same object, the action
- * `nf/store/changed` fires so the pivot and the caches catch up (the write that was queued skipped them).
+ * `nfields/store/changed` fires so the pivot and the caches catch up (the write that was queued skipped them).
  */
 final class OutboxReplayer {
 
@@ -39,7 +39,7 @@ final class OutboxReplayer {
 	/**
 	 * Lock name, held while a replay runs.
 	 */
-	private const LOCK = 'nf_outbox_replay';
+	private const LOCK = 'nfields_outbox_replay';
 
 	/**
 	 * Entries read per batch.
@@ -193,8 +193,8 @@ final class OutboxReplayer {
 		$this->onSite(
 			(int) ( $entry['op']['blog'] ?? 0 ),
 			function () use ( $entry ): void {
-				\NF\Storage\ValueCache::changed( $this->db, \NF\Storage\ObjectType::from( $entry['object_type'] ), $entry['object_id'] );
-				do_action( 'nf/store/changed', $entry['object_type'], $entry['object_id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				\NFields\Storage\ValueCache::changed( $this->db, \NFields\Storage\ObjectType::from( $entry['object_type'] ), $entry['object_id'] );
+				do_action( 'nfields/store/changed', $entry['object_type'], $entry['object_id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			}
 		);
 	}

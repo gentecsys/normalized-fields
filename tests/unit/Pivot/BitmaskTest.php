@@ -5,19 +5,19 @@
  * @package NF
  */
 
-use NF\Pivot\Dictionary;
-use NF\Pivot\Pivot;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Dictionary;
+use NFields\Pivot\Pivot;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
- * Bits come from nf_dict, m-slots hold their OR, and rebuild reproduces write-through.
+ * Bits come from nfields_dict, m-slots hold their OR, and rebuild reproduces write-through.
  */
 class BitmaskTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_mask_event';
+	private const TYPE = 'nfields_mask_event';
 
 	/**
 	 * Store.
@@ -61,10 +61,10 @@ class BitmaskTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t22b%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t22b%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$this->cat_id = $fields->register( 'field_t22b_cat', 'cat', DataTable::Str, true )->id;
@@ -73,9 +73,9 @@ class BitmaskTest extends WP_UnitTestCase {
 		$this->store    = new Store( $db, $fields );
 		$this->pivot    = new Pivot( $db, $fields, $this->store );
 		$this->pivot_id = $this->pivot->setId( ObjectType::Post, self::TYPE );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_dict' ) . ' WHERE field_id = ?', array( $this->cat_id ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_dict' ) . ' WHERE field_id = ?', array( $this->cat_id ) );
 		$this->pivot->assignSlot( $this->pivot_id, 'field_t22b_cat', 'm1' );
 	}
 
@@ -87,10 +87,10 @@ class BitmaskTest extends WP_UnitTestCase {
 			$this->store->deleteObject( ObjectType::Post, $id );
 			wp_delete_post( $id, true );
 		}
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_dict' ) . ' WHERE field_id = ?', array( $this->cat_id ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_dict' ) . ' WHERE field_id = ?', array( $this->cat_id ) );
 		parent::tear_down();
 	}
 
@@ -117,7 +117,7 @@ class BitmaskTest extends WP_UnitTestCase {
 	 * @return string
 	 */
 	private function m1( int $id ): string {
-		$rows = nf_db()->select( 'SELECT m1 FROM ' . nf_db()->table( 'nf_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $id ) );
+		$rows = nfields_db()->select( 'SELECT m1 FROM ' . nfields_db()->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $id ) );
 		return (string) $rows[0]['m1'];
 	}
 
@@ -171,11 +171,11 @@ class BitmaskTest extends WP_UnitTestCase {
 		foreach ( array( array( 'a', 'b' ), array( 'b' ), array(), array( 'c', 'a' ) ) as $cats ) {
 			$this->event( $cats );
 		}
-		$sql    = 'SELECT object_id, status, m1 FROM ' . nf_db()->table( 'nf_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id';
-		$before = nf_db()->select( $sql, array( $this->pivot_id ) );
+		$sql    = 'SELECT object_id, status, m1 FROM ' . nfields_db()->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id';
+		$before = nfields_db()->select( $sql, array( $this->pivot_id ) );
 		$this->assertCount( 4, $before );
 		$this->assertSame( 4, $this->pivot->rebuild( $this->pivot_id ) );
-		$this->assertSame( $before, nf_db()->select( $sql, array( $this->pivot_id ) ) );
+		$this->assertSame( $before, nfields_db()->select( $sql, array( $this->pivot_id ) ) );
 	}
 
 	/**

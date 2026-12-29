@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Answers `nf/loading/describe_field` from the local field registry, so `with( 'author.avatar' )` finds each step's
+ * Answers `nfields/loading/describe_field` from the local field registry, so `with( 'author.avatar' )` finds each step's
  * key and type, and wires thumbnail priming to `get_post_thumbnail_id()`.
  */
 final class FieldDescriber {
@@ -20,11 +20,11 @@ final class FieldDescriber {
 	/**
 	 * Constructor.
 	 *
-	 * @param LocalRegistry                 $registry Local registry.
-	 * @param \NF\Loading\Primer            $primer   Primer.
-	 * @param \NF\Loading\ResultSetRegistry $sets     Result sets.
+	 * @param LocalRegistry                      $registry Local registry.
+	 * @param \NFields\Loading\Primer            $primer   Primer.
+	 * @param \NFields\Loading\ResultSetRegistry $sets     Result sets.
 	 */
-	public function __construct( private LocalRegistry $registry, private \NF\Loading\Primer $primer, private \NF\Loading\ResultSetRegistry $sets ) {}
+	public function __construct( private LocalRegistry $registry, private \NFields\Loading\Primer $primer, private \NFields\Loading\ResultSetRegistry $sets ) {}
 
 	/**
 	 * Add the hooks.
@@ -32,7 +32,7 @@ final class FieldDescriber {
 	 * @return void
 	 */
 	public function register(): void {
-		add_filter( 'nf/loading/describe_field', array( $this, 'describe' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_filter( 'nfields/loading/describe_field', array( $this, 'describe' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_filter( 'get_post_metadata', array( $this, 'thumbnail' ), 5, 3 );
 	}
 

@@ -1,15 +1,15 @@
 <?php
 /**
- * WP-CLI: wp nf backend copy (WP 5.7c).
+ * WP-CLI: wp nfields backend copy (WP 5.7c).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Migration\Backend;
+namespace NFields\Migration\Backend;
 
-use NF\Plugin;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,7 +21,7 @@ final class BackendCommand {
 	/**
 	 * Copy every NF table of this site and verify the copy (resumable; the target must be empty).
 	 *
-	 * With the NF_PGSQL_* constants set, the default copies MySQL into PostgreSQL. Writes must be paused ("wp maintenance-mode activate", which WordPress ends after ten minutes, or traffic stopped at the web server plus NF_WRITES_PAUSED); the outbox and the target must be empty. The copy stops if the pause ends. On a network, run it once per site with --url.
+	 * With the NFIELDS_PGSQL_* constants set, the default copies MySQL into PostgreSQL. Writes must be paused ("wp maintenance-mode activate", which WordPress ends after ten minutes, or traffic stopped at the web server plus NFIELDS_WRITES_PAUSED); the outbox and the target must be empty. The copy stops if the pause ends. On a network, run it once per site with --url.
 	 *
 	 * ## OPTIONS
 	 *
@@ -50,7 +50,7 @@ final class BackendCommand {
 			)
 		);
 		if ( '' === $id ) {
-			\WP_CLI::error( 'The NF schema is behind. Run "wp nf upgrade" first.' );
+			\WP_CLI::error( 'The NF schema is behind. Run "wp nfields upgrade" first.' );
 		}
 		$status = 'queued';
 		while ( 'queued' === $status ) {

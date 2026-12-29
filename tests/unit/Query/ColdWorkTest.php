@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Query\ColdWork;
+use NFields\Query\ColdWork;
 
 /**
  * ColdWork decides who runs under the statement timeout.
@@ -43,9 +43,9 @@ class ColdWorkTest extends WP_UnitTestCase {
 	public function test_timeout_is_filterable(): void {
 		ColdWork::forceAnonymous( true );
 		$this->assertSame( 250, ColdWork::timeoutMs() );
-		add_filter( 'nf/rest/statement_timeout_ms', static fn(): int => 80 );
+		add_filter( 'nfields/rest/statement_timeout_ms', static fn(): int => 80 );
 		$this->assertSame( 80, ColdWork::timeoutMs() );
-		add_filter( 'nf/rest/statement_timeout_ms', static fn(): int => 0, 20 );
+		add_filter( 'nfields/rest/statement_timeout_ms', static fn(): int => 0, 20 );
 		$this->assertSame( 0, ColdWork::timeoutMs() );
 	}
 

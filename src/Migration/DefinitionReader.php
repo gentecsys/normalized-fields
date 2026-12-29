@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
 defined( 'ABSPATH' ) || exit;
 

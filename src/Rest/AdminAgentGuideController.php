@@ -1,17 +1,17 @@
 <?php
 /**
- * `GET /nf/v1/admin/ai/guide`: the Markdown guide for AI agents, for the Settings screen.
+ * `GET /nfields/v1/admin/ai/guide`: the Markdown guide for AI agents, for the Settings screen.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Abilities\AgentGuide;
-use NF\Ai\AiSettings;
-use NF\Core\PluginSettings;
+use NFields\Abilities\AgentGuide;
+use NFields\Ai\AiSettings;
+use NFields\Core\PluginSettings;
 
 /**
  * Administrators only. Builds the guide for this site from the registered abilities; field names are included only on request.
@@ -82,7 +82,7 @@ final class AdminAgentGuideController {
 		$response = new \WP_REST_Response(
 			array(
 				'markdown' => $this->markdown( true, true === $request->get_param( 'collections' ) ),
-				'filename' => 'nf-agent-guide.md',
+				'filename' => 'nfields-agent-guide.md',
 			)
 		);
 		$response->header( 'Cache-Control', 'private, no-store' );

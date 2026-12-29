@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Core\Jobs\JobInterface;
+use NFields\Core\Jobs\JobInterface;
 
 defined( 'ABSPATH' ) || exit;
 

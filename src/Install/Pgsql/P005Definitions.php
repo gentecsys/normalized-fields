@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Install\Pgsql;
+namespace NFields\Install\Pgsql;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Adds `nf_definitions` with the same site scoping as migration 2 (default `site_id`, forced row level security).
+ * Adds `nfields_definitions` with the same site scoping as migration 2 (default `site_id`, forced row level security).
  * `settings` is `json`, which keeps the text as saved (see migration 4).
  */
 final class P005Definitions implements PgsqlMigrationInterface {
@@ -34,7 +34,7 @@ final class P005Definitions implements PgsqlMigrationInterface {
 	public function statements(): array {
 		$c = PgsqlSchema::COLLATION;
 		return array(
-			"CREATE TABLE nf_definitions (
+			"CREATE TABLE nfields_definitions (
   site_id integer NOT NULL,
   kind varchar(20) NOT NULL CHECK (kind IN ('collection','post_type','taxonomy','options_page','meta')),
   def_key varchar(191) NOT NULL COLLATE {$c},
@@ -44,10 +44,10 @@ final class P005Definitions implements PgsqlMigrationInterface {
   updated_by bigint NOT NULL DEFAULT 0 CHECK (updated_by >= 0),
   PRIMARY KEY (site_id, kind, def_key)
 )",
-			'ALTER TABLE nf_definitions ALTER COLUMN site_id SET DEFAULT nf_site_id()',
-			'ALTER TABLE nf_definitions ENABLE ROW LEVEL SECURITY',
-			'ALTER TABLE nf_definitions FORCE ROW LEVEL SECURITY',
-			'CREATE POLICY nf_site ON nf_definitions USING (site_id = nf_site_id()) WITH CHECK (site_id = nf_site_id())',
+			'ALTER TABLE nfields_definitions ALTER COLUMN site_id SET DEFAULT nfields_site_id()',
+			'ALTER TABLE nfields_definitions ENABLE ROW LEVEL SECURITY',
+			'ALTER TABLE nfields_definitions FORCE ROW LEVEL SECURITY',
+			'CREATE POLICY nfields_site ON nfields_definitions USING (site_id = nfields_site_id()) WITH CHECK (site_id = nfields_site_id())',
 		);
 	}
 }

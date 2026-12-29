@@ -5,7 +5,7 @@ import site from '../generated/site.json';
 
 {
 	!site.stable && (
-		<div class="nf-banner">
+		<div class="nfields-banner">
 			<strong>Release candidate {site.version}.</strong> Test it on a staging copy of your site first.
 		</div>
 	)
@@ -13,10 +13,10 @@ import site from '../generated/site.json';
 <Default />
 
 <style>
-	.nf-banner {
+	.nfields-banner {
 		padding: 0.5rem var(--sl-nav-pad-x);
 		border-bottom: 1px solid var(--sl-color-hairline);
-		border-inline-start: 4px solid var(--nf-orange);
+		border-inline-start: 4px solid var(--nfields-orange);
 		background: var(--sl-color-gray-6);
 		color: var(--sl-color-gray-1);
 		font-size: var(--sl-text-sm);

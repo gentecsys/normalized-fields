@@ -5,27 +5,27 @@
  * @package NF
  */
 
-use NF\Pivot\Pivot;
-use NF\Query\Builder;
-use NF\Query\QueryContext;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Query\Builder;
+use NFields\Query\QueryContext;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Queries answer the same from a rebuilt pivot as from write-through; logged-out reads leave NF tables untouched.
  */
 class RebuildParityTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_par_event';
+	private const TYPE = 'nfields_par_event';
 
 	/**
 	 * NF tables checked for writes.
 	 *
 	 * @var string[]
 	 */
-	private const TABLES = array( 'nf_fields', 'nf_rows', 'nf_int', 'nf_str', 'nf_json', 'nf_pivot_sets', 'nf_pivot_slots', 'nf_pivot', 'nf_row_pivot', 'nf_dict', 'nf_archive' );
+	private const TABLES = array( 'nfields_fields', 'nfields_rows', 'nfields_int', 'nfields_str', 'nfields_json', 'nfields_pivot_sets', 'nfields_pivot_slots', 'nfields_pivot', 'nfields_row_pivot', 'nfields_dict', 'nfields_archive' );
 
 	/**
 	 * Store.
@@ -69,10 +69,10 @@ class RebuildParityTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t30i%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t30i%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t30i_price', 'parprice', DataTable::Int );
@@ -103,8 +103,8 @@ class RebuildParityTest extends WP_UnitTestCase {
 	 * Delete pivot data of the test set.
 	 */
 	private function clean(): void {
-		$db = nf_db();
-		foreach ( array( 'nf_pivot', 'nf_row_pivot', 'nf_pivot_slots' ) as $t ) {
+		$db = nfields_db();
+		foreach ( array( 'nfields_pivot', 'nfields_row_pivot', 'nfields_pivot_slots' ) as $t ) {
 			$db->execute( 'DELETE FROM ' . $db->table( $t ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		}
 	}
@@ -138,7 +138,7 @@ class RebuildParityTest extends WP_UnitTestCase {
 	 * @return array<string,string>
 	 */
 	private function counts(): array {
-		$db  = nf_db();
+		$db  = nfields_db();
 		$out = array();
 		foreach ( self::TABLES as $t ) {
 			$out[ $t ] = md5( (string) wp_json_encode( $db->select( 'SELECT * FROM ' . $db->table( $t ) ) ) );
@@ -172,8 +172,8 @@ class RebuildParityTest extends WP_UnitTestCase {
 	 * Delete only the pivot rows, keeping the set and its slots.
 	 */
 	private function clean_pivot_rows(): void {
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 	}
 
 	/**

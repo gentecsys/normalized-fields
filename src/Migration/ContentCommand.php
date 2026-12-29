@@ -1,15 +1,15 @@
 <?php
 /**
- * WP-CLI: wp nf content (WP 4.6d).
+ * WP-CLI: wp nfields content (WP 4.6d).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Plugin;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -36,8 +36,8 @@ final class ContentCommand {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf content export content.zip --types=post,term
-	 *     wp nf content export books.zip --collections=group_books
+	 *     wp nfields content export content.zip --types=post,term
+	 *     wp nfields content export books.zip --collections=group_books
 	 *
 	 * @param string[]             $args  Positional arguments.
 	 * @param array<string,string> $assoc Flags.
@@ -48,8 +48,8 @@ final class ContentCommand {
 		if ( '' === $file || ! is_dir( dirname( $file ) ) ) {
 			\WP_CLI::error( 'Give a zip file in an existing directory.' );
 		}
-		if ( ! \NF\Install\Upgrader::isCurrent() ) {
-			\WP_CLI::error( 'The NF database is behind. Run wp nf upgrade first.' );
+		if ( ! \NFields\Install\Upgrader::isCurrent() ) {
+			\WP_CLI::error( 'The NF database is behind. Run wp nfields upgrade first.' );
 		}
 		$types = isset( $assoc['types'] ) ? array_filter( array_map( 'trim', explode( ',', (string) $assoc['types'] ) ) ) : array();
 		try {
@@ -72,7 +72,7 @@ final class ContentCommand {
 	 * ## OPTIONS
 	 *
 	 * <file>
-	 * : Zip file written by wp nf content export.
+	 * : Zip file written by wp nfields content export.
 	 *
 	 * [--types=<types>]
 	 * : Comma separated: post, term, user, comment, option. Default: all.
@@ -85,8 +85,8 @@ final class ContentCommand {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf content import content.zip --dry-run
-	 *     wp nf content import full.zip --definitions
+	 *     wp nfields content import content.zip --dry-run
+	 *     wp nfields content import full.zip --definitions
 	 *
 	 * @param string[]             $args  Positional arguments.
 	 * @param array<string,string> $assoc Flags.
@@ -98,15 +98,15 @@ final class ContentCommand {
 		if ( '' === $file || ! is_readable( $file ) ) {
 			\WP_CLI::error( 'Give a readable zip file.' );
 		}
-		if ( ! \NF\Install\Upgrader::isCurrent() ) {
-			\WP_CLI::error( 'The NF database is behind. Run wp nf upgrade first.' );
+		if ( ! \NFields\Install\Upgrader::isCurrent() ) {
+			\WP_CLI::error( 'The NF database is behind. Run wp nfields upgrade first.' );
 		}
 		$types = isset( $assoc['types'] ) ? array_filter( array_map( 'trim', explode( ',', (string) $assoc['types'] ) ) ) : array();
 		$bad   = array_diff( $types, array_keys( ContentExporter::TYPES ) );
 		if ( array() !== $bad ) {
 			\WP_CLI::error( 'Unknown type: ' . implode( ', ', $bad ) );
 		}
-		$dir = trailingslashit( get_temp_dir() ) . 'nf-content-' . wp_generate_password( 12, false );
+		$dir = trailingslashit( get_temp_dir() ) . 'nfields-content-' . wp_generate_password( 12, false );
 		if ( ! wp_mkdir_p( $dir ) ) {
 			\WP_CLI::error( 'Could not create a working directory.' );
 		}

@@ -85,7 +85,7 @@ const SECTIONS = [
 const DEFAULT_SECTION = SECTIONS[ 0 ].name;
 
 /**
- * The section named in the URL (`?page=nf&tab=tools`), or the first one.
+ * The section named in the URL (`?page=nfields&tab=tools`), or the first one.
  *
  * @return {string} Section name.
  */
@@ -102,8 +102,8 @@ const ITEMS = {
 		pattern: /^(\.new|[a-z0-9_-]+)$/,
 	},
 	// Not `post_type`: WordPress reads that on admin pages and would switch the highlighted menu.
-	'post-types': { param: 'nf_post_type', pattern: /^[a-z0-9_-]{1,20}$/ },
-	taxonomies: { param: 'nf_taxonomy', pattern: /^[a-z0-9_-]{1,32}$/ },
+	'post-types': { param: 'nfields_post_type', pattern: /^[a-z0-9_-]{1,20}$/ },
+	taxonomies: { param: 'nfields_taxonomy', pattern: /^[a-z0-9_-]{1,32}$/ },
 };
 
 /**
@@ -139,21 +139,21 @@ function urlFor( name, item = '' ) {
 function Nav( { current, onNavigate } ) {
 	return (
 		<nav
-			className="nf-nav"
+			className="nfields-nav"
 			aria-label={ __(
 				'Normalized Fields sections',
 				'normalized-fields'
 			) }
 		>
-			<ul className="nf-nav__list">
+			<ul className="nfields-nav__list">
 				{ SECTIONS.filter(
 					( section ) =>
 						! section.standaloneOnly ||
-						window.nfAdmin?.collectionsEditable
+						window.nfieldsAdmin?.collectionsEditable
 				).map( ( section ) => (
 					<li key={ section.name }>
 						<a
-							className="nf-nav__item"
+							className="nfields-nav__item"
 							href={ urlFor( section.name ) }
 							aria-current={
 								section.name === current ? 'page' : undefined
@@ -172,7 +172,7 @@ function Nav( { current, onNavigate } ) {
 							} }
 						>
 							<Icon
-								className="nf-nav__icon"
+								className="nfields-nav__icon"
 								icon={ section.icon }
 								size={ 20 }
 							/>
@@ -187,15 +187,15 @@ function Nav( { current, onNavigate } ) {
 
 function Placeholder( { section } ) {
 	return (
-		<section className="nf-admin__panel">
-			<div className="nf-card nf-empty">
+		<section className="nfields-admin__panel">
+			<div className="nfields-card nfields-empty">
 				<Icon
-					className="nf-empty__icon"
+					className="nfields-empty__icon"
 					icon={ section.icon }
 					size={ 32 }
 				/>
-				<h2 className="nf-empty__title">{ section.title }</h2>
-				<p className="nf-empty__text">
+				<h2 className="nfields-empty__title">{ section.title }</h2>
+				<p className="nfields-empty__text">
 					{ __(
 						'This screen is not available yet.',
 						'normalized-fields'
@@ -270,22 +270,22 @@ export default function App() {
 	}, [] );
 
 	const section = SECTIONS.find( ( s ) => s.name === current );
-	const navMount = document.getElementById( 'nf-admin-nav' );
+	const navMount = document.getElementById( 'nfields-admin-nav' );
 	const nav = <Nav current={ current } onNavigate={ navigate } />;
 
 	// Screen-level messages, shown as bars under the nav.
 	const notices = [];
 	const readOnly =
-		current === 'collections' && ! window.nfAdmin?.collectionsEditable;
+		current === 'collections' && ! window.nfieldsAdmin?.collectionsEditable;
 	const fieldGroups = {
 		label: __( 'Go to field groups', 'normalized-fields' ),
 		href: 'edit.php?post_type=acf-field-group',
 	};
-	if ( window.nfAdmin?.bridge ) {
+	if ( window.nfieldsAdmin?.bridge ) {
 		notices.push(
 			<NoticeBar
 				key="bridge"
-				id="nf-notice-bridge"
+				id="nfields-notice-bridge"
 				action={ readOnly ? fieldGroups : undefined }
 			>
 				<strong>{ __( 'Bridge mode.', 'normalized-fields' ) }</strong>{ ' ' }
@@ -305,7 +305,7 @@ export default function App() {
 		notices.push(
 			<NoticeBar
 				key="read-only"
-				id="nf-notice-collections-read-only"
+				id="nfields-notice-collections-read-only"
 				action={ fieldGroups }
 			>
 				{ __(
@@ -399,10 +399,10 @@ export default function App() {
 	return (
 		<>
 			{ notices.length > 0 && (
-				<div className="nf-notice-bars">{ notices }</div>
+				<div className="nfields-notice-bars">{ notices }</div>
 			) }
 			<ToastRegion />
-			<div className="nf-admin">
+			<div className="nfields-admin">
 				{ navMount ? createPortal( nav, navMount ) : nav }
 				{ screen }
 			</div>

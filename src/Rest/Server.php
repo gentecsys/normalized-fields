@@ -1,13 +1,13 @@
 <?php
 /**
- * Registers the nf/v1 REST routes.
+ * Registers the nfields/v1 REST routes.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * REST service: later WPs add their controllers here.

@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Backend;
+namespace NFields\Backend;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -52,7 +52,7 @@ final class MysqlBackend implements BackendInterface {
 	/**
 	 * Physical table name for the current site.
 	 *
-	 * @param string $logical Logical name, e.g. nf_int.
+	 * @param string $logical Logical name, e.g. nfields_int.
 	 * @return string
 	 * @throws \InvalidArgumentException When the name is invalid.
 	 */
@@ -60,7 +60,7 @@ final class MysqlBackend implements BackendInterface {
 		global $wpdb;
 		static $valid = array();
 		if ( ! isset( $valid[ $logical ] ) ) {
-			if ( ! preg_match( '/^nf_[a-z_]+$/', $logical ) ) {
+			if ( ! preg_match( '/^nfields_[a-z_]+$/', $logical ) ) {
 				throw new \InvalidArgumentException( 'Invalid NF table name.' );
 			}
 			$valid[ $logical ] = true;
@@ -177,7 +177,7 @@ final class MysqlBackend implements BackendInterface {
 	 */
 	private function lockName( string $name ): string {
 		global $wpdb;
-		return 'nf_' . md5( $wpdb->prefix . $name );
+		return 'nfields_' . md5( $wpdb->prefix . $name );
 	}
 
 	/**
@@ -215,7 +215,7 @@ final class MysqlBackend implements BackendInterface {
 		global $wpdb;
 		if ( '' !== $wpdb->last_error ) {
 			// Statement timeouts carry no schema detail and callers detect them by text.
-			if ( \NF\Query\ColdWork::isTimeout( $wpdb->last_error ) ) {
+			if ( \NFields\Query\ColdWork::isTimeout( $wpdb->last_error ) ) {
 				throw new \RuntimeException( 'NF database error: ' . $wpdb->last_error ); // phpcs:ignore WordPress.Security.EscapeOutput
 			}
 			// Other server text can name tables and columns; keep it in the log, out of the exception.

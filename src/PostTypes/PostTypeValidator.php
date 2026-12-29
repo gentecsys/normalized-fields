@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\PostTypes;
+namespace NFields\PostTypes;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -287,7 +287,7 @@ final class PostTypeValidator {
 		}
 		if ( array() !== $errors ) {
 			return new \WP_Error(
-				'nf_post_type_invalid',
+				'nfields_post_type_invalid',
 				__( 'The post type is not valid.', 'normalized-fields' ),
 				array(
 					'status' => 400,

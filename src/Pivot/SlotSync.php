@@ -7,16 +7,16 @@
 
 declare(strict_types=1);
 
-namespace NF\Pivot;
+namespace NFields\Pivot;
 
-use NF\Install\Upgrader;
-use NF\Migration\AcfSource;
-use NF\Plugin;
+use NFields\Install\Upgrader;
+use NFields\Migration\AcfSource;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Runs slot assignment from trusted contexts only: a finished `wp nf upgrade` / activation upgrade, and an ACF
+ * Runs slot assignment from trusted contexts only: a finished `wp nfields upgrade` / activation upgrade, and an ACF
  * field group save by a user who can manage options in the admin, or a port such a user starts. Never from a visitor
  * or cron request.
  */
@@ -51,8 +51,8 @@ final class SlotSync {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/upgraded', array( $this, 'onUpgraded' ) );
-		add_action( 'nf/port/finished', array( $this, 'onPortFinished' ) );
+		add_action( 'nfields/upgraded', array( $this, 'onUpgraded' ) );
+		add_action( 'nfields/port/finished', array( $this, 'onPortFinished' ) );
 		add_action( 'acf/update_field_group', array( $this, 'onGroupSaved' ) );
 	}
 
@@ -75,14 +75,14 @@ final class SlotSync {
 	 * @return void
 	 */
 	public function onUpgraded(): void {
-		// `nf/upgraded` fires only from the manual upgrade entry points (activation, admin button, `wp nf upgrade`).
+		// `nfields/upgraded` fires only from the manual upgrade entry points (activation, admin button, `wp nfields upgrade`).
 		if ( $this->source->available() ) {
 			$this->syncGroups( $this->source->groups() );
 		}
 	}
 
 	/**
-	 * After `wp nf port run`: assign slots for the ported post type (WP-CLI only, so trusted).
+	 * After `wp nfields port run`: assign slots for the ported post type (WP-CLI only, so trusted).
 	 *
 	 * @param mixed $post_type Ported post type.
 	 * @return void
@@ -168,8 +168,8 @@ final class SlotSync {
 	 */
 	public function syncGroups( array $groups ): array {
 		if ( ! Upgrader::isCurrent() ) {
-			// No NEEDS_RESYNC here: Bridge stores a structured value in it, and nf/upgraded re-runs this sync anyway.
-			do_action( 'nf/pivot/slots_skipped', '' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			// No NEEDS_RESYNC here: Bridge stores a structured value in it, and nfields/upgraded re-runs this sync anyway.
+			do_action( 'nfields/pivot/slots_skipped', '' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return array();
 		}
 		$assign = new SlotAssigner( new Pivot( Plugin::db(), Plugin::fields(), Plugin::store() ), Plugin::fields() );

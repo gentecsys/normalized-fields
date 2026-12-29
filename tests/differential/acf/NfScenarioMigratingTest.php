@@ -9,13 +9,13 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Acf\MetaInterceptor;
-use NF\Core\Ownership;
-use NF\Core\Stage;
-use NF\Plugin;
-use NF\Storage\ObjectType;
+use NFields\Acf\MetaInterceptor;
+use NFields\Core\Ownership;
+use NFields\Core\Stage;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
 use PHPUnit\Framework\TestCase;
 
 final class NfScenarioMigratingTest extends TestCase {
@@ -47,7 +47,7 @@ final class NfScenarioMigratingTest extends TestCase {
 						array(
 							'param'    => 'post_type',
 							'operator' => '==',
-							'value'    => \NF\Bench\Dataset::POST_TYPE,
+							'value'    => \NFields\Bench\Dataset::POST_TYPE,
 						),
 					),
 				),
@@ -57,7 +57,7 @@ final class NfScenarioMigratingTest extends TestCase {
 			$id          = (int) wp_insert_post(
 				array(
 					'post_title'  => "Bridge {$n}",
-					'post_type'   => \NF\Bench\Dataset::POST_TYPE,
+					'post_type'   => \NFields\Bench\Dataset::POST_TYPE,
 					'post_status' => 'publish',
 				)
 			);
@@ -76,8 +76,8 @@ final class NfScenarioMigratingTest extends TestCase {
 			Plugin::store()->deleteObject( ObjectType::Post, $id );
 			wp_delete_post( $id, true );
 		}
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfbench\\_%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfbench\\_%' ) );
 		Plugin::fields()->flush();
 		wp_cache_flush();
 	}
@@ -132,7 +132,7 @@ final class NfScenarioMigratingTest extends TestCase {
 				} finally {
 					$log->stop();
 				}
-				$this->assertEquals( ScenarioCorpus::expected_query_results( self::$ids ), ScenarioCorpus::query_results( self::$ids ), "{$stage->value}: nf_query()" );
+				$this->assertEquals( ScenarioCorpus::expected_query_results( self::$ids ), ScenarioCorpus::query_results( self::$ids ), "{$stage->value}: nfields_query()" );
 				if ( $stage->ownsValues() ) {
 					$this->assertSame( array(), ScenarioCorpus::bulk_loaded_keys( self::$ids ), "{$stage->value}: bulk meta load has no NF-owned key." );
 					$this->assertSame( array(), $log->postmeta_reads_of( ScenarioCorpus::names() ), "{$stage->value}: no NF-owned key from wp_postmeta." );

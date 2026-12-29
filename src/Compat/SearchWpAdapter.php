@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Compat;
+namespace NFields\Compat;
 
-use NF\Install\Upgrader;
-use NF\Storage\Store;
+use NFields\Install\Upgrader;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -63,7 +63,7 @@ final class SearchWpAdapter implements AdapterInterface {
 	 */
 	public function register(): void {
 		add_filter( 'searchwp\source\post\attributes\meta', array( $this, 'meta' ), 10, 2 );
-		add_action( 'nf/store/changed', array( $this, 'forget' ), 30, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/store/changed', array( $this, 'forget' ), 30, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**

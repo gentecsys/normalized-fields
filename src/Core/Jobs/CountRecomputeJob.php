@@ -7,18 +7,18 @@
 
 declare(strict_types=1);
 
-namespace NF\Core\Jobs;
+namespace NFields\Core\Jobs;
 
-use NF\Backend\BackendInterface;
-use NF\Query\Builder;
-use NF\Query\QueryContext;
-use NF\Storage\ObjectType;
+use NFields\Backend\BackendInterface;
+use NFields\Query\Builder;
+use NFields\Query\QueryContext;
+use NFields\Storage\ObjectType;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Runs `count()` for each combination returned by the `nf/count/combinations` filter, so the object cache and the
- * `nf_count_cache` table hold the totals at the set's current write_version. Argument: `pivot_id`. A few combinations
+ * Runs `count()` for each combination returned by the `nfields/count/combinations` filter, so the object cache and the
+ * `nfields_count_cache` table hold the totals at the set's current write_version. Argument: `pivot_id`. A few combinations
  * per step; the count itself is the normal count path, so a combination that fails is skipped.
  */
 final class CountRecomputeJob implements JobInterface {
@@ -52,7 +52,7 @@ final class CountRecomputeJob implements JobInterface {
 	 * @return string|null
 	 */
 	public function target( int $pivotId ): ?string {
-		$rows = $this->db->select( 'SELECT object_type, subtype FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
+		$rows = $this->db->select( 'SELECT object_type, subtype FROM ' . $this->db->table( 'nfields_pivot_sets' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
 		if ( array() === $rows ) {
 			return null;
 		}
@@ -79,7 +79,7 @@ final class CountRecomputeJob implements JobInterface {
 		 * @param array<int,array<string,mixed>> $combinations Declared combinations.
 		 * @param string                         $target       Query target.
 		 */
-		$declared = apply_filters( 'nf/count/combinations', array(), $target ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$declared = apply_filters( 'nfields/count/combinations', array(), $target ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return is_array( $declared ) ? array_values( array_filter( $declared, 'is_array' ) ) : array();
 	}
 

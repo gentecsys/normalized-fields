@@ -1,20 +1,20 @@
 <?php
 /**
- * `nf/v1/admin/ai/*`: AI helpers for the admin. They answer and never save.
+ * `nfields/v1/admin/ai/*`: AI helpers for the admin. They answer and never save.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Ai\CollectionGenerator;
-use NF\Collections\CollectionRepository;
-use NF\Plugin;
-use NF\SchemaIO\SchemaApplier;
-use NF\SchemaIO\SchemaReader;
-use NF\SchemaIO\StoredValueCounter;
+use NFields\Ai\CollectionGenerator;
+use NFields\Collections\CollectionRepository;
+use NFields\Plugin;
+use NFields\SchemaIO\SchemaApplier;
+use NFields\SchemaIO\SchemaReader;
+use NFields\SchemaIO\StoredValueCounter;
 
 /**
  * Administrators only. A POST here asks the model and checks the answer with the schema importer in dry-run mode;
@@ -72,7 +72,7 @@ final class AdminAiController {
 	 */
 	public function collection( \WP_REST_Request $request ) {
 		if ( ! Plugin::standalone() ) {
-			return new \WP_Error( 'nf_schema_acf', __( 'ACF still holds the collections. Switch to standalone first.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_schema_acf', __( 'ACF still holds the collections. Switch to standalone first.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$body    = $request->get_json_params();
 		$body    = is_array( $body ) ? $body : array();
@@ -86,7 +86,7 @@ final class AdminAiController {
 		$plan = array();
 		$diff = array();
 		if ( array() !== $read['collections'] ) {
-			$applied = ( new SchemaApplier( new CollectionRepository(), new StoredValueCounter( nf_db(), Plugin::fields() ) ) )->apply( $read['collections'], array(), 'update', true );
+			$applied = ( new SchemaApplier( new CollectionRepository(), new StoredValueCounter( nfields_db(), Plugin::fields() ) ) )->apply( $read['collections'], array(), 'update', true );
 			if ( $applied instanceof \WP_Error ) {
 				return $applied;
 			}

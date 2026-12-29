@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class SwitchDecisions {
 
-	public const OPTION = 'nf_switch_decisions';
+	public const OPTION = 'nfields_switch_decisions';
 
 	/**
 	 * Keep the field's wp_postmeta rows current.

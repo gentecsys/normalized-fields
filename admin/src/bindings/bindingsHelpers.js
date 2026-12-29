@@ -1,5 +1,5 @@
 /**
- * Pure helpers of the `nf/field` editor binding source. The source reads the edited post's `nf` entity field, so a
+ * Pure helpers of the `nfields/field` editor binding source. The source reads the edited post's `nfields` entity field, so a
  * bound block shows unsaved edits and `setValues` joins the post save.
  */
 
@@ -72,16 +72,20 @@ export function attributeText( value, attribute ) {
 /**
  * Read the value a binding points at.
  *
- * @param {Object} nf        The `nf` map of the edited object.
+ * @param {Object} nfields   The `nfields` map of the edited object.
  * @param {Object} args      Result of bindingArgs().
  * @param {string} attribute Bound attribute name.
  * @return {string|undefined} Attribute text.
  */
-export function readBinding( nf, args, attribute ) {
-	if ( ! nf || args.key === '' || ! Object.hasOwn( nf, args.key ) ) {
+export function readBinding( nfields, args, attribute ) {
+	if (
+		! nfields ||
+		args.key === '' ||
+		! Object.hasOwn( nfields, args.key )
+	) {
 		return undefined;
 	}
-	let value = nf[ args.key ];
+	let value = nfields[ args.key ];
 	if ( args.row !== null || args.sub !== '' ) {
 		const row =
 			Array.isArray( value ) && args.row !== null
@@ -118,18 +122,20 @@ export function isEditable( args, field ) {
 }
 
 /**
- * The partial `nf` map to put into the entity edit for one written value.
+ * The partial `nfields` map to put into the entity edit for one written value.
  *
- * @param {Object} nf    Current `nf` map of the edited object.
- * @param {Object} args  Result of bindingArgs().
- * @param {string} value New attribute text.
+ * @param {Object} nfields Current `nfields` map of the edited object.
+ * @param {Object} args    Result of bindingArgs().
+ * @param {string} value   New attribute text.
  * @return {Object} `{ [key]: value }`, with the Series rows copied when a sub-field is set.
  */
-export function editedValue( nf, args, value ) {
+export function editedValue( nfields, args, value ) {
 	if ( args.row === null ) {
 		return { [ args.key ]: value };
 	}
-	const rows = Array.isArray( nf?.[ args.key ] ) ? [ ...nf[ args.key ] ] : [];
+	const rows = Array.isArray( nfields?.[ args.key ] )
+		? [ ...nfields[ args.key ] ]
+		: [];
 	rows[ args.row ] = { ...( rows[ args.row ] ?? {} ), [ args.sub ]: value };
 	return { [ args.key ]: rows };
 }
@@ -153,7 +159,7 @@ export function fieldsList( fields ) {
 }
 
 /** Data store holding the NF panel's unsaved values, so bound blocks show them before the post is saved. */
-export const LIVE_STORE = 'nf/bindings-live';
+export const LIVE_STORE = 'nfields/bindings-live';
 
 /**
  * The new text per attribute from one `setValues` call. WordPress passes it as `bindings[ attribute ].newValue`;
@@ -207,10 +213,10 @@ export function liveValues( fields, values ) {
 }
 
 /**
- * Values the panel takes over from bound blocks: the `nf` entity edits that changed since the panel last looked.
+ * Values the panel takes over from bound blocks: the `nfields` entity edits that changed since the panel last looked.
  *
  * @param {Object[]} fields   Panel fields: `{ key, name, type }`.
- * @param {?Object}  edits    Current `nf` entity edits, by field name.
+ * @param {?Object}  edits    Current `nfields` entity edits, by field name.
  * @param {?Object}  previous The edits the panel saw last time.
  * @return {Object} `{ [field key]: value }`.
  */
@@ -236,7 +242,7 @@ export function fromBlockEdits( fields, edits, previous ) {
  * Fields whose block edit is gone (undone, or written by a post save): in the edits the panel saw last time, not now.
  *
  * @param {Object[]} fields   Panel fields: `{ key, name, type }`.
- * @param {?Object}  edits    Current `nf` entity edits, by field name.
+ * @param {?Object}  edits    Current `nfields` entity edits, by field name.
  * @param {?Object}  previous The edits the panel saw last time.
  * @return {Object} `{ [field key]: value the edit had }`.
  */

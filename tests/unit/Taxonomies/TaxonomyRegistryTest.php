@@ -9,10 +9,10 @@ declare(strict_types=1);
 
 require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
 
-use NF\Rest\AdminTaxonomiesController;
-use NF\Taxonomies\TaxonomyRegistrar;
-use NF\Taxonomies\TaxonomyRegistry;
-use NF\Taxonomies\TaxonomyValidator;
+use NFields\Rest\AdminTaxonomiesController;
+use NFields\Taxonomies\TaxonomyRegistrar;
+use NFields\Taxonomies\TaxonomyRegistry;
+use NFields\Taxonomies\TaxonomyValidator;
 
 /**
  * Taxonomy registry tests.
@@ -37,8 +37,8 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		$this->tear_down_definitions();
-		unregister_taxonomy( 'nf_genre' );
-		unregister_taxonomy( 'nf_mood' );
+		unregister_taxonomy( 'nfields_genre' );
+		unregister_taxonomy( 'nfields_mood' );
 		parent::tear_down();
 	}
 
@@ -47,7 +47,7 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 	 */
 	public function test_key_validation(): void {
 		$base = array( 'singular' => 'Genre' );
-		$this->assertSame( 'nf_taxonomy_invalid', TaxonomyValidator::validate( array( 'key' => 'Bad Key' ) + $base )->get_error_code() );
+		$this->assertSame( 'nfields_taxonomy_invalid', TaxonomyValidator::validate( array( 'key' => 'Bad Key' ) + $base )->get_error_code() );
 		$this->assertIsArray( TaxonomyValidator::validate( array( 'key' => str_repeat( 'a', 32 ) ) + $base ) );
 		$long = TaxonomyValidator::validate( array( 'key' => str_repeat( 'a', 33 ) ) + $base );
 		$this->assertArrayHasKey( 'key', $long->get_error_data()['errors'] );
@@ -66,7 +66,7 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 	public function test_labels_and_meta_box(): void {
 		$def = TaxonomyValidator::validate(
 			array(
-				'key'      => 'nf_genre',
+				'key'      => 'nfields_genre',
 				'singular' => 'Genre',
 				'plural'   => 'Genres',
 				'labels'   => array(
@@ -82,7 +82,7 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		$this->assertSame( 'All Genres', $labels['all_items'] );
 		$bad = TaxonomyValidator::validate(
 			array(
-				'key'      => 'nf_genre',
+				'key'      => 'nfields_genre',
 				'singular' => 'Genre',
 				'meta_box' => 'callback_name',
 			)
@@ -104,7 +104,7 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		$registry = new TaxonomyRegistry();
 		$page     = $registry->save(
 			array(
-				'key'          => 'nf_genre',
+				'key'          => 'nfields_genre',
 				'singular'     => 'Genre',
 				'rewrite_slug' => 'genres',
 			)
@@ -112,7 +112,7 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'rewrite_slug', $page->get_error_data()['errors'] );
 		$core = $registry->save(
 			array(
-				'key'          => 'nf_genre',
+				'key'          => 'nfields_genre',
 				'singular'     => 'Genre',
 				'rewrite_slug' => 'category',
 			)
@@ -121,7 +121,7 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		$this->assertIsArray(
 			$registry->save(
 				array(
-					'key'          => 'nf_genre',
+					'key'          => 'nfields_genre',
 					'singular'     => 'Genre',
 					'rewrite_slug' => 'styles',
 				)
@@ -136,7 +136,7 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		$registry = new TaxonomyRegistry();
 		$registry->save(
 			array(
-				'key'               => 'nf_genre',
+				'key'               => 'nfields_genre',
 				'singular'          => 'Genre',
 				'plural'            => 'Genres',
 				'hierarchical'      => true,
@@ -147,7 +147,7 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 				'meta_box'          => 'none',
 			)
 		);
-		$entry = TaxonomyRegistry::compiled()['nf_genre'];
+		$entry = TaxonomyRegistry::compiled()['nfields_genre'];
 		$this->assertSame( array( 'post', 'page' ), $entry['object_types'] );
 		$this->assertSame( 'Genres', $entry['args']['labels']['name'] );
 		$this->assertSame( 'styles', $entry['args']['rewrite']['slug'] );
@@ -155,8 +155,8 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		$this->assertFalse( $entry['args']['meta_box_cb'] );
 		$this->assertSame( 'styles', $entry['args']['rest_base'] );
 		( new TaxonomyRegistrar() )->registerTaxonomies();
-		$this->assertTrue( taxonomy_exists( 'nf_genre' ) );
-		$this->assertSame( array( 'post', 'page' ), get_taxonomy( 'nf_genre' )->object_type );
+		$this->assertTrue( taxonomy_exists( 'nfields_genre' ) );
+		$this->assertSame( array( 'post', 'page' ), get_taxonomy( 'nfields_genre' )->object_type );
 	}
 
 	/**
@@ -166,21 +166,21 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		$registry = new TaxonomyRegistry();
 		$registry->save(
 			array(
-				'key'      => 'nf_genre',
+				'key'      => 'nfields_genre',
 				'singular' => 'Genre',
 				'active'   => false,
 			)
 		);
-		$this->assertArrayHasKey( 'nf_genre', $registry->all() );
+		$this->assertArrayHasKey( 'nfields_genre', $registry->all() );
 		$this->assertSame( array(), TaxonomyRegistry::compiled() );
 		$registry->save(
 			array(
 				'public' => false,
 				'active' => true,
 			),
-			'nf_genre'
+			'nfields_genre'
 		);
-		$this->assertFalse( TaxonomyRegistry::compiled()['nf_genre']['args']['rewrite'] );
+		$this->assertFalse( TaxonomyRegistry::compiled()['nfields_genre']['args']['rewrite'] );
 	}
 
 	/**
@@ -190,7 +190,7 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		$registry = new TaxonomyRegistry();
 		$registry->save(
 			array(
-				'key'      => 'nf_genre',
+				'key'      => 'nfields_genre',
 				'singular' => 'Genre',
 			)
 		);
@@ -201,10 +201,10 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 				'singular'      => 'Style',
 				'show_tagcloud' => false,
 			),
-			'nf_genre'
+			'nfields_genre'
 		);
 		$this->assertFalse( get_option( TaxonomyRegistry::FLUSH ) );
-		$registry->save( array( 'rewrite_slug' => 'styles' ), 'nf_genre' );
+		$registry->save( array( 'rewrite_slug' => 'styles' ), 'nfields_genre' );
 		$this->assertSame( 1, (int) get_option( TaxonomyRegistry::FLUSH ) );
 		$this->assertFalse( is_admin() );
 		( new TaxonomyRegistrar() )->flushOnce();
@@ -218,17 +218,17 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		$registry = new TaxonomyRegistry();
 		$registry->save(
 			array(
-				'key'      => 'nf_genre',
+				'key'      => 'nfields_genre',
 				'singular' => 'Genre',
 			)
 		);
-		$this->assertSame( 'nf_taxonomy_key_locked', $registry->save( array( 'key' => 'other' ), 'nf_genre' )->get_error_code() );
-		$copy = $registry->duplicate( 'nf_genre' );
-		$this->assertSame( 'nf_genre_2', $copy['key'] );
+		$this->assertSame( 'nfields_taxonomy_key_locked', $registry->save( array( 'key' => 'other' ), 'nfields_genre' )->get_error_code() );
+		$copy = $registry->duplicate( 'nfields_genre' );
+		$this->assertSame( 'nfields_genre_2', $copy['key'] );
 		$this->assertFalse( $copy['active'] );
 		$this->assertSame( 'Genre (copy)', $copy['singular'] );
-		$this->assertTrue( $registry->delete( 'nf_genre_2' ) );
-		$this->assertFalse( $registry->delete( 'nf_genre_2' ) );
+		$this->assertTrue( $registry->delete( 'nfields_genre_2' ) );
+		$this->assertFalse( $registry->delete( 'nfields_genre_2' ) );
 	}
 
 	/**
@@ -243,12 +243,12 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->assertTrue( $controller->canManage() );
 
-		$create = new WP_REST_Request( 'POST', '/nf/v1/admin/taxonomies' );
+		$create = new WP_REST_Request( 'POST', '/nfields/v1/admin/taxonomies' );
 		$create->set_header( 'content-type', 'application/json' );
 		$create->set_body(
 			wp_json_encode(
 				array(
-					'key'      => 'nf_genre',
+					'key'      => 'nfields_genre',
 					'singular' => 'Genre',
 				)
 			)
@@ -258,17 +258,17 @@ class TaxonomyRegistryTest extends WP_UnitTestCase {
 		$this->assertSame( 'private, no-store', $response->get_headers()['Cache-Control'] );
 
 		( new TaxonomyRegistrar() )->registerTaxonomies();
-		wp_insert_term( 'Jazz', 'nf_genre' );
-		wp_insert_term( 'Rock', 'nf_genre' );
+		wp_insert_term( 'Jazz', 'nfields_genre' );
+		wp_insert_term( 'Rock', 'nfields_genre' );
 
-		$delete        = new WP_REST_Request( 'DELETE', '/nf/v1/admin/taxonomies/nf_genre' );
-		$delete['key'] = 'nf_genre';
+		$delete        = new WP_REST_Request( 'DELETE', '/nfields/v1/admin/taxonomies/nfields_genre' );
+		$delete['key'] = 'nfields_genre';
 		$answer        = $controller->delete( $delete );
 		$this->assertSame( 2, $answer->get_data()['kept'] );
 		$this->assertSame( array(), ( new TaxonomyRegistry() )->all() );
-		$this->assertSame( 2, (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM {$GLOBALS['wpdb']->term_taxonomy} WHERE taxonomy = 'nf_genre'" ) );
+		$this->assertSame( 2, (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM {$GLOBALS['wpdb']->term_taxonomy} WHERE taxonomy = 'nfields_genre'" ) );
 		$missing = $controller->delete( $delete );
-		$this->assertSame( 'nf_taxonomy_not_found', $missing->get_error_code() );
+		$this->assertSame( 'nfields_taxonomy_not_found', $missing->get_error_code() );
 	}
 
 	/**

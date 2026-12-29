@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
 /**
  * Settings store with ACF's defaults. Reads pass through `acf/settings/{name}` as in ACF.
@@ -29,9 +29,9 @@ final class Settings {
 			'name'                    => 'Advanced Custom Fields',
 			'slug'                    => 'advanced-custom-fields',
 			'version'                 => '6.8.11',
-			'basename'                => plugin_basename( defined( 'NF_FILE' ) ? NF_FILE : __FILE__ ),
-			'path'                    => defined( 'NF_PATH' ) ? NF_PATH : plugin_dir_path( __DIR__ ),
-			'url'                     => defined( 'NF_URL' ) ? NF_URL : '',
+			'basename'                => plugin_basename( defined( 'NFIELDS_FILE' ) ? NFIELDS_FILE : __FILE__ ),
+			'path'                    => defined( 'NFIELDS_PATH' ) ? NFIELDS_PATH : plugin_dir_path( __DIR__ ),
+			'url'                     => defined( 'NFIELDS_URL' ) ? NFIELDS_URL : '',
 			'show_admin'              => true,
 			'show_updates'            => false,
 			'stripslashes'            => false,

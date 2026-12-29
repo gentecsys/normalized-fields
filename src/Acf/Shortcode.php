@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
 // phpcs:disable WordPress.NamingConventions.ValidHookName.UseUnderscores -- ACF's hook names.
 

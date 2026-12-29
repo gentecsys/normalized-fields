@@ -24,7 +24,7 @@ const SOURCES = [
 ];
 
 const OWNERS = [
-	{ value: 'nf', label: __( 'Normalized Fields', 'normalized-fields' ) },
+	{ value: 'nfields', label: __( 'Normalized Fields', 'normalized-fields' ) },
 	{ value: 'acf', label: __( 'ACF', 'normalized-fields' ) },
 ];
 
@@ -74,7 +74,7 @@ const ruleValue = ( param, value ) => {
 		return __( 'All', 'normalized-fields' );
 	}
 	return param === 'nav_menu' || param === 'nav_menu_item'
-		? labelOf( window.nfAdmin?.site?.menus ?? [], value )
+		? labelOf( window.nfieldsAdmin?.site?.menus ?? [], value )
 		: value;
 };
 
@@ -111,7 +111,9 @@ const readableRule = ( summary ) =>
 
 function Badge( { tone, children } ) {
 	return (
-		<span className={ `nf-badge nf-badge--${ tone }` }>{ children }</span>
+		<span className={ `nfields-badge nfields-badge--${ tone }` }>
+			{ children }
+		</span>
 	);
 }
 
@@ -125,12 +127,12 @@ function Preview( { item } ) {
 		.toUpperCase();
 	return (
 		<span
-			className={ `nf-preview nf-preview--${
-				item.owner === 'acf' ? 'acf' : 'nf'
+			className={ `nfields-preview nfields-preview--${
+				item.owner === 'acf' ? 'acf' : 'nfields'
 			}` }
 			aria-hidden="true"
 		>
-			<span className="nf-preview__initials">{ initials }</span>
+			<span className="nfields-preview__initials">{ initials }</span>
 		</span>
 	);
 }
@@ -139,13 +141,13 @@ const OpenContext = createContext( () => {} );
 
 function TitleLink( { item } ) {
 	const onOpen = useContext( OpenContext );
-	if ( item.source !== 'database' || item.owner !== 'nf' ) {
-		return <span className="nf-collection-title">{ item.title }</span>;
+	if ( item.source !== 'database' || item.owner !== 'nfields' ) {
+		return <span className="nfields-collection-title">{ item.title }</span>;
 	}
 	return (
 		<a
-			className="nf-collection-title"
-			href={ `?page=nf&collection=${ encodeURIComponent( item.key ) }` }
+			className="nfields-collection-title"
+			href={ `?page=nfields&collection=${ encodeURIComponent( item.key ) }` }
 			onClick={ ( event ) => {
 				if (
 					event.button === 0 &&
@@ -194,7 +196,7 @@ const FIELDS = [
 		enableGlobalSearch: true,
 		enableSorting: false,
 		render: ( { item } ) => (
-			<code className="nf-collection-key">{ item.key }</code>
+			<code className="nfields-collection-key">{ item.key }</code>
 		),
 	},
 	{
@@ -225,15 +227,19 @@ const FIELDS = [
 			item.location.map( readableRule ).join( '; ' ),
 		render: ( { item } ) =>
 			item.location.length ? (
-				<span className="nf-chips">
+				<span className="nfields-chips">
 					{ item.location.map( ( rule ) => (
-						<span className="nf-chip" key={ rule } title={ rule }>
+						<span
+							className="nfields-chip"
+							key={ rule }
+							title={ rule }
+						>
 							{ readableRule( rule ) }
 						</span>
 					) ) }
 				</span>
 			) : (
-				<span className="nf-muted">
+				<span className="nfields-muted">
 					{ __( 'Nowhere yet', 'normalized-fields' ) }
 				</span>
 			),
@@ -255,7 +261,7 @@ const FIELDS = [
 		elements: OWNERS,
 		filterBy: { operators: [ 'isAny' ] },
 		render: ( { item } ) => (
-			<Badge tone={ item.owner === 'acf' ? 'acf' : 'nf' }>
+			<Badge tone={ item.owner === 'acf' ? 'acf' : 'nfields' }>
 				{ labelOf( OWNERS, item.owner ) }
 			</Badge>
 		),
@@ -323,9 +329,9 @@ const initialView = () =>
 
 function Stat( { value, label } ) {
 	return (
-		<div className="nf-stat">
-			<span className="nf-stat__value">{ value }</span>
-			<span className="nf-stat__label">{ label }</span>
+		<div className="nfields-stat">
+			<span className="nfields-stat__value">{ value }</span>
+			<span className="nfields-stat__label">{ label }</span>
 		</div>
 	);
 }
@@ -335,7 +341,7 @@ function Summary( { items } ) {
 	const byAcf = items.filter( ( c ) => c.owner === 'acf' ).length;
 	const inactive = items.filter( ( c ) => c.status !== 'active' ).length;
 	return (
-		<div className="nf-stats">
+		<div className="nfields-stats">
 			<Stat
 				value={ items.length }
 				label={
@@ -376,15 +382,15 @@ function Summary( { items } ) {
 
 // Only collections stored in the database and held by NF can be edited here.
 const canEdit = ( item ) =>
-	Boolean( window.nfAdmin?.collectionsEditable ) &&
+	Boolean( window.nfieldsAdmin?.collectionsEditable ) &&
 	item.source === 'database' &&
-	item.owner === 'nf';
+	item.owner === 'nfields';
 
 // Groups ACF keeps in the database, read-only while ACF is off, can be moved into NF.
 const canAdopt = ( item ) =>
-	Boolean( window.nfAdmin?.collectionsEditable ) &&
+	Boolean( window.nfieldsAdmin?.collectionsEditable ) &&
 	item.source === 'acf' &&
-	item.owner === 'nf';
+	item.owner === 'nfields';
 
 function AdoptModal( { items, closeModal, onAdopted } ) {
 	const [ busy, setBusy ] = useState( false );
@@ -395,7 +401,7 @@ function AdoptModal( { items, closeModal, onAdopted } ) {
 		setError( '' );
 		try {
 			await apiFetch( {
-				path: `/nf/v1/admin/collections/${ encodeURIComponent(
+				path: `/nfields/v1/admin/collections/${ encodeURIComponent(
 					item.key
 				) }/adopt`,
 				method: 'POST',
@@ -414,8 +420,8 @@ function AdoptModal( { items, closeModal, onAdopted } ) {
 		}
 	};
 	return (
-		<div className="nf-confirm">
-			<p className="nf-confirm__text">
+		<div className="nfields-confirm">
+			<p className="nfields-confirm__text">
 				{ sprintf(
 					/* translators: %s: collection title. */
 					__(
@@ -430,7 +436,7 @@ function AdoptModal( { items, closeModal, onAdopted } ) {
 					{ error }
 				</Notice>
 			) }
-			<div className="nf-confirm__actions">
+			<div className="nfields-confirm__actions">
 				<Button
 					variant="tertiary"
 					onClick={ closeModal }
@@ -462,7 +468,7 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 		setError( '' );
 		try {
 			await apiFetch( {
-				path: `/nf/v1/admin/collections/${ encodeURIComponent(
+				path: `/nfields/v1/admin/collections/${ encodeURIComponent(
 					item.key
 				) }`,
 				method: 'DELETE',
@@ -481,8 +487,8 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 		}
 	};
 	return (
-		<div className="nf-confirm">
-			<p className="nf-confirm__text">
+		<div className="nfields-confirm">
+			<p className="nfields-confirm__text">
 				{ sprintf(
 					/* translators: %s: collection title. */
 					__(
@@ -497,7 +503,7 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 					{ error }
 				</Notice>
 			) }
-			<div className="nf-confirm__actions">
+			<div className="nfields-confirm__actions">
 				<Button
 					variant="tertiary"
 					onClick={ closeModal }
@@ -523,11 +529,11 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 
 function EmptyState() {
 	return (
-		<div className="nf-empty">
-			<p className="nf-empty__title">
+		<div className="nfields-empty">
+			<p className="nfields-empty__title">
 				{ __( 'No collections yet', 'normalized-fields' ) }
 			</p>
-			<p className="nf-empty__text">
+			<p className="nfields-empty__text">
 				{ __(
 					'Collections registered in code, JSON or ACF appear here.',
 					'normalized-fields'
@@ -593,7 +599,7 @@ export default function CollectionsList( { onOpen } ) {
 				callback: async ( items ) => {
 					try {
 						const res = await apiFetch( {
-							path: `/nf/v1/admin/collections/${ encodeURIComponent(
+							path: `/nfields/v1/admin/collections/${ encodeURIComponent(
 								items[ 0 ].key
 							) }/duplicate`,
 							method: 'POST',
@@ -660,7 +666,7 @@ export default function CollectionsList( { onOpen } ) {
 	useEffect( () => {
 		let live = true;
 		setState( { status: 'loading', items: [] } );
-		apiFetch( { path: '/nf/v1/admin/collections' } )
+		apiFetch( { path: '/nfields/v1/admin/collections' } )
 			.then( ( res ) => {
 				if ( live ) {
 					setState( {
@@ -689,7 +695,7 @@ export default function CollectionsList( { onOpen } ) {
 
 	if ( state.status === 'error' ) {
 		return (
-			<section className="nf-admin__panel">
+			<section className="nfields-admin__panel">
 				<Notice
 					status="error"
 					isDismissible={ false }
@@ -709,18 +715,18 @@ export default function CollectionsList( { onOpen } ) {
 		);
 	}
 
-	const editable = Boolean( window.nfAdmin?.collectionsEditable );
+	const editable = Boolean( window.nfieldsAdmin?.collectionsEditable );
 	// The bar under the nav that says why (see App.js).
-	const noteId = window.nfAdmin?.bridge
-		? 'nf-notice-bridge'
-		: 'nf-notice-collections-read-only';
+	const noteId = window.nfieldsAdmin?.bridge
+		? 'nfields-notice-bridge'
+		: 'nfields-notice-collections-read-only';
 	const start = initialView();
 	const modified = JSON.stringify( view ) !== JSON.stringify( start );
 
 	return (
 		<OpenContext.Provider value={ onOpen }>
-			<section className="nf-admin__panel">
-				<div className="nf-list-bar">
+			<section className="nfields-admin__panel">
+				<div className="nfields-list-bar">
 					<Button
 						variant="primary"
 						onClick={ () => onOpen( 'new' ) }
@@ -731,13 +737,13 @@ export default function CollectionsList( { onOpen } ) {
 						{ __( 'Add collection', 'normalized-fields' ) }
 					</Button>
 				</div>
-				{ editable && window.nfAdmin?.ai && (
+				{ editable && window.nfieldsAdmin?.ai && (
 					<CreateWithAi onOpen={ onOpen } />
 				) }
 				{ state.status === 'ready' && state.items.length > 0 && (
 					<Summary items={ state.items } />
 				) }
-				<div className="nf-card">
+				<div className="nfields-card">
 					<DataViews
 						data={ data }
 						fields={ FIELDS }
@@ -756,8 +762,8 @@ export default function CollectionsList( { onOpen } ) {
 							state.items.length === 0 ? (
 								<EmptyState />
 							) : (
-								<div className="nf-empty">
-									<p className="nf-empty__title">
+								<div className="nfields-empty">
+									<p className="nfields-empty__title">
 										{ __(
 											'No collections match',
 											'normalized-fields'

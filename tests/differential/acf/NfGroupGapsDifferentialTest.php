@@ -8,11 +8,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Install\Schema;
-use NF\Plugin;
-use NF\Storage\ObjectType;
+use NFields\Install\Schema;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
 use PHPUnit\Framework\TestCase;
 
 final class NfGroupGapsDifferentialTest extends TestCase {
@@ -43,7 +43,7 @@ final class NfGroupGapsDifferentialTest extends TestCase {
 						array(
 							'param'    => 'post_type',
 							'operator' => '==',
-							'value'    => 'nf_never',
+							'value'    => 'nfields_never',
 						),
 					),
 				),
@@ -116,15 +116,15 @@ final class NfGroupGapsDifferentialTest extends TestCase {
 	}
 
 	public static function tearDownAfterClass(): void {
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfgg%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfgg%' ) );
 		wp_cache_flush();
 	}
 
 	protected function setUp(): void {
 		Plugin::bridge()->flush(); // Re-syncs queued by earlier test classes are not this test's.
 		$this->errors = array();
-		add_action( 'nf/bridge/error', array( $this, 'record' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/bridge/error', array( $this, 'record' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->id = (int) wp_insert_post(
 			array(
 				'post_title'  => 'group gaps',
@@ -135,7 +135,7 @@ final class NfGroupGapsDifferentialTest extends TestCase {
 
 	protected function tearDown(): void {
 		wp_delete_post( $this->id, true );
-		remove_action( 'nf/bridge/error', array( $this, 'record' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		remove_action( 'nfields/bridge/error', array( $this, 'record' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->assertSame( array(), $this->errors, 'Bridge errors' );
 	}
 

@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Core\Ownership;
-use NF\Plugin;
+use NFields\Core\Ownership;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Lists the flagged fields of every collection with their decisions. The Tools screen and `wp nf stage` both ask here.
+ * Lists the flagged fields of every collection with their decisions. The Tools screen and `wp nfields stage` both ask here.
  */
 final class SwitchReport {
 

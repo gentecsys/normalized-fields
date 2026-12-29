@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * Used by QueryController for logged-out requests only.
@@ -29,7 +29,7 @@ final class LoadControl {
 	}
 
 	/**
-	 * Default wiring: constants `NF_TRUSTED_IP_HEADER` and `NF_TRUSTED_PROXIES` (array or comma list).
+	 * Default wiring: constants `NFIELDS_TRUSTED_IP_HEADER` and `NFIELDS_TRUSTED_PROXIES` (array or comma list).
 	 *
 	 * @return self
 	 */
@@ -38,8 +38,8 @@ final class LoadControl {
 			new ColdSlots(),
 			new RateLimiter(),
 			static function (): string {
-				$header  = defined( 'NF_TRUSTED_IP_HEADER' ) ? (string) constant( 'NF_TRUSTED_IP_HEADER' ) : '';
-				$proxies = defined( 'NF_TRUSTED_PROXIES' ) ? constant( 'NF_TRUSTED_PROXIES' ) : array();
+				$header  = defined( 'NFIELDS_TRUSTED_IP_HEADER' ) ? (string) constant( 'NFIELDS_TRUSTED_IP_HEADER' ) : '';
+				$proxies = defined( 'NFIELDS_TRUSTED_PROXIES' ) ? constant( 'NFIELDS_TRUSTED_PROXIES' ) : array();
 				$proxies = is_array( $proxies ) ? $proxies : explode( ',', (string) $proxies );
 				return ClientIp::resolve( $_SERVER, $header, array_values( array_filter( array_map( 'trim', array_map( 'strval', $proxies ) ) ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 			}
@@ -56,7 +56,7 @@ final class LoadControl {
 		if ( $this->limiter->charge( ( $this->ip )(), $cost ) ) {
 			return null;
 		}
-		return self::refusal( 'nf_rest_rate_limited', __( 'Too many requests. Try again shortly.', 'normalized-fields' ), 429, '30' );
+		return self::refusal( 'nfields_rest_rate_limited', __( 'Too many requests. Try again shortly.', 'normalized-fields' ), 429, '30' );
 	}
 
 	/**
@@ -72,7 +72,7 @@ final class LoadControl {
 			return array( false, null );
 		}
 		try {
-			return array( true, \NF\Query\ColdWork::scope( $work ) );
+			return array( true, \NFields\Query\ColdWork::scope( $work ) );
 		} finally {
 			$this->slots->release( $slot );
 		}
@@ -84,7 +84,7 @@ final class LoadControl {
 	 * @return \WP_REST_Response
 	 */
 	public static function busy(): \WP_REST_Response {
-		return self::refusal( 'nf_rest_busy', __( 'The server is busy. Try again shortly.', 'normalized-fields' ), 503, '5' );
+		return self::refusal( 'nfields_rest_busy', __( 'The server is busy. Try again shortly.', 'normalized-fields' ), 503, '5' );
 	}
 
 	/**

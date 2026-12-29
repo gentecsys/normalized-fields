@@ -10,7 +10,7 @@ The fields need `show_in_rest`, and `rest_filterable` to filter by them: see [Re
 ## Read and write the fields of a post
 
 ```bash
-curl -u editor:application-password https://example.com/wp-json/nf/v1/post/8/fields
+curl -u editor:application-password https://example.com/wp-json/nfields/v1/post/8/fields
 ```
 
 ```json title="Response"
@@ -24,7 +24,7 @@ curl -u editor:application-password https://example.com/wp-json/nf/v1/post/8/fie
 ```bash
 curl -u editor:application-password -X PATCH \
   -H 'Content-Type: application/json' -d '{"fields":{"price":30}}' \
-  https://example.com/wp-json/nf/v1/post/8/fields
+  https://example.com/wp-json/nfields/v1/post/8/fields
 ```
 
 ## Filter from the browser
@@ -32,7 +32,7 @@ curl -u editor:application-password -X PATCH \
 Public and cacheable, with no login:
 
 ```js
-const url = new URL( '/wp-json/nf/v1/query/event', location.origin );
+const url = new URL( '/wp-json/nfields/v1/query/event', location.origin );
 url.searchParams.set( 'where[price][lte]', '20' );
 url.searchParams.set( 'orderby', 'start_date' );
 url.searchParams.set( 'fields', 'start_date,price' );
@@ -57,7 +57,7 @@ When `next` isn't `null`, send it back as `after` to get the next page. The serv
 ## Counts for filter buttons
 
 ```bash
-curl 'https://example.com/wp-json/nf/v1/facets/event?facets=category'
+curl 'https://example.com/wp-json/nfields/v1/facets/event?facets=category'
 ```
 
 ```json title="Response"
@@ -77,11 +77,11 @@ curl 'https://example.com/wp-json/nf/v1/facets/event?facets=category'
 ## In core's own endpoints
 
 ```bash
-curl -g 'https://example.com/wp-json/wp/v2/event?nf[any][category]=food&_fields=id,nf'
+curl -g 'https://example.com/wp-json/wp/v2/event?nfields[any][category]=food&_fields=id,nfields'
 ```
 
 ```json title="Response"
-[ { "id": 9, "nf": { "start_date": "20270203", "price": "0", "category": [ "food", "music" ] } } ]
+[ { "id": 9, "nfields": { "start_date": "20270203", "price": "0", "category": [ "food", "music" ] } } ]
 ```
 
 All parameters: [REST API and Blocks](/rest-api-and-blocks/).

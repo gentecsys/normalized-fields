@@ -11,7 +11,7 @@ const RUN = Date.now();
 const KEY = `e2e_pt_${ String( RUN ).slice( -9 ) }`;
 const SINGULAR = `E2E Gadget ${ RUN }`;
 const PLURAL = `E2E Gadgets ${ RUN }`;
-const SCREEN = '/wp-admin/admin.php?page=nf&tab=post-types';
+const SCREEN = '/wp-admin/admin.php?page=nfields&tab=post-types';
 const WCAG = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa' ];
 
 /**
@@ -72,8 +72,8 @@ test.describe( 'post types', () => {
 	test.afterAll( async ( { browser } ) => {
 		const page = await browser.newPage();
 		await login( page );
-		await page.goto( '/wp-admin/admin.php?page=nf' );
-		await rest( page, `/nf/v1/admin/post-types/${ KEY }`, 'DELETE', {
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
+		await rest( page, `/nfields/v1/admin/post-types/${ KEY }`, 'DELETE', {
 			posts: 'trash',
 		} ).catch( () => {} );
 		await page.close();
@@ -100,7 +100,7 @@ test.describe( 'post types', () => {
 		await dialog.getByLabel( 'Key' ).fill( KEY );
 		expect( await violations( page ) ).toEqual( [] );
 		await dialog.getByRole( 'button', { name: 'Add post type' } ).click();
-		await expect( page.locator( '.nf-toast__text' ).last() ).toContainText(
+		await expect( page.locator( '.nfields-toast__text' ).last() ).toContainText(
 			`Added “${ PLURAL }”`
 		);
 		await expect( row( page ) ).toContainText( PLURAL );
@@ -168,7 +168,7 @@ test.describe( 'post types', () => {
 		).toBeVisible();
 
 		// The editor screen has no axe violations.
-		await page.goto( `${ SCREEN }&nf_post_type=${ KEY }` );
+		await page.goto( `${ SCREEN }&nfields_post_type=${ KEY }` );
 		await expect( page.getByLabel( 'Singular label' ) ).toHaveValue(
 			SINGULAR
 		);
@@ -177,7 +177,7 @@ test.describe( 'post types', () => {
 		// Deactivate: the menu entry goes away and the list shows the state.
 		await page.goto( SCREEN );
 		await row( page ).getByRole( 'button', { name: 'Deactivate' } ).click();
-		await expect( page.locator( '.nf-toast__text' ).last() ).toHaveText(
+		await expect( page.locator( '.nfields-toast__text' ).last() ).toHaveText(
 			'Deactivated.'
 		);
 		await expect( row( page ) ).toContainText( 'Inactive' );

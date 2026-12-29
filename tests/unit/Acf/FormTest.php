@@ -22,29 +22,29 @@ class FormTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		if ( ! NF\Plugin::standalone() ) {
+		if ( ! NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$local = NF\Plugin::localRegistry();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$local = NFields\Plugin::localRegistry();
 		foreach ( array( 'groups', 'fields', 'aliases', 'children' ) as $name ) {
 			$this->registry[ $name ] = ( new ReflectionProperty( $local, $name ) )->getValue( $local );
 		}
 		acf_add_local_field_group(
 			array(
-				'key'      => 'group_nf_form',
+				'key'      => 'group_nfields_form',
 				'title'    => 'Form',
 				'fields'   => array(
 					array(
-						'key'      => 'field_nf_form_name',
-						'name'     => 'nf_form_name',
+						'key'      => 'field_nfields_form_name',
+						'name'     => 'nfields_form_name',
 						'label'    => 'Name',
 						'type'     => 'text',
 						'required' => 1,
 					),
 					array(
-						'key'     => 'field_nf_form_size',
-						'name'    => 'nf_form_size',
+						'key'     => 'field_nfields_form_size',
+						'name'    => 'nfields_form_size',
 						'label'   => 'Size',
 						'type'    => 'select',
 						'choices' => array(
@@ -53,14 +53,14 @@ class FormTest extends WP_UnitTestCase {
 						),
 					),
 					array(
-						'key'   => 'field_nf_form_flag',
-						'name'  => 'nf_form_flag',
+						'key'   => 'field_nfields_form_flag',
+						'name'  => 'nfields_form_flag',
 						'label' => 'Flag',
 						'type'  => 'true_false',
 					),
 					array(
-						'key'   => 'field_nf_form_pw',
-						'name'  => 'nf_form_pw',
+						'key'   => 'field_nfields_form_pw',
+						'name'  => 'nfields_form_pw',
 						'label' => 'Password',
 						'type'  => 'password',
 					),
@@ -82,7 +82,7 @@ class FormTest extends WP_UnitTestCase {
 	 * Restore the registry and the request.
 	 */
 	public function tear_down() {
-		$local = NF\Plugin::localRegistry();
+		$local = NFields\Plugin::localRegistry();
 		foreach ( $this->registry as $name => $value ) {
 			( new ReflectionProperty( $local, $name ) )->setValue( $local, $value );
 		}
@@ -119,12 +119,12 @@ class FormTest extends WP_UnitTestCase {
 	/**
 	 * Post the form as the current user; returns the form object's errors.
 	 *
-	 * @param string                   $html    Rendered form.
-	 * @param array<string,mixed>      $values  Field values by key.
-	 * @param NF\Acf\GuestLimiter|null $limiter Guest limiter.
+	 * @param string                        $html    Rendered form.
+	 * @param array<string,mixed>           $values  Field values by key.
+	 * @param NFields\Acf\GuestLimiter|null $limiter Guest limiter.
 	 * @return array<string,string>
 	 */
-	private function submit( string $html, array $values, ?NF\Acf\GuestLimiter $limiter = null ): array {
+	private function submit( string $html, array $values, ?NFields\Acf\GuestLimiter $limiter = null ): array {
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 		$_POST                     = array(
 			'_acf_nonce'   => $this->hidden( $html, '_acf_nonce' ),
@@ -142,7 +142,7 @@ class FormTest extends WP_UnitTestCase {
 			'acf'          => $values,
 		);
 
-		$form = new NF\Acf\Form( NF\Plugin::localRegistry(), $limiter );
+		$form = new NFields\Acf\Form( NFields\Plugin::localRegistry(), $limiter );
 		$form->head();
 		return $form->errors();
 	}
@@ -161,9 +161,9 @@ class FormTest extends WP_UnitTestCase {
 	public function test_renders_fields_for_editor(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id = self::factory()->post->create();
-		update_field( 'field_nf_form_name', 'Hello', $id );
+		update_field( 'field_nfields_form_name', 'Hello', $id );
 		$html = $this->render( $id );
-		$this->assertStringContainsString( 'name="acf[field_nf_form_name]"', $html );
+		$this->assertStringContainsString( 'name="acf[field_nfields_form_name]"', $html );
 		$this->assertStringContainsString( 'value="Hello"', $html );
 		$this->assertStringContainsString( '<option value="l">Large</option>', $html );
 		$this->assertStringContainsString( 'name="_acf_nonce"', $html );
@@ -185,17 +185,17 @@ class FormTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id   = self::factory()->post->create();
 		$html = $this->render( $id );
-		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		add_filter( 'nfields/acf_form_redirect', '__return_empty_string' );
 		$this->submit(
 			$html,
 			array(
-				'field_nf_form_name' => 'Saved',
-				'field_nf_form_size' => 'xl',
-				'field_nf_form_flag' => '1',
+				'field_nfields_form_name' => 'Saved',
+				'field_nfields_form_size' => 'xl',
+				'field_nfields_form_flag' => '1',
 			)
 		);
-		$this->assertSame( 'Saved', get_field( 'nf_form_name', $id ) );
-		$this->assertEmpty( get_field( 'nf_form_size', $id ) );
+		$this->assertSame( 'Saved', get_field( 'nfields_form_name', $id ) );
+		$this->assertEmpty( get_field( 'nfields_form_size', $id ) );
 	}
 
 	/**
@@ -204,20 +204,20 @@ class FormTest extends WP_UnitTestCase {
 	public function test_early_save_post_hook_sees_old_values(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id = self::factory()->post->create();
-		update_field( 'field_nf_form_name', 'Old', $id );
+		update_field( 'field_nfields_form_name', 'Old', $id );
 		$html = $this->render( $id );
-		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		add_filter( 'nfields/acf_form_redirect', '__return_empty_string' );
 		$seen = array();
 		add_action(
 			'acf/save_post',
 			static function ( $post_id ) use ( &$seen ): void {
-				$seen[] = get_field( 'nf_form_name', $post_id );
+				$seen[] = get_field( 'nfields_form_name', $post_id );
 			},
 			5
 		);
-		$this->submit( $html, array( 'field_nf_form_name' => 'New' ) );
+		$this->submit( $html, array( 'field_nfields_form_name' => 'New' ) );
 		$this->assertSame( array( 'Old' ), $seen );
-		$this->assertSame( 'New', get_field( 'nf_form_name', $id ) );
+		$this->assertSame( 'New', get_field( 'nfields_form_name', $id ) );
 	}
 
 	/**
@@ -228,15 +228,15 @@ class FormTest extends WP_UnitTestCase {
 		ob_start();
 		acf_form( array( 'post_id' => 'new_post' ) );
 		$html = (string) ob_get_clean();
-		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
-		$this->submit( $html, array( 'field_nf_form_name' => 'Fresh' ) );
+		add_filter( 'nfields/acf_form_redirect', '__return_empty_string' );
+		$this->submit( $html, array( 'field_nfields_form_name' => 'Fresh' ) );
 		$query = array(
 			'post_status' => 'draft',
 			'numberposts' => 1,
 		);
 		$posts = get_posts( $query );
 		$this->assertCount( 1, $posts );
-		$this->assertSame( 'Fresh', get_field( 'nf_form_name', $posts[0]->ID ) );
+		$this->assertSame( 'Fresh', get_field( 'nfields_form_name', $posts[0]->ID ) );
 	}
 
 	/**
@@ -253,10 +253,10 @@ class FormTest extends WP_UnitTestCase {
 				++$fired;
 			}
 		);
-		$errors = $this->submit( $html, array( 'field_nf_form_name' => '' ) );
-		$this->assertArrayHasKey( 'field_nf_form_name', $errors );
+		$errors = $this->submit( $html, array( 'field_nfields_form_name' => '' ) );
+		$this->assertArrayHasKey( 'field_nfields_form_name', $errors );
 		$this->assertSame( 1, $fired );
-		$this->assertEmpty( get_field( 'nf_form_name', $id ) );
+		$this->assertEmpty( get_field( 'nfields_form_name', $id ) );
 	}
 
 	/**
@@ -265,24 +265,24 @@ class FormTest extends WP_UnitTestCase {
 	public function test_empty_password_keeps_stored_value(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id = self::factory()->post->create();
-		update_field( 'field_nf_form_pw', 'secret', $id );
-		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		update_field( 'field_nfields_form_pw', 'secret', $id );
+		add_filter( 'nfields/acf_form_redirect', '__return_empty_string' );
 		$this->submit(
 			$this->render( $id ),
 			array(
-				'field_nf_form_name' => 'A',
-				'field_nf_form_pw'   => '',
+				'field_nfields_form_name' => 'A',
+				'field_nfields_form_pw'   => '',
 			)
 		);
-		$this->assertSame( 'secret', get_field( 'nf_form_pw', $id, false ) );
+		$this->assertSame( 'secret', get_field( 'nfields_form_pw', $id, false ) );
 		$this->submit(
 			$this->render( $id ),
 			array(
-				'field_nf_form_name' => 'A',
-				'field_nf_form_pw'   => 'changed',
+				'field_nfields_form_name' => 'A',
+				'field_nfields_form_pw'   => 'changed',
 			)
 		);
-		$this->assertSame( 'changed', get_field( 'nf_form_pw', $id, false ) );
+		$this->assertSame( 'changed', get_field( 'nfields_form_pw', $id, false ) );
 	}
 
 	/**
@@ -295,12 +295,12 @@ class FormTest extends WP_UnitTestCase {
 		add_action(
 			'acf/validate_save_post',
 			static function (): void {
-				acf_add_validation_error( 'acf[field_nf_form_name]', 'Nope' );
+				acf_add_validation_error( 'acf[field_nfields_form_name]', 'Nope' );
 			}
 		);
-		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'x' ) );
-		$this->assertSame( 'Nope', $errors['field_nf_form_name'] ?? '' );
-		$this->assertEmpty( get_field( 'nf_form_name', $id ) );
+		$errors = $this->submit( $html, array( 'field_nfields_form_name' => 'x' ) );
+		$this->assertSame( 'Nope', $errors['field_nfields_form_name'] ?? '' );
+		$this->assertEmpty( get_field( 'nfields_form_name', $id ) );
 	}
 
 	/**
@@ -309,25 +309,25 @@ class FormTest extends WP_UnitTestCase {
 	public function test_invalid_email_is_reported(): void {
 		acf_add_local_field(
 			array(
-				'key'    => 'field_nf_form_mail',
-				'name'   => 'nf_form_mail',
+				'key'    => 'field_nfields_form_mail',
+				'name'   => 'nfields_form_mail',
 				'label'  => 'Mail',
 				'type'   => 'email',
-				'parent' => 'group_nf_form',
+				'parent' => 'group_nfields_form',
 			)
 		);
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id = self::factory()->post->create();
-		update_field( 'field_nf_form_mail', 'old@example.com', $id );
+		update_field( 'field_nfields_form_mail', 'old@example.com', $id );
 		$errors = $this->submit(
 			$this->render( $id ),
 			array(
-				'field_nf_form_name' => 'x',
-				'field_nf_form_mail' => 'nope',
+				'field_nfields_form_name' => 'x',
+				'field_nfields_form_mail' => 'nope',
 			)
 		);
-		$this->assertArrayHasKey( 'field_nf_form_mail', $errors );
-		$this->assertSame( 'old@example.com', get_field( 'nf_form_mail', $id ) );
+		$this->assertArrayHasKey( 'field_nfields_form_mail', $errors );
+		$this->assertSame( 'old@example.com', get_field( 'nfields_form_mail', $id ) );
 	}
 
 	/**
@@ -337,18 +337,18 @@ class FormTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$args = array(
 			'post_id' => 'option',
-			'fields'  => array( 'field_nf_form_name' ),
+			'fields'  => array( 'field_nfields_form_name' ),
 		);
 		ob_start();
 		acf_form( $args );
 		$html = (string) ob_get_clean();
-		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
-		$this->submit( $html, array( 'field_nf_form_name' => 'Site wide' ) );
-		$this->assertSame( 'Site wide', get_field( 'nf_form_name', 'options' ) );
+		add_filter( 'nfields/acf_form_redirect', '__return_empty_string' );
+		$this->submit( $html, array( 'field_nfields_form_name' => 'Site wide' ) );
+		$this->assertSame( 'Site wide', get_field( 'nfields_form_name', 'options' ) );
 		$_POST = array();
 		unset( $_SERVER['REQUEST_METHOD'] );
 		ob_start();
-		( new NF\Acf\Form( NF\Plugin::localRegistry() ) )->render( $args );
+		( new NFields\Acf\Form( NFields\Plugin::localRegistry() ) )->render( $args );
 		$this->assertStringContainsString( 'value="Site wide"', (string) ob_get_clean() );
 	}
 
@@ -359,7 +359,7 @@ class FormTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id   = self::factory()->post->create();
 		$html = $this->render( $id );
-		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		add_filter( 'nfields/acf_form_redirect', '__return_empty_string' );
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 		$_POST                     = array(
 			'_acf_nonce'   => $this->hidden( $html, '_acf_nonce' ),
@@ -370,13 +370,13 @@ class FormTest extends WP_UnitTestCase {
 				'return' => '',
 				'kses'   => '1',
 			),
-			'acf'          => array( 'field_nf_form_name' => 'Kept' ),
+			'acf'          => array( 'field_nfields_form_name' => 'Kept' ),
 		);
-		$form                      = new NF\Acf\Form( NF\Plugin::localRegistry() );
+		$form                      = new NFields\Acf\Form( NFields\Plugin::localRegistry() );
 		ob_start();
 		$form->render( array( 'post_id' => $id ) );
 		$out = (string) ob_get_clean();
-		$this->assertSame( 'Kept', get_field( 'nf_form_name', $id ) );
+		$this->assertSame( 'Kept', get_field( 'nfields_form_name', $id ) );
 		$this->assertStringContainsString( 'Post updated', $out );
 	}
 
@@ -387,10 +387,10 @@ class FormTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id     = self::factory()->post->create();
 		$html   = $this->render( $id );
-		$html   = str_replace( 'field_nf_form_name', 'field_nf_form_size', $html );
-		$errors = $this->submit( $html, array( 'field_nf_form_size' => 's' ) );
+		$html   = str_replace( 'field_nfields_form_name', 'field_nfields_form_size', $html );
+		$errors = $this->submit( $html, array( 'field_nfields_form_size' => 's' ) );
 		$this->assertArrayHasKey( '', $errors );
-		$this->assertEmpty( get_field( 'nf_form_size', $id ) );
+		$this->assertEmpty( get_field( 'nfields_form_size', $id ) );
 	}
 
 	/**
@@ -399,7 +399,7 @@ class FormTest extends WP_UnitTestCase {
 	public function test_changed_form_settings_refused(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id = self::factory()->post->create();
-		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		add_filter( 'nfields/acf_form_redirect', '__return_empty_string' );
 		$html = $this->render( $id );
 		foreach ( array(
 			array( '[kses]" value="1"', '[kses]" value=""' ),
@@ -407,8 +407,8 @@ class FormTest extends WP_UnitTestCase {
 		) as list( $from, $to ) ) {
 			$changed = str_replace( $from, $to, $html );
 			$this->assertNotSame( $html, $changed );
-			$this->assertArrayHasKey( '', $this->submit( $changed, array( 'field_nf_form_name' => 'Changed' ) ) );
-			$this->assertEmpty( get_field( 'nf_form_name', $id ) );
+			$this->assertArrayHasKey( '', $this->submit( $changed, array( 'field_nfields_form_name' => 'Changed' ) ) );
+			$this->assertEmpty( get_field( 'nfields_form_name', $id ) );
 		}
 	}
 
@@ -419,7 +419,7 @@ class FormTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$seen = '';
 		add_filter(
-			'nf/acf_form_redirect',
+			'nfields/acf_form_redirect',
 			static function ( $url ) use ( &$seen ) {
 				$seen = $url;
 				return '';
@@ -440,8 +440,8 @@ class FormTest extends WP_UnitTestCase {
 				)
 			);
 			$html = (string) ob_get_clean();
-			$this->assertSame( array(), $this->submit( $html, array( 'field_nf_form_name' => 'Saved' ) ), $return );
-			$this->assertSame( 'Saved', get_field( 'nf_form_name', $id ) );
+			$this->assertSame( array(), $this->submit( $html, array( 'field_nfields_form_name' => 'Saved' ) ), $return );
+			$this->assertSame( 'Saved', get_field( 'nfields_form_name', $id ) );
 			$this->assertSame( $expected ?? add_query_arg( 'updated', 'true', get_permalink( $id ) ), $seen );
 		}
 	}
@@ -469,10 +469,10 @@ class FormTest extends WP_UnitTestCase {
 	 * A counter that always has room, or none at all.
 	 *
 	 * @param int|null $total Value returned, or null for no counter store.
-	 * @return NF\Acf\GuestLimiter
+	 * @return NFields\Acf\GuestLimiter
 	 */
-	private function limiter( ?int $total ): NF\Acf\GuestLimiter {
-		return new NF\Acf\GuestLimiter(
+	private function limiter( ?int $total ): NFields\Acf\GuestLimiter {
+		return new NFields\Acf\GuestLimiter(
 			static function ( string $key, int $ttl ) use ( $total ): ?int {
 				unset( $key, $ttl );
 				return $total;
@@ -485,10 +485,10 @@ class FormTest extends WP_UnitTestCase {
 	 */
 	public function test_guest_form_off_by_default(): void {
 		$this->assertSame( '', $this->guestForm() );
-		add_filter( 'nf_allow_guest_forms', '__return_true' );
+		add_filter( 'nfields_allow_guest_forms', '__return_true' );
 		$html = $this->guestForm();
-		remove_filter( 'nf_allow_guest_forms', '__return_true' );
-		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'Guest' ), $this->limiter( 1 ) );
+		remove_filter( 'nfields_allow_guest_forms', '__return_true' );
+		$errors = $this->submit( $html, array( 'field_nfields_form_name' => 'Guest' ), $this->limiter( 1 ) );
 		$this->assertArrayHasKey( '', $errors );
 		$this->assertCount( 0, get_posts( array( 'post_status' => 'any' ) ) );
 	}
@@ -497,14 +497,14 @@ class FormTest extends WP_UnitTestCase {
 	 * With guest forms on, a guest creates a pending post and the page view writes nothing.
 	 */
 	public function test_guest_form_creates_pending_post(): void {
-		add_filter( 'nf_allow_guest_forms', '__return_true' );
-		add_filter( 'nf/acf_form_redirect', '__return_empty_string' );
+		add_filter( 'nfields_allow_guest_forms', '__return_true' );
+		add_filter( 'nfields/acf_form_redirect', '__return_empty_string' );
 		global $wpdb;
 		$before = $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
 		$html   = $this->guestForm();
 		$this->assertSame( $before, $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options}" ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL
 		$this->assertStringContainsString( 'name="_acf_new_sig"', $html );
-		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'Guest' ), $this->limiter( 1 ) );
+		$errors = $this->submit( $html, array( 'field_nfields_form_name' => 'Guest' ), $this->limiter( 1 ) );
 		$this->assertSame( array(), $errors );
 		$posts = get_posts(
 			array(
@@ -514,20 +514,20 @@ class FormTest extends WP_UnitTestCase {
 		);
 		$this->assertCount( 1, $posts );
 		$this->assertSame( 'pending', $posts[0]->post_status );
-		$this->assertSame( 'Guest', get_field( 'nf_form_name', $posts[0]->ID ) );
+		$this->assertSame( 'Guest', get_field( 'nfields_form_name', $posts[0]->ID ) );
 	}
 
 	/**
 	 * A guest cannot change the signed arguments, edit an existing post, or go over the per-address limit.
 	 */
 	public function test_guest_form_limits(): void {
-		add_filter( 'nf_allow_guest_forms', '__return_true' );
+		add_filter( 'nfields_allow_guest_forms', '__return_true' );
 		$html   = $this->guestForm();
-		$errors = $this->submit( str_replace( 'post_status', 'post_statu_', $html ), array( 'field_nf_form_name' => 'x' ), $this->limiter( 1 ) );
+		$errors = $this->submit( str_replace( 'post_status', 'post_statu_', $html ), array( 'field_nfields_form_name' => 'x' ), $this->limiter( 1 ) );
 		$this->assertArrayHasKey( '', $errors, 'tampered arguments' );
-		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'x' ), $this->limiter( 6 ) );
+		$errors = $this->submit( $html, array( 'field_nfields_form_name' => 'x' ), $this->limiter( 6 ) );
 		$this->assertArrayHasKey( '', $errors, 'over the limit' );
-		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'x' ), $this->limiter( null ) );
+		$errors = $this->submit( $html, array( 'field_nfields_form_name' => 'x' ), $this->limiter( null ) );
 		$this->assertArrayHasKey( '', $errors, 'no counter store' );
 		$id = self::factory()->post->create();
 		ob_start();
@@ -540,23 +540,23 @@ class FormTest extends WP_UnitTestCase {
 	 * The settings screen checkbox turns guest forms on.
 	 */
 	public function test_guest_forms_setting(): void {
-		$this->assertFalse( NF\Acf\Form::guestsAllowed() );
-		( new NF\Core\PluginSettings() )->update( array( 'allow_guest_forms' => '1' ) );
-		$this->assertTrue( NF\Acf\Form::guestsAllowed() );
+		$this->assertFalse( NFields\Acf\Form::guestsAllowed() );
+		( new NFields\Core\PluginSettings() )->update( array( 'allow_guest_forms' => '1' ) );
+		$this->assertTrue( NFields\Acf\Form::guestsAllowed() );
 		$this->assertStringContainsString( 'name="_acf_new_sig"', $this->guestForm() );
-		delete_option( NF\Core\PluginSettings::OPTION );
-		$this->assertFalse( NF\Acf\Form::guestsAllowed() );
+		delete_option( NFields\Core\PluginSettings::OPTION );
+		$this->assertFalse( NFields\Acf\Form::guestsAllowed() );
 	}
 
 	/**
 	 * Without an object cache or APCu a guest submission is refused with its own message, not as over the limit.
 	 */
 	public function test_guest_form_without_counter_store(): void {
-		if ( NF\Acf\GuestLimiter::available() ) {
+		if ( NFields\Acf\GuestLimiter::available() ) {
 			$this->markTestSkipped( 'This environment has a counter store.' );
 		}
-		add_filter( 'nf_allow_guest_forms', '__return_true' );
-		$errors = $this->submit( $this->guestForm(), array( 'field_nf_form_name' => 'x' ), new NF\Acf\GuestLimiter() );
+		add_filter( 'nfields_allow_guest_forms', '__return_true' );
+		$errors = $this->submit( $this->guestForm(), array( 'field_nfields_form_name' => 'x' ), new NFields\Acf\GuestLimiter() );
 		$this->assertStringContainsString( 'not available', $errors[''] ?? '' );
 		$this->assertCount( 0, get_posts( array( 'post_status' => 'any' ) ) );
 	}
@@ -568,21 +568,21 @@ class FormTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id   = self::factory()->post->create();
 		$html = $this->render( $id );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION - 1 );
-		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION - 1 );
+		delete_option( NFields\Install\Upgrader::NEEDS_RESYNC );
 		$fired = 0;
 		add_action(
-			'nf/acf_form/schema_behind',
+			'nfields/acf_form/schema_behind',
 			static function () use ( &$fired ): void {
 				++$fired;
 			}
 		);
-		$errors = $this->submit( $html, array( 'field_nf_form_name' => 'Late' ) );
+		$errors = $this->submit( $html, array( 'field_nfields_form_name' => 'Late' ) );
 		$this->assertArrayHasKey( '', $errors );
 		$this->assertSame( 1, $fired );
-		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$this->assertEmpty( get_field( 'nf_form_name', $id ) );
+		$this->assertNotFalse( get_option( NFields\Install\Upgrader::NEEDS_RESYNC ) );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$this->assertEmpty( get_field( 'nfields_form_name', $id ) );
 	}
 
 	/**
@@ -591,11 +591,11 @@ class FormTest extends WP_UnitTestCase {
 	public function test_prepare_field_in_the_form(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$post = self::factory()->post->create();
-		add_filter( 'acf/load_field/name=nf_form_size', static fn( $field ) => array_merge( $field, array( 'choices' => array( 'xl' => 'Huge' ) ) ) );
-		add_filter( 'acf/prepare_field/name=nf_form_size', static fn( $field ) => array_merge( $field, array( 'disabled' => 1 ) ) );
-		add_filter( 'acf/prepare_field/name=nf_form_flag', '__return_false' );
+		add_filter( 'acf/load_field/name=nfields_form_size', static fn( $field ) => array_merge( $field, array( 'choices' => array( 'xl' => 'Huge' ) ) ) );
+		add_filter( 'acf/prepare_field/name=nfields_form_size', static fn( $field ) => array_merge( $field, array( 'disabled' => 1 ) ) );
+		add_filter( 'acf/prepare_field/name=nfields_form_flag', '__return_false' );
 		add_filter(
-			'acf/prepare_field/name=nf_form_name',
+			'acf/prepare_field/name=nfields_form_name',
 			static fn( $field ) => array_merge(
 				$field,
 				array(
@@ -608,15 +608,15 @@ class FormTest extends WP_UnitTestCase {
 		acf_form(
 			array(
 				'post_id' => $post,
-				'fields'  => array( 'nf_form_name', 'nf_form_size', 'nf_form_flag' ),
+				'fields'  => array( 'nfields_form_name', 'nfields_form_size', 'nfields_form_flag' ),
 			)
 		);
 		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'name="_acf_fields" value="field_nf_form_name"', $html );
+		$this->assertStringContainsString( 'name="_acf_fields" value="field_nfields_form_name"', $html );
 		$this->assertStringContainsString( 'value="Filled in"', $html );
 		$this->assertStringContainsString( ' readonly', $html );
 		$this->assertStringContainsString( ' disabled', $html );
 		$this->assertStringContainsString( 'Huge', $html );
-		$this->assertStringNotContainsString( 'field_nf_form_flag', $html );
+		$this->assertStringNotContainsString( 'field_nfields_form_flag', $html );
 	}
 }

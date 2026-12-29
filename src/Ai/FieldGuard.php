@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
 /**
  * Password, user and email fields, and any field the admin excluded, never reach a model.
@@ -38,7 +38,7 @@ final class FieldGuard {
 		if ( '' === $name || in_array( $type, self::BLOCKED_TYPES, true ) ) {
 			return false;
 		}
-		if ( ! empty( $field['nf_ai_exclude'] ) ) {
+		if ( ! empty( $field['nfields_ai_exclude'] ) ) {
 			return false;
 		}
 		return ! in_array( $name, $this->settings->excludedFields(), true );

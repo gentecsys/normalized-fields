@@ -7,16 +7,16 @@
 
 // phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Formatting,WordPress.Arrays,WordPress.NamingConventions.ValidVariableName,WordPress.PHP.DevelopmentFunctions,WordPress.DB.RestrictedClasses -- these tests talk to a PostgreSQL server directly.
 
-use NF\Backend\Pgsql\ArrayBreakerStore;
-use NF\Backend\Pgsql\CircuitBreaker;
-use NF\Backend\Pgsql\PgsqlConfig;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Backend\Pgsql\PgsqlUnavailableException;
+use NFields\Backend\Pgsql\ArrayBreakerStore;
+use NFields\Backend\Pgsql\CircuitBreaker;
+use NFields\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Backend\Pgsql\PgsqlUnavailableException;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Config and breaker tests always run. The drills need a PostgreSQL server in NF_PGSQL_DSN, NF_PGSQL_USER and
- * NF_PGSQL_PASSWORD (the same variables as PgsqlMigratorTest) and are skipped without one.
+ * Config and breaker tests always run. The drills need a PostgreSQL server in NFIELDS_PGSQL_DSN, NFIELDS_PGSQL_USER and
+ * NFIELDS_PGSQL_PASSWORD (the same variables as PgsqlMigratorTest) and are skipped without one.
  */
 class PgsqlConnectionLayerTest extends TestCase {
 
@@ -47,7 +47,7 @@ class PgsqlConnectionLayerTest extends TestCase {
 			array(
 				'host'               => '127.0.0.1',
 				'dbname'             => 'nftest',
-				'user'               => 'nf',
+				'user'               => 'nfields',
 				'password'           => 'secret',
 				'port'               => 5432,
 				'sslmode'            => 'disable',
@@ -65,9 +65,9 @@ class PgsqlConnectionLayerTest extends TestCase {
 	 * @return PgsqlConfig
 	 */
 	private function liveConfig( array $over = array() ): PgsqlConfig {
-		$dsn = getenv( 'NF_PGSQL_DSN' );
+		$dsn = getenv( 'NFIELDS_PGSQL_DSN' );
 		if ( ! $dsn || ! extension_loaded( 'pdo_pgsql' ) ) {
-			$this->markTestSkipped( 'No PostgreSQL server configured (NF_PGSQL_DSN).' );
+			$this->markTestSkipped( 'No PostgreSQL server configured (NFIELDS_PGSQL_DSN).' );
 		}
 		preg_match( '/host=([^;]+)/', $dsn, $h );
 		preg_match( '/port=(\d+)/', $dsn, $p );
@@ -78,8 +78,8 @@ class PgsqlConnectionLayerTest extends TestCase {
 					'host'     => $h[1] ?? '127.0.0.1',
 					'port'     => (int) ( $p[1] ?? 5432 ),
 					'dbname'   => $d[1] ?? 'nftest',
-					'user'     => (string) getenv( 'NF_PGSQL_USER' ),
-					'password' => (string) getenv( 'NF_PGSQL_PASSWORD' ),
+					'user'     => (string) getenv( 'NFIELDS_PGSQL_USER' ),
+					'password' => (string) getenv( 'NFIELDS_PGSQL_PASSWORD' ),
 				),
 				$over
 			)
@@ -87,7 +87,7 @@ class PgsqlConnectionLayerTest extends TestCase {
 	}
 
 	public function test_config_defaults_to_verified_tls_and_hides_the_password(): void {
-		$c = new PgsqlConfig( 'db.example.test', 'nf', 'nf', 'hunter2' );
+		$c = new PgsqlConfig( 'db.example.test', 'nfields', 'nfields', 'hunter2' );
 		$this->assertSame( 'verify-full', $c->sslmode );
 		$this->assertStringNotContainsString( 'hunter2', $c->dsn() );
 		$this->assertStringNotContainsString( 'hunter2', print_r( $c, true ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
@@ -97,11 +97,11 @@ class PgsqlConnectionLayerTest extends TestCase {
 
 	public function test_config_refuses_unencrypted_remote_hosts(): void {
 		$this->expectException( InvalidArgumentException::class );
-		new PgsqlConfig( 'db.example.test', 'nf', 'nf', 'x', 5432, 'disable' );
+		new PgsqlConfig( 'db.example.test', 'nfields', 'nfields', 'x', 5432, 'disable' );
 	}
 
 	public function test_config_allows_unencrypted_loopback(): void {
-		$this->assertSame( 'disable', ( new PgsqlConfig( '127.0.0.1', 'nf', 'nf', 'x', 5432, 'disable' ) )->sslmode );
+		$this->assertSame( 'disable', ( new PgsqlConfig( '127.0.0.1', 'nfields', 'nfields', 'x', 5432, 'disable' ) )->sslmode );
 	}
 
 	/**
@@ -207,7 +207,7 @@ class PgsqlConnectionLayerTest extends TestCase {
 			$this->breaker(),
 			function () use ( &$calls ): PDO {
 				++$calls;
-				throw new PDOException( 'SQLSTATE[08006] [7] connection to server at "10.9.8.7" failed: FATAL: password authentication failed for user "nf"' );
+				throw new PDOException( 'SQLSTATE[08006] [7] connection to server at "10.9.8.7" failed: FATAL: password authentication failed for user "nfields"' );
 			},
 			static function (): void {}
 		);
@@ -244,12 +244,12 @@ class PgsqlConnectionLayerTest extends TestCase {
 		try {
 			$conn->transaction(
 				static function ( PDO $pdo ): void {
-					$pdo->exec( 'CREATE TEMP TABLE nf_conn_t (a int)' );
+					$pdo->exec( 'CREATE TEMP TABLE nfields_conn_t (a int)' );
 					throw new RuntimeException( 'boom' );
 				}
 			);
 		} catch ( RuntimeException ) {
-			$this->assertSame( 0, $conn->transaction( static fn( PDO $pdo ) => (int) $pdo->query( "SELECT count(*) FROM pg_tables WHERE tablename = 'nf_conn_t'" )->fetchColumn() ) );
+			$this->assertSame( 0, $conn->transaction( static fn( PDO $pdo ) => (int) $pdo->query( "SELECT count(*) FROM pg_tables WHERE tablename = 'nfields_conn_t'" )->fetchColumn() ) );
 		}
 		$this->assertNotNull( $conn->latencyMs() );
 	}
@@ -342,9 +342,9 @@ class PgsqlConnectionLayerTest extends TestCase {
 		$b    = $this->breaker();
 		$conn = new PgsqlConnection( $this->liveConfig(), $b );
 		$run  = static function ( PDO $pdo ): void {
-			$pdo->exec( 'CREATE TEMP TABLE nf_conn_u (slug text PRIMARY KEY)' );
-			$pdo->exec( "INSERT INTO nf_conn_u VALUES ('terminating connection')" );
-			$pdo->exec( "INSERT INTO nf_conn_u VALUES ('terminating connection')" );
+			$pdo->exec( 'CREATE TEMP TABLE nfields_conn_u (slug text PRIMARY KEY)' );
+			$pdo->exec( "INSERT INTO nfields_conn_u VALUES ('terminating connection')" );
+			$pdo->exec( "INSERT INTO nfields_conn_u VALUES ('terminating connection')" );
 		};
 		for ( $i = 0; $i < 4; $i++ ) {
 			try {
@@ -359,6 +359,6 @@ class PgsqlConnectionLayerTest extends TestCase {
 
 	public function test_remote_hosts_need_a_verifying_sslmode(): void {
 		$this->expectException( InvalidArgumentException::class );
-		new PgsqlConfig( 'db.example.test', 'nf', 'nf', 'x', 5432, 'require' );
+		new PgsqlConfig( 'db.example.test', 'nfields', 'nfields', 'x', 5432, 'require' );
 	}
 }

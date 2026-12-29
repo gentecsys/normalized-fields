@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Loading;
+namespace NFields\Loading;
 
-use NF\Install\Upgrader;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Install\Upgrader;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -26,7 +26,7 @@ final class MenuItems {
 	/**
 	 * Option: '1' when a menu item may hold an NF value, '0' when none does.
 	 */
-	public const OPTION = 'nf_menu_items_hold';
+	public const OPTION = 'nfields_menu_items_hold';
 
 	/**
 	 * Post type of a menu item.
@@ -51,8 +51,8 @@ final class MenuItems {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		add_action( 'nf/upgraded', array( $this, 'check' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/store/changed', array( $this, 'onStoreChanged' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/upgraded', array( $this, 'check' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_action( 'admin_init', array( $this, 'checkOnce' ) );
 	}
 

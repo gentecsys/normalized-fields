@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Admin;
+namespace NFields\Admin;
 
-use NF\Collections\JsonSync;
+use NFields\Collections\JsonSync;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -28,7 +28,7 @@ final class OptionsPagesJsonSync {
 	/**
 	 * Option with the hash of the file as last synced.
 	 */
-	public const HASH = 'nf_json_sync_options_pages_hash';
+	public const HASH = 'nfields_json_sync_options_pages_hash';
 
 	/**
 	 * Create the sync.
@@ -44,10 +44,10 @@ final class OptionsPagesJsonSync {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/options_pages/saved', array( $this, 'onSaved' ) );
+		add_action( 'nfields/options_pages/saved', array( $this, 'onSaved' ) );
 		add_action( 'admin_init', array( $this, 'maybeImport' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'nf options-pages sync', array( $this, 'cli' ) );
+			\WP_CLI::add_command( 'nfields options-pages sync', array( $this, 'cli' ) );
 		}
 	}
 
@@ -95,8 +95,8 @@ final class OptionsPagesJsonSync {
 		}
 		$json = wp_json_encode(
 			array(
-				'nf_schema_version' => JsonSync::SCHEMA_VERSION,
-				'options_pages'     => $pages,
+				'nfields_schema_version' => JsonSync::SCHEMA_VERSION,
+				'options_pages'          => $pages,
 			),
 			JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
 		);
@@ -177,13 +177,13 @@ final class OptionsPagesJsonSync {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf options-pages sync
+	 *     wp nfields options-pages sync
 	 *
 	 * @return void
 	 */
 	public function cli(): void {
 		if ( ! $this->sync->enabled() ) {
-			\WP_CLI::error( 'JSON sync is off. Set the nf_json_sync option to 1.' );
+			\WP_CLI::error( 'JSON sync is off. Set the nfields_json_sync option to 1.' );
 		}
 		$state = $this->import();
 		if ( 'conflict' === $state ) {

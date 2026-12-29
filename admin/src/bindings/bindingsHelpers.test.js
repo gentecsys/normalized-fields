@@ -20,13 +20,13 @@ test( 'binding helpers', async () => {
 	const rowArgs = h.bindingArgs( {
 		args: { key: 'sessions', row: 1, sub: 'title' },
 	} );
-	const nf = { sessions: [ { title: 'A' }, { title: 'B' } ] };
-	assert.equal( h.readBinding( nf, rowArgs, 'content' ), 'B' );
-	assert.deepEqual( h.editedValue( nf, rowArgs, 'C' ).sessions, [
+	const nfields = { sessions: [ { title: 'A' }, { title: 'B' } ] };
+	assert.equal( h.readBinding( nfields, rowArgs, 'content' ), 'B' );
+	assert.deepEqual( h.editedValue( nfields, rowArgs, 'C' ).sessions, [
 		{ title: 'A' },
 		{ title: 'C' },
 	] );
-	assert.deepEqual( nf.sessions[ 1 ], { title: 'B' } );
+	assert.deepEqual( nfields.sessions[ 1 ], { title: 'B' } );
 
 	assert.equal( h.isEditable( args, { type: 'text' } ), true );
 	assert.equal( h.isEditable( args, { type: 'image' } ), false );

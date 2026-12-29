@@ -1,16 +1,16 @@
 <?php
 /**
- * `POST /nf/v1/admin/objects/post/{id}/ai-fill`: values for a post's fields from pasted text. It answers and never saves.
+ * `POST /nfields/v1/admin/objects/post/{id}/ai-fill`: values for a post's fields from pasted text. It answers and never saves.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Ai\FillService;
-use NF\Ai\PdfSource;
+use NFields\Ai\FillService;
+use NFields\Ai\PdfSource;
 
 /**
  * Editors who can edit the post and manage the site. Each returned value is checked with the form's own validation;
@@ -76,7 +76,7 @@ final class AdminAiFillController {
 		$target = $this->form->target( 'post', (string) $request['id'] );
 		$post   = null === $target ? null : get_post( (int) $target['id'] );
 		if ( null === $target || ! $post instanceof \WP_Post ) {
-			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$body   = $request->get_json_params();
 		$text   = is_array( $body ) && is_string( $body['text'] ?? null ) ? $body['text'] : '';

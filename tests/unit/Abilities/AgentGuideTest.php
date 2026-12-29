@@ -5,14 +5,14 @@
  * @package NF
  */
 
-use NF\Abilities\AgentGuide;
-use NF\Acf\LocalRegistry;
-use NF\Rest\AdminAgentGuideController;
-use NF\Rest\CollectionsController;
-use NF\Rest\Exposure;
+use NFields\Abilities\AgentGuide;
+use NFields\Acf\LocalRegistry;
+use NFields\Rest\AdminAgentGuideController;
+use NFields\Rest\CollectionsController;
+use NFields\Rest\Exposure;
 
 /**
- * The guide lists the registered `nf/*` abilities and nothing else, and the committed copy matches the generator.
+ * The guide lists the registered `nfields/*` abilities and nothing else, and the committed copy matches the generator.
  */
 class AgentGuideTest extends WP_UnitTestCase {
 
@@ -43,14 +43,14 @@ class AgentGuideTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Every registered nf/* ability has a section, and no other section exists.
+	 * Every registered nfields/* ability has a section, and no other section exists.
 	 */
 	public function test_lists_every_registered_ability_and_only_those(): void {
 		$this->needAbilities();
 		$md    = AgentGuide::render( AgentGuide::registered() );
 		$names = array();
 		foreach ( wp_get_abilities() as $ability ) {
-			if ( str_starts_with( $ability->get_name(), 'nf/' ) ) {
+			if ( str_starts_with( $ability->get_name(), 'nfields/' ) ) {
 				$names[] = $ability->get_name();
 			}
 		}
@@ -59,7 +59,7 @@ class AgentGuideTest extends WP_UnitTestCase {
 		$sections = $found[1];
 		sort( $sections );
 		$this->assertSame( $names, $sections );
-		$this->assertStringContainsString( 'nf/describe-schema', $md );
+		$this->assertStringContainsString( 'nfields/describe-schema', $md );
 	}
 
 	/**
@@ -80,7 +80,7 @@ class AgentGuideTest extends WP_UnitTestCase {
 		$md = AgentGuide::render(
 			array(
 				array(
-					'name'          => 'nf/x',
+					'name'          => 'nfields/x',
 					'label'         => 'X',
 					'description'   => 'Does x.',
 					'readonly'      => false,
@@ -124,9 +124,9 @@ class AgentGuideTest extends WP_UnitTestCase {
 		$this->needAbilities();
 		$md = AgentGuide::render( AgentGuide::registered() );
 		$this->assertStringNotContainsString( 'Needs: a signed-in user', $md );
-		$this->assertMatchesRegularExpression( '/### `nf\/health`.*?Method: `GET`.*?Needs: manage_options/s', $md );
-		if ( str_contains( $md, 'nf/delete-post-type' ) ) {
-			$this->assertMatchesRegularExpression( '/### `nf\/delete-post-type`.*?Method: `DELETE`/s', $md );
+		$this->assertMatchesRegularExpression( '/### `nfields\/health`.*?Method: `GET`.*?Needs: manage_options/s', $md );
+		if ( str_contains( $md, 'nfields/delete-post-type' ) ) {
+			$this->assertMatchesRegularExpression( '/### `nfields\/delete-post-type`.*?Method: `DELETE`/s', $md );
 		}
 	}
 
@@ -136,7 +136,7 @@ class AgentGuideTest extends WP_UnitTestCase {
 	public function test_route_refuses_non_admins(): void {
 		do_action( 'rest_api_init' );
 		$this->controller()->registerRoutes();
-		$request = new WP_REST_Request( 'GET', '/nf/v1/admin/ai/guide' );
+		$request = new WP_REST_Request( 'GET', '/nfields/v1/admin/ai/guide' );
 		$this->assertSame( 401, rest_do_request( $request )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->assertSame( 403, rest_do_request( $request )->get_status() );
@@ -152,7 +152,7 @@ class AgentGuideTest extends WP_UnitTestCase {
 	public function test_site_guide_holds_no_settings_values(): void {
 		$this->needAbilities();
 		update_option(
-			'nf_ai_settings',
+			'nfields_ai_settings',
 			array(
 				'enabled'    => '1',
 				'post_types' => array( 'post' ),

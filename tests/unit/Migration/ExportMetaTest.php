@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Migration\ExportMeta;
+use NFields\Migration\ExportMeta;
 
 /**
  * The export output gets wp:postmeta rows for meta that only NF holds, inside the right item.
@@ -119,7 +119,7 @@ class ExportMetaTest extends WP_UnitTestCase {
 	/**
 	 * Each item gets its own NF-only rows, once, and keeps the rows core printed.
 	 */
-	public function test_adds_nf_only_rows_to_each_item(): void {
+	public function test_adds_nfields_only_rows_to_each_item(): void {
 		list( $one, $two ) = $this->posts;
 		$out               = $this->export(
 			array(

@@ -1,20 +1,20 @@
 <?php
 /**
- * WP-CLI: wp nf stage (WP 3.18).
+ * WP-CLI: wp nfields stage (WP 3.18).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Core;
+namespace NFields\Core;
 
-use NF\Install\Upgrader;
-use NF\Migration\AcfSource;
-use NF\Migration\BackFill;
-use NF\Migration\MetaBackup;
-use NF\Migration\SwitchReport;
-use NF\Plugin;
+use NFields\Install\Upgrader;
+use NFields\Migration\AcfSource;
+use NFields\Migration\BackFill;
+use NFields\Migration\MetaBackup;
+use NFields\Migration\SwitchReport;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -48,7 +48,7 @@ final class StageCommand {
 	 * Moving a collection to standalone is refused while it holds flexible content, or while a field that code reads
 	 * with raw SQL, or of a type NF does not know, has no decision (see the Tools screen). It then moves the collection's
 	 * core meta rows that the postmeta mirror does not keep (values and `_name` references) into NF's backup table;
-	 * restore them with `wp nf meta-backup restore <collection>`.
+	 * restore them with `wp nfields meta-backup restore <collection>`.
 	 *
 	 * ## OPTIONS
 	 *
@@ -75,9 +75,9 @@ final class StageCommand {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf stage
-	 *     wp nf stage group_5f1a2b read-nf
-	 *     wp nf stage --all shadow --dry-run
+	 *     wp nfields stage
+	 *     wp nfields stage group_5f1a2b read-nf
+	 *     wp nfields stage --all shadow --dry-run
 	 *
 	 * @param string[]                  $args  Positional arguments.
 	 * @param array<string,string|bool> $assoc Options.
@@ -92,10 +92,10 @@ final class StageCommand {
 		}
 		$stage = Stage::tryFrom( (string) ( $all ? ( $args[0] ?? '' ) : ( $args[1] ?? '' ) ) );
 		if ( null === $stage ) {
-			\WP_CLI::error( 'Name a stage: shadow, verify, read-nf or standalone. Usage: wp nf stage <collection> <stage>, or wp nf stage --all <stage>.' );
+			\WP_CLI::error( 'Name a stage: shadow, verify, read-nf or standalone. Usage: wp nfields stage <collection> <stage>, or wp nfields stage --all <stage>.' );
 		}
 		if ( ! Upgrader::isCurrent() ) {
-			\WP_CLI::error( 'The NF schema is behind. Run wp nf upgrade first.' );
+			\WP_CLI::error( 'The NF schema is behind. Run wp nfields upgrade first.' );
 		}
 		$mode = $owner->mode();
 		if ( SiteMode::Bridge !== $mode ) {
@@ -188,7 +188,7 @@ final class StageCommand {
 				'%s: left at %s. %s',
 				$collection,
 				$from->value,
-				$report['failed'] > 0 ? 'Some writes failed (see the nf/backfill/error action).' : 'Fields listed as "missing" have rows in ACF but no value in NF; pass --delete-missing to delete them.'
+				$report['failed'] > 0 ? 'Some writes failed (see the nfields/backfill/error action).' : 'Fields listed as "missing" have rows in ACF but no value in NF; pass --delete-missing to delete them.'
 			)
 		);
 		return false;
@@ -246,7 +246,7 @@ final class StageCommand {
 		$texts = array(
 			SwitchReport::FLEXIBLE  => 'It holds flexible content, which NF does not store.',
 			SwitchReport::UNDECIDED => 'These fields need a decision (mirror, adapter or unsupported): ' . $names( '' ) . '.',
-			SwitchReport::NO_MIRROR => 'These fields are set to mirror, but wp_postmeta is not kept current for standalone collections: ' . $names( 'mirror' ) . '. Run "wp option update nf_write_both owned", or decide again.',
+			SwitchReport::NO_MIRROR => 'These fields are set to mirror, but wp_postmeta is not kept current for standalone collections: ' . $names( 'mirror' ) . '. Run "wp option update nfields_write_both owned", or decide again.',
 		);
 		return array_values( array_intersect_key( $texts, array_flip( $collection['blockers'] ) ) );
 	}

@@ -1,15 +1,15 @@
 <?php
 /**
- * `nf/v1/admin/tools/integrations`.
+ * `nfields/v1/admin/tools/integrations`.
  *
  * @package NF
  */
 
-use NF\Compat\AdapterRegistry;
-use NF\Compat\AdapterInterface;
-use NF\Core\Jobs\JobRunner;
-use NF\Migration\ScanReport;
-use NF\Rest\AdminToolsController;
+use NFields\Compat\AdapterRegistry;
+use NFields\Compat\AdapterInterface;
+use NFields\Core\Jobs\JobRunner;
+use NFields\Migration\ScanReport;
+use NFields\Rest\AdminToolsController;
 
 /**
  * The report is read only; approving switches the suggested adapters on.

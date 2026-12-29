@@ -142,14 +142,14 @@ export function names( { lang, code } ) {
 		}
 	};
 	if ( lang === 'php' ) {
-		add( 'function', /(?<![\w>$:'])((?:nf|acf)_\w+)\s*\(/g );
-		add( 'hook', /add_(?:action|filter)\(\s*'(nf(?:\/|_)[^']+)'/g );
-		if ( code.includes( 'nf_query(' ) ) {
+		add( 'function', /(?<![\w>$:'])((?:nfields|acf)_\w+)\s*\(/g );
+		add( 'hook', /add_(?:action|filter)\(\s*'(nfields(?:\/|_)[^']+)'/g );
+		if ( code.includes( 'nfields_query(' ) ) {
 			add( 'method', /->((?:where|orderBy|limit|offset|paginate|after|cursor|chunk|facets|values|ids|count|toSql|wp_query|posts)\w*)\s*\(/g );
 		}
 	}
 	if ( lang === 'bash' ) {
-		add( 'command', /\bwp nf ([a-z-]+)/g );
+		add( 'command', /\bwp nfields ([a-z-]+)/g );
 	}
 	return found;
 }

@@ -1,14 +1,14 @@
 <?php
 /**
- * `nf/v1/admin/tools/schema/*` (WP 4.5e).
+ * `nfields/v1/admin/tools/schema/*` (WP 4.5e).
  *
  * @package NF
  */
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, NormalizedArrays, Universal.WhiteSpace.PrecisionAlignment, PEAR.Functions.FunctionCallSignature, Generic.Formatting.MultipleStatementAlignment
 
-use NF\Collections\CollectionRepository;
-use NF\Rest\AdminSchemaController;
+use NFields\Collections\CollectionRepository;
+use NFields\Rest\AdminSchemaController;
 
 /**
  * Preview, import and export for administrators.
@@ -23,11 +23,11 @@ class AdminSchemaRestTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		$this->reset_definitions();
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
-		if ( ! \NF\Plugin::standalone() ) {
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION );
+		if ( ! \NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is active.' );
 		}
-		( new AdminSchemaController( \NF\Plugin::localRegistry() ) )->register();
+		( new AdminSchemaController( \NFields\Plugin::localRegistry() ) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 	}
@@ -57,12 +57,12 @@ class AdminSchemaRestTest extends WP_UnitTestCase {
 	 * Send a request.
 	 *
 	 * @param string              $method Method.
-	 * @param string              $path   Path under nf/v1/admin/tools/schema.
+	 * @param string              $path   Path under nfields/v1/admin/tools/schema.
 	 * @param array<string,mixed> $body   JSON body or query.
 	 * @return WP_REST_Response
 	 */
 	private function call( string $method, string $path, array $body = array() ): WP_REST_Response {
-		$request = new WP_REST_Request( $method, '/nf/v1/admin/tools/schema/' . $path );
+		$request = new WP_REST_Request( $method, '/nfields/v1/admin/tools/schema/' . $path );
 		if ( 'GET' === $method ) {
 			$request->set_query_params( $body );
 		} else {
@@ -103,8 +103,8 @@ class AdminSchemaRestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertSame( 1, $res->get_data()['written'] );
 		$this->assertArrayHasKey( 'group_rest_a', ( new CollectionRepository() )->all() );
-		\NF\Plugin::localRegistry()->loadStored(); // A later request would load the stored collections.
-		foreach ( array( 'nf', 'acf', 'php' ) as $format ) {
+		\NFields\Plugin::localRegistry()->loadStored(); // A later request would load the stored collections.
+		foreach ( array( 'nfields', 'acf', 'php' ) as $format ) {
 			$out = $this->call( 'GET', 'export', array( 'format' => $format, 'collections' => 'group_rest_a' ) )->get_data();
 			$this->assertSame( 1, $out['count'] );
 			$this->assertStringContainsString( 'field_rest_a', $out['content'] );
@@ -131,13 +131,13 @@ class AdminSchemaRestTest extends WP_UnitTestCase {
 	 * Bad input: no file, invalid JSON, a bad mode, problems in the file, an outdated schema.
 	 */
 	public function test_errors(): void {
-		$this->assertSame( 'nf_schema_no_file', $this->call( 'POST', 'preview', array() )->get_data()['code'] );
+		$this->assertSame( 'nfields_schema_no_file', $this->call( 'POST', 'preview', array() )->get_data()['code'] );
 		$bad = $this->call( 'POST', 'import', array( 'json' => 'not json' ) );
 		$this->assertSame( 422, $bad->get_status() );
-		$this->assertSame( 'nf_schema_mode', $this->call( 'POST', 'import', array( 'json' => $this->file(), 'mode' => 'merge' ) )->get_data()['code'] );
+		$this->assertSame( 'nfields_schema_mode', $this->call( 'POST', 'import', array( 'json' => $this->file(), 'mode' => 'merge' ) )->get_data()['code'] );
 		$this->assertSame( array(), ( new CollectionRepository() )->all() );
-		update_option( \NF\Install\Upgrader::OPTION, 1 );
-		$this->assertSame( 'nf_schema_behind', $this->call( 'POST', 'import', array( 'json' => $this->file() ) )->get_data()['code'] );
+		update_option( \NFields\Install\Upgrader::OPTION, 1 );
+		$this->assertSame( 'nfields_schema_behind', $this->call( 'POST', 'import', array( 'json' => $this->file() ) )->get_data()['code'] );
 		$this->assertSame( 200, $this->call( 'POST', 'preview', array( 'json' => $this->file() ) )->get_status() );
 	}
 }

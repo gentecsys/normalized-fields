@@ -7,9 +7,9 @@
 
 declare( strict_types=1 );
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
-use NF\Install\Upgrader;
+use NFields\Install\Upgrader;
 
 /**
  * Shows the fields of collections with an explicit `user_form == register` rule on the registration form
@@ -82,7 +82,7 @@ final class RegisterFields {
 		}
 		if ( $errors instanceof \WP_Error ) {
 			foreach ( array_keys( $fields ) as $key ) {
-				$message = $errors->get_error_message( 'nf_field_' . $key );
+				$message = $errors->get_error_message( 'nfields_field_' . $key );
 				if ( '' !== $message ) {
 					$this->errors[ $key ] = wp_specialchars_decode( $message, ENT_QUOTES );
 				}
@@ -96,8 +96,8 @@ final class RegisterFields {
 			echo $this->form->fieldHtml( $field, $value, $this->errors[ $key ] ?? '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Form::renderField().
 		}
 		echo '</div>';
-		echo '<input type="hidden" name="_nf_register_fields" value="' . esc_attr( $names ) . '" />';
-		echo '<input type="hidden" name="_nf_register_sig" value="' . esc_attr( self::sign( $names ) ) . '" />';
+		echo '<input type="hidden" name="_nfields_register_fields" value="' . esc_attr( $names ) . '" />';
+		echo '<input type="hidden" name="_nfields_register_sig" value="' . esc_attr( self::sign( $names ) ) . '" />';
 	}
 
 	/**
@@ -111,7 +111,7 @@ final class RegisterFields {
 			return $errors;
 		}
 		foreach ( $this->check() as $key => $message ) {
-			$errors->add( 'nf_field_' . $key, esc_html( $message ) );
+			$errors->add( 'nfields_field_' . $key, esc_html( $message ) );
 		}
 		return $errors;
 	}
@@ -128,7 +128,7 @@ final class RegisterFields {
 			return $result;
 		}
 		foreach ( $this->check() as $key => $message ) {
-			$result['errors']->add( 'nf_field_' . $key, esc_html( $message ) );
+			$result['errors']->add( 'nfields_field_' . $key, esc_html( $message ) );
 		}
 		return $result;
 	}
@@ -152,8 +152,8 @@ final class RegisterFields {
 				echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( is_scalar( $item ) ? (string) $item : '' ) . '" />';
 			}
 		}
-		echo '<input type="hidden" name="_nf_register_fields" value="' . esc_attr( $names ) . '" />';
-		echo '<input type="hidden" name="_nf_register_sig" value="' . esc_attr( self::sign( $names ) ) . '" />';
+		echo '<input type="hidden" name="_nfields_register_fields" value="' . esc_attr( $names ) . '" />';
+		echo '<input type="hidden" name="_nfields_register_sig" value="' . esc_attr( self::sign( $names ) ) . '" />';
 	}
 
 	/**
@@ -164,7 +164,7 @@ final class RegisterFields {
 	 */
 	public function signupMeta( $meta ) {
 		if ( is_array( $meta ) && array() !== $this->checked && array() === $this->errors ) {
-			$meta['nf_register_values'] = $this->checked;
+			$meta['nfields_register_values'] = $this->checked;
 		}
 		return $meta;
 	}
@@ -193,7 +193,7 @@ final class RegisterFields {
 	 * @return void
 	 */
 	public function activate( $user_id, $password = '', $meta = array() ): void {
-		$stored = is_array( $meta ) && is_array( $meta['nf_register_values'] ?? null ) ? $meta['nf_register_values'] : array();
+		$stored = is_array( $meta ) && is_array( $meta['nfields_register_values'] ?? null ) ? $meta['nfields_register_values'] : array();
 		$values = array();
 		foreach ( $this->fields() as $key => $field ) {
 			if ( ! array_key_exists( $key, $stored ) ) {
@@ -220,11 +220,11 @@ final class RegisterFields {
 		}
 		if ( ! Upgrader::isCurrent() ) {
 			Form::flagResync();
-			do_action( 'nf/acf_form/schema_behind', 'user_' . $user_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/acf_form/schema_behind', 'user_' . $user_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
 		$id = 'user_' . $user_id;
-		\NF\Plugin::writer()->together(
+		\NFields\Plugin::writer()->together(
 			$id,
 			static function () use ( $values, $id ): void {
 				foreach ( $values as $key => $value ) {
@@ -303,8 +303,8 @@ final class RegisterFields {
 	 */
 	private function rawValues(): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Core's registration form has no nonce; the field list is signed.
-		$names = isset( $_POST['_nf_register_fields'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nf_register_fields'] ) ) : '';
-		$sig   = isset( $_POST['_nf_register_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nf_register_sig'] ) ) : '';
+		$names = isset( $_POST['_nfields_register_fields'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nfields_register_fields'] ) ) : '';
+		$sig   = isset( $_POST['_nfields_register_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nfields_register_sig'] ) ) : '';
 		$raw   = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? wp_unslash( $_POST['acf'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned per field type in Form::cleanValue().
 		// phpcs:enable
 		if ( '' === $names || ! hash_equals( self::sign( $names ), $sig ) ) {
@@ -331,9 +331,9 @@ final class RegisterFields {
 	 */
 	public function signupStyles(): void {
 		if ( array() !== $this->fields() ) {
-			wp_register_style( 'nf-register-fields', false, array(), NF_VERSION );
-			wp_add_inline_style( 'nf-register-fields', self::CSS );
-			wp_print_styles( array( 'nf-register-fields' ) );
+			wp_register_style( 'nfields-register-fields', false, array(), NFIELDS_VERSION );
+			wp_add_inline_style( 'nfields-register-fields', self::CSS );
+			wp_print_styles( array( 'nfields-register-fields' ) );
 		}
 	}
 
@@ -358,6 +358,6 @@ final class RegisterFields {
 	 * @return string
 	 */
 	private static function sign( string $names ): string {
-		return wp_hash( 'nf_register_fields|' . $names );
+		return wp_hash( 'nfields_register_fields|' . $names );
 	}
 }

@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Core\Jobs;
+namespace NFields\Core\Jobs;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Queues job runs on WP-Cron (`nf_run_job`). NF does not use Action Scheduler, bundled or from another plugin
+ * Queues job runs on WP-Cron (`nfields_run_job`). NF does not use Action Scheduler, bundled or from another plugin
  * (owner decision 2026-11-13). Only callers that may write (admin, WP-CLI, a running job) schedule; an anonymous
  * request never does. Sites with DISABLE_WP_CRON need a system cron that requests wp-cron.php.
  */
@@ -21,7 +21,7 @@ final class Scheduler {
 	/**
 	 * Hook that runs a job. Receives the job id.
 	 */
-	public const HOOK = 'nf_run_job';
+	public const HOOK = 'nfields_run_job';
 
 	/**
 	 * Queue one run of a job. The args are (id), so a run already queued is kept rather than duplicated.

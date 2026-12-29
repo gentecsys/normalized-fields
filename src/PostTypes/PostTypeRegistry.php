@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace NF\PostTypes;
+namespace NFields\PostTypes;
 
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionReader;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionReader;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Definitions live in `nf_definitions` (kind `post_type`), keyed by post type. A request reads every active definition
+ * Definitions live in `nfields_definitions` (kind `post_type`), keyed by post type. A request reads every active definition
  * through `DefinitionReader` (one query, or none with a persistent object cache) and builds the `register_post_type()`
  * arguments from them.
  */
@@ -24,17 +24,17 @@ final class PostTypeRegistry {
 	/**
 	 * Option that held the definitions before they moved to the table; read only until the first save.
 	 */
-	public const OPTION = 'nf_post_types';
+	public const OPTION = 'nfields_post_types';
 
 	/**
 	 * Option that held the compiled arguments before the move; deleted on the first save.
 	 */
-	public const COMPILED = 'nf_post_types_compiled';
+	public const COMPILED = 'nfields_post_types_compiled';
 
 	/**
 	 * Option set when the rewrite rules are stale; the registrar flushes once and clears it.
 	 */
-	public const FLUSH = 'nf_post_types_flush';
+	public const FLUSH = 'nfields_post_types_flush';
 
 	/**
 	 * Stored definitions.
@@ -71,10 +71,10 @@ final class PostTypeRegistry {
 		$stored = $this->all();
 		if ( '' !== $existing ) {
 			if ( ! isset( $stored[ $existing ] ) ) {
-				return new \WP_Error( 'nf_post_type_not_found', __( 'Post type not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+				return new \WP_Error( 'nfields_post_type_not_found', __( 'Post type not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 			}
 			if ( isset( $input['key'] ) && $input['key'] !== $existing ) {
-				return new \WP_Error( 'nf_post_type_key_locked', __( 'Use a key change to rename a post type.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nfields_post_type_key_locked', __( 'Use a key change to rename a post type.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			$input = $input + $stored[ $existing ];
 		}
@@ -102,7 +102,7 @@ final class PostTypeRegistry {
 	public function rekey( string $old, array $input ): array|\WP_Error {
 		$stored = $this->all();
 		if ( ! isset( $stored[ $old ] ) ) {
-			return new \WP_Error( 'nf_post_type_not_found', __( 'Post type not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_post_type_not_found', __( 'Post type not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$input = $input + $stored[ $old ];
 		$taken = array_map( 'strval', array_keys( array_diff_key( $stored, array( $old => 1 ) ) ) );
@@ -191,7 +191,7 @@ final class PostTypeRegistry {
 	public function duplicate( string $key ): array|\WP_Error {
 		$def = $this->find( $key );
 		if ( null === $def ) {
-			return new \WP_Error( 'nf_post_type_not_found', __( 'Post type not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_post_type_not_found', __( 'Post type not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$stored = $this->all();
 		$n      = 2;
@@ -278,7 +278,7 @@ final class PostTypeRegistry {
 	 *
 	 * @param bool $ok     Whether the write succeeded.
 	 * @param bool $stale  Whether a URL-affecting setting changed.
-	 * @param bool $notify Fire `nf/post_types/saved`; false when reading a file back.
+	 * @param bool $notify Fire `nfields/post_types/saved`; false when reading a file back.
 	 * @return bool False when the table could not be written (schema behind or database error); nothing else happens then.
 	 */
 	private function written( bool $ok, bool $stale, bool $notify = true ): bool {
@@ -300,7 +300,7 @@ final class PostTypeRegistry {
 		 *
 		 * @param array<string,array<string,mixed>> $stored Definitions by key.
 		 */
-		do_action( 'nf/post_types/saved', $stored ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/post_types/saved', $stored ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return true;
 	}
 
@@ -310,7 +310,7 @@ final class PostTypeRegistry {
 	 * @return \WP_Error
 	 */
 	private function unavailable(): \WP_Error {
-		return new \WP_Error( 'nf_definitions_unavailable', __( 'The post type could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
+		return new \WP_Error( 'nfields_definitions_unavailable', __( 'The post type could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
 	}
 
 	/**

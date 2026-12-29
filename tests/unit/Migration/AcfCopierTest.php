@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Migration\AcfCopier;
+use NFields\Migration\AcfCopier;
 
 /**
  * AcfCopier reference check and dispatch, with closures instead of ACF.

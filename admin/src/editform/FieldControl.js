@@ -54,20 +54,22 @@ const INPUT_TYPES = {
 function LayoutField( { field } ) {
 	if ( field.type !== 'message' ) {
 		return field.label && ! Number( field.endpoint ) ? (
-			<h3 className="nf-edit-field__section">{ field.label }</h3>
+			<h3 className="nfields-edit-field__section">{ field.label }</h3>
 		) : null;
 	}
 	return (
 		<div
-			className={ `nf-edit-field nf-edit-field--message nf-type--${ typeFamily(
+			className={ `nfields-edit-field nfields-edit-field--message nfields-type--${ typeFamily(
 				field.type
 			) }` }
 		>
 			{ field.label && (
-				<span className="nf-edit-field__label">{ field.label }</span>
+				<span className="nfields-edit-field__label">
+					{ field.label }
+				</span>
 			) }
 			<div
-				className="nf-edit-field__message"
+				className="nfields-edit-field__message"
 				dangerouslySetInnerHTML={ { __html: field.message_html ?? '' } }
 			/>
 		</div>
@@ -103,7 +105,7 @@ export default function FieldControl( {
 		const Container = field.type === 'group' ? GroupControl : SeriesControl;
 		return (
 			<div
-				className={ `nf-edit-field nf-edit-field--container nf-type--${ typeFamily(
+				className={ `nfields-edit-field nfields-edit-field--container nfields-type--${ typeFamily(
 					field.type
 				) }` }
 			>
@@ -150,11 +152,13 @@ export default function FieldControl( {
 	if ( ! isSupported( field.type ) ) {
 		return (
 			<div
-				className={ `nf-edit-field nf-edit-field--readonly nf-type--${ typeFamily(
+				className={ `nfields-edit-field nfields-edit-field--readonly nfields-type--${ typeFamily(
 					field.type
 				) }` }
 			>
-				<span className="nf-edit-field__label">{ field.label }</span>
+				<span className="nfields-edit-field__label">
+					{ field.label }
+				</span>
 				<p className="description">
 					{ __(
 						'This field type cannot be edited here yet; its value is kept as it is.',
@@ -255,8 +259,10 @@ export default function FieldControl( {
 		}
 		case 'checkbox':
 			control = (
-				<fieldset className="nf-edit-field__set">
-					<legend className="nf-edit-field__label">{ label }</legend>
+				<fieldset className="nfields-edit-field__set">
+					<legend className="nfields-edit-field__label">
+						{ label }
+					</legend>
 					{ choiceOptions( field ).map( ( option ) => (
 						<CheckboxControl
 							key={ option.value }
@@ -393,19 +399,19 @@ export default function FieldControl( {
 
 	return (
 		<div
-			className={ `nf-edit-field nf-type--${ typeFamily( field.type ) }${
-				filled ? ' nf-edit-field--filled' : ''
+			className={ `nfields-edit-field nfields-type--${ typeFamily( field.type ) }${
+				filled ? ' nfields-edit-field--filled' : ''
 			}` }
 		>
 			{ isLocked( field ) ? (
-				<fieldset className="nf-edit-field__locked" disabled>
+				<fieldset className="nfields-edit-field__locked" disabled>
 					{ control }
 				</fieldset>
 			) : (
 				control
 			) }
 			{ filled && (
-				<p className="nf-edit-field__filled">
+				<p className="nfields-edit-field__filled">
 					{ __(
 						'Filled by AI. Check it before saving.',
 						'normalized-fields'
@@ -413,7 +419,11 @@ export default function FieldControl( {
 				</p>
 			) }
 			{ error && (
-				<p id={ errorId } className="nf-edit-field__error" role="alert">
+				<p
+					id={ errorId }
+					className="nfields-edit-field__error"
+					role="alert"
+				>
 					{ error }
 				</p>
 			) }

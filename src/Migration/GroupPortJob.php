@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Acf\Bridge;
-use NF\Core\Jobs\JobInterface;
+use NFields\Acf\Bridge;
+use NFields\Core\Jobs\JobInterface;
 
 defined( 'ABSPATH' ) || exit;
 

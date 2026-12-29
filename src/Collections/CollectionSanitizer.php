@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Collections;
+namespace NFields\Collections;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,7 +21,7 @@ final class CollectionSanitizer {
 	public const MAX_DEPTH  = 8;
 
 	/**
-	 * Field types a collection may hold (no flexible content, ADR-0008). Filter `nf/collections/field_types` adds more.
+	 * Field types a collection may hold (no flexible content, ADR-0008). Filter `nfields/collections/field_types` adds more.
 	 */
 	public const TYPES = array(
 		'text',
@@ -95,21 +95,21 @@ final class CollectionSanitizer {
 		$this->seen   = array();
 		$title        = sanitize_text_field( (string) ( $input['title'] ?? '' ) );
 		if ( '' === $title ) {
-			return new \WP_Error( 'nf_collection_title', __( 'A collection needs a title.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_collection_title', __( 'A collection needs a title.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$key = $key ?? ( isset( $input['key'] ) ? (string) $input['key'] : '' );
 		if ( '' === $key ) {
 			$key = 'group_' . strtolower( wp_generate_password( 13, false ) );
 		}
 		if ( 1 !== preg_match( '/^group_[a-z0-9_]{1,60}$/', $key ) ) {
-			return new \WP_Error( 'nf_collection_key', __( 'A collection key starts with group_ and holds lowercase letters, digits and underscores.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_collection_key', __( 'A collection key starts with group_ and holds lowercase letters, digits and underscores.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$fields = $this->fields( $input['fields'] ?? array(), 1 );
 		if ( $fields instanceof \WP_Error ) {
 			return $fields;
 		}
 		$group = $this->clean( $input, 1 );
-		unset( $group['ID'], $group['local'], $group['_valid'], $group['nf_source'] );
+		unset( $group['ID'], $group['local'], $group['_valid'], $group['nfields_source'] );
 		$group['key']      = $key;
 		$group['title']    = $title;
 		$group['fields']   = $fields;
@@ -222,26 +222,26 @@ final class CollectionSanitizer {
 				continue;
 			}
 			if ( $depth > self::MAX_DEPTH || ++$this->count > self::MAX_FIELDS ) {
-				return new \WP_Error( 'nf_collection_too_big', __( 'The collection has too many fields or levels.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nfields_collection_too_big', __( 'The collection has too many fields or levels.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			$type = sanitize_key( (string) ( $field['type'] ?? '' ) );
 			if ( '' === $type ) {
-				return new \WP_Error( 'nf_field_type', __( 'Every field needs a type.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nfields_field_type', __( 'Every field needs a type.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			if ( 'flexible_content' === $type ) {
-				return new \WP_Error( 'nf_field_flexible', __( 'Flexible content is not supported.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nfields_field_flexible', __( 'Flexible content is not supported.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			/**
 			 * Filters the field types a collection may hold.
 			 *
 			 * @param string[] $types Type slugs.
 			 */
-			$types = (array) apply_filters( 'nf/collections/field_types', self::TYPES ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$types = (array) apply_filters( 'nfields/collections/field_types', self::TYPES ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			if ( $this->strict && ! in_array( $type, $types, true ) ) {
-				return new \WP_Error( 'nf_field_type_unknown', __( 'Unknown field type.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nfields_field_type_unknown', __( 'Unknown field type.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			if ( $this->strict && '' === trim( sanitize_text_field( (string) ( $field['label'] ?? '' ) ) ) ) {
-				return new \WP_Error( 'nf_field_label', __( 'Every field needs a label.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nfields_field_label', __( 'Every field needs a label.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			$subs = $this->fields( $field['sub_fields'] ?? array(), $depth + 1 );
 			if ( $subs instanceof \WP_Error ) {
@@ -252,10 +252,10 @@ final class CollectionSanitizer {
 			$fkey = (string) ( $clean['key'] ?? '' );
 			$bad  = '' !== $fkey && 1 !== preg_match( '/^field_[a-z0-9_]{1,60}$/', $fkey );
 			if ( $bad && $this->strict ) {
-				return new \WP_Error( 'nf_field_key', __( 'A field key starts with field_ and holds lowercase letters, digits and underscores.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nfields_field_key', __( 'A field key starts with field_ and holds lowercase letters, digits and underscores.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			if ( isset( $this->seen[ $fkey ] ) && $this->strict ) {
-				return new \WP_Error( 'nf_field_key_duplicate', __( 'A field key is used twice in this collection.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nfields_field_key_duplicate', __( 'A field key is used twice in this collection.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			if ( '' === $fkey || $bad || isset( $this->seen[ $fkey ] ) ) {
 				do {

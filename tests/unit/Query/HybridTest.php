@@ -7,21 +7,21 @@
 
 // phpcs:disable WordPress.DB.SlowDBQuery -- the test runs WP_Query with meta_key / meta_query against NF.
 
-use NF\Pivot\Pivot;
-use NF\Query\Hybrid;
-use NF\Query\PreQuery;
-use NF\Query\QueryContext;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Query\Hybrid;
+use NFields\Query\PreQuery;
+use NFields\Query\QueryContext;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Posts with an NF-only field (nothing in wp_postmeta) are found through post__in.
  */
 class HybridTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_hy_event';
+	private const TYPE = 'nfields_hy_event';
 
 	/**
 	 * Store.
@@ -65,18 +65,18 @@ class HybridTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t33c2a%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t33c2a%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t33c2a_price', 'hyprice', DataTable::Int );
 		$this->store = new Store( $db, $fields );
 		$pivot       = new Pivot( $db, $fields, $this->store );
 		$pid         = $pivot->setId( ObjectType::Post, self::TYPE );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
 		$pivot->assignSlot( $pid, 'field_t33c2a_price', 'i1' );
 		$this->pivot = $pivot;
 		$this->pid   = $pid;
@@ -101,12 +101,12 @@ class HybridTest extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		remove_filter( 'posts_where', array( $this, 'hy_where' ) );
-		remove_all_filters( 'nf/hybrid/in_core_query' );
-		remove_all_filters( 'nf/hybrid/id_cap' );
-		remove_all_filters( 'nf/hybrid/set_max' );
-		remove_all_filters( 'nf/hybrid/chunk' );
-		remove_all_filters( 'nf/hybrid/cold_slots' );
-		remove_all_filters( 'nf/hybrid/cold_wait' );
+		remove_all_filters( 'nfields/hybrid/in_core_query' );
+		remove_all_filters( 'nfields/hybrid/id_cap' );
+		remove_all_filters( 'nfields/hybrid/set_max' );
+		remove_all_filters( 'nfields/hybrid/chunk' );
+		remove_all_filters( 'nfields/hybrid/cold_slots' );
+		remove_all_filters( 'nfields/hybrid/cold_wait' );
 		remove_action( 'pre_get_posts', array( $this->hook, 'apply' ), 9999 );
 		remove_filter( 'posts_pre_query', array( $this->hook, 'guardHandBack' ), 20 );
 		remove_filter( 'found_posts', array( $this->hook, 'foundPosts' ), 1 );
@@ -158,7 +158,7 @@ class HybridTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 		$this->assertEqualsCanonicalizing( array_slice( $this->ids, 4 ), wp_list_pluck( $q->posts, 'ID' ) );
 		$this->assertSame( 3, $q->found_posts );
 		// Core's own order (title ASC) is kept: price 70 has the smallest title.
@@ -168,7 +168,7 @@ class HybridTest extends WP_UnitTestCase {
 	/**
 	 * Ordering by the NF field follows NF's order.
 	 */
-	public function test_orders_by_nf_field(): void {
+	public function test_orders_by_nfields_field(): void {
 		$q = $this->hy_run(
 			array(
 				'meta_key' => 'hyprice',
@@ -249,16 +249,16 @@ class HybridTest extends WP_UnitTestCase {
 	 */
 	public function test_stale_schema_fails_closed(): void {
 		$this->setExpectedIncorrectUsage( Hybrid::class );
-		update_option( NF\Install\Upgrader::OPTION, 0 );
+		update_option( NFields\Install\Upgrader::OPTION, 0 );
 		$fired = 0;
 		$count = static function () use ( &$fired ): void {
 			++$fired;
 		};
-		add_action( 'nf/hybrid/failed', $count );
+		add_action( 'nfields/hybrid/failed', $count );
 		$q = $this->hy_run( array( 'meta_key' => 'hyprice' ) );
-		remove_action( 'nf/hybrid/failed', $count );
+		remove_action( 'nfields/hybrid/failed', $count );
 		$this->assertSame( array(), $q->posts );
-		$this->assertSame( 'hybrid-failed', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid-failed', $q->get( 'nfields_mode' ) );
 		$this->assertSame( 1, $fired );
 	}
 
@@ -280,7 +280,7 @@ class HybridTest extends WP_UnitTestCase {
 	 * @dataProvider multi_type_provider
 	 * @param mixed $type post_type value.
 	 */
-	public function test_several_post_types_answer_an_nf_key( $type ): void {
+	public function test_several_post_types_answer_an_nfields_key( $type ): void {
 		$q = $this->hy_run(
 			array(
 				'post_type'  => $type,
@@ -294,7 +294,7 @@ class HybridTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		$this->assertSame( 'exact', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'exact', $q->get( 'nfields_mode' ) );
 		$expected = 'any' === $type ? array() : array_reverse( array_slice( $this->ids, 4 ) ); // 'any' skips the test type: it is not public.
 		$this->assertSame( $expected, wp_list_pluck( $q->posts, 'ID' ) );
 	}
@@ -302,10 +302,10 @@ class HybridTest extends WP_UnitTestCase {
 	/**
 	 * A multi-type query without NF fields is left to core.
 	 */
-	public function test_several_post_types_without_nf_key_untouched(): void {
+	public function test_several_post_types_without_nfields_key_untouched(): void {
 		$q = $this->hy_run( array( 'post_type' => 'any' ) );
-		$this->assertNotSame( 'hybrid-failed', $q->get( 'nf_mode' ) );
-		$this->assertNotSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertNotSame( 'hybrid-failed', $q->get( 'nfields_mode' ) );
+		$this->assertNotSame( 'hybrid', $q->get( 'nfields_mode' ) );
 	}
 
 	/**
@@ -336,7 +336,7 @@ class HybridTest extends WP_UnitTestCase {
 		$q->parse_query( $args );
 		$this->hy_pending( $q );
 		$this->assertSame( array_reverse( $this->ids ), array_map( 'intval', $this->hook->guardHandBack( null, $q ) ) );
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 		$this->assertSame( 7, $q->found_posts );
 	}
 
@@ -380,13 +380,13 @@ class HybridTest extends WP_UnitTestCase {
 	public function test_over_cap_fails_closed(): void {
 		$this->setExpectedIncorrectUsage( Hybrid::class );
 		$cap = static fn() => 2;
-		add_filter( 'nf/hybrid/in_core_query', '__return_false' );
-		add_filter( 'nf/hybrid/id_cap', $cap );
-		add_filter( 'nf/hybrid/set_max', $cap );
+		add_filter( 'nfields/hybrid/in_core_query', '__return_false' );
+		add_filter( 'nfields/hybrid/id_cap', $cap );
+		add_filter( 'nfields/hybrid/set_max', $cap );
 		$q = $this->hy_run( array( 'meta_key' => 'hyprice' ) );
-		remove_filter( 'nf/hybrid/id_cap', $cap );
+		remove_filter( 'nfields/hybrid/id_cap', $cap );
 		$this->assertSame( array(), $q->posts );
-		$this->assertSame( 'hybrid-failed', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid-failed', $q->get( 'nfields_mode' ) );
 	}
 
 	/**
@@ -411,13 +411,13 @@ class HybridTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( array_reverse( $this->ids ), wp_list_pluck( $q->posts, 'ID' ) );
-		$this->assertSame( 'exact', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'exact', $q->get( 'nfields_mode' ) );
 	}
 
 	/**
 	 * OR across NF clauses only is not read as AND.
 	 */
-	public function test_or_across_nf_clauses(): void {
+	public function test_or_across_nfields_clauses(): void {
 		$q = $this->hy_run(
 			array(
 				'meta_query' => array(
@@ -438,18 +438,18 @@ class HybridTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( array( $this->ids[1], $this->ids[0] ), wp_list_pluck( $q->posts, 'ID' ) );
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 	}
 
 	/**
-	 * The nf argument's orderby works without a core orderby.
+	 * The nfields argument's orderby works without a core orderby.
 	 */
-	public function test_nf_orderby(): void {
+	public function test_nfields_orderby(): void {
 		$q = new WP_Query(
 			array(
 				'post_type'  => self::TYPE,
 				'menu_order' => 0, // Core-only filter, so the hybrid path takes the query.
-				'nf'         => array( 'orderby' => array( 'hyprice' => 'DESC' ) ),
+				'nfields'    => array( 'orderby' => array( 'hyprice' => 'DESC' ) ),
 			)
 		);
 		$this->assertSame( array_reverse( $this->ids ), wp_list_pluck( $q->posts, 'ID' ) );
@@ -466,15 +466,15 @@ class HybridTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( array_reverse( $this->ids ), wp_list_pluck( $q->posts, 'ID' ) ); // Core filters on the key only.
-		$this->assertSame( 'exact', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'exact', $q->get( 'nfields_mode' ) );
 	}
 
 	/**
 	 * Queries without an NF field are untouched.
 	 */
-	public function test_without_nf_field_is_untouched(): void {
+	public function test_without_nfields_field_is_untouched(): void {
 		$q = $this->hy_run( array( 'meta_key' => 'color' ) );
-		$this->assertSame( '', (string) $q->get( 'nf_mode' ) );
+		$this->assertSame( '', (string) $q->get( 'nfields_mode' ) );
 		$this->assertSame( 'color', $q->get( 'meta_key' ) );
 	}
 
@@ -501,9 +501,9 @@ class HybridTest extends WP_UnitTestCase {
 	 * @param int $cap Cap.
 	 */
 	private function hy_cap( int $cap ): void {
-		add_filter( 'nf/hybrid/in_core_query', '__return_false' );
+		add_filter( 'nfields/hybrid/in_core_query', '__return_false' );
 		add_filter(
-			'nf/hybrid/id_cap',
+			'nfields/hybrid/id_cap',
 			static function () use ( $cap ) {
 				return $cap;
 			}
@@ -525,7 +525,7 @@ class HybridTest extends WP_UnitTestCase {
 		);
 		$why    = '';
 		add_action(
-			'nf/hybrid/failed',
+			'nfields/hybrid/failed',
 			static function ( $reason ) use ( &$why ) {
 				$why = $reason;
 			}
@@ -543,14 +543,14 @@ class HybridTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ), $why );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ), $why );
 		$this->assertEqualsCanonicalizing( array_slice( $this->ids, 4 ), wp_list_pluck( $q->posts, 'ID' ) );
 	}
 
 	/**
 	 * Over the cap, nothing else in the query: NF pages its own sorted list and supplies the total.
 	 */
-	public function test_large_list_pages_in_nf_order_with_total(): void {
+	public function test_large_list_pages_in_nfields_order_with_total(): void {
 		$this->hy_cap( 3 );
 		$where = static fn( $w ) => $w;
 		add_filter( 'posts_where', $where ); // Keeps the full short-circuit out; the hybrid path takes the query.
@@ -573,7 +573,7 @@ class HybridTest extends WP_UnitTestCase {
 			)
 		);
 		remove_filter( 'posts_where', $where );
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 		$this->assertSame( array( $this->ids[4], $this->ids[3] ), wp_list_pluck( $q->posts, 'ID' ) );
 		$this->assertSame( 2, (int) $q->get( 'paged' ) );
 		$this->assertSame( 6, $q->found_posts );
@@ -583,7 +583,7 @@ class HybridTest extends WP_UnitTestCase {
 	/**
 	 * Both sides over the cap with NF ordering: the intersection keeps NF's order, with an exact total for a visitor.
 	 */
-	public function test_both_sides_large_intersect_in_nf_order_with_total(): void {
+	public function test_both_sides_large_intersect_in_nfields_order_with_total(): void {
 		$this->hy_cap( 3 );
 		wp_set_current_user( 0 );
 		$q = $this->hy_run(
@@ -595,7 +595,7 @@ class HybridTest extends WP_UnitTestCase {
 				'paged'          => 2,
 			)
 		);
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 		$this->assertSame( array( $this->ids[4], $this->ids[3] ), wp_list_pluck( $q->posts, 'ID' ) );
 		$this->assertSame( 7, $q->found_posts );
 		$this->assertSame( 4, $q->max_num_pages );
@@ -621,7 +621,7 @@ class HybridTest extends WP_UnitTestCase {
 			'posts_per_page' => 3,
 		);
 		$q    = $this->hy_run( $args );
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 		$this->assertSame( array_slice( $this->ids, 0, 3 ), wp_list_pluck( $q->posts, 'ID' ) );
 		$this->assertSame( 7, $q->found_posts );
 		$again = $this->hy_run( $args );
@@ -635,12 +635,12 @@ class HybridTest extends WP_UnitTestCase {
 		$this->hy_cap( 3 );
 		$why = array();
 		add_action(
-			'nf/hybrid/failed',
+			'nfields/hybrid/failed',
 			static function ( $reason ) use ( &$why ) {
 				$why[] = $reason;
 			}
 		);
-		add_filter( 'nf/hybrid/chunk', static fn () => 2 );
+		add_filter( 'nfields/hybrid/chunk', static fn () => 2 );
 		$q = $this->hy_run(
 			array(
 				'meta_query'     => array(
@@ -657,7 +657,7 @@ class HybridTest extends WP_UnitTestCase {
 				'paged'          => 2,
 			)
 		);
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ), implode( '; ', $why ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ), implode( '; ', $why ) );
 		$this->assertSame( array_slice( $this->ids, 3, 3 ), wp_list_pluck( $q->posts, 'ID' ) );
 		$this->assertSame( 7, $q->found_posts );
 	}
@@ -691,7 +691,7 @@ class HybridTest extends WP_UnitTestCase {
 		$want = array_map( fn( int $i ): int => $this->ids[ $i ], array( 2, 5, 1, 3, 6, 4 ) );
 		foreach ( array( 1, 2, 4, 100 ) as $n ) {
 			$chunk = static fn () => $n;
-			add_filter( 'nf/hybrid/chunk', $chunk );
+			add_filter( 'nfields/hybrid/chunk', $chunk );
 			foreach ( array( 1, 2, 3 ) as $page ) {
 				wp_cache_flush();
 				$q = $this->hy_run( $args + array( 'paged' => $page ) );
@@ -712,19 +712,19 @@ class HybridTest extends WP_UnitTestCase {
 			$this->assertCount( 2, $q->posts );
 			$this->assertSame( 6, $q->found_posts );
 			$this->assertSame( array(), array_diff( wp_list_pluck( $q->posts, 'ID' ), $want ) );
-			remove_filter( 'nf/hybrid/chunk', $chunk );
+			remove_filter( 'nfields/hybrid/chunk', $chunk );
 		}
 	}
 
 	/**
-	 * A visitor's WP_Query list runs without the statement timeout, which would empty it; nf_query() keeps the timeout.
+	 * A visitor's WP_Query list runs without the statement timeout, which would empty it; nfields_query() keeps the timeout.
 	 */
 	public function test_visitor_list_is_not_cut_short(): void {
 		$lists = array();
 		add_filter(
 			'query',
 			static function ( $sql ) use ( &$lists ) {
-				if ( str_contains( (string) $sql, 'nf_pivot' ) && ! str_contains( (string) $sql, 'COUNT(*)' ) && 1 === preg_match( '/^(SET STATEMENT|SELECT)/', (string) $sql ) ) {
+				if ( str_contains( (string) $sql, 'nfields_pivot' ) && ! str_contains( (string) $sql, 'COUNT(*)' ) && 1 === preg_match( '/^(SET STATEMENT|SELECT)/', (string) $sql ) ) {
 					$lists[] = 1 === preg_match( '/MAX_EXECUTION_TIME|max_statement_time/', (string) $sql );
 				}
 				return $sql;
@@ -734,26 +734,26 @@ class HybridTest extends WP_UnitTestCase {
 			'meta_key' => 'hyprice',
 			'orderby'  => 'meta_value_num',
 		);
-		NF\Query\ColdWork::forceAnonymous( true );
+		NFields\Query\ColdWork::forceAnonymous( true );
 		try {
 			$this->hy_run( $args );
 			$this->assertNotContains( true, $lists );
 			new WP_Query( array( 'post_type' => self::TYPE ) + $args );
 			$this->assertNotContains( true, $lists );
-			nf_query( self::TYPE )->ids();
+			nfields_query( self::TYPE )->ids();
 			$this->assertContains( true, $lists );
 		} finally {
-			NF\Query\ColdWork::forceAnonymous( null );
+			NFields\Query\ColdWork::forceAnonymous( null );
 		}
 	}
 
 	/**
 	 * NF's side is read in chunks of two: same page, same total as one read.
 	 */
-	public function test_intersection_reads_nf_ids_in_chunks(): void {
+	public function test_intersection_reads_nfields_ids_in_chunks(): void {
 		$this->hy_cap( 3 );
 		wp_set_current_user( 0 );
-		add_filter( 'nf/hybrid/chunk', static fn () => 2 );
+		add_filter( 'nfields/hybrid/chunk', static fn () => 2 );
 		$q = $this->hy_run(
 			array(
 				'meta_key'       => 'hyprice',
@@ -763,7 +763,7 @@ class HybridTest extends WP_UnitTestCase {
 				'paged'          => 2,
 			)
 		);
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 		$this->assertSame( array( $this->ids[4], $this->ids[3] ), wp_list_pluck( $q->posts, 'ID' ) );
 		$this->assertSame( 7, $q->found_posts );
 	}
@@ -775,8 +775,8 @@ class HybridTest extends WP_UnitTestCase {
 	public function test_busy_cold_slot_only_delays_visitors(): void {
 		global $wpdb;
 		$this->hy_cap( 3 );
-		add_filter( 'nf/hybrid/cold_slots', static fn () => 1 );
-		add_filter( 'nf/hybrid/cold_wait', static fn () => 0.2 );
+		add_filter( 'nfields/hybrid/cold_slots', static fn () => 1 );
+		add_filter( 'nfields/hybrid/cold_wait', static fn () => 0.2 );
 		$host = $wpdb->parse_db_host( DB_HOST ); // Handles host:port and LocalWP-style host:/path/to/socket values.
 		$this->assertIsArray( $host, 'DB_HOST could not be parsed.' );
 		list( $hostname, $port, $socket, $is_ipv6 ) = $host;
@@ -784,7 +784,7 @@ class HybridTest extends WP_UnitTestCase {
 			$hostname = '[' . $hostname . ']';
 		}
 		$other = new \mysqli( (string) $hostname, DB_USER, DB_PASSWORD, DB_NAME, $port ? (int) $port : null, $socket ? (string) $socket : null ); // phpcs:ignore WordPress.DB.RestrictedClasses.mysql__mysqli
-		$name  = $other->real_escape_string( 'nf_' . md5( $wpdb->prefix . 'hybrid_cold_0' ) );
+		$name  = $other->real_escape_string( 'nfields_' . md5( $wpdb->prefix . 'hybrid_cold_0' ) );
 		$other->query( "SELECT GET_LOCK('" . $name . "', 0)" );
 		$args = array(
 			'meta_key'       => 'hyprice',
@@ -796,7 +796,7 @@ class HybridTest extends WP_UnitTestCase {
 			wp_set_current_user( 0 );
 			$busy = 0;
 			add_action(
-				'nf/hybrid/busy',
+				'nfields/hybrid/busy',
 				static function () use ( &$busy ): void {
 					++$busy;
 				}
@@ -804,7 +804,7 @@ class HybridTest extends WP_UnitTestCase {
 			$from = microtime( true );
 			$q    = $this->hy_run( $args );
 			$this->assertGreaterThan( 0.19, microtime( true ) - $from );
-			$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+			$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 			$this->assertCount( 2, $q->posts );
 			$this->assertSame( 7, $q->found_posts );
 			$this->assertSame( 1, $busy );
@@ -815,7 +815,7 @@ class HybridTest extends WP_UnitTestCase {
 			$this->assertSame( 2, $busy );
 			wp_set_current_user( self::factory()->user->create() );
 			$q = $this->hy_run( $args );
-			$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+			$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 			$this->assertCount( 2, $q->posts );
 			$this->assertSame( 2, $busy, 'A logged-in query needs no slot.' );
 		} finally {
@@ -833,7 +833,7 @@ class HybridTest extends WP_UnitTestCase {
 		wp_set_current_user( 0 );
 		$this->store->set( ObjectType::Post, $this->ids[1], 'field_t33c2a_price', 10 );
 		$this->store->set( ObjectType::Post, $this->ids[3], 'field_t33c2a_price', 30 );
-		add_filter( 'nf/hybrid/chunk', static fn () => 1 );
+		add_filter( 'nfields/hybrid/chunk', static fn () => 1 );
 		$seen = array();
 		foreach ( array( 1, 2, 3, 4 ) as $page ) {
 			$q = $this->hy_run(
@@ -846,7 +846,7 @@ class HybridTest extends WP_UnitTestCase {
 				)
 			);
 			if ( $page < 4 ) {
-				$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+				$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 			}
 			$seen = array_merge( $seen, wp_list_pluck( $q->posts, 'ID' ) );
 		}
@@ -859,7 +859,7 @@ class HybridTest extends WP_UnitTestCase {
 	public function test_both_sides_over_set_max_fails_closed(): void {
 		$this->hy_cap( 3 );
 		$this->setExpectedIncorrectUsage( Hybrid::class );
-		add_filter( 'nf/hybrid/set_max', static fn () => 4 );
+		add_filter( 'nfields/hybrid/set_max', static fn () => 4 );
 		$q = $this->hy_run(
 			array(
 				'meta_key'       => 'hyprice',
@@ -867,12 +867,12 @@ class HybridTest extends WP_UnitTestCase {
 				'posts_per_page' => 2,
 			)
 		);
-		$this->assertSame( 'hybrid-failed', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid-failed', $q->get( 'nfields_mode' ) );
 		$this->assertSame( array(), $q->posts );
 	}
 
 	/**
-	 * The NF-paged large query of test_large_list_pages_in_nf_order_with_total, as the given user.
+	 * The NF-paged large query of test_large_list_pages_in_nfields_order_with_total, as the given user.
 	 *
 	 * @param int $paged Page.
 	 * @return WP_Query
@@ -917,7 +917,7 @@ class HybridTest extends WP_UnitTestCase {
 				'post_author' => $author,
 			)
 		);
-		$this->pivot->sync( $this->pid, $id, array( 'status' => NF\Storage\Status::Private->value ) );
+		$this->pivot->sync( $this->pid, $id, array( 'status' => NFields\Storage\Status::Private->value ) );
 	}
 
 	/**
@@ -926,7 +926,7 @@ class HybridTest extends WP_UnitTestCase {
 	public function test_large_list_page_two_has_no_sticky_posts(): void {
 		stick_post( $this->ids[0] );
 		$q = $this->hy_large_page( 2 );
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 		$this->assertSame( array( $this->ids[4], $this->ids[3] ), wp_list_pluck( $q->posts, 'ID' ) );
 		$this->assertFalse( (bool) $q->get( 'ignore_sticky_posts' ) );
 	}
@@ -939,7 +939,7 @@ class HybridTest extends WP_UnitTestCase {
 		$this->hy_private( $this->ids[6], $admin );
 		wp_set_current_user( $admin );
 		$q = $this->hy_large_page();
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 		$this->assertSame( array( $this->ids[6], $this->ids[5] ), wp_list_pluck( $q->posts, 'ID' ) );
 		$this->assertSame( 6, $q->found_posts );
 	}
@@ -964,7 +964,7 @@ class HybridTest extends WP_UnitTestCase {
 		$this->hy_private( $this->ids[6], $author );
 		wp_set_current_user( $author );
 		$q = $this->hy_large_page();
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 		$this->assertSame( array( $this->ids[6], $this->ids[5] ), wp_list_pluck( $q->posts, 'ID' ) );
 		$this->assertSame( 6, $q->found_posts );
 	}
@@ -974,11 +974,11 @@ class HybridTest extends WP_UnitTestCase {
 	 */
 	public function test_fail_closed_reason_lists_no_ids(): void {
 		$this->hy_cap( 3 );
-		add_filter( 'nf/hybrid/set_max', static fn () => 3 );
+		add_filter( 'nfields/hybrid/set_max', static fn () => 3 );
 		$this->setExpectedIncorrectUsage( Hybrid::class );
 		$why = '';
 		add_action(
-			'nf/hybrid/failed',
+			'nfields/hybrid/failed',
 			static function ( $reason ) use ( &$why ) {
 				$why = $reason;
 			}
@@ -995,7 +995,7 @@ class HybridTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		remove_all_actions( 'nf/hybrid/failed' );
+		remove_all_actions( 'nfields/hybrid/failed' );
 		$this->assertSame( 'backend: NF side over 3 ids', $why );
 	}
 
@@ -1020,7 +1020,7 @@ class HybridTest extends WP_UnitTestCase {
 		$q    = new WP_Query( $args );
 		$core = new WP_Query( array_merge( $args, array( 'fields' => 'ids' ) ) );
 		remove_filter( 'posts_where', $where );
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 		$this->assertSame( array( $this->ids[3], $this->ids[2] ), wp_list_pluck( $q->posts, 'ID' ), 'A full page: the post they hide is not on page 1.' );
 		$this->assertSame( array( $this->ids[3], $this->ids[2] ), $core->posts );
 		$this->assertSame( 6, $q->found_posts );
@@ -1033,12 +1033,12 @@ class HybridTest extends WP_UnitTestCase {
 	 * NF joins core's query only where another plugin filters its SQL; every other mixed query names IDs.
 	 */
 	public function test_only_a_filtered_query_is_joined(): void {
-		$this->assertStringNotContainsString( 'nf_pivot', $this->hy_run( array( 'meta_key' => 'hyprice' ) )->request );
+		$this->assertStringNotContainsString( 'nfields_pivot', $this->hy_run( array( 'meta_key' => 'hyprice' ) )->request );
 		$this->hy_other_plugin();
-		$this->assertStringContainsString( 'nf_pivot', $this->hy_run( array( 'meta_key' => 'hyprice' ) )->request );
-		add_filter( 'nf/hybrid/in_core_query', '__return_false' );
+		$this->assertStringContainsString( 'nfields_pivot', $this->hy_run( array( 'meta_key' => 'hyprice' ) )->request );
+		add_filter( 'nfields/hybrid/in_core_query', '__return_false' );
 		$q = $this->hy_run( array( 'meta_key' => 'hyprice' ) );
-		$this->assertStringNotContainsString( 'nf_pivot', $q->request );
+		$this->assertStringNotContainsString( 'nfields_pivot', $q->request );
 		$this->assertSame( 7, $q->found_posts );
 	}
 
@@ -1123,7 +1123,7 @@ class HybridTest extends WP_UnitTestCase {
 	 */
 	public function test_large_list_under_suppress_filters(): void {
 		$this->hy_cap( 3 );
-		add_filter( 'nf/hybrid/chunk', static fn () => 2 );
+		add_filter( 'nfields/hybrid/chunk', static fn () => 2 );
 		$q = $this->hy_run(
 			array(
 				'suppress_filters' => true,
@@ -1153,7 +1153,7 @@ class HybridTest extends WP_UnitTestCase {
 			'posts_per_page' => 4,
 		);
 		$q    = $this->hy_run( $args + array( 'post__not_in' => array( $this->ids[6], $this->ids[2] ) ) );
-		$this->assertSame( 'hybrid', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'hybrid', $q->get( 'nfields_mode' ) );
 		$this->assertSame( array( $this->ids[5], $this->ids[4], $this->ids[3], $this->ids[1] ), wp_list_pluck( $q->posts, 'ID' ) );
 		$this->assertSame( 4, $q->found_posts );
 		$list = array( $this->ids[2], $this->ids[0], $this->ids[5], $this->ids[3] );

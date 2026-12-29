@@ -7,9 +7,9 @@
 
 declare( strict_types=1 );
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
-use NF\Install\Upgrader;
+use NFields\Install\Upgrader;
 
 /**
  * Shows the fields of collections located on comments in the comment form and saves them once WordPress has
@@ -53,8 +53,8 @@ final class CommentFields {
 			echo $this->form->fieldHtml( $field, $field['default_value'] ?? '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in Form::renderField().
 		}
 		echo '</div>';
-		echo '<input type="hidden" name="_nf_comment_fields" value="' . esc_attr( $names ) . '" />';
-		echo '<input type="hidden" name="_nf_comment_sig" value="' . esc_attr( self::sign( $names ) ) . '" />';
+		echo '<input type="hidden" name="_nfields_comment_fields" value="' . esc_attr( $names ) . '" />';
+		echo '<input type="hidden" name="_nfields_comment_sig" value="' . esc_attr( self::sign( $names ) ) . '" />';
 	}
 
 	/**
@@ -101,11 +101,11 @@ final class CommentFields {
 		}
 		if ( ! Upgrader::isCurrent() ) {
 			Form::flagResync();
-			do_action( 'nf/acf_form/schema_behind', 'comment_' . (int) $comment_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/acf_form/schema_behind', 'comment_' . (int) $comment_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
 		$id = 'comment_' . (int) $comment_id;
-		\NF\Plugin::writer()->together(
+		\NFields\Plugin::writer()->together(
 			$id,
 			static function () use ( $values, $id ): void {
 				foreach ( $values as $key => $value ) {
@@ -132,8 +132,8 @@ final class CommentFields {
 	 */
 	private function submitted(): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Core's comment form has no nonce; the field list is signed.
-		$names = isset( $_POST['_nf_comment_fields'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nf_comment_fields'] ) ) : '';
-		$sig   = isset( $_POST['_nf_comment_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nf_comment_sig'] ) ) : '';
+		$names = isset( $_POST['_nfields_comment_fields'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nfields_comment_fields'] ) ) : '';
+		$sig   = isset( $_POST['_nfields_comment_sig'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_nfields_comment_sig'] ) ) : '';
 		$raw   = isset( $_POST['acf'] ) && is_array( $_POST['acf'] ) ? wp_unslash( $_POST['acf'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Cleaned per field type in Form::cleanValue().
 		// phpcs:enable
 		if ( '' === $names || ! hash_equals( self::sign( $names ), $sig ) ) {
@@ -156,6 +156,6 @@ final class CommentFields {
 	 * @return string
 	 */
 	private static function sign( string $names ): string {
-		return wp_hash( 'nf_comment_fields|' . $names );
+		return wp_hash( 'nfields_comment_fields|' . $names );
 	}
 }

@@ -15,10 +15,10 @@ class MysqlBackendErrorTest extends WP_UnitTestCase {
 	 */
 	public function test_exception_hides_server_error_text(): void {
 		global $wpdb;
-		$backend = new \NF\Backend\MysqlBackend();
+		$backend = new \NFields\Backend\MysqlBackend();
 		$ref     = new ReflectionMethod( $backend, 'check' );
 		$ref->setAccessible( true );
-		$wpdb->last_error = "Table 'secret_db.wp_nf_str' doesn't exist";
+		$wpdb->last_error = "Table 'secret_db.wp_nfields_str' doesn't exist";
 		$old              = ini_set( 'error_log', '/dev/null' ); // phpcs:ignore WordPress.PHP.IniSet.Risky
 		try {
 			$ref->invoke( $backend );

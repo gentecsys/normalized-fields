@@ -19,7 +19,7 @@ const exists = {
 	function: ( n ) => source.includes( `function ${ n }(` ),
 	method: ( n ) => builder.includes( `public function ${ n }(` ),
 	hook: ( n ) => source.includes( `'${ n }'` ) || source.includes( `"${ n }"` ),
-	command: ( n ) => source.includes( `'nf ${ n }'` ),
+	command: ( n ) => source.includes( `'nfields ${ n }'` ),
 };
 
 let count = 0;

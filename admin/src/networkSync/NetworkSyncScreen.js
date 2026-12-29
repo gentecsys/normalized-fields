@@ -18,11 +18,13 @@ import {
 	summarize,
 } from './syncHelpers';
 
-const BASE = '/nf/v1/admin/network-sync';
+const BASE = '/nfields/v1/admin/network-sync';
 
 function Badge( { tone, children } ) {
 	return (
-		<span className={ `nf-badge nf-badge--${ tone }` }>{ children }</span>
+		<span className={ `nfields-badge nfields-badge--${ tone }` }>
+			{ children }
+		</span>
 	);
 }
 
@@ -115,7 +117,7 @@ export default function NetworkSyncScreen() {
 	};
 
 	return (
-		<div className="nf-network-sync">
+		<div className="nfields-network-sync">
 			<p>
 				{ sprintf(
 					/* translators: %s: site name. */
@@ -131,12 +133,12 @@ export default function NetworkSyncScreen() {
 					{ actionError }
 				</Notice>
 			) }
-			<div className="nf-card nf-tools__panel">
-				<h2 className="nf-settings__title">
+			<div className="nfields-card nfields-tools__panel">
+				<h2 className="nfields-settings__title">
 					{ __( 'What to push', 'normalized-fields' ) }
 				</h2>
 				{ overview.items.length === 0 && (
-					<p className="nf-muted">
+					<p className="nfields-muted">
 						{ __(
 							'This site has no stored post types, taxonomies or options pages.',
 							'normalized-fields'
@@ -151,7 +153,7 @@ export default function NetworkSyncScreen() {
 					return (
 						<fieldset
 							key={ kind }
-							className="nf-network-sync__group"
+							className="nfields-network-sync__group"
 						>
 							<legend>{ title }</legend>
 							{ items.map( ( item ) => (
@@ -177,19 +179,19 @@ export default function NetworkSyncScreen() {
 					);
 				} ) }
 			</div>
-			<div className="nf-card nf-tools__panel">
-				<h2 className="nf-settings__title">
+			<div className="nfields-card nfields-tools__panel">
+				<h2 className="nfields-settings__title">
 					{ __( 'Where to push', 'normalized-fields' ) }
 				</h2>
 				{ overview.sites.length === 0 && (
-					<p className="nf-muted">
+					<p className="nfields-muted">
 						{ __(
 							'There is no other site in this network.',
 							'normalized-fields'
 						) }
 					</p>
 				) }
-				<fieldset className="nf-network-sync__group">
+				<fieldset className="nfields-network-sync__group">
 					<legend className="screen-reader-text">
 						{ __( 'Sites', 'normalized-fields' ) }
 					</legend>
@@ -248,7 +250,7 @@ export default function NetworkSyncScreen() {
 					] }
 					onChange={ setConflict }
 				/>
-				<div className="nf-tools__actions">
+				<div className="nfields-tools__actions">
 					<Button
 						variant="secondary"
 						isBusy={ busy === 'preview' }
@@ -270,9 +272,11 @@ export default function NetworkSyncScreen() {
 				</div>
 			</div>
 			{ outcome && (
-				<div className="nf-card nf-tools__panel">
-					<h2 className="nf-settings__title">{ outcome.text }</h2>
-					<ul className="nf-network-sync__reports">
+				<div className="nfields-card nfields-tools__panel">
+					<h2 className="nfields-settings__title">
+						{ outcome.text }
+					</h2>
+					<ul className="nfields-network-sync__reports">
 						{ outcome.reports.map( ( report ) => {
 							const view = describeReport( report );
 							return (

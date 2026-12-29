@@ -1,19 +1,19 @@
 <?php
 /**
- * `GET|PUT /nf/v1/admin/settings`: NF's plugin settings (global date and time formats).
+ * `GET|PUT /nfields/v1/admin/settings`: NF's plugin settings (global date and time formats).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Admin\OptionsHistory;
-use NF\Core\PluginSettings;
+use NFields\Admin\OptionsHistory;
+use NFields\Core\PluginSettings;
 
 /**
- * Reads and saves the `nf_settings` option. Administrators only.
+ * Reads and saves the `nfields_settings` option. Administrators only.
  */
 final class AdminSettingsController {
 
@@ -118,7 +118,7 @@ final class AdminSettingsController {
 			array(
 				'settings'      => $settings,
 				'history_saves' => ( new OptionsHistory( $this->settings ) )->count(),
-				'guest_counter' => \NF\Acf\GuestLimiter::available(),
+				'guest_counter' => \NFields\Acf\GuestLimiter::available(),
 				'defaults'      => PluginSettings::DEFAULTS,
 				'wp'            => array(
 					'date' => (string) get_option( 'date_format' ),

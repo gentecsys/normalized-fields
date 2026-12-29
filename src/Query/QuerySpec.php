@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
 
 defined( 'ABSPATH' ) || exit;
 

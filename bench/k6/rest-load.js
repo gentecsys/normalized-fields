@@ -1,4 +1,4 @@
-// k6 load test for the anonymous nf/v1 routes. Never loaded by the plugin.
+// k6 load test for the anonymous nfields/v1 routes. Never loaded by the plugin.
 // Run: k6 run -e BASE_URL=http://localhost:8888 bench/k6/rest-load.js
 // Scenarios: bootstrap (REST bootstrap plus the collection list; not guard-covered, may be edge-cached on a hosted site),
 // list (profile-shaped /query), facets (/facets), cold (varied valid queries that miss caches).
@@ -10,16 +10,16 @@ import { Counter, Trend } from 'k6/metrics';
 http.setResponseCallback( http.expectedStatuses( 200, 429, 503 ) );
 
 const BASE = (__ENV.BASE_URL || 'http://localhost:8888').replace(/\/$/, '');
-const TYPE = __ENV.POST_TYPE || 'nf_bench_event';
+const TYPE = __ENV.POST_TYPE || 'nfields_bench_event';
 const FACETS = __ENV.FACETS || 'categories';
 const RATE = Number(__ENV.RATE || 5);
 const DURATION = __ENV.DURATION || '60s';
 const PREFIX = __ENV.REST_PREFIX || '/wp-json';
 
-const degraded = new Counter('nf_degraded_503');
-const limited = new Counter('nf_limited_429');
-const facetTime = new Trend('nf_facets_ms', true);
-const bootTime = new Trend('nf_bootstrap_ms', true);
+const degraded = new Counter('nfields_degraded_503');
+const limited = new Counter('nfields_limited_429');
+const facetTime = new Trend('nfields_facets_ms', true);
+const bootTime = new Trend('nfields_bootstrap_ms', true);
 
 function scenario(exec) {
 	return {
@@ -48,12 +48,12 @@ export const options = {
 	summaryTrendStats: [ 'avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max' ],
 };
 
-const url = ( route, qs ) => `${ BASE }${ PREFIX }/nf/v1/${ route }/${ TYPE }?${ qs }`;
+const url = ( route, qs ) => `${ BASE }${ PREFIX }/nfields/v1/${ route }/${ TYPE }?${ qs }`;
 
 function run( res, trend ) {
 	if ( res.status === 503 ) degraded.add( 1 );
 	if ( res.status === 429 ) limited.add( 1 );
-	if ( trend && res.status === 200 && ! res.headers[ 'X-Nf-Degraded' ] ) trend.add( res.timings.duration );
+	if ( trend && res.status === 200 && ! res.headers[ 'X-Nfields-Degraded' ] ) trend.add( res.timings.duration );
 	check( res, { '200, 429 or 503 (no redirect)': ( r ) => [ 200, 429, 503 ].includes( r.status ) } );
 }
 
@@ -64,7 +64,7 @@ const rnd = ( n ) => Math.floor( Math.random() * n );
 const get = ( u ) => http.get( u, { redirects: 0 } );
 
 export function bootstrap() {
-	run( get( `${ BASE }${ PREFIX }/nf/v1/collections` ), bootTime );
+	run( get( `${ BASE }${ PREFIX }/nfields/v1/collections` ), bootTime );
 }
 
 export function list() {

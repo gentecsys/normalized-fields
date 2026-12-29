@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Bench\AcfStore;
-use NF\Bench\Dataset;
+use NFields\Bench\AcfStore;
+use NFields\Bench\Dataset;
 use PHPUnit\Framework\TestCase;
 
 final class AcfRawIdTraceRecordTest extends TestCase {

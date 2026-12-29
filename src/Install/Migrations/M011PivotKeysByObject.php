@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace NF\Install\Migrations;
+namespace NFields\Install\Migrations;
 
-use NF\Backend\BackendInterface;
+use NFields\Backend\BackendInterface;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Adds object_id to the end of nf_pivot's keys, in one ALTER.
+ * Adds object_id to the end of nfields_pivot's keys, in one ALTER.
  *
  * NF orders by a value, then by object ID. InnoDB stores the primary key in every secondary key, but the server reads
  * that order from a key only when the key names the column; without it, every list sorted all its matching rows.
@@ -26,7 +26,7 @@ final class M011PivotKeysByObject implements BeforeSchemaInterface {
 	/**
 	 * Constructor.
 	 *
-	 * @param BackendInterface|null $db Backend; defaults to nf_db().
+	 * @param BackendInterface|null $db Backend; defaults to nfields_db().
 	 */
 	public function __construct( private ?BackendInterface $db = null ) {}
 
@@ -45,11 +45,11 @@ final class M011PivotKeysByObject implements BeforeSchemaInterface {
 	 * @return void
 	 */
 	public function up(): void {
-		$db = $this->db ?? nf_db();
+		$db = $this->db ?? nfields_db();
 		if ( 'mysql' !== $db->name() ) {
 			return;
 		}
-		$table = $db->table( 'nf_pivot' );
+		$table = $db->table( 'nfields_pivot' );
 		$keys  = array();
 		foreach ( $db->select(
 			'SELECT INDEX_NAME AS k, COLUMN_NAME AS c FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY INDEX_NAME, SEQ_IN_INDEX',

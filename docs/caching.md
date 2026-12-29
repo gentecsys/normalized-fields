@@ -13,7 +13,7 @@ After changing NF's tables with your own SQL, clean the object (`clean_post_cach
 To turn it off:
 
 ```php
-add_filter( 'nf/cache/values', '__return_false' );
+add_filter( 'nfields/cache/values', '__return_false' );
 ```
 
 ## Page caches and other plugins
@@ -24,14 +24,14 @@ NF also fires two actions of its own:
 
 ```php
 // Once per object whose field values changed. $type is post, term, user, comment or option ($id is 0).
-add_action( 'nf/cache/changed', function ( $type, $id ) {
+add_action( 'nfields/cache/changed', function ( $type, $id ) {
 	if ( 'option' === $type ) {
 		// An options page was saved: WordPress has no signal for that, so empty the page cache here.
 	}
 }, 10, 2 );
 
 // Values of many objects changed at once.
-add_action( 'nf/cache/reset', function () {
+add_action( 'nfields/cache/reset', function () {
 	// Empty the page cache.
 } );
 ```

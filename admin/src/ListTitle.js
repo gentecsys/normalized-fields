@@ -32,7 +32,7 @@ export default function ListTitle( { children } ) {
 		}
 	} );
 	return (
-		<span ref={ ref } className="nf-list-title">
+		<span ref={ ref } className="nfields-list-title">
 			{ children }
 		</span>
 	);

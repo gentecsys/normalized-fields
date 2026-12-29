@@ -9,12 +9,12 @@ declare(strict_types=1);
 
 require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
 
-use NF\Collections\CollectionRepository;
-use NF\PostTypes\LocationRules;
-use NF\PostTypes\PostTypePostsJob;
-use NF\PostTypes\PostTypeRegistrar;
-use NF\PostTypes\PostTypeRegistry;
-use NF\Rest\AdminPostTypesController;
+use NFields\Collections\CollectionRepository;
+use NFields\PostTypes\LocationRules;
+use NFields\PostTypes\PostTypePostsJob;
+use NFields\PostTypes\PostTypeRegistrar;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\Rest\AdminPostTypesController;
 
 /**
  * Key change, move job and delete choices.
@@ -34,7 +34,7 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 		$this->reset_definitions();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$def = array(
-			'key'      => 'nf_event',
+			'key'      => 'nfields_event',
 			'singular' => 'Event',
 		);
 		( new PostTypeRegistry() )->save( $def );
@@ -46,8 +46,8 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		$this->tear_down_definitions();
-		unregister_post_type( 'nf_event' );
-		unregister_post_type( 'nf_show' );
+		unregister_post_type( 'nfields_event' );
+		unregister_post_type( 'nfields_show' );
 		parent::tear_down();
 	}
 
@@ -71,13 +71,13 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 	 */
 	public function test_rekey(): void {
 		$registry = new PostTypeRegistry();
-		$def      = $registry->rekey( 'nf_event', array( 'key' => 'nf_show' ) );
-		$this->assertSame( 'nf_show', $def['key'] );
-		$this->assertSame( array( 'nf_show' ), array_keys( $registry->all() ) );
-		$this->assertArrayHasKey( 'nf_show', PostTypeRegistry::compiled() );
+		$def      = $registry->rekey( 'nfields_event', array( 'key' => 'nfields_show' ) );
+		$this->assertSame( 'nfields_show', $def['key'] );
+		$this->assertSame( array( 'nfields_show' ), array_keys( $registry->all() ) );
+		$this->assertArrayHasKey( 'nfields_show', PostTypeRegistry::compiled() );
 		$this->assertSame( 1, (int) get_option( PostTypeRegistry::FLUSH ) );
-		$this->assertSame( 'nf_post_type_invalid', $registry->rekey( 'nf_show', array( 'key' => 'page' ) )->get_error_code() );
-		$this->assertSame( 'nf_post_type_not_found', $registry->rekey( 'missing', array( 'key' => 'other' ) )->get_error_code() );
+		$this->assertSame( 'nfields_post_type_invalid', $registry->rekey( 'nfields_show', array( 'key' => 'page' ) )->get_error_code() );
+		$this->assertSame( 'nfields_post_type_not_found', $registry->rekey( 'missing', array( 'key' => 'other' ) )->get_error_code() );
 	}
 
 	/**
@@ -95,7 +95,7 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 						array(
 							'param'    => 'post_type',
 							'operator' => '==',
-							'value'    => 'nf_event',
+							'value'    => 'nfields_event',
 						),
 					),
 					array(
@@ -124,10 +124,10 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		$changed = ( new LocationRules( $repo ) )->rename( 'nf_event', 'nf_show' );
+		$changed = ( new LocationRules( $repo ) )->rename( 'nfields_event', 'nfields_show' );
 		$this->assertSame( array( 'group_a' ), $changed );
 		$location = $repo->get( 'group_a' )['location'];
-		$this->assertSame( 'nf_show', $location[0][0]['value'] );
+		$this->assertSame( 'nfields_show', $location[0][0]['value'] );
 		$this->assertSame( 'page', $location[1][0]['value'] );
 		$this->assertSame( 'page', $repo->get( 'group_b' )['location'][0][0]['value'] );
 	}
@@ -136,22 +136,22 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 	 * The job moves posts of every status, in several steps, and fires the moved action.
 	 */
 	public function test_job_moves_every_status(): void {
-		$ids   = self::factory()->post->create_many( 3, array( 'post_type' => 'nf_event' ) );
+		$ids   = self::factory()->post->create_many( 3, array( 'post_type' => 'nfields_event' ) );
 		$ids[] = self::factory()->post->create(
 			array(
-				'post_type'   => 'nf_event',
+				'post_type'   => 'nfields_event',
 				'post_status' => 'draft',
 			)
 		);
 		$ids[] = self::factory()->post->create(
 			array(
-				'post_type'   => 'nf_event',
+				'post_type'   => 'nfields_event',
 				'post_status' => 'trash',
 			)
 		);
 		$seen  = array();
 		add_action(
-			'nf/post_types/posts_moved',
+			'nfields/post_types/posts_moved',
 			static function ( array $moved ) use ( &$seen ): void {
 				$seen = array_merge( $seen, $moved );
 			}
@@ -160,7 +160,7 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 			new PostTypePostsJob(),
 			array(
 				'action' => 'move',
-				'from'   => 'nf_event',
+				'from'   => 'nfields_event',
 				'to'     => 'page',
 			)
 		);
@@ -178,13 +178,13 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 	 * The trash action trashes posts and leaves other types alone.
 	 */
 	public function test_job_trashes(): void {
-		$mine  = self::factory()->post->create( array( 'post_type' => 'nf_event' ) );
+		$mine  = self::factory()->post->create( array( 'post_type' => 'nfields_event' ) );
 		$other = self::factory()->post->create();
 		$this->run_job(
 			new PostTypePostsJob(),
 			array(
 				'action' => 'trash',
-				'from'   => 'nf_event',
+				'from'   => 'nfields_event',
 			)
 		);
 		$this->assertSame( 'trash', get_post_status( $mine ) );
@@ -195,8 +195,8 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 	 * A post a plugin refuses to trash is skipped and counted; the job still finishes.
 	 */
 	public function test_job_trash_skips_blocked_posts(): void {
-		$stuck = self::factory()->post->create( array( 'post_type' => 'nf_event' ) );
-		$free  = self::factory()->post->create( array( 'post_type' => 'nf_event' ) );
+		$stuck = self::factory()->post->create( array( 'post_type' => 'nfields_event' ) );
+		$free  = self::factory()->post->create( array( 'post_type' => 'nfields_event' ) );
 		add_filter(
 			'pre_trash_post',
 			static fn( $pre, $post ) => $post->ID === $stuck ? false : $pre,
@@ -207,7 +207,7 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 			new PostTypePostsJob(),
 			array(
 				'action' => 'trash',
-				'from'   => 'nf_event',
+				'from'   => 'nfields_event',
 			)
 		);
 		$this->assertTrue( $state['done'] );
@@ -220,32 +220,32 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 	 * A job without a target or with the same type ends without touching anything.
 	 */
 	public function test_job_without_target_does_nothing(): void {
-		$id    = self::factory()->post->create( array( 'post_type' => 'nf_event' ) );
+		$id    = self::factory()->post->create( array( 'post_type' => 'nfields_event' ) );
 		$state = $this->run_job(
 			new PostTypePostsJob(),
 			array(
 				'action' => 'move',
-				'from'   => 'nf_event',
-				'to'     => 'nf_event',
+				'from'   => 'nfields_event',
+				'to'     => 'nfields_event',
 			)
 		);
 		$this->assertTrue( $state['done'] );
-		$this->assertSame( 'nf_event', get_post_type( $id ) );
+		$this->assertSame( 'nfields_event', get_post_type( $id ) );
 	}
 
 	/**
 	 * Without a job runner a key change lists the orphaned posts, and the update route no longer refuses it.
 	 */
 	public function test_rest_key_change_lists_orphans(): void {
-		self::factory()->post->create_many( 2, array( 'post_type' => 'nf_event' ) );
+		self::factory()->post->create_many( 2, array( 'post_type' => 'nfields_event' ) );
 		$controller = new AdminPostTypesController( new PostTypeRegistry(), null, new LocationRules( new CollectionRepository() ) );
-		$request    = new WP_REST_Request( 'PUT', '/nf/v1/admin/post-types/nf_event' );
+		$request    = new WP_REST_Request( 'PUT', '/nfields/v1/admin/post-types/nfields_event' );
 		$request->set_header( 'content-type', 'application/json' );
-		$request->set_body( wp_json_encode( array( 'key' => 'nf_show' ) ) );
-		$request->set_url_params( array( 'key' => 'nf_event' ) );
+		$request->set_body( wp_json_encode( array( 'key' => 'nfields_show' ) ) );
+		$request->set_url_params( array( 'key' => 'nfields_event' ) );
 		$data = $controller->update( $request )->get_data();
-		$this->assertSame( 'nf_show', $data['key'] );
-		$this->assertSame( 'nf_event', $data['renamed_from'] );
+		$this->assertSame( 'nfields_show', $data['key'] );
+		$this->assertSame( 'nfields_event', $data['renamed_from'] );
 		$this->assertSame( '', $data['job'] );
 		$this->assertSame( array( 'publish' => 2 ), $data['orphaned'] );
 	}
@@ -255,14 +255,14 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 	 */
 	public function test_delete_choices_validated(): void {
 		$controller = new AdminPostTypesController( new PostTypeRegistry() );
-		$delete     = new WP_REST_Request( 'DELETE', '/nf/v1/admin/post-types/nf_event' );
-		$delete->set_param( 'key', 'nf_event' );
+		$delete     = new WP_REST_Request( 'DELETE', '/nfields/v1/admin/post-types/nfields_event' );
+		$delete->set_param( 'key', 'nfields_event' );
 		$delete->set_param( 'posts', 'burn' );
-		$this->assertSame( 'nf_post_type_invalid', $controller->delete( $delete )->get_error_code() );
+		$this->assertSame( 'nfields_post_type_invalid', $controller->delete( $delete )->get_error_code() );
 		$delete->set_param( 'posts', 'move' );
-		$this->assertSame( 'nf_post_type_invalid', $controller->delete( $delete )->get_error_code() );
-		$delete->set_param( 'move_to', 'nf_event' );
-		$this->assertSame( 'nf_post_type_invalid', $controller->delete( $delete )->get_error_code() );
+		$this->assertSame( 'nfields_post_type_invalid', $controller->delete( $delete )->get_error_code() );
+		$delete->set_param( 'move_to', 'nfields_event' );
+		$this->assertSame( 'nfields_post_type_invalid', $controller->delete( $delete )->get_error_code() );
 		$this->assertNotEmpty( ( new PostTypeRegistry() )->all(), 'A refused delete keeps the definition.' );
 		$delete->set_param( 'move_to', 'page' );
 		$data = $controller->delete( $delete )->get_data();
@@ -275,14 +275,14 @@ class PostTypeKeyChangeTest extends WP_UnitTestCase {
 	 */
 	public function test_delete_move_refuses_internal_types(): void {
 		$controller = new AdminPostTypesController( new PostTypeRegistry() );
-		$delete     = new WP_REST_Request( 'DELETE', '/nf/v1/admin/post-types/nf_event' );
-		$delete->set_param( 'key', 'nf_event' );
+		$delete     = new WP_REST_Request( 'DELETE', '/nfields/v1/admin/post-types/nfields_event' );
+		$delete->set_param( 'key', 'nfields_event' );
 		$delete->set_param( 'posts', 'move' );
 		foreach ( array( 'attachment', 'wp_block', 'nav_menu_item', 'revision', 'wp_template' ) as $target ) {
 			$delete->set_param( 'move_to', $target );
 			$result = $controller->delete( $delete );
 			$this->assertWPError( $result, $target );
-			$this->assertSame( 'nf_post_type_invalid', $result->get_error_code(), $target );
+			$this->assertSame( 'nfields_post_type_invalid', $result->get_error_code(), $target );
 		}
 		$this->assertNotEmpty( ( new PostTypeRegistry() )->all(), 'A refused delete keeps the definition.' );
 	}

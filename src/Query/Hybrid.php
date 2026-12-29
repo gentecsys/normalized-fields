@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Install\Upgrader;
-use NF\Storage\Status;
+use NFields\Install\Upgrader;
+use NFields\Storage\Status;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Runs on `pre_get_posts` for queries the full short-circuit does not answer. NF conditions (flat `meta_query`
- * clauses, `meta_key`, the `nf` argument and NF-field ordering) are removed from the query and replaced by the IDs the
+ * clauses, `meta_key`, the `nfields` argument and NF-field ordering) are removed from the query and replaced by the IDs the
  * compiler found. Core never reads `wp_postmeta` for an NF field. Anything NF cannot answer exactly returns no rows.
  */
 final class Hybrid {
@@ -39,17 +39,17 @@ final class Hybrid {
 	public const WALK_MAX = 5000000;
 
 	/**
-	 * Rows per read when fetching NF's ID list (filter `nf/hybrid/chunk`, clamped to 50,000).
+	 * Rows per read when fetching NF's ID list (filter `nfields/hybrid/chunk`, clamped to 50,000).
 	 */
 	public const CHUNK = 20000;
 
 	/**
-	 * Number of large mixed lists anonymous web requests read at a time before the next one waits (filter `nf/hybrid/cold_slots`).
+	 * Number of large mixed lists anonymous web requests read at a time before the next one waits (filter `nfields/hybrid/cold_slots`).
 	 */
 	public const COLD_SLOTS = 2;
 
 	/**
-	 * Default for the seconds one request waits for such a slot in all (filter `nf/hybrid/cold_wait`).
+	 * Default for the seconds one request waits for such a slot in all (filter `nfields/hybrid/cold_wait`).
 	 */
 	public const COLD_WAIT = 2;
 
@@ -63,7 +63,7 @@ final class Hybrid {
 	/**
 	 * Object cache group of intersected ID lists.
 	 */
-	public const CACHE_GROUP = 'nf_hybrid';
+	public const CACHE_GROUP = 'nfields_hybrid';
 
 	/**
 	 * Ownership lookups of this request, by post type and key.
@@ -103,7 +103,7 @@ final class Hybrid {
 	/**
 	 * Query arguments NF takes out of a query.
 	 */
-	private const STRIPPED = array( 'meta_query', 'meta_key', 'meta_value', 'meta_value_num', 'meta_compare', 'meta_type', 'nf', 'nf_mode' );
+	private const STRIPPED = array( 'meta_query', 'meta_key', 'meta_value', 'meta_value_num', 'meta_compare', 'meta_type', 'nfields', 'nfields_mode' );
 
 	/**
 	 * Set while a query the short-circuit handed back is run again: the next query skips the short-circuit.
@@ -164,7 +164,7 @@ final class Hybrid {
 		} finally {
 			$this->handedBack = false;
 		}
-		$query->set( 'nf_mode', $again->get( 'nf_mode' ) );
+		$query->set( 'nfields_mode', $again->get( 'nfields_mode' ) );
 		// For `fields => ids` core counts after a posts_pre_query answer, from a statement that is not this query's.
 		$this->totals         ??= new \WeakMap();
 		$this->totals[ $query ] = (int) $again->found_posts;
@@ -228,7 +228,7 @@ final class Hybrid {
 		if ( null !== $this->sql ) {
 			unset( $this->sql[ $query ] );
 		}
-		if ( null !== $query->get( 'nf_mode' ) && '' !== $query->get( 'nf_mode' ) ) {
+		if ( null !== $query->get( 'nfields_mode' ) && '' !== $query->get( 'nfields_mode' ) ) {
 			return;
 		}
 		$skip             = $this->handedBack;
@@ -256,7 +256,7 @@ final class Hybrid {
 			$this->failClosed( $query, 'schema not current' );
 			return;
 		}
-		$cap = max( 1, (int) apply_filters( 'nf/hybrid/id_cap', self::ID_CAP ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$cap = max( 1, (int) apply_filters( 'nfields/hybrid/id_cap', self::ID_CAP ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		try {
 			$spec = null === $split['args'] || null === $type ? null : $this->translator( false )->translate( $split['args'] );
 			$ids  = null;
@@ -269,7 +269,7 @@ final class Hybrid {
 				 * @param \WP_Query $query   Query.
 				 */
 				$filling = $this->context->filling( $full );
-				if ( ! $filling && empty( $vars['suppress_filters'] ) && PreQuery::sqlIsFiltered() && apply_filters( 'nf/hybrid/in_core_query', '' === (string) ( $vars['s'] ?? '' ), $query ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				if ( ! $filling && empty( $vars['suppress_filters'] ) && PreQuery::sqlIsFiltered() && apply_filters( 'nfields/hybrid/in_core_query', '' === (string) ( $vars['s'] ?? '' ), $query ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 					$sql = $this->context->clauses( $full );
 					if ( null !== $sql ) {
 						$this->intoCore( $query, $split, $sql );
@@ -299,7 +299,7 @@ final class Hybrid {
 		if ( $split['ordered'] ) {
 			$query->set( 'orderby', 'post__in' );
 		}
-		$query->set( 'nf_mode', 'hybrid' );
+		$query->set( 'nfields_mode', 'hybrid' );
 	}
 
 	/**
@@ -318,7 +318,7 @@ final class Hybrid {
 		}
 		$sql['vars'] = array_intersect_key( $query->query_vars, array_flip( self::STRIPPED ) );
 		$this->strip( $query, $split );
-		$query->set( 'nf_mode', 'hybrid' );
+		$query->set( 'nfields_mode', 'hybrid' );
 		$this->sql         ??= new \WeakMap();
 		$this->sql[ $query ] = $sql;
 		// Added only now: PreQuery leaves every query to core while anything filters the SQL.
@@ -373,8 +373,8 @@ final class Hybrid {
 		$tree = new \WP_Meta_Query();
 		$tree->parse_query_vars( $vars );
 		try {
-			if ( ! empty( $vars['nf'] ) ) {
-				throw new UnsupportedQueryException( 'The nf argument.' );
+			if ( ! empty( $vars['nfields'] ) ) {
+				throw new UnsupportedQueryException( 'The nfields argument.' );
 			}
 			$sets   = $this->context->metaSet();
 			$set    = $sets->evaluate( (array) $tree->queries, $types );
@@ -394,12 +394,12 @@ final class Hybrid {
 				} else {
 					$query->set( 'post__in', array() === $ids ? array( 0 ) : $ids );
 				}
-				$query->set( 'nf_mode', 'exact' );
+				$query->set( 'nfields_mode', 'exact' );
 				return;
 			}
 			if ( null !== $orders && ! $set['not'] && count( $ids ) <= $cap ) {
 				$this->finish( $query, $sets->sort( $ids, $orders, $types ), true );
-				$query->set( 'nf_mode', 'exact' );
+				$query->set( 'nfields_mode', 'exact' );
 				return;
 			}
 			$per    = empty( $vars['nopaging'] ) ? (int) ( $vars['posts_per_page'] ?? get_option( 'posts_per_page', 10 ) ) : -1;
@@ -410,14 +410,14 @@ final class Hybrid {
 				$this->totals         ??= new \WeakMap();
 				$this->totals[ $query ] = $page['total'];
 				$this->finish( $query, $page['ids'], true, true );
-				$query->set( 'nf_mode', 'exact' );
+				$query->set( 'nfields_mode', 'exact' );
 				return;
 			}
 			// Every object but some, or a meta order: page the list here.
 			if ( ! $set['not'] ) {
 				$all = $this->walk( $query, array_chunk( $ids, $this->chunk() ), true, 0, 0 )['ids'];
 			} else {
-				$max  = max( 1, (int) apply_filters( 'nf/hybrid/set_max', self::SET_MAX ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				$max  = max( 1, (int) apply_filters( 'nfields/hybrid/set_max', self::SET_MAX ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				$core = $this->coreIds( $query, $max + 1, null === $orders );
 				if ( count( $core ) > $max ) {
 					$this->failClosed( $query, 'core side over ' . $max . ' ids' );
@@ -435,7 +435,7 @@ final class Hybrid {
 				$all = array_slice( $all, $offset, $per );
 			}
 			$this->finish( $query, $all, true, true );
-			$query->set( 'nf_mode', 'exact' );
+			$query->set( 'nfields_mode', 'exact' );
 		} catch ( UnsupportedQueryException $e ) {
 			$query->query_vars = $vars;
 			if ( $this->coreAnswers( (array) $tree->queries, $types ) ) {
@@ -757,7 +757,7 @@ final class Hybrid {
 			$query->set( 'paged', 1 );
 			$query->set( 'offset', 0 );
 		}
-		$query->set( 'nf_mode', 'hybrid' );
+		$query->set( 'nfields_mode', 'hybrid' );
 	}
 
 	/**
@@ -773,7 +773,7 @@ final class Hybrid {
 				'fields'              => 'ids',
 				'no_found_rows'       => true,
 				'ignore_sticky_posts' => true,
-				'nf_mode'             => 'core-side',
+				'nfields_mode'        => 'core-side',
 				'paged'               => 1,
 				'offset'              => 0,
 				'nopaging'            => false,
@@ -782,12 +782,12 @@ final class Hybrid {
 	}
 
 	/**
-	 * Rows per read (filter `nf/hybrid/chunk`).
+	 * Rows per read (filter `nfields/hybrid/chunk`).
 	 *
 	 * @return int
 	 */
 	private function chunk(): int {
-		return max( 1, min( 50000, (int) apply_filters( 'nf/hybrid/chunk', self::CHUNK ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return max( 1, min( 50000, (int) apply_filters( 'nfields/hybrid/chunk', self::CHUNK ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
@@ -981,7 +981,7 @@ final class Hybrid {
 	 * @return void
 	 */
 	private function intersect( \WP_Query $query, QuerySpec $full, array $split, int $offset, int $per ): void {
-		$max     = max( 1, (int) apply_filters( 'nf/hybrid/set_max', self::WALK_MAX ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$max     = max( 1, (int) apply_filters( 'nfields/hybrid/set_max', self::WALK_MAX ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$ordered = (bool) $split['ordered'];
 		$key     = $this->cacheKey( $query, $full, array( $ordered, $max, $offset, $per ) );
 		$page    = null === $key ? false : wp_cache_get( $key, self::CACHE_GROUP );
@@ -992,7 +992,7 @@ final class Hybrid {
 				// The request it waited for may have read the same list.
 				$page = null !== $key && $this->waited > $waited ? wp_cache_get( $key, self::CACHE_GROUP, true ) : false;
 				if ( ! is_array( $page ) ) {
-					$page = $this->walk( $query, $this->nfChunks( $full, $max ), $ordered, $offset, $per );
+					$page = $this->walk( $query, $this->nfieldsChunks( $full, $max ), $ordered, $offset, $per );
 				}
 			} finally {
 				$this->releaseSlot( $slot );
@@ -1016,7 +1016,7 @@ final class Hybrid {
 	 * @return \Generator<int,int[]>
 	 * @throws \RuntimeException When there are more than `$max`, or the list changes during the read.
 	 */
-	private function nfChunks( QuerySpec $full, int $max ): \Generator {
+	private function nfieldsChunks( QuerySpec $full, int $max ): \Generator {
 		$chunk = $this->chunk();
 		$have  = 0;
 		$after = null;
@@ -1049,8 +1049,8 @@ final class Hybrid {
 		if ( is_user_logged_in() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 			return null;
 		}
-		$slots = max( 1, min( 16, (int) apply_filters( 'nf/hybrid/cold_slots', self::COLD_SLOTS ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		$most  = max( 0.0, min( 10.0, (float) apply_filters( 'nf/hybrid/cold_wait', self::COLD_WAIT ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$slots = max( 1, min( 16, (int) apply_filters( 'nfields/hybrid/cold_slots', self::COLD_SLOTS ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$most  = max( 0.0, min( 10.0, (float) apply_filters( 'nfields/hybrid/cold_wait', self::COLD_WAIT ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$start = microtime( true );
 		$past  = $this->waited;
 		for ( ;; ) {
@@ -1070,7 +1070,7 @@ final class Hybrid {
 		 *
 		 * @param \WP_Query $query Query.
 		 */
-		do_action( 'nf/hybrid/busy', $query ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/hybrid/busy', $query ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return null;
 	}
 
@@ -1118,7 +1118,7 @@ final class Hybrid {
 	 * @return bool
 	 */
 	private function isPure( array $vars ): bool {
-		$ok   = array( 'post_type', 'post_status', 'posts_per_page', 'paged', 'offset', 'nopaging', 'order', 'orderby', 'nf_mode', 'nf_count', 'no_found_rows', 'cache_results', 'update_post_term_cache', 'update_post_meta_cache', 'lazy_load_term_meta', 'update_menu_item_cache', 'ignore_sticky_posts', 'suppress_filters', 'fields', 'perm', 'comments_per_page' );
+		$ok   = array( 'post_type', 'post_status', 'posts_per_page', 'paged', 'offset', 'nopaging', 'order', 'orderby', 'nfields_mode', 'nfields_count', 'no_found_rows', 'cache_results', 'update_post_term_cache', 'update_post_meta_cache', 'lazy_load_term_meta', 'update_menu_item_cache', 'ignore_sticky_posts', 'suppress_filters', 'fields', 'perm', 'comments_per_page' );
 		$zero = array( 'p', 'page', 'page_id', 'attachment_id', 'm', 'year', 'monthnum', 'day', 'w', 'hour', 'minute', 'second', 'tag_id', 'posts_per_archive_page' );
 		foreach ( $vars as $name => $value ) {
 			if ( in_array( $name, $ok, true ) || ( in_array( $name, $zero, true ) && ( 0 === $value || '0' === $value ) ) ) {
@@ -1214,17 +1214,17 @@ final class Hybrid {
 		if ( $or && array() !== $nf && array() !== $core ) {
 			$bad = true; // OR between an NF clause and a core clause cannot be split.
 		}
-		$key     = $vars['meta_key'] ?? '';
-		$nf_key  = $owns( $key );
-		$nf_arg  = isset( $vars['nf'] ) && is_array( $vars['nf'] ) && array() !== $vars['nf'];
-		$orderby = $vars['orderby'] ?? '';
-		if ( array() === $nf && ! $nf_key && ! $nf_arg && ! $bad ) {
+		$key         = $vars['meta_key'] ?? '';
+		$nfields_key = $owns( $key );
+		$nfields_arg = isset( $vars['nfields'] ) && is_array( $vars['nfields'] ) && array() !== $vars['nfields'];
+		$orderby     = $vars['orderby'] ?? '';
+		if ( array() === $nf && ! $nfields_key && ! $nfields_arg && ! $bad ) {
 			return null;
 		}
-		$ordered = $nf_arg && isset( $vars['nf']['orderby'] );
+		$ordered = $nfields_arg && isset( $vars['nfields']['orderby'] );
 		$by_meta = self::metaSorts( $orderby );
 		if ( ! $ordered && array() !== $by_meta ) {
-			if ( $nf_key || ( '' === $key && array() === $core && array() !== $nf ) ) {
+			if ( $nfields_key || ( '' === $key && array() === $core && array() !== $nf ) ) {
 				$ordered = true;
 			} elseif ( ( '' === $key && array() !== $nf ) || array() !== array_intersect( $by_meta, array_map( 'strval', array_keys( $nf ) ) ) ) {
 				$bad = true; // Sorted by a clause of one side while the other has clauses too.
@@ -1237,20 +1237,20 @@ final class Hybrid {
 				$value_used = true;
 			}
 		}
-		if ( ! $bad && ! ( $nf_key && $value_used ) ) {
+		if ( ! $bad && ! ( $nfields_key && $value_used ) ) {
 			$args = array(
 				'post_type'   => $type,
 				'post_status' => 'publish',
 				'nopaging'    => true,
 				'meta_query'  => ( $or ? array( 'relation' => 'OR' ) : array() ) + $nf,
 			);
-			if ( $nf_key ) {
+			if ( $nfields_key ) {
 				$args['meta_key'] = $key;
 			}
-			if ( $nf_arg ) {
-				$args['nf'] = $vars['nf'];
+			if ( $nfields_arg ) {
+				$args['nfields'] = $vars['nfields'];
 			}
-			if ( $ordered && ! ( $nf_arg && isset( $vars['nf']['orderby'] ) ) ) {
+			if ( $ordered && ! ( $nfields_arg && isset( $vars['nfields']['orderby'] ) ) ) {
 				$args['orderby'] = $orderby;
 				$args['order']   = $vars['order'] ?? 'DESC';
 			}
@@ -1262,7 +1262,7 @@ final class Hybrid {
 		return array(
 			'args'       => $args,
 			'meta_query' => $rest,
-			'strip_key'  => $nf_key,
+			'strip_key'  => $nfields_key,
 			'ordered'    => $ordered,
 		);
 	}
@@ -1343,7 +1343,7 @@ final class Hybrid {
 			$query->set( 'meta_compare', '' );
 			$query->set( 'meta_type', '' );
 		}
-		$query->set( 'nf', null );
+		$query->set( 'nfields', null );
 	}
 
 	/**
@@ -1355,14 +1355,14 @@ final class Hybrid {
 	 */
 	private function failClosed( \WP_Query $query, string $reason ): void {
 		$query->set( 'post__in', array( 0 ) );
-		$query->set( 'nf_mode', 'hybrid-failed' );
+		$query->set( 'nfields_mode', 'hybrid-failed' );
 		/**
 		 * Fires when a hybrid query returned no rows because NF could not answer it.
 		 *
 		 * @param string    $reason Reason.
 		 * @param \WP_Query $query  Query.
 		 */
-		do_action( 'nf/hybrid/failed', $reason, $query ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/hybrid/failed', $reason, $query ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 			_doing_it_wrong( __CLASS__, esc_html( 'NF could not answer a query on its fields (' . $reason . '); it returned no rows.' ), '1.0.0' );
 		}

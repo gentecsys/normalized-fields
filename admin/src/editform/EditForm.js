@@ -28,7 +28,7 @@ import {
 } from './formHelpers';
 
 /** Id of the block editor notice shown while the fields are not saved. */
-const FIELDS_NOTICE = 'nf-fields-not-saved';
+const FIELDS_NOTICE = 'nfields-fields-not-saved';
 
 /**
  * Selector for the block editor's save state; both are undefined in the classic editor.
@@ -57,11 +57,11 @@ function carryValues( mounts, values ) {
 	if ( ! host ) {
 		return;
 	}
-	let input = host.querySelector( 'input[name="nf_new_values"]' );
+	let input = host.querySelector( 'input[name="nfields_new_values"]' );
 	if ( ! input ) {
 		input = document.createElement( 'input' );
 		input.type = 'hidden';
-		input.name = 'nf_new_values';
+		input.name = 'nfields_new_values';
 		host.appendChild( input );
 	}
 	input.value = JSON.stringify( values );
@@ -108,7 +108,7 @@ export default function EditForm( {
 	// The values the form opened with; they differ from the saved ones where PHP code filled a field in.
 	const opened = useRef( {} );
 	const live = useRef( { form: null, values: {} } );
-	const base = `/nf/v1/admin/objects/${ type }/${ id }`;
+	const base = `/nfields/v1/admin/objects/${ type }/${ id }`;
 	const query = menu > 0 ? `?menu=${ menu }` : '';
 
 	useEffect( () => {
@@ -208,7 +208,7 @@ export default function EditForm( {
 		return undefined;
 	}, [ form, values, compatSource ] );
 	useEffect(
-		() => () => window.nfAcfCompat?.clear( compatSource ),
+		() => () => window.nfieldsAcfCompat?.clear( compatSource ),
 		[ compatSource ]
 	);
 
@@ -239,7 +239,7 @@ export default function EditForm( {
 				'postType',
 				editor.getCurrentPostType(),
 				id
-			)?.nf;
+			)?.nfields;
 		},
 		[ isPost, id ]
 	);
@@ -409,7 +409,7 @@ export default function EditForm( {
 				const help = mount.instructions === 'field' ? 'field' : 'label';
 				return createPortal(
 					<div
-						className={ `nf-edit-form nf-labels--${ labels } nf-instructions--${ help }` }
+						className={ `nfields-edit-form nfields-labels--${ labels } nfields-instructions--${ help }` }
 					>
 						{ loadError && mount === mounts[ 0 ] && (
 							<Notice status="error" isDismissible={ false }>
@@ -419,14 +419,14 @@ export default function EditForm( {
 						{ canFill && mount === mounts[ 0 ] && (
 							<AiFillPanel base={ base } onResult={ fillForm } />
 						) }
-						<fieldset className="nf-edit-collection">
+						<fieldset className="nfields-edit-collection">
 							<legend className="screen-reader-text">
 								{ collection.title }
 							</legend>
 							{ collection.fields.map( ( field ) => (
 								<FieldControl
 									key={ field.key }
-									idBase={ `nf-edit-${ type }-${ id }` }
+									idBase={ `nfields-edit-${ type }-${ id }` }
 									field={ field }
 									value={ values[ field.key ] }
 									errors={ errors }

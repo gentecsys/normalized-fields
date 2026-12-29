@@ -7,7 +7,7 @@
 
 // phpcs:disable WordPress.NamingConventions.ValidVariableName,WordPress.WP.AlternativeFunctions -- config properties are camelCase; a temp file stands in for a CA bundle.
 
-use NF\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConfig;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -23,7 +23,7 @@ class PgsqlRootCertTest extends TestCase {
 	 * @return PgsqlConfig
 	 */
 	private function config( string $mode, string $cert = '' ): PgsqlConfig {
-		return new PgsqlConfig( 'verify-full' === $mode || 'verify-ca' === $mode ? 'db.example.com' : '127.0.0.1', 'nf', 'u', 'p', 5432, $mode, $cert );
+		return new PgsqlConfig( 'verify-full' === $mode || 'verify-ca' === $mode ? 'db.example.com' : '127.0.0.1', 'nfields', 'u', 'p', 5432, $mode, $cert );
 	}
 
 	/**

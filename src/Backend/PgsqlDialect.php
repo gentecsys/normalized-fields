@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Backend;
+namespace NFields\Backend;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -43,7 +43,7 @@ final class PgsqlDialect implements DialectInterface {
 		$all   = array_merge( $keyColumns, $valueColumns );
 		$cols  = implode( ', ', array_map( array( $this, 'quoteIdentifier' ), $all ) );
 		$marks = implode( ', ', array_fill( 0, count( $all ), '?' ) );
-		if ( str_starts_with( $table, 'nf_' ) && ! in_array( 'site_id', $keyColumns, true ) ) {
+		if ( str_starts_with( $table, 'nfields_' ) && ! in_array( 'site_id', $keyColumns, true ) ) {
 			$keyColumns = array_merge( array( 'site_id' ), $keyColumns ); // Every key leads with site_id; the column itself is filled by the table default.
 		}
 		$keys   = implode( ', ', array_map( array( $this, 'quoteIdentifier' ), $keyColumns ) );
@@ -212,6 +212,6 @@ final class PgsqlDialect implements DialectInterface {
 	public function prefixMatch( string $expr, string $prefix, array &$params ): string {
 		$params[] = max( 1, mb_strlen( $prefix ) );
 		$params[] = $prefix;
-		return "LEFT({$expr}, CAST(? AS integer)) = CAST(? AS text) COLLATE \"nf_ci\"";
+		return "LEFT({$expr}, CAST(? AS integer)) = CAST(? AS text) COLLATE \"nfields_ci\"";
 	}
 }

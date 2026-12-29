@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Migration\StoredDefinitions;
+use NFields\Migration\StoredDefinitions;
 
 /**
  * Builds nested groups from ACF posts and JSON files.

@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * Loads the Query Loop editor script and hands it the post types and the fields that may be filtered or sorted.
@@ -71,11 +71,11 @@ final class QueryLoopEditor {
 		}
 		$asset = require $assetFile;
 		$url   = plugins_url( 'admin/build/', dirname( __DIR__, 2 ) . '/normalized-fields.php' );
-		wp_enqueue_script( 'nf-query-loop', $url . 'query-loop.js', (array) $asset['dependencies'], (string) $asset['version'], true );
+		wp_enqueue_script( 'nfields-query-loop', $url . 'query-loop.js', (array) $asset['dependencies'], (string) $asset['version'], true );
 		if ( is_readable( $dir . 'query-loop.css' ) ) {
-			wp_enqueue_style( 'nf-query-loop', $url . 'query-loop.css', array( 'wp-components' ), (string) $asset['version'] );
+			wp_enqueue_style( 'nfields-query-loop', $url . 'query-loop.css', array( 'wp-components' ), (string) $asset['version'] );
 		}
-		wp_add_inline_script( 'nf-query-loop', 'window.nfQueryLoop = ' . wp_json_encode( array( 'postTypes' => $types ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
-		wp_set_script_translations( 'nf-query-loop', 'normalized-fields' );
+		wp_add_inline_script( 'nfields-query-loop', 'window.nfieldsQueryLoop = ' . wp_json_encode( array( 'postTypes' => $types ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+		wp_set_script_translations( 'nfields-query-loop', 'normalized-fields' );
 	}
 }

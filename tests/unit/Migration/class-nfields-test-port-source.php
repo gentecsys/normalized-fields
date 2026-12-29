@@ -5,12 +5,12 @@
  * @package NF
  */
 
-use NF\Migration\AcfSource;
+use NFields\Migration\AcfSource;
 
 /**
  * Source double: fixed groups, ACF "available".
  */
-class NF_Test_Port_Source extends AcfSource {
+class NFIELDS_Test_Port_Source extends AcfSource {
 
 	/**
 	 * Whether ACF is loaded.

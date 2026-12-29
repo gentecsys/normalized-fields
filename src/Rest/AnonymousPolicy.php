@@ -8,7 +8,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * Hooked by the REST server. Reads only: nothing is written on this path.
@@ -44,7 +44,7 @@ final class AnonymousPolicy {
 		if ( null !== $result || ! $request instanceof \WP_REST_Request || ! LimitScope::limited() ) {
 			return $result;
 		}
-		if ( 1 !== preg_match( '#^/+nf/v1/(query|facets)/([^/]+)/*$#', strtolower( rawurldecode( $request->get_route() ) ), $m ) ) {
+		if ( 1 !== preg_match( '#^/+nfields/v1/(query|facets)/([^/]+)/*$#', strtolower( rawurldecode( $request->get_route() ) ), $m ) ) {
 			return $result;
 		}
 		if ( 'GET' !== $request->get_method() && 'HEAD' !== $request->get_method() ) {
@@ -68,7 +68,7 @@ final class AnonymousPolicy {
 			return $result;
 		}
 		$params = $request->get_query_params();
-		$max    = max( 1, (int) apply_filters( 'nf/rest/max_values', 20 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$max    = max( 1, (int) apply_filters( 'nfields/rest/max_values', 20 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$check  = Profile::check( $this->query->profileFor( $m[2] ), $params, $max );
 		if ( null !== $check['error'] ) {
 			return $this->refusal( $check['error'] );
@@ -82,7 +82,7 @@ final class AnonymousPolicy {
 	}
 
 	/**
-	 * 400 `nf_rest_query_not_allowed`, cacheable for 60 seconds.
+	 * 400 `nfields_rest_query_not_allowed`, cacheable for 60 seconds.
 	 *
 	 * @param string $message Reason.
 	 * @return \WP_REST_Response
@@ -90,7 +90,7 @@ final class AnonymousPolicy {
 	private function refusal( string $message ): \WP_REST_Response {
 		$response = new \WP_REST_Response(
 			array(
-				'code'    => 'nf_rest_query_not_allowed',
+				'code'    => 'nfields_rest_query_not_allowed',
 				'message' => $message,
 				'data'    => array( 'status' => 400 ),
 			),

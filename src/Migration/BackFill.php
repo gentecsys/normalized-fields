@@ -7,13 +7,13 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Core\Ownership;
-use NF\Core\Stage;
-use NF\Plugin;
-use NF\Storage\DataTable;
-use NF\Storage\ObjectType;
+use NFields\Core\Ownership;
+use NFields\Core\Stage;
+use NFields\Plugin;
+use NFields\Storage\DataTable;
+use NFields\Storage\ObjectType;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -165,7 +165,7 @@ final class BackFill {
 				$kind = 'deleted';
 			}
 		} catch ( \Throwable $e ) {
-			do_action( 'nf/backfill/error', $e, $field, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/backfill/error', $e, $field, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$kind = 'failed';
 		}
 		++$report[ $kind ];
@@ -217,7 +217,7 @@ final class BackFill {
 		if ( null !== $this->fieldsOf ) {
 			return (array) ( $this->fieldsOf )( $collection );
 		}
-		return \NF\Plugin::registeredFields( $collection );
+		return \NFields\Plugin::registeredFields( $collection );
 	}
 
 	/**
@@ -305,7 +305,7 @@ final class BackFill {
 		$keys  = array_values( array_unique( $keys ) );
 		$names = array_values( array_unique( $names ) );
 		$found = array();
-		foreach ( $this->nfObjects( $keys ) as [ $type, $id ] ) {
+		foreach ( $this->nfieldsObjects( $keys ) as [ $type, $id ] ) {
 			$found[ $type ][ $id ] = true;
 		}
 		foreach ( $this->acfObjects( $names, $keys ) as [ $type, $id ] ) {
@@ -369,11 +369,11 @@ final class BackFill {
 	 * @param string[] $keys Top-level field keys.
 	 * @return array<int,array{0:int,1:int}> Object type value and ID.
 	 */
-	private function nfObjects( array $keys ): array {
+	private function nfieldsObjects( array $keys ): array {
 		$db       = Plugin::db();
 		$children = array();
 		$ids      = array();
-		foreach ( $db->select( 'SELECT field_id, field_key, parent_id FROM ' . $db->table( 'nf_fields' ) ) as $row ) {
+		foreach ( $db->select( 'SELECT field_id, field_key, parent_id FROM ' . $db->table( 'nfields_fields' ) ) as $row ) {
 			$children[ (int) $row['parent_id'] ][] = (int) $row['field_id'];
 			if ( 0 === (int) $row['parent_id'] && in_array( (string) $row['field_key'], $keys, true ) ) {
 				$ids[] = (int) $row['field_id'];
@@ -390,7 +390,7 @@ final class BackFill {
 		$in     = implode( ', ', array_fill( 0, count( $ids ), '?' ) );
 		$parts  = array();
 		$params = array();
-		$tables = array( 'nf_rows' );
+		$tables = array( 'nfields_rows' );
 		foreach ( DataTable::cases() as $t ) {
 			if ( $t->hasValues() ) {
 				$tables[] = $t->table();

@@ -9,12 +9,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ResetsDefinitions.php';
 
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionReader;
-use NF\Install\Upgrader;
-use NF\PostTypes\PostTypeRegistry;
-use NF\PostTypes\PostTypeValidator;
-use NF\Taxonomies\TaxonomyRegistry;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionReader;
+use NFields\Install\Upgrader;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\PostTypes\PostTypeValidator;
+use NFields\Taxonomies\TaxonomyRegistry;
 
 /**
  * Registries on the definitions table.
@@ -36,7 +36,7 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		$this->reset_definitions();
-		foreach ( array( 'nf_post_types', 'nf_post_types_compiled', 'nf_taxonomies', 'nf_taxonomies_compiled' ) as $name ) {
+		foreach ( array( 'nfields_post_types', 'nfields_post_types_compiled', 'nfields_taxonomies', 'nfields_taxonomies_compiled' ) as $name ) {
 			delete_option( $name );
 		}
 		$this->written = array();
@@ -83,9 +83,9 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 		$this->assertIsArray( $types->save( $this->input( 'nfdr_book', 'Book', 'Books' ) ) );
 		$taxes = new TaxonomyRegistry();
 		$this->assertIsArray( $taxes->save( $this->input( 'nfdr_genre', 'Genre', 'Genres', array( 'object_types' => array( 'post' ) ) ) ) );
-		$names = array_intersect( $this->written, array( 'nf_post_types', 'nf_post_types_compiled', 'nf_taxonomies', 'nf_taxonomies_compiled' ) );
+		$names = array_intersect( $this->written, array( 'nfields_post_types', 'nfields_post_types_compiled', 'nfields_taxonomies', 'nfields_taxonomies_compiled' ) );
 		$this->assertSame( array(), array_values( $names ) );
-		$rows = nf_db()->select( 'SELECT def_key FROM ' . nf_db()->table( 'nf_definitions' ) . ' WHERE kind = ?', array( 'post_type' ) );
+		$rows = nfields_db()->select( 'SELECT def_key FROM ' . nfields_db()->table( 'nfields_definitions' ) . ' WHERE kind = ?', array( 'post_type' ) );
 		$this->assertSame( 'nfdr_book', $rows[0]['def_key'] );
 		$this->assertArrayHasKey( 'nfdr_book', PostTypeRegistry::compiled() );
 		$this->assertArrayHasKey( 'nfdr_genre', TaxonomyRegistry::compiled() );
@@ -131,16 +131,16 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 			'plural'   => 'Olds',
 			'active'   => true,
 		) + PostTypeValidator::defaults();
-		update_option( 'nf_post_types', array( 'nfdr_old' => $def ), false );
-		update_option( 'nf_post_types_compiled', array( 'nfdr_old' => PostTypeRegistry::args( $def ) ), true );
+		update_option( 'nfields_post_types', array( 'nfdr_old' => $def ), false );
+		update_option( 'nfields_post_types_compiled', array( 'nfdr_old' => PostTypeRegistry::args( $def ) ), true );
 		DefinitionReader::forget();
 		$this->assertSame( array( 'nfdr_old' ), array_keys( ( new PostTypeRegistry() )->all() ) );
 		$this->assertSame( array( 'nfdr_old' ), array_keys( PostTypeRegistry::compiled() ) );
 
 		( new PostTypeRegistry() )->save( $this->input( 'nfdr_new', 'New', 'News' ) );
 		DefinitionReader::forget();
-		$this->assertFalse( get_option( 'nf_post_types' ) );
-		$this->assertFalse( get_option( 'nf_post_types_compiled' ) );
+		$this->assertFalse( get_option( 'nfields_post_types' ) );
+		$this->assertFalse( get_option( 'nfields_post_types_compiled' ) );
 		$this->assertSame( array( 'nfdr_new', 'nfdr_old' ), array_keys( ( new PostTypeRegistry() )->all() ) );
 	}
 
@@ -151,7 +151,7 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 		update_option( Upgrader::OPTION, 0 );
 		$result = ( new PostTypeRegistry() )->save( $this->input( 'nfdr_late', 'Late', 'Lates' ) );
 		$this->assertWPError( $result );
-		$this->assertSame( 'nf_definitions_unavailable', $result->get_error_code() );
+		$this->assertSame( 'nfields_definitions_unavailable', $result->get_error_code() );
 		$result = ( new TaxonomyRegistry() )->save( $this->input( 'nfdr_late', 'Late', 'Lates', array( 'object_types' => array( 'post' ) ) ) );
 		$this->assertWPError( $result );
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
@@ -163,10 +163,10 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 	 * Collections and options pages are saved to the table and no option is written.
 	 */
 	public function test_collections_and_options_pages_save_to_the_table(): void {
-		delete_option( 'nf_collections' );
-		delete_option( 'nf_options_pages' );
+		delete_option( 'nfields_collections' );
+		delete_option( 'nfields_options_pages' );
 		$this->written = array();
-		( new \NF\Collections\CollectionRepository() )->save(
+		( new \NFields\Collections\CollectionRepository() )->save(
 			array(
 				'key'    => 'group_x',
 				'title'  => 'X',
@@ -179,12 +179,12 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		( new \NF\Admin\OptionsPageRegistry() )->save( array( 'title' => 'Site Settings' ) );
+		( new \NFields\Admin\OptionsPageRegistry() )->save( array( 'title' => 'Site Settings' ) );
 		$this->assertArrayHasKey( 'group_x', DefinitionReader::all( DefinitionKind::Collection ) );
-		$this->assertSame( 'text', ( new \NF\Collections\CollectionRepository() )->get( 'group_x' )['fields'][0]['type'] );
+		$this->assertSame( 'text', ( new \NFields\Collections\CollectionRepository() )->get( 'group_x' )['fields'][0]['type'] );
 		$this->assertArrayHasKey( 'site-settings', DefinitionReader::all( DefinitionKind::OptionsPage ) );
-		$this->assertNotContains( 'nf_collections', $this->written );
-		$this->assertNotContains( 'nf_options_pages', $this->written );
+		$this->assertNotContains( 'nfields_collections', $this->written );
+		$this->assertNotContains( 'nfields_options_pages', $this->written );
 	}
 
 	/**
@@ -192,7 +192,7 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 	 */
 	public function test_legacy_collection_option_is_read_then_moved(): void {
 		update_option(
-			'nf_collections',
+			'nfields_collections',
 			array(
 				'group_old' => array(
 					'key'    => 'group_old',
@@ -203,7 +203,7 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 			false
 		);
 		DefinitionReader::forget();
-		$repo = new \NF\Collections\CollectionRepository();
+		$repo = new \NFields\Collections\CollectionRepository();
 		$this->assertNotNull( $repo->get( 'group_old' ) );
 		$repo->save(
 			array(
@@ -212,7 +212,7 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 				'fields' => array(),
 			)
 		);
-		$this->assertFalse( get_option( 'nf_collections' ) );
+		$this->assertFalse( get_option( 'nfields_collections' ) );
 		$this->assertSame( array( 'group_new', 'group_old' ), array_keys( $repo->all() ) );
 		$this->assertTrue( DefinitionReader::all( DefinitionKind::Collection )['group_old']['active'] );
 		$this->assertTrue( $repo->delete( 'group_old' ) );
@@ -224,7 +224,7 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 	 */
 	public function test_saves_fail_when_the_schema_is_behind(): void {
 		update_option( Upgrader::OPTION, 1 );
-		$saved = ( new \NF\Collections\CollectionRepository() )->save(
+		$saved = ( new \NFields\Collections\CollectionRepository() )->save(
 			array(
 				'key'    => 'group_z',
 				'title'  => 'Z',
@@ -232,9 +232,9 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertFalse( $saved );
-		$page = ( new \NF\Admin\OptionsPageRegistry() )->save( array( 'title' => 'Blocked' ) );
+		$page = ( new \NFields\Admin\OptionsPageRegistry() )->save( array( 'title' => 'Blocked' ) );
 		$this->assertWPError( $page );
-		$this->assertSame( 'nf_definitions_unavailable', $page->get_error_code() );
+		$this->assertSame( 'nfields_definitions_unavailable', $page->get_error_code() );
 	}
 
 	/**
@@ -244,7 +244,7 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 		$kind = DefinitionKind::PostType;
 		$this->assertTrue( DefinitionReader::put( $kind, 'a', array( 'label' => 'A' ) ) );
 		DefinitionReader::all( $kind ); // Warm the request cache.
-		( new \NF\Definitions\DefinitionStore( nf_db() ) )->put( $kind, 'b', array( 'label' => 'B' ) );
+		( new \NFields\Definitions\DefinitionStore( nfields_db() ) )->put( $kind, 'b', array( 'label' => 'B' ) );
 		$this->assertTrue( DefinitionReader::put( $kind, 'c', array( 'label' => 'C' ) ) );
 		DefinitionReader::forget();
 		$this->assertSame( array( 'a', 'b', 'c' ), array_keys( DefinitionReader::all( $kind ) ) );
@@ -258,7 +258,7 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 		DefinitionReader::put( $kind, 'a', array( 'label' => 'A' ) );
 		DefinitionReader::put( $kind, 'c', array( 'label' => 'C' ) );
 		DefinitionReader::all( $kind );
-		( new \NF\Definitions\DefinitionStore( nf_db() ) )->put( $kind, 'b', array( 'label' => 'B' ) );
+		( new \NFields\Definitions\DefinitionStore( nfields_db() ) )->put( $kind, 'b', array( 'label' => 'B' ) );
 		$this->assertTrue( DefinitionReader::remove( $kind, 'a' ) );
 		DefinitionReader::forget();
 		$this->assertSame( array( 'b', 'c' ), array_keys( DefinitionReader::all( $kind ) ) );
@@ -269,10 +269,10 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 	 * listeners get it too.
 	 */
 	public function test_registries_keep_rows_added_behind_the_cache(): void {
-		$store = new \NF\Definitions\DefinitionStore( nf_db() );
+		$store = new \NFields\Definitions\DefinitionStore( nfields_db() );
 		$types = new PostTypeRegistry();
 		$taxes = new TaxonomyRegistry();
-		$pages = new \NF\Admin\OptionsPageRegistry();
+		$pages = new \NFields\Admin\OptionsPageRegistry();
 		$types->save( $this->input( 'nfdr_one', 'One', 'Ones' ) );
 		$taxes->save( $this->input( 'nfdr_tax', 'Tax', 'Taxes', array( 'object_types' => array( 'post' ) ) ) );
 		$pages->save( array( 'title' => 'Parent page' ) );
@@ -285,7 +285,7 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 		$seen = array();
 		foreach ( array( 'post_types', 'taxonomies', 'options_pages' ) as $name ) {
 			add_action(
-				"nf/$name/saved",
+				"nfields/$name/saved",
 				static function ( array $stored ) use ( &$seen, $name ): void {
 					$seen[ $name ] = array_map( 'strval', array_keys( $stored ) );
 				}
@@ -336,10 +336,10 @@ class DefinitionReaderTest extends WP_UnitTestCase {
 				'fields' => array(),
 			);
 		}
-		update_option( 'nf_collections', $defs, false );
+		update_option( 'nfields_collections', $defs, false );
 		DefinitionReader::forget();
 		$this->assertTrue( DefinitionReader::remove( DefinitionKind::Collection, 'group_a' ) );
-		$this->assertFalse( get_option( 'nf_collections' ) );
+		$this->assertFalse( get_option( 'nfields_collections' ) );
 		$this->assertSame( array( 'group_b' ), array_keys( DefinitionReader::all( DefinitionKind::Collection ) ) );
 	}
 }

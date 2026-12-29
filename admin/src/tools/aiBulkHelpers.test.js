@@ -35,7 +35,7 @@ test( 'offers the right buttons', () => {
 	assert.equal( h.actionsFor( view( { paused: true } ) ).resume, true );
 	const off = view( {
 		status: 'done',
-		stopped: 'nf_ai_unavailable',
+		stopped: 'nfields_ai_unavailable',
 		can_undo: true,
 	} );
 	assert.deepEqual( h.actionsFor( off ), {

@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Backend;
+namespace NFields\Backend;
 
 use Closure;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Backend\Pgsql\PgsqlUnavailableException;
-use NF\Install\Pgsql\PgsqlSchema;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Backend\Pgsql\PgsqlUnavailableException;
+use NFields\Install\Pgsql\PgsqlSchema;
 use PDO;
 use PDOException;
 
@@ -61,7 +61,7 @@ final class PgsqlBackend implements BackendInterface {
 	private int $insertId = 0;
 
 	/**
-	 * Site the open transaction is scoped to (nf.site_id), null before the first statement.
+	 * Site the open transaction is scoped to (nfields.site_id), null before the first statement.
 	 *
 	 * @var int|null
 	 */
@@ -114,12 +114,12 @@ final class PgsqlBackend implements BackendInterface {
 	/**
 	 * Table name. The schema comes from the connection's search_path, so the logical name is the physical one.
 	 *
-	 * @param string $logical Logical name, e.g. nf_int.
+	 * @param string $logical Logical name, e.g. nfields_int.
 	 * @return string
 	 * @throws \InvalidArgumentException When the name is invalid.
 	 */
 	public function table( string $logical ): string {
-		if ( ! preg_match( '/^nf_[a-z_]+$/', $logical ) ) {
+		if ( ! preg_match( '/^nfields_[a-z_]+$/', $logical ) ) {
 			throw new \InvalidArgumentException( 'Invalid NF table name.' );
 		}
 		return $logical;
@@ -216,7 +216,7 @@ final class PgsqlBackend implements BackendInterface {
 	public function transaction( callable $fn ): mixed {
 		if ( $this->depth > 0 && null !== $this->pdo ) {
 			// An inner call is a savepoint: if it fails and the caller catches that, the outer transaction stays usable.
-			$name = 'nf_sp_' . $this->depth;
+			$name = 'nfields_sp_' . $this->depth;
 			++$this->depth;
 			$this->pdo->exec( 'SAVEPOINT ' . $name );
 			try {
@@ -368,16 +368,16 @@ final class PgsqlBackend implements BackendInterface {
 		// Inside transaction(): a failed statement must not poison the transaction for a caller that catches it.
 		$pdo = $this->pdo;
 		$this->scopeTo( $pdo, $this->siteId() ); // Before the savepoint, so a rolled back statement does not undo it.
-		$pdo->exec( 'SAVEPOINT nf_stmt' );
+		$pdo->exec( 'SAVEPOINT nfields_stmt' );
 		try {
 			$result = $work( $pdo );
-			$pdo->exec( 'RELEASE SAVEPOINT nf_stmt' );
+			$pdo->exec( 'RELEASE SAVEPOINT nfields_stmt' );
 			return $result;
 		} catch ( PDOException $e ) {
 			if ( PgsqlConnection::isOutage( $e ) ) {
 				throw $e; // The connection layer classifies it when the outer transaction unwinds.
 			}
-			$pdo->exec( 'ROLLBACK TO SAVEPOINT nf_stmt' );
+			$pdo->exec( 'ROLLBACK TO SAVEPOINT nfields_stmt' );
 			throw $this->scrub( $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		}
 	}
@@ -395,7 +395,7 @@ final class PgsqlBackend implements BackendInterface {
 		if ( $this->pdo === $pdo && $this->scope === $site ) {
 			return;
 		}
-		$pdo->query( "SELECT set_config('nf.site_id', '" . $site . "', true)" ); // $site is an int.
+		$pdo->query( "SELECT set_config('nfields.site_id', '" . $site . "', true)" ); // $site is an int.
 		if ( $this->pdo === $pdo ) {
 			$this->scope = $site;
 		}

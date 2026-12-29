@@ -9,8 +9,8 @@
 
 declare(strict_types=1);
 
-use NF\SchemaIO\SchemaExporter;
-use NF\SchemaIO\SchemaReader;
+use NFields\SchemaIO\SchemaExporter;
+use NFields\SchemaIO\SchemaReader;
 
 /**
  * A field of every type ACF has, exported as ACF's Tools screen does it.
@@ -29,13 +29,13 @@ class SchemaReaderExportTest extends WP_UnitTestCase {
 		$this->assertGreaterThan( 25, count( $fields ) );
 		acf_import_field_group(
 			array(
-				'key'      => 'group_nf_export',
+				'key'      => 'group_nfields_export',
 				'title'    => 'Export',
 				'fields'   => $fields,
 				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
 			)
 		);
-		$loaded           = acf_get_field_group( 'group_nf_export' );
+		$loaded           = acf_get_field_group( 'group_nfields_export' );
 		$loaded['fields'] = acf_get_fields( $loaded );
 		$group            = acf_prepare_field_group_for_export( $loaded );
 		$json             = acf_json_encode( array( $group ) );
@@ -56,19 +56,19 @@ class SchemaReaderExportTest extends WP_UnitTestCase {
 	 * With ACF holding the collections, export reads ACF's groups and their fields, and keeps only the keys asked for.
 	 */
 	public function test_export_reads_acf_groups(): void {
-		$this->assertFalse( \NF\Plugin::standalone() );
+		$this->assertFalse( \NFields\Plugin::standalone() );
 		acf_import_field_group(
 			array(
-				'key'      => 'group_nf_fromacf',
+				'key'      => 'group_nfields_fromacf',
 				'title'    => 'From ACF',
-				'fields'   => array( array( 'key' => 'field_nf_fromacf', 'name' => 'from_acf', 'label' => 'From ACF', 'type' => 'text' ) ),
+				'fields'   => array( array( 'key' => 'field_nfields_fromacf', 'name' => 'from_acf', 'label' => 'From ACF', 'type' => 'text' ) ),
 				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
 			)
 		);
-		$groups = SchemaExporter::fromAcf( array( 'group_nf_fromacf' ) );
+		$groups = SchemaExporter::fromAcf( array( 'group_nfields_fromacf' ) );
 		$this->assertCount( 1, $groups );
-		$this->assertSame( array( 'field_nf_fromacf' ), array_column( $groups[0]['fields'], 'key' ) );
-		$bundle = SchemaExporter::nf( $groups );
+		$this->assertSame( array( 'field_nfields_fromacf' ), array_column( $groups[0]['fields'], 'key' ) );
+		$bundle = SchemaExporter::nfields( $groups );
 		$this->assertSame( 'From ACF', $bundle['collections'][0]['title'] );
 		$this->assertTrue( ( new SchemaReader() )->read( SchemaExporter::encode( $bundle ) )['ok'] );
 	}

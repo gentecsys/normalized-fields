@@ -5,14 +5,14 @@
  * @package NF
  */
 
-use NF\Migration\ContentExporter;
-use NF\Migration\ContentImporter;
-use NF\Migration\ContentObjects;
-use NF\Migration\ContentResolver;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Migration\ContentExporter;
+use NFields\Migration\ContentImporter;
+use NFields\Migration\ContentObjects;
+use NFields\Migration\ContentResolver;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Matching by identity, ID remap in fields and Series sub-fields, unresolved list, dry run.
@@ -38,10 +38,10 @@ class ContentImporterTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		NF\Install\Schema::install();
-		$db     = nf_db();
+		NFields\Install\Schema::install();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t46e%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t46e%' ) );
 		$fields->flush();
 		$fields->register( 'field_t46e_title', 'subtitle', DataTable::Str );
 		$fields->register( 'field_t46e_title2', 'subtitle', DataTable::Str );
@@ -89,7 +89,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 	 * @return string Directory.
 	 */
 	private function package( int $old_post, string $image_slug = 't46e-image' ): string {
-		$dir = get_temp_dir() . 'nf-t46e-' . wp_generate_password( 8, false );
+		$dir = get_temp_dir() . 'nfields-t46e-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$man  = ContentExporter::line(
 			array(
@@ -135,7 +135,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 				)
 			)
 		);
-		file_put_contents( $dir . '/manifest.json', (string) wp_json_encode( array( 'nf_content_version' => ContentExporter::VERSION ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $dir . '/manifest.json', (string) wp_json_encode( array( 'nfields_content_version' => ContentExporter::VERSION ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		return $dir;
 	}
 
@@ -219,7 +219,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 	 * Without a package manifest the import is refused.
 	 */
 	public function test_refuses_a_directory_without_manifest(): void {
-		$dir = get_temp_dir() . 'nf-t46e-' . wp_generate_password( 8, false );
+		$dir = get_temp_dir() . 'nfields-t46e-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$this->expectException( RuntimeException::class );
 		$this->importer()->import( $dir );
@@ -231,7 +231,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 	public function test_round_trip_with_exporter(): void {
 		$post = self::factory()->post->create( array( 'post_name' => 't46e-round' ) );
 		$this->store->set( ObjectType::Post, $post, 'field_t46e_title', 'Round' );
-		$dir = get_temp_dir() . 'nf-t46e-' . wp_generate_password( 8, false );
+		$dir = get_temp_dir() . 'nfields-t46e-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$lister = static fn( string $t, int $after, int $limit ): array => 'post' === $t ? array_values( array_filter( ContentObjects::list( 'post', $after, max( $limit, 500 ) ), static fn( array $o ): bool => $o['id'] === $post ) ) : array();
 		( new ContentExporter( $this->store, fn(): array => $this->defs, $lister ) )->export( $dir, array( 'post' ) );
@@ -248,7 +248,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 	 */
 	public function test_options_values_round_trip(): void {
 		$this->store->set( ObjectType::Option, 0, 'field_t46e_title', 'Site wide' );
-		$dir = get_temp_dir() . 'nf-t46g-' . wp_generate_password( 8, false );
+		$dir = get_temp_dir() . 'nfields-t46g-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$none   = static fn( string $t, int $after, int $limit ): array => 'option' === $t ? ContentObjects::list( 'option', $after, $limit ) : array();
 		$report = ( new ContentExporter( $this->store, fn(): array => $this->defs, $none ) )->export( $dir, array( 'option' ) );
@@ -276,7 +276,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 		);
 		$post         = self::factory()->post->create( array( 'post_name' => 't46e-shared' ) );
 		$this->store->set( ObjectType::Post, $post, 'field_t46e_title2', 'Second' );
-		$dir = get_temp_dir() . 'nf-t46e-' . wp_generate_password( 8, false );
+		$dir = get_temp_dir() . 'nfields-t46e-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$lister = static fn( string $t, int $after, int $limit ): array => 'post' === $t ? array_values( array_filter( ContentObjects::list( 'post', $after, max( $limit, 500 ) ), static fn( array $o ): bool => $o['id'] === $post ) ) : array();
 		( new ContentExporter( $this->store, fn(): array => $this->defs, $lister ) )->export( $dir, array( 'post' ) );
@@ -302,7 +302,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 	 */
 	public function test_two_old_ids_for_one_local_object_are_reported(): void {
 		$post = self::factory()->post->create( array( 'post_name' => 't46g2-same' ) );
-		$dir  = get_temp_dir() . 'nf-t46g2-' . wp_generate_password( 8, false );
+		$dir  = get_temp_dir() . 'nfields-t46g2-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		file_put_contents( // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			$dir . '/manifest.ndjson',
@@ -336,7 +336,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 				)
 			)
 		);
-		file_put_contents( $dir . '/manifest.json', (string) wp_json_encode( array( 'nf_content_version' => ContentExporter::VERSION ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $dir . '/manifest.json', (string) wp_json_encode( array( 'nfields_content_version' => ContentExporter::VERSION ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$report = $this->importer()->import( $dir, array( 'post' ) );
 		$this->assertSame( 1, $report['matched']['post'] );
 		$this->assertSame( 1, $report['unmatched']['post'] );
@@ -351,7 +351,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 		$post = self::factory()->post->create( array( 'post_name' => 't46g2-series' ) );
 		$this->store->setRows( ObjectType::Post, $post, 'field_t46e_rows', array( array( 'img' => 0 ) ) );
 		$before = $this->store->getRows( ObjectType::Post, $post, 'field_t46e_rows' );
-		$dir    = get_temp_dir() . 'nf-t46g2-' . wp_generate_password( 8, false );
+		$dir    = get_temp_dir() . 'nfields-t46g2-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$manifest = ContentExporter::line(
 			array(
@@ -369,7 +369,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 		);
 		file_put_contents( $dir . '/manifest.ndjson', $manifest ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		file_put_contents( $dir . '/values-posts.ndjson', $values ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		file_put_contents( $dir . '/manifest.json', (string) wp_json_encode( array( 'nf_content_version' => ContentExporter::VERSION ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $dir . '/manifest.json', (string) wp_json_encode( array( 'nfields_content_version' => ContentExporter::VERSION ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$report = $this->importer()->import( $dir, array( 'post' ) );
 		$this->assertSame( array( 'blocks' ), $report['skipped_fields'] );
 		$this->assertSame( $before, $this->store->getRows( ObjectType::Post, $post, 'field_t46e_rows' ) );
@@ -422,16 +422,16 @@ class ContentImporterTest extends WP_UnitTestCase {
 		if ( ! class_exists( \ZipArchive::class ) ) {
 			$this->markTestSkipped( 'ZipArchive is not available.' );
 		}
-		$zip = get_temp_dir() . 'nf-t46g2-' . wp_generate_password( 8, false ) . '.zip';
+		$zip = get_temp_dir() . 'nfields-t46g2-' . wp_generate_password( 8, false ) . '.zip';
 		$a   = new \ZipArchive();
 		$a->open( $zip, \ZipArchive::CREATE );
-		$a->addFromString( 'manifest.json', '{"nf_content_version":1}' );
+		$a->addFromString( 'manifest.json', '{"nfields_content_version":1}' );
 		$a->addFromString( '../evil.php', 'x' );
 		$a->close();
-		$dir = get_temp_dir() . 'nf-t46g2-' . wp_generate_password( 8, false );
+		$dir = get_temp_dir() . 'nfields-t46g2-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$this->assertTrue( ContentImporter::unzip( $zip, $dir ) );
-		$this->assertSame( '{"nf_content_version":1}', file_get_contents( $dir . '/manifest.json' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$this->assertSame( '{"nfields_content_version":1}', file_get_contents( $dir . '/manifest.json' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$this->assertSame( array( 'manifest.json' ), array_values( array_diff( scandir( $dir ), array( '.', '..' ) ) ) );
 	}
 
@@ -442,10 +442,10 @@ class ContentImporterTest extends WP_UnitTestCase {
 		if ( ! class_exists( \ZipArchive::class ) ) {
 			$this->markTestSkipped( 'ZipArchive is not available.' );
 		}
-		$zip = get_temp_dir() . 'nf-unzip-' . wp_generate_password( 8, false ) . '.zip';
+		$zip = get_temp_dir() . 'nfields-unzip-' . wp_generate_password( 8, false ) . '.zip';
 		$a   = new \ZipArchive();
 		$a->open( $zip, \ZipArchive::CREATE );
-		$a->addFromString( 'manifest.json', '{"nf_content_version":1}' );
+		$a->addFromString( 'manifest.json', '{"nfields_content_version":1}' );
 		$a->addFromString( 'schema.json', '{"collections":[]}' );
 		$a->addFromString( 'values-posts.ndjson', '{}' );
 		$a->close();
@@ -454,7 +454,7 @@ class ContentImporterTest extends WP_UnitTestCase {
 		$entry = strrpos( $bytes, 'schema.json' ) - 46;
 		$this->assertSame( "PK\x01\x02", substr( $bytes, $entry, 4 ) );
 		file_put_contents( $zip, substr_replace( $bytes, pack( 'V', 900 ), $entry + 24, 4 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		$dir = get_temp_dir() . 'nf-unzip-' . wp_generate_password( 8, false );
+		$dir = get_temp_dir() . 'nfields-unzip-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$this->assertFalse( ContentImporter::unzip( $zip, $dir ) );
 		$this->assertSame( array(), array_values( array_diff( scandir( $dir ), array( '.', '..' ) ) ) );

@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Storage;
+namespace NFields\Storage;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The `nf_sort` field setting (design doc, "Sorting repeater rows").
+ * The `nfields_sort` field setting (design doc, "Sorting repeater rows").
  */
 final class RowSortRule {
 
@@ -38,7 +38,7 @@ final class RowSortRule {
 	) {}
 
 	/**
-	 * Build from the field's `nf_sort` array; unknown values fall back to the defaults.
+	 * Build from the field's `nfields_sort` array; unknown values fall back to the defaults.
 	 *
 	 * @param array<string,mixed> $setting The setting.
 	 * @return self|null Null when no sort key is set.

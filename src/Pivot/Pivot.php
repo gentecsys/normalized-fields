@@ -7,19 +7,19 @@
 
 declare(strict_types=1);
 
-namespace NF\Pivot;
+namespace NFields\Pivot;
 
-use NF\Backend\BackendInterface;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
-use NF\Storage\Store;
+use NFields\Backend\BackendInterface;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * One flat nf_pivot row per object (design: "Pivot and lookup tables"). Object pivot only,
+ * One flat nfields_pivot row per object (design: "Pivot and lookup tables"). Object pivot only,
  * single-valued int / dec / date / str fields (str through the dictionary); bitmasks cover multi-valued str fields; Series rows go to RowPivot with min / max / count rollups. The pivot is derived: the typed
  * tables stay the source of truth and rebuild() recreates every row.
  */
@@ -43,7 +43,7 @@ final class Pivot {
 	/**
 	 * Option prefix of the per-set flag saying the count rollup was built.
 	 */
-	private const COUNTS_READY = 'nf_counts_ready_';
+	private const COUNTS_READY = 'nfields_counts_ready_';
 
 	/**
 	 * Core columns copied from the object.
@@ -87,7 +87,7 @@ final class Pivot {
 	}
 
 	/**
-	 * Count rollup (nf_count) service.
+	 * Count rollup (nfields_count) service.
 	 *
 	 * @return Counts
 	 */
@@ -114,7 +114,7 @@ final class Pivot {
 	 * @return bool
 	 */
 	public function countsReady( int $pivotId ): bool {
-		return \NF\Install\Upgrader::isCurrent() && (bool) get_option( self::COUNTS_READY . $pivotId, false );
+		return \NFields\Install\Upgrader::isCurrent() && (bool) get_option( self::COUNTS_READY . $pivotId, false );
 	}
 
 	/**
@@ -128,7 +128,7 @@ final class Pivot {
 	private function countRow( int $pivotId, int $objectId, array $dims ): ?array {
 		$d    = $this->db->dialect();
 		$cols = implode( ', ', array_map( array( $d, 'quoteIdentifier' ), array_merge( array( 'status', 'published' ), $dims ) ) );
-		$rows = $this->db->select( "SELECT {$cols} FROM " . $this->db->table( 'nf_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $pivotId, $objectId ) );
+		$rows = $this->db->select( "SELECT {$cols} FROM " . $this->db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $pivotId, $objectId ) );
 		return $rows[0] ?? null;
 	}
 
@@ -183,7 +183,7 @@ final class Pivot {
 	 */
 	public function definitions(): array {
 		$rows = $this->db->select(
-			'SELECT p.pivot_id, p.object_type, p.subtype, s.repeater_id, s.slot, s.field_id, s.rollup FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' p LEFT JOIN ' . $this->db->table( 'nf_pivot_slots' ) .
+			'SELECT p.pivot_id, p.object_type, p.subtype, s.repeater_id, s.slot, s.field_id, s.rollup FROM ' . $this->db->table( 'nfields_pivot_sets' ) . ' p LEFT JOIN ' . $this->db->table( 'nfields_pivot_slots' ) .
 			' s ON s.pivot_id = p.pivot_id ORDER BY p.pivot_id, s.repeater_id, s.slot'
 		);
 		$out  = array();
@@ -218,7 +218,7 @@ final class Pivot {
 		if ( null !== $found ) {
 			return $found;
 		}
-		$t = $this->db->table( 'nf_pivot_sets' );
+		$t = $this->db->table( 'nfields_pivot_sets' );
 		// Race-safe: a concurrent first request may insert the same set between the read and the write.
 		$created = $this->db->execute( $this->db->dialect()->upsert( $t, array( 'object_type', 'subtype' ), array() ), array( $type->value, $subtype ) );
 		$id      = $this->findSetId( $type, $subtype );
@@ -239,7 +239,7 @@ final class Pivot {
 	 * @return int|null
 	 */
 	public function findSetId( ObjectType $type, string $subtype ): ?int {
-		$rows = $this->db->select( 'SELECT pivot_id FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' WHERE object_type = ? AND subtype = ?', array( $type->value, $subtype ) );
+		$rows = $this->db->select( 'SELECT pivot_id FROM ' . $this->db->table( 'nfields_pivot_sets' ) . ' WHERE object_type = ? AND subtype = ?', array( $type->value, $subtype ) );
 		return $rows ? (int) $rows[0]['pivot_id'] : null;
 	}
 
@@ -249,7 +249,7 @@ final class Pivot {
 	 * @return int[]
 	 */
 	public function postSets(): array {
-		return array_map( 'intval', array_column( $this->db->select( 'SELECT pivot_id FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' WHERE object_type = ? ORDER BY pivot_id', array( ObjectType::Post->value ) ), 'pivot_id' ) );
+		return array_map( 'intval', array_column( $this->db->select( 'SELECT pivot_id FROM ' . $this->db->table( 'nfields_pivot_sets' ) . ' WHERE object_type = ? ORDER BY pivot_id', array( ObjectType::Post->value ) ), 'pivot_id' ) );
 	}
 
 	/**
@@ -277,9 +277,9 @@ final class Pivot {
 	 * @return array{type:int,subtype:string}|null
 	 */
 	private function set( int $pivotId ): ?array {
-		$memo = $this->db->table( 'nf_pivot_sets' ) . '|' . self::$generation . '|' . $pivotId;
+		$memo = $this->db->table( 'nfields_pivot_sets' ) . '|' . self::$generation . '|' . $pivotId;
 		if ( ! isset( $this->sets[ $memo ] ) ) {
-			$rows = $this->db->select( 'SELECT object_type, subtype FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
+			$rows = $this->db->select( 'SELECT object_type, subtype FROM ' . $this->db->table( 'nfields_pivot_sets' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
 			if ( array() === $rows ) {
 				return null;
 			}
@@ -318,7 +318,7 @@ final class Pivot {
 			throw new \InvalidArgumentException( 'Slot does not exist or does not match the field type.' );
 		}
 		$this->db->execute(
-			$this->db->dialect()->upsert( $this->db->table( 'nf_pivot_slots' ), array( 'pivot_id', 'repeater_id', 'slot' ), array( 'field_id', 'rollup' ) ),
+			$this->db->dialect()->upsert( $this->db->table( 'nfields_pivot_slots' ), array( 'pivot_id', 'repeater_id', 'slot' ), array( 'field_id', 'rollup' ) ),
 			array( $pivotId, 0, $slot, $def->id, 'none' )
 		);
 		self::definitionsChanged();
@@ -332,8 +332,8 @@ final class Pivot {
 	 */
 	public function slots( int $pivotId ): array {
 		$rows = $this->db->select(
-			'SELECT s.slot, s.rollup, f.field_id, f.field_key, f.field_name, f.data_table, p.field_key AS parent_key FROM ' . $this->db->table( 'nf_pivot_slots' ) . ' s JOIN ' . $this->db->table( 'nf_fields' ) .
-			' f ON f.field_id = s.field_id LEFT JOIN ' . $this->db->table( 'nf_fields' ) . ' p ON p.field_id = f.parent_id WHERE s.pivot_id = ? AND s.repeater_id = 0 ORDER BY s.slot',
+			'SELECT s.slot, s.rollup, f.field_id, f.field_key, f.field_name, f.data_table, p.field_key AS parent_key FROM ' . $this->db->table( 'nfields_pivot_slots' ) . ' s JOIN ' . $this->db->table( 'nfields_fields' ) .
+			' f ON f.field_id = s.field_id LEFT JOIN ' . $this->db->table( 'nfields_fields' ) . ' p ON p.field_id = f.parent_id WHERE s.pivot_id = ? AND s.repeater_id = 0 ORDER BY s.slot',
 			array( $pivotId )
 		);
 		$out  = array();
@@ -352,13 +352,13 @@ final class Pivot {
 
 	/**
 	 * Slots assigned but not yet rebuilt for existing objects. Queries ignore them (probe fallback) until the rebuild finishes;
-	 * write-through still fills them. The list lives in the per-site option `nf_pivot_pending_<id>` (not autoloaded).
+	 * write-through still fills them. The list lives in the per-site option `nfields_pivot_pending_<id>` (not autoloaded).
 	 *
 	 * @param int $pivotId Pivot set id.
 	 * @return string[]
 	 */
 	public function pendingSlots( int $pivotId ): array {
-		$list = get_option( 'nf_pivot_pending_' . $pivotId, array() );
+		$list = get_option( 'nfields_pivot_pending_' . $pivotId, array() );
 		return is_array( $list ) ? array_values( array_filter( array_map( 'strval', $list ) ) ) : array();
 	}
 
@@ -371,7 +371,7 @@ final class Pivot {
 	 */
 	public function markPending( int $pivotId, array $slots ): void {
 		$all = array_values( array_unique( array_merge( $this->pendingSlots( $pivotId ), $slots ) ) );
-		update_option( 'nf_pivot_pending_' . $pivotId, $all, false );
+		update_option( 'nfields_pivot_pending_' . $pivotId, $all, false );
 	}
 
 	/**
@@ -384,16 +384,16 @@ final class Pivot {
 	public function clearPending( int $pivotId, ?array $slots = null ): void {
 		$left = null === $slots ? array() : array_values( array_diff( $this->pendingSlots( $pivotId ), $slots ) );
 		if ( array() === $left ) {
-			delete_option( 'nf_pivot_pending_' . $pivotId );
+			delete_option( 'nfields_pivot_pending_' . $pivotId );
 			return;
 		}
-		update_option( 'nf_pivot_pending_' . $pivotId, $left, false );
+		update_option( 'nfields_pivot_pending_' . $pivotId, $left, false );
 	}
 
 	/**
 	 * Option listing the names some post of a type holds in another collection's field of that name: post type => name => 1.
 	 */
-	public const BORROWED_OPTION = 'nf_borrowed_fields';
+	public const BORROWED_OPTION = 'nfields_borrowed_fields';
 
 	/**
 	 * Whether some post of a type holds a field's value in another collection's field of the same name (written
@@ -486,7 +486,7 @@ final class Pivot {
 			function () use ( $pivotId, $objectId, $core, $type ): void {
 				$this->store->refresh( $type, $objectId );
 				$d      = $this->db->dialect();
-				$t      = $this->db->table( 'nf_pivot' );
+				$t      = $this->db->table( 'nfields_pivot' );
 				$slots  = $this->slots( $pivotId );
 				$dims   = $this->counts()->dimensions( array_keys( $slots ) );
 				$old    = $this->countRow( $pivotId, $objectId, $dims );
@@ -602,7 +602,7 @@ final class Pivot {
 			function () use ( $pivotId, $objectId ): void {
 				$dims = $this->counts()->dimensions( array_keys( $this->slots( $pivotId ) ) );
 				$this->counts()->apply( $pivotId, $this->countRow( $pivotId, $objectId, $dims ), null, $dims );
-				$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $pivotId, $objectId ) );
+				$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $pivotId, $objectId ) );
 				$this->rows->removeRows( $pivotId, $objectId );
 				$this->bump( $pivotId );
 			}
@@ -651,7 +651,7 @@ final class Pivot {
 	 */
 	public function rebuildChunk( int $pivotId, int $afterObjectId, int $limit = self::REBUILD_CHUNK ): array {
 		$limit = max( 1, $limit );
-		$t     = $this->db->table( 'nf_pivot' );
+		$t     = $this->db->table( 'nfields_pivot' );
 		$rows  = $this->db->select( "SELECT * FROM {$t} WHERE pivot_id = ? AND object_id > ? ORDER BY object_id LIMIT {$limit}", array( $pivotId, $afterObjectId ) );
 		$last  = $afterObjectId;
 		foreach ( $rows as $r ) {
@@ -703,7 +703,7 @@ final class Pivot {
 	 */
 	public function rebuildFromCoreChunk( int $pivotId, int $afterObjectId, int $limit = self::REBUILD_CHUNK ): array {
 		$limit = max( 1, $limit );
-		$set   = $this->db->select( 'SELECT object_type, subtype FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
+		$set   = $this->db->select( 'SELECT object_type, subtype FROM ' . $this->db->table( 'nfields_pivot_sets' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
 		if ( ! $set || ! in_array( (int) $set[0]['object_type'], array( ObjectType::Post->value, ObjectType::Term->value, ObjectType::User->value ), true ) ) {
 			return array(
 				'count'  => 0,
@@ -718,7 +718,7 @@ final class Pivot {
 		foreach ( $objects as $id => $core ) {
 			$this->sync( $pivotId, (int) $id, $core );
 		}
-		$t      = $this->db->table( 'nf_pivot' );
+		$t      = $this->db->table( 'nfields_pivot' );
 		$sql    = "SELECT object_id FROM {$t} WHERE pivot_id = ? AND object_id > ?";
 		$params = array( $pivotId, $afterObjectId );
 		if ( ! $done ) {
@@ -813,7 +813,7 @@ final class Pivot {
 	 */
 	public function pruneRowPivot( int $pivotId ): int {
 		return $this->db->execute(
-			'DELETE FROM ' . $this->db->table( 'nf_row_pivot' ) . ' WHERE pivot_id = ? AND field_id NOT IN (SELECT repeater_id FROM ' . $this->db->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ? AND repeater_id > 0)',
+			'DELETE FROM ' . $this->db->table( 'nfields_row_pivot' ) . ' WHERE pivot_id = ? AND field_id NOT IN (SELECT repeater_id FROM ' . $this->db->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ? AND repeater_id > 0)',
 			array( $pivotId, $pivotId )
 		);
 	}
@@ -828,17 +828,17 @@ final class Pivot {
 	 */
 	public function pruneDictionary(): int {
 		$used = array();
-		foreach ( $this->db->select( 'SELECT DISTINCT pivot_id, repeater_id, slot, field_id FROM ' . $this->db->table( 'nf_pivot_slots' ) . " WHERE slot LIKE 's%'" ) as $s ) {
+		foreach ( $this->db->select( 'SELECT DISTINCT pivot_id, repeater_id, slot, field_id FROM ' . $this->db->table( 'nfields_pivot_slots' ) . " WHERE slot LIKE 's%'" ) as $s ) {
 			$col = (string) $s['slot'];
 			if ( 1 !== preg_match( '/^s[1-9]$/', $col ) ) {
 				continue;
 			}
-			$table = $this->db->table( (int) $s['repeater_id'] > 0 ? 'nf_row_pivot' : 'nf_pivot' );
+			$table = $this->db->table( (int) $s['repeater_id'] > 0 ? 'nfields_row_pivot' : 'nfields_pivot' );
 			foreach ( $this->db->select( "SELECT DISTINCT {$col} AS d FROM {$table} WHERE pivot_id = ? AND {$col} IS NOT NULL", array( (int) $s['pivot_id'] ) ) as $r ) {
 				$used[ (int) $r['d'] ] = true;
 			}
 		}
-		$dict    = $this->db->table( 'nf_dict' );
+		$dict    = $this->db->table( 'nfields_dict' );
 		$deleted = 0;
 		$stale   = array();
 		foreach ( $this->db->select( "SELECT dict_id FROM {$dict} WHERE bit IS NULL" ) as $r ) {
@@ -859,7 +859,7 @@ final class Pivot {
 	 * @return int
 	 */
 	public function writeVersion( int $pivotId ): int {
-		$rows = $this->db->select( 'SELECT write_version FROM ' . $this->db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
+		$rows = $this->db->select( 'SELECT write_version FROM ' . $this->db->table( 'nfields_pivot_sets' ) . ' WHERE pivot_id = ?', array( $pivotId ) );
 		return (int) ( $rows[0]['write_version'] ?? 0 );
 	}
 
@@ -870,17 +870,17 @@ final class Pivot {
 	 * @return void
 	 */
 	private function bump( int $pivotId ): void {
-		$this->db->execute( 'UPDATE ' . $this->db->table( 'nf_pivot_sets' ) . ' SET write_version = write_version + 1 WHERE pivot_id = ?', array( $pivotId ) );
+		$this->db->execute( 'UPDATE ' . $this->db->table( 'nfields_pivot_sets' ) . ' SET write_version = write_version + 1 WHERE pivot_id = ?', array( $pivotId ) );
 		/**
 		 * Fires after a pivot set's write_version is bumped (inside the write's transaction).
 		 *
 		 * @param int $pivotId Pivot set id.
 		 */
-		do_action( 'nf/pivot/changed', $pivotId ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/pivot/changed', $pivotId ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
-	 * Whether the nf_pivot table has this slot column (i1-i8, n1-n4, t1-t6, s1-s8).
+	 * Whether the nfields_pivot table has this slot column (i1-i8, n1-n4, t1-t6, s1-s8).
 	 *
 	 * @param string $slot Slot name.
 	 * @return bool

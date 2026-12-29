@@ -1,5 +1,5 @@
 // Write the wiki pages, the version and the sidebar into the site. Runs before every build.
-// NF_WIKI_DIR: use this copy of the wiki instead of cloning it. GITHUB_TOKEN: optional, for the releases request.
+// NFIELDS_WIKI_DIR: use this copy of the wiki instead of cloning it. GITHUB_TOKEN: optional, for the releases request.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -12,8 +12,8 @@ const DOCS = join( SITE, 'src/content/docs' );
 const GENERATED = join( SITE, 'src/generated' );
 
 function wiki() {
-	if ( process.env.NF_WIKI_DIR ) {
-		return process.env.NF_WIKI_DIR;
+	if ( process.env.NFIELDS_WIKI_DIR ) {
+		return process.env.NFIELDS_WIKI_DIR;
 	}
 	const dir = join( SITE, '.cache/wiki' );
 	rmSync( dir, { recursive: true, force: true } );

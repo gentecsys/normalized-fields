@@ -20,8 +20,8 @@ export default function MenuIconPicker( { value, onChange } ) {
 		: 'dashicons-admin-post';
 
 	return (
-		<fieldset className="nf-icon-picker">
-			<legend className="nf-icon-picker__legend">
+		<fieldset className="nfields-icon-picker">
+			<legend className="nfields-icon-picker__legend">
 				{ __( 'Menu icon', 'normalized-fields' ) }
 			</legend>
 			<TextControl
@@ -31,15 +31,18 @@ export default function MenuIconPicker( { value, onChange } ) {
 				value={ search }
 				onChange={ setSearch }
 			/>
-			<div className="nf-icon-picker__current" aria-live="polite">
-				<span className="nf-icon-picker__preview" aria-hidden="true">
+			<div className="nfields-icon-picker__current" aria-live="polite">
+				<span
+					className="nfields-icon-picker__preview"
+					aria-hidden="true"
+				>
 					{ isSvgDataUri( value ) ? (
 						<img src={ value } alt="" />
 					) : (
 						<span className={ `dashicons ${ shown }` } />
 					) }
 				</span>
-				<span className="nf-icon-picker__current-text">
+				<span className="nfields-icon-picker__current-text">
 					{ isSvgDataUri( value )
 						? __( 'Current icon: custom SVG', 'normalized-fields' )
 						: sprintf(
@@ -50,16 +53,16 @@ export default function MenuIconPicker( { value, onChange } ) {
 				</span>
 			</div>
 			{ icons.length === 0 ? (
-				<p className="nf-icon-picker__empty">
+				<p className="nfields-icon-picker__empty">
 					{ __( 'No icons match.', 'normalized-fields' ) }
 				</p>
 			) : (
-				<ul className="nf-icon-picker__list">
+				<ul className="nfields-icon-picker__list">
 					{ icons.map( ( [ icon, label ] ) => (
 						<li key={ icon }>
 							<button
 								type="button"
-								className="nf-icon-picker__icon"
+								className="nfields-icon-picker__icon"
 								aria-pressed={ value === icon }
 								aria-label={ label }
 								title={ label }

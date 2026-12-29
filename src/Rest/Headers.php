@@ -1,13 +1,13 @@
 <?php
 /**
- * Cache headers shared by the nf/v1 controllers (contracts/rest.md, "Caching").
+ * Cache headers shared by the nfields/v1 controllers (contracts/rest.md, "Caching").
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * Public headers for anonymous requests, private and uncached for everyone else.
@@ -27,7 +27,7 @@ final class Headers {
 		if ( $no_store || is_user_logged_in() ) {
 			$response->header( 'Cache-Control', 'private, no-store' );
 		} else {
-			$ttl = max( 0, (int) apply_filters( 'nf/rest/cache_ttl', 300 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$ttl = max( 0, (int) apply_filters( 'nfields/rest/cache_ttl', 300 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$response->header( 'Cache-Control', sprintf( 'public, s-maxage=%d, stale-while-revalidate=%d, stale-if-error=3600', $ttl, 2 * $ttl ) );
 			if ( array() !== $surrogate ) {
 				$response->header( 'Surrogate-Key', implode( ' ', $surrogate ) );

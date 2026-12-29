@@ -1,17 +1,17 @@
 <?php
 /**
- * Backend choice for nf_db().
+ * Backend choice for nfields_db().
  *
  * @package NF
  */
 
-use NF\Backend\BackendFactory;
-use NF\Backend\MysqlBackend;
-use NF\Backend\PgsqlBackend;
+use NFields\Backend\BackendFactory;
+use NFields\Backend\MysqlBackend;
+use NFields\Backend\PgsqlBackend;
 use PHPUnit\Framework\TestCase;
 
 /**
- * MySQL unless the NF_PGSQL_* constants configure PostgreSQL. Constants cannot be undefined, so the PostgreSQL cases run in their own process.
+ * MySQL unless the NFIELDS_PGSQL_* constants configure PostgreSQL. Constants cannot be undefined, so the PostgreSQL cases run in their own process.
  */
 class BackendFactoryTest extends TestCase {
 
@@ -41,10 +41,10 @@ class BackendFactoryTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_pgsql_with_constants(): void {
-		define( 'NF_PGSQL_HOST', '127.0.0.1' );
-		define( 'NF_PGSQL_DBNAME', 'nf' );
-		define( 'NF_PGSQL_USER', 'nf' );
-		define( 'NF_PGSQL_PASSWORD', 'secret' );
+		define( 'NFIELDS_PGSQL_HOST', '127.0.0.1' );
+		define( 'NFIELDS_PGSQL_DBNAME', 'nfields' );
+		define( 'NFIELDS_PGSQL_USER', 'nfields' );
+		define( 'NFIELDS_PGSQL_PASSWORD', 'secret' );
 		$this->assertTrue( BackendFactory::isPgsql() );
 		$backend = BackendFactory::create();
 		$this->assertInstanceOf( PgsqlBackend::class, $backend );
@@ -58,11 +58,11 @@ class BackendFactoryTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_bad_setting_throws(): void {
-		define( 'NF_PGSQL_HOST', 'db.example.com' );
-		define( 'NF_PGSQL_DBNAME', 'nf' );
-		define( 'NF_PGSQL_USER', 'nf' );
-		define( 'NF_PGSQL_PASSWORD', 'secret' );
-		define( 'NF_PGSQL_SSLMODE', 'disable' );
+		define( 'NFIELDS_PGSQL_HOST', 'db.example.com' );
+		define( 'NFIELDS_PGSQL_DBNAME', 'nfields' );
+		define( 'NFIELDS_PGSQL_USER', 'nfields' );
+		define( 'NFIELDS_PGSQL_PASSWORD', 'secret' );
+		define( 'NFIELDS_PGSQL_SSLMODE', 'disable' );
 		$this->expectException( InvalidArgumentException::class );
 		BackendFactory::create();
 	}

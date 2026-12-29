@@ -5,10 +5,10 @@
  * @package NF
  */
 
-use NF\Migration\DefinitionPorter;
-use NF\Migration\DefinitionReader;
-use NF\Migration\OrphanCounter;
-use NF\Migration\RawSqlScanner;
+use NFields\Migration\DefinitionPorter;
+use NFields\Migration\DefinitionReader;
+use NFields\Migration\OrphanCounter;
+use NFields\Migration\RawSqlScanner;
 
 // phpcs:disable WordPress.PHP.DiscouragedPHPFunctions, WordPress.WP.AlternativeFunctions
 
@@ -107,7 +107,7 @@ class DefinitionsTest extends WP_UnitTestCase {
 	 * Directory scan skips vendor and reports relative paths.
 	 */
 	public function test_raw_sql_scan_directory(): void {
-		$dir = trailingslashit( get_temp_dir() ) . 'nf-rawsql-' . wp_generate_password( 6, false );
+		$dir = trailingslashit( get_temp_dir() ) . 'nfields-rawsql-' . wp_generate_password( 6, false );
 		wp_mkdir_p( $dir . '/vendor' );
 		file_put_contents( $dir . '/a.php', "<?php\n\$wpdb->postmeta;\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		file_put_contents( $dir . '/vendor/b.php', "<?php\n\$wpdb->postmeta;\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions

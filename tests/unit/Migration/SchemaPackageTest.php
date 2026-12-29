@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Migration\SchemaPackage;
+use NFields\Migration\SchemaPackage;
 
 /**
  * File reading and the all-or-nothing checks, with the schema applier replaced by a closure.
@@ -26,7 +26,7 @@ class SchemaPackageTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		$this->dir = trailingslashit( get_temp_dir() ) . 'nf-schpkg-' . wp_generate_password( 8, false );
+		$this->dir = trailingslashit( get_temp_dir() ) . 'nfields-schpkg-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $this->dir );
 	}
 
@@ -38,7 +38,7 @@ class SchemaPackageTest extends WP_UnitTestCase {
 			wp_delete_file( (string) $f );
 		}
 		rmdir( $this->dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
-		( new NF\Collections\CollectionRepository() )->delete( 'group_pkg1' );
+		( new NFields\Collections\CollectionRepository() )->delete( 'group_pkg1' );
 		parent::tear_down();
 	}
 
@@ -48,8 +48,8 @@ class SchemaPackageTest extends WP_UnitTestCase {
 	private function writeSchema(): void {
 		$json = wp_json_encode(
 			array(
-				'nf_schema_version' => 1,
-				'collections'       => array(
+				'nfields_schema_version' => 1,
+				'collections'            => array(
 					array(
 						'key'      => 'group_pkg1',
 						'title'    => 'Package one',
@@ -200,22 +200,22 @@ class SchemaPackageTest extends WP_UnitTestCase {
 	 * A real import makes the new collection's fields known in the same request, so its values are not skipped.
 	 */
 	public function test_new_collection_is_registered_in_the_same_request(): void {
-		if ( ! NF\Plugin::standalone() ) {
+		if ( ! NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is active.' );
 		}
 		$this->reset_definitions();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		set_current_screen( 'dashboard' ); // A trusted context, as WP-CLI or the Tools screen is.
 		$this->writeSchema();
-		$this->assertFalse( NF\Plugin::localRegistry()->group( 'group_pkg1' ) );
-		$report = NF\Plugin::schemaPackage()->import( $this->dir );
+		$this->assertFalse( NFields\Plugin::localRegistry()->group( 'group_pkg1' ) );
+		$report = NFields\Plugin::schemaPackage()->import( $this->dir );
 		$this->assertSame( 1, $report['created'] );
-		$this->assertIsArray( NF\Plugin::localRegistry()->group( 'group_pkg1' ) );
-		$this->assertIsArray( NF\Plugin::localRegistry()->field( 'field_pkg1_a' ) );
-		$this->assertNotNull( NF\Plugin::fields()->byKey( 'field_pkg1_a' ), 'The field is registered in storage, so its values can be written now.' );
+		$this->assertIsArray( NFields\Plugin::localRegistry()->group( 'group_pkg1' ) );
+		$this->assertIsArray( NFields\Plugin::localRegistry()->field( 'field_pkg1_a' ) );
+		$this->assertNotNull( NFields\Plugin::fields()->byKey( 'field_pkg1_a' ), 'The field is registered in storage, so its values can be written now.' );
 		$post = self::factory()->post->create();
-		NF\Plugin::store()->set( NF\Storage\ObjectType::Post, $post, 'field_pkg1_a', 'stored' );
-		$this->assertSame( 'stored', NF\Plugin::store()->get( NF\Storage\ObjectType::Post, $post, 'field_pkg1_a' ) );
+		NFields\Plugin::store()->set( NFields\Storage\ObjectType::Post, $post, 'field_pkg1_a', 'stored' );
+		$this->assertSame( 'stored', NFields\Plugin::store()->get( NFields\Storage\ObjectType::Post, $post, 'field_pkg1_a' ) );
 		set_current_screen( 'front' );
 		$this->tear_down_definitions();
 	}

@@ -2,12 +2,12 @@
 /**
  * ACF against NF on the code a site really runs: WP_Query, get_field(), get_fields(), repeater loops, update_field().
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
 /**
  * Runs the same workloads on whichever plugin is active and records, for each, the time spent in queries and in field
@@ -304,7 +304,7 @@ final class PerfBenchmark {
 				update_field( $key, $value, $id );
 			}
 		}
-		do_action( 'nf/query/before' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- NF updates its query tables at the end of a request or before its next query; count it here.
+		do_action( 'nfields/query/before' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- NF updates its query tables at the end of a request or before its next query; count it here.
 		return array();
 	}
 
@@ -315,10 +315,10 @@ final class PerfBenchmark {
 	 */
 	private function forget(): void {
 		wp_cache_flush();
-		if ( class_exists( '\\NF\\Plugin' ) ) {
-			do_action( 'nf/loading/flush' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-			\NF\Plugin::fields()->flush();
-			\NF\Pivot\Pivot::definitionsChanged();
+		if ( class_exists( '\\NFields\\Plugin' ) ) {
+			do_action( 'nfields/loading/flush' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			\NFields\Plugin::fields()->flush();
+			\NFields\Pivot\Pivot::definitionsChanged();
 		}
 		if ( defined( 'ACF_VERSION' ) && function_exists( 'acf_get_store' ) ) {
 			acf_get_store( 'values' )->reset();

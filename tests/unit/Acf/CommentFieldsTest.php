@@ -22,22 +22,22 @@ class CommentFieldsTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		if ( ! NF\Plugin::standalone() ) {
+		if ( ! NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$local = NF\Plugin::localRegistry();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$local = NFields\Plugin::localRegistry();
 		foreach ( array( 'groups', 'fields', 'aliases', 'children' ) as $name ) {
 			$this->registry[ $name ] = ( new ReflectionProperty( $local, $name ) )->getValue( $local );
 		}
 		acf_add_local_field_group(
 			array(
-				'key'      => 'group_nf_comment',
+				'key'      => 'group_nfields_comment',
 				'title'    => 'Comment',
 				'fields'   => array(
 					array(
-						'key'      => 'field_nf_comment_rating',
-						'name'     => 'nf_comment_rating',
+						'key'      => 'field_nfields_comment_rating',
+						'name'     => 'nfields_comment_rating',
 						'label'    => 'Rating',
 						'type'     => 'number',
 						'required' => 1,
@@ -60,7 +60,7 @@ class CommentFieldsTest extends WP_UnitTestCase {
 	 * Restore the registry and the request.
 	 */
 	public function tear_down() {
-		$local = NF\Plugin::localRegistry();
+		$local = NFields\Plugin::localRegistry();
 		foreach ( $this->registry as $name => $value ) {
 			( new ReflectionProperty( $local, $name ) )->setValue( $local, $value );
 		}
@@ -72,19 +72,19 @@ class CommentFieldsTest extends WP_UnitTestCase {
 	 * Form output, posted into the request as a comment form would.
 	 *
 	 * @param string $rating Submitted value.
-	 * @return NF\Acf\CommentFields
+	 * @return NFields\Acf\CommentFields
 	 */
-	private function post( string $rating ): NF\Acf\CommentFields {
-		$fields = new NF\Acf\CommentFields( NF\Plugin::form() );
+	private function post( string $rating ): NFields\Acf\CommentFields {
+		$fields = new NFields\Acf\CommentFields( NFields\Plugin::form() );
 		ob_start();
 		$fields->render();
 		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'name="acf[field_nf_comment_rating]"', $html );
-		preg_match( '/name="_nf_comment_sig" value="([^"]*)"/', $html, $m );
+		$this->assertStringContainsString( 'name="acf[field_nfields_comment_rating]"', $html );
+		preg_match( '/name="_nfields_comment_sig" value="([^"]*)"/', $html, $m );
 		$_POST = array(
-			'_nf_comment_fields' => 'field_nf_comment_rating',
-			'_nf_comment_sig'    => $m[1] ?? '',
-			'acf'                => array( 'field_nf_comment_rating' => $rating ),
+			'_nfields_comment_fields' => 'field_nfields_comment_rating',
+			'_nfields_comment_sig'    => $m[1] ?? '',
+			'acf'                     => array( 'field_nfields_comment_rating' => $rating ),
 		);
 		return $fields;
 	}
@@ -95,7 +95,7 @@ class CommentFieldsTest extends WP_UnitTestCase {
 	public function test_no_save_outside_comments_post(): void {
 		$comment = self::factory()->comment->create();
 		$this->post( '4' )->save( $comment, 1 );
-		$this->assertEmpty( get_field( 'nf_comment_rating', 'comment_' . $comment ) );
+		$this->assertEmpty( get_field( 'nfields_comment_rating', 'comment_' . $comment ) );
 	}
 
 	/**
@@ -107,9 +107,9 @@ class CommentFieldsTest extends WP_UnitTestCase {
 		$spam = self::factory()->comment->create();
 		$form = $this->post( '4' );
 		$form->save( $spam, 'spam' );
-		$this->assertEmpty( get_field( 'nf_comment_rating', 'comment_' . $spam ) );
+		$this->assertEmpty( get_field( 'nfields_comment_rating', 'comment_' . $spam ) );
 		$form->save( $ok, 1 );
-		$this->assertEquals( 4, get_field( 'nf_comment_rating', 'comment_' . $ok ) );
+		$this->assertEquals( 4, get_field( 'nfields_comment_rating', 'comment_' . $ok ) );
 	}
 
 	/**
@@ -117,10 +117,10 @@ class CommentFieldsTest extends WP_UnitTestCase {
 	 */
 	public function test_tampered_list_saves_nothing(): void {
 		do_action( 'pre_comment_on_post', 1 );
-		$comment                     = self::factory()->comment->create();
-		$form                        = $this->post( '4' );
-		$_POST['_nf_comment_fields'] = 'field_nf_comment_rating,field_other';
+		$comment                          = self::factory()->comment->create();
+		$form                             = $this->post( '4' );
+		$_POST['_nfields_comment_fields'] = 'field_nfields_comment_rating,field_other';
 		$form->save( $comment, 1 );
-		$this->assertEmpty( get_field( 'nf_comment_rating', 'comment_' . $comment ) );
+		$this->assertEmpty( get_field( 'nfields_comment_rating', 'comment_' . $comment ) );
 	}
 }

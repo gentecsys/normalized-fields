@@ -23,8 +23,11 @@ export default function RefineWithAi( { getDraft, onResult, speak } ) {
 	const [ warnings, setWarnings ] = useState( [] );
 
 	return (
-		<section className="nf-card nf-ai" aria-labelledby="nf-ai-refine-title">
-			<h2 id="nf-ai-refine-title" className="nf-ai__title">
+		<section
+			className="nfields-card nfields-ai"
+			aria-labelledby="nfields-ai-refine-title"
+		>
+			<h2 id="nfields-ai-refine-title" className="nfields-ai__title">
 				{ __( 'Refine with AI', 'normalized-fields' ) }
 			</h2>
 			<AiPromptForm
@@ -56,8 +59,8 @@ export default function RefineWithAi( { getDraft, onResult, speak } ) {
 				} }
 			/>
 			{ changes.length > 0 && (
-				<div className="nf-ai__changes">
-					<h3 className="nf-ai__subtitle">
+				<div className="nfields-ai__changes">
+					<h3 className="nfields-ai__subtitle">
 						{ __( 'Changes in the draft', 'normalized-fields' ) }
 					</h3>
 					<ul>
@@ -75,7 +78,7 @@ export default function RefineWithAi( { getDraft, onResult, speak } ) {
 				</div>
 			) }
 			{ warnings.length > 0 && (
-				<ul className="nf-ai__warnings">
+				<ul className="nfields-ai__warnings">
 					{ warnings.map( ( warning, i ) => (
 						<li key={ i }>
 							{ typeof warning === 'string'

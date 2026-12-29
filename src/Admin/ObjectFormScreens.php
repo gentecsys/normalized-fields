@@ -7,16 +7,16 @@
 
 declare(strict_types=1);
 
-namespace NF\Admin;
+namespace NFields\Admin;
 
-use NF\Acf\LocalRegistry;
-use NF\Rest\AdminObjectFormController;
+use NFields\Acf\LocalRegistry;
+use NFields\Rest\AdminObjectFormController;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Prints a mount point per matching collection on the term edit screen and on the profile and edit-user screens, and
- * loads the form script there. The form reads and saves through the `nf/v1/admin/objects` routes and holds the
+ * loads the form script there. The form reads and saves through the `nfields/v1/admin/objects` routes and holds the
  * screen's own submit until the fields are saved, as it does on the post screen.
  */
 final class ObjectFormScreens {
@@ -24,7 +24,7 @@ final class ObjectFormScreens {
 	/**
 	 * Name of the hidden input that carries the values of a user or term being added.
 	 */
-	public const NEW_VALUES_FIELD = 'nf_new_values';
+	public const NEW_VALUES_FIELD = 'nfields_new_values';
 
 	/**
 	 * Values and field errors of a refused new user, so the screen can show them again.
@@ -132,7 +132,7 @@ final class ObjectFormScreens {
 		if ( array() === $this->collections( $screens ) ) {
 			return;
 		}
-		printf( '<div class="nf-menu-item-fields" data-menu="%d">', (int) $menu_id );
+		printf( '<div class="nfields-menu-item-fields" data-menu="%d">', (int) $menu_id );
 		$this->mounts( 'post', $item_id, $screens, '', 'h4' );
 		echo '</div>';
 	}
@@ -164,7 +164,7 @@ final class ObjectFormScreens {
 		if ( $menu_id < 1 || array() === $this->collections( self::menuScreens( $menu_id ) ) ) {
 			return;
 		}
-		echo '<div id="nf-menu-fields" class="nf-menu-fields" hidden>';
+		echo '<div id="nfields-menu-fields" class="nfields-menu-fields" hidden>';
 		$this->mounts( 'term', $menu_id, self::menuScreens( $menu_id ) );
 		echo '</div>';
 	}
@@ -225,7 +225,7 @@ final class ObjectFormScreens {
 			$errors = is_array( $data ) && is_array( $data['errors'] ?? null ) ? $data['errors'] : array();
 			$list   = implode( ' ', array_map( 'strval', array_values( $errors ) ) );
 			return new \WP_Error(
-				'nf_field_invalid',
+				'nfields_field_invalid',
 				esc_html( trim( __( 'Some Normalized Fields values are invalid.', 'normalized-fields' ) . ' ' . $list ) )
 			);
 		}
@@ -297,7 +297,7 @@ final class ObjectFormScreens {
 		if ( null !== $this->refused ) {
 			// The hex flags leave nothing for esc_attr() to change, so typed entities such as &amp; survive.
 			$json = wp_json_encode( $this->refused, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
-			printf( '<div hidden id="nf-refused-values" data-state="%s"></div>', esc_attr( (string) $json ) );
+			printf( '<div hidden id="nfields-refused-values" data-state="%s"></div>', esc_attr( (string) $json ) );
 		}
 	}
 
@@ -327,7 +327,7 @@ final class ObjectFormScreens {
 			$data = $ok->get_error_data();
 
 			$this->refused['errors'] = is_array( $data ) && is_array( $data['errors'] ?? null ) ? $data['errors'] : array();
-			$errors->add( 'nf_field_invalid', esc_html__( 'Some Normalized Fields values are invalid. Check the fields and try again.', 'normalized-fields' ) );
+			$errors->add( 'nfields_field_invalid', esc_html__( 'Some Normalized Fields values are invalid. Check the fields and try again.', 'normalized-fields' ) );
 		}
 	}
 
@@ -389,7 +389,7 @@ final class ObjectFormScreens {
 		}
 		foreach ( $this->collections( self::commentScreens() ) as $group ) {
 			add_meta_box(
-				'nf-comment-' . sanitize_key( (string) $group['key'] ),
+				'nfields-comment-' . sanitize_key( (string) $group['key'] ),
 				(string) ( $group['title'] ?? '' ),
 				array( $this, 'renderCommentBox' ),
 				'comment',
@@ -409,7 +409,7 @@ final class ObjectFormScreens {
 	 */
 	public function renderCommentBox( \WP_Comment $comment, array $box ): void {
 		printf(
-			'<div class="nf-edit-form-mount" data-type="comment" data-id="%1$s" data-collection="%2$s" data-label="top" data-instructions="label"></div>',
+			'<div class="nfields-edit-form-mount" data-type="comment" data-id="%1$s" data-collection="%2$s" data-label="top" data-instructions="label"></div>',
 			esc_attr( (string) absint( $comment->comment_ID ) ),
 			esc_attr( (string) ( $box['args']['collection'] ?? '' ) )
 		);
@@ -457,7 +457,7 @@ final class ObjectFormScreens {
 	private function mounts( string $type, int $id, array $screens, string $id_attr = '', string $heading = 'h2' ): void {
 		foreach ( $this->collections( $screens ) as $group ) {
 			printf(
-				'<%5$s>%1$s</%5$s><div class="nf-edit-form-mount" data-type="%2$s" data-id="%3$s" data-collection="%4$s" data-label="top" data-instructions="label"></div>',
+				'<%5$s>%1$s</%5$s><div class="nfields-edit-form-mount" data-type="%2$s" data-id="%3$s" data-collection="%4$s" data-label="top" data-instructions="label"></div>',
 				esc_html( (string) ( $group['title'] ?? '' ) ),
 				esc_attr( $type ),
 				esc_attr( '' !== $id_attr ? $id_attr : (string) absint( $id ) ),

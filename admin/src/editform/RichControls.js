@@ -109,12 +109,16 @@ function Selected( { ids, labels, list, onChange } ) {
 	}
 	return (
 		// Not ul and li: Appearance > Menus counts every li inside a menu as a menu item.
-		<div className="nf-picked" role="list">
+		<div className="nfields-picked" role="list">
 			{ ids.map( ( id, i ) => {
 				const item = labels[ id ];
 				const name = item?.label || `#${ id }`;
 				return (
-					<div key={ id } className="nf-picked__item" role="listitem">
+					<div
+						key={ id }
+						className="nfields-picked__item"
+						role="listitem"
+					>
 						{ item?.image && item.url && (
 							<img
 								src={ item.url }
@@ -123,7 +127,7 @@ function Selected( { ids, labels, list, onChange } ) {
 								height="40"
 							/>
 						) }
-						<span className="nf-picked__label">{ name }</span>
+						<span className="nfields-picked__label">{ name }</span>
 						{ list && (
 							<>
 								<Button
@@ -263,10 +267,10 @@ export function MediaControl( {
 	};
 	return (
 		<fieldset
-			className="nf-edit-field__set"
+			className="nfields-edit-field__set"
 			aria-describedby={ describedBy }
 		>
-			<legend className="nf-edit-field__label">{ label }</legend>
+			<legend className="nfields-edit-field__label">{ label }</legend>
 			<Selected
 				ids={ ids }
 				labels={ labels }
@@ -281,7 +285,7 @@ export function MediaControl( {
 			{ limitErrors.length > 0 && (
 				<div role="alert">
 					{ limitErrors.map( ( text ) => (
-						<p key={ text } className="nf-edit-field__error">
+						<p key={ text } className="nfields-edit-field__error">
 							{ text }
 						</p>
 					) ) }
@@ -355,7 +359,7 @@ export function RelationControl( {
 
 	return (
 		<div
-			className="nf-edit-field__relation"
+			className="nfields-edit-field__relation"
 			aria-describedby={ describedBy }
 		>
 			<Selected
@@ -387,7 +391,7 @@ export function RelationControl( {
 			) }
 			{ ! canAdd( field, ids ) && (
 				<>
-					<span className="nf-edit-field__label">{ label }</span>
+					<span className="nfields-edit-field__label">{ label }</span>
 					{ help && <p className="description">{ help }</p> }
 				</>
 			) }
@@ -429,7 +433,7 @@ function InternalPicker( { field, postId, onPick, id } ) {
 	return (
 		<>
 			{ postId > 0 && (
-				<p className="nf-edit-field__selected">
+				<p className="nfields-edit-field__selected">
 					<strong>
 						{ labels[ postId ]?.label || `#${ postId }` }
 					</strong>{ ' ' }
@@ -499,13 +503,13 @@ export function LinkControl( {
 	};
 	return (
 		<fieldset
-			className="nf-edit-field__set nf-edit-field__set--parts"
+			className="nfields-edit-field__set nfields-edit-field__set--parts"
 			aria-describedby={ describedBy }
 		>
-			<legend className="nf-edit-field__label">{ label }</legend>
+			<legend className="nfields-edit-field__label">{ label }</legend>
 			{ kinds.length > 1 && (
 				<div
-					className="nf-link-kind"
+					className="nfields-link-kind"
 					role="group"
 					aria-label={ __( 'Link type', 'normalized-fields' ) }
 				>
@@ -587,10 +591,10 @@ export function MapControl( {
 	const set = ( part ) => onChange( { ...map, ...part } );
 	return (
 		<fieldset
-			className="nf-edit-field__set nf-edit-field__set--parts"
+			className="nfields-edit-field__set nfields-edit-field__set--parts"
 			aria-describedby={ describedBy }
 		>
-			<legend className="nf-edit-field__label">{ label }</legend>
+			<legend className="nfields-edit-field__label">{ label }</legend>
 			<TextControl
 				__nextHasNoMarginBottom
 				id={ `${ id }-address` }
@@ -598,7 +602,7 @@ export function MapControl( {
 				value={ map.address }
 				onChange={ ( address ) => set( { address } ) }
 			/>
-			<div className="nf-edit-field__row">
+			<div className="nfields-edit-field__row">
 				<TextControl
 					__nextHasNoMarginBottom
 					id={ `${ id }-lat` }
@@ -714,14 +718,14 @@ export function RichTextControl( {
 	}, [ id ] );
 
 	return (
-		<div className="nf-edit-field__rich">
-			<label className="nf-edit-field__label" htmlFor={ id }>
+		<div className="nfields-edit-field__rich">
+			<label className="nfields-edit-field__label" htmlFor={ id }>
 				{ label }
 			</label>
 			<textarea
 				ref={ ref }
 				id={ id }
-				className="nf-edit-field__textarea"
+				className="nfields-edit-field__textarea"
 				rows={ 8 }
 				defaultValue={ text }
 				aria-describedby={ describedBy }

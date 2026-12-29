@@ -5,18 +5,18 @@
  * @package NF
  */
 
-use NF\Pivot\Pivot;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
- * One nf_row_pivot row per Series row; min / max / count rollups; rebuild equals write-through.
+ * One nfields_row_pivot row per Series row; min / max / count rollups; rebuild equals write-through.
  */
 class RowPivotTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_rowp_event';
+	private const TYPE = 'nfields_rowp_event';
 
 	/**
 	 * Store.
@@ -60,10 +60,10 @@ class RowPivotTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t22c%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t22c%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t22c_top', 'top', DataTable::Int );
@@ -102,8 +102,8 @@ class RowPivotTest extends WP_UnitTestCase {
 	 * Delete pivot rows, row pivot rows and slots of the test set.
 	 */
 	private function clean(): void {
-		$db = nf_db();
-		foreach ( array( 'nf_pivot', 'nf_row_pivot', 'nf_pivot_slots' ) as $t ) {
+		$db = nfields_db();
+		foreach ( array( 'nfields_pivot', 'nfields_row_pivot', 'nfields_pivot_slots' ) as $t ) {
 			$db->execute( 'DELETE FROM ' . $db->table( $t ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		}
 	}
@@ -129,7 +129,7 @@ class RowPivotTest extends WP_UnitTestCase {
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function rowRows( int $id ): array {
-		return nf_db()->select( 'SELECT row_id, field_id, t1, s1, i1, i2 FROM ' . nf_db()->table( 'nf_row_pivot' ) . ' WHERE pivot_id = ? AND object_id = ? ORDER BY row_id', array( $this->pivot_id, $id ) );
+		return nfields_db()->select( 'SELECT row_id, field_id, t1, s1, i1, i2 FROM ' . nfields_db()->table( 'nfields_row_pivot' ) . ' WHERE pivot_id = ? AND object_id = ? ORDER BY row_id', array( $this->pivot_id, $id ) );
 	}
 
 	/**
@@ -139,7 +139,7 @@ class RowPivotTest extends WP_UnitTestCase {
 	 * @return array<string,mixed>
 	 */
 	private function rollups( int $id ): array {
-		$r = nf_db()->select( 'SELECT t1, t2, i1 FROM ' . nf_db()->table( 'nf_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $id ) );
+		$r = nfields_db()->select( 'SELECT t1, t2, i1 FROM ' . nfields_db()->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $id ) );
 		return $r[0];
 	}
 
@@ -180,7 +180,7 @@ class RowPivotTest extends WP_UnitTestCase {
 		$this->assertNull( $rows[1]['i1'] );
 		$this->assertSame( $rows[0]['s1'], $rows[2]['s1'] );
 		$this->assertNotSame( $rows[0]['s1'], $rows[1]['s1'] );
-		$this->assertSame( (string) $this->series_id, (string) nf_db()->select( 'SELECT field_id FROM ' . nf_db()->table( 'nf_row_pivot' ) . ' WHERE object_id = ? LIMIT 1', array( $id ) )[0]['field_id'] );
+		$this->assertSame( (string) $this->series_id, (string) nfields_db()->select( 'SELECT field_id FROM ' . nfields_db()->table( 'nfields_row_pivot' ) . ' WHERE object_id = ? LIMIT 1', array( $id ) )[0]['field_id'] );
 	}
 
 	/**
@@ -223,19 +223,19 @@ class RowPivotTest extends WP_UnitTestCase {
 		$a = $this->event( $this->sessions() );
 		$this->event( array( array( 'seats' => 5 ) ) );
 		$this->event( array() );
-		$q1     = 'SELECT object_id, row_id, field_id, t1, s1, i1 FROM ' . nf_db()->table( 'nf_row_pivot' ) . ' WHERE pivot_id = ? ORDER BY row_id';
-		$q2     = 'SELECT object_id, status, t1, t2, i1 FROM ' . nf_db()->table( 'nf_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id';
-		$rows   = nf_db()->select( $q1, array( $this->pivot_id ) );
-		$pivots = nf_db()->select( $q2, array( $this->pivot_id ) );
+		$q1     = 'SELECT object_id, row_id, field_id, t1, s1, i1 FROM ' . nfields_db()->table( 'nfields_row_pivot' ) . ' WHERE pivot_id = ? ORDER BY row_id';
+		$q2     = 'SELECT object_id, status, t1, t2, i1 FROM ' . nfields_db()->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id';
+		$rows   = nfields_db()->select( $q1, array( $this->pivot_id ) );
+		$pivots = nfields_db()->select( $q2, array( $this->pivot_id ) );
 		$this->assertSame( 4, count( $rows ) );
-		nf_db()->execute( 'DELETE FROM ' . nf_db()->table( 'nf_row_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $a ) );
-		nf_db()->execute( 'UPDATE ' . nf_db()->table( 'nf_pivot' ) . ' SET i1 = 99 WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $a ) );
+		nfields_db()->execute( 'DELETE FROM ' . nfields_db()->table( 'nfields_row_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $a ) );
+		nfields_db()->execute( 'UPDATE ' . nfields_db()->table( 'nfields_pivot' ) . ' SET i1 = 99 WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $a ) );
 		$this->assertSame( 3, $this->pivot->rebuild( $this->pivot_id ) );
-		$this->assertSame( $rows, nf_db()->select( $q1, array( $this->pivot_id ) ) );
-		$this->assertSame( $pivots, nf_db()->select( $q2, array( $this->pivot_id ) ) );
-		$live = nf_db()->select(
-			'SELECT COUNT(*) AS n FROM ' . nf_db()->table( 'nf_int' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id <> 0',
-			array( ObjectType::Post->value, $a, (int) nf_db()->select( 'SELECT field_id FROM ' . nf_db()->table( 'nf_fields' ) . ' WHERE field_key = ?', array( 'field_t22c_seats' ) )[0]['field_id'] )
+		$this->assertSame( $rows, nfields_db()->select( $q1, array( $this->pivot_id ) ) );
+		$this->assertSame( $pivots, nfields_db()->select( $q2, array( $this->pivot_id ) ) );
+		$live = nfields_db()->select(
+			'SELECT COUNT(*) AS n FROM ' . nfields_db()->table( 'nfields_int' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id <> 0',
+			array( ObjectType::Post->value, $a, (int) nfields_db()->select( 'SELECT field_id FROM ' . nfields_db()->table( 'nfields_fields' ) . ' WHERE field_key = ?', array( 'field_t22c_seats' ) )[0]['field_id'] )
 		);
 		$this->assertSame( (string) $live[0]['n'], (string) $this->rollups( $a )['i1'] );
 	}
@@ -245,7 +245,7 @@ class RowPivotTest extends WP_UnitTestCase {
 	 */
 	public function test_reassigning_a_rollup_slot_resets_it(): void {
 		$this->pivot->assignSlot( $this->pivot_id, 'field_t22c_top', 'i1' );
-		$this->assertSame( 'none', nf_db()->select( 'SELECT rollup FROM ' . nf_db()->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ? AND repeater_id = 0 AND slot = ?', array( $this->pivot_id, 'i1' ) )[0]['rollup'] );
+		$this->assertSame( 'none', nfields_db()->select( 'SELECT rollup FROM ' . nfields_db()->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ? AND repeater_id = 0 AND slot = ?', array( $this->pivot_id, 'i1' ) )[0]['rollup'] );
 	}
 
 	/**
@@ -262,9 +262,9 @@ class RowPivotTest extends WP_UnitTestCase {
 		}
 		// Re-assigning inside the owning set still works.
 		$this->pivot->rows()->assignSlot( $this->pivot_id, 'field_t22c_sessions', 'field_t22c_seats', 'i2' );
-		$db = nf_db();
-		$this->assertSame( array(), $db->select( 'SELECT slot FROM ' . $db->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $other ) ), 'The refused call wrote nothing.' );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $other ) );
+		$db = nfields_db();
+		$this->assertSame( array(), $db->select( 'SELECT slot FROM ' . $db->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ?', array( $other ) ), 'The refused call wrote nothing.' );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE pivot_id = ?', array( $other ) );
 	}
 
 	/**
@@ -292,10 +292,10 @@ class RowPivotTest extends WP_UnitTestCase {
 	 * A read-time sort rule must not misalign row ids and row values in the row pivot.
 	 */
 	public function test_sync_rows_pairs_ids_with_stored_order_under_read_sort(): void {
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$sorter = new NF\Storage\RowSorter();
-		$sorter->setRule( 'field_t22c_sessions', new NF\Storage\RowSortRule( NF\Storage\RowSortRule::ON_READ, 'sub_field:seats', 'desc' ) );
+		$sorter = new NFields\Storage\RowSorter();
+		$sorter->setRule( 'field_t22c_sessions', new NFields\Storage\RowSortRule( NFields\Storage\RowSortRule::ON_READ, 'sub_field:seats', 'desc' ) );
 		$store = new Store( $db, $fields, $sorter );
 		$pivot = new Pivot( $db, $fields, $store );
 		$id    = self::factory()->post->create( array( 'post_type' => self::TYPE ) );

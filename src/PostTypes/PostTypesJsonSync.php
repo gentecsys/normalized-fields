@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\PostTypes;
+namespace NFields\PostTypes;
 
-use NF\Collections\JsonSync;
+use NFields\Collections\JsonSync;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -28,7 +28,7 @@ final class PostTypesJsonSync {
 	/**
 	 * Option with the hash of the file as last synced.
 	 */
-	public const HASH = 'nf_json_sync_post_types_hash';
+	public const HASH = 'nfields_json_sync_post_types_hash';
 
 	/**
 	 * Create the sync.
@@ -44,10 +44,10 @@ final class PostTypesJsonSync {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/post_types/saved', array( $this, 'onSaved' ) );
+		add_action( 'nfields/post_types/saved', array( $this, 'onSaved' ) );
 		add_action( 'admin_init', array( $this, 'maybeImport' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'nf post-types sync', array( $this, 'cli' ) );
+			\WP_CLI::add_command( 'nfields post-types sync', array( $this, 'cli' ) );
 		}
 	}
 
@@ -95,8 +95,8 @@ final class PostTypesJsonSync {
 		}
 		$json = wp_json_encode(
 			array(
-				'nf_schema_version' => JsonSync::SCHEMA_VERSION,
-				'post_types'        => $types,
+				'nfields_schema_version' => JsonSync::SCHEMA_VERSION,
+				'post_types'             => $types,
 			),
 			JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
 		);
@@ -177,13 +177,13 @@ final class PostTypesJsonSync {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf post-types sync
+	 *     wp nfields post-types sync
 	 *
 	 * @return void
 	 */
 	public function cli(): void {
 		if ( ! $this->sync->enabled() ) {
-			\WP_CLI::error( 'JSON sync is off. Set the nf_json_sync option to 1.' );
+			\WP_CLI::error( 'JSON sync is off. Set the nfields_json_sync option to 1.' );
 		}
 		$state = $this->import();
 		if ( 'conflict' === $state ) {

@@ -5,7 +5,7 @@ test( 'query loop helpers', async () => {
 	const h = await import( './queryLoopHelpers.js' );
 	assert.equal( h.buildNf( [], '' ), undefined );
 	assert.equal( h.buildNf( [ h.newCondition( 'price' ) ] ), undefined );
-	const nf = h.buildNf(
+	const nfields = h.buildNf(
 		[
 			{ field: 'price', op: 'gte', value: ' 10 ' },
 			{ field: 'price', op: 'lt', value: '50' },
@@ -15,7 +15,7 @@ test( 'query loop helpers', async () => {
 		'price',
 		'desc'
 	);
-	assert.deepEqual( nf, {
+	assert.deepEqual( nfields, {
 		where: {
 			price: { gte: '10', lt: '50' },
 			city: { eq: 'Varna' },
@@ -27,7 +27,7 @@ test( 'query loop helpers', async () => {
 		orderby: 'date',
 		order: 'asc',
 	} );
-	const state = h.parseNf( nf );
+	const state = h.parseNf( nfields );
 	assert.equal( state.conditions.length, 3 );
 	assert.equal( state.orderby, 'price' );
 	assert.equal( state.order, 'desc' );
@@ -53,7 +53,7 @@ test( 'query loop helpers', async () => {
 		h.withoutNf( {
 			postType: 'post',
 			perPage: 3,
-			nf: { orderby: 'price' },
+			nfields: { orderby: 'price' },
 		} ),
 		{ postType: 'post', perPage: 3 }
 	);
@@ -62,6 +62,6 @@ test( 'query loop helpers', async () => {
 	assert.equal( h.typeEntry( [], 'event' ), null );
 	assert.equal(
 		h.variationFor( { name: 'event' } ).namespace,
-		'nf/query-event'
+		'nfields/query-event'
 	);
 } );

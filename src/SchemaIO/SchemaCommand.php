@@ -1,16 +1,16 @@
 <?php
 /**
- * WP-CLI: wp nf schema (WP 4.5d).
+ * WP-CLI: wp nfields schema (WP 4.5d).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\SchemaIO;
+namespace NFields\SchemaIO;
 
-use NF\Collections\CollectionRepository;
-use NF\Plugin;
+use NFields\Collections\CollectionRepository;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -45,8 +45,8 @@ final class SchemaCommand {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf schema import collections.json --dry-run
-	 *     wp nf schema import collections.json --mode=replace --collection=group_events
+	 *     wp nfields schema import collections.json --dry-run
+	 *     wp nfields schema import collections.json --mode=replace --collection=group_events
 	 *
 	 * @param string[]             $args  Positional arguments.
 	 * @param array<string,string> $assoc Flags.
@@ -76,7 +76,7 @@ final class SchemaCommand {
 			\WP_CLI::error( 'Nothing to import.' );
 		}
 		$dry    = ! empty( $assoc['dry-run'] );
-		$result = ( new SchemaApplier( new CollectionRepository(), new StoredValueCounter( nf_db(), Plugin::fields() ) ) )
+		$result = ( new SchemaApplier( new CollectionRepository(), new StoredValueCounter( nfields_db(), Plugin::fields() ) ) )
 			->apply( $collections, array(), (string) ( $assoc['mode'] ?? 'update' ), $dry, ! empty( $assoc['allow-data-changes'] ) );
 		if ( $result instanceof \WP_Error ) {
 			\WP_CLI::error( $result->get_error_message() );
@@ -97,7 +97,7 @@ final class SchemaCommand {
 	 * ## OPTIONS
 	 *
 	 * [--format=<format>]
-	 * : nf, acf or php. Default: nf.
+	 * : nfields, acf or php. Default: nfields.
 	 *
 	 * [--collection=<key>]
 	 * : Only these collections (comma separated keys).
@@ -113,15 +113,15 @@ final class SchemaCommand {
 		unset( $args );
 		$only   = isset( $assoc['collection'] ) ? array_filter( array_map( 'trim', explode( ',', (string) $assoc['collection'] ) ) ) : array();
 		$groups = Plugin::standalone() ? SchemaExporter::fromRegistry( Plugin::localRegistry(), $only ) : SchemaExporter::fromAcf( $only );
-		$format = (string) ( $assoc['format'] ?? 'nf' );
+		$format = (string) ( $assoc['format'] ?? 'nfields' );
 		if ( 'php' === $format ) {
 			$text = SchemaExporter::php( $groups );
 		} elseif ( 'acf' === $format ) {
 			$text = SchemaExporter::encode( SchemaExporter::acf( $groups )['groups'] );
-		} elseif ( 'nf' === $format ) {
-			$text = SchemaExporter::encode( SchemaExporter::nf( $groups ) );
+		} elseif ( 'nfields' === $format ) {
+			$text = SchemaExporter::encode( SchemaExporter::nfields( $groups ) );
 		} else {
-			\WP_CLI::error( 'The format must be nf, acf or php.' );
+			\WP_CLI::error( 'The format must be nfields, acf or php.' );
 		}
 		if ( isset( $assoc['file'] ) ) {
 			if ( false === file_put_contents( (string) $assoc['file'], $text ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents

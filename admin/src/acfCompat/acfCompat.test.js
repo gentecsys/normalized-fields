@@ -115,7 +115,7 @@ describe( 'acf compat object', () => {
 		assert.equal( win.acf, real );
 		const empty = {};
 		assert.ok( installAcfCompat( empty ) );
-		assert.equal( empty.acf.compat, 'nf' );
-		assert.equal( installAcfCompat( empty ), empty.nfAcfCompat );
+		assert.equal( empty.acf.compat, 'nfields' );
+		assert.equal( installAcfCompat( empty ), empty.nfieldsAcfCompat );
 	} );
 } );

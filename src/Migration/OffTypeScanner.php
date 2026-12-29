@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Importers sometimes write arrays into text-like fields. NF keeps them in `nf_json` and they are not queryable
+ * Importers sometimes write arrays into text-like fields. NF keeps them in `nfields_json` and they are not queryable
  * (design: "Arrays in scalar fields"). This counts them per field, sampled and capped, so the owner knows before
  * the port. Top-level post meta only. Core tables, so `$wpdb` (ADR-0009). Read only.
  */
@@ -105,11 +105,11 @@ class OffTypeScanner {
 	}
 
 	/**
-	 * Field IDs NF already stores off-type (`nf_offtype_fields`), for the health data.
+	 * Field IDs NF already stores off-type (`nfields_offtype_fields`), for the health data.
 	 *
 	 * @return int[]
 	 */
 	public function registered(): array {
-		return array_values( array_map( 'intval', (array) get_option( \NF\Storage\Store::OFF_TYPE_OPTION, array() ) ) );
+		return array_values( array_map( 'intval', (array) get_option( \NFields\Storage\Store::OFF_TYPE_OPTION, array() ) ) );
 	}
 }

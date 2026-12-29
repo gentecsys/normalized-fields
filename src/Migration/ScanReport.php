@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Plugin;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 

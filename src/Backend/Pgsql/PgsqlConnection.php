@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Backend\Pgsql;
+namespace NFields\Backend\Pgsql;
 
 use Closure;
 use PDO;
@@ -170,7 +170,7 @@ final class PgsqlConnection {
 
 	/**
 	 * The raw connection for the schema migrator, which runs its own transactions (activation, the update button and
-	 * `wp nf upgrade` only).
+	 * `wp nfields upgrade` only).
 	 *
 	 * @return PDO
 	 * @throws PgsqlUnavailableException When the breaker is open or every attempt failed.

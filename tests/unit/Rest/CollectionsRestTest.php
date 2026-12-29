@@ -1,15 +1,15 @@
 <?php
 /**
- * Collections routes and exposure rules for nf/v1 (WP 3.9a).
+ * Collections routes and exposure rules for nfields/v1 (WP 3.9a).
  *
  * @package NF
  */
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Acf\LocalRegistry;
-use NF\Rest\CollectionsController;
-use NF\Rest\Exposure;
+use NFields\Acf\LocalRegistry;
+use NFields\Rest\CollectionsController;
+use NFields\Rest\Exposure;
 
 /**
  * Exposure and the two routes, with a private registry.
@@ -37,7 +37,7 @@ class CollectionsRestTest extends WP_UnitTestCase {
 				'key'    => 'group_pub',
 				'title'  => 'Public',
 				'fields' => array(
-					array( 'key' => 'field_a', 'name' => 'a', 'label' => 'A', 'type' => 'text', 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => true ) ),
+					array( 'key' => 'field_a', 'name' => 'a', 'label' => 'A', 'type' => 'text', 'show_in_rest' => 1, 'nfields' => array( 'rest_filterable' => true ) ),
 					array( 'key' => 'field_b', 'name' => 'b', 'label' => 'B', 'type' => 'text' ),
 					array(
 						'key'          => 'field_rep',
@@ -76,10 +76,10 @@ class CollectionsRestTest extends WP_UnitTestCase {
 	public function test_exposure_flags(): void {
 		$e = new Exposure();
 		$this->assertFalse( $e->isExposed( array( 'key' => 'x' ) ) );
-		$this->assertFalse( $e->isFilterable( array( 'nf' => array( 'rest_filterable' => true ) ) ) );
+		$this->assertFalse( $e->isFilterable( array( 'nfields' => array( 'rest_filterable' => true ) ) ) );
 		$this->assertTrue( $e->isExposed( array( 'show_in_rest' => 1 ) ) );
 		$this->assertFalse( $e->isFilterable( array( 'show_in_rest' => 1 ) ) );
-		$this->assertTrue( $e->isFilterable( array( 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => true ) ) ) );
+		$this->assertTrue( $e->isFilterable( array( 'show_in_rest' => 1, 'nfields' => array( 'rest_filterable' => true ) ) ) );
 	}
 
 	/**
@@ -124,7 +124,7 @@ class CollectionsRestTest extends WP_UnitTestCase {
 		$this->assertInstanceOf( WP_Error::class, $c->show( $this->req( 'group_hidden' ) ) );
 		$this->assertInstanceOf( WP_Error::class, $c->show( $this->req( 'group_off' ) ) );
 		$err = $c->show( $this->req( 'nope' ) );
-		$this->assertSame( 'nf_rest_collection_not_found', $err->get_error_code() );
+		$this->assertSame( 'nfields_rest_collection_not_found', $err->get_error_code() );
 		$this->assertSame( 404, $err->get_error_data()['status'] );
 		$this->assertSame( 'group_pub', $c->show( $this->req( 'group_pub' ) )->get_data()['key'] );
 	}
@@ -136,11 +136,11 @@ class CollectionsRestTest extends WP_UnitTestCase {
 		global $wp_rest_server;
 		$wp_rest_server = null;
 		$exposure       = new Exposure();
-		( new \NF\Rest\Server( new CollectionsController( $this->registry(), $exposure ), new \NF\Rest\ObjectFieldsController( $this->registry(), $exposure, new \NF\Rest\Headers() ), new \NF\Rest\QueryController( $this->registry(), $exposure, new \NF\Rest\Headers() ) ) )->register();
+		( new \NFields\Rest\Server( new CollectionsController( $this->registry(), $exposure ), new \NFields\Rest\ObjectFieldsController( $this->registry(), $exposure, new \NFields\Rest\Headers() ), new \NFields\Rest\QueryController( $this->registry(), $exposure, new \NFields\Rest\Headers() ) ) )->register();
 		$routes = rest_get_server()->get_routes();
-		$this->assertArrayHasKey( '/nf/v1/collections', $routes );
-		$this->assertSame( array( 'v1' => true ), $routes['/nf/v1/collections'][0]['allow_batch'] );
-		$res = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/collections/nope' ) );
+		$this->assertArrayHasKey( '/nfields/v1/collections', $routes );
+		$this->assertSame( array( 'v1' => true ), $routes['/nfields/v1/collections'][0]['allow_batch'] );
+		$res = rest_do_request( new WP_REST_Request( 'GET', '/nfields/v1/collections/nope' ) );
 		$this->assertSame( 404, $res->get_status() );
 	}
 
@@ -151,7 +151,7 @@ class CollectionsRestTest extends WP_UnitTestCase {
 	 * @return WP_REST_Request
 	 */
 	private function req( string $key ): WP_REST_Request {
-		$r = new WP_REST_Request( 'GET', '/nf/v1/collections/' . $key );
+		$r = new WP_REST_Request( 'GET', '/nfields/v1/collections/' . $key );
 		$r->set_param( 'key', $key );
 		return $r;
 	}

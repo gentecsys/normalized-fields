@@ -29,7 +29,7 @@ const POLL_MS = 3000;
 const ALL = 'all';
 
 /** The last job, so that a reload finds it again. */
-const REMEMBER = 'nf-tools-job';
+const REMEMBER = 'nfields-tools-job';
 
 const BADGES = {
 	ready: [ 'success', __( 'Ready to port', 'normalized-fields' ) ],
@@ -60,9 +60,9 @@ function remembered() {
 
 function Stat( { value, label } ) {
 	return (
-		<div className="nf-stat">
-			<span className="nf-stat__value">{ value ?? 0 }</span>
-			<span className="nf-stat__label">{ label }</span>
+		<div className="nfields-stat">
+			<span className="nfields-stat__value">{ value ?? 0 }</span>
+			<span className="nfields-stat__label">{ label }</span>
 		</div>
 	);
 }
@@ -71,16 +71,16 @@ function Collection( { item } ) {
 	const status = collectionStatus( item );
 	const [ tone, label ] = BADGES[ status ];
 	return (
-		<li className="nf-card nf-tools__card">
-			<div className="nf-tools__head">
-				<h3 className="nf-tools__subtitle">
+		<li className="nfields-card nfields-tools__card">
+			<div className="nfields-tools__head">
+				<h3 className="nfields-tools__subtitle">
 					{ item.title || item.key }
 				</h3>
-				<span className={ `nf-badge nf-badge--${ tone }` }>
+				<span className={ `nfields-badge nfields-badge--${ tone }` }>
 					{ label }
 				</span>
 			</div>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ sprintf(
 					/* translators: %d: number of fields. */
 					_n(
@@ -100,7 +100,7 @@ function Collection( { item } ) {
 						) }
 			</p>
 			{ status === 'skipped' && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
 						'Holds flexible content, which Normalized Fields does not support. ACF keeps the whole collection:',
 						'normalized-fields'
@@ -109,7 +109,7 @@ function Collection( { item } ) {
 				</p>
 			) }
 			{ status === 'unknown' && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
 						'Check the values of these types after the port:',
 						'normalized-fields'
@@ -124,22 +124,22 @@ function Collection( { item } ) {
 function OffType( { items } ) {
 	return (
 		<section
-			className="nf-card nf-tools__panel"
-			aria-labelledby="nf-tools-offtype"
+			className="nfields-card nfields-tools__panel"
+			aria-labelledby="nfields-tools-offtype"
 		>
-			<h2 id="nf-tools-offtype" className="nf-settings__title">
+			<h2 id="nfields-tools-offtype" className="nfields-settings__title">
 				{ __(
 					'Values that do not fit their field type',
 					'normalized-fields'
 				) }
 			</h2>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'These fields hold lists where their type has a single value. The values are kept, but queries cannot filter by them.',
 					'normalized-fields'
 				) }
 			</p>
-			<table className="nf-tools__table">
+			<table className="nfields-tools__table">
 				<thead>
 					<tr>
 						<th scope="col">
@@ -225,7 +225,7 @@ function countsText( counts ) {
 function Mismatches( { view } ) {
 	return (
 		<>
-			<table className="nf-tools__table">
+			<table className="nfields-tools__table">
 				<caption className="screen-reader-text">
 					{ __( 'Values that differ', 'normalized-fields' ) }
 				</caption>
@@ -261,7 +261,7 @@ function Mismatches( { view } ) {
 				</tbody>
 			</table>
 			{ view.mismatches > view.list.length && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ sprintf(
 						/* translators: 1: entries shown, 2: total */
 						__(
@@ -378,8 +378,10 @@ function JobPanel( { job, view, label } ) {
 	}, [ phase ] );
 
 	return (
-		<div className={ `nf-tools__job nf-tools__job--${ jobTone( view ) }` }>
-			<h3 className="nf-tools__subtitle">
+		<div
+			className={ `nfields-tools__job nfields-tools__job--${ jobTone( view ) }` }
+		>
+			<h3 className="nfields-tools__subtitle">
 				{ action === 'port'
 					? sprintf(
 							/* translators: %s: field group. */
@@ -392,7 +394,7 @@ function JobPanel( { job, view, label } ) {
 							label
 						) }
 			</h3>
-			<p className="nf-tools__status">
+			<p className="nfields-tools__status">
 				{ isActive( phase ) && <Spinner /> }
 				{ text }
 			</p>
@@ -403,7 +405,7 @@ function JobPanel( { job, view, label } ) {
 						'normalized-fields'
 					) }{ ' ' }
 					<code>
-						{ `wp nf port ${
+						{ `wp nfields port ${
 							action === 'port' ? 'run' : 'verify'
 						} --group=${ group }` }
 					</code>
@@ -467,12 +469,12 @@ function PortWizard( { collections } ) {
 		};
 		const timer = window.setTimeout(
 			() =>
-				apiFetch( { path: `/nf/v1/admin/tools/jobs/${ job.id }` } )
+				apiFetch( { path: `/nfields/v1/admin/tools/jobs/${ job.id }` } )
 					.then( ( data ) =>
 						update( ( prev ) => advance( prev, data ) )
 					)
 					.catch( ( error ) => {
-						if ( error?.code === 'nf_job_not_found' ) {
+						if ( error?.code === 'nfields_job_not_found' ) {
 							remember( null );
 							update( null );
 						} else {
@@ -494,7 +496,7 @@ function PortWizard( { collections } ) {
 		setStarting( true );
 		try {
 			const { id } = await apiFetch( {
-				path: '/nf/v1/admin/tools/port',
+				path: '/nfields/v1/admin/tools/port',
 				method: 'POST',
 				data: { action, group },
 			} );
@@ -524,19 +526,19 @@ function PortWizard( { collections } ) {
 
 	return (
 		<section
-			aria-labelledby="nf-tools-port"
-			className="nf-card nf-tools__panel"
+			aria-labelledby="nfields-tools-port"
+			className="nfields-card nfields-tools__panel"
 		>
-			<h2 id="nf-tools-port" className="nf-settings__title">
+			<h2 id="nfields-tools-port" className="nfields-settings__title">
 				{ __( 'Port ACF field groups', 'normalized-fields' ) }
 			</h2>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'Port copies the values of a field group from ACF into Normalized Fields, wherever the group has values: posts, terms, users, comments and options pages. Only the field values are copied; the content itself does not change, and ACF keeps its own values. Verify then compares them. Both run in the background and can be repeated.',
 					'normalized-fields'
 				) }
 			</p>
-			<div className="nf-tools__row">
+			<div className="nfields-tools__row">
 				<SelectControl
 					label={ __( 'ACF field group', 'normalized-fields' ) }
 					value={ group }
@@ -582,30 +584,30 @@ export default function ToolsScreen() {
 	const [ error, setError ] = useState( '' );
 
 	useEffect( () => {
-		apiFetch( { path: '/nf/v1/admin/tools/scan' } )
+		apiFetch( { path: '/nfields/v1/admin/tools/scan' } )
 			.then( setReport )
 			.catch( ( e ) => setError( e?.code || 'failed' ) );
 	}, [] );
 
-	if ( error === 'nf_acf_inactive' ) {
+	if ( error === 'nfields_acf_inactive' ) {
 		return (
-			<section className="nf-admin__panel nf-tools">
+			<section className="nfields-admin__panel nfields-tools">
 				<SchemaPanel />
 				<DefinitionsPanel />
 				<ContentPanel />
 				<IntegrationsPanel />
 				<MetaBackupPanel />
 				<AiBulkPanel />
-				<div className="nf-card nf-empty">
+				<div className="nfields-card nfields-empty">
 					<Icon
-						className="nf-empty__icon"
+						className="nfields-empty__icon"
 						icon={ info }
 						size={ 32 }
 					/>
-					<h2 className="nf-empty__title">
+					<h2 className="nfields-empty__title">
 						{ __( 'ACF is not active', 'normalized-fields' ) }
 					</h2>
-					<p className="nf-empty__text">
+					<p className="nfields-empty__text">
 						{ __(
 							'These tools copy values from ACF or Secure Custom Fields into Normalized Fields. If this site has such values, activate that plugin first. Otherwise there is nothing to do here.',
 							'normalized-fields'
@@ -618,9 +620,9 @@ export default function ToolsScreen() {
 
 	if ( error ) {
 		return (
-			<section className="nf-admin__panel">
-				<div className="nf-card nf-empty" role="alert">
-					<p className="nf-empty__text">
+			<section className="nfields-admin__panel">
+				<div className="nfields-card nfields-empty" role="alert">
+					<p className="nfields-empty__text">
 						{ __(
 							'The scan could not be loaded. Reload the page to try again.',
 							'normalized-fields'
@@ -633,10 +635,10 @@ export default function ToolsScreen() {
 
 	if ( ! report ) {
 		return (
-			<section className="nf-admin__panel" aria-busy="true">
-				<div className="nf-card nf-empty">
+			<section className="nfields-admin__panel" aria-busy="true">
+				<div className="nfields-card nfields-empty">
 					<Spinner />
-					<p className="nf-empty__text">
+					<p className="nfields-empty__text">
 						{ __(
 							'Scanning the ACF field groups…',
 							'normalized-fields'
@@ -649,8 +651,8 @@ export default function ToolsScreen() {
 
 	const { totals, collections, offtype } = report;
 	return (
-		<section className="nf-admin__panel nf-tools">
-			<div className="nf-stats">
+		<section className="nfields-admin__panel nfields-tools">
+			<div className="nfields-stats">
 				<Stat
 					value={ totals.collections }
 					label={ __( 'ACF field groups', 'normalized-fields' ) }
@@ -677,19 +679,19 @@ export default function ToolsScreen() {
 			<IntegrationsPanel />
 			<SchemaPanel canImportHere={ false } />
 			<DefinitionsPanel />
-			<section aria-labelledby="nf-tools-scan">
-				<h2 id="nf-tools-scan" className="nf-settings__title">
+			<section aria-labelledby="nfields-tools-scan">
+				<h2 id="nfields-tools-scan" className="nfields-settings__title">
 					{ __( 'What ACF has', 'normalized-fields' ) }
 				</h2>
 				{ collections.length === 0 ? (
-					<p className="nf-muted">
+					<p className="nfields-muted">
 						{ __(
 							'ACF has no field groups.',
 							'normalized-fields'
 						) }
 					</p>
 				) : (
-					<ul className="nf-tools__cards">
+					<ul className="nfields-tools__cards">
 						{ collections.map( ( item ) => (
 							<Collection key={ item.key } item={ item } />
 						) ) }

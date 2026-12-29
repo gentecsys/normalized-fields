@@ -7,18 +7,18 @@
 
 declare(strict_types=1);
 
-namespace NF\Pivot;
+namespace NFields\Pivot;
 
-use NF\Backend\BackendInterface;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Backend\BackendInterface;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * One nf_row_pivot row per Series row, plus min / max / count rollups of single-valued
+ * One nfields_row_pivot row per Series row, plus min / max / count rollups of single-valued
  * sub-fields (design: "Pivot and lookup tables"). Derived data: the typed tables stay the
  * source of truth. Pivot::sync() calls syncRows() and rollups() in its own transaction.
  */
@@ -35,7 +35,7 @@ final class RowPivot {
 	private const INSERT_ROWS = 100;
 
 	/**
-	 * Slot letter per data table, and how many such slots nf_row_pivot has.
+	 * Slot letter per data table, and how many such slots nfields_row_pivot has.
 	 */
 	public const ROW_SLOTS = array(
 		'int'  => array( 'i', 4 ),
@@ -93,14 +93,14 @@ final class RowPivot {
 	 * @return int|null
 	 */
 	public function seriesSet( int $seriesId ): ?int {
-		$rows = $this->db->select( 'SELECT pivot_id FROM ' . $this->db->table( 'nf_pivot_slots' ) . ' WHERE repeater_id = ? ORDER BY pivot_id LIMIT 1', array( $seriesId ) );
+		$rows = $this->db->select( 'SELECT pivot_id FROM ' . $this->db->table( 'nfields_pivot_slots' ) . ' WHERE repeater_id = ? ORDER BY pivot_id LIMIT 1', array( $seriesId ) );
 		return array() === $rows ? null : (int) $rows[0]['pivot_id'];
 	}
 
 	/**
 	 * Refuse row slots for a Series that already feeds row slots in another pivot set (DECISIONS 2026-11-16).
 	 *
-	 * The nf_row_pivot table is keyed by row_id, so a second set would write the same rows twice.
+	 * The nfields_row_pivot table is keyed by row_id, so a second set would write the same rows twice.
 	 *
 	 * @param int $pivotId  Pivot set id being defined.
 	 * @param int $seriesId Series field id.
@@ -109,7 +109,7 @@ final class RowPivot {
 	 */
 	private function assertSeriesFree( int $pivotId, int $seriesId ): void {
 		$rows = $this->db->select(
-			'SELECT s.pivot_id, ps.object_type, ps.subtype FROM ' . $this->db->table( 'nf_pivot_slots' ) . ' s JOIN ' . $this->db->table( 'nf_pivot_sets' ) .
+			'SELECT s.pivot_id, ps.object_type, ps.subtype FROM ' . $this->db->table( 'nfields_pivot_slots' ) . ' s JOIN ' . $this->db->table( 'nfields_pivot_sets' ) .
 			' ps ON ps.pivot_id = s.pivot_id WHERE s.repeater_id = ? AND s.pivot_id <> ? ORDER BY s.pivot_id',
 			array( $seriesId, $pivotId )
 		);
@@ -174,7 +174,7 @@ final class RowPivot {
 	 */
 	public function syncRows( int $pivotId, int $objectId, ObjectType $type = ObjectType::Post ): void {
 		$d     = $this->db->dialect();
-		$t     = $this->db->table( 'nf_row_pivot' );
+		$t     = $this->db->table( 'nfields_row_pivot' );
 		$byRep = array();
 		foreach ( $this->rowSlots( $pivotId ) as $r ) {
 			$sid = $r['series_id'];
@@ -250,7 +250,7 @@ final class RowPivot {
 	 * @return void
 	 */
 	public function removeRows( int $pivotId, int $objectId ): void {
-		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_row_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $pivotId, $objectId ) );
+		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nfields_row_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $pivotId, $objectId ) );
 	}
 
 	/**
@@ -267,12 +267,12 @@ final class RowPivot {
 	/**
 	 * Resolve a sub-field of a Series.
 	 *
-	 * @param \NF\Storage\FieldDef|null $series Series definition.
-	 * @param string                    $subKey Sub-field key.
-	 * @return \NF\Storage\FieldDef
+	 * @param \NFields\Storage\FieldDef|null $series Series definition.
+	 * @param string                         $subKey Sub-field key.
+	 * @return \NFields\Storage\FieldDef
 	 * @throws \InvalidArgumentException When it is not a sub-field of that Series.
 	 */
-	private function sub( ?\NF\Storage\FieldDef $series, string $subKey ): \NF\Storage\FieldDef {
+	private function sub( ?\NFields\Storage\FieldDef $series, string $subKey ): \NFields\Storage\FieldDef {
 		$sub = $this->fields->byKey( $subKey );
 		if ( null === $series || 0 !== $series->parentId || null === $sub || $sub->parentId !== $series->id || ! $sub->table->hasValues() ) {
 			throw new \InvalidArgumentException( 'Expected a registered Series and one of its value sub-fields.' );
@@ -292,7 +292,7 @@ final class RowPivot {
 	 */
 	private function saveSlot( int $pivotId, int $repeaterId, string $slot, int $fieldId, string $mode ): void {
 		$this->db->execute(
-			$this->db->dialect()->upsert( $this->db->table( 'nf_pivot_slots' ), array( 'pivot_id', 'repeater_id', 'slot' ), array( 'field_id', 'rollup' ) ),
+			$this->db->dialect()->upsert( $this->db->table( 'nfields_pivot_slots' ), array( 'pivot_id', 'repeater_id', 'slot' ), array( 'field_id', 'rollup' ) ),
 			array( $pivotId, $repeaterId, $slot, $fieldId, $mode )
 		);
 		Pivot::definitionsChanged();
@@ -306,8 +306,8 @@ final class RowPivot {
 	 */
 	public function rowSlots( int $pivotId ): array {
 		$rows = $this->db->select(
-			'SELECT s.slot, s.repeater_id, f.field_id, f.field_name, f.data_table, p.field_key AS series_key FROM ' . $this->db->table( 'nf_pivot_slots' ) . ' s JOIN ' .
-			$this->db->table( 'nf_fields' ) . ' f ON f.field_id = s.field_id JOIN ' . $this->db->table( 'nf_fields' ) . ' p ON p.field_id = s.repeater_id WHERE s.pivot_id = ? AND s.repeater_id > 0 ORDER BY s.repeater_id, s.slot',
+			'SELECT s.slot, s.repeater_id, f.field_id, f.field_name, f.data_table, p.field_key AS series_key FROM ' . $this->db->table( 'nfields_pivot_slots' ) . ' s JOIN ' .
+			$this->db->table( 'nfields_fields' ) . ' f ON f.field_id = s.field_id JOIN ' . $this->db->table( 'nfields_fields' ) . ' p ON p.field_id = s.repeater_id WHERE s.pivot_id = ? AND s.repeater_id > 0 ORDER BY s.repeater_id, s.slot',
 			array( $pivotId )
 		);
 		$out  = array();
@@ -334,7 +334,7 @@ final class RowPivot {
 	 */
 	private function rowIds( int $objectId, int $seriesId, ObjectType $type ): array {
 		$rows = $this->db->select(
-			'SELECT row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND parent_row_id = 0 ORDER BY row_order',
+			'SELECT row_id FROM ' . $this->db->table( 'nfields_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND parent_row_id = 0 ORDER BY row_order',
 			array( $type->value, $objectId, $seriesId )
 		);
 		return array_map( 'intval', array_column( $rows, 'row_id' ) );

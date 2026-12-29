@@ -43,14 +43,14 @@ const ERROR_TEXT = {
 
 function IconPicker( { value, onChange } ) {
 	return (
-		<fieldset className="nf-icon-picker">
+		<fieldset className="nfields-icon-picker">
 			<legend>{ __( 'Menu icon', 'normalized-fields' ) }</legend>
-			<div className="nf-icon-picker__grid">
+			<div className="nfields-icon-picker__grid">
 				{ ICONS.map( ( icon ) => (
 					<button
 						key={ icon }
 						type="button"
-						className={ `nf-icon-picker__item${
+						className={ `nfields-icon-picker__item${
 							icon === value ? ' is-selected' : ''
 						}` }
 						aria-pressed={ icon === value }
@@ -167,8 +167,8 @@ export default function OptionsPageEditor( {
 
 	if ( state.status === 'loading' ) {
 		return (
-			<section className="nf-admin__panel">
-				<p className="nf-muted">
+			<section className="nfields-admin__panel">
+				<p className="nfields-muted">
 					{ __( 'Loading the options page…', 'normalized-fields' ) }
 				</p>
 			</section>
@@ -176,7 +176,7 @@ export default function OptionsPageEditor( {
 	}
 	if ( state.status === 'error' ) {
 		return (
-			<section className="nf-admin__panel">
+			<section className="nfields-admin__panel">
 				<Notice
 					status="error"
 					isDismissible={ false }
@@ -212,7 +212,7 @@ export default function OptionsPageEditor( {
 		...parentChoices( parents, page?.slug ?? '', page?.parent ?? '' ).map(
 			( p ) => ( {
 				label:
-					p.kind === 'nf'
+					p.kind === 'nfields'
 						? sprintf(
 								/* translators: %s: options page title. */
 								__( '%s (options page)', 'normalized-fields' ),
@@ -285,7 +285,7 @@ export default function OptionsPageEditor( {
 
 	const help = ( name, text ) =>
 		errors[ name ] ? (
-			<span className="nf-options-form__error">
+			<span className="nfields-options-form__error">
 				{ ERROR_TEXT[ errors[ name ] ] }
 			</span>
 		) : (
@@ -313,23 +313,23 @@ export default function OptionsPageEditor( {
 	}
 
 	return (
-		<section className="nf-admin__panel nf-builder">
+		<section className="nfields-admin__panel nfields-builder">
 			<form
 				ref={ formRef }
-				className="nf-options-form"
+				className="nfields-options-form"
 				onSubmit={ submit }
 				noValidate
 			>
-				<div className="nf-builder__bar">
+				<div className="nfields-builder__bar">
 					<Button variant="tertiary" onClick={ onBack }>
 						{ __( '← Options pages', 'normalized-fields' ) }
 					</Button>
-					<h2 className="nf-builder__heading">
+					<h2 className="nfields-builder__heading">
 						{ isNew
 							? __( 'New options page', 'normalized-fields' )
 							: __( 'Edit options page', 'normalized-fields' ) }
 					</h2>
-					<span className="nf-builder__status" role="status">
+					<span className="nfields-builder__status" role="status">
 						{ statusText }
 					</span>
 					{ page?.url && (
@@ -340,10 +340,10 @@ export default function OptionsPageEditor( {
 					{ saveButton }
 				</div>
 				{ locked && <LockedNotice /> }
-				<fieldset disabled={ locked } className="nf-lock-fieldset">
-					<div className="nf-builder__layout">
-						<div className="nf-builder__main">
-							<div className="nf-card nf-builder__card">
+				<fieldset disabled={ locked } className="nfields-lock-fieldset">
+					<div className="nfields-builder__layout">
+						<div className="nfields-builder__main">
+							<div className="nfields-card nfields-builder__card">
 								<TextControl
 									__nextHasNoMarginBottom
 									__next40pxDefaultSize
@@ -380,7 +380,7 @@ export default function OptionsPageEditor( {
 								/>
 								{ slugChanged && fixedRules.length > 0 && (
 									<Notice
-										className="nf-options-form__note"
+										className="nfields-options-form__note"
 										status="warning"
 										isDismissible={ false }
 									>
@@ -408,11 +408,11 @@ export default function OptionsPageEditor( {
 									) }
 								/>
 							</div>
-							<div className="nf-card nf-builder__card">
-								<h3 className="nf-builder__subheading">
+							<div className="nfields-card nfields-builder__card">
+								<h3 className="nfields-builder__subheading">
 									{ __( 'Saving', 'normalized-fields' ) }
 								</h3>
-								<div className="nf-settings__grid">
+								<div className="nfields-settings__grid">
 									<TextControl
 										__nextHasNoMarginBottom
 										__next40pxDefaultSize
@@ -467,14 +467,14 @@ export default function OptionsPageEditor( {
 							</div>
 						</div>
 						<aside
-							className="nf-builder__side"
+							className="nfields-builder__side"
 							aria-label={ __(
 								'Menu settings',
 								'normalized-fields'
 							) }
 						>
-							<div className="nf-card nf-builder__card">
-								<h3 className="nf-builder__subheading">
+							<div className="nfields-card nfields-builder__card">
+								<h3 className="nfields-builder__subheading">
 									{ __( 'Menu', 'normalized-fields' ) }
 								</h3>
 								<TextControl
@@ -555,8 +555,10 @@ export default function OptionsPageEditor( {
 						</aside>
 					</div>
 				</fieldset>
-				<div className="nf-builder__footer">
-					<span className="nf-builder__status">{ statusText }</span>
+				<div className="nfields-builder__footer">
+					<span className="nfields-builder__status">
+						{ statusText }
+					</span>
 					{ saveButton }
 				</div>
 			</form>

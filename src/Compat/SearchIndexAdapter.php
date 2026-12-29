@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Compat;
+namespace NFields\Compat;
 
-use NF\Install\Upgrader;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Install\Upgrader;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -67,7 +67,7 @@ final class SearchIndexAdapter implements AdapterInterface {
 	 */
 	public function register(): void {
 		add_filter( 'relevanssi_content_to_index', array( $this, 'content' ), 10, 2 );
-		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 30, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/store/changed', array( $this, 'onStoreChanged' ), 30, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_action( 'shutdown', array( $this, 'flush' ), 5, 0 );
 	}
 

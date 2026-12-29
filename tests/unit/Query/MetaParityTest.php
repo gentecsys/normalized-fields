@@ -9,23 +9,23 @@ declare(strict_types=1);
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing,WordPress.DB.SlowDBQuery,Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid,Generic.Commenting.DocComment.MissingShort
 
-use NF\Pivot\Pivot;
-use NF\Query\PreQuery;
-use NF\Query\QueryContext;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Query\PreQuery;
+use NFields\Query\QueryContext;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Same values in `wp_postmeta` under `<name>core` (core's answer, in ACF's meta format) and in NF under `<name>`.
  *
- * @covers \NF\Query\ArgsTranslator
- * @covers \NF\Query\QueryContext
+ * @covers \NFields\Query\ArgsTranslator
+ * @covers \NFields\Query\QueryContext
  */
 final class MetaParityTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_mp_item';
+	private const TYPE = 'nfields_mp_item';
 
 	/**
 	 * Values per field: NF value => ACF meta value. The last post of each field has no value at all.
@@ -71,11 +71,11 @@ final class MetaParityTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t317%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t317%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		foreach ( self::ACF as $name => $def ) {
@@ -84,7 +84,7 @@ final class MetaParityTest extends WP_UnitTestCase {
 		$this->store = new Store( $db, $fields );
 		$pivot       = new Pivot( $db, $fields, $this->store );
 		$pid         = $pivot->setId( ObjectType::Post, self::TYPE );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
 		// Date fields compare on pivot slots (and sort there); the integer field on its value table.
 		$pivot->assignSlot( $pid, 'field_t317_dt', 't1' );
 		$pivot->assignSlot( $pid, 'field_t317_d', 't2' );
@@ -136,7 +136,7 @@ final class MetaParityTest extends WP_UnitTestCase {
 		);
 		$ids = array_map( 'intval', $q->posts );
 		sort( $ids );
-		return array( $ids, (string) $q->get( 'nf_mode' ) );
+		return array( $ids, (string) $q->get( 'nfields_mode' ) );
 	}
 
 	private function assert_parity( string $name, array $clause ): void {
@@ -234,7 +234,7 @@ final class MetaParityTest extends WP_UnitTestCase {
 						'order'          => 'ASC',
 					)
 				);
-				$order[ $key ] = array( array_map( 'intval', $q->posts ), (string) $q->get( 'nf_mode' ) );
+				$order[ $key ] = array( array_map( 'intval', $q->posts ), (string) $q->get( 'nfields_mode' ) );
 			}
 			$this->assertSame( 'short-circuit', $order[ $name ][1] );
 			$this->assertSame( $order[ $name . 'core' ][0], $order[ $name ][0], $name );

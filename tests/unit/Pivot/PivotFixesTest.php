@@ -5,28 +5,28 @@
  * @package NF
  */
 
-use NF\Core\Jobs\PivotRebuildJob;
-use NF\Pivot\Pivot;
-use NF\Pivot\SlotAssigner;
-use NF\Query\MaskCondition;
-use NF\Query\QueryContext;
-use NF\Query\QuerySpec;
-use NF\Query\Condition;
-use NF\Query\UnsupportedQueryException;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\Lifecycle;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Core\Jobs\PivotRebuildJob;
+use NFields\Pivot\Pivot;
+use NFields\Pivot\SlotAssigner;
+use NFields\Query\MaskCondition;
+use NFields\Query\QueryContext;
+use NFields\Query\QuerySpec;
+use NFields\Query\Condition;
+use NFields\Query\UnsupportedQueryException;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\Lifecycle;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Review fixes 2.
  */
 class PivotFixesTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_fix2_a';
+	private const TYPE = 'nfields_fix2_a';
 
-	private const TYPE_B = 'nf_fix2_b';
+	private const TYPE_B = 'nfields_fix2_b';
 
 	/**
 	 * Services.
@@ -56,35 +56,35 @@ class PivotFixesTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
 		register_post_type( self::TYPE_B );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_t30k%' ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE subtype IN (?, ?)', array( self::TYPE, self::TYPE_B ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_t30k%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE subtype IN (?, ?)', array( self::TYPE, self::TYPE_B ) );
 		$this->fields = new FieldMap( $db );
 		$this->fields->flush();
 		$this->store = new Store( $db, $this->fields );
 		$this->pivot = new Pivot( $db, $this->fields, $this->store );
-		NF\Pivot\FieldScope::flush();
+		NFields\Pivot\FieldScope::flush();
 	}
 
 	/**
 	 * Remove sets.
 	 */
 	public function tear_down() {
-		$db = nf_db();
+		$db = nfields_db();
 		foreach ( array( self::TYPE, self::TYPE_B ) as $t ) {
 			$id = $this->pivot->findSetId( ObjectType::Post, $t );
 			if ( null !== $id ) {
-				$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $id ) );
-				$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $id ) );
-				$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $id ) );
-				delete_option( 'nf_pivot_pending_' . $id );
+				$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $id ) );
+				$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ?', array( $id ) );
+				$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE pivot_id = ?', array( $id ) );
+				delete_option( 'nfields_pivot_pending_' . $id );
 			}
 		}
-		NF\Pivot\FieldScope::flush();
+		NFields\Pivot\FieldScope::flush();
 		parent::tear_down();
 	}
 
@@ -92,8 +92,8 @@ class PivotFixesTest extends WP_UnitTestCase {
 	 * A competing request inserting the same set between the read and the write is tolerated.
 	 */
 	public function test_set_id_tolerates_a_concurrent_insert(): void {
-		$db    = nf_db();
-		$table = $db->table( 'nf_pivot_sets' );
+		$db    = nfields_db();
+		$table = $db->table( 'nfields_pivot_sets' );
 		$fired = false;
 		$race  = null;
 		$race  = static function ( $sql ) use ( &$fired, &$race, $db, $table ) {
@@ -118,9 +118,9 @@ class PivotFixesTest extends WP_UnitTestCase {
 	 *
 	 * @param array<string,string|string[]> $map  Post type => field key(s).
 	 * @param string                        $name Field name.
-	 * @return NF\Migration\AcfSource
+	 * @return NFields\Migration\AcfSource
 	 */
-	private function source( array $map, string $name = 'price' ): NF\Migration\AcfSource {
+	private function source( array $map, string $name = 'price' ): NFields\Migration\AcfSource {
 		$groups = array();
 		foreach ( $map as $post_type => $keys ) {
 			foreach ( (array) $keys as $key ) {
@@ -141,7 +141,7 @@ class PivotFixesTest extends WP_UnitTestCase {
 				);
 			}
 		}
-		return new class( $groups ) extends NF\Migration\AcfSource {
+		return new class( $groups ) extends NFields\Migration\AcfSource {
 			/**
 			 * Constructor.
 			 *
@@ -220,7 +220,7 @@ class PivotFixesTest extends WP_UnitTestCase {
 		$id = self::factory()->post->create( array( 'post_type' => self::TYPE ) );
 		$this->store->set( ObjectType::Post, $id, 'field_t30k_fixcat', $all );
 		$this->pivot->sync( $set, $id, array( 'status' => 1 ) );
-		$ctx = new QueryContext( nf_db(), $this->pivot, $this->pivot->dictionary() );
+		$ctx = new QueryContext( nfields_db(), $this->pivot, $this->pivot->dictionary() );
 		$this->assertNull( $this->pivot->dictionary()->findBit( $cat->id, 'v64' ) );
 		$spec = new QuerySpec( ObjectType::Post, self::TYPE, array(), array(), array(), 0, 0, array( new MaskCondition( 'fixcat', 'any', array( 'v64' ) ) ) );
 		$this->assertSame( array( $id ), $ctx->ids( $spec ) );
@@ -236,13 +236,13 @@ class PivotFixesTest extends WP_UnitTestCase {
 		$this->fields->register( 'field_t30k_price_b', 'price', DataTable::Int );
 		$source = $this->source(
 			array(
-				'nf_fix2_a' => 'field_t30k_price_a',
-				'nf_fix2_b' => 'field_t30k_price_b',
+				'nfields_fix2_a' => 'field_t30k_price_a',
+				'nfields_fix2_b' => 'field_t30k_price_b',
 			)
 		);
-		$scope  = new NF\Pivot\FieldScope( $source );
+		$scope  = new NFields\Pivot\FieldScope( $source );
 		// Only this test's two fields: other tests may have left fields with the same name in a reused test database.
-		$rows = nf_db()->select( 'SELECT field_key FROM ' . nf_db()->table( 'nf_fields' ) . ' WHERE field_name = ? AND field_key IN ( ?, ? ) ORDER BY field_id', array( 'price', 'field_t30k_price_a', 'field_t30k_price_b' ) );
+		$rows = nfields_db()->select( 'SELECT field_key FROM ' . nfields_db()->table( 'nfields_fields' ) . ' WHERE field_name = ? AND field_key IN ( ?, ? ) ORDER BY field_id', array( 'price', 'field_t30k_price_a', 'field_t30k_price_b' ) );
 		$this->assertCount( 2, $rows );
 		$this->assertSame( 'field_t30k_price_b', $scope->choose( $rows, ObjectType::Post, self::TYPE_B, 'price' )['field_key'] );
 		$this->assertSame( 'field_t30k_price_a', $scope->choose( $rows, ObjectType::Post, self::TYPE, 'price' )['field_key'] );
@@ -257,13 +257,13 @@ class PivotFixesTest extends WP_UnitTestCase {
 		$this->fields->register( 'field_t30k_dup_a', 'dup', DataTable::Int );
 		$this->fields->register( 'field_t30k_dup_b', 'dup', DataTable::Int );
 		$this->pivot->setId( ObjectType::Post, self::TYPE );
-		NF\Pivot\FieldScope::useSource(
+		NFields\Pivot\FieldScope::useSource(
 			$this->source(
-				array( 'nf_fix2_a' => array( 'field_t30k_dup_a', 'field_t30k_dup_b' ) ),
+				array( 'nfields_fix2_a' => array( 'field_t30k_dup_a', 'field_t30k_dup_b' ) ),
 				'dup'
 			)
 		);
-		$ctx = new QueryContext( nf_db(), $this->pivot, $this->pivot->dictionary() );
+		$ctx = new QueryContext( nfields_db(), $this->pivot, $this->pivot->dictionary() );
 		$this->assertSame( array(), $ctx->ids( new QuerySpec( ObjectType::Post, self::TYPE ) ) );
 		$this->expectException( UnsupportedQueryException::class );
 		$ctx->ids( new QuerySpec( ObjectType::Post, self::TYPE, array(), array( new Condition( 'dup', '=', 1 ) ) ) );
@@ -273,18 +273,18 @@ class PivotFixesTest extends WP_UnitTestCase {
 	 * Deleting a term or user removes its pivot rows.
 	 */
 	public function test_term_and_user_deletion_remove_pivot_rows(): void {
-		$db   = nf_db();
+		$db   = nfields_db();
 		$life = new Lifecycle( $db, $this->fields, $this->store );
-		$tset = $this->pivot->setId( ObjectType::Term, 'nf_fix2_tax' );
+		$tset = $this->pivot->setId( ObjectType::Term, 'nfields_fix2_tax' );
 		$uset = $this->pivot->setId( ObjectType::User, '' );
 		$this->pivot->sync( $tset, 987001, array( 'status' => 1 ) );
 		$this->pivot->sync( $uset, 987002, array( 'status' => 1 ) );
-		$count = static fn( int $set, int $oid ): int => (int) nf_db()->select( 'SELECT COUNT(*) AS c FROM ' . nf_db()->table( 'nf_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $set, $oid ) )[0]['c'];
+		$count = static fn( int $set, int $oid ): int => (int) nfields_db()->select( 'SELECT COUNT(*) AS c FROM ' . nfields_db()->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $set, $oid ) )[0]['c'];
 		$this->assertSame( 1, $count( $tset, 987001 ) );
-		$life->onTermDeleted( 987001, 0, 'nf_fix2_tax' );
+		$life->onTermDeleted( 987001, 0, 'nfields_fix2_tax' );
 		$life->onUserDeleted( 987002 );
 		$this->assertSame( 0, $count( $tset, 987001 ) );
 		$this->assertSame( 0, $count( $uset, 987002 ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id IN (?, ?)', array( $tset, $uset ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE pivot_id IN (?, ?)', array( $tset, $uset ) );
 	}
 }

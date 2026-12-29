@@ -5,8 +5,8 @@
  * @package NF
  */
 
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
 
 /**
  * One read per request, new fields added to it, and a fresh read by a new map.
@@ -20,7 +20,7 @@ class FieldMapTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		$this->clear();
 	}
 
@@ -29,7 +29,7 @@ class FieldMapTest extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		$this->clear();
-		( new FieldMap( nf_db() ) )->flush();
+		( new FieldMap( nfields_db() ) )->flush();
 		parent::tear_down();
 	}
 
@@ -39,7 +39,7 @@ class FieldMapTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	private function clear(): void {
-		nf_db()->execute( 'DELETE FROM ' . nf_db()->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t321bm%' ) );
+		nfields_db()->execute( 'DELETE FROM ' . nfields_db()->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t321bm%' ) );
 	}
 
 	/**
@@ -47,7 +47,7 @@ class FieldMapTest extends WP_UnitTestCase {
 	 */
 	public function test_registered_field_joins_the_shared_rows(): void {
 		global $wpdb;
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
 		FieldMap::rows( $db );
 		$parent = $fields->register( 'field_t321bm_rows', 't321bm_rows', DataTable::Rows );
@@ -66,12 +66,12 @@ class FieldMapTest extends WP_UnitTestCase {
 	 * A field another request added is found by register(), and is listed once however many maps find it.
 	 */
 	public function test_field_added_elsewhere_is_listed_once(): void {
-		$db = nf_db();
+		$db = nfields_db();
 		$a  = new FieldMap( $db );
 		$b  = new FieldMap( $db );
 		$a->byKey( 'field_t321bm_x' );
 		$b->byKey( 'field_t321bm_x' );
-		$db->execute( 'INSERT INTO ' . $db->table( 'nf_fields' ) . " (field_key, field_name, parent_id, data_table, multi) VALUES ('field_t321bm_x', 't321bm_x', 0, 'str', 0)", array() );
+		$db->execute( 'INSERT INTO ' . $db->table( 'nfields_fields' ) . " (field_key, field_name, parent_id, data_table, multi) VALUES ('field_t321bm_x', 't321bm_x', 0, 'str', 0)", array() );
 		$this->assertSame( $a->register( 'field_t321bm_x', 't321bm_x', DataTable::Str )->id, $b->register( 'field_t321bm_x', 't321bm_x', DataTable::Str )->id );
 		$this->assertCount( 1, FieldMap::topRows( $db )['t321bm_x'] );
 	}
@@ -81,7 +81,7 @@ class FieldMapTest extends WP_UnitTestCase {
 	 */
 	public function test_key_registered_by_another_request_meanwhile(): void {
 		global $wpdb;
-		$fields = new FieldMap( nf_db() );
+		$fields = new FieldMap( nfields_db() );
 		$first  = $this->insertFirst();
 		$log    = ini_set( 'error_log', '/dev/null' ); // phpcs:ignore WordPress.PHP.IniSet.Risky
 		$quiet  = $wpdb->suppress_errors( true );
@@ -92,7 +92,7 @@ class FieldMapTest extends WP_UnitTestCase {
 			ini_set( 'error_log', (string) $log ); // phpcs:ignore WordPress.PHP.IniSet.Risky
 		}
 		$this->assertSame( 1, $first->runs );
-		$rows = nf_db()->select( 'SELECT field_id FROM ' . nf_db()->table( 'nf_fields' ) . " WHERE field_key = 'field_t321bm_race'" );
+		$rows = nfields_db()->select( 'SELECT field_id FROM ' . nfields_db()->table( 'nfields_fields' ) . " WHERE field_key = 'field_t321bm_race'" );
 		$this->assertSame( array( $def->id ), array_map( 'intval', array_column( $rows, 'field_id' ) ) );
 		$this->assertSame( $def->id, $fields->byKey( 'field_t321bm_race' )->id );
 	}
@@ -106,7 +106,7 @@ class FieldMapTest extends WP_UnitTestCase {
 		$state  = (object) array( 'runs' => 0 );
 		$double = static function ( string $sql ) use ( &$double, $state ): string {
 			global $wpdb;
-			if ( str_starts_with( $sql, 'INSERT INTO ' . nf_db()->table( 'nf_fields' ) ) ) {
+			if ( str_starts_with( $sql, 'INSERT INTO ' . nfields_db()->table( 'nfields_fields' ) ) ) {
 				remove_filter( 'query', $double );
 				++$state->runs;
 				$wpdb->query( $sql ); // phpcs:ignore WordPress.DB
@@ -121,7 +121,7 @@ class FieldMapTest extends WP_UnitTestCase {
 	 * A new map reads the table, so a field whose row is gone is registered again rather than found.
 	 */
 	public function test_new_map_reads_afresh(): void {
-		$db = nf_db();
+		$db = nfields_db();
 		$id = ( new FieldMap( $db ) )->register( 'field_t321bm_gone', 't321bm_gone', DataTable::Str )->id;
 		$this->assertArrayHasKey( 't321bm_gone', FieldMap::topRows( $db ) );
 		$this->clear();

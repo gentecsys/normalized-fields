@@ -7,28 +7,28 @@
 
 // phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Formatting,WordPress.Arrays,WordPress.NamingConventions.ValidVariableName,WordPress.PHP.DevelopmentFunctions,WordPress.DB.RestrictedClasses,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL,Universal.Files.SeparateFunctionsFromOO,Universal.NamingConventions.NoReservedKeywordParameterNames,WordPress.WP.AlternativeFunctions,WordPress.NamingConventions.PrefixAllGlobals -- these tests talk to a PostgreSQL server directly, outside WordPress.
 
-use NF\Backend\Pgsql\ArrayBreakerStore;
-use NF\Backend\Pgsql\CircuitBreaker;
-use NF\Backend\Pgsql\PgsqlConfig;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Backend\PgsqlBackend;
-use NF\Install\Pgsql\PgsqlMigrator;
-use NF\Pivot\Dictionary;
-use NF\Pivot\Pivot;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Backend\Pgsql\ArrayBreakerStore;
+use NFields\Backend\Pgsql\CircuitBreaker;
+use NFields\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Backend\PgsqlBackend;
+use NFields\Install\Pgsql\PgsqlMigrator;
+use NFields\Pivot\Dictionary;
+use NFields\Pivot\Pivot;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Runs the same round trips as StoreTest and the pivot write path against a real PostgreSQL schema; the expected
- * values are the ones StoreTest asserts on MySQL. Needs NF_PGSQL_DSN, NF_PGSQL_USER and NF_PGSQL_PASSWORD, and runs
+ * values are the ones StoreTest asserts on MySQL. Needs NFIELDS_PGSQL_DSN, NFIELDS_PGSQL_USER and NFIELDS_PGSQL_PASSWORD, and runs
  * outside WordPress (the few WordPress functions the code calls are stubbed below when WordPress is not loaded).
  */
 class PgsqlStoreTest extends TestCase {
 
-	private const SCHEMA = 'nf_test_store';
+	private const SCHEMA = 'nfields_test_store';
 
 	private PgsqlBackend $db;
 
@@ -41,15 +41,15 @@ class PgsqlStoreTest extends TestCase {
 	private ?PDO $pdo = null;
 
 	protected function setUp(): void {
-		$dsn = getenv( 'NF_PGSQL_DSN' );
+		$dsn = getenv( 'NFIELDS_PGSQL_DSN' );
 		if ( ! $dsn || ! extension_loaded( 'pdo_pgsql' ) ) {
-			$this->markTestSkipped( 'No PostgreSQL server configured (NF_PGSQL_DSN).' );
+			$this->markTestSkipped( 'No PostgreSQL server configured (NFIELDS_PGSQL_DSN).' );
 		}
 		preg_match( '/host=([^;]+)/', $dsn, $h );
 		preg_match( '/port=(\d+)/', $dsn, $p );
 		preg_match( '/dbname=([^;]+)/', $dsn, $d );
-		$user      = (string) getenv( 'NF_PGSQL_USER' );
-		$password  = (string) getenv( 'NF_PGSQL_PASSWORD' );
+		$user      = (string) getenv( 'NFIELDS_PGSQL_USER' );
+		$password  = (string) getenv( 'NFIELDS_PGSQL_PASSWORD' );
 		$this->pdo = new PDO( $dsn, $user, $password, array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
 		$this->pdo->exec( 'DROP SCHEMA IF EXISTS ' . self::SCHEMA . ' CASCADE' );
 		( new PgsqlMigrator( $this->pdo, self::SCHEMA ) )->run();
@@ -144,7 +144,7 @@ class PgsqlStoreTest extends TestCase {
 		$o = ObjectType::Post;
 		$this->store->set( $o, 151, 'field_t_rel', array( 9, 3, 7 ) );
 		$this->store->set( $o, 152, 'field_t_rel', array( 4 ) );
-		$retype = new \NF\Storage\FieldRetype( $this->db, $this->fields );
+		$retype = new \NFields\Storage\FieldRetype( $this->db, $this->fields );
 		$def    = $this->fields->byKey( 'field_t_rel' );
 		$this->assertSame( 2, $retype->extraValues( $def ) );
 		$this->assertSame( $def->id, $retype->retype( $def, DataTable::Int, false )->id );
@@ -180,7 +180,7 @@ class PgsqlStoreTest extends TestCase {
 		$this->store->setRows( $o, 101, 'field_t_sessions', array_slice( $rows, 1 ) );
 		$this->assertSame( array_slice( $rows, 1 ), $this->store->getRows( $o, 101, 'field_t_sessions' ) );
 
-		// An array in a scalar field is kept as is in nf_json.
+		// An array in a scalar field is kept as is in nfields_json.
 		$websites = array(
 			array(
 				'business' => 'https://example.com/',
@@ -202,12 +202,12 @@ class PgsqlStoreTest extends TestCase {
 	}
 
 	public function test_slot_and_dimension_columns_are_unpadded_varchar(): void {
-		$types = $this->pdo->query( "SELECT table_name || '.' || column_name AS c, data_type FROM information_schema.columns WHERE table_schema = '" . self::SCHEMA . "' AND ((table_name = 'nf_pivot_slots' AND column_name = 'slot') OR (table_name = 'nf_count' AND column_name = 'dim'))" )->fetchAll( PDO::FETCH_KEY_PAIR );
+		$types = $this->pdo->query( "SELECT table_name || '.' || column_name AS c, data_type FROM information_schema.columns WHERE table_schema = '" . self::SCHEMA . "' AND ((table_name = 'nfields_pivot_slots' AND column_name = 'slot') OR (table_name = 'nfields_count' AND column_name = 'dim'))" )->fetchAll( PDO::FETCH_KEY_PAIR );
 		ksort( $types );
 		$this->assertSame(
 			array(
-				'nf_count.dim'        => 'character varying',
-				'nf_pivot_slots.slot' => 'character varying',
+				'nfields_count.dim'        => 'character varying',
+				'nfields_pivot_slots.slot' => 'character varying',
 			),
 			$types
 		);
@@ -221,9 +221,9 @@ class PgsqlStoreTest extends TestCase {
 		$this->assertSame( $b, $this->pivot->setId( ObjectType::Post, 'page' ) );
 		$this->assertSame( $a, $this->pivot->setId( ObjectType::Post, 'event' ) );
 		// The insert a concurrent request would run after the read: no error, no second row.
-		$sql = $this->db->dialect()->upsert( $this->db->table( 'nf_pivot_sets' ), array( 'object_type', 'subtype' ), array() );
+		$sql = $this->db->dialect()->upsert( $this->db->table( 'nfields_pivot_sets' ), array( 'object_type', 'subtype' ), array() );
 		$this->assertSame( 0, $this->db->execute( $sql, array( ObjectType::Post->value, 'event' ) ) );
-		$this->assertSame( 2, (int) $this->db->select( 'SELECT COUNT(*) AS n FROM ' . $this->db->table( 'nf_pivot_sets' ) )[0]['n'] );
+		$this->assertSame( 2, (int) $this->db->select( 'SELECT COUNT(*) AS n FROM ' . $this->db->table( 'nfields_pivot_sets' ) )[0]['n'] );
 	}
 
 	public function test_slots_and_pivot_write_through(): void {
@@ -246,28 +246,28 @@ class PgsqlStoreTest extends TestCase {
 		);
 		$this->pivot->sync( $id, 201, $core );
 		$this->pivot->sync( $id, 201, array_merge( $core, array( 'modified' => null, 'title' => null ) ) );
-		$row = $this->db->select( 'SELECT status, i1, title, modified FROM ' . $this->db->table( 'nf_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $id, 201 ) )[0];
+		$row = $this->db->select( 'SELECT status, i1, title, modified FROM ' . $this->db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $id, 201 ) )[0];
 		$this->assertSame( '1', $row['status'] );
 		$this->assertSame( '7', $row['i1'] );
 		$this->assertNull( $row['title'] );
 		$this->assertNull( $row['modified'] );
 		$this->assertSame( 2, $this->pivot->writeVersion( $id ) );
-		$dims = array_column( $this->db->select( 'SELECT dim FROM ' . $this->db->table( 'nf_count' ) . ' WHERE pivot_id = ? ORDER BY dim', array( $id ) ), 'dim' );
+		$dims = array_column( $this->db->select( 'SELECT dim FROM ' . $this->db->table( 'nfields_count' ) . ' WHERE pivot_id = ? ORDER BY dim', array( $id ) ), 'dim' );
 		$this->assertSame( array( '*', 's1' ), $dims, 'Count dimensions come back without padding.' );
 		$this->pivot->remove( $id, 201 );
-		$this->assertSame( array(), $this->db->select( 'SELECT 1 FROM ' . $this->db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $id ) ) );
+		$this->assertSame( array(), $this->db->select( 'SELECT 1 FROM ' . $this->db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $id ) ) );
 	}
 }
 
 // The WordPress functions the store and pivot call, for a run outside WordPress.
 // phpcs:disable
 if ( ! function_exists( 'get_option' ) ) {
-	$GLOBALS['nf_test_options'] = array();
+	$GLOBALS['nfields_test_options'] = array();
 	function get_option( $k, $d = false ) {
-		return $GLOBALS['nf_test_options'][ $k ] ?? $d;
+		return $GLOBALS['nfields_test_options'][ $k ] ?? $d;
 	}
 	function update_option( $k, $v ) {
-		$GLOBALS['nf_test_options'][ $k ] = $v;
+		$GLOBALS['nfields_test_options'][ $k ] = $v;
 		return true;
 	}
 	if ( ! function_exists( 'do_action' ) ) {

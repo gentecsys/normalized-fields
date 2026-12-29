@@ -26,7 +26,7 @@ import {
 	validateForm,
 } from './postTypeHelpers';
 
-const BASE = '/nf/v1/admin/post-types';
+const BASE = '/nfields/v1/admin/post-types';
 
 const SUPPORT_LABELS = {
 	title: __( 'Title', 'normalized-fields' ),
@@ -89,8 +89,8 @@ function errorTexts( codes ) {
 
 function Panel( { title, children } ) {
 	return (
-		<section className="nf-card nf-post-type-panel">
-			<h2 className="nf-post-type-panel__title">{ title }</h2>
+		<section className="nfields-card nfields-post-type-panel">
+			<h2 className="nfields-post-type-panel__title">{ title }</h2>
 			{ children }
 		</section>
 	);
@@ -142,7 +142,7 @@ export default function PostTypeEditor( {
 
 	useEffect( () => {
 		let live = true;
-		apiFetch( { path: '/nf/v1/admin/taxonomies' } )
+		apiFetch( { path: '/nfields/v1/admin/taxonomies' } )
 			.then( ( res ) => {
 				if ( live ) {
 					const list = res.taxonomies || [];
@@ -254,8 +254,8 @@ export default function PostTypeEditor( {
 
 	if ( state.status === 'loading' ) {
 		return (
-			<section className="nf-admin__panel">
-				<p className="nf-muted">
+			<section className="nfields-admin__panel">
+				<p className="nfields-muted">
 					{ __( 'Loading the post type…', 'normalized-fields' ) }
 				</p>
 			</section>
@@ -263,7 +263,7 @@ export default function PostTypeEditor( {
 	}
 	if ( state.status === 'error' ) {
 		return (
-			<section className="nf-admin__panel">
+			<section className="nfields-admin__panel">
 				<Notice
 					status="error"
 					isDismissible={ false }
@@ -306,7 +306,9 @@ export default function PostTypeEditor( {
 		onChange: set( name ),
 		'aria-invalid': errors[ name ] ? 'true' : undefined,
 		help: errors[ name ] ? (
-			<span className="nf-options-form__error">{ errors[ name ] }</span>
+			<span className="nfields-options-form__error">
+				{ errors[ name ] }
+			</span>
 		) : undefined,
 	} );
 
@@ -339,7 +341,7 @@ export default function PostTypeEditor( {
 				// One at a time: each save rewrites the stored list of taxonomies.
 				for ( const c of changes ) {
 					await apiFetch( {
-						path: `/nf/v1/admin/taxonomies/${ c.key }`,
+						path: `/nfields/v1/admin/taxonomies/${ c.key }`,
 						method: 'PATCH',
 						data: { object_types: c.object_types },
 					} );
@@ -413,18 +415,18 @@ export default function PostTypeEditor( {
 	);
 
 	return (
-		<section className="nf-admin__panel">
+		<section className="nfields-admin__panel">
 			<form
 				ref={ formRef }
 				onSubmit={ submit }
 				noValidate
-				className="nf-post-type-editor"
+				className="nfields-post-type-editor"
 			>
-				<div className="nf-builder__bar">
+				<div className="nfields-builder__bar">
 					<Button variant="tertiary" onClick={ onBack }>
 						{ __( '← Post types', 'normalized-fields' ) }
 					</Button>
-					<h2 className="nf-builder__heading">
+					<h2 className="nfields-builder__heading">
 						{ sprintf(
 							/* translators: %s: post type label. */
 							__( 'Edit post type: %s', 'normalized-fields' ),
@@ -439,7 +441,7 @@ export default function PostTypeEditor( {
 					</Notice>
 				) }
 				{ locked && <LockedNotice /> }
-				<fieldset disabled={ locked } className="nf-lock-fieldset">
+				<fieldset disabled={ locked } className="nfields-lock-fieldset">
 					<Panel
 						title={ __( 'Basic settings', 'normalized-fields' ) }
 					>
@@ -502,13 +504,13 @@ export default function PostTypeEditor( {
 						/>
 					</Panel>
 					<Panel title={ __( 'Labels', 'normalized-fields' ) }>
-						<p className="nf-muted">
+						<p className="nfields-muted">
 							{ __(
 								'Labels are made from the singular and plural labels. Change one to use your own text; clear it to go back to the generated text.',
 								'normalized-fields'
 							) }
 						</p>
-						<div className="nf-post-type-labels">
+						<div className="nfields-post-type-labels">
 							{ LABEL_FIELDS.map( ( { key } ) => (
 								<TextControl
 									key={ key }
@@ -522,7 +524,7 @@ export default function PostTypeEditor( {
 						</div>
 					</Panel>
 					<Panel title={ __( 'Supports', 'normalized-fields' ) }>
-						<fieldset className="nf-post-type-supports">
+						<fieldset className="nfields-post-type-supports">
 							<legend className="screen-reader-text">
 								{ __( 'Editor features', 'normalized-fields' ) }
 							</legend>
@@ -549,7 +551,7 @@ export default function PostTypeEditor( {
 						<Panel
 							title={ __( 'Taxonomies', 'normalized-fields' ) }
 						>
-							<fieldset className="nf-post-type-supports">
+							<fieldset className="nfields-post-type-supports">
 								<legend className="screen-reader-text">
 									{ __( 'Taxonomies', 'normalized-fields' ) }
 								</legend>
@@ -717,7 +719,7 @@ export default function PostTypeEditor( {
 							}
 						/>
 						{ form.capability_own && (
-							<fieldset className="nf-post-type-supports">
+							<fieldset className="nfields-post-type-supports">
 								<legend>
 									{ __(
 										'Roles that can manage these posts',
@@ -765,16 +767,16 @@ export default function PostTypeEditor( {
 								) }
 							</p>
 						) : (
-							<ul className="nf-post-type-collections">
+							<ul className="nfields-post-type-collections">
 								{ stored.collections.map( ( c ) => (
 									<li key={ c.key }>
 										<a
-											href={ `?page=nf&collection=${ encodeURIComponent( c.key ) }` }
+											href={ `?page=nfields&collection=${ encodeURIComponent( c.key ) }` }
 										>
 											{ c.title }
 										</a>
 										{ ! c.active && (
-											<span className="nf-badge nf-badge--neutral">
+											<span className="nfields-badge nfields-badge--neutral">
 												{ __(
 													'Off',
 													'normalized-fields'
@@ -810,7 +812,7 @@ export default function PostTypeEditor( {
 						</Button>
 					</Panel>
 				</fieldset>
-				<div className="nf-post-type-editor__actions">
+				<div className="nfields-post-type-editor__actions">
 					{ saveButton }
 					<Button variant="tertiary" onClick={ onBack }>
 						{ __( 'Cancel', 'normalized-fields' ) }

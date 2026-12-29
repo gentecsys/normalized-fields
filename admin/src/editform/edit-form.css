@@ -1,115 +1,115 @@
-.nf-edit-form .nf-edit-collection {
+.nfields-edit-form .nfields-edit-collection {
 	border: 0;
 	margin: 0 0 16px;
 	padding: 0;
 }
 
 /* Appearance > Menus: one more section of the menu, like core's Menu Settings above it */
-.nf-menu-fields {
+.nfields-menu-fields {
 	padding: 4px 10px 16px;
 	border-top: 1px solid #dcdcde;
 	background: #fff;
 }
 
 /* Keep a focused control clear of core's sticky save bar */
-.nf-menu-fields :is(input, textarea, select, button, a) {
+.nfields-menu-fields :is(input, textarea, select, button, a) {
 	scroll-margin-bottom: 80px;
 }
 
-.nf-menu-fields > h2 {
+.nfields-menu-fields > h2 {
 	margin: 1em 0;
 	font-size: 1.3em;
 }
 
 /* Message above the first collection */
-.nf-edit-form > .components-notice {
+.nfields-edit-form > .components-notice {
 	margin: 0 0 16px;
 }
 
-.nf-edit-form .nf-edit-collection > legend {
+.nfields-edit-form .nfields-edit-collection > legend {
 	font-size: 14px;
 	font-weight: 600;
 	margin-bottom: 8px;
 	padding: 0;
 }
 
-.nf-edit-field {
+.nfields-edit-field {
 	margin-bottom: 16px;
 }
 
 /* A divider between a collection's fields, so each field's inputs read as one */
-.nf-edit-collection > .nf-edit-field + .nf-edit-field {
+.nfields-edit-collection > .nfields-edit-field + .nfields-edit-field {
 	padding-top: 16px;
-	border-top: 1px solid var(--nf-stone-100);
+	border-top: 1px solid var(--nfields-stone-100);
 }
 
 /* Parts of one field (link, map): lighter labels than the field's own */
-.nf-edit-field__set--parts .components-base-control__label {
+.nfields-edit-field__set--parts .components-base-control__label {
 	font-size: 12px;
 	font-weight: 400;
 	text-transform: none;
 }
 
 /* Field type colours, the same as the builder's type badges */
-.nf-type--text {
-	--nf-pill-fg: #3f4a5a;
-	--nf-pill-bg: #eef1f5;
+.nfields-type--text {
+	--nfields-pill-fg: #3f4a5a;
+	--nfields-pill-bg: #eef1f5;
 }
-.nf-type--number {
-	--nf-pill-fg: #17703a;
-	--nf-pill-bg: #e7f5ec;
+.nfields-type--number {
+	--nfields-pill-fg: #17703a;
+	--nfields-pill-bg: #e7f5ec;
 }
-.nf-type--choice {
-	--nf-pill-fg: #7a4f00;
-	--nf-pill-bg: #fdf3dc;
+.nfields-type--choice {
+	--nfields-pill-fg: #7a4f00;
+	--nfields-pill-bg: #fdf3dc;
 }
-.nf-type--date {
-	--nf-pill-fg: #6b2f9e;
-	--nf-pill-bg: #f3eafb;
+.nfields-type--date {
+	--nfields-pill-fg: #6b2f9e;
+	--nfields-pill-bg: #f3eafb;
 }
-.nf-type--media {
-	--nf-pill-fg: #0f6b73;
-	--nf-pill-bg: #e3f4f5;
+.nfields-type--media {
+	--nfields-pill-fg: #0f6b73;
+	--nfields-pill-bg: #e3f4f5;
 }
-.nf-type--relation {
-	--nf-pill-fg: #1f56c4;
-	--nf-pill-bg: #ebf1fd;
+.nfields-type--relation {
+	--nfields-pill-fg: #1f56c4;
+	--nfields-pill-bg: #ebf1fd;
 }
-.nf-type--link {
-	--nf-pill-fg: #a0245f;
-	--nf-pill-bg: #fcebf3;
+.nfields-type--link {
+	--nfields-pill-fg: #a0245f;
+	--nfields-pill-bg: #fcebf3;
 }
-.nf-type--layout {
-	--nf-pill-fg: #8c340a;
-	--nf-pill-bg: #fdf1e9;
+.nfields-type--layout {
+	--nfields-pill-fg: #8c340a;
+	--nfields-pill-bg: #fdf1e9;
 }
-.nf-type--other {
-	--nf-pill-fg: #6b665a;
-	--nf-pill-bg: #f6f4ef;
+.nfields-type--other {
+	--nfields-pill-fg: #6b665a;
+	--nfields-pill-bg: #f6f4ef;
 }
 
 /* A field's own label is a pill in its type's colour; labels of a field's parts
    (link URL, map latitude, choices) stay plain text */
-.nf-edit-form .nf-edit-field__label,
-.nf-edit-form
-	.nf-edit-field
+.nfields-edit-form .nfields-edit-field__label,
+.nfields-edit-form
+	.nfields-edit-field
 	> .components-base-control
 	> .components-base-control__field
 	> .components-base-control__label,
-.nf-edit-form
-	.nf-edit-field
+.nfields-edit-form
+	.nfields-edit-field
 	> .components-radio-control
 	> .components-base-control__label,
-.nf-edit-form
-	.nf-edit-field
+.nfields-edit-form
+	.nfields-edit-field
 	> .components-select-control
 	.components-input-control__label,
-.nf-edit-form
-	.nf-edit-field
+.nfields-edit-form
+	.nfields-edit-field
 	> .components-toggle-control
 	.components-toggle-control__label,
-.nf-edit-form
-	.nf-edit-field__relation
+.nfields-edit-form
+	.nfields-edit-field__relation
 	.components-combobox-control
 	> .components-base-control__field
 	> .components-base-control__label {
@@ -121,8 +121,8 @@
 	padding: 2px 10px;
 	margin-bottom: 8px;
 	border-radius: 999px;
-	background: var(--nf-pill-bg, var(--nf-stone-50));
-	color: var(--nf-pill-fg, var(--nf-stone-700));
+	background: var(--nfields-pill-bg, var(--nfields-stone-50));
+	color: var(--nfields-pill-fg, var(--nfields-stone-700));
 	font-size: 12px;
 	font-weight: 600;
 	line-height: 18px;
@@ -131,16 +131,16 @@
 }
 
 /* Beside a switch the pill sits on the switch's line */
-.nf-edit-form
-	.nf-edit-field
+.nfields-edit-form
+	.nfields-edit-field
 	> .components-toggle-control
 	.components-toggle-control__label {
 	margin-bottom: 0;
 }
 
 /* A switch's instructions go under the switch and its pill */
-.nf-edit-form
-	.nf-edit-field
+.nfields-edit-form
+	.nfields-edit-field
 	> .components-base-control.components-toggle-control
 	> .components-base-control__help {
 	order: 0;
@@ -148,13 +148,13 @@
 }
 
 /* Radio buttons: instructions under the legend */
-.nf-instructions--label .nf-edit-field > .components-radio-control {
+.nfields-instructions--label .nfields-edit-field > .components-radio-control {
 	display: flex;
 	flex-direction: column;
 }
 
-.nf-instructions--label
-	.nf-edit-field
+.nfields-instructions--label
+	.nfields-edit-field
 	> .components-radio-control
 	> .components-base-control__help {
 	order: -1;
@@ -162,48 +162,48 @@
 }
 
 /* Instructions read at 4.5:1 on the grey of the user and term screens too */
-.nf-edit-form .components-base-control__help {
-	color: var(--nf-stone-700);
+.nfields-edit-form .components-base-control__help {
+	color: var(--nfields-stone-700);
 }
 
 /* Instructions in the custom controls match the components' help text */
-.nf-edit-field .description {
+.nfields-edit-field .description {
 	font-size: 12px;
 	line-height: 1.5;
-	color: var(--nf-stone-700);
+	color: var(--nfields-stone-700);
 }
 
-.nf-edit-field__set {
+.nfields-edit-field__set {
 	border: 0;
 	margin: 0;
 	padding: 0;
 }
 
-.nf-edit-field__error {
+.nfields-edit-field__error {
 	color: #b42318;
 	font-weight: 600;
 	margin: 4px 0 0;
 }
 
-/* Brand tokens the edit form uses (the admin pages define the full set on .nf-admin). */
-.nf-edit-form,
-.nf-options-page {
-	--nf-orange-50: #fdf1e9;
-	--nf-orange-800: #8c340a;
-	--nf-stone-25: #fbfaf7;
-	--nf-stone-50: #f6f4ef;
-	--nf-stone-100: #ece9e1;
-	--nf-stone-200: #ddd9ce;
-	--nf-stone-300: #c9c4b5;
-	--nf-stone-700: #6b665a;
-	--nf-red-50: #fdeceb;
-	--nf-red-700: #b42318;
-	--nf-radius-sm: 6px;
-	--nf-radius-md: 8px;
+/* Brand tokens the edit form uses (the admin pages define the full set on .nfields-admin). */
+.nfields-edit-form,
+.nfields-options-page {
+	--nfields-orange-50: #fdf1e9;
+	--nfields-orange-800: #8c340a;
+	--nfields-stone-25: #fbfaf7;
+	--nfields-stone-50: #f6f4ef;
+	--nfields-stone-100: #ece9e1;
+	--nfields-stone-200: #ddd9ce;
+	--nfields-stone-300: #c9c4b5;
+	--nfields-stone-700: #6b665a;
+	--nfields-red-50: #fdeceb;
+	--nfields-red-700: #b42318;
+	--nfields-radius-sm: 6px;
+	--nfields-radius-md: 8px;
 }
 
 /* Series: a stack of row cards */
-.nf-series__head {
+.nfields-series__head {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -211,25 +211,25 @@
 	margin-bottom: 4px;
 }
 
-.nf-series__head .nf-edit-field__label {
+.nfields-series__head .nfields-edit-field__label {
 	margin-bottom: 0;
 }
 
-.nf-series__count {
+.nfields-series__count {
 	padding: 2px 8px;
 	border-radius: 999px;
-	background: var(--nf-stone-50);
-	color: var(--nf-stone-700);
+	background: var(--nfields-stone-50);
+	color: var(--nfields-stone-700);
 	font-size: 12px;
 }
 
-.nf-series__bulk {
+.nfields-series__bulk {
 	display: inline-flex;
 	gap: 12px;
 	margin-left: auto;
 }
 
-.nf-series__rows {
+.nfields-series__rows {
 	display: grid;
 	gap: 8px;
 	margin: 8px 0 12px;
@@ -237,42 +237,42 @@
 	list-style: none;
 }
 
-.nf-series__row {
+.nfields-series__row {
 	margin: 0;
-	border: 1px solid var(--nf-stone-200);
-	border-radius: var(--nf-radius-md);
+	border: 1px solid var(--nfields-stone-200);
+	border-radius: var(--nfields-radius-md);
 	background: #fff;
 	transition:
 		border-color 0.12s ease,
 		box-shadow 0.12s ease;
 }
 
-.nf-series__row.is-open {
-	border-color: var(--nf-stone-300);
+.nfields-series__row.is-open {
+	border-color: var(--nfields-stone-300);
 	box-shadow:
 		0 1px 2px rgba(21, 23, 27, 0.04),
 		0 4px 12px rgba(21, 23, 27, 0.05);
 }
 
-.nf-series__row.has-error {
-	border-color: var(--nf-red-700);
+.nfields-series__row.has-error {
+	border-color: var(--nfields-red-700);
 }
 
-.nf-series__row-head {
+.nfields-series__row-head {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	padding: 4px 8px 4px 4px;
-	border-radius: var(--nf-radius-md);
-	background: var(--nf-stone-25);
+	border-radius: var(--nfields-radius-md);
+	background: var(--nfields-stone-25);
 }
 
-.nf-series__row.is-open > .nf-series__row-head {
-	border-bottom: 1px solid var(--nf-stone-100);
-	border-radius: var(--nf-radius-md) var(--nf-radius-md) 0 0;
+.nfields-series__row.is-open > .nfields-series__row-head {
+	border-bottom: 1px solid var(--nfields-stone-100);
+	border-radius: var(--nfields-radius-md) var(--nfields-radius-md) 0 0;
 }
 
-.nf-series__toggle.components-button {
+.nfields-series__toggle.components-button {
 	flex: 1;
 	min-width: 0;
 	height: 40px;
@@ -282,7 +282,7 @@
 	font-weight: 600;
 }
 
-.nf-series__num {
+.nfields-series__num {
 	display: inline-flex;
 	flex: none;
 	align-items: center;
@@ -291,157 +291,157 @@
 	height: 24px;
 	padding: 0 6px;
 	border-radius: 999px;
-	background: var(--nf-orange-50);
-	color: var(--nf-orange-800);
+	background: var(--nfields-orange-50);
+	color: var(--nfields-orange-800);
 	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }
 
-.nf-series__summary {
+.nfields-series__summary {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.nf-series__row-actions {
+.nfields-series__row-actions {
 	display: inline-flex;
 	flex: none;
 	gap: 2px;
 }
 
-.nf-series__body {
+.nfields-series__body {
 	padding: 16px;
 }
 
-.nf-series__empty {
+.nfields-series__empty {
 	margin: 8px 0 12px;
 	padding: 12px 16px;
-	border: 1px dashed var(--nf-stone-300);
-	border-radius: var(--nf-radius-md);
-	color: var(--nf-stone-700);
+	border: 1px dashed var(--nfields-stone-300);
+	border-radius: var(--nfields-radius-md);
+	color: var(--nfields-stone-700);
 }
 
-.nf-series__foot,
-.nf-series__pager {
+.nfields-series__foot,
+.nfields-series__pager {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px 12px;
 }
 
-.nf-series__pager {
+.nfields-series__pager {
 	justify-content: flex-end;
 	margin-bottom: 12px;
-	color: var(--nf-stone-700);
+	color: var(--nfields-stone-700);
 	font-variant-numeric: tabular-nums;
 }
 
-.nf-series__hint {
-	color: var(--nf-stone-700);
+.nfields-series__hint {
+	color: var(--nfields-stone-700);
 }
 
 /* Sub-field layouts: block (stacked), table (side by side), row (label beside the input) */
-.nf-subfields > .nf-edit-field:last-child {
+.nfields-subfields > .nfields-edit-field:last-child {
 	margin-bottom: 0;
 }
 
-.nf-subfields--table {
+.nfields-subfields--table {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 	gap: 16px;
 }
 
-.nf-subfields--table > .nf-edit-field {
+.nfields-subfields--table > .nfields-edit-field {
 	margin-bottom: 0;
 }
 
-.nf-subfields--row .components-base-control__field {
+.nfields-subfields--row .components-base-control__field {
 	display: grid;
 	grid-template-columns: minmax(120px, 30%) 1fr;
 	gap: 12px;
 	align-items: center;
 }
 
-.nf-subfields--row
+.nfields-subfields--row
 	.components-base-control__field
 	> .components-base-control__label {
 	margin: 0;
 }
 
 /* Group: one framed set of sub-fields */
-.nf-group {
+.nfields-group {
 	margin: 0;
 	padding: 12px 16px 16px;
-	border: 1px solid var(--nf-stone-200);
-	border-radius: var(--nf-radius-md);
+	border: 1px solid var(--nfields-stone-200);
+	border-radius: var(--nfields-radius-md);
 }
 
-.nf-group > legend {
+.nfields-group > legend {
 	padding: 0 4px;
 }
 
 @media (max-width: 600px) {
-	.nf-subfields--row .components-base-control__field {
+	.nfields-subfields--row .components-base-control__field {
 		grid-template-columns: 1fr;
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.nf-series__row {
+	.nfields-series__row {
 		transition: none;
 	}
 }
 
 /* Collection boxes: seamless style drops the box chrome */
-.postbox.nf-seamless {
+.postbox.nfields-seamless {
 	border: 0;
 	background: transparent;
 	box-shadow: none;
 }
 
-.postbox.nf-seamless > .postbox-header {
+.postbox.nfields-seamless > .postbox-header {
 	display: none;
 }
 
-.postbox.nf-seamless > .inside {
+.postbox.nfields-seamless > .inside {
 	margin: 0;
 	padding: 0;
 }
 
-.postbox.nf-seamless.nf-seamless--side > .inside {
+.postbox.nfields-seamless.nfields-seamless--side > .inside {
 	padding: 12px 16px 16px;
 }
 
 /* Block editor main column: the meta box area is a plain white panel,
    so fields need their own inset. */
-.postbox.nf-seamless.nf-seamless--inset > .inside {
+.postbox.nfields-seamless.nfields-seamless--inset > .inside {
 	padding: 16px 24px 24px;
 }
 
-.nf-after-title {
+.nfields-after-title {
 	margin-top: 20px;
 }
 
 /* Instructions under the label (ACF's default) or under the field */
-.nf-edit-field > .components-base-control {
+.nfields-edit-field > .components-base-control {
 	display: flex;
 	flex-direction: column;
 }
 
-.nf-edit-field > .components-base-control > .components-base-control__field {
+.nfields-edit-field > .components-base-control > .components-base-control__field {
 	display: contents;
 }
 
-.nf-instructions--label
-	.nf-edit-field
+.nfields-instructions--label
+	.nfields-edit-field
 	> .components-base-control
 	> .components-base-control__field
 	> .components-base-control__label {
 	order: -2;
 }
 
-.nf-instructions--label
-	.nf-edit-field
+.nfields-instructions--label
+	.nfields-edit-field
 	> .components-base-control
 	> .components-base-control__help {
 	order: -1;
@@ -452,70 +452,70 @@
    label (rich text): instructions move up under the legend or label. A
    rendered legend stays outside the flex flow, so `order` puts them right
    after it. */
-.nf-instructions--label .nf-edit-field__set,
-.nf-instructions--label .nf-edit-field__rich {
+.nfields-instructions--label .nfields-edit-field__set,
+.nfields-instructions--label .nfields-edit-field__rich {
 	display: flex;
 	flex-direction: column;
 }
 
 /* Buttons in those controls keep their own width */
-.nf-edit-field__set > .components-button {
+.nfields-edit-field__set > .components-button {
 	align-self: flex-start;
 }
 
-.nf-instructions--label .nf-edit-field__rich > .nf-edit-field__label {
+.nfields-instructions--label .nfields-edit-field__rich > .nfields-edit-field__label {
 	order: -2;
 }
 
-.nf-instructions--label .nf-edit-field__set > .description,
-.nf-instructions--label .nf-edit-field__rich > .description {
+.nfields-instructions--label .nfields-edit-field__set > .description,
+.nfields-instructions--label .nfields-edit-field__rich > .description {
 	order: -1;
 	margin: 0 0 8px;
 }
 
 /* Relationship and page link pickers: label and instructions first, then
    the search box, then what is already picked */
-.nf-edit-field__relation {
+.nfields-edit-field__relation {
 	display: flex;
 	flex-direction: column;
 }
 
-.nf-edit-field__relation > .nf-picked {
+.nfields-edit-field__relation > .nfields-picked {
 	order: 1;
 	margin: 8px 0 0;
 }
 
-.nf-instructions--field .nf-edit-field__relation > .description {
+.nfields-instructions--field .nfields-edit-field__relation > .description {
 	order: 2;
 }
 
 /* The search box is white all over: WordPress colours only the input inside it, which shows as a white strip on a grey screen */
-.nf-edit-form .components-combobox-control__suggestions-container {
+.nfields-edit-form .components-combobox-control__suggestions-container {
 	background: #fff;
 }
 
 /* Relationship and page link pickers: the search box carries the label */
-.nf-edit-field__relation .components-combobox-control {
+.nfields-edit-field__relation .components-combobox-control {
 	display: flex;
 	flex-direction: column;
 }
 
-.nf-edit-field__relation
+.nfields-edit-field__relation
 	.components-combobox-control
 	> .components-base-control__field {
 	display: contents;
 }
 
-.nf-instructions--label
-	.nf-edit-field__relation
+.nfields-instructions--label
+	.nfields-edit-field__relation
 	.components-combobox-control
 	> .components-base-control__field
 	> .components-base-control__label {
 	order: -2;
 }
 
-.nf-instructions--label
-	.nf-edit-field__relation
+.nfields-instructions--label
+	.nfields-edit-field__relation
 	.components-combobox-control
 	> .components-base-control__help {
 	order: -1;
@@ -523,14 +523,14 @@
 }
 
 /* Dropdowns wrap their label in one more flex box; flatten it so they follow the same placement rules */
-.nf-edit-field
+.nfields-edit-field
 	> .components-select-control
 	> .components-base-control__field
 	> * {
 	display: contents;
 }
 
-.nf-edit-field
+.nfields-edit-field
 	> .components-select-control
 	> .components-base-control__field
 	> *
@@ -540,27 +540,27 @@
 }
 
 /* Labels beside the fields */
-.nf-labels--left .nf-edit-field > .components-base-control {
+.nfields-labels--left .nfields-edit-field > .components-base-control {
 	display: grid;
 	grid-template-columns: minmax(120px, 30%) minmax(0, 1fr);
 	column-gap: 16px;
 	align-items: start;
 }
 
-.nf-labels--left .nf-edit-field > .components-base-control > * {
+.nfields-labels--left .nfields-edit-field > .components-base-control > * {
 	grid-column: 2;
 }
 
-.nf-labels--left
-	.nf-edit-field
+.nfields-labels--left
+	.nfields-edit-field
 	> .components-base-control
 	> .components-base-control__field
 	> * {
 	grid-column: 2;
 }
 
-.nf-labels--left
-	.nf-edit-field
+.nfields-labels--left
+	.nfields-edit-field
 	> .components-base-control
 	> .components-base-control__field
 	> .components-base-control__label {
@@ -569,8 +569,8 @@
 	margin: 10px 0 0;
 }
 
-.nf-labels--left.nf-instructions--label
-	.nf-edit-field
+.nfields-labels--left.nfields-instructions--label
+	.nfields-edit-field
 	> .components-base-control
 	> .components-base-control__help {
 	grid-row: 2;
@@ -578,8 +578,8 @@
 	margin: 4px 0 0;
 }
 
-.nf-labels--left
-	.nf-edit-field
+.nfields-labels--left
+	.nfields-edit-field
 	> .components-select-control
 	> .components-base-control__field
 	> *
@@ -589,8 +589,8 @@
 	margin: 10px 0 0;
 }
 
-.nf-labels--left
-	.nf-edit-field
+.nfields-labels--left
+	.nfields-edit-field
 	> .components-select-control
 	> .components-base-control__field
 	> *
@@ -600,58 +600,58 @@
 }
 
 @media (max-width: 600px) {
-	.nf-labels--left .nf-edit-field > .components-base-control {
+	.nfields-labels--left .nfields-edit-field > .components-base-control {
 		display: flex;
 		flex-direction: column;
 	}
 }
 
 /* Narrow boxes (the editor sidebar): measured on the form, not the viewport */
-.nf-edit-form {
+.nfields-edit-form {
 	container-type: inline-size;
 }
 
-.nf-series__row-menu .components-button {
+.nfields-series__row-menu .components-button {
 	width: 32px;
 	min-width: 32px;
 	height: 32px;
 	padding: 0;
 }
 
-.nf-series.is-compact .nf-series__bulk {
+.nfields-series.is-compact .nfields-series__bulk {
 	flex-basis: 100%;
 	margin-left: 0;
 	gap: 8px;
 }
 
-.nf-series.is-compact .nf-series__body {
+.nfields-series.is-compact .nfields-series__body {
 	padding: 8px;
 }
 
-.nf-series.is-compact .nf-series__foot > .components-button {
+.nfields-series.is-compact .nfields-series__foot > .components-button {
 	flex: 1 1 100%;
 	justify-content: center;
 }
 
 @container (max-width: 360px) {
-	.nf-subfields--table {
+	.nfields-subfields--table {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
 	}
 
-	.nf-subfields--row .components-base-control__field,
-	.nf-labels--left .nf-edit-field > .components-base-control {
+	.nfields-subfields--row .components-base-control__field,
+	.nfields-labels--left .nfields-edit-field > .components-base-control {
 		display: flex;
 		flex-direction: column;
 	}
 
-	.nf-labels--left
-		.nf-edit-field
+	.nfields-labels--left
+		.nfields-edit-field
 		> .components-base-control
 		> .components-base-control__field
 		> .components-base-control__label,
-	.nf-labels--left
-		.nf-edit-field
+	.nfields-labels--left
+		.nfields-edit-field
 		> .components-select-control
 		> .components-base-control__field
 		> *
@@ -659,36 +659,36 @@
 		margin: 0 0 4px;
 	}
 
-	.nf-group {
+	.nfields-group {
 		padding: 8px 8px 12px;
 		min-width: 0;
 	}
 
-	.nf-series__rows,
-	.nf-series__row,
-	.nf-series__body,
-	.nf-subfields,
-	.nf-edit-field {
+	.nfields-series__rows,
+	.nfields-series__row,
+	.nfields-series__body,
+	.nfields-subfields,
+	.nfields-edit-field {
 		min-width: 0;
 		max-width: 100%;
 	}
 
-	.nf-edit-form .components-base-control,
-	.nf-edit-form input,
-	.nf-edit-form select,
-	.nf-edit-form textarea {
+	.nfields-edit-form .components-base-control,
+	.nfields-edit-form input,
+	.nfields-edit-form select,
+	.nfields-edit-form textarea {
 		max-width: 100%;
 		box-sizing: border-box;
 	}
 }
 
-.nf-picked {
+.nfields-picked {
 	list-style: none;
 	margin: 0 0 8px;
 	padding: 0;
 }
 
-.nf-picked__item {
+.nfields-picked__item {
 	align-items: center;
 	border: 1px solid #dcdcde;
 	border-radius: 2px;
@@ -698,69 +698,69 @@
 	padding: 4px 8px;
 }
 
-.nf-picked__item img {
+.nfields-picked__item img {
 	flex: none;
 	object-fit: cover;
 }
 
-.nf-picked__label {
+.nfields-picked__label {
 	flex: 1;
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
 
-.nf-edit-field__row {
+.nfields-edit-field__row {
 	display: grid;
 	gap: 8px;
 	grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
 	margin-top: 8px;
 }
 
-.nf-edit-field__fieldset .components-base-control,
-.nf-edit-field__set .components-base-control {
+.nfields-edit-field__fieldset .components-base-control,
+.nfields-edit-field__set .components-base-control {
 	margin-bottom: 8px;
 }
 
-.nf-link-kind {
+.nfields-link-kind {
 	display: flex;
 	margin-bottom: 12px;
 }
 
-.nf-edit-field__textarea {
+.nfields-edit-field__textarea {
 	width: 100%;
 }
 
 /* Appearance > Menus: fields inside a menu item's panel */
-.nf-menu-item-fields {
+.nfields-menu-item-fields {
 	clear: both;
 	padding: 4px 0 8px;
 }
 
 /* Core reads the class of whatever is clicked as text, which fails on an svg: let the button take the click */
-#update-nav-menu .nf-edit-form svg {
+#update-nav-menu .nfields-edit-form svg {
 	pointer-events: none;
 }
 
-.nf-menu-item-fields > h4 {
+.nfields-menu-item-fields > h4 {
 	margin: 1em 0 0.5em;
 }
 
-.nf-menu-item-fields :is(input, textarea, select, button, a) {
+.nfields-menu-item-fields :is(input, textarea, select, button, a) {
 	scroll-margin-bottom: 80px;
 }
 
 /* Options pages: a card per collection, its fields split by lines from edge to edge */
-.nf-options-page {
+.nfields-options-page {
 	max-width: 1280px;
 }
 
-.nf-options-page > h1 {
+.nfields-options-page > h1 {
 	margin-bottom: 16px;
 }
 
-.nf-options-card {
+.nfields-options-card {
 	margin: 0 0 24px;
-	border: 1px solid var(--nf-stone-200);
+	border: 1px solid var(--nfields-stone-200);
 	border-radius: 12px;
 	background: #fff;
 	box-shadow:
@@ -768,84 +768,84 @@
 		0 4px 16px rgba(21, 23, 27, 0.05);
 }
 
-.nf-options-card__title {
+.nfields-options-card__title {
 	margin: 0;
 	padding: 16px 24px;
-	border-bottom: 1px solid var(--nf-stone-200);
+	border-bottom: 1px solid var(--nfields-stone-200);
 	border-radius: 12px 12px 0 0;
-	background: var(--nf-stone-25);
+	background: var(--nfields-stone-25);
 	font-size: 15px;
 	line-height: 1.4;
 }
 
-.nf-options-card--empty {
+.nfields-options-card--empty {
 	padding: 24px;
 }
 
-.nf-options-card--empty > p {
+.nfields-options-card--empty > p {
 	margin: 0;
 }
 
-.nf-options-card--empty > p + p {
+.nfields-options-card--empty > p + p {
 	margin-top: 16px;
 }
 
-.nf-options-card .nf-edit-form > .components-notice {
+.nfields-options-card .nfields-edit-form > .components-notice {
 	margin: 16px 24px 0;
 }
 
-.nf-options-card .nf-edit-form .nf-edit-collection {
+.nfields-options-card .nfields-edit-form .nfields-edit-collection {
 	margin: 0;
 }
 
-.nf-options-card .nf-edit-collection > .nf-edit-field {
+.nfields-options-card .nfields-edit-collection > .nfields-edit-field {
 	margin: 0;
 	padding: 20px 24px 24px;
 }
 
-.nf-options-card .nf-edit-collection > .nf-edit-field + .nf-edit-field {
+.nfields-options-card .nfields-edit-collection > .nfields-edit-field + .nfields-edit-field {
 	padding-top: 20px;
-	border-top-color: var(--nf-stone-200);
+	border-top-color: var(--nfields-stone-200);
 }
 
-.nf-options-page p.submit {
+.nfields-options-page p.submit {
 	margin: 0;
 	padding: 0;
 }
 
 /* Options page history: one block per save, the changed fields as before and after */
-.nf-options-history-mount {
+.nfields-options-history-mount {
 	margin-top: 32px;
 	scroll-margin-top: 48px;
 }
 
-.nf-history .components-notice {
+.nfields-history .components-notice {
 	margin: 16px 24px 0;
 }
 
-.nf-history__note {
+.nfields-history__note {
 	margin: 0;
 	padding: 20px 24px;
-	color: var(--nf-stone-700);
+	color: var(--nfields-stone-700);
 }
 
-.nf-history__list,
-.nf-history__entry {
+.nfields-history__list,
+.nfields-history__entry {
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-.nf-history__entry {
+.nfields-history__entry {
 	padding: 16px 24px 20px;
 }
 
-.nf-history__entry + .nf-history__entry,
-.nf-history__list + .nf-history__note {
-	border-top: 1px solid var(--nf-stone-200);
+.nfields-history__entry + .nfields-history__entry,
+.nfields-history__list + .nfields-history__note {
+	border-top: 1px solid var(--nfields-stone-200);
 }
 
-.nf-history__head {
+.nfields-history__head {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -854,7 +854,7 @@
 	margin-bottom: 10px;
 }
 
-.nf-history__meta {
+.nfields-history__meta {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -862,45 +862,45 @@
 	margin: 0;
 }
 
-.nf-history__meta time {
-	color: var(--nf-stone-700);
+.nfields-history__meta time {
+	color: var(--nfields-stone-700);
 }
 
-.nf-history__table {
+.nfields-history__table {
 	width: 100%;
 	border-collapse: collapse;
 	table-layout: fixed;
 }
 
-.nf-history__table :is(th, td) {
+.nfields-history__table :is(th, td) {
 	padding: 8px 12px 8px 0;
-	border-top: 1px solid var(--nf-stone-100);
+	border-top: 1px solid var(--nfields-stone-100);
 	text-align: start;
 	vertical-align: top;
 	overflow-wrap: anywhere;
 }
 
-.nf-history__table thead th {
+.nfields-history__table thead th {
 	border-top: 0;
-	color: var(--nf-stone-700);
+	color: var(--nfields-stone-700);
 	font-size: 12px;
 	font-weight: 500;
 }
 
-.nf-history__table tbody th {
+.nfields-history__table tbody th {
 	font-weight: 600;
 }
 
-.nf-history__table :is(th, td):first-child {
+.nfields-history__table :is(th, td):first-child {
 	width: 26%;
 }
 
-.nf-history__empty {
-	color: var(--nf-stone-700);
+.nfields-history__empty {
+	color: var(--nfields-stone-700);
 	font-style: italic;
 }
 
-.nf-history__confirm {
+.nfields-history__confirm {
 	display: flex;
 	justify-content: flex-end;
 	gap: 8px;
@@ -908,72 +908,72 @@
 }
 
 @media (max-width: 600px) {
-	.nf-options-card__title,
-	.nf-history__entry,
-	.nf-history__note {
+	.nfields-options-card__title,
+	.nfields-history__entry,
+	.nfields-history__note {
 		padding-inline: 16px;
 	}
 
-	.nf-history .components-notice {
+	.nfields-history .components-notice {
 		margin-inline: 16px;
 	}
 
-	.nf-options-card .nf-edit-collection > .nf-edit-field {
+	.nfields-options-card .nfields-edit-collection > .nfields-edit-field {
 		padding-inline: 16px;
 	}
 }
 
 /* AI fill: a field the AI filled is marked until the editor changes it. */
-.nf-edit-field--filled {
-	border-inline-start: 4px solid var(--nf-accent, #ed5f18);
+.nfields-edit-field--filled {
+	border-inline-start: 4px solid var(--nfields-accent, #ed5f18);
 	padding-inline-start: 10px;
 }
 
-.nf-edit-field__filled {
+.nfields-edit-field__filled {
 	margin: 4px 0 0;
-	color: var(--nf-muted, #50575e);
+	color: var(--nfields-muted, #50575e);
 	font-size: 12px;
 }
 
-.nf-ai-fill {
+.nfields-ai-fill {
 	margin: 0 0 16px;
 }
 
-.nf-ai-fill > summary {
+.nfields-ai-fill > summary {
 	cursor: pointer;
 	font-weight: 600;
 }
 
-.nf-ai-fill .nf-ai__form {
+.nfields-ai-fill .nfields-ai__form {
 	margin-top: 12px;
 }
 
-.nf-ai-fill .components-notice,
-.nf-ai-fill .nf-ai__note {
+.nfields-ai-fill .components-notice,
+.nfields-ai-fill .nfields-ai__note {
 	margin: 12px 0 0;
 }
 
-.nf-ai-fill__file {
+.nfields-ai-fill__file {
 	overflow-wrap: anywhere;
 	font-weight: 600;
 }
 
-.nf-edit-form .nf-edit-field__section {
+.nfields-edit-form .nfields-edit-field__section {
 	margin: 24px 0 8px;
 	padding: 0;
 	font-size: 14px;
 	font-weight: 600;
 }
 
-.nf-edit-field__message > :first-child {
+.nfields-edit-field__message > :first-child {
 	margin-top: 4px;
 }
 
-.nf-edit-field__message > :last-child {
+.nfields-edit-field__message > :last-child {
 	margin-bottom: 0;
 }
 
-.nf-edit-field__locked {
+.nfields-edit-field__locked {
 	margin: 0;
 	padding: 0;
 	min-width: 0;

@@ -2,12 +2,12 @@
 /**
  * Deterministic synthetic event catalogue used by every benchmark.
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
 /**
  * Generates the same event records for a given (seed, posts, start_id), in any order.
@@ -18,7 +18,7 @@ namespace NF\Bench;
  */
 final class Dataset {
 
-	public const POST_TYPE = 'nf_bench_event';
+	public const POST_TYPE = 'nfields_bench_event';
 
 	public const CATEGORIES = array(
 		'music',

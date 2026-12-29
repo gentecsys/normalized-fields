@@ -9,10 +9,10 @@ declare(strict_types=1);
 
 require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
 
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionStore;
-use NF\Install\DefinitionsMover;
-use NF\Install\Upgrader;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionStore;
+use NFields\Install\DefinitionsMover;
+use NFields\Install\Upgrader;
 
 /**
  * Copies, verifies, then deletes the options; keeps them when anything fails.
@@ -22,14 +22,14 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 	use ResetsDefinitions;
 
 	private const OPTIONS = array(
-		'nf_collections',
-		'nf_post_types',
-		'nf_post_types_compiled',
-		'nf_post_types_flush',
-		'nf_taxonomies',
-		'nf_taxonomies_compiled',
-		'nf_taxonomies_flush',
-		'nf_options_pages',
+		'nfields_collections',
+		'nfields_post_types',
+		'nfields_post_types_compiled',
+		'nfields_post_types_flush',
+		'nfields_taxonomies',
+		'nfields_taxonomies_compiled',
+		'nfields_taxonomies_flush',
+		'nfields_options_pages',
 	);
 
 	/**
@@ -65,7 +65,7 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 	 */
 	private function seed(): void {
 		update_option(
-			'nf_collections',
+			'nfields_collections',
 			array(
 				'group_a' => array(
 					'key'    => 'group_a',
@@ -81,7 +81,7 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 			false
 		);
 		update_option(
-			'nf_post_types',
+			'nfields_post_types',
 			array(
 				'book' => array(
 					'active' => true,
@@ -91,10 +91,10 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 			),
 			false
 		);
-		update_option( 'nf_post_types_compiled', array( 'book' => array( 'public' => true ) ), true );
-		update_option( 'nf_post_types_flush', 1, false );
+		update_option( 'nfields_post_types_compiled', array( 'book' => array( 'public' => true ) ), true );
+		update_option( 'nfields_post_types_flush', 1, false );
 		update_option(
-			'nf_taxonomies',
+			'nfields_taxonomies',
 			array(
 				'genre' => array(
 					'active'       => true,
@@ -103,8 +103,8 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 			),
 			false
 		);
-		update_option( 'nf_taxonomies_compiled', array( 'genre' => array() ), true );
-		update_option( 'nf_options_pages', array( 'site' => array( 'page_title' => 'Site' ) ), false );
+		update_option( 'nfields_taxonomies_compiled', array( 'genre' => array() ), true );
+		update_option( 'nfields_options_pages', array( 'site' => array( 'page_title' => 'Site' ) ), false );
 	}
 
 	/**
@@ -116,7 +116,7 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 
 		$this->assertSame( 5, ( new DefinitionsMover() )->run() );
 
-		$store = new DefinitionStore( nf_db() );
+		$store = new DefinitionStore( nfields_db() );
 		$this->assertSame( 'A', $store->get( DefinitionKind::Collection, 'group_a' )['settings']['title'] );
 		$this->assertTrue( $store->get( DefinitionKind::PostType, 'book' )['active'] );
 		$this->assertFalse( $store->get( DefinitionKind::PostType, 'old' )['active'] );
@@ -133,9 +133,9 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 	 */
 	public function test_partial_failure_keeps_the_options(): void {
 		$this->seed();
-		$options                           = get_option( 'nf_post_types' );
+		$options                           = get_option( 'nfields_post_types' );
 		$options[ str_repeat( 'k', 192 ) ] = array( 'active' => true );
-		update_option( 'nf_post_types', $options, false );
+		update_option( 'nfields_post_types', $options, false );
 
 		try {
 			( new DefinitionsMover() )->run();
@@ -143,7 +143,7 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 		} catch ( \RuntimeException $e ) {
 			$this->assertStringContainsString( 'post_type', $e->getMessage() );
 		}
-		foreach ( array( 'nf_collections', 'nf_post_types', 'nf_post_types_compiled', 'nf_taxonomies', 'nf_options_pages' ) as $name ) {
+		foreach ( array( 'nfields_collections', 'nfields_post_types', 'nfields_post_types_compiled', 'nfields_taxonomies', 'nfields_options_pages' ) as $name ) {
 			$this->assertNotFalse( get_option( $name, false ), $name );
 		}
 	}
@@ -153,23 +153,23 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 	 */
 	public function test_rerun_finishes_and_is_idempotent(): void {
 		$this->seed();
-		$options                           = get_option( 'nf_post_types' );
+		$options                           = get_option( 'nfields_post_types' );
 		$options[ str_repeat( 'k', 192 ) ] = array( 'active' => true );
-		update_option( 'nf_post_types', $options, false );
+		update_option( 'nfields_post_types', $options, false );
 		try {
 			( new DefinitionsMover() )->run();
 		} catch ( \RuntimeException $e ) {
 			unset( $e );
 		}
 		unset( $options[ str_repeat( 'k', 192 ) ] );
-		update_option( 'nf_post_types', $options, false );
+		update_option( 'nfields_post_types', $options, false );
 
 		( new DefinitionsMover() )->run();
 		$this->assertFalse( DefinitionsMover::pending() );
-		$this->assertCount( 2, ( new DefinitionStore( nf_db() ) )->all( DefinitionKind::PostType ) );
+		$this->assertCount( 2, ( new DefinitionStore( nfields_db() ) )->all( DefinitionKind::PostType ) );
 
 		$this->assertSame( 0, ( new DefinitionsMover() )->run() );
-		$this->assertCount( 2, ( new DefinitionStore( nf_db() ) )->all( DefinitionKind::PostType ) );
+		$this->assertCount( 2, ( new DefinitionStore( nfields_db() ) )->all( DefinitionKind::PostType ) );
 	}
 
 	/**
@@ -177,7 +177,7 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 	 */
 	public function test_table_row_wins_over_a_stale_option(): void {
 		$this->seed();
-		$store = new DefinitionStore( nf_db() );
+		$store = new DefinitionStore( nfields_db() );
 		$store->put(
 			DefinitionKind::Collection,
 			'group_a',
@@ -190,7 +190,7 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 		( new DefinitionsMover() )->run();
 
 		$this->assertSame( 'Newer', $store->get( DefinitionKind::Collection, 'group_a' )['settings']['title'] );
-		$this->assertFalse( get_option( 'nf_collections', false ) );
+		$this->assertFalse( get_option( 'nfields_collections', false ) );
 	}
 
 	/**
@@ -205,7 +205,7 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 		$this->assertTrue( $upgrader->maybe_upgrade() );
 		$this->assertSame( Upgrader::SCHEMA_VERSION, (int) get_option( Upgrader::OPTION ) );
 		$this->assertFalse( DefinitionsMover::pending() );
-		$this->assertNotNull( ( new DefinitionStore( nf_db() ) )->get( DefinitionKind::PostType, 'book' ) );
+		$this->assertNotNull( ( new DefinitionStore( nfields_db() ) )->get( DefinitionKind::PostType, 'book' ) );
 		$this->clear_lock();
 	}
 
@@ -215,7 +215,7 @@ class DefinitionsMoverTest extends WP_UnitTestCase {
 	public function test_locations(): void {
 		$this->seed();
 		$where = DefinitionsMover::locations();
-		$this->assertContains( 'nf_post_types', $where['options'] );
+		$this->assertContains( 'nfields_post_types', $where['options'] );
 		$this->assertSame( array(), $where['table'] );
 		( new DefinitionsMover() )->run();
 		$where = DefinitionsMover::locations();

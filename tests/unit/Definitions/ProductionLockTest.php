@@ -7,8 +7,8 @@
 
 declare(strict_types=1);
 
-use NF\Core\PluginSettings;
-use NF\Definitions\ProductionLock;
+use NFields\Core\PluginSettings;
+use NFields\Definitions\ProductionLock;
 
 /**
  * Locked by environment type and setting, for admin REST and abilities' internal requests.
@@ -19,7 +19,7 @@ class ProductionLockTest extends WP_UnitTestCase {
 	 * Clean state.
 	 */
 	public function tear_down(): void {
-		remove_all_filters( 'nf/definitions/locked' );
+		remove_all_filters( 'nfields/definitions/locked' );
 		delete_option( PluginSettings::OPTION );
 		wp_set_current_user( 0 );
 		parent::tear_down();
@@ -52,12 +52,12 @@ class ProductionLockTest extends WP_UnitTestCase {
 	public function test_guard_refuses_writes_on_definition_routes_only(): void {
 		$lock = $this->lock( 'production' );
 		foreach ( array(
-			array( 'POST', '/nf/v1/admin/post-types' ),
-			array( 'PUT', '/nf/v1/admin/post-types/book' ),
-			array( 'DELETE', '/nf/v1/admin/taxonomies/genre' ),
-			array( 'POST', '/nf/v1/admin/taxonomies/genre/duplicate' ),
-			array( 'POST', '/nf/v1/admin/options-pages/site/deactivate' ),
-			array( 'POST', '/nf/v1/admin/post-types/book/collections' ),
+			array( 'POST', '/nfields/v1/admin/post-types' ),
+			array( 'PUT', '/nfields/v1/admin/post-types/book' ),
+			array( 'DELETE', '/nfields/v1/admin/taxonomies/genre' ),
+			array( 'POST', '/nfields/v1/admin/taxonomies/genre/duplicate' ),
+			array( 'POST', '/nfields/v1/admin/options-pages/site/deactivate' ),
+			array( 'POST', '/nfields/v1/admin/post-types/book/collections' ),
 		) as [ $method, $route ] ) {
 			$error = $lock->guard( null, rest_get_server(), new WP_REST_Request( $method, $route ) );
 			$this->assertWPError( $error, "$method $route" );
@@ -65,10 +65,10 @@ class ProductionLockTest extends WP_UnitTestCase {
 			$this->assertSame( 403, $error->get_error_data()['status'] );
 		}
 		foreach ( array(
-			array( 'GET', '/nf/v1/admin/post-types' ),
-			array( 'GET', '/nf/v1/admin/options-pages/site' ),
-			array( 'POST', '/nf/v1/admin/definitions/import' ),
-			array( 'PUT', '/nf/v1/admin/settings' ),
+			array( 'GET', '/nfields/v1/admin/post-types' ),
+			array( 'GET', '/nfields/v1/admin/options-pages/site' ),
+			array( 'POST', '/nfields/v1/admin/definitions/import' ),
+			array( 'PUT', '/nfields/v1/admin/settings' ),
 		) as [ $method, $route ] ) {
 			$this->assertNull( $lock->guard( null, rest_get_server(), new WP_REST_Request( $method, $route ) ), "$method $route" );
 		}
@@ -78,7 +78,7 @@ class ProductionLockTest extends WP_UnitTestCase {
 	 * Not production: nothing is refused.
 	 */
 	public function test_guard_passes_outside_production(): void {
-		$this->assertNull( $this->lock( 'local' )->guard( null, rest_get_server(), new WP_REST_Request( 'POST', '/nf/v1/admin/post-types' ) ) );
+		$this->assertNull( $this->lock( 'local' )->guard( null, rest_get_server(), new WP_REST_Request( 'POST', '/nfields/v1/admin/post-types' ) ) );
 	}
 
 	/**
@@ -86,8 +86,8 @@ class ProductionLockTest extends WP_UnitTestCase {
 	 */
 	public function test_rest_write_is_refused_and_the_settings_route_stays_open(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		add_filter( 'nf/definitions/locked', '__return_true' );
-		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/taxonomies' );
+		add_filter( 'nfields/definitions/locked', '__return_true' );
+		$request = new WP_REST_Request( 'POST', '/nfields/v1/admin/taxonomies' );
 		$request->set_header( 'Content-Type', 'application/json' );
 		$body = array(
 			'key'          => 'genre',
@@ -99,9 +99,9 @@ class ProductionLockTest extends WP_UnitTestCase {
 		$response = rest_do_request( $request );
 		$this->assertSame( 403, $response->get_status() );
 		$this->assertSame( ProductionLock::CODE, $response->as_error()->get_error_code() );
-		$this->assertNull( ( new NF\Taxonomies\TaxonomyRegistry() )->find( 'genre' ) );
+		$this->assertNull( ( new NFields\Taxonomies\TaxonomyRegistry() )->find( 'genre' ) );
 
-		$settings = new WP_REST_Request( 'PUT', '/nf/v1/admin/settings' );
+		$settings = new WP_REST_Request( 'PUT', '/nfields/v1/admin/settings' );
 		$settings->set_header( 'Content-Type', 'application/json' );
 		$settings->set_body( (string) wp_json_encode( array( 'allow_definition_edits' => '1' ) ) );
 		$this->assertSame( 200, rest_do_request( $settings )->get_status() );

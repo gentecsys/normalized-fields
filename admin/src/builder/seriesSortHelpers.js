@@ -1,5 +1,5 @@
 /**
- * Pure helpers for a Series field's default sorting, stored as the field's `nf_sort` setting:
+ * Pure helpers for a Series field's default sorting, stored as the field's `nfields_sort` setting:
  * `{ mode, by, order, compare, empty }` (see the server's RowSortRule).
  */
 
@@ -66,7 +66,7 @@ export function sortKeys( subFields = [], sorters = {} ) {
  * @return {{mode: string, by: string, order: string, compare: string, empty: string}|null} Setting.
  */
 export function sortSetting( field ) {
-	const s = field?.nf_sort;
+	const s = field?.nfields_sort;
 	if ( ! s || typeof s !== 'object' || ! s.by ) {
 		return null;
 	}
@@ -82,7 +82,7 @@ export function sortSetting( field ) {
 }
 
 /**
- * The field change for a new sort setting: `{ nf_sort }`, or `{ nf_sort: undefined }` to keep the editor's order.
+ * The field change for a new sort setting: `{ nfields_sort }`, or `{ nfields_sort: undefined }` to keep the editor's order.
  *
  * @param {Object} field  Series field.
  * @param {Object} change Keys to change; `by: ''` clears the setting.
@@ -98,9 +98,9 @@ export function applySort( field, change ) {
 	};
 	const next = { ...current, ...change };
 	if ( ! next.by ) {
-		return { nf_sort: undefined };
+		return { nfields_sort: undefined };
 	}
-	return { nf_sort: next };
+	return { nfields_sort: next };
 }
 
 /**
@@ -138,7 +138,7 @@ export function followRenames( prev = [], next = [] ) {
 		if ( subs !== field?.sub_fields && field?.sub_fields ) {
 			f = { ...f, sub_fields: subs };
 		}
-		const by = String( f?.nf_sort?.by ?? '' );
+		const by = String( f?.nfields_sort?.by ?? '' );
 		const m = by.match( /^(sub_field|post_date):(.+)$/ );
 		if ( m && old ) {
 			const was = ( old.sub_fields ?? [] ).find(
@@ -150,7 +150,10 @@ export function followRenames( prev = [], next = [] ) {
 			if ( now && now.name && now.name !== m[ 2 ] ) {
 				f = {
 					...f,
-					nf_sort: { ...f.nf_sort, by: `${ m[ 1 ] }:${ now.name }` },
+					nfields_sort: {
+						...f.nfields_sort,
+						by: `${ m[ 1 ] }:${ now.name }`,
+					},
 				};
 			}
 		}

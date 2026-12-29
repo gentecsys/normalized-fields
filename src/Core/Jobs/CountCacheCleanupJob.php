@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace NF\Core\Jobs;
+namespace NFields\Core\Jobs;
 
-use NF\Backend\BackendInterface;
+use NFields\Backend\BackendInterface;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Deletes expired rows of `nf_count_cache`. Rows from before the set's last write stay: they hold the last known total.
+ * Deletes expired rows of `nfields_count_cache`. Rows from before the set's last write stay: they hold the last known total.
  * No arguments. One step.
  */
 final class CountCacheCleanupJob implements JobInterface {
@@ -55,7 +55,7 @@ final class CountCacheCleanupJob implements JobInterface {
 	 * @return array<string,mixed>
 	 */
 	public function step( array $state ): array {
-		$t                = $this->db->table( 'nf_count_cache' );
+		$t                = $this->db->table( 'nfields_count_cache' );
 		$expired          = $this->db->execute( "DELETE FROM {$t} WHERE expires <= ?", array( gmdate( 'Y-m-d H:i:s' ) ) );
 		$state['deleted'] = absint( $state['deleted'] ) + $expired;
 		$state['done']    = true;

@@ -1,14 +1,14 @@
 <?php
 /**
- * `nf/v1/admin/tools/meta-backups`.
+ * `nfields/v1/admin/tools/meta-backups`.
  *
  * @package NF
  */
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery
 
-use NF\Install\Upgrader;
-use NF\Migration\MetaBackup;
+use NFields\Install\Upgrader;
+use NFields\Migration\MetaBackup;
 
 /**
  * List, restore and delete over REST; administrators only.
@@ -42,10 +42,10 @@ class AdminMetaBackupRestTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
-		$db = new \NF\Backend\MysqlBackend();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_meta_backup' ) );
+		$db = new \NFields\Backend\MysqlBackend();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_meta_backup' ) );
 		$this->backup              = new MetaBackup( $db );
 		$GLOBALS['wp_rest_server'] = null;
 		rest_get_server();
@@ -83,7 +83,7 @@ class AdminMetaBackupRestTest extends WP_UnitTestCase {
 	 * @return WP_REST_Response
 	 */
 	private function call( string $method, string $route, array $params = array() ): WP_REST_Response {
-		$request = new WP_REST_Request( $method, '/nf/v1/admin/tools/meta-backups' . $route );
+		$request = new WP_REST_Request( $method, '/nfields/v1/admin/tools/meta-backups' . $route );
 		$request->set_body_params( $params );
 		return rest_get_server()->dispatch( $request );
 	}
@@ -99,7 +99,7 @@ class AdminMetaBackupRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'group_t', $data[0]['collection'] );
 		$this->assertSame( '', $data[0]['title'] ); // No stored collection of that key.
 		$this->assertSame( 2, $data[0]['rows'] );
-		( new \NF\Collections\CollectionRepository() )->save(
+		( new \NFields\Collections\CollectionRepository() )->save(
 			array(
 				'key'    => 'group_t',
 				'title'  => 'Team',
@@ -193,13 +193,13 @@ class AdminMetaBackupRestTest extends WP_UnitTestCase {
 		}
 		$blog = self::factory()->blog->create();
 		switch_to_blog( $blog );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		restore_current_blog();
 		$this->backedUp();
 		switch_to_blog( $blog );
-		$this->assertSame( array(), ( new NF\Rest\AdminMetaBackupController() )->index()->get_data() );
+		$this->assertSame( array(), ( new NFields\Rest\AdminMetaBackupController() )->index()->get_data() );
 		restore_current_blog();
-		$this->assertCount( 1, ( new NF\Rest\AdminMetaBackupController() )->index()->get_data() );
+		$this->assertCount( 1, ( new NFields\Rest\AdminMetaBackupController() )->index()->get_data() );
 	}
 }

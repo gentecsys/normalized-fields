@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Acf\TypeMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\TypeMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -126,11 +126,11 @@ final class ContentExporter {
 			$dir . '/manifest.json',
 			(string) wp_json_encode(
 				array(
-					'nf_content_version' => self::VERSION,
-					'exported'           => gmdate( 'Y-m-d\TH:i:s\Z' ),
-					'counts'             => $count,
-					'fields'             => $fields,
-					'files'              => $files,
+					'nfields_content_version' => self::VERSION,
+					'exported'                => gmdate( 'Y-m-d\TH:i:s\Z' ),
+					'counts'                  => $count,
+					'fields'                  => $fields,
+					'files'                   => $files,
 				),
 				JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
 			)

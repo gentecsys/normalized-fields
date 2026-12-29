@@ -7,16 +7,16 @@
 
 declare(strict_types=1);
 
-namespace NF\Admin;
+namespace NFields\Admin;
 
-use NF\Backend\BackendInterface;
-use NF\Core\PluginSettings;
-use NF\Install\Upgrader;
+use NFields\Backend\BackendInterface;
+use NFields\Core\PluginSettings;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * One row per options page save in `nf_options_history`: who, when, and each changed field with its old and new value.
+ * One row per options page save in `nfields_options_history`: who, when, and each changed field with its old and new value.
  * Off by default. Never records a password field. Recording skips while the schema is behind; reads then return nothing.
  */
 final class OptionsHistory {
@@ -25,7 +25,7 @@ final class OptionsHistory {
 	 * Constructor.
 	 *
 	 * @param PluginSettings        $settings Plugin settings (on / off, how many saves to keep).
-	 * @param BackendInterface|null $db       Backend; defaults to nf_db().
+	 * @param BackendInterface|null $db       Backend; defaults to nfields_db().
 	 */
 	public function __construct( private readonly PluginSettings $settings, private readonly ?BackendInterface $db = null ) {}
 
@@ -35,7 +35,7 @@ final class OptionsHistory {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/options_pages/renamed', array( $this, 'onRenamed' ), 10, 2 );
+		add_action( 'nfields/options_pages/renamed', array( $this, 'onRenamed' ), 10, 2 );
 	}
 
 	/**
@@ -50,7 +50,7 @@ final class OptionsHistory {
 			return;
 		}
 		$db = $this->db();
-		$db->execute( 'UPDATE ' . $db->table( 'nf_options_history' ) . ' SET page = ? WHERE page = ?', array( self::page( $to ), self::page( $from ) ) );
+		$db->execute( 'UPDATE ' . $db->table( 'nfields_options_history' ) . ' SET page = ? WHERE page = ?', array( self::page( $to ), self::page( $from ) ) );
 	}
 
 	/**
@@ -91,7 +91,7 @@ final class OptionsHistory {
 		$page = self::page( $page );
 		$db   = $this->db();
 		$db->execute(
-			'INSERT INTO ' . $db->table( 'nf_options_history' ) . ' (page, user_id, created, changes) VALUES (?, ?, ?, ?)',
+			'INSERT INTO ' . $db->table( 'nfields_options_history' ) . ' (page, user_id, created, changes) VALUES (?, ?, ?, ?)',
 			array( $page, $user_id, gmdate( 'Y-m-d H:i:s' ), $json )
 		);
 		$id = $db->insertId();
@@ -108,7 +108,7 @@ final class OptionsHistory {
 	public function prune( string $page ): void {
 		$keep  = (int) $this->settings->all()['options_history_keep'];
 		$db    = $this->db();
-		$table = $db->table( 'nf_options_history' );
+		$table = $db->table( 'nfields_options_history' );
 		$rows  = $db->select( 'SELECT history_id FROM ' . $table . ' WHERE page = ? ORDER BY history_id DESC LIMIT 1 OFFSET ' . $keep, array( $page ) );
 		if ( array() !== $rows ) {
 			$db->execute( 'DELETE FROM ' . $table . ' WHERE page = ? AND history_id <= ?', array( $page, (int) $rows[0]['history_id'] ) );
@@ -129,7 +129,7 @@ final class OptionsHistory {
 		}
 		$db   = $this->db();
 		$rows = $db->select(
-			'SELECT history_id, page, user_id, created, changes FROM ' . $db->table( 'nf_options_history' ) . ' WHERE page = ? AND history_id < ? ORDER BY history_id DESC LIMIT ' . max( 1, $limit ),
+			'SELECT history_id, page, user_id, created, changes FROM ' . $db->table( 'nfields_options_history' ) . ' WHERE page = ? AND history_id < ? ORDER BY history_id DESC LIMIT ' . max( 1, $limit ),
 			array( self::page( $page ), $before > 0 ? $before : PHP_INT_MAX )
 		);
 		return array_map( array( $this, 'shape' ), $rows );
@@ -147,7 +147,7 @@ final class OptionsHistory {
 		}
 		$db   = $this->db();
 		$rows = $db->select(
-			'SELECT history_id, page, user_id, created, changes FROM ' . $db->table( 'nf_options_history' ) . ' WHERE history_id = ?',
+			'SELECT history_id, page, user_id, created, changes FROM ' . $db->table( 'nfields_options_history' ) . ' WHERE history_id = ?',
 			array( $id )
 		);
 		return array() === $rows ? null : $this->shape( $rows[0] );
@@ -163,7 +163,7 @@ final class OptionsHistory {
 			return 0;
 		}
 		$db = $this->db();
-		return (int) ( $db->select( 'SELECT COUNT(*) AS n FROM ' . $db->table( 'nf_options_history' ) )[0]['n'] ?? 0 );
+		return (int) ( $db->select( 'SELECT COUNT(*) AS n FROM ' . $db->table( 'nfields_options_history' ) )[0]['n'] ?? 0 );
 	}
 
 	/**
@@ -194,7 +194,7 @@ final class OptionsHistory {
 			return 0;
 		}
 		$db = $this->db();
-		return $db->execute( 'DELETE FROM ' . $db->table( 'nf_options_history' ) );
+		return $db->execute( 'DELETE FROM ' . $db->table( 'nfields_options_history' ) );
 	}
 
 	/**
@@ -259,6 +259,6 @@ final class OptionsHistory {
 	 * @return BackendInterface
 	 */
 	private function db(): BackendInterface {
-		return $this->db ?? nf_db();
+		return $this->db ?? nfields_db();
 	}
 }

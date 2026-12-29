@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
 /**
  * Raw SQL against `wp_postmeta` cannot be intercepted (design doc, "Migration"), so the dry-run report lists

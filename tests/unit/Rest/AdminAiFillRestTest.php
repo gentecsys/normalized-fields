@@ -7,18 +7,18 @@
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Acf\LocalRegistry;
-use NF\Ai\AiService;
-use NF\Ai\AiSettings;
-use NF\Ai\CallLog;
-use NF\Ai\FieldGuard;
-use NF\Ai\FillService;
-use NF\Ai\ModelInterface;
-use NF\Ai\ResponseValidator;
-use NF\Ai\SchemaBuilder;
-use NF\Rest\AdminAiFillController;
-use NF\Rest\AdminObjectFormController;
-use NF\Rest\Headers;
+use NFields\Acf\LocalRegistry;
+use NFields\Ai\AiService;
+use NFields\Ai\AiSettings;
+use NFields\Ai\CallLog;
+use NFields\Ai\FieldGuard;
+use NFields\Ai\FillService;
+use NFields\Ai\ModelInterface;
+use NFields\Ai\ResponseValidator;
+use NFields\Ai\SchemaBuilder;
+use NFields\Rest\AdminAiFillController;
+use NFields\Rest\AdminObjectFormController;
+use NFields\Rest\Headers;
 
 /**
  * The controller called directly with a mock model.
@@ -87,7 +87,7 @@ class AdminAiFillRestTest extends WP_UnitTestCase {
 	 * @return WP_REST_Request
 	 */
 	private function request( int $id, string $text = 'some text' ): WP_REST_Request {
-		$req = new WP_REST_Request( 'POST', '/nf/v1/admin/objects/post/' . $id . '/ai-fill' );
+		$req = new WP_REST_Request( 'POST', '/nfields/v1/admin/objects/post/' . $id . '/ai-fill' );
 		$req->set_url_params( array( 'type' => 'post', 'id' => (string) $id ) );
 		$req->set_header( 'content-type', 'application/json' );
 		$req->set_body( wp_json_encode( array( 'text' => $text ) ) );

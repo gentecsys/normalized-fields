@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
 interface TargetInterface {
 
-	/** Target name, used in reports (for example 'acf' or 'nf'). */
+	/** Target name, used in reports (for example 'acf' or 'nfields'). */
 	public function name(): string;
 
 	/** Prepare a clean state before a scenario runs. */

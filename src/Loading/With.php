@@ -7,16 +7,16 @@
 
 declare(strict_types=1);
 
-namespace NF\Loading;
+namespace NFields\Loading;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * `With::run( $ids, array( 'venue', 'artists.photo', 'sessions.speaker', 'thumbnail' ) )` loads every path for
  * the whole ID list: each step is one batch through the loader, and the IDs a relation step returns become the
- * set for the next step. The same list works as the `nf_with` argument of WP_Query and get_posts().
+ * set for the next step. The same list works as the `nfields_with` argument of WP_Query and get_posts().
  *
- * Field names are turned into keys and types by the `nf/loading/describe_field` filter, which receives
+ * Field names are turned into keys and types by the `nfields/loading/describe_field` filter, which receives
  * `array( 'name' => ..., 'parent' => <Series key or ''> )` and returns `array( 'key' => ..., 'type' => ... )`
  * (the ACF read path supplies it). A step nothing describes is skipped.
  */
@@ -53,7 +53,7 @@ final class With {
 	public function register(): void {
 		add_filter( 'the_posts', array( $this, 'onPosts' ), 10, 2 );
 		add_filter( 'posts_pre_query', array( $this, 'onPreQuery' ), PHP_INT_MAX, 2 );
-		add_action( 'nf/loading/before_read', array( $this, 'runPending' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/loading/before_read', array( $this, 'runPending' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
@@ -64,7 +64,7 @@ final class With {
 	 * @return mixed Unchanged.
 	 */
 	public function onPreQuery( $posts, $query ) {
-		if ( $query instanceof \WP_Query && $query->get( 'suppress_filters' ) && ! empty( $query->get( 'nf_with' ) ) && count( $this->pending ) < 16 ) {
+		if ( $query instanceof \WP_Query && $query->get( 'suppress_filters' ) && ! empty( $query->get( 'nfields_with' ) ) && count( $this->pending ) < 16 ) {
 			$this->pending[] = $query;
 		}
 		return $posts;
@@ -86,7 +86,7 @@ final class With {
 	}
 
 	/**
-	 * `the_posts` callback: runs the `nf_with` query var of a WP_Query.
+	 * `the_posts` callback: runs the `nfields_with` query var of a WP_Query.
 	 *
 	 * @param mixed $posts Posts.
 	 * @param mixed $query Query.
@@ -97,7 +97,7 @@ final class With {
 			return $posts;
 		}
 		$this->pending = array_values( array_filter( $this->pending, static fn( $q ): bool => $q !== $query ) );
-		$paths         = $query->get( 'nf_with' );
+		$paths         = $query->get( 'nfields_with' );
 		if ( is_string( $paths ) ) {
 			$paths = array_map( 'trim', explode( ',', $paths ) );
 		}
@@ -153,7 +153,7 @@ final class With {
 		 * @param array{name:string,parent:string}   $query Field name and the Series key it sits in.
 		 */
 		$field = apply_filters(
-			'nf/loading/describe_field', // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			'nfields/loading/describe_field', // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			null,
 			array(
 				'name'   => $name,
@@ -197,7 +197,7 @@ final class With {
 	private function walkRows( array $per_post, array $steps, string $series ): void {
 		$name  = (string) array_shift( $steps );
 		$field = apply_filters(
-			'nf/loading/describe_field', // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			'nfields/loading/describe_field', // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			null,
 			array(
 				'name'   => $name,

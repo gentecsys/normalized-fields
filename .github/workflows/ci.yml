@@ -146,9 +146,9 @@ jobs:
           composer show --working-dir="$RUNNER_TEMP/timber" timber/timber | grep -E '^(name|versions)' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Unit suite with Timber loaded
         env:
-          NF_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
-          NF_TIMBER_REQUIRE: '1'
-          NF_THEME_REQUIRE: '1'
+          NFIELDS_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
+          NFIELDS_TIMBER_REQUIRE: '1'
+          NFIELDS_THEME_REQUIRE: '1'
         run: vendor/bin/phpunit
 
   e2e-admin:
@@ -277,19 +277,19 @@ jobs:
           }
           fetch_theme starter-theme timber/starter-theme c3977b7522dfcc222bb73234606dcfbc4fc3166d
           fetch_theme wp-starter-theme mohamedtwice/wp-starter-theme 9a1dbb8252951a77bde0f3cc8f2a52daaa5b2055
-          echo "NF_THEME_DIRS=$RUNNER_TEMP/themes/starter-theme:$RUNNER_TEMP/themes/wp-starter-theme" >> "$GITHUB_ENV"
+          echo "NFIELDS_THEME_DIRS=$RUNNER_TEMP/themes/starter-theme:$RUNNER_TEMP/themes/wp-starter-theme" >> "$GITHUB_ENV"
       - name: ACF vs ACF baseline on the bench dataset, and Timber renders under ACF
         env:
-          NF_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
-          NF_TIMBER_REQUIRE: '1'
-          NF_THEME_REQUIRE: '1'
+          NFIELDS_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
+          NFIELDS_TIMBER_REQUIRE: '1'
+          NFIELDS_THEME_REQUIRE: '1'
         run: vendor/bin/phpunit -c phpunit-acf.xml.dist
       - name: NF standalone (ACF not loaded) replays the recorded ACF results and Timber renders
         env:
-          NF_DIFF_REQUIRE: '1'
-          NF_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
-          NF_TIMBER_REQUIRE: '1'
-          NF_THEME_REQUIRE: '1'
+          NFIELDS_DIFF_REQUIRE: '1'
+          NFIELDS_TIMBER_AUTOLOAD: ${{ runner.temp }}/timber/vendor/autoload.php
+          NFIELDS_TIMBER_REQUIRE: '1'
+          NFIELDS_THEME_REQUIRE: '1'
         run: vendor/bin/phpunit -c phpunit-standalone.xml.dist
 
   differential-pgsql:
@@ -315,12 +315,12 @@ jobs:
       pg:
         image: postgres:${{ matrix.pg }}
         env:
-          POSTGRES_USER: nf
-          POSTGRES_PASSWORD: nf
+          POSTGRES_USER: nfields
+          POSTGRES_PASSWORD: nfields
           POSTGRES_DB: nftest
         ports: [ '5432:5432' ]
         options: >-
-          --health-cmd="pg_isready -U nf -d nftest" --health-interval=5s --health-timeout=5s --health-retries=10
+          --health-cmd="pg_isready -U nfields -d nftest" --health-interval=5s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
@@ -334,19 +334,19 @@ jobs:
         run: bin/install-scf.sh
       - name: Record the ACF results
         env:
-          NF_DIFF_REQUIRE: '1'
+          NFIELDS_DIFF_REQUIRE: '1'
         run: vendor/bin/phpunit -c phpunit-acf.xml.dist
       - name: NF standalone with its tables on PostgreSQL replays the recorded ACF results
         env:
-          NF_DIFF_REQUIRE: '1'
-          NF_DIFF_PGSQL: '1'
+          NFIELDS_DIFF_REQUIRE: '1'
+          NFIELDS_DIFF_PGSQL: '1'
         run: vendor/bin/phpunit -c phpunit-standalone.xml.dist
       # These tests need WordPress, MySQL and PostgreSQL at once, so they only run here; anywhere else they skip.
       - name: Backend copy between MySQL and PostgreSQL
         env:
-          NF_PGSQL_DSN: 'pgsql:host=127.0.0.1;port=5432;dbname=nftest'
-          NF_PGSQL_USER: nf
-          NF_PGSQL_PASSWORD: nf
+          NFIELDS_PGSQL_DSN: 'pgsql:host=127.0.0.1;port=5432;dbname=nftest'
+          NFIELDS_PGSQL_USER: nfields
+          NFIELDS_PGSQL_PASSWORD: nfields
         run: |
           for f in tests/unit/Migration/PgsqlBackendCopyTest.php tests/unit/Migration/PgsqlStructuralCopyTest.php tests/unit/Migration/PgsqlFullRoundTripTest.php; do
             vendor/bin/phpunit --fail-on-skipped "$f"
@@ -369,12 +369,12 @@ jobs:
       db:
         image: postgres:${{ matrix.pg }}
         env:
-          POSTGRES_USER: nf
-          POSTGRES_PASSWORD: nf
+          POSTGRES_USER: nfields
+          POSTGRES_PASSWORD: nfields
           POSTGRES_DB: nftest
         ports: [ '5432:5432' ]
         options: >-
-          --health-cmd="pg_isready -U nf -d nftest" --health-interval=5s --health-timeout=5s --health-retries=10
+          --health-cmd="pg_isready -U nfields -d nftest" --health-interval=5s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
@@ -385,9 +385,9 @@ jobs:
       - run: composer install --no-interaction --prefer-dist
       - name: Run the PostgreSQL tests
         env:
-          NF_PGSQL_DSN: 'pgsql:host=127.0.0.1;port=5432;dbname=nftest'
-          NF_PGSQL_USER: nf
-          NF_PGSQL_PASSWORD: nf
+          NFIELDS_PGSQL_DSN: 'pgsql:host=127.0.0.1;port=5432;dbname=nftest'
+          NFIELDS_PGSQL_USER: nfields
+          NFIELDS_PGSQL_PASSWORD: nfields
         run: |
           echo "<?php define( 'ABSPATH', __DIR__ . '/' ); require '$GITHUB_WORKSPACE/vendor/autoload.php';" > "$RUNNER_TEMP/pgboot.php"
           # PHPUnit 9 runs only the first path it is given, so run each file on its own.
@@ -425,16 +425,16 @@ jobs:
       - name: Run the benchmark
         id: bench
         env:
-          NF_BENCH_POSTS: '10000'
-          NF_BENCH_RUNS: '11'
-          NF_BENCH_OUT: ${{ runner.temp }}/spike.md
-          NF_BENCH_BASELINE: ${{ github.workspace }}/bench/baseline-10k.json
+          NFIELDS_BENCH_POSTS: '10000'
+          NFIELDS_BENCH_RUNS: '11'
+          NFIELDS_BENCH_OUT: ${{ runner.temp }}/spike.md
+          NFIELDS_BENCH_BASELINE: ${{ github.workspace }}/bench/baseline-10k.json
         # Keep phpunit's exit code until the table is in the summary, so a tripped gate still shows its numbers.
         run: |
           rc=0
           vendor/bin/phpunit --filter SpikeBenchmarkTest || rc=$?
-          cat "$NF_BENCH_OUT" | tee -a "$GITHUB_STEP_SUMMARY" || true
-          cat "$NF_BENCH_OUT.json" || true
+          cat "$NFIELDS_BENCH_OUT" | tee -a "$GITHUB_STEP_SUMMARY" || true
+          cat "$NFIELDS_BENCH_OUT.json" || true
           exit "$rc"
       - name: Upload the measured speed-ups (copy to bench/baseline-10k.json to set the baseline)
         if: always()
@@ -485,8 +485,8 @@ jobs:
       - run: bin/install-scf.sh
       - name: Compare
         env:
-          NF_PERF_RUNS: '5'
-          NF_PERF_LEAST: ${{ github.workspace }}/bench/perf-least-10k.json
+          NFIELDS_PERF_RUNS: '5'
+          NFIELDS_PERF_LEAST: ${{ github.workspace }}/bench/perf-least-10k.json
         # Fails when NF returns anything else than ACF, or is slower than bench/perf-least-10k.json allows.
         run: |
           rc=0
@@ -523,16 +523,16 @@ jobs:
       - run: bin/install-wp-tests.sh wp_test root root 127.0.0.1 7.0
       - name: Run the benchmark
         env:
-          NF_BENCH_POSTS: '100000'
-          NF_BENCH_RUNS: '11'
-          NF_BENCH_OUT: ${{ runner.temp }}/spike-100k.md
+          NFIELDS_BENCH_POSTS: '100000'
+          NFIELDS_BENCH_RUNS: '11'
+          NFIELDS_BENCH_OUT: ${{ runner.temp }}/spike-100k.md
         # The gate runs once bench/baseline-100k.json is committed (take the numbers from the artifact); until then the run only records.
         run: |
-          if [ -f bench/baseline-100k.json ]; then export NF_BENCH_BASELINE="$GITHUB_WORKSPACE/bench/baseline-100k.json"; else echo "No bench/baseline-100k.json: recording only." >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f bench/baseline-100k.json ]; then export NFIELDS_BENCH_BASELINE="$GITHUB_WORKSPACE/bench/baseline-100k.json"; else echo "No bench/baseline-100k.json: recording only." >> "$GITHUB_STEP_SUMMARY"; fi
           rc=0
           vendor/bin/phpunit --filter SpikeBenchmarkTest || rc=$?
-          cat "$NF_BENCH_OUT" | tee -a "$GITHUB_STEP_SUMMARY" || true
-          cat "$NF_BENCH_OUT.json" || true
+          cat "$NFIELDS_BENCH_OUT" | tee -a "$GITHUB_STEP_SUMMARY" || true
+          cat "$NFIELDS_BENCH_OUT.json" || true
           exit "$rc"
       - name: Upload the measured speed-ups (copy to bench/baseline-100k.json to set the baseline)
         if: always()
@@ -570,12 +570,12 @@ jobs:
       - run: bin/install-wp-tests.sh wp_test root root 127.0.0.1 7.0
       - name: Run the hybrid gates
         env:
-          NF_BENCH_POSTS: '200000'
-          NF_BENCH_GATES: '1'
-          NF_BENCH_OUT: ${{ runner.temp }}/hybrid.md
+          NFIELDS_BENCH_POSTS: '200000'
+          NFIELDS_BENCH_GATES: '1'
+          NFIELDS_BENCH_OUT: ${{ runner.temp }}/hybrid.md
         run: |
           vendor/bin/phpunit --filter HybridBenchmarkTest
-          cat "$NF_BENCH_OUT" | tee -a "$GITHUB_STEP_SUMMARY" || true
+          cat "$NFIELDS_BENCH_OUT" | tee -a "$GITHUB_STEP_SUMMARY" || true
 
   release-build:
     name: Release zip builds

@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
-use NF\Core\PluginSettings;
-use NF\Install\Upgrader;
-use NF\Rest\ClientIp;
-use NF\Rest\NumberLimits;
+use NFields\Core\PluginSettings;
+use NFields\Install\Upgrader;
+use NFields\Rest\ClientIp;
+use NFields\Rest\NumberLimits;
 
 /**
  * Renders the fields of one or more collections for a post, term, user or options object, and saves the
@@ -73,13 +73,13 @@ final class Form {
 
 	/**
 	 * Whether guests may submit forms: the "Guest forms" checkbox in NF's settings screen (off by default), or the
-	 * `nf_allow_guest_forms` filter.
+	 * `nfields_allow_guest_forms` filter.
 	 *
 	 * @return bool
 	 */
 	public static function guestsAllowed(): bool {
 		$on = '1' === ( ( new PluginSettings() )->all()['allow_guest_forms'] ?? '0' );
-		return (bool) apply_filters( 'nf_allow_guest_forms', $on );
+		return (bool) apply_filters( 'nfields_allow_guest_forms', $on );
 	}
 
 	/**
@@ -88,8 +88,8 @@ final class Form {
 	 * @return string
 	 */
 	private static function clientIp(): string {
-		$header  = defined( 'NF_TRUSTED_IP_HEADER' ) ? (string) constant( 'NF_TRUSTED_IP_HEADER' ) : '';
-		$proxies = defined( 'NF_TRUSTED_PROXIES' ) ? constant( 'NF_TRUSTED_PROXIES' ) : array();
+		$header  = defined( 'NFIELDS_TRUSTED_IP_HEADER' ) ? (string) constant( 'NFIELDS_TRUSTED_IP_HEADER' ) : '';
+		$proxies = defined( 'NFIELDS_TRUSTED_PROXIES' ) ? constant( 'NFIELDS_TRUSTED_PROXIES' ) : array();
 		$proxies = is_array( $proxies ) ? $proxies : explode( ',', (string) $proxies );
 		return ClientIp::resolve( $_SERVER, $header, array_values( array_filter( array_map( 'trim', array_map( 'strval', $proxies ) ) ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 	}
@@ -224,7 +224,7 @@ final class Form {
 		if ( ! Upgrader::isCurrent() ) {
 			// NF tables may lag behind the plugin: write nothing, ask for a re-copy after the upgrade.
 			self::flagResync();
-			do_action( 'nf/acf_form/schema_behind', $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/acf_form/schema_behind', $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$this->errors[''] = __( 'Saving is paused while the database is being updated. Try again later.', 'normalized-fields' );
 			return;
 		}
@@ -281,7 +281,7 @@ final class Form {
 		 *
 		 * @param string $return URL.
 		 */
-		$return = (string) apply_filters( 'nf/acf_form_redirect', $return ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
+		$return = (string) apply_filters( 'nfields/acf_form_redirect', $return ); // phpcs:ignore WordPress.NamingConventions.ValidHookName
 		if ( '' === $return || headers_sent() ) {
 			// No redirect (filtered out, or `acf_form()` ran without `acf_form_head()` after output began).
 			$this->saved = true;
@@ -350,7 +350,7 @@ final class Form {
 		}
 		// The save runs as a priority 10 callback, as in ACF: earlier callbacks see the old values.
 		$save = static function ( $save_id ) use ( $values ): void {
-			\NF\Plugin::writer()->together(
+			\NFields\Plugin::writer()->together(
 				$save_id,
 				static function () use ( $values, $save_id ): void {
 					foreach ( $values as $key => $value ) {
@@ -376,7 +376,7 @@ final class Form {
 		if ( null !== $signed ) {
 			$stored = $signed;
 		} else {
-			$name   = 'nf_form_' . get_current_user_id() . '_' . substr( $post_id, 9 );
+			$name   = 'nfields_form_' . get_current_user_id() . '_' . substr( $post_id, 9 );
 			$stored = get_transient( $name );
 			if ( ! is_array( $stored ) ) {
 				return null;
@@ -520,7 +520,7 @@ final class Form {
 			$hash    = wp_generate_password( 12, false );
 			$new     = is_array( $args['new_post'] ) ? $args['new_post'] : array();
 			$post_id = 'new_post:' . $hash;
-			set_transient( 'nf_form_' . get_current_user_id() . '_' . $hash, self::newPostFields( $new ), HOUR_IN_SECONDS );
+			set_transient( 'nfields_form_' . get_current_user_id() . '_' . $hash, self::newPostFields( $new ), HOUR_IN_SECONDS );
 		}
 		$post_id = (string) $post_id;
 		$target  = self::target( $post_id );
@@ -779,7 +779,7 @@ final class Form {
 	 * @return string
 	 */
 	private static function nonceAction( string $post_id ): string {
-		return 'nf_acf_form_' . $post_id;
+		return 'nfields_acf_form_' . $post_id;
 	}
 
 	/**
@@ -803,7 +803,7 @@ final class Form {
 	 * @return string
 	 */
 	private static function sign( string $post_id, string $value ): string {
-		return wp_hash( 'nf_acf_form|' . get_current_user_id() . '|' . $post_id . '|' . $value );
+		return wp_hash( 'nfields_acf_form|' . get_current_user_id() . '|' . $post_id . '|' . $value );
 	}
 
 	/**

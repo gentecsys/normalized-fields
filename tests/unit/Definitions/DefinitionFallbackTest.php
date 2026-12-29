@@ -11,13 +11,13 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ResetsDefinitions.php';
 
-use NF\Backend\Pgsql\PgsqlUnavailableException;
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionReader;
-use NF\Definitions\DefinitionSnapshot;
-use NF\Definitions\DefinitionStore;
-use NF\Definitions\DefinitionsNotice;
-use NF\Install\Upgrader;
+use NFields\Backend\Pgsql\PgsqlUnavailableException;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionReader;
+use NFields\Definitions\DefinitionSnapshot;
+use NFields\Definitions\DefinitionStore;
+use NFields\Definitions\DefinitionsNotice;
+use NFields\Install\Upgrader;
 
 /**
  * A store whose reads and writes fail like a PostgreSQL outage.
@@ -54,7 +54,7 @@ class DefinitionFallbackTest extends WP_UnitTestCase {
 		parent::set_up();
 		$this->reset_definitions();
 		DefinitionSnapshot::delete();
-		add_filter( 'nf/definitions/keep_snapshot', '__return_true' ); // As on PostgreSQL.
+		add_filter( 'nfields/definitions/keep_snapshot', '__return_true' ); // As on PostgreSQL.
 	}
 
 	public function tear_down(): void {
@@ -138,7 +138,7 @@ class DefinitionFallbackTest extends WP_UnitTestCase {
 	public function test_no_copy_is_kept_on_the_wordpress_database(): void {
 		$this->seed();
 		$this->assertNotNull( DefinitionSnapshot::load() );
-		remove_filter( 'nf/definitions/keep_snapshot', '__return_true' );
+		remove_filter( 'nfields/definitions/keep_snapshot', '__return_true' );
 		$this->assertTrue( DefinitionReader::put( DefinitionKind::PostType, 'nffb_film', array( 'singular' => 'Film' ) ) );
 		$this->assertNull( DefinitionSnapshot::load(), 'The copy is deleted when the backend is the WordPress database.' );
 	}

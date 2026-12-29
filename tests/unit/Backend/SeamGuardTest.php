@@ -51,12 +51,12 @@ class SeamGuardTest extends TestCase {
 	/**
 	 * No $wpdb statement names an NF table, asks the adapter for a table name, or uses the adapter.
 	 */
-	public function test_wpdb_never_touches_nf_tables(): void {
+	public function test_wpdb_never_touches_nfields_tables(): void {
 		$found = $this->wpdbStatements();
 		$this->assertNotEmpty( $found, 'The scan found no $wpdb statements, so it is not scanning.' );
 		$bad = array_filter(
 			$found,
-			static fn( string $s ): bool => 1 === preg_match( '/\bnf_[a-z_]+|->table\(|nf_db\(\)|\$this->db\b|\$db->/', $s )
+			static fn( string $s ): bool => 1 === preg_match( '/\bnfields_[a-z_]+|->table\(|nfields_db\(\)|\$this->db\b|\$db->/', $s )
 		);
 		$this->assertSame( array(), array_values( $bad ) );
 	}
@@ -80,6 +80,8 @@ class SeamGuardTest extends TestCase {
 		'Query/QueryContext.php: SHOW FULL COLUMNS' => 'core posts collation through $wpdb, MySQL path only',
 		'Install/Migrations/M005WidenDecimals.php: information_schema' => 'MySQL-only migration',
 		'Install/Migrations/M011PivotKeysByObject.php: information_schema' => 'MySQL-only migration',
+		'Install/PrefixMove.php: SHOW COLUMNS'      => 'MySQL side of the rename; PgsqlPrefixMove does the other',
+		'Install/PrefixMove.php: SHOW TABLES'       => 'MySQL side of the rename; PgsqlPrefixMove does the other',
 	);
 
 	/**

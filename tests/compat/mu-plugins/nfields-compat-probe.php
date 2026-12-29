@@ -42,7 +42,7 @@ add_action(
 );
 
 add_action(
-	'wp_ajax_nf_compat_probe',
+	'wp_ajax_nfields_compat_probe',
 	static function (): void {
 		global $wpdb;
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -68,7 +68,7 @@ add_action(
 		$queries = array_map( static fn( $row ) => (string) $row[0], (array) $wpdb->queries );
 
 		require_once WP_PLUGIN_DIR . '/normalized-fields/tests/compat/lib/QueryLogAudit.php';
-		$violations = NF\Tests\Compat\QueryLogAudit::violations( $queries, array( 'compat_note', '_compat_note' ) );
+		$violations = NFields\Tests\Compat\QueryLogAudit::violations( $queries, array( 'compat_note', '_compat_note' ) );
 
 		wp_send_json(
 			array(

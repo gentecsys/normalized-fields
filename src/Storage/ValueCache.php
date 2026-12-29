@@ -5,9 +5,9 @@
  * @package NF
  */
 
-namespace NF\Storage;
+namespace NFields\Storage;
 
-use NF\Backend\BackendInterface;
+use NFields\Backend\BackendInterface;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class ValueCache {
 
-	private const GROUP = 'nf_values';
+	private const GROUP = 'nfields_values';
 
 	/**
 	 * Seconds an entry is kept.
@@ -73,11 +73,11 @@ final class ValueCache {
 		 *
 		 * @param bool $enabled Default true.
 		 */
-		return (bool) apply_filters( 'nf/cache/values', true ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return (bool) apply_filters( 'nfields/cache/values', true ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
-	 * The rows of `nf_fields`.
+	 * The rows of `nfields_fields`.
 	 *
 	 * @param BackendInterface $db Backend.
 	 * @return array<int,array<string,mixed>>|null Null when not cached.
@@ -100,7 +100,7 @@ final class ValueCache {
 	}
 
 	/**
-	 * Keep the rows of `nf_fields`.
+	 * Keep the rows of `nfields_fields`.
 	 *
 	 * @param BackendInterface               $db   Backend.
 	 * @param array<int,array<string,mixed>> $rows Rows.
@@ -201,7 +201,7 @@ final class ValueCache {
 		 * Fires when values of many objects changed at once: a field changed type or was removed, the storage was upgraded
 		 * or copied. A cache built from field values should be emptied.
 		 */
-		do_action( 'nf/cache/reset' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/cache/reset' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**

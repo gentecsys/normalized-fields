@@ -7,7 +7,7 @@ const { login } = require( '../login' );
  * here so each state can be shown; the PHP tests run the real routes.
  */
 
-const SCREEN = '/wp-admin/admin.php?page=nf&tab=backend';
+const SCREEN = '/wp-admin/admin.php?page=nfields&tab=backend';
 const WCAG = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa' ];
 
 const PROVIDERS = {
@@ -70,7 +70,7 @@ const readiness = ( copies = {}, over = {} ) => ( {
 async function answer( page, body, state = {} ) {
 	await page.route(
 		( url ) =>
-			decodeURIComponent( url.href ).includes( '/nf/v1/admin/backend' ),
+			decodeURIComponent( url.href ).includes( '/nfields/v1/admin/backend' ),
 		( route ) => {
 			const url = decodeURIComponent( route.request().url() );
 			if ( url.includes( '/backend/copy' ) ) {
@@ -86,7 +86,7 @@ async function answer( page, body, state = {} ) {
 			if ( url.includes( '/backend/snippet' ) ) {
 				state.snippetBody = route.request().postDataJSON();
 				return route.fulfill( {
-					json: { snippet: "define( 'NF_PGSQL_HOST', 'h' );" },
+					json: { snippet: "define( 'NFIELDS_PGSQL_HOST', 'h' );" },
 				} );
 			}
 			if ( url.includes( '/backend/test' ) ) {
@@ -173,7 +173,7 @@ test( 'the provider picker fills the form and makes a snippet', async ( {
 	);
 	await page.getByRole( 'button', { name: 'Make the snippet' } ).click();
 	await expect( page.getByLabel( 'Lines for wp-config.php' ) ).toHaveValue(
-		/NF_PGSQL_HOST/
+		/NFIELDS_PGSQL_HOST/
 	);
 	expect( state.snippetBody.provider ).toBe( 'neon' );
 	expect( state.snippetBody.dbname ).toBe( 'neondb' );
@@ -221,7 +221,7 @@ test( 'the copy starts, shows progress and ends with the cutover steps', async (
 	).toBeVisible( { timeout: 10000 } );
 	await expect( page.getByText( 'Cutover', { exact: true } ) ).toBeVisible();
 	const results = await new AxeBuilder( { page } )
-		.include( '.nf-backend__copies' )
+		.include( '.nfields-backend__copies' )
 		.withTags( WCAG )
 		.analyze();
 	expect( results.violations ).toEqual( [] );
@@ -235,7 +235,7 @@ test( 'the copy buttons are disabled with the reason while writes are not paused
 	await answer( page, { status: status(), providers: PROVIDERS }, state );
 	await page.route(
 		( url ) =>
-			/\/nf\/v1\/admin\/backend\/copy(\?|$)/.test(
+			/\/nfields\/v1\/admin\/backend\/copy(\?|$)/.test(
 				decodeURIComponent( url.href ).replace( 'rest_route=', '' )
 			),
 		( route ) =>

@@ -7,17 +7,17 @@
 
 declare(strict_types=1);
 
-namespace NF\Abilities;
+namespace NFields\Abilities;
 
 /**
- * The guide is generated from the abilities that are registered in the `nf` category, so it cannot drift from the code.
+ * The guide is generated from the abilities that are registered in the `nfields` category, so it cannot drift from the code.
  * `render()` is pure: it takes plain ability descriptors and optional site facts. `registered()` reads the Abilities API.
  * The guide never holds secrets, option values, field values, user names or keys.
  */
 final class AgentGuide {
 
 	/**
-	 * Descriptors of the registered `nf/*` abilities, sorted by name.
+	 * Descriptors of the registered `nfields/*` abilities, sorted by name.
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
@@ -40,7 +40,7 @@ final class AgentGuide {
 				'readonly'      => ! empty( $annotations['readonly'] ),
 				'destructive'   => ! empty( $annotations['destructive'] ),
 				'idempotent'    => ! empty( $annotations['idempotent'] ),
-				'capability'    => (string) ( $meta['nf_capability'] ?? '' ),
+				'capability'    => (string) ( $meta['nfields_capability'] ?? '' ),
 				'input_schema'  => $ability->get_input_schema(),
 				'output_schema' => $ability->get_output_schema(),
 			);
@@ -61,13 +61,13 @@ final class AgentGuide {
 		$md .= 'Normalized Fields (NF) is a WordPress plugin that stores custom field data in typed database tables and keeps the ACF PHP API. ';
 		$md .= "You reach it through WordPress's Abilities API. Each ability below has a name, a JSON input schema and a JSON output schema.\n\n";
 		$md .= "## Rules\n\n";
-		$md .= "- Call `nf/describe-schema` before anything else, and never guess collection names, field names or field keys.\n";
+		$md .= "- Call `nfields/describe-schema` before anything else, and never guess collection names, field names or field keys.\n";
 		$md .= "- Abilities that save data are marked **write**. They work only when an administrator has turned on AI writes in the NF settings; otherwise they return an error.\n";
 		$md .= "- Every call is checked against the capabilities of the user you authenticate as. A refused call returns an error; do not retry it with other credentials.\n";
 		$md .= "- Queries are JSON filters on exposed fields, never SQL.\n\n";
 		$md .= "## How to call an ability\n\n";
 		$md .= "Use core's Abilities REST routes under `/wp-json/wp-abilities/v1/`. Authenticate with an application password of a user who has the needed capability (HTTP Basic auth).\n\n";
-		$md .= "- List the abilities: `GET /wp-json/wp-abilities/v1/abilities?category=nf`\n";
+		$md .= "- List the abilities: `GET /wp-json/wp-abilities/v1/abilities?category=nfields`\n";
 		$md .= "- Run a read ability: `GET /wp-json/wp-abilities/v1/abilities/<name>/run?input[<key>]=<value>`\n";
 		$md .= "- Run any other ability: `POST` on the same route with a JSON body `{\"input\": { ... }}`; abilities that delete use `DELETE` with the same body. Each ability below names its method.\n\n";
 

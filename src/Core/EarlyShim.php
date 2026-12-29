@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Core;
+namespace NFields\Core;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * Never loaded when ACF or SCF is active or network-active (any active plugin whose main file is `acf.php` or
  * `secure-custom-fields.php`), when an `ACF` class already exists (ACF as a must-use plugin), or when
- * `NF_EARLY_SHIM` is defined false. ACF loaded later (from a theme) finds the class and stays inactive, as it did
+ * `NFIELDS_EARLY_SHIM` is defined false. ACF loaded later (from a theme) finds the class and stays inactive, as it did
  * before: NF already served the ACF API on such sites.
  */
 final class EarlyShim {
@@ -35,7 +35,7 @@ final class EarlyShim {
 	 * @return bool Whether they were loaded.
 	 */
 	public static function load(): bool {
-		if ( defined( 'NF_EARLY_SHIM' ) && ! constant( 'NF_EARLY_SHIM' ) ) {
+		if ( defined( 'NFIELDS_EARLY_SHIM' ) && ! constant( 'NFIELDS_EARLY_SHIM' ) ) {
 			return false;
 		}
 		if ( ! self::shouldLoad( self::activePlugins(), class_exists( 'ACF', false ) ) ) {
@@ -147,6 +147,6 @@ final class EarlyShim {
 	 * @return string
 	 */
 	private static function basename(): string {
-		return plugin_basename( defined( 'NF_FILE' ) ? (string) constant( 'NF_FILE' ) : dirname( __DIR__, 2 ) . '/normalized-fields.php' );
+		return plugin_basename( defined( 'NFIELDS_FILE' ) ? (string) constant( 'NFIELDS_FILE' ) : dirname( __DIR__, 2 ) . '/normalized-fields.php' );
 	}
 }

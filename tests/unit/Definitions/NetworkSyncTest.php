@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-use NF\Admin\OptionsPageRegistry;
-use NF\Definitions\Bundle;
-use NF\Definitions\NetworkSync;
-use NF\PostTypes\PostTypeRegistry;
-use NF\Taxonomies\TaxonomyRegistry;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\Definitions\Bundle;
+use NFields\Definitions\NetworkSync;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\Taxonomies\TaxonomyRegistry;
 
 /**
  * NetworkSync tests.
@@ -47,8 +47,8 @@ class NetworkSyncTest extends WP_UnitTestCase {
 	 */
 	private function bundle(): array {
 		return array(
-			'nf_schema_version' => Bundle::VERSION,
-			'collections'       => array(),
+			'nfields_schema_version' => Bundle::VERSION,
+			'collections'            => array(),
 		);
 	}
 
@@ -61,7 +61,7 @@ class NetworkSyncTest extends WP_UnitTestCase {
 		}
 		$result = $this->sync()->preview( $this->bundle(), array( 2 ) );
 		$this->assertWPError( $result );
-		$this->assertSame( 'nf_sync_not_multisite', $result->get_error_code() );
+		$this->assertSame( 'nfields_sync_not_multisite', $result->get_error_code() );
 	}
 
 	/**
@@ -74,7 +74,7 @@ class NetworkSyncTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$result = $this->sync()->push( $this->bundle(), array( 2 ) );
 		$this->assertWPError( $result );
-		$this->assertSame( 'nf_sync_forbidden', $result->get_error_code() );
+		$this->assertSame( 'nfields_sync_forbidden', $result->get_error_code() );
 		$this->assertSame( array(), $this->ran );
 	}
 
@@ -123,22 +123,22 @@ class NetworkSyncTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		grant_super_admin( get_current_user_id() );
 		$here = get_current_blog_id();
-		if ( ! \NF\Install\Upgrader::isCurrent() ) {
-			( new \NF\Install\Upgrader() )->maybe_upgrade();
+		if ( ! \NFields\Install\Upgrader::isCurrent() ) {
+			( new \NFields\Install\Upgrader() )->maybe_upgrade();
 		}
 		$saved = ( new PostTypeRegistry() )->save(
 			array(
-				'key'      => 'nf_sync_src',
+				'key'      => 'nfields_sync_src',
 				'singular' => 'Source',
 				'plural'   => 'Sources',
 			)
 		);
 		$this->assertIsArray( $saved );
-		register_post_type( 'nf_sync_src', array( 'public' => true ) );
-		$bundle = ( new Bundle( new PostTypeRegistry(), new TaxonomyRegistry(), new OptionsPageRegistry() ) )->export( array( 'post_types' => array( 'nf_sync_src' ) ) );
+		register_post_type( 'nfields_sync_src', array( 'public' => true ) );
+		$bundle = ( new Bundle( new PostTypeRegistry(), new TaxonomyRegistry(), new OptionsPageRegistry() ) )->export( array( 'post_types' => array( 'nfields_sync_src' ) ) );
 		$other  = self::factory()->blog->create();
 		switch_to_blog( $other );
-		( new \NF\Install\Upgrader() )->maybe_upgrade();
+		( new \NFields\Install\Upgrader() )->maybe_upgrade();
 		restore_current_blog();
 
 		$pre = $this->sync()->preview( $bundle, array( $other ) );
@@ -148,11 +148,11 @@ class NetworkSyncTest extends WP_UnitTestCase {
 		$out = $this->sync()->push( $bundle, array( $other ) );
 		$this->assertSame( 'ok', $out[0]['status'] );
 		switch_to_blog( $other );
-		$there = ( new PostTypeRegistry() )->find( 'nf_sync_src' );
+		$there = ( new PostTypeRegistry() )->find( 'nfields_sync_src' );
 		restore_current_blog();
 		$this->assertSame( 'Sources', $there['plural'] ?? null );
 		$this->assertSame( $here, get_current_blog_id() );
-		$this->assertNotNull( ( new PostTypeRegistry() )->find( 'nf_sync_src' ) );
-		unregister_post_type( 'nf_sync_src' );
+		$this->assertNotNull( ( new PostTypeRegistry() )->find( 'nfields_sync_src' ) );
+		unregister_post_type( 'nfields_sync_src' );
 	}
 }

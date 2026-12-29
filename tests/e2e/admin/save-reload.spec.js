@@ -221,9 +221,9 @@ async function createCollection( page, location ) {
 	};
 	// Re-runs on a used site: update when the collection exists, create otherwise.
 	try {
-		await rest( page, `/nf/v1/admin/collections/${ key }`, 'PUT', body );
+		await rest( page, `/nfields/v1/admin/collections/${ key }`, 'PUT', body );
 	} catch {
-		await rest( page, '/nf/v1/admin/collections', 'POST', body );
+		await rest( page, '/nfields/v1/admin/collections', 'POST', body );
 	}
 	return key;
 }
@@ -234,9 +234,9 @@ async function createCollection( page, location ) {
  * @param {import('@playwright/test').Page} page Page showing the form.
  * @return {import('@playwright/test').Locator} The mount.
  */
-function nfForm( page ) {
+function nfieldsForm( page ) {
 	return page
-		.locator( '.nf-edit-form-mount' )
+		.locator( '.nfields-edit-form-mount' )
 		.filter( { hasText: 'Text field' } );
 }
 
@@ -257,7 +257,7 @@ function isSave( r, type ) {
 		put &&
 		r.ok() &&
 		new RegExp(
-			`nf(/|%2F)v1(/|%2F)admin(/|%2F)objects(/|%2F)${ type }.*values`
+			`nfields(/|%2F)v1(/|%2F)admin(/|%2F)objects(/|%2F)${ type }.*values`
 		).test( r.url() )
 	);
 }
@@ -284,7 +284,7 @@ async function pick( form, label, search ) {
 	await box.press( 'ArrowDown' );
 	await box.press( 'Enter' );
 	await expect(
-		form.locator( '.nf-picked__label', { hasText: search } ).first()
+		form.locator( '.nfields-picked__label', { hasText: search } ).first()
 	).toBeVisible();
 }
 
@@ -345,7 +345,7 @@ async function chooseMedia( form, label, button, title ) {
 	await modal.locator( '.media-toolbar-primary .button-primary' ).click();
 	await expect( modal ).toBeHidden();
 	await expect(
-		field.locator( '.nf-picked__label', { hasText: title } ).first()
+		field.locator( '.nfields-picked__label', { hasText: title } ).first()
 	).toBeVisible();
 }
 
@@ -355,7 +355,7 @@ async function chooseMedia( form, label, button, title ) {
  * @param {import('@playwright/test').Page} page Page showing the form.
  */
 async function fill( page ) {
-	const form = nfForm( page );
+	const form = nfieldsForm( page );
 	const text = form.getByLabel( 'Text field', { exact: true } );
 	await text.fill( `Hello ${ RUN }` );
 	// Typed text goes to whichever element has focus; check it reached the field.
@@ -418,7 +418,7 @@ async function fill( page ) {
 		name: 'Series field',
 		exact: true,
 	} );
-	const rows = series.locator( '.nf-series__row' );
+	const rows = series.locator( '.nfields-series__row' );
 	const add = series.getByRole( 'button', { name: 'Add row' } );
 	await add.click();
 	await rows.nth( 0 ).getByLabel( 'Item', { exact: true } ).fill( ROW_B );
@@ -441,7 +441,7 @@ async function fill( page ) {
  * @param {import('@playwright/test').Page} page Page showing the form.
  */
 async function expectFilled( page ) {
-	const form = nfForm( page );
+	const form = nfieldsForm( page );
 	await expect(
 		form.getByLabel( 'Text field', { exact: true } )
 	).toHaveValue( `Hello ${ RUN }`, { timeout: 15000 } );
@@ -511,7 +511,7 @@ async function expectFilled( page ) {
 	).toHaveValue( GROUP_TEXT );
 	const rows = form
 		.getByRole( 'group', { name: 'Series field', exact: true } )
-		.locator( '.nf-series__row' );
+		.locator( '.nfields-series__row' );
 	await expect( rows ).toHaveCount( 2 );
 	await expect(
 		rows.nth( 0 ).getByLabel( 'Item', { exact: true } )
@@ -530,12 +530,12 @@ async function expectFilled( page ) {
 		await expect(
 			form
 				.getByRole( 'group', { name: label, exact: true } )
-				.locator( '.nf-picked__label', { hasText: title } )
+				.locator( '.nfields-picked__label', { hasText: title } )
 		).toBeVisible();
 	}
 	for ( const name of Object.values( TARGETS ) ) {
 		await expect(
-			form.locator( '.nf-picked__label', { hasText: name } ).first()
+			form.locator( '.nfields-picked__label', { hasText: name } ).first()
 		).toBeVisible();
 	}
 }
@@ -546,11 +546,11 @@ test.describe( 'save and reload on every location', () => {
 	test.beforeAll( async ( { browser } ) => {
 		const page = await browser.newPage();
 		await login( page );
-		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
 		for ( const location of LOCATIONS ) {
 			keys[ location.id ] = await createCollection( page, location );
 		}
-		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
 		for ( const type of [ 'post_object', 'relationship', 'page_link' ] ) {
 			await rest( page, '/wp/v2/posts', 'POST', {
 				title: TARGETS[ type ],
@@ -573,7 +573,7 @@ test.describe( 'save and reload on every location', () => {
 	test( 'post edit screen', async ( { page } ) => {
 		const errors = [];
 		page.on( 'pageerror', ( e ) => errors.push( e.message ) );
-		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
 		const post = await rest( page, '/wp/v2/posts', 'POST', {
 			title: 'E2E save reload',
 			status: 'draft',
@@ -592,7 +592,7 @@ test.describe( 'save and reload on every location', () => {
 			exact: true,
 		} );
 		const mount = page
-			.locator( '.nf-edit-form-mount' )
+			.locator( '.nfields-edit-form-mount' )
 			.filter( { hasText: 'Text field' } );
 		if ( ! ( await mount.isVisible() ) ) {
 			await pane.dispatchEvent( 'click' );
@@ -614,7 +614,7 @@ test.describe( 'save and reload on every location', () => {
 	} );
 
 	test( 'term edit screen', async ( { page } ) => {
-		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
 		const term = await rest( page, '/wp/v2/categories', 'POST', {
 			name: `E2E term ${ Date.now() }`,
 		} );
@@ -645,10 +645,10 @@ test.describe( 'save and reload on every location', () => {
 		// The screen stays open for the next term, with empty fields.
 		await expect(
 			page
-				.locator( '.nf-edit-form-mount' )
+				.locator( '.nfields-edit-form-mount' )
 				.getByLabel( 'Text field', { exact: true } )
 		).toHaveValue( '' );
-		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
 		const [ term ] = await rest(
 			page,
 			`/wp/v2/categories?search=${ encodeURIComponent( name ) }`,
@@ -664,7 +664,7 @@ test.describe( 'save and reload on every location', () => {
 	} );
 
 	test( 'menu screen', async ( { page } ) => {
-		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
 		const menu = await rest( page, '/wp/v2/menus', 'POST', {
 			name: `E2E menu ${ Date.now() }`,
 		} );
@@ -683,7 +683,7 @@ test.describe( 'save and reload on every location', () => {
 	} );
 
 	test( 'menu item fields', async ( { page } ) => {
-		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
 		const body = {
 			key: 'group_e2e_menu_item',
 			title: 'E2E menu item',
@@ -723,12 +723,12 @@ test.describe( 'save and reload on every location', () => {
 		try {
 			await rest(
 				page,
-				'/nf/v1/admin/collections/group_e2e_menu_item',
+				'/nfields/v1/admin/collections/group_e2e_menu_item',
 				'PUT',
 				body
 			);
 		} catch {
-			await rest( page, '/nf/v1/admin/collections', 'POST', body );
+			await rest( page, '/nfields/v1/admin/collections', 'POST', body );
 		}
 		const menu = await rest( page, '/wp/v2/menus', 'POST', {
 			name: `E2E item menu ${ Date.now() }`,
@@ -779,7 +779,7 @@ test.describe( 'save and reload on every location', () => {
 		await items[ 0 ].getByRole( 'button', { name: 'Add row' } ).click();
 		await ready( 1 );
 		await items[ 0 ]
-			.locator( '.nf-series__row' )
+			.locator( '.nfields-series__row' )
 			.nth( 0 )
 			.getByRole( 'button', { name: 'Move down' } )
 			.click();
@@ -787,7 +787,7 @@ test.describe( 'save and reload on every location', () => {
 		await ready( 0 );
 		await ready( 1 );
 		await items[ 0 ]
-			.locator( '.nf-series__row' )
+			.locator( '.nfields-series__row' )
 			.nth( 1 )
 			.getByRole( 'button', { name: 'Move up' } )
 			.click();
@@ -800,7 +800,7 @@ test.describe( 'save and reload on every location', () => {
 		for ( const [ n, item ] of items.entries() ) {
 			await expect( note( item ) ).toHaveValue( `Item ${ n } ${ RUN }` );
 			await expect(
-				item.locator( '.nf-series__row' ).first()
+				item.locator( '.nfields-series__row' ).first()
 			).toContainText( `Row ${ n }` );
 		}
 		await rest( page, `/wp/v2/menus/${ menu.id }`, 'DELETE', {
@@ -808,7 +808,7 @@ test.describe( 'save and reload on every location', () => {
 		} );
 		await rest(
 			page,
-			'/nf/v1/admin/collections/group_e2e_menu_item',
+			'/nfields/v1/admin/collections/group_e2e_menu_item',
 			'DELETE'
 		).catch( () => {} );
 	} );
@@ -840,18 +840,18 @@ test.describe( 'save and reload on every location', () => {
 		await page.locator( '#createusersub' ).click();
 		const body = new URLSearchParams( ( await posted ).postData() ?? '' );
 		expect(
-			body.has( 'nf_new_values' ),
-			'the form posts nf_new_values'
+			body.has( 'nfields_new_values' ),
+			'the form posts nfields_new_values'
 		).toBe( true );
 		expect(
-			body.get( 'nf_new_values' ),
-			'text value is in the posted nf_new_values'
+			body.get( 'nfields_new_values' ),
+			'text value is in the posted nfields_new_values'
 		).toContain( `Hello ${ RUN }` );
 		await page.waitForURL( /users\.php\?.*id=\d+/ );
 		const id = new URL( page.url() ).searchParams.get( 'id' );
 		await page.goto( `/wp-admin/user-edit.php?user_id=${ id }` );
 		await expectFilled( page );
-		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
 		await rest( page, `/wp/v2/users/${ id }`, 'DELETE', {
 			force: true,
 			reassign: 1,
@@ -864,7 +864,7 @@ test.describe( 'save and reload on every location', () => {
 		await page.goto( '/wp-admin/profile.php' );
 		await expect(
 			page
-				.locator( '.nf-edit-form-mount' )
+				.locator( '.nfields-edit-form-mount' )
 				.getByLabel( 'Text field', { exact: true } )
 		).toBeVisible();
 		await page.getByRole( 'button', { name: 'Update Profile' } ).click();
@@ -872,10 +872,10 @@ test.describe( 'save and reload on every location', () => {
 	} );
 
 	test( 'options page', async ( { page } ) => {
-		const url = '/wp-admin/admin.php?page=nf-options-acf-options';
+		const url = '/wp-admin/admin.php?page=nfields-options-acf-options';
 		await page.goto( url );
 		await expect(
-			page.locator( '.nf-options-card .nf-edit-form' ).first()
+			page.locator( '.nfields-options-card .nfields-edit-form' ).first()
 		).toBeVisible();
 		await fill( page );
 		const saved = page.waitForResponse( ( r ) => isSave( r, 'options' ) );
@@ -884,19 +884,19 @@ test.describe( 'save and reload on every location', () => {
 			( r ) =>
 				r.request().resourceType() === 'document' &&
 				r.request().method() === 'POST' &&
-				r.url().includes( 'page=nf-options-acf-options' )
+				r.url().includes( 'page=nfields-options-acf-options' )
 		);
 		await page.getByRole( 'button', { name: 'Save changes' } ).click();
 		await saved;
 		await reloaded;
 		await page.waitForLoadState( 'load' );
-		await expect( page.locator( '#nf-options-saved' ) ).toBeVisible();
+		await expect( page.locator( '#nfields-options-saved' ) ).toBeVisible();
 		await page.goto( url );
 		await expectFilled( page );
 	} );
 
 	test( 'comment edit screen', async ( { page } ) => {
-		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
 		const post = await rest( page, '/wp/v2/posts', 'POST', {
 			title: 'E2E comment host',
 			status: 'publish',

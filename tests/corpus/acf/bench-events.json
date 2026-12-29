@@ -193,7 +193,7 @@
             {
                 "param": "post_type",
                 "operator": "==",
-                "value": "nf_bench_event"
+                "value": "nfields_bench_event"
             }
         ]
     ],

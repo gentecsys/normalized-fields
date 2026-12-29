@@ -33,7 +33,7 @@ describe( 'typeFamily', () => {
 			const family = typeFamily( type );
 			assert.ok( family, type );
 			assert.ok(
-				css.includes( `.nf-type-badge--${ family } {` ),
+				css.includes( `.nfields-type-badge--${ family } {` ),
 				`${ type } -> ${ family }`
 			);
 		}
@@ -52,7 +52,7 @@ describe( 'typeFamily', () => {
 	it( 'keeps every badge colour pair at 4.5:1 or better', () => {
 		const rules = [
 			...css.matchAll(
-				/\.nf-type-badge--(\w+) \{\s*color: (#[0-9a-f]{6});\s*background: (#[0-9a-f]{6});/g
+				/\.nfields-type-badge--(\w+) \{\s*color: (#[0-9a-f]{6});\s*background: (#[0-9a-f]{6});/g
 			),
 		];
 		assert.equal( rules.length, 9 );

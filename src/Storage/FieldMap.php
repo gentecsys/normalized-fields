@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace NF\Storage;
+namespace NFields\Storage;
 
-use NF\Backend\BackendInterface;
+use NFields\Backend\BackendInterface;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Reads and registers nf_fields rows. Cached in memory per request (keyed by physical table, so switch_blog is safe).
+ * Reads and registers nfields_fields rows. Cached in memory per request (keyed by physical table, so switch_blog is safe).
  */
 final class FieldMap {
 
@@ -53,7 +53,7 @@ final class FieldMap {
 	}
 
 	/**
-	 * Rows of `nf_fields` read this request, per backend and physical table: the generation they belong to, the rows by
+	 * Rows of `nfields_fields` read this request, per backend and physical table: the generation they belong to, the rows by
 	 * field ID, and the top-level rows by name.
 	 *
 	 * @var \WeakMap<BackendInterface,array<string,array{0:int,1:array<int,array<string,mixed>>,2:array<string,array<int,array<string,mixed>>>}>>|null
@@ -61,7 +61,7 @@ final class FieldMap {
 	private static ?\WeakMap $shared = null;
 
 	/**
-	 * Every row of `nf_fields` on the current site, by field ID in registration order: one query per request, shared by
+	 * Every row of `nfields_fields` on the current site, by field ID in registration order: one query per request, shared by
 	 * everything that looks fields up.
 	 *
 	 * @param BackendInterface $db Backend.
@@ -72,7 +72,7 @@ final class FieldMap {
 	}
 
 	/**
-	 * Top-level rows of `nf_fields` by field name, each list in registration order.
+	 * Top-level rows of `nfields_fields` by field name, each list in registration order.
 	 *
 	 * @param BackendInterface $db Backend.
 	 * @return array<string,array<int,array<string,mixed>>>
@@ -89,7 +89,7 @@ final class FieldMap {
 	 */
 	private static function shared( BackendInterface $db ): array {
 		self::$shared ??= new \WeakMap();
-		$table          = $db->table( 'nf_fields' );
+		$table          = $db->table( 'nfields_fields' );
 		$held           = self::$shared[ $db ] ?? array();
 		if ( ! isset( $held[ $table ] ) || self::$generation !== $held[ $table ][0] ) {
 			$rows = array();
@@ -119,7 +119,7 @@ final class FieldMap {
 	 * @return void
 	 */
 	private function share( FieldDef $def, int $from ): void {
-		$table = $this->db->table( 'nf_fields' );
+		$table = $this->db->table( 'nfields_fields' );
 		$held  = null === self::$shared ? array() : ( self::$shared[ $this->db ] ?? array() );
 		if ( ! isset( $held[ $table ] ) || $from !== $held[ $table ][0] || isset( $held[ $table ][1][ $def->id ] ) ) {
 			return; // A copy at another generation is read again when next asked for.
@@ -148,7 +148,7 @@ final class FieldMap {
 	 */
 	public function byKey( string $key ): ?FieldDef {
 		$this->sync();
-		$table = $this->db->table( 'nf_fields' );
+		$table = $this->db->table( 'nfields_fields' );
 		$memo  = $table . '|' . $key;
 		if ( isset( $this->byKey[ $memo ] ) ) {
 			return $this->byKey[ $memo ];
@@ -163,7 +163,7 @@ final class FieldMap {
 	 * @return void
 	 */
 	private function loadAll(): void {
-		$table = $this->db->table( 'nf_fields' );
+		$table = $this->db->table( 'nfields_fields' );
 		if ( isset( $this->loaded[ $table ] ) ) {
 			return;
 		}
@@ -186,7 +186,7 @@ final class FieldMap {
 	 * @return FieldDef|null
 	 */
 	private function fetchOne( string $key ): ?FieldDef {
-		$table = $this->db->table( 'nf_fields' );
+		$table = $this->db->table( 'nfields_fields' );
 		$rows  = $this->db->select( 'SELECT field_id, field_key, field_name, parent_id, data_table, multi FROM ' . $table . ' WHERE field_key = ?', array( $key ) );
 		if ( array() === $rows ) {
 			return null;
@@ -223,7 +223,7 @@ final class FieldMap {
 		if ( null !== $existing ) {
 			return $this->sameStorage( $existing, $table, $multi );
 		}
-		$t = $this->db->table( 'nf_fields' );
+		$t = $this->db->table( 'nfields_fields' );
 		try {
 			$this->db->execute(
 				'INSERT INTO ' . $t . ' (field_key, field_name, parent_id, data_table, multi) VALUES (?, ?, ?, ?, ?)',
@@ -285,7 +285,7 @@ final class FieldMap {
 			return $def;
 		}
 		$this->db->execute(
-			'UPDATE ' . $this->db->table( 'nf_fields' ) . ' SET data_table = ?, multi = ?, row_count = 0, distinct_count = 0 WHERE field_id = ?',
+			'UPDATE ' . $this->db->table( 'nfields_fields' ) . ' SET data_table = ?, multi = ?, row_count = 0, distinct_count = 0 WHERE field_id = ?',
 			array( $table->value, $multi ? 1 : 0, $def->id )
 		);
 		ValueCache::reset( $this->db );
@@ -308,7 +308,7 @@ final class FieldMap {
 	public function retire( FieldDef $def ): void {
 		$retired = self::RETIRED_PREFIX . $def->id;
 		$this->db->execute(
-			'UPDATE ' . $this->db->table( 'nf_fields' ) . ' SET field_key = ?, field_name = ?, parent_id = 0, row_count = 0, distinct_count = 0 WHERE field_id = ?',
+			'UPDATE ' . $this->db->table( 'nfields_fields' ) . ' SET field_key = ?, field_name = ?, parent_id = 0, row_count = 0, distinct_count = 0 WHERE field_id = ?',
 			array( $retired, $retired, $def->id )
 		);
 		ValueCache::reset( $this->db );
@@ -327,7 +327,7 @@ final class FieldMap {
 		}
 		$in = implode( ',', array_fill( 0, count( $ids ), '?' ) );
 		$this->db->execute(
-			'DELETE FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_id IN (' . $in . ') AND field_key LIKE ?',
+			'DELETE FROM ' . $this->db->table( 'nfields_fields' ) . ' WHERE field_id IN (' . $in . ') AND field_key LIKE ?',
 			array_merge( array_map( 'absint', $ids ), array( self::RETIRED_PREFIX . '%' ) )
 		);
 		ValueCache::fieldsChanged( $this->db );
@@ -346,7 +346,7 @@ final class FieldMap {
 		if ( null === $def || '' === $name || $def->name === $name ) {
 			return $def;
 		}
-		$this->db->execute( 'UPDATE ' . $this->db->table( 'nf_fields' ) . ' SET field_name = ? WHERE field_id = ?', array( $name, $def->id ) );
+		$this->db->execute( 'UPDATE ' . $this->db->table( 'nfields_fields' ) . ' SET field_name = ? WHERE field_id = ?', array( $name, $def->id ) );
 		ValueCache::fieldsChanged( $this->db );
 		++self::$generation; // Name lookups read the fields again.
 		return $this->byKey( $key );
@@ -360,7 +360,7 @@ final class FieldMap {
 	 */
 	public function children( int $parentId ): array {
 		$this->sync();
-		$table = $this->db->table( 'nf_fields' );
+		$table = $this->db->table( 'nfields_fields' );
 		$memo  = $table . '|' . $parentId;
 		$this->loadAll();
 		return $this->children[ $memo ] ?? array();

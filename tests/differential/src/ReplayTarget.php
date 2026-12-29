@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
 final class ReplayTarget implements TargetInterface {
 

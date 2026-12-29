@@ -7,24 +7,24 @@
 
 declare(strict_types=1);
 
-namespace NF\Compat;
+namespace NFields\Compat;
 
-use NF\Acf\TypeMap;
-use NF\Install\Upgrader;
-use NF\Migration\SwitchDecisions;
-use NF\Storage\DataTable;
-use NF\Storage\FieldDef;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\TypeMap;
+use NFields\Install\Upgrader;
+use NFields\Migration\SwitchDecisions;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldDef;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Keeps a copy of chosen scalar fields in the core meta tables for code that reads them with raw SQL.
  *
- * Off by default: a field is mirrored only when its key is in the `nf_mirror_fields` option, in the
- * `nf/compat/mirror_fields` filter, or has the `mirror` decision on the switch screen. Group, Series, link and
+ * Off by default: a field is mirrored only when its key is in the `nfields_mirror_fields` option, in the
+ * `nfields/compat/mirror_fields` filter, or has the `mirror` decision on the switch screen. Group, Series, link and
  * multi-valued fields are never mirrored. The copy is written after NF saved, straight to the core meta table (so
  * the meta API interception does not see it), and never read back: NF's tables stay the source of truth.
  *
@@ -33,17 +33,17 @@ defined( 'ABSPATH' ) || exit;
  */
 final class PostmetaMirror {
 
-	public const OPTION = 'nf_mirror_fields';
+	public const OPTION = 'nfields_mirror_fields';
 
 	/**
 	 * Option holding the result of the last drift check.
 	 */
-	public const DRIFT_OPTION = 'nf_mirror_drift';
+	public const DRIFT_OPTION = 'nfields_mirror_drift';
 
 	/**
 	 * Cron event of the scheduled drift check.
 	 */
-	public const CRON_EVENT = 'nf_mirror_drift_check';
+	public const CRON_EVENT = 'nfields_mirror_drift_check';
 
 	/**
 	 * ACF types that hold one scalar (or one ID).
@@ -112,7 +112,7 @@ final class PostmetaMirror {
 		add_action( 'update_option_' . self::OPTION, array( $this, 'reset' ) );
 		add_action( 'add_option_' . self::OPTION, array( $this, 'reset' ) );
 		add_action( 'delete_option_' . self::OPTION, array( $this, 'reset' ) );
-		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 20, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/store/changed', array( $this, 'onStoreChanged' ), 20, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_action( 'admin_init', array( $this, 'syncSchedule' ) );
 		add_action( self::CRON_EVENT, array( $this, 'queueCheck' ) );
 	}
@@ -139,7 +139,7 @@ final class PostmetaMirror {
 
 	/**
 	 * Cron event: queue a read-only drift check. The job does the work in slices; nothing is changed unless the
-	 * `nf/compat/mirror_drift_fix` filter returns true.
+	 * `nfields/compat/mirror_drift_fix` filter returns true.
 	 *
 	 * @return void
 	 */
@@ -152,7 +152,7 @@ final class PostmetaMirror {
 		 *
 		 * @param bool $fix Reconcile.
 		 */
-		$fix = (bool) apply_filters( 'nf/compat/mirror_drift_fix', false ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$fix = (bool) apply_filters( 'nfields/compat/mirror_drift_fix', false ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		( $this->start )( array( 'fix' => $fix ) );
 	}
 
@@ -295,7 +295,7 @@ final class PostmetaMirror {
 			 *
 			 * @param string[] $keys Field keys.
 			 */
-			$keys = (array) apply_filters( 'nf/compat/mirror_fields', $keys ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$keys = (array) apply_filters( 'nfields/compat/mirror_fields', $keys ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		$this->keys = array_values( array_unique( array_filter( array_map( 'strval', $keys ), static fn( string $k ): bool => '' !== $k ) ) );
 		return $this->keys;
@@ -349,7 +349,7 @@ final class PostmetaMirror {
 			if ( false === get_option( Upgrader::NEEDS_RESYNC ) ) {
 				update_option( Upgrader::NEEDS_RESYNC, 1, false );
 			}
-			do_action( 'nf/compat/mirror_schema_behind', (int) $objectType, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/compat/mirror_schema_behind', (int) $objectType, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
 		$type = ObjectType::tryFrom( (int) $objectType );

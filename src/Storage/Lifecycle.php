@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Storage;
+namespace NFields\Storage;
 
-use NF\Backend\BackendInterface;
-use NF\Install\Upgrader;
-use NF\Pivot\Pivot;
+use NFields\Backend\BackendInterface;
+use NFields\Install\Upgrader;
+use NFields\Pivot\Pivot;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * Runs whatever deleted the object (admin, REST, WP-CLI, or cron emptying the trash): it removes data of an
  * object that no longer exists. While the schema is behind it does nothing (the tables may be missing) and
- * fires `nf/lifecycle/schema_behind`.
+ * fires `nfields/lifecycle/schema_behind`.
  */
 final class Lifecycle {
 
@@ -107,7 +107,7 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Callback that removes an object's nf_pivot and nf_row_pivot rows from its set, if it has one.
+	 * Callback that removes an object's nfields_pivot and nfields_row_pivot rows from its set, if it has one.
 	 *
 	 * @param ObjectType $type    Object type.
 	 * @param string     $subtype Taxonomy or ''.
@@ -137,7 +137,7 @@ final class Lifecycle {
 			return;
 		}
 		if ( ! Upgrader::isCurrent() ) {
-			do_action( 'nf/lifecycle/schema_behind', $type, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/lifecycle/schema_behind', $type, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
 		try {
@@ -146,7 +146,7 @@ final class Lifecycle {
 				$extra();
 			}
 		} catch ( \Throwable $e ) {
-			do_action( 'nf/lifecycle/error', $e, $type, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/lifecycle/error', $e, $type, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 	}
 }

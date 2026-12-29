@@ -7,16 +7,16 @@
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.VariableComment.Missing, WordPress.DB.SlowDBQuery, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Compat\FacetIndexAdapter;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Compat\FacetIndexAdapter;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * NF values reach FacetWP's index, and changed posts are reindexed once.
  *
- * @covers \NF\Compat\FacetIndexAdapter
+ * @covers \NFields\Compat\FacetIndexAdapter
  */
 class FacetIndexAdapterTest extends WP_UnitTestCase {
 
@@ -28,10 +28,10 @@ class FacetIndexAdapterTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t48h%' ) );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t48h%' ) );
 		$fields      = new FieldMap( $db );
 		$this->store = new Store( $db, $fields );
 		$fields->register( 'field_t48hs', 't48h_single', DataTable::Str );
@@ -44,7 +44,7 @@ class FacetIndexAdapterTest extends WP_UnitTestCase {
 		$reindexed = array();
 		return new FacetIndexAdapter(
 			$this->store,
-			static fn(): array => FieldMap::rows( nf_db() ),
+			static fn(): array => FieldMap::rows( nfields_db() ),
 			static function ( array $row ) use ( &$rows ): void {
 				$rows[] = $row;
 			},
@@ -108,17 +108,17 @@ class FacetIndexAdapterTest extends WP_UnitTestCase {
 	public function test_register_adds_the_hooks(): void {
 		$this->adapter()->register();
 		$this->assertNotFalse( has_filter( 'facetwp_indexer_post_facet' ) );
-		$this->assertNotFalse( has_action( 'nf/store/changed' ) );
+		$this->assertNotFalse( has_action( 'nfields/store/changed' ) );
 	}
 
 	public function test_values_take_acfs_postmeta_form(): void {
-		$fields = new FieldMap( nf_db() );
+		$fields = new FieldMap( nfields_db() );
 		$fields->register( 'field_t48hd', 't48h_date', DataTable::Date );
 		$this->store->set( ObjectType::Post, $this->post, 'field_t48hd', '20261223' );
 		$rows    = array();
 		$adapter = new FacetIndexAdapter(
 			$this->store,
-			static fn(): array => FieldMap::rows( nf_db() ),
+			static fn(): array => FieldMap::rows( nfields_db() ),
 			static function ( array $row ) use ( &$rows ): void {
 				$rows[] = $row;
 			},

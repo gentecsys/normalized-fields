@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Core\Jobs\JobInterface;
+use NFields\Core\Jobs\JobInterface;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -88,7 +88,7 @@ final class ObjectPortJob implements JobInterface {
 		$fields = $this->source->portableFields( $this->source->groups() );
 		if ( 'option' === $kind ) {
 			foreach ( $this->optionIds() as $acf_id ) {
-				if ( null === \NF\Acf\Bridge::decode( $acf_id ) ) {
+				if ( null === \NFields\Acf\Bridge::decode( $acf_id ) ) {
 					// A custom options page ID the bridge cannot map: counted, never reported as ported.
 					$state['unsupported'] = absint( $state['unsupported'] ?? 0 ) + 1;
 					continue;

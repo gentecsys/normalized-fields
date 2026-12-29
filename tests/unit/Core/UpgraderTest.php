@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Install\Upgrader;
+use NFields\Install\Upgrader;
 
 require_once __DIR__ . '/UpgraderTestMigration.php';
 require_once __DIR__ . '/UpgraderTestFailingMigration.php';
@@ -60,7 +60,7 @@ class UpgraderTest extends WP_UnitTestCase {
 	 */
 	public function test_missing_table_is_created() {
 		global $wpdb;
-		$table = $wpdb->prefix . 'nf_pivot_sets';
+		$table = $wpdb->prefix . 'nfields_pivot_sets';
 		// The test suite rewrites DROP/CREATE TABLE to TEMPORARY; lift that so the real table is dropped and recreated.
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
@@ -70,7 +70,7 @@ class UpgraderTest extends WP_UnitTestCase {
 		$upgraded = ( new Upgrader() )->maybe_upgrade();
 		$exists   = $this->table_exists( $table );
 		// The new table numbers sets from 1 again: drop rows of the old sets so later tests do not inherit them.
-		foreach ( array( 'nf_pivot', 'nf_pivot_slots', 'nf_row_pivot', 'nf_count', 'nf_count_cache' ) as $child ) {
+		foreach ( array( 'nfields_pivot', 'nfields_pivot_slots', 'nfields_row_pivot', 'nfields_count', 'nfields_count_cache' ) as $child ) {
 			$wpdb->query( "DELETE FROM {$wpdb->prefix}{$child} WHERE pivot_id NOT IN (SELECT pivot_id FROM {$table})" ); // phpcs:ignore WordPress.DB
 		}
 		add_filter( 'query', array( $this, '_create_temporary_tables' ) );
@@ -86,7 +86,7 @@ class UpgraderTest extends WP_UnitTestCase {
 	 * column on MySQL 5.7 and MariaDB because NF declared no display widths.
 	 */
 	public function test_reinstall_issues_no_alter() {
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		$alters = array();
 		$log    = static function ( string $sql ) use ( &$alters ): string {
 			if ( 0 === stripos( ltrim( $sql ), 'ALTER TABLE' ) ) {
@@ -95,12 +95,12 @@ class UpgraderTest extends WP_UnitTestCase {
 			return $sql;
 		};
 		add_filter( 'query', $log );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		remove_filter( 'query', $log );
 		$this->assertSame( array(), $alters );
 		// Display widths go on column types only, never on ENUM values.
-		$this->assertStringContainsString( "ENUM('int','dec'", NF\Install\Schema::withDisplayWidths( "CREATE TABLE t (\n  data_table ENUM('int','dec') NOT NULL,\n  a INT UNSIGNED NOT NULL\n)" ) );
-		$this->assertStringContainsString( 'a INT(10) UNSIGNED', NF\Install\Schema::withDisplayWidths( "CREATE TABLE t (\n  a INT UNSIGNED NOT NULL\n)" ) );
+		$this->assertStringContainsString( "ENUM('int','dec'", NFields\Install\Schema::withDisplayWidths( "CREATE TABLE t (\n  data_table ENUM('int','dec') NOT NULL,\n  a INT UNSIGNED NOT NULL\n)" ) );
+		$this->assertStringContainsString( 'a INT(10) UNSIGNED', NFields\Install\Schema::withDisplayWidths( "CREATE TABLE t (\n  a INT UNSIGNED NOT NULL\n)" ) );
 	}
 
 	/**
@@ -108,9 +108,9 @@ class UpgraderTest extends WP_UnitTestCase {
 	 */
 	public function test_decimal_columns_are_widened() {
 		global $wpdb;
-		$table = $wpdb->prefix . 'nf_dec';
-		NF\Install\Schema::install();
-		$pivot = $wpdb->prefix . 'nf_pivot';
+		$table = $wpdb->prefix . 'nfields_dec';
+		NFields\Install\Schema::install();
+		$pivot = $wpdb->prefix . 'nfields_pivot';
 		$wpdb->query( "ALTER TABLE {$table} MODIFY value DECIMAL(20,6) NOT NULL" ); // phpcs:ignore WordPress.DB
 		$wpdb->query( "ALTER TABLE {$pivot} MODIFY n1 DECIMAL(20,6) NULL, MODIFY n4 DECIMAL(20,6) NULL" ); // phpcs:ignore WordPress.DB
 		update_option( Upgrader::OPTION, 4 );
@@ -138,8 +138,8 @@ class UpgraderTest extends WP_UnitTestCase {
 	 */
 	public function test_pivot_keys_give_the_order() {
 		global $wpdb;
-		NF\Install\Schema::install();
-		$pivot = $wpdb->prefix . 'nf_pivot';
+		NFields\Install\Schema::install();
+		$pivot = $wpdb->prefix . 'nfields_pivot';
 		$wpdb->query( "ALTER TABLE {$pivot} DROP KEY by_published, ADD KEY by_published (pivot_id, status, published), DROP KEY n1, ADD KEY n1 (pivot_id, n1), ADD KEY own (pivot_id, parent_id)" ); // phpcs:ignore WordPress.DB
 		update_option( Upgrader::OPTION, 10 );
 		$alters = array();
@@ -195,15 +195,15 @@ class UpgraderTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * While writes are paused the upgrade runs but `nf/upgraded` waits; a trusted request after they resume fires it once.
+	 * While writes are paused the upgrade runs but `nfields/upgraded` waits; a trusted request after they resume fires it once.
 	 */
 	public function test_upgraded_hook_waits_while_writes_are_paused() {
 		$fired = array();
 		$spy   = static function ( $from ) use ( &$fired ) {
 			$fired[] = (int) $from;
 		};
-		add_action( 'nf/upgraded', $spy );
-		add_filter( 'nf/writes_paused', '__return_true' );
+		add_action( 'nfields/upgraded', $spy );
+		add_filter( 'nfields/writes_paused', '__return_true' );
 		delete_option( Upgrader::UPGRADED_PENDING );
 		update_option( Upgrader::OPTION, 0 );
 		$up = new Upgrader( array() );
@@ -216,7 +216,7 @@ class UpgraderTest extends WP_UnitTestCase {
 			add_filter( 'query', array( $this, '_create_temporary_tables' ) );
 			add_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		}
-		$follow = new \NF\Install\UpgradedFollowUp();
+		$follow = new \NFields\Install\UpgradedFollowUp();
 		$this->assertSame( array(), $fired, 'Nothing fires while writes are paused.' );
 		$this->assertSame( 0, (int) get_option( Upgrader::UPGRADED_PENDING ) );
 
@@ -225,13 +225,13 @@ class UpgraderTest extends WP_UnitTestCase {
 		$follow->fire();
 		$this->assertSame( array(), $fired, 'Still paused: still waiting.' );
 
-		remove_filter( 'nf/writes_paused', '__return_true' );
+		remove_filter( 'nfields/writes_paused', '__return_true' );
 		$follow->fire();
 		$follow->fire();
 		$this->assertSame( array( 0 ), $fired, 'Fires once, from the version the upgrade started at.' );
 		$this->assertFalse( get_option( Upgrader::UPGRADED_PENDING, false ) );
 		set_current_screen( 'front' );
-		remove_action( 'nf/upgraded', $spy );
+		remove_action( 'nfields/upgraded', $spy );
 	}
 
 	/**
@@ -303,7 +303,7 @@ class UpgraderTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '_wpnonce', $html );
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		$this->assertSame( '', $this->notice_html() );
-		$this->assertStringContainsString( 'up to date', $this->notice_html( array( 'nf_upgrade' => 'done' ) ) );
+		$this->assertStringContainsString( 'up to date', $this->notice_html( array( 'nfields_upgrade' => 'done' ) ) );
 	}
 
 	/**
@@ -462,7 +462,7 @@ class UpgraderTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * An unusable NF_PGSQL_* setting is a recorded failed upgrade, not a fatal error, for the upgrade and the button.
+	 * An unusable NFIELDS_PGSQL_* setting is a recorded failed upgrade, not a fatal error, for the upgrade and the button.
 	 */
 	public function test_unusable_pgsql_setting_is_a_recorded_failure() {
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );

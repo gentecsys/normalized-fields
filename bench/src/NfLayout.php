@@ -2,12 +2,12 @@
 /**
  * Maps a dataset record to NF typed-table values (and back).
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
 /**
  * Pure mapping, no database. Dates are stored as DATETIME (`Y-m-d 00:00:00`) and

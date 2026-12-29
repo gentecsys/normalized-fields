@@ -8,11 +8,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Install\Schema;
-use NF\Plugin;
-use NF\Storage\ObjectType;
+use NFields\Install\Schema;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
 use PHPUnit\Framework\TestCase;
 
 final class NfCompositeDifferentialTest extends TestCase {
@@ -102,18 +102,18 @@ final class NfCompositeDifferentialTest extends TestCase {
 	public static function tearDownAfterClass(): void {
 		Plugin::store()->deleteObject( ObjectType::Post, self::$id );
 		wp_delete_post( self::$id, true );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfcomp\\_%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfcomp\\_%' ) );
 		wp_cache_flush();
 	}
 
 	protected function setUp(): void {
 		$this->errors = array();
-		add_action( 'nf/bridge/error', array( $this, 'record' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/bridge/error', array( $this, 'record' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	protected function tearDown(): void {
-		remove_action( 'nf/bridge/error', array( $this, 'record' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		remove_action( 'nfields/bridge/error', array( $this, 'record' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->assertSame( array(), $this->errors, 'Bridge errors' );
 	}
 
@@ -133,7 +133,7 @@ final class NfCompositeDifferentialTest extends TestCase {
 	 * @param string $key Field key.
 	 * @return mixed
 	 */
-	private function nf( string $key ): mixed {
+	private function nfields( string $key ): mixed {
 		return Plugin::store()->get( ObjectType::Post, self::$id, $key );
 	}
 
@@ -150,7 +150,7 @@ final class NfCompositeDifferentialTest extends TestCase {
 				'type'    => null,
 				'post_id' => null,
 			),
-			$this->nf( 'field_nfcomp_link' )
+			$this->nfields( 'field_nfcomp_link' )
 		);
 	}
 
@@ -165,7 +165,7 @@ final class NfCompositeDifferentialTest extends TestCase {
 			),
 			self::$id
 		);
-		$nf = $this->nf( 'field_nfcomp_map' );
+		$nf = $this->nfields( 'field_nfcomp_map' );
 		$this->assertSame( '1 Main St', $nf['address'] );
 		$this->assertSame( 14, $nf['zoom'] );
 		$this->assertEqualsWithDelta( 42.6977082, (float) $nf['lat'], 1e-10 ); // DECIMAL(24,10): exact for 7-decimal coordinates.
@@ -182,7 +182,7 @@ final class NfCompositeDifferentialTest extends TestCase {
 			),
 			self::$id
 		);
-		$nf = $this->nf( 'field_nfcomp_grp' );
+		$nf = $this->nfields( 'field_nfcomp_grp' );
 		$this->assertSame( 'Hello', $nf['title'] );
 		$this->assertEquals( 7, $nf['num'] );
 		$this->assertSame( array( 'note' => 'deep' ), $nf['inner'] );
@@ -197,7 +197,7 @@ final class NfCompositeDifferentialTest extends TestCase {
 			),
 			self::$id
 		);
-		$nf = $this->nf( 'field_nfcomp_grp' );
+		$nf = $this->nfields( 'field_nfcomp_grp' );
 		$this->assertSame( 'Hi', $nf['title'] );
 		$this->assertEquals( 8, $nf['num'] );
 		$this->assertNull( $nf['inner']['note'] ?? null );

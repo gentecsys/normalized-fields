@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Compat;
+namespace NFields\Compat;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -19,7 +19,7 @@ final class AdapterRegistry {
 	/**
 	 * Option holding the adapter ids the admin switched off.
 	 */
-	public const DISABLED_OPTION = 'nf_compat_disabled_adapters';
+	public const DISABLED_OPTION = 'nfields_compat_disabled_adapters';
 
 	/**
 	 * Adapters, keyed by id.
@@ -103,7 +103,7 @@ final class AdapterRegistry {
 		 *
 		 * @param AdapterInterface[] $adapters Adapters.
 		 */
-		$extra = apply_filters( 'nf/compat/adapters', array() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$extra = apply_filters( 'nfields/compat/adapters', array() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		foreach ( is_array( $extra ) ? $extra : array() as $adapter ) {
 			if ( $adapter instanceof AdapterInterface ) {
 				$this->add( $adapter );

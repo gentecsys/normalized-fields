@@ -1,13 +1,13 @@
 <?php
 /**
- * NF's own plugin settings, kept in the `nf_settings` option.
+ * NF's own plugin settings, kept in the `nfields_settings` option.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Core;
+namespace NFields\Core;
 
 /**
  * Global date and time formats. A field's own format wins, then the global one, then the ACF default.
@@ -17,7 +17,7 @@ final class PluginSettings {
 	/**
 	 * Option key.
 	 */
-	public const OPTION = 'nf_settings';
+	public const OPTION = 'nfields_settings';
 
 	/**
 	 * Format settings by kind and use. An empty global value means "ACF default".
@@ -104,7 +104,7 @@ final class PluginSettings {
 	}
 
 	/**
-	 * Whether AI agents may write field values through the `nf/update-fields` ability (off by default).
+	 * Whether AI agents may write field values through the `nfields/update-fields` ability (off by default).
 	 *
 	 * @return bool
 	 */

@@ -1,15 +1,15 @@
 <?php
 /**
- * WP-CLI: wp nf port (WP 2.6d).
+ * WP-CLI: wp nfields port (WP 2.6d).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Plugin;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -45,7 +45,7 @@ final class PortCommand {
 			\WP_CLI::log( sprintf( '%s: %s', (string) ( $c['title'] ?? $c['key'] ?? '?' ), (string) ( $c['status'] ?? '?' ) ) );
 		}
 		foreach ( $report['offtype'] as $o ) {
-			\WP_CLI::warning( sprintf( 'Field %s (%s) holds arrays in %s%d value(s); NF keeps them in nf_json and they are not queryable.', $o['name'], $o['type'], $o['capped'] ? 'at least ' : '', $o['arrays'] ) );
+			\WP_CLI::warning( sprintf( 'Field %s (%s) holds arrays in %s%d value(s); NF keeps them in nfields_json and they are not queryable.', $o['name'], $o['type'], $o['capped'] ? 'at least ' : '', $o['arrays'] ) );
 		}
 	}
 
@@ -63,8 +63,8 @@ final class PortCommand {
 	 */
 	public function definitions( array $args, array $assoc ): void {
 		unset( $args );
-		if ( ! \NF\Install\Upgrader::isCurrent() ) {
-			\WP_CLI::error( 'The NF schema is behind. Run "wp nf upgrade" first.' );
+		if ( ! \NFields\Install\Upgrader::isCurrent() ) {
+			\WP_CLI::error( 'The NF schema is behind. Run "wp nfields upgrade" first.' );
 		}
 		$source = new StoredDefinitions();
 		$groups = $source->groups();
@@ -79,7 +79,7 @@ final class PortCommand {
 			\WP_CLI::success( sprintf( 'Dry run: %d group(s) would be registered.', count( $active ) ) );
 			return;
 		}
-		( new \NF\Pivot\LocalSync( Plugin::localRegistry() ) )->sync( $active );
+		( new \NFields\Pivot\LocalSync( Plugin::localRegistry() ) )->sync( $active );
 		\WP_CLI::success( sprintf( 'Registered %d group(s).', count( $active ) ) );
 	}
 
@@ -102,7 +102,7 @@ final class PortCommand {
 		unset( $args );
 		if ( isset( $assoc['group'] ) ) {
 			$state = $this->runJob( GroupPortJob::PORT, $assoc );
-			( new \NF\Pivot\SlotSync() )->syncGroup( $assoc['group'] );
+			( new \NFields\Pivot\SlotSync() )->syncGroup( $assoc['group'] );
 			if ( absint( $state['unsupported'] ) > 0 ) {
 				\WP_CLI::warning( sprintf( '%d options page(s) with an ID of their own were left out: NF cannot store them.', absint( $state['unsupported'] ) ) );
 			}
@@ -111,11 +111,11 @@ final class PortCommand {
 		}
 		$state = $this->runJob( 'port_posts', $assoc );
 		/**
-		 * Fires after `wp nf port run` ported a post type (WP-CLI only; trusted context).
+		 * Fires after `wp nfields port run` ported a post type (WP-CLI only; trusted context).
 		 *
 		 * @param string $post_type Ported post type.
 		 */
-		do_action( 'nf/port/finished', sanitize_key( $assoc['post-type'] ?? '' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/port/finished', sanitize_key( $assoc['post-type'] ?? '' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		\WP_CLI::success( sprintf( 'Ported %d value(s) from %d post(s).', absint( $state['values'] ?? 0 ), absint( $state['posts'] ?? 0 ) ) );
 	}
 
@@ -142,7 +142,7 @@ final class PortCommand {
 			\WP_CLI::log( sprintf( 'Mismatch: object %s, field %s (%s)', (string) $m['object'], (string) $m['field'], implode( ', ', (array) $m['paths'] ) ) );
 		}
 		if ( absint( $state['mismatches'] ?? 0 ) > 0 ) {
-			\WP_CLI::error( sprintf( '%d mismatch(es) in %d object(s). Run "wp nf port run" for them again, then verify.', absint( $state['mismatches'] ), $count ) );
+			\WP_CLI::error( sprintf( '%d mismatch(es) in %d object(s). Run "wp nfields port run" for them again, then verify.', absint( $state['mismatches'] ), $count ) );
 		}
 		\WP_CLI::success( sprintf( 'Zero mismatches in %d object(s).', $count ) );
 	}
@@ -163,7 +163,7 @@ final class PortCommand {
 		$type = sanitize_key( $assoc['post-type'] ?? '' );
 		if ( isset( $assoc['group'] ) ) {
 			if ( ! $scan->portable( $assoc['group'] ) ) {
-				\WP_CLI::error( 'No such field group, or it cannot be ported. "wp nf port scan --format=json" lists the keys.' );
+				\WP_CLI::error( 'No such field group, or it cannot be ported. "wp nfields port scan --format=json" lists the keys.' );
 			}
 		} elseif ( '' === $type ) {
 			\WP_CLI::error( 'Pass --group=<group>, --group=all or --post-type=<post_type>.' );
@@ -171,7 +171,7 @@ final class PortCommand {
 		$runner = Plugin::jobs();
 		$id     = $runner->start( $key, isset( $assoc['group'] ) ? array( 'group' => $assoc['group'] ) : array( 'post_type' => $type ) );
 		if ( '' === $id ) {
-			\WP_CLI::error( 'Could not start the job (is the NF schema behind? run wp nf upgrade).' );
+			\WP_CLI::error( 'Could not start the job (is the NF schema behind? run wp nfields upgrade).' );
 		}
 		$status = 'queued';
 		while ( 'queued' === $status ) {

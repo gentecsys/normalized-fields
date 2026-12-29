@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Plugin;
-use NF\SchemaIO\SchemaExporter;
+use NFields\Plugin;
+use NFields\SchemaIO\SchemaExporter;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * One way to write a content package, for `wp nf content export` and the admin download: the collections as NF JSON
+ * One way to write a content package, for `wp nfields content export` and the admin download: the collections as NF JSON
  * (`schema.json`) plus ContentExporter's files, zipped. The working directory is removed whatever happens.
  */
 final class ContentPackage {
@@ -30,14 +30,14 @@ final class ContentPackage {
 	 * @throws \RuntimeException When a file cannot be written or the zip extension is missing.
 	 */
 	public static function build( string $zip, array $types = array(), array $collections = array() ): array {
-		$dir = trailingslashit( get_temp_dir() ) . 'nf-content-' . wp_generate_password( 12, false );
+		$dir = trailingslashit( get_temp_dir() ) . 'nfields-content-' . wp_generate_password( 12, false );
 		if ( ! wp_mkdir_p( $dir ) ) {
 			throw new \RuntimeException( 'Could not create a working directory.' );
 		}
 		try {
 			$report = Plugin::contentExporter( $collections )->export( $dir, $types );
 			$groups = Plugin::standalone() ? SchemaExporter::fromRegistry( Plugin::localRegistry(), $collections ) : SchemaExporter::fromAcf( $collections );
-			file_put_contents( $dir . '/schema.json', SchemaExporter::encode( SchemaExporter::nf( $groups ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			file_put_contents( $dir . '/schema.json', SchemaExporter::encode( SchemaExporter::nfields( $groups ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			$files = array_merge( array( 'schema.json' ), $report['files'] );
 			// Post type, taxonomy and options page definitions travel with a full package (not a one-collection one).
 			if ( Plugin::standalone() && array() === $collections ) {

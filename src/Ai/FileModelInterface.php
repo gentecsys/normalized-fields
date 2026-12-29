@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
 /**
  * Sends a prompt with one file attached, through the provider's own file input.

@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-use NF\Rest\ClientIp;
+use NFields\Rest\ClientIp;
 use PHPUnit\Framework\TestCase;
 
 require_once dirname( __DIR__, 3 ) . '/src/Rest/ClientIp.php';
@@ -17,7 +17,7 @@ require_once dirname( __DIR__, 3 ) . '/src/Rest/ClientIp.php';
 /**
  * Trusted proxy handling and prefix masking.
  *
- * @covers \NF\Rest\ClientIp
+ * @covers \NFields\Rest\ClientIp
  */
 class ClientIpTest extends TestCase {
 

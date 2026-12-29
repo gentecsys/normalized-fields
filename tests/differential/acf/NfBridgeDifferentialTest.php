@@ -8,13 +8,13 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Bench\AcfStore;
-use NF\Bench\Dataset;
-use NF\Install\Schema;
-use NF\Plugin;
-use NF\Storage\ObjectType;
+use NFields\Bench\AcfStore;
+use NFields\Bench\Dataset;
+use NFields\Install\Schema;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
 use PHPUnit\Framework\TestCase;
 
 final class NfBridgeDifferentialTest extends TestCase {
@@ -66,8 +66,8 @@ final class NfBridgeDifferentialTest extends TestCase {
 		}
 		// The bridge registered the bench fields; NF tables are real, so remove them or later suites see
 		// two top-level fields with the same name (SpikeQuery then refuses the ambiguous reverse lookup).
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfbench\\_%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfbench\\_%' ) );
 		wp_cache_flush();
 	}
 
@@ -76,21 +76,21 @@ final class NfBridgeDifferentialTest extends TestCase {
 		$this->assertTrue( is_user_logged_in() );
 	}
 
-	public function test_probe_sees_nf_rows(): void {
+	public function test_probe_sees_nfields_rows(): void {
 		$id = self::$dataset->start_id;
-		$r  = NfProbe::run( 'nf', 'venue', $id, array( 'Blue Hall' ) );
+		$r  = NfProbe::run( 'nfields', 'venue', $id, array( 'Blue Hall' ) );
 		$this->assertSame( 'Blue Hall', $r['read'], 'The bridge must have copied the ACF write into NF.' );
 		$this->assertNull( $r['after'] );
 	}
 
-	public function test_nf_matches_acf(): void {
+	public function test_nfields_matches_acf(): void {
 		$ids = array();
 		foreach ( self::$dataset->records() as $record ) {
 			$ids[] = $record['id'];
 		}
 		$scenario = new NfBridgeScenario( $ids, self::$artist_ids );
 		$left     = new ClosureTarget( 'acf', static fn( Step $step ): mixed => NfProbe::run( 'acf', ...$step->args ) );
-		$right    = new ClosureTarget( 'nf', static fn( Step $step ): mixed => NfProbe::run( 'nf', ...$step->args ) );
+		$right    = new ClosureTarget( 'nfields', static fn( Step $step ): mixed => NfProbe::run( 'nfields', ...$step->args ) );
 
 		$report = ( new Runner() )->run( array( $scenario ), $left, $right );
 

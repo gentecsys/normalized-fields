@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for wp nf post-type and wp nf taxonomy export and import.
+ * Tests for wp nfields post-type and wp nfields taxonomy export and import.
  *
  * @package NF
  */
@@ -10,11 +10,11 @@ declare(strict_types=1);
 require_once __DIR__ . '/ResetsDefinitions.php';
 require_once dirname( __DIR__ ) . '/Core/JobCommandTestCli.php';
 
-use NF\Admin\OptionsPageRegistry;
-use NF\Definitions\Bundle;
-use NF\Definitions\DefinitionsCommand;
-use NF\PostTypes\PostTypeRegistry;
-use NF\Taxonomies\TaxonomyRegistry;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\Definitions\Bundle;
+use NFields\Definitions\DefinitionsCommand;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\Taxonomies\TaxonomyRegistry;
 
 /**
  * Command tests.
@@ -54,14 +54,14 @@ class DefinitionsCommandTest extends WP_UnitTestCase {
 		$this->taxonomies = new TaxonomyRegistry();
 		$this->types->save(
 			array(
-				'key'      => 'nf_book',
+				'key'      => 'nfields_book',
 				'singular' => 'Book',
 				'plural'   => 'Books',
 			)
 		);
 		$this->taxonomies->save(
 			array(
-				'key'      => 'nf_genre',
+				'key'      => 'nfields_genre',
 				'singular' => 'Genre',
 				'plural'   => 'Genres',
 			)
@@ -116,10 +116,10 @@ class DefinitionsCommandTest extends WP_UnitTestCase {
 	 * JSON export of one kind prints only that kind; a missing key warns.
 	 */
 	public function test_export_json_one_kind(): void {
-		$lines = $this->run_cmd( 'post_types', 'export', array( 'nf_book', 'nope' ) );
+		$lines = $this->run_cmd( 'post_types', 'export', array( 'nfields_book', 'nope' ) );
 		$this->assertSame( 'Warning: No stored post type with the key nope.', $lines[0] );
 		$bundle = json_decode( $lines[1], true );
-		$this->assertSame( 'nf_book', $bundle['post_types'][0]['key'] );
+		$this->assertSame( 'nfields_book', $bundle['post_types'][0]['key'] );
 		$this->assertArrayNotHasKey( 'taxonomies', $bundle );
 	}
 
@@ -170,7 +170,7 @@ class DefinitionsCommandTest extends WP_UnitTestCase {
 
 		$this->reset_definitions();
 		$lines = $this->run_cmd( 'post_types', 'import', array( $file ), array( 'dry-run' => true ) );
-		$this->assertSame( 'nf_book  new', $lines[0] );
+		$this->assertSame( 'nfields_book  new', $lines[0] );
 		$this->assertSame( array(), $this->types->all(), 'A dry run writes nothing.' );
 
 		$lines = $this->run_cmd( 'post_types', 'import', array( $file ) );
@@ -178,7 +178,7 @@ class DefinitionsCommandTest extends WP_UnitTestCase {
 		$this->assertEquals( $before, $this->types->all() );
 
 		$lines = $this->run_cmd( 'post_types', 'import', array( $file ) );
-		$this->assertSame( 'nf_book  identical', $lines[0] );
+		$this->assertSame( 'nfields_book  identical', $lines[0] );
 		$this->assertSame( 'Success: Saved 0, skipped 1.', end( $lines ) );
 
 		$lines = $this->run_cmd( 'post_types', 'import', array( $file ), array( 'on-conflict' => 'replace' ) );
@@ -206,7 +206,7 @@ class DefinitionsCommandTest extends WP_UnitTestCase {
 	 */
 	public function test_invalid_item_writes_nothing(): void {
 		$file = $this->tmp();
-		file_put_contents( $file, wp_json_encode( array( 'nf_schema_version' => 1, 'post_types' => array( array( 'key' => 'post' ) ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents,WordPress.Arrays.ArrayDeclarationSpacing
+		file_put_contents( $file, wp_json_encode( array( 'nfields_schema_version' => 1, 'post_types' => array( array( 'key' => 'post' ) ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents,WordPress.Arrays.ArrayDeclarationSpacing
 		$lines = $this->run_cmd( 'post_types', 'import', array( $file ) );
 		$this->assertStringContainsString( 'Error:', end( $lines ) );
 		$this->assertCount( 1, $this->types->all() );
@@ -219,7 +219,7 @@ class DefinitionsCommandTest extends WP_UnitTestCase {
 		$file = $this->tmp();
 		file_put_contents( $file, 'nope' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$this->assertSame( 'Error: The file is not valid JSON.', $this->run_cmd( 'post_types', 'import', array( $file ) )[0] );
-		file_put_contents( $file, '{"nf_schema_version":99}' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $file, '{"nfields_schema_version":99}' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$this->assertStringStartsWith( 'Error: This file is not an NF export', $this->run_cmd( 'post_types', 'import', array( $file ) )[0] );
 		$this->assertSame( 'Error: Give a readable JSON file.', $this->run_cmd( 'post_types', 'import', array( '/nonexistent.json' ) )[0] );
 	}

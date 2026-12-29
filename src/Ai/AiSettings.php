@@ -1,13 +1,13 @@
 <?php
 /**
- * Settings of the AI features, kept in the `nf_ai_settings` option.
+ * Settings of the AI features, kept in the `nfields_ai_settings` option.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
 /**
  * AI is off by default. When on, the admin picks the post types the features may touch and the fields to leave out.
@@ -17,7 +17,7 @@ final class AiSettings {
 	/**
 	 * Option key.
 	 */
-	public const OPTION = 'nf_ai_settings';
+	public const OPTION = 'nfields_ai_settings';
 
 	/**
 	 * Whether the AI features are on.

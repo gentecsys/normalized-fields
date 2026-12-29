@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Compat;
+namespace NFields\Compat;
 
 defined( 'ABSPATH' ) || exit;
 

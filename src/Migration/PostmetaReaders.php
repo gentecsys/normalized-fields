@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,7 +21,7 @@ final class PostmetaReaders {
 	/**
 	 * Transient holding the last result.
 	 */
-	public const CACHE = 'nf_postmeta_readers';
+	public const CACHE = 'nfields_postmeta_readers';
 
 	/**
 	 * Field types whose values are kept under names that start with the field's own.

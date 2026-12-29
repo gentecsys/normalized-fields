@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
 /**
  * AI calls run only from a capability-checked admin request, WP-CLI, or a job queued from one. Never from an
@@ -52,7 +52,7 @@ final class AiService {
 			$allowed = $this->guard->filter( $fields );
 			$schema  = $this->schema->forFields( $allowed );
 			if ( array() === $schema['properties'] ) {
-				$error = new \WP_Error( 'nf_ai_no_fields', __( 'None of the fields can be filled by AI.', 'normalized-fields' ) );
+				$error = new \WP_Error( 'nfields_ai_no_fields', __( 'None of the fields can be filled by AI.', 'normalized-fields' ) );
 			}
 		}
 		if ( null !== $error ) {
@@ -60,7 +60,7 @@ final class AiService {
 			return $error;
 		}
 		if ( null !== $file && ! $this->model instanceof FileModelInterface ) {
-			return new \WP_Error( 'nf_ai_file_unsupported', __( 'This AI provider cannot read files.', 'normalized-fields' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'nfields_ai_file_unsupported', __( 'This AI provider cannot read files.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		$result = null !== $file && $this->model instanceof FileModelInterface
 			? $this->model->generateFromFile( $prompt, $schema, $file['path'], $file['mime'] )
@@ -86,17 +86,17 @@ final class AiService {
 	 */
 	private function precheck( string $post_type, bool $queued ): ?\WP_Error {
 		if ( ! $this->settings->enabled() ) {
-			return new \WP_Error( 'nf_ai_off', __( 'AI features are off.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_ai_off', __( 'AI features are off.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		if ( ! $this->guard->allowsPostType( $post_type ) ) {
-			return new \WP_Error( 'nf_ai_post_type', __( 'AI features are not allowed for this post type.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_ai_post_type', __( 'AI features are not allowed for this post type.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		$cli = defined( 'WP_CLI' ) && WP_CLI;
 		if ( ! $cli && ! current_user_can( 'manage_options' ) ) {
-			return new \WP_Error( 'nf_ai_forbidden', __( 'You are not allowed to use AI features.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_ai_forbidden', __( 'You are not allowed to use AI features.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		if ( ! $cli && ! $queued && ! is_admin() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
-			return new \WP_Error( 'nf_ai_context', __( 'AI features run only from the admin.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_ai_context', __( 'AI features run only from the admin.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		return null;
 	}

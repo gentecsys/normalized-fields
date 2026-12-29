@@ -10,9 +10,9 @@ sidebar:
 ACF stays active until the numbers match:
 
 ```bash
-wp nf port scan                  # what will be copied, writes nothing
-wp nf port run --group=all       # copy the values
-wp nf port verify --group=all    # compare ACF and NF
+wp nfields port scan                  # what will be copied, writes nothing
+wp nfields port run --group=all       # copy the values
+wp nfields port verify --group=all    # compare ACF and NF
 ```
 
 Then follow [Migrating from ACF](/migrating-from-acf/) to let NF take over, collection by collection.
@@ -20,28 +20,28 @@ Then follow [Migrating from ACF](/migrating-from-acf/) to let NF take over, coll
 ## After each deploy
 
 ```bash
-wp nf upgrade
+wp nfields upgrade
 wp cron event run --due-now
 ```
 
-`wp nf upgrade` does nothing when the tables are current, so it's safe in every deploy script.
+`wp nfields upgrade` does nothing when the tables are current, so it's safe in every deploy script.
 
 ## Fill the indexed columns now
 
 ```bash
-wp nf pivot sync --dry-run       # which fields would get a column
-wp nf pivot sync --rebuild
+wp nfields pivot sync --dry-run       # which fields would get a column
+wp nfields pivot sync --rebuild
 ```
 
 ## Copy collections and content to another site
 
 ```bash
-wp nf schema export --format=nf --file=collections.json
-wp nf content export content.zip --types=post,term
+wp nfields schema export --format=nfields --file=collections.json
+wp nfields content export content.zip --types=post,term
 
 # On the other site:
-wp nf schema import collections.json --mode=update --dry-run
-wp nf content import content.zip --dry-run
+wp nfields schema import collections.json --mode=update --dry-run
+wp nfields content import content.zip --dry-run
 ```
 
 Remove `--dry-run` once the report looks right. All commands: [WP-CLI Commands](/wp-cli-commands/).

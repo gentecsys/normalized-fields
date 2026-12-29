@@ -5,19 +5,19 @@
  * @package NF
  */
 
-use NF\Pivot\Dictionary;
-use NF\Pivot\Pivot;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Dictionary;
+use NFields\Pivot\Pivot;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Dictionary ids are stable, reads never write, and s-slots hold dictionary ids that rebuild reproduces.
  */
 class DictionaryTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_dict_event';
+	private const TYPE = 'nfields_dict_event';
 
 	/**
 	 * Store.
@@ -61,10 +61,10 @@ class DictionaryTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t22a%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t22a%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$venue          = $fields->register( 'field_t22a_venue', 'venue', DataTable::Str );
@@ -74,9 +74,9 @@ class DictionaryTest extends WP_UnitTestCase {
 		$this->store    = new Store( $db, $fields );
 		$this->pivot    = new Pivot( $db, $fields, $this->store );
 		$this->pivot_id = $this->pivot->setId( ObjectType::Post, self::TYPE );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_dict' ) . ' WHERE field_id = ?', array( $this->venue_id ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_dict' ) . ' WHERE field_id = ?', array( $this->venue_id ) );
 		$this->pivot->assignSlot( $this->pivot_id, 'field_t22a_venue', 's1' );
 	}
 
@@ -88,10 +88,10 @@ class DictionaryTest extends WP_UnitTestCase {
 			$this->store->deleteObject( ObjectType::Post, $id );
 			wp_delete_post( $id, true );
 		}
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_dict' ) . ' WHERE field_id = ?', array( $this->venue_id ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_dict' ) . ' WHERE field_id = ?', array( $this->venue_id ) );
 		parent::tear_down();
 	}
 
@@ -118,7 +118,7 @@ class DictionaryTest extends WP_UnitTestCase {
 	 * @return string|null
 	 */
 	private function s1( int $id ): ?string {
-		$rows = nf_db()->select( 'SELECT s1 FROM ' . nf_db()->table( 'nf_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $id ) );
+		$rows = nfields_db()->select( 'SELECT s1 FROM ' . nfields_db()->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $id ) );
 		return null === $rows[0]['s1'] ? null : (string) $rows[0]['s1'];
 	}
 
@@ -126,7 +126,7 @@ class DictionaryTest extends WP_UnitTestCase {
 	 * Ids are stable per (field, value), distinct across values and fields, and reversible.
 	 */
 	public function test_ids_are_stable_and_reversible(): void {
-		$dict = new Dictionary( nf_db() );
+		$dict = new Dictionary( nfields_db() );
 		$a    = $dict->id( $this->venue_id, 'Main Hall' );
 		$this->assertSame( $a, $dict->id( $this->venue_id, 'Main Hall' ) );
 		$this->assertNotSame( $a, $dict->id( $this->venue_id, 'Annex' ) );
@@ -138,10 +138,10 @@ class DictionaryTest extends WP_UnitTestCase {
 	 * The find method is read-only; the id method rejects values the column cannot hold.
 	 */
 	public function test_find_never_writes_and_long_values_are_refused(): void {
-		$dict = new Dictionary( nf_db() );
+		$dict = new Dictionary( nfields_db() );
 		$this->assertNull( $dict->find( $this->venue_id, 'Never seen' ) );
 		$this->assertNull( $dict->find( $this->venue_id, 'Never seen' ) );
-		$count = nf_db()->select( 'SELECT COUNT(*) AS c FROM ' . nf_db()->table( 'nf_dict' ) . ' WHERE field_id = ?', array( $this->venue_id ) );
+		$count = nfields_db()->select( 'SELECT COUNT(*) AS c FROM ' . nfields_db()->table( 'nfields_dict' ) . ' WHERE field_id = ?', array( $this->venue_id ) );
 		$this->assertSame( '0', (string) $count[0]['c'] );
 		$this->assertTrue( Dictionary::fits( str_repeat( 'é', 191 ) ) );
 		$this->assertFalse( Dictionary::fits( str_repeat( 'a', 192 ) ) );
@@ -182,11 +182,11 @@ class DictionaryTest extends WP_UnitTestCase {
 		foreach ( array( 'Main Hall', 'Annex', 'Main Hall', null, 'Café' ) as $venue ) {
 			$this->event( $venue );
 		}
-		$sql    = 'SELECT object_id, status, s1 FROM ' . nf_db()->table( 'nf_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id';
-		$before = nf_db()->select( $sql, array( $this->pivot_id ) );
+		$sql    = 'SELECT object_id, status, s1 FROM ' . nfields_db()->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id';
+		$before = nfields_db()->select( $sql, array( $this->pivot_id ) );
 		$this->assertCount( 5, $before );
 		$this->assertSame( 5, $this->pivot->rebuild( $this->pivot_id ) );
-		$this->assertSame( $before, nf_db()->select( $sql, array( $this->pivot_id ) ) );
+		$this->assertSame( $before, nfields_db()->select( $sql, array( $this->pivot_id ) ) );
 	}
 
 	/**

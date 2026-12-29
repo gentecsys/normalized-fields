@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Acf\Bridge;
-use NF\Acf\TypeMap;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\RowSorter;
-use NF\Storage\RowSortRule;
-use NF\Storage\Store;
+use NFields\Acf\Bridge;
+use NFields\Acf\TypeMap;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\RowSorter;
+use NFields\Storage\RowSortRule;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 

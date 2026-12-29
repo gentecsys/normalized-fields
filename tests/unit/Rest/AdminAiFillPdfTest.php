@@ -7,20 +7,20 @@
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Acf\LocalRegistry;
-use NF\Ai\AiService;
-use NF\Ai\AiSettings;
-use NF\Ai\CallLog;
-use NF\Ai\FieldGuard;
-use NF\Ai\FileModelInterface;
-use NF\Ai\FillService;
-use NF\Ai\ModelInterface;
-use NF\Ai\PdfSource;
-use NF\Ai\ResponseValidator;
-use NF\Ai\SchemaBuilder;
-use NF\Rest\AdminAiFillController;
-use NF\Rest\AdminObjectFormController;
-use NF\Rest\Headers;
+use NFields\Acf\LocalRegistry;
+use NFields\Ai\AiService;
+use NFields\Ai\AiSettings;
+use NFields\Ai\CallLog;
+use NFields\Ai\FieldGuard;
+use NFields\Ai\FileModelInterface;
+use NFields\Ai\FillService;
+use NFields\Ai\ModelInterface;
+use NFields\Ai\PdfSource;
+use NFields\Ai\ResponseValidator;
+use NFields\Ai\SchemaBuilder;
+use NFields\Rest\AdminAiFillController;
+use NFields\Rest\AdminObjectFormController;
+use NFields\Rest\Headers;
 
 /**
  * PDF source for the fill route, with a mock model.
@@ -44,7 +44,7 @@ class AdminAiFillPdfTest extends WP_UnitTestCase {
 	 */
 	private function attachment( string $body, string $mime = 'application/pdf' ): int {
 		$dir  = wp_upload_dir();
-		$file = $dir['path'] . '/nf-fill-' . wp_generate_password( 8, false ) . '.pdf';
+		$file = $dir['path'] . '/nfields-fill-' . wp_generate_password( 8, false ) . '.pdf';
 		file_put_contents( $file, $body ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$id = wp_insert_attachment( array( 'post_mime_type' => $mime, 'post_title' => 'doc', 'post_status' => 'inherit' ), $file );
 		update_attached_file( $id, $file );
@@ -143,7 +143,7 @@ class AdminAiFillPdfTest extends WP_UnitTestCase {
 	 * @return WP_REST_Request
 	 */
 	private function request( int $id, array $body ): WP_REST_Request {
-		$req = new WP_REST_Request( 'POST', '/nf/v1/admin/objects/post/' . $id . '/ai-fill' );
+		$req = new WP_REST_Request( 'POST', '/nfields/v1/admin/objects/post/' . $id . '/ai-fill' );
 		$req->set_url_params( array( 'type' => 'post', 'id' => (string) $id ) );
 		$req->set_header( 'content-type', 'application/json' );
 		$req->set_body( wp_json_encode( $body ) );
@@ -190,7 +190,7 @@ class AdminAiFillPdfTest extends WP_UnitTestCase {
 
 		$res = $c->fill( $this->request( $id, array( 'attachment_id' => $att ) ) );
 		$this->assertWPError( $res );
-		$this->assertSame( 'nf_ai_file_unsupported', $res->get_error_code() );
+		$this->assertSame( 'nfields_ai_file_unsupported', $res->get_error_code() );
 		$this->assertObjectNotHasProperty( 'text', $s );
 	}
 
@@ -206,7 +206,7 @@ class AdminAiFillPdfTest extends WP_UnitTestCase {
 		foreach ( array( $png, $id, 999999, 0 ) as $bad ) {
 			$res = $c->fill( $this->request( $id, array( 'attachment_id' => $bad ) ) );
 			$this->assertWPError( $res );
-			$this->assertSame( 'nf_ai_pdf_invalid', $res->get_error_code() );
+			$this->assertSame( 'nfields_ai_pdf_invalid', $res->get_error_code() );
 		}
 		$this->assertObjectNotHasProperty( 'path', $s );
 	}
@@ -218,9 +218,9 @@ class AdminAiFillPdfTest extends WP_UnitTestCase {
 		$this->setup_admin_post();
 		$src = new PdfSource();
 		$big = $this->attachment( str_repeat( 'a', PdfSource::MAX_BYTES + 1 ) );
-		$this->assertSame( 'nf_ai_pdf_too_large', $src->resolve( $big )->get_error_code() );
+		$this->assertSame( 'nfields_ai_pdf_too_large', $src->resolve( $big )->get_error_code() );
 		$many = $this->attachment( str_repeat( "<< /Type /Page >>\n", PdfSource::MAX_PAGES + 1 ) );
-		$this->assertSame( 'nf_ai_pdf_too_many_pages', $src->resolve( $many )->get_error_code() );
+		$this->assertSame( 'nfields_ai_pdf_too_many_pages', $src->resolve( $many )->get_error_code() );
 		$pages = $this->attachment( str_repeat( "<< /Type /Pages >> << /Type /Page >>\n", PdfSource::MAX_PAGES ) );
 		$this->assertIsArray( $src->resolve( $pages ) );
 	}

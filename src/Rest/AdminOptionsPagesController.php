@@ -1,17 +1,17 @@
 <?php
 /**
- * `nf/v1/admin/options-pages`: list, create, update, duplicate, activate, deactivate and delete options pages.
+ * `nfields/v1/admin/options-pages`: list, create, update, duplicate, activate, deactivate and delete options pages.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Acf\LocalRegistry;
-use NF\Admin\OptionsPageRegistry;
-use NF\Admin\OptionsPages;
+use NFields\Acf\LocalRegistry;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\Admin\OptionsPages;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -127,7 +127,7 @@ final class AdminOptionsPagesController {
 			$parents[] = array(
 				'value' => $page['slug'],
 				'label' => $page['title'],
-				'kind'  => 'nf',
+				'kind'  => 'nfields',
 			);
 		}
 		return $this->respond(
@@ -284,10 +284,10 @@ final class AdminOptionsPagesController {
 		$slug = self::slug( $request );
 		$page = $this->pages->find( $slug );
 		if ( null === $page ) {
-			return new \WP_Error( 'nf_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		if ( 'code' === $page['source'] ) {
-			return new \WP_Error( 'nf_options_page_read_only', __( 'This page is registered in code and cannot be changed here.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_options_page_read_only', __( 'This page is registered in code and cannot be changed here.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		return $slug;
 	}
@@ -325,7 +325,7 @@ final class AdminOptionsPagesController {
 			if ( ( ! isset( $group['active'] ) || $group['active'] ) && in_array( $page['slug'], OptionsPages::ruleSlugs( $group ), true ) ) {
 				$title                 = (string) ( $group['title'] ?? $group['key'] );
 				$page['collections'][] = $title;
-				if ( 'database' !== ( $group['nf_source'] ?? 'code' ) ) {
+				if ( 'database' !== ( $group['nfields_source'] ?? 'code' ) ) {
 					$page['fixed_rules'][] = $title;
 				}
 			}

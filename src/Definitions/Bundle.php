@@ -7,13 +7,13 @@
 
 declare(strict_types=1);
 
-namespace NF\Definitions;
+namespace NFields\Definitions;
 
-use NF\Admin\OptionsPageRegistry;
-use NF\PostTypes\PostTypeRegistry;
-use NF\PostTypes\PostTypeValidator;
-use NF\Taxonomies\TaxonomyRegistry;
-use NF\Taxonomies\TaxonomyValidator;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\PostTypes\PostTypeValidator;
+use NFields\Taxonomies\TaxonomyRegistry;
+use NFields\Taxonomies\TaxonomyValidator;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -63,9 +63,9 @@ final class Bundle {
 	 */
 	public function export( array $selection = array() ): array {
 		$out = array(
-			'nf_schema_version' => self::VERSION,
-			'exported'          => gmdate( 'c' ),
-			'collections'       => array(),
+			'nfields_schema_version' => self::VERSION,
+			'exported'               => gmdate( 'c' ),
+			'collections'            => array(),
 		);
 		foreach ( array_keys( self::KINDS ) as $kind ) {
 			if ( array() !== $selection && ! isset( $selection[ $kind ] ) ) {
@@ -180,18 +180,18 @@ final class Bundle {
 	 * @return array<int,array<string,mixed>>|\WP_Error
 	 */
 	private function plan( array $bundle, array $choices, array $takeOver = array() ): array|\WP_Error {
-		if ( self::VERSION !== ( $bundle['nf_schema_version'] ?? null ) ) {
-			return new \WP_Error( 'nf_bundle_version', __( 'This file is not an NF export, or comes from a newer version.', 'normalized-fields' ), array( 'status' => 400 ) );
+		if ( self::VERSION !== ( $bundle['nfields_schema_version'] ?? null ) ) {
+			return new \WP_Error( 'nfields_bundle_version', __( 'This file is not an NF export, or comes from a newer version.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$count = 0;
 		foreach ( array_keys( self::KINDS ) as $kind ) {
 			if ( isset( $bundle[ $kind ] ) && ! is_array( $bundle[ $kind ] ) ) {
-				return new \WP_Error( 'nf_bundle_invalid', __( 'The file is not valid.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nfields_bundle_invalid', __( 'The file is not valid.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			$count += count( (array) ( $bundle[ $kind ] ?? array() ) );
 		}
 		if ( $count > self::MAX_ITEMS ) {
-			return new \WP_Error( 'nf_bundle_too_large', __( 'The file holds too many items.', 'normalized-fields' ), array( 'status' => 413 ) );
+			return new \WP_Error( 'nfields_bundle_too_large', __( 'The file holds too many items.', 'normalized-fields' ), array( 'status' => 413 ) );
 		}
 		$rows = array();
 		// Keys the batch will hold, per kind, so two items cannot take the same key.

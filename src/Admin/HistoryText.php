@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Admin;
+namespace NFields\Admin;
 
-use NF\Core\PluginSettings;
+use NFields\Core\PluginSettings;
 
 defined( 'ABSPATH' ) || exit;
 

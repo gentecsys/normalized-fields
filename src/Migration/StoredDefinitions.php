@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -172,7 +172,7 @@ class StoredDefinitions {
 		$fields = (array) $wpdb->get_results( "SELECT {$cols} FROM {$wpdb->posts} WHERE post_type = 'acf-field' AND post_status = 'publish' ORDER BY menu_order ASC, ID ASC", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$out    = self::assemble( $groups, $fields );
 		foreach ( $out as $i => $group ) {
-			$out[ $i ]['nf_source'] = 'acf'; // Held by ACF's posts: listed as such, and can be moved to NF.
+			$out[ $i ]['nfields_source'] = 'acf'; // Held by ACF's posts: listed as such, and can be moved to NF.
 		}
 		return $out;
 	}

@@ -1,15 +1,15 @@
 <?php
 /**
- * `GET /nf/v1/collections` and `/nf/v1/collections/{key}` (contracts/rest.md).
+ * `GET /nfields/v1/collections` and `/nfields/v1/collections/{key}` (contracts/rest.md).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Acf\LocalRegistry;
+use NFields\Acf\LocalRegistry;
 
 /**
  * Read-only description of collections and their exposed fields. Reads the registry, never SQL.
@@ -19,7 +19,7 @@ final class CollectionsController {
 	/**
 	 * Route namespace.
 	 */
-	public const NAMESPACE = 'nf/v1';
+	public const NAMESPACE = 'nfields/v1';
 
 	/**
 	 * Constructor.
@@ -89,7 +89,7 @@ final class CollectionsController {
 		$group     = $this->registry->group( (string) $request['key'] );
 		$described = is_array( $group ) ? $this->describe( $group ) : null;
 		if ( null === $described ) {
-			return new \WP_Error( 'nf_rest_collection_not_found', __( 'Collection not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_rest_collection_not_found', __( 'Collection not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		return ( new Headers() )->respond( $described );
 	}

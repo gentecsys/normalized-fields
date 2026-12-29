@@ -1,23 +1,23 @@
 <?php
 /**
- * Query context and nf_query() against real NF tables (WP 3.2b).
+ * Query context and nfields_query() against real NF tables (WP 3.2b).
  *
  * @package NF
  */
 
-use NF\Pivot\Pivot;
-use NF\Query\QueryContext;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Query\QueryContext;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Query ids, counts, SQL text and explain output on a slotted field and a probed field.
  */
 class QueryContextTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_ctx_event';
+	private const TYPE = 'nfields_ctx_event';
 
 	/**
 	 * Store.
@@ -61,10 +61,10 @@ class QueryContextTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t32b%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t32b%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t32b_price', 'ctxprice', DataTable::Int );
@@ -93,8 +93,8 @@ class QueryContextTest extends WP_UnitTestCase {
 	 * Delete pivot data of the test set.
 	 */
 	private function clean(): void {
-		$db = nf_db();
-		foreach ( array( 'nf_pivot', 'nf_row_pivot', 'nf_pivot_slots' ) as $t ) {
+		$db = nfields_db();
+		foreach ( array( 'nfields_pivot', 'nfields_row_pivot', 'nfields_pivot_slots' ) as $t ) {
 			$db->execute( 'DELETE FROM ' . $db->table( $t ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		}
 	}
@@ -118,8 +118,8 @@ class QueryContextTest extends WP_UnitTestCase {
 	/**
 	 * A builder bound to the test context.
 	 */
-	private function q(): NF\Query\Builder {
-		return new NF\Query\Builder( self::TYPE, $this->context );
+	private function q(): NFields\Query\Builder {
+		return new NFields\Query\Builder( self::TYPE, $this->context );
 	}
 
 	/**
@@ -159,7 +159,7 @@ class QueryContextTest extends WP_UnitTestCase {
 	 * Unknown type: no pivot set, no results, no error.
 	 */
 	public function test_type_without_set_is_empty(): void {
-		$q = new NF\Query\Builder( 'nf_ctx_never_stored', $this->context );
+		$q = new NFields\Query\Builder( 'nfields_ctx_never_stored', $this->context );
 		$this->assertSame( array(), $q->ids() );
 		$this->assertSame( 0, $q->count() );
 		$this->assertSame( '', $q->toSql() );
@@ -204,10 +204,10 @@ class QueryContextTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The nf_query function is bound to the plugin's context.
+	 * The nfields_query function is bound to the plugin's context.
 	 */
-	public function test_nf_query_function(): void {
-		$this->assertInstanceOf( NF\Query\Builder::class, nf_query( self::TYPE ) );
+	public function test_nfields_query_function(): void {
+		$this->assertInstanceOf( NFields\Query\Builder::class, nfields_query( self::TYPE ) );
 	}
 
 	/**
@@ -215,7 +215,7 @@ class QueryContextTest extends WP_UnitTestCase {
 	 */
 	public function test_builder_without_context_throws(): void {
 		$this->expectException( LogicException::class );
-		( new NF\Query\Builder( 'event' ) )->ids();
+		( new NFields\Query\Builder( 'event' ) )->ids();
 	}
 
 	/**
@@ -228,7 +228,7 @@ class QueryContextTest extends WP_UnitTestCase {
 		$posts = $this->q()->orderBy( 'ctxprice' )->posts();
 		$this->assertSame( array( $b, $a ), wp_list_pluck( $posts, 'ID' ) );
 		$this->assertInstanceOf( WP_Post::class, $posts[0] );
-		$this->assertSame( array(), ( new NF\Query\Builder( 'nf_ctx_never_stored', $this->context ) )->posts() );
+		$this->assertSame( array(), ( new NFields\Query\Builder( 'nfields_ctx_never_stored', $this->context ) )->posts() );
 	}
 
 	/**
@@ -252,7 +252,7 @@ class QueryContextTest extends WP_UnitTestCase {
 	 */
 	public function test_posts_on_user_query_throws(): void {
 		$this->expectException( LogicException::class );
-		( new NF\Query\Builder( 'user', $this->context ) )->posts();
+		( new NFields\Query\Builder( 'user', $this->context ) )->posts();
 	}
 
 	/**
@@ -287,7 +287,7 @@ class QueryContextTest extends WP_UnitTestCase {
 			),
 			$this->q()->orderBy( 'ctxprice' )->values( array( 'ctxprice', 'ctxseats' ) )
 		);
-		$this->assertSame( array(), ( new NF\Query\Builder( 'nf_ctx_never_stored', $this->context ) )->values( array( 'ctxprice' ) ) );
+		$this->assertSame( array(), ( new NFields\Query\Builder( 'nfields_ctx_never_stored', $this->context ) )->values( array( 'ctxprice' ) ) );
 	}
 
 	/**
@@ -326,7 +326,7 @@ class QueryContextTest extends WP_UnitTestCase {
 	 */
 	public function test_wp_query_on_user_query_throws(): void {
 		$this->expectException( LogicException::class );
-		( new NF\Query\Builder( 'user', $this->context ) )->wp_query();
+		( new NFields\Query\Builder( 'user', $this->context ) )->wp_query();
 	}
 
 	/**
@@ -400,7 +400,7 @@ class QueryContextTest extends WP_UnitTestCase {
 	 * The search and tax filters narrow through core ids combined with a field filter.
 	 */
 	public function test_search_and_tax(): void {
-		register_taxonomy( 'nf_ctx_region', self::TYPE );
+		register_taxonomy( 'nfields_ctx_region', self::TYPE );
 		$a = $this->make( 10, 1 );
 		$b = $this->make( 20, 1 );
 		$c = $this->make( 30, 1 );
@@ -416,15 +416,15 @@ class QueryContextTest extends WP_UnitTestCase {
 				'post_title' => 'Jazz brunch',
 			)
 		);
-		wp_set_object_terms( $a, array( 'varna' ), 'nf_ctx_region' );
-		wp_set_object_terms( $c, array( 'varna' ), 'nf_ctx_region' );
+		wp_set_object_terms( $a, array( 'varna' ), 'nfields_ctx_region' );
+		wp_set_object_terms( $c, array( 'varna' ), 'nfields_ctx_region' );
 
 		$this->assertSame( array( $b, $c ), $this->q()->search( 'jazz' )->orderBy( 'ctxprice' )->ids() );
 		$this->assertSame( array( $c ), $this->q()->search( 'jazz' )->where( 'ctxprice', '>', 20 )->ids() );
-		$this->assertSame( array( $a, $c ), $this->q()->tax( 'nf_ctx_region', 'varna' )->orderBy( 'ctxprice' )->ids() );
-		$this->assertSame( array( $c ), $this->q()->tax( 'nf_ctx_region', 'varna' )->search( 'jazz' )->ids() );
-		$this->assertSame( array(), $this->q()->tax( 'nf_ctx_region', 'missing' )->ids() );
-		$this->assertSame( 2, $this->q()->tax( 'nf_ctx_region', 'varna' )->count() );
+		$this->assertSame( array( $a, $c ), $this->q()->tax( 'nfields_ctx_region', 'varna' )->orderBy( 'ctxprice' )->ids() );
+		$this->assertSame( array( $c ), $this->q()->tax( 'nfields_ctx_region', 'varna' )->search( 'jazz' )->ids() );
+		$this->assertSame( array(), $this->q()->tax( 'nfields_ctx_region', 'missing' )->ids() );
+		$this->assertSame( 2, $this->q()->tax( 'nfields_ctx_region', 'varna' )->count() );
 	}
 
 	/**
@@ -435,7 +435,7 @@ class QueryContextTest extends WP_UnitTestCase {
 		$b = $this->make( 20, 1 );
 		$n = $this->make( 30, 1 );
 		$m = $this->make( 40, 1 );
-		nf_db()->execute( 'UPDATE ' . nf_db()->table( 'nf_pivot' ) . ' SET i1 = NULL WHERE pivot_id = ? AND object_id IN (?, ?)', array( $this->pivot_id, $n, $m ) );
+		nfields_db()->execute( 'UPDATE ' . nfields_db()->table( 'nfields_pivot' ) . ' SET i1 = NULL WHERE pivot_id = ? AND object_id IN (?, ?)', array( $this->pivot_id, $n, $m ) );
 		foreach ( array( 'ASC', 'DESC' ) as $dir ) {
 			$full = $this->q()->orderBy( 'ctxprice', $dir )->ids();
 			$this->assertCount( 4, $full );
@@ -470,24 +470,24 @@ class QueryContextTest extends WP_UnitTestCase {
 		$this->make( 10, 1 );
 		$this->make( 20, 1 );
 		$q     = fn() => $this->q()->where( 'ctxprice', '>', 5 );
-		add_filter( 'nf/rest/cold_slots', static fn(): array => array( 'count' => 0 ) );
+		add_filter( 'nfields/rest/cold_slots', static fn(): array => array( 'count' => 0 ) );
 		$fired = 0;
 		add_action(
-			'nf/query/count_degraded',
+			'nfields/query/count_degraded',
 			static function () use ( &$fired ): void {
 				++$fired;
 			}
 		);
-		\NF\Query\ColdWork::forceAnonymous( true );
+		\NFields\Query\ColdWork::forceAnonymous( true );
 		try {
 			$this->assertNull( $q()->countOrNull() );
 			$this->assertSame( 1, $fired );
 			$this->assertSame( 2, $q()->count() );
 			$this->assertSame( 2, $q()->limit( 1 )->wp_query()->max_num_pages );
 			// A caller-held slot (REST) is not slotted twice.
-			$this->assertSame( 2, \NF\Query\ColdWork::scope( fn(): int => $q()->count() ) );
+			$this->assertSame( 2, \NFields\Query\ColdWork::scope( fn(): int => $q()->count() ) );
 		} finally {
-			\NF\Query\ColdWork::forceAnonymous( null );
+			\NFields\Query\ColdWork::forceAnonymous( null );
 		}
 	}
 
@@ -500,12 +500,12 @@ class QueryContextTest extends WP_UnitTestCase {
 		$this->assertNull( $q()->warmCount() );
 		$this->assertSame( 1, $q()->count() );
 		$this->assertSame( 1, $q()->warmCount() );
-		add_filter( 'nf/rest/cold_slots', static fn(): array => array( 'count' => 0 ) );
-		\NF\Query\ColdWork::forceAnonymous( true );
+		add_filter( 'nfields/rest/cold_slots', static fn(): array => array( 'count' => 0 ) );
+		\NFields\Query\ColdWork::forceAnonymous( true );
 		try {
 			$this->assertSame( 1, $q()->countOrNull() );
 		} finally {
-			\NF\Query\ColdWork::forceAnonymous( null );
+			\NFields\Query\ColdWork::forceAnonymous( null );
 		}
 	}
 
@@ -518,29 +518,29 @@ class QueryContextTest extends WP_UnitTestCase {
 		add_filter(
 			'query',
 			static function ( $sql ) use ( &$seen ) {
-				if ( str_contains( (string) $sql, 'nf_pivot' ) && str_contains( (string) $sql, 'object_id' ) ) {
+				if ( str_contains( (string) $sql, 'nfields_pivot' ) && str_contains( (string) $sql, 'object_id' ) ) {
 					$seen[] = (string) $sql;
 				}
 				return $sql;
 			}
 		);
 		$this->q()->where( 'ctxprice', '>', 5 )->ids();
-		\NF\Query\ColdWork::forceAnonymous( true );
+		\NFields\Query\ColdWork::forceAnonymous( true );
 		try {
 			$this->q()->where( 'ctxprice', '>', 5 )->ids();
 		} finally {
-			\NF\Query\ColdWork::forceAnonymous( null );
+			\NFields\Query\ColdWork::forceAnonymous( null );
 		}
 		$this->assertCount( 2, $seen );
 		$this->assertStringNotContainsString( 'MAX_EXECUTION_TIME', $seen[0] );
-		$this->assertStringContainsString( nf_db()->dialect() instanceof \NF\Backend\MariaDbDialect ? 'max_statement_time=0.250 ' : 'MAX_EXECUTION_TIME(250)', (string) end( $seen ) );
+		$this->assertStringContainsString( nfields_db()->dialect() instanceof \NFields\Backend\MariaDbDialect ? 'max_statement_time=0.250 ' : 'MAX_EXECUTION_TIME(250)', (string) end( $seen ) );
 	}
 
 	/**
 	 * A type with no pivot set is not a warm hit, so injected runners and slots still apply.
 	 */
 	public function test_warm_count_is_null_without_a_set(): void {
-		$b = new NF\Query\Builder( 'nf_ctx_none_type', $this->context );
+		$b = new NFields\Query\Builder( 'nfields_ctx_none_type', $this->context );
 		$this->assertNull( $b->warmCount() );
 		$this->assertSame( 0, $b->count() );
 	}
@@ -549,7 +549,7 @@ class QueryContextTest extends WP_UnitTestCase {
 	 * Field kinds follow the ACF type, and a scoped copy only sees owned fields (WP 3.17).
 	 */
 	public function test_field_kind_by_acf_type_and_owned_scope(): void {
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
 		$fields->register( 'field_t32b_when', 'ctxwhen', DataTable::Date );
 		$fields->register( 'field_t32b_day', 'ctxday', DataTable::Date );
@@ -578,7 +578,7 @@ class QueryContextTest extends WP_UnitTestCase {
 		$this->assertNull( $ctx->fieldKind( 'ctxlate', self::TYPE ) );
 		$fields->register( 'field_t32b_late', 'ctxlate', DataTable::Str );
 		$this->assertSame( 'text', $ctx->fieldKind( 'ctxlate', self::TYPE ), 'a field registered later in the request is seen' );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key IN (?, ?, ?, ?, ?)', array( 'field_t32b_when', 'field_t32b_day', 'field_t32b_old', 'field_t32b_open', 'field_t32b_late' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key IN (?, ?, ?, ?, ?)', array( 'field_t32b_when', 'field_t32b_day', 'field_t32b_old', 'field_t32b_open', 'field_t32b_late' ) );
 		$fields->flush();
 	}
 }

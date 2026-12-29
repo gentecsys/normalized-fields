@@ -5,21 +5,21 @@
  * @package NF
  */
 
-use NF\Acf\MetaInterceptor;
-use NF\Pivot\FieldScope;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\MetaInterceptor;
+use NFields\Pivot\FieldScope;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * The meta API answers these cases as core does for the same rows.
  */
 class SameNameFieldsTest extends WP_UnitTestCase {
 
-	private const TYPE   = 'nf_t315_a';
-	private const TYPE_B = 'nf_t315_b';
-	private const BARE   = 'nf_t315_bare';
+	private const TYPE   = 'nfields_t315_a';
+	private const TYPE_B = 'nfields_t315_b';
+	private const BARE   = 'nfields_t315_bare';
 
 	/**
 	 * Store.
@@ -42,13 +42,13 @@ class SameNameFieldsTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
 		register_post_type( self::TYPE_B );
 		register_post_type( self::BARE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_t315%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_t315%' ) );
 		$fields      = new FieldMap( $db );
 		$this->store = new Store( $db, $fields );
 		// Two fields named t315_dup on TYPE (old then new, as a field group edited over time), one on TYPE_B.
@@ -103,9 +103,9 @@ class SameNameFieldsTest extends WP_UnitTestCase {
 	 * Group source: one group per post type with the given fields.
 	 *
 	 * @param array<string,array<string,string>> $map Post type => field key => name.
-	 * @return NF\Migration\AcfSource
+	 * @return NFields\Migration\AcfSource
 	 */
-	private function source( array $map ): NF\Migration\AcfSource {
+	private function source( array $map ): NFields\Migration\AcfSource {
 		$groups = array();
 		foreach ( $map as $post_type => $keys ) {
 			$fields = array();
@@ -130,7 +130,7 @@ class SameNameFieldsTest extends WP_UnitTestCase {
 				'fields'   => $fields,
 			);
 		}
-		return new class( $groups ) extends NF\Migration\AcfSource {
+		return new class( $groups ) extends NFields\Migration\AcfSource {
 			/**
 			 * Constructor.
 			 *
@@ -277,9 +277,9 @@ class SameNameFieldsTest extends WP_UnitTestCase {
 	 * With the loader, full-array reads over a result set cost a fixed number of queries, not one per field per post.
 	 */
 	public function test_full_array_reads_batch_over_a_result_set(): void {
-		$db       = nf_db();
-		$registry = new NF\Loading\ResultSetRegistry();
-		$loader   = new NF\Loading\FieldLoader( $this->store, $registry );
+		$db       = nfields_db();
+		$registry = new NFields\Loading\ResultSetRegistry();
+		$loader   = new NFields\Loading\FieldLoader( $this->store, $registry );
 		$loader->register();
 		remove_all_filters( 'get_post_metadata' );
 		( new MetaInterceptor( $this->store, $db, static fn(): bool => true, static fn(): string => 'text', null, $loader ) )->register();
@@ -331,8 +331,8 @@ class SameNameFieldsTest extends WP_UnitTestCase {
 	 * Name lookups see fields registered later in the request, through any field map.
 	 */
 	public function test_name_caches_follow_registration(): void {
-		$db    = nf_db();
-		$names = new NF\Acf\FieldNames( $db, new FieldMap( $db ) );
+		$db    = nfields_db();
+		$names = new NFields\Acf\FieldNames( $db, new FieldMap( $db ) );
 		$this->assertNull( $names->byName( 't315_late', ObjectType::Post, 0 ) );
 		( new FieldMap( $db ) )->register( 'field_t315_late', 't315_late', DataTable::Str );
 		$this->assertSame( 'field_t315_late', $names->byName( 't315_late', ObjectType::Post, 0 )['key'] ?? null );
@@ -369,9 +369,9 @@ class SameNameFieldsTest extends WP_UnitTestCase {
 	 * Asked by key, the field holding the object's value answers; a write goes to the key's own field.
 	 */
 	public function test_read_by_key_follows_the_value(): void {
-		$db    = nf_db();
+		$db    = nfields_db();
 		$map   = new FieldMap( $db );
-		$names = new NF\Acf\FieldNames( $db, $map, null, fn( ObjectType $t, int $id, array $r ): bool => isset( $this->store->topLevelWithValues( $t, $id )[ (int) $r['field_id'] ] ) );
+		$names = new NFields\Acf\FieldNames( $db, $map, null, fn( ObjectType $t, int $id, array $r ): bool => isset( $this->store->topLevelWithValues( $t, $id )[ (int) $r['field_id'] ] ) );
 		$this->store->set( ObjectType::Post, $this->post, 'field_t315_b', 'borrowed' );
 		$this->assertSame( 'field_t315_b', $names->readFrom( 'field_t315_a', 't315_shared', ObjectType::Post, $this->post )['key'] );
 		$this->store->set( ObjectType::Post, $this->post, 'field_t315_a', 'own' );

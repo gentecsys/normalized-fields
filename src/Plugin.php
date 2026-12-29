@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF;
+namespace NFields;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -44,7 +44,7 @@ final class Plugin {
 	private static ?Backend\BackendInterface $db = null;
 
 	/**
-	 * The backend adapter behind nf_db().
+	 * The backend adapter behind nfields_db().
 	 *
 	 * @return Backend\BackendInterface
 	 */
@@ -107,7 +107,7 @@ final class Plugin {
 			null,
 			static function ( string $key ): ?Storage\RowSortRule {
 				$field = self::registeredField( $key );
-				return is_array( $field ) && is_array( $field['nf_sort'] ?? null ) ? Storage\RowSortRule::fromArray( $field['nf_sort'] ) : null;
+				return is_array( $field ) && is_array( $field['nfields_sort'] ?? null ) ? Storage\RowSortRule::fromArray( $field['nfields_sort'] ) : null;
 			}
 		);
 	}
@@ -145,7 +145,7 @@ final class Plugin {
 	private static ?Query\QueryContext $queryContext = null;
 
 	/**
-	 * The query context behind nf_query().
+	 * The query context behind nfields_query().
 	 *
 	 * @return Query\QueryContext
 	 */
@@ -377,7 +377,7 @@ final class Plugin {
 	private static ?Loading\With $with = null;
 
 	/**
-	 * Eager loader (`nf_with`).
+	 * Eager loader (`nfields_with`).
 	 *
 	 * @return Loading\With
 	 */
@@ -567,7 +567,7 @@ final class Plugin {
 	 * @return bool
 	 */
 	public static function standalone(): bool {
-		return self::$standalone ??= ! defined( 'ACF_VERSION' ) && ( ! class_exists( 'ACF', false ) || defined( 'ACF::NF_SHIM' ) );
+		return self::$standalone ??= ! defined( 'ACF_VERSION' ) && ( ! class_exists( 'ACF', false ) || defined( 'ACF::NFIELDS_SHIM' ) );
 	}
 
 	/**
@@ -696,10 +696,10 @@ final class Plugin {
 			if ( ! is_array( $group ) ) {
 				continue;
 			}
-			$local                   = (string) ( $group['local'] ?? '' );
-			$group['nf_source']      = '' !== $local ? $local : ( ! empty( $group['ID'] ) ? 'database' : 'code' );
-			$group['nf_field_count'] = count( (array) acf_get_fields( $group ) );
-			$out[]                   = $group;
+			$local                        = (string) ( $group['local'] ?? '' );
+			$group['nfields_source']      = '' !== $local ? $local : ( ! empty( $group['ID'] ) ? 'database' : 'code' );
+			$group['nfields_field_count'] = count( (array) acf_get_fields( $group ) );
+			$out[]                        = $group;
 		}
 		return $out;
 	}
@@ -735,7 +735,7 @@ final class Plugin {
 	 */
 	public static function schemaPackage(): Migration\SchemaPackage {
 		return new Migration\SchemaPackage(
-			static fn( array $collections, bool $dryRun ) => ( new SchemaIO\SchemaApplier( new Collections\CollectionRepository(), new SchemaIO\StoredValueCounter( nf_db(), self::fields() ) ) )
+			static fn( array $collections, bool $dryRun ) => ( new SchemaIO\SchemaApplier( new Collections\CollectionRepository(), new SchemaIO\StoredValueCounter( nfields_db(), self::fields() ) ) )
 				->apply( $collections, array(), 'update', $dryRun ),
 			// The registry was filled when the request started: add the new and changed collections so their values
 			// are matched in the same import. A dry run adds the package's copy, in memory only; a real one the stored
@@ -874,7 +874,7 @@ final class Plugin {
 		$guide      = new Rest\AdminAgentGuideController( new Rest\CollectionsController( self::localRegistry(), new Rest\Exposure() ) );
 		$services[] = $guide;
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
-			\WP_CLI::add_command( 'nf abilities', new Abilities\AbilitiesCommand( $guide ) );
+			\WP_CLI::add_command( 'nfields abilities', new Abilities\AbilitiesCommand( $guide ) );
 		}
 		$services[] = new Rest\AdminContentController();
 		$services[] = new Admin\ContentDownload();
@@ -898,11 +898,11 @@ final class Plugin {
 				$services[] = new Admin\NetworkSyncPage();
 			}
 			if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
-				\WP_CLI::add_command( 'nf ai', new Ai\BulkFillCommand( self::aiBulk(), self::jobs() ) );
-				\WP_CLI::add_command( 'nf post-type', new Definitions\DefinitionsCommand( 'post_types', $bundle ) );
-				\WP_CLI::add_command( 'nf taxonomy', new Definitions\DefinitionsCommand( 'taxonomies', $bundle ) );
+				\WP_CLI::add_command( 'nfields ai', new Ai\BulkFillCommand( self::aiBulk(), self::jobs() ) );
+				\WP_CLI::add_command( 'nfields post-type', new Definitions\DefinitionsCommand( 'post_types', $bundle ) );
+				\WP_CLI::add_command( 'nfields taxonomy', new Definitions\DefinitionsCommand( 'taxonomies', $bundle ) );
 				if ( is_multisite() ) {
-					\WP_CLI::add_command( 'nf sync', new Definitions\SyncCommand( $bundle, new Definitions\NetworkSync( static fn(): Definitions\Bundle => new Definitions\Bundle( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry(), new Admin\OptionsPageRegistry() ) ) ) );
+					\WP_CLI::add_command( 'nfields sync', new Definitions\SyncCommand( $bundle, new Definitions\NetworkSync( static fn(): Definitions\Bundle => new Definitions\Bundle( new PostTypes\PostTypeRegistry(), new Taxonomies\TaxonomyRegistry(), new Admin\OptionsPageRegistry() ) ) ) );
 				}
 			}
 		}
@@ -918,7 +918,7 @@ final class Plugin {
 		 *
 		 * @param bool $on Default from the site mode.
 		 */
-		if ( apply_filters( 'nf/meta/intercept', $owner->anyOwned() ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( apply_filters( 'nfields/meta/intercept', $owner->anyOwned() ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$services[] = new Acf\MetaInterceptor( self::store(), self::db(), $owner->anyOwned() ? null : static fn(): bool => true, null, $owner, self::loader() ); // A forced filter turns interception on; ownership still limits fields once a mode is stored.
 			$services[] = new Migration\ImportRemapper( self::store(), static fn(): array => self::topLevelFields() );
 			$services[] = new Migration\ExportMeta();
@@ -929,7 +929,7 @@ final class Plugin {
 		 *
 		 * @param bool $on Default on when the stored site mode says NF owns a field.
 		 */
-		if ( apply_filters( 'nf/query/short_circuit', $owner->anyOwned() ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( apply_filters( 'nfields/query/short_circuit', $owner->anyOwned() ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$bridge     = Core\SiteMode::Bridge === $owner->mode();
 			$context    = $bridge ? self::queryContext()->scoped( static fn( string $key ): bool => self::ownership()->owns( $key ) ) : self::queryContext();
 			$pre        = new Query\PreQuery( $context, $bridge );
@@ -952,7 +952,7 @@ final class Plugin {
 			require_once __DIR__ . '/functions/acf-field.php';
 		}
 		// PostgreSQL is configured but this database has no NF tables yet: every other service would read or write
-		// tables that do not exist. Only the upgrade (admin notice, button, `wp nf upgrade`) runs until it creates them.
+		// tables that do not exist. Only the upgrade (admin notice, button, `wp nfields upgrade`) runs until it creates them.
 		if ( Install\Upgrader::pgsqlSchemaPending() ) {
 			( new Install\Upgrader() )->register();
 			return;
@@ -963,6 +963,6 @@ final class Plugin {
 		/**
 		 * Fires once NF has loaded.
 		 */
-		do_action( 'nf_loaded' );
+		do_action( 'nfields_loaded' );
 	}
 }

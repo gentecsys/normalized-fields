@@ -5,18 +5,18 @@
  * @package NF
  */
 
-use NF\Ai\AiService;
-use NF\Ai\AiSettings;
-use NF\Ai\BulkFill;
-use NF\Ai\BulkFillJob;
-use NF\Ai\BulkFillSource;
-use NF\Ai\CallLog;
-use NF\Ai\FieldGuard;
-use NF\Ai\FillService;
-use NF\Ai\ModelInterface;
-use NF\Ai\ResponseValidator;
-use NF\Ai\SchemaBuilder;
-use NF\Core\Jobs\JobRunner;
+use NFields\Ai\AiService;
+use NFields\Ai\AiSettings;
+use NFields\Ai\BulkFill;
+use NFields\Ai\BulkFillJob;
+use NFields\Ai\BulkFillSource;
+use NFields\Ai\CallLog;
+use NFields\Ai\FieldGuard;
+use NFields\Ai\FillService;
+use NFields\Ai\ModelInterface;
+use NFields\Ai\ResponseValidator;
+use NFields\Ai\SchemaBuilder;
+use NFields\Core\Jobs\JobRunner;
 
 /**
  * Bulk fill with a mock model and an in-memory source.
@@ -64,7 +64,7 @@ class BulkFillTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		// The job runner starts jobs only on a current schema; do not rely on an earlier test having set it.
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION );
 		$this->admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $this->admin );
 		set_current_screen( 'edit-post' );
@@ -151,10 +151,10 @@ class BulkFillTest extends WP_UnitTestCase {
 						'type' => 'text',
 					),
 					'field_x' => array(
-						'key'           => 'field_x',
-						'name'          => 'private_note',
-						'type'          => 'text',
-						'nf_ai_exclude' => 1,
+						'key'                => 'field_x',
+						'name'               => 'private_note',
+						'type'               => 'text',
+						'nfields_ai_exclude' => 1,
 					),
 				);
 			}
@@ -276,7 +276,7 @@ class BulkFillTest extends WP_UnitTestCase {
 	 * When the old values cannot be stored, the post is left as it is.
 	 */
 	public function test_no_write_without_undo_values(): void {
-		$refuse = static fn( $value, $name, $old ) => str_starts_with( (string) $name, 'nf_ai_undo_' ) ? $old : $value;
+		$refuse = static fn( $value, $name, $old ) => str_starts_with( (string) $name, 'nfields_ai_undo_' ) ? $old : $value;
 		add_filter( 'pre_update_option', $refuse, 10, 3 );
 		$state  = $this->finish( (string) $this->bulk->start( $this->args() ) );
 		remove_filter( 'pre_update_option', $refuse, 10 );
@@ -403,7 +403,7 @@ class BulkFillTest extends WP_UnitTestCase {
 			)
 		);
 		$state = $this->finish( $id );
-		$this->assertSame( 'nf_ai_off', $state['stopped'] );
+		$this->assertSame( 'nfields_ai_off', $state['stopped'] );
 		$this->assertSame( 0, $state['seen'] );
 		$this->assertSame( 0, $state['failed'] );
 		$this->assertSame( 0, $this->model->calls );
@@ -482,7 +482,7 @@ class BulkFillTest extends WP_UnitTestCase {
 	 * Field names keep their case; blanks and values that are not text are dropped.
 	 */
 	public function test_names_keep_their_case(): void {
-		$this->assertSame( array( 'heroTitle', 'sub-title' ), \NF\Ai\BulkFill::names( array( 'heroTitle', ' ', array( 'x' ), 'sub-title' ) ) );
-		$this->assertSame( array(), \NF\Ai\BulkFill::names( null ) );
+		$this->assertSame( array( 'heroTitle', 'sub-title' ), \NFields\Ai\BulkFill::names( array( 'heroTitle', ' ', array( 'x' ), 'sub-title' ) ) );
+		$this->assertSame( array(), \NFields\Ai\BulkFill::names( null ) );
 	}
 }

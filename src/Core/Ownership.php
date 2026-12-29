@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Core;
+namespace NFields\Core;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -20,9 +20,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Ownership {
 
-	public const MODE_OPTION       = 'nf_site_mode';
-	public const STAGES_OPTION     = 'nf_collection_stages';
-	public const WRITE_BOTH_OPTION = 'nf_write_both';
+	public const MODE_OPTION       = 'nfields_site_mode';
+	public const STAGES_OPTION     = 'nfields_collection_stages';
+	public const WRITE_BOTH_OPTION = 'nfields_write_both';
 
 	/**
 	 * Write-both settings: which NF-owned collections also keep wp_postmeta current on a bridge site.
@@ -130,7 +130,7 @@ final class Ownership {
 	}
 
 	/**
-	 * Set a collection's stage. Fires `nf/ownership/changed` so per-request memos of ownership are dropped.
+	 * Set a collection's stage. Fires `nfields/ownership/changed` so per-request memos of ownership are dropped.
 	 *
 	 * @param string $collection Collection key.
 	 * @param Stage  $stage      Stage.
@@ -150,7 +150,7 @@ final class Ownership {
 		 * @param string $collection Collection key.
 		 * @param string $stage      New stage.
 		 */
-		do_action( 'nf/ownership/changed', $collection, $stage->value ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/ownership/changed', $collection, $stage->value ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**

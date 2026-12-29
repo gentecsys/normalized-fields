@@ -2,7 +2,7 @@
  * Pure helpers for a field's REST profile.
  *
  * `show_in_rest` is stored on the field as 0 or 1 (ACF's format). `rest_filterable` is stored under the field's
- * `nf` object and only has an effect while the field is exposed, so it is cleared when exposure is turned off.
+ * `nfields` object and only has an effect while the field is exposed, so it is cleared when exposure is turned off.
  */
 
 // Types that hold no value, so there is nothing to expose.
@@ -26,10 +26,13 @@ export function hasRestProfile( type ) {
  */
 export function restProfile( field ) {
 	const exposed = Number( field?.show_in_rest ) === 1;
-	const nf = field?.nf && typeof field.nf === 'object' ? field.nf : {};
+	const nfields =
+		field?.nfields && typeof field.nfields === 'object'
+			? field.nfields
+			: {};
 	return {
 		exposed,
-		filterable: exposed && Number( nf.rest_filterable ) === 1,
+		filterable: exposed && Number( nfields.rest_filterable ) === 1,
 	};
 }
 
@@ -38,25 +41,27 @@ export function restProfile( field ) {
  *
  * @param {Object} field  Field object.
  * @param {Object} change `{ exposed }` and/or `{ filterable }`.
- * @return {Object} Partial field: `show_in_rest` and `nf`.
+ * @return {Object} Partial field: `show_in_rest` and `nfields`.
  */
 export function applyRestProfile( field, change ) {
 	const current = restProfile( field );
 	const exposed = change.exposed ?? current.exposed;
 	const filterable = exposed && ( change.filterable ?? current.filterable );
-	const nf = {
-		...( field?.nf && typeof field.nf === 'object' ? field.nf : {} ),
+	const nfields = {
+		...( field?.nfields && typeof field.nfields === 'object'
+			? field.nfields
+			: {} ),
 	};
 	if ( filterable ) {
-		nf.rest_filterable = 1;
+		nfields.rest_filterable = 1;
 	} else {
-		delete nf.rest_filterable;
+		delete nfields.rest_filterable;
 	}
 	const result = { show_in_rest: exposed ? 1 : 0 };
-	if ( Object.keys( nf ).length > 0 ) {
-		result.nf = nf;
-	} else if ( field?.nf !== undefined ) {
-		result.nf = undefined;
+	if ( Object.keys( nfields ).length > 0 ) {
+		result.nfields = nfields;
+	} else if ( field?.nfields !== undefined ) {
+		result.nfields = undefined;
 	}
 	return result;
 }

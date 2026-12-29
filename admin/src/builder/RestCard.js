@@ -39,7 +39,7 @@ export default function RestCard( { fields, onChange } ) {
 	const rows = exposable( fields );
 	if ( rows.length === 0 ) {
 		return (
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'Add fields to choose which ones REST returns.',
 					'normalized-fields'
@@ -49,31 +49,31 @@ export default function RestCard( { fields, onChange } ) {
 	}
 	return (
 		<>
-			<p className="nf-muted nf-rest__intro">
+			<p className="nfields-muted nfields-rest__intro">
 				{ __(
 					'Fields are left out of REST responses unless shown. Filterable lets REST filter, sort and facet by the field; it needs Show. Keep from AI stops AI features from reading or filling the field; passwords, users and emails are always kept out.',
 					'normalized-fields'
 				) }
 			</p>
-			<p className="nf-muted nf-rest__intro">
+			<p className="nfields-muted nfields-rest__intro">
 				{ __(
 					'Shown fields can also fill blocks: in the block editor, select a Paragraph, Heading, Button or Image block and connect it to an NF field under Attributes in the block settings. Only shown fields are offered there.',
 					'normalized-fields'
 				) }
 			</p>
-			<table className="nf-rest">
+			<table className="nfields-rest">
 				<thead>
 					<tr>
 						<th scope="col">
 							{ __( 'Field', 'normalized-fields' ) }
 						</th>
-						<th scope="col" className="nf-rest__flag">
+						<th scope="col" className="nfields-rest__flag">
 							{ __( 'Show', 'normalized-fields' ) }
 						</th>
-						<th scope="col" className="nf-rest__flag">
+						<th scope="col" className="nfields-rest__flag">
 							{ __( 'Filterable', 'normalized-fields' ) }
 						</th>
-						<th scope="col" className="nf-rest__flag">
+						<th scope="col" className="nfields-rest__flag">
 							{ __( 'Keep from AI', 'normalized-fields' ) }
 						</th>
 					</tr>
@@ -90,21 +90,21 @@ export default function RestCard( { fields, onChange } ) {
 							<tr key={ field.key }>
 								<th
 									scope="row"
-									className="nf-rest__field"
+									className="nfields-rest__field"
 									style={ {
 										paddingInlineStart: depth * 14,
 									} }
 								>
-									<span className="nf-rest__label">
+									<span className="nfields-rest__label">
 										{ label }
 									</span>
 									{ field.key && (
-										<code className="nf-rest__name">
+										<code className="nfields-rest__name">
 											{ field.key }
 										</code>
 									) }
 								</th>
-								<td className="nf-rest__flag">
+								<td className="nfields-rest__flag">
 									<FormToggle
 										checked={ exposed }
 										aria-label={ sprintf(
@@ -125,7 +125,7 @@ export default function RestCard( { fields, onChange } ) {
 										}
 									/>
 								</td>
-								<td className="nf-rest__flag">
+								<td className="nfields-rest__flag">
 									<FormToggle
 										checked={ filterable }
 										disabled={ ! exposed }
@@ -147,7 +147,7 @@ export default function RestCard( { fields, onChange } ) {
 										}
 									/>
 								</td>
-								<td className="nf-rest__flag">
+								<td className="nfields-rest__flag">
 									<FormToggle
 										checked={ ai.excluded }
 										disabled={ ai.blocked }

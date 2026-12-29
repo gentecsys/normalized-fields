@@ -11,7 +11,7 @@ const RUN = Date.now();
 const KEY = `e2e_tx_${ String( RUN ).slice( -9 ) }`;
 const SINGULAR = `E2E Genre ${ RUN }`;
 const PLURAL = `E2E Genres ${ RUN }`;
-const SCREEN = '/wp-admin/admin.php?page=nf&tab=taxonomies';
+const SCREEN = '/wp-admin/admin.php?page=nfields&tab=taxonomies';
 const WCAG = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa' ];
 
 /**
@@ -72,8 +72,8 @@ test.describe( 'taxonomies', () => {
 	test.afterAll( async ( { browser } ) => {
 		const page = await browser.newPage();
 		await login( page );
-		await page.goto( '/wp-admin/admin.php?page=nf' );
-		await rest( page, `/nf/v1/admin/taxonomies/${ KEY }`, 'DELETE' ).catch(
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
+		await rest( page, `/nfields/v1/admin/taxonomies/${ KEY }`, 'DELETE' ).catch(
 			() => {}
 		);
 		await page.close();
@@ -101,7 +101,7 @@ test.describe( 'taxonomies', () => {
 		await dialog.getByLabel( 'Posts', { exact: true } ).check();
 		expect( await violations( page ) ).toEqual( [] );
 		await dialog.getByRole( 'button', { name: 'Add taxonomy' } ).click();
-		await expect( page.locator( '.nf-toast__text' ).last() ).toContainText(
+		await expect( page.locator( '.nfields-toast__text' ).last() ).toContainText(
 			`Added “${ PLURAL }”`
 		);
 		await expect( row( page ) ).toContainText( PLURAL );
@@ -111,7 +111,7 @@ test.describe( 'taxonomies', () => {
 		expect( await violations( page ) ).toEqual( [] );
 
 		// The editor opens, shows the attached post type and has no axe violations.
-		await page.goto( `${ SCREEN }&nf_taxonomy=${ KEY }` );
+		await page.goto( `${ SCREEN }&nfields_taxonomy=${ KEY }` );
 		await expect( page.getByLabel( 'Singular label' ) ).toHaveValue(
 			SINGULAR
 		);
@@ -126,7 +126,7 @@ test.describe( 'taxonomies', () => {
 			.getByRole( 'button', { name: 'Save taxonomy' } )
 			.first()
 			.click();
-		await expect( page.locator( '.nf-toast__text' ).last() ).toContainText(
+		await expect( page.locator( '.nfields-toast__text' ).last() ).toContainText(
 			'Saved'
 		);
 
@@ -148,7 +148,7 @@ test.describe( 'taxonomies', () => {
 		// Deactivate: the list shows the state.
 		await page.goto( SCREEN );
 		await row( page ).getByRole( 'button', { name: 'Deactivate' } ).click();
-		await expect( page.locator( '.nf-toast__text' ).last() ).toHaveText(
+		await expect( page.locator( '.nfields-toast__text' ).last() ).toHaveText(
 			'Deactivated.'
 		);
 		await expect( row( page ) ).toContainText( 'Inactive' );

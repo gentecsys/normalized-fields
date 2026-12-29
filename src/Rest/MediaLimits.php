@@ -7,7 +7,7 @@
 
 declare( strict_types=1 );
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * Checks attachment IDs against a media field's restrictions (`min_width`, `max_width`, `min_height`,

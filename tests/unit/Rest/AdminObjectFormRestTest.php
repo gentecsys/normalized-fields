@@ -7,9 +7,9 @@
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Acf\LocalRegistry;
-use NF\Rest\AdminObjectFormController;
-use NF\Rest\Headers;
+use NFields\Acf\LocalRegistry;
+use NFields\Rest\AdminObjectFormController;
+use NFields\Rest\Headers;
 
 /**
  * Form definition and values save with an in-memory value store.
@@ -88,12 +88,12 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 			array(
 				'key'      => 'group_item',
 				'title'    => 'Menu item',
-				'location' => array( array( array( 'param' => 'nav_menu_item', 'operator' => '==', 'value' => 'location/nf_primary' ) ) ),
+				'location' => array( array( array( 'param' => 'nav_menu_item', 'operator' => '==', 'value' => 'location/nfields_primary' ) ) ),
 				'fields'   => array( array( 'key' => 'field_i', 'name' => 'i', 'type' => 'text' ) ),
 			)
 		);
 		$this->values = array();
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION );
 		$read  = fn( string $key, mixed $id ): mixed => $this->values[ $id . '|' . $key ] ?? null;
 		$write = function ( string $key, mixed $value, mixed $id ): bool {
 			$this->values[ $id . '|' . $key ] = $value;
@@ -138,13 +138,13 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 	public function test_permissions(): void {
 		$this->boot();
 		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
-		$this->assertSame( 401, $this->call( 'GET', "/nf/v1/admin/objects/post/$page/form" )->get_status() );
-		$this->assertSame( 401, $this->call( 'GET', '/nf/v1/admin/objects/post/99999999/form' )->get_status() );
+		$this->assertSame( 401, $this->call( 'GET', "/nfields/v1/admin/objects/post/$page/form" )->get_status() );
+		$this->assertSame( 401, $this->call( 'GET', '/nfields/v1/admin/objects/post/99999999/form' )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
-		$this->assertSame( 403, $this->call( 'GET', "/nf/v1/admin/objects/post/$page/form" )->get_status() );
+		$this->assertSame( 403, $this->call( 'GET', "/nfields/v1/admin/objects/post/$page/form" )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 404, $this->call( 'GET', '/nf/v1/admin/objects/post/99999999/form' )->get_status() );
-		$this->assertSame( 404, $this->call( 'GET', '/nf/v1/admin/objects/post/12x/form' )->get_status() );
+		$this->assertSame( 404, $this->call( 'GET', '/nfields/v1/admin/objects/post/99999999/form' )->get_status() );
+		$this->assertSame( 404, $this->call( 'GET', '/nfields/v1/admin/objects/post/12x/form' )->get_status() );
 	}
 
 	/**
@@ -153,13 +153,13 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 	public function test_new_user_form(): void {
 		$this->boot();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertSame( 403, $this->call( 'GET', '/nf/v1/admin/objects/user/new/form' )->get_status() );
+		$this->assertSame( 403, $this->call( 'GET', '/nfields/v1/admin/objects/user/new/form' )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$res = $this->call( 'GET', '/nf/v1/admin/objects/user/new/form' );
+		$res = $this->call( 'GET', '/nfields/v1/admin/objects/user/new/form' );
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertSame( 0, $res->get_data()['id'] );
-		$this->assertSame( 400, $this->call( 'PUT', '/nf/v1/admin/objects/user/new/values', array( 'values' => array( 'field_a' => 'x' ) ) )->get_status() );
-		$this->assertSame( 404, $this->call( 'GET', '/nf/v1/admin/objects/term/new/form' )->get_status() );
+		$this->assertSame( 400, $this->call( 'PUT', '/nfields/v1/admin/objects/user/new/values', array( 'values' => array( 'field_a' => 'x' ) ) )->get_status() );
+		$this->assertSame( 404, $this->call( 'GET', '/nfields/v1/admin/objects/term/new/form' )->get_status() );
 	}
 
 	/**
@@ -168,13 +168,13 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 	public function test_new_term_form(): void {
 		$this->boot();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
-		$this->assertSame( 403, $this->call( 'GET', '/nf/v1/admin/objects/term/new-post_tag/form' )->get_status() );
+		$this->assertSame( 403, $this->call( 'GET', '/nfields/v1/admin/objects/term/new-post_tag/form' )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$res = $this->call( 'GET', '/nf/v1/admin/objects/term/new-post_tag/form' );
+		$res = $this->call( 'GET', '/nfields/v1/admin/objects/term/new-post_tag/form' );
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertSame( 0, $res->get_data()['id'] );
-		$this->assertSame( 400, $this->call( 'PUT', '/nf/v1/admin/objects/term/new-post_tag/values', array( 'values' => array( 'field_a' => 'x' ) ) )->get_status() );
-		$this->assertSame( 404, $this->call( 'GET', '/nf/v1/admin/objects/term/new-nope/form' )->get_status() );
+		$this->assertSame( 400, $this->call( 'PUT', '/nfields/v1/admin/objects/term/new-post_tag/values', array( 'values' => array( 'field_a' => 'x' ) ) )->get_status() );
+		$this->assertSame( 404, $this->call( 'GET', '/nfields/v1/admin/objects/term/new-nope/form' )->get_status() );
 	}
 
 	/**
@@ -185,7 +185,7 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		$page                               = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$this->values[ $page . '|field_a' ] = 'hello';
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$res  = $this->call( 'GET', "/nf/v1/admin/objects/post/$page/form" );
+		$res  = $this->call( 'GET', "/nfields/v1/admin/objects/post/$page/form" );
 		$data = $res->get_data();
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertStringContainsString( 'no-store', (string) $res->get_headers()['Cache-Control'] );
@@ -203,7 +203,7 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		$this->boot();
 		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$res = $this->call( 'PUT', "/nf/v1/admin/objects/post/$page/values", array( 'values' => array( 'field_a' => 'x', 'field_req' => 'y', 'field_rows' => array( array( 'field_s1' => 'r' ) ) ) ) );
+		$res = $this->call( 'PUT', "/nfields/v1/admin/objects/post/$page/values", array( 'values' => array( 'field_a' => 'x', 'field_req' => 'y', 'field_rows' => array( array( 'field_s1' => 'r' ) ) ) ) );
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertSame( 'x', $this->values[ $page . '|field_a' ] );
 		$this->assertSame( 'y', ( (array) $res->get_data()['values'] )['field_req'] );
@@ -216,7 +216,7 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		$this->boot();
 		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$url = "/nf/v1/admin/objects/post/$page/values";
+		$url = "/nfields/v1/admin/objects/post/$page/values";
 
 		$res = $this->call( 'PUT', $url, array( 'values' => array( 'field_a' => 'x', 'field_req' => '' ) ) );
 		$this->assertSame( 422, $res->get_status() );
@@ -237,7 +237,7 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		$this->assertSame( 400, $this->call( 'PUT', $url, array( 'values' => array() ) )->get_status() );
 
 		remove_all_filters( 'acf/validate_value' );
-		update_option( \NF\Install\Upgrader::OPTION, 0 );
+		update_option( \NFields\Install\Upgrader::OPTION, 0 );
 		$this->assertSame( 503, $this->call( 'PUT', $url, array( 'values' => array( 'field_req' => 'y' ) ) )->get_status() );
 		$this->assertSame( array(), $this->values );
 	}
@@ -249,7 +249,7 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		$this->boot();
 		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$url = "/nf/v1/admin/objects/post/$page/values";
+		$url = "/nfields/v1/admin/objects/post/$page/values";
 
 		$res = $this->call( 'PUT', $url, array( 'values' => array( 'field_req' => 'y', 'field_n' => 99 ) ) );
 		$this->assertSame( 422, $res->get_status() );
@@ -277,7 +277,7 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		$this->boot();
 		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$url  = "/nf/v1/admin/objects/post/$page/values";
+		$url  = "/nfields/v1/admin/objects/post/$page/values";
 		$rows = static fn( int $n ): array => array_fill( 0, $n, array( 'field_l1' => 'x' ) );
 
 		$res = $this->call( 'PUT', $url, array( 'values' => array( 'field_limited' => $rows( 4 ) ) ) );
@@ -299,9 +299,9 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 	public function test_options_page(): void {
 		$this->boot();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertSame( 403, $this->call( 'GET', '/nf/v1/admin/objects/options/option/form' )->get_status() );
+		$this->assertSame( 403, $this->call( 'GET', '/nfields/v1/admin/objects/options/option/form' )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 200, $this->call( 'GET', '/nf/v1/admin/objects/options/option/form' )->get_status() );
+		$this->assertSame( 200, $this->call( 'GET', '/nfields/v1/admin/objects/options/option/form' )->get_status() );
 	}
 
 	/**
@@ -310,7 +310,7 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 	public function test_unknown_options_page_is_not_found(): void {
 		$this->boot();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 404, $this->call( 'GET', '/nf/v1/admin/objects/options/not-a-page/form' )->get_status() );
+		$this->assertSame( 404, $this->call( 'GET', '/nfields/v1/admin/objects/options/not-a-page/form' )->get_status() );
 	}
 
 	/**
@@ -318,14 +318,14 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 	 */
 	public function test_menu_item_form_and_menu_hint(): void {
 		$this->boot();
-		register_nav_menu( 'nf_primary', 'Primary' );
+		register_nav_menu( 'nfields_primary', 'Primary' );
 		$menu = (int) wp_create_nav_menu( 'Main' );
-		set_theme_mod( 'nav_menu_locations', array( 'nf_primary' => $menu ) );
+		set_theme_mod( 'nav_menu_locations', array( 'nfields_primary' => $menu ) );
 		$args   = array( 'menu-item-title' => 'A', 'menu-item-url' => 'https://example.com/' );
 		$listed = (int) wp_update_nav_menu_item( $menu, 0, $args + array( 'menu-item-status' => 'publish' ) );
 		$added  = (int) wp_update_nav_menu_item( 0, 0, $args );
 		$form   = function ( int $id, int $hint = 0 ): WP_REST_Response {
-			$request = new WP_REST_Request( 'GET', "/nf/v1/admin/objects/post/$id/form" );
+			$request = new WP_REST_Request( 'GET', "/nfields/v1/admin/objects/post/$id/form" );
 			$request->set_query_params( $hint > 0 ? array( 'menu' => (string) $hint ) : array() );
 			return rest_get_server()->dispatch( $request );
 		};
@@ -339,7 +339,7 @@ class AdminObjectFormRestTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $keys( $form( $added ) ) );
 		$this->assertSame( array( 'group_item' ), $keys( $form( $added, $menu ) ) );
 
-		$request = new WP_REST_Request( 'PUT', "/nf/v1/admin/objects/post/$added/values" );
+		$request = new WP_REST_Request( 'PUT', "/nfields/v1/admin/objects/post/$added/values" );
 		$request->set_query_params( array( 'menu' => (string) $menu ) );
 		$request->set_header( 'content-type', 'application/json' );
 		$request->set_body( (string) wp_json_encode( array( 'values' => array( 'field_i' => 'x' ) ) ) );

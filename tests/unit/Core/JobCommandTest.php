@@ -5,14 +5,14 @@
  * @package NF
  */
 
-use NF\Core\Jobs\JobCommand;
-use NF\Core\Jobs\JobRunner;
-use NF\Install\Upgrader;
+use NFields\Core\Jobs\JobCommand;
+use NFields\Core\Jobs\JobRunner;
+use NFields\Install\Upgrader;
 
 require_once __DIR__ . '/JobCommandTestCli.php';
 
 /**
- * `wp nf job status` shows a failed job's error.
+ * `wp nfields job status` shows a failed job's error.
  */
 class JobCommandTest extends WP_UnitTestCase {
 

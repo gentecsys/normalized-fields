@@ -142,15 +142,19 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 		TYPE_OPTIONS.find( ( t ) => t.value === field.type )?.label ??
 		field.type;
 	const [ open, setOpen ] = useState( false );
-	const panelId = `nf-settings-${ id }`;
+	const panelId = `nfields-settings-${ id }`;
 	const settingsIssues = validateSettings( field ).length > 0;
 	return (
-		<li className="nf-field" data-path={ id }>
-			<div className="nf-field__row" role="group" aria-label={ label }>
+		<li className="nfields-field" data-path={ id }>
+			<div
+				className="nfields-field__row"
+				role="group"
+				aria-label={ label }
+			>
 				<TextControl
 					__nextHasNoMarginBottom
 					__next40pxDefaultSize
-					className="nf-field__label"
+					className="nfields-field__label"
 					label={ __( 'Label', 'normalized-fields' ) }
 					value={ field.label ?? '' }
 					onChange={ ( value ) => ctx.onLabel( path, value ) }
@@ -158,7 +162,7 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 				<TextControl
 					__nextHasNoMarginBottom
 					__next40pxDefaultSize
-					className="nf-field__name"
+					className="nfields-field__name"
 					label={ __( 'Name', 'normalized-fields' ) }
 					value={ field.name ?? '' }
 					onChange={ ( value ) => {
@@ -171,7 +175,7 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 				<SelectControl
 					__nextHasNoMarginBottom
 					__next40pxDefaultSize
-					className="nf-field__type"
+					className="nfields-field__type"
 					label={ __( 'Type', 'normalized-fields' ) }
 					value={ field.type }
 					options={ TYPE_OPTIONS }
@@ -180,7 +184,7 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 				<Button
 					variant="secondary"
 					__next40pxDefaultSize
-					className="nf-field__settings-toggle"
+					className="nfields-field__settings-toggle"
 					aria-expanded={ open }
 					aria-controls={ panelId }
 					onClick={ () => setOpen( ! open ) }
@@ -195,12 +199,15 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 						) }
 					</span>
 					{ settingsIssues && (
-						<span className="nf-field__dot" aria-hidden="true" />
+						<span
+							className="nfields-field__dot"
+							aria-hidden="true"
+						/>
 					) }
 					<Icon icon={ open ? chevronUp : chevronDown } size={ 18 } />
 				</Button>
 				<div
-					className="nf-field__actions"
+					className="nfields-field__actions"
 					role="group"
 					aria-label={ sprintf(
 						/* translators: %s: field label. */
@@ -283,23 +290,23 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 					/>
 				</div>
 			</div>
-			<p className="nf-field__meta">
+			<p className="nfields-field__meta">
 				<span
-					className={ `nf-type-badge nf-type-badge--${ typeFamily(
+					className={ `nfields-type-badge nfields-type-badge--${ typeFamily(
 						field.type
 					) }` }
 				>
 					{ typeLabel }
 				</span>
-				<code className="nf-collection-key">{ field.key }</code>
+				<code className="nfields-collection-key">{ field.key }</code>
 				{ field.type === 'repeater' && (
-					<span className="nf-field__rows">
+					<span className="nfields-field__rows">
 						{ rowLimitSummary( field ) }
 					</span>
 				) }
 			</p>
 			{ problems.map( ( code ) => (
-				<p key={ code } className="nf-field__problem" role="note">
+				<p key={ code } className="nfields-field__problem" role="note">
 					{ sprintf(
 						/* translators: 1: field label, 2: problem. */
 						__( '%1$s %2$s.', 'normalized-fields' ),
@@ -309,7 +316,7 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 				</p>
 			) ) }
 			{ open && (
-				<div className="nf-field__panel" id={ panelId }>
+				<div className="nfields-field__panel" id={ panelId }>
 					<FieldSettings
 						field={ field }
 						siblings={
@@ -324,7 +331,7 @@ function FieldRow( { field, path, siblings, depth, ctx } ) {
 				</div>
 			) }
 			{ isContainer && (
-				<div className="nf-field__children">
+				<div className="nfields-field__children">
 					<FieldList
 						fields={ field.sub_fields ?? [] }
 						parent={ path }
@@ -344,7 +351,7 @@ function AddButton( { ctx, parent, head = false } ) {
 			variant="secondary"
 			size="compact"
 			icon={ plus }
-			className="nf-fields__add"
+			className="nfields-fields__add"
 			onClick={ () => ctx.add( parent ) }
 		>
 			{ parent.length === 0
@@ -352,7 +359,11 @@ function AddButton( { ctx, parent, head = false } ) {
 				: __( 'Add sub-field', 'normalized-fields' ) }
 		</Button>
 	);
-	return head ? button : <div className="nf-fields__addrow">{ button }</div>;
+	return head ? (
+		button
+	) : (
+		<div className="nfields-fields__addrow">{ button }</div>
+	);
 }
 
 function FieldList( { fields, parent, depth, ctx } ) {
@@ -360,7 +371,7 @@ function FieldList( { fields, parent, depth, ctx } ) {
 	return (
 		<>
 			{ fields.length > 0 && (
-				<ol className="nf-fields">
+				<ol className="nfields-fields">
 					{ fields.map( ( f, i ) => (
 						<FieldRow
 							key={ f.key }
@@ -429,7 +440,7 @@ export default function CollectionBuilder( {
 		let live = true;
 		setState( { status: 'loading', saved: blank() } );
 		apiFetch( {
-			path: `/nf/v1/admin/collections/${ encodeURIComponent( collection ) }`,
+			path: `/nfields/v1/admin/collections/${ encodeURIComponent( collection ) }`,
 		} )
 			.then( ( res ) => {
 				if ( live ) {
@@ -446,7 +457,7 @@ export default function CollectionBuilder( {
 						status: 'error',
 						saved: blank(),
 						message:
-							err?.code === 'nf_collection_not_found'
+							err?.code === 'nfields_collection_not_found'
 								? __(
 										'This collection is not stored in the database, so it cannot be edited here.',
 										'normalized-fields'
@@ -672,8 +683,8 @@ export default function CollectionBuilder( {
 				delete body.key;
 			}
 			const base = isNew
-				? '/nf/v1/admin/collections'
-				: `/nf/v1/admin/collections/${ encodeURIComponent( collection ) }`;
+				? '/nfields/v1/admin/collections'
+				: `/nfields/v1/admin/collections/${ encodeURIComponent( collection ) }`;
 			const res = await apiFetch( {
 				path: confirmTypeChange
 					? `${ base }?confirm_type_change=1`
@@ -697,7 +708,7 @@ export default function CollectionBuilder( {
 				onSaved( res.key );
 			}
 		} catch ( err ) {
-			if ( err?.code === 'nf_field_type_change' ) {
+			if ( err?.code === 'nfields_field_type_change' ) {
 				setTypeChanges( err?.data?.fields ?? [] );
 				setSaving( false );
 				return;
@@ -706,7 +717,7 @@ export default function CollectionBuilder( {
 				'error',
 				err?.code === 'rest_no_route'
 					? NOT_EDITABLE
-					: ( String( err?.code ?? '' ).startsWith( 'nf_' ) &&
+					: ( String( err?.code ?? '' ).startsWith( 'nfields_' ) &&
 							err?.message ) ||
 							__(
 								'The collection could not be saved.',
@@ -717,9 +728,9 @@ export default function CollectionBuilder( {
 		setSaving( false );
 	};
 
-	if ( ! window.nfAdmin?.collectionsEditable ) {
+	if ( ! window.nfieldsAdmin?.collectionsEditable ) {
 		return (
-			<section className="nf-admin__panel">
+			<section className="nfields-admin__panel">
 				<Button variant="tertiary" onClick={ onBack }>
 					{ __( '← Collections', 'normalized-fields' ) }
 				</Button>
@@ -728,8 +739,8 @@ export default function CollectionBuilder( {
 	}
 	if ( state.status === 'loading' ) {
 		return (
-			<section className="nf-admin__panel">
-				<p className="nf-muted">
+			<section className="nfields-admin__panel">
+				<p className="nfields-muted">
 					{ __( 'Loading the collection…', 'normalized-fields' ) }
 				</p>
 			</section>
@@ -738,7 +749,7 @@ export default function CollectionBuilder( {
 
 	if ( state.status === 'error' ) {
 		return (
-			<section className="nf-admin__panel">
+			<section className="nfields-admin__panel">
 				<Notice
 					status="error"
 					isDismissible={ false }
@@ -775,17 +786,17 @@ export default function CollectionBuilder( {
 	);
 
 	return (
-		<section className="nf-admin__panel nf-builder">
-			<div className="nf-builder__bar">
+		<section className="nfields-admin__panel nfields-builder">
+			<div className="nfields-builder__bar">
 				<Button variant="tertiary" onClick={ onBack }>
 					{ __( '← Collections', 'normalized-fields' ) }
 				</Button>
-				<h2 className="nf-builder__heading">
+				<h2 className="nfields-builder__heading">
 					{ isNew
 						? __( 'New collection', 'normalized-fields' )
 						: __( 'Edit collection', 'normalized-fields' ) }
 				</h2>
-				<span className="nf-builder__status" role="status">
+				<span className="nfields-builder__status" role="status">
 					{ dirty
 						? __( 'Unsaved changes', 'normalized-fields' )
 						: __( 'All changes saved', 'normalized-fields' ) }
@@ -805,16 +816,16 @@ export default function CollectionBuilder( {
 				{ announcement }
 			</p>
 			{ seed && (
-				<p className="nf-ai__banner" role="note">
+				<p className="nfields-ai__banner" role="note">
 					{ __(
 						'This collection was made by AI and is not saved. Check every field, edit what you need, then save.',
 						'normalized-fields'
 					) }
 				</p>
 			) }
-			<div className="nf-builder__layout">
-				<div className="nf-builder__main">
-					<div className="nf-card nf-builder__card">
+			<div className="nfields-builder__layout">
+				<div className="nfields-builder__main">
+					<div className="nfields-card nfields-builder__card">
 						<TextControl
 							__nextHasNoMarginBottom
 							__next40pxDefaultSize
@@ -829,9 +840,9 @@ export default function CollectionBuilder( {
 							}
 						/>
 						{ ! isNew && (
-							<p className="nf-muted">
+							<p className="nfields-muted">
 								{ __( 'Key:', 'normalized-fields' ) }{ ' ' }
-								<code className="nf-collection-key">
+								<code className="nfields-collection-key">
 									{ draft.key }
 								</code>
 							</p>
@@ -845,15 +856,15 @@ export default function CollectionBuilder( {
 							}
 						/>
 					</div>
-					<div className="nf-card nf-builder__card">
-						<div className="nf-builder__cardhead">
-							<h3 className="nf-builder__subheading">
+					<div className="nfields-card nfields-builder__card">
+						<div className="nfields-builder__cardhead">
+							<h3 className="nfields-builder__subheading">
 								{ __( 'Fields', 'normalized-fields' ) }
 							</h3>
 							<AddButton ctx={ ctx } parent={ [] } head />
 						</div>
 						{ draft.fields.length === 0 && (
-							<p className="nf-muted">
+							<p className="nfields-muted">
 								{ __(
 									'No fields yet. Add the first one.',
 									'normalized-fields'
@@ -869,13 +880,13 @@ export default function CollectionBuilder( {
 					</div>
 				</div>
 				<aside
-					className="nf-builder__side"
+					className="nfields-builder__side"
 					aria-label={ __(
 						'Collection settings',
 						'normalized-fields'
 					) }
 				>
-					{ window.nfAdmin?.ai && (
+					{ window.nfieldsAdmin?.ai && (
 						<RefineWithAi
 							getDraft={ () => ( {
 								...draft,
@@ -897,8 +908,8 @@ export default function CollectionBuilder( {
 							speak={ speak }
 						/>
 					) }
-					<div className="nf-card nf-builder__card">
-						<h3 className="nf-builder__subheading">
+					<div className="nfields-card nfields-builder__card">
+						<h3 className="nfields-builder__subheading">
 							{ __( 'Location', 'normalized-fields' ) }
 						</h3>
 						<LocationRules
@@ -908,8 +919,8 @@ export default function CollectionBuilder( {
 							}
 						/>
 					</div>
-					<div className="nf-card nf-builder__card">
-						<h3 className="nf-builder__subheading">
+					<div className="nfields-card nfields-builder__card">
+						<h3 className="nfields-builder__subheading">
 							{ __( 'Presentation', 'normalized-fields' ) }
 						</h3>
 						<PresentationCard
@@ -919,8 +930,8 @@ export default function CollectionBuilder( {
 							}
 						/>
 					</div>
-					<div className="nf-card nf-builder__card">
-						<h3 className="nf-builder__subheading">
+					<div className="nfields-card nfields-builder__card">
+						<h3 className="nfields-builder__subheading">
 							{ __( 'REST and AI', 'normalized-fields' ) }
 						</h3>
 						<RestCard
@@ -947,8 +958,8 @@ export default function CollectionBuilder( {
 					onRequestClose={ () => setTypeChanges( null ) }
 					size="medium"
 				>
-					<div className="nf-confirm">
-						<p className="nf-confirm__text">
+					<div className="nfields-confirm">
+						<p className="nfields-confirm__text">
 							{ onlyMultipleOff
 								? __(
 										'These fields now hold a single value. When you save, the first value of each list is kept and the others are removed. This cannot be undone.',
@@ -959,7 +970,7 @@ export default function CollectionBuilder( {
 										'normalized-fields'
 									) }
 						</p>
-						<ul className="nf-confirm__list">
+						<ul className="nfields-confirm__list">
 							{ typeChanges.map( ( f ) => (
 								<li key={ f.key }>
 									<strong>{ f.label }</strong>
@@ -988,7 +999,7 @@ export default function CollectionBuilder( {
 								</li>
 							) ) }
 						</ul>
-						<div className="nf-confirm__actions">
+						<div className="nfields-confirm__actions">
 							<Button
 								variant="tertiary"
 								onClick={ () => setTypeChanges( null ) }
@@ -1014,8 +1025,8 @@ export default function CollectionBuilder( {
 					</div>
 				</Modal>
 			) }
-			<div className="nf-builder__footer">
-				<span className="nf-builder__status">
+			<div className="nfields-builder__footer">
+				<span className="nfields-builder__status">
 					{ dirty
 						? __( 'Unsaved changes', 'normalized-fields' )
 						: __( 'All changes saved', 'normalized-fields' ) }

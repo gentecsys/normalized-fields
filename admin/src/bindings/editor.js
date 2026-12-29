@@ -18,12 +18,12 @@ import {
 } from './bindingsHelpers';
 
 /*
- * Editor side of the `nf/field` binding source. Values come from the `nf` field of the edited post entity, so a bound
+ * Editor side of the `nfields/field` binding source. Values come from the `nfields` field of the edited post entity, so a bound
  * block shows unsaved edits, and setValues edits the same entity: the values go out with the post save (PATCH on the
  * post route), nothing is saved on its own. Other objects (terms, users, options) keep the block's own text in the
  * editor; the front end still renders them. Options are read-only.
  */
-const fields = window.nfBindings?.fields ?? [];
+const fields = window.nfieldsBindings?.fields ?? [];
 const byName = Object.fromEntries( fields.map( ( f ) => [ f.name, f ] ) );
 
 /*
@@ -35,7 +35,7 @@ const NONE = {};
 register(
 	createReduxStore( LIVE_STORE, {
 		reducer( state = {}, action ) {
-			if ( 'NF_LIVE_MERGE' !== action.type ) {
+			if ( 'NFIELDS_LIVE_MERGE' !== action.type ) {
 				return state;
 			}
 			return {
@@ -48,7 +48,7 @@ register(
 		},
 		actions: {
 			merge: ( id, values ) => ( {
-				type: 'NF_LIVE_MERGE',
+				type: 'NFIELDS_LIVE_MERGE',
 				id: String( id ),
 				values,
 			} ),
@@ -74,7 +74,7 @@ function record( select, context ) {
 }
 
 /*
- * WordPress 7.0 undoes the first block edit by putting the whole `nf` map the post was read with into the edits. That
+ * WordPress 7.0 undoes the first block edit by putting the whole `nfields` map the post was read with into the edits. That
  * map is no edit: it would be sent with the post save and overwrite values saved since. Take it out again, as later
  * versions do.
  */
@@ -86,17 +86,17 @@ const watched = new Map();
  */
 function dropReadMaps() {
 	for ( const [ postType, postId ] of watched.values() ) {
-		const nf = dataSelect( 'core' ).getEntityRecordEdits(
+		const nfields = dataSelect( 'core' ).getEntityRecordEdits(
 			'postType',
 			postType,
 			postId
-		)?.nf;
-		if ( nf && readMaps.has( nf ) ) {
+		)?.nfields;
+		if ( nfields && readMaps.has( nfields ) ) {
 			dataDispatch( 'core' ).editEntityRecord(
 				'postType',
 				postType,
 				postId,
-				{ nf: undefined },
+				{ nfields: undefined },
 				{ undoIgnore: true }
 			);
 		}
@@ -104,17 +104,21 @@ function dropReadMaps() {
 }
 
 registerBlockBindingsSource( {
-	name: 'nf/field',
+	name: 'nfields/field',
 	label: __( 'NF field', 'normalized-fields' ),
 	usesContext: [ 'postId', 'postType' ],
 	getValues( { select, context, bindings } ) {
-		const nf = {
-			...( record( select, context )?.nf ?? {} ),
+		const nfields = {
+			...( record( select, context )?.nfields ?? {} ),
 			...select( LIVE_STORE ).values( context?.postId ),
 		};
 		const values = {};
 		for ( const [ attribute, binding ] of Object.entries( bindings ) ) {
-			const text = readBinding( nf, bindingArgs( binding ), attribute );
+			const text = readBinding(
+				nfields,
+				bindingArgs( binding ),
+				attribute
+			);
 			if ( text !== undefined ) {
 				values[ attribute ] = text;
 			}
@@ -130,9 +134,9 @@ registerBlockBindingsSource( {
 				'postType',
 				postType,
 				postId
-			)?.nf ?? {};
-		const read = record( select, context )?.nf;
-		const nf = { ...( read ?? {} ), ...pending };
+			)?.nfields ?? {};
+		const read = record( select, context )?.nfields;
+		const nfields = { ...( read ?? {} ), ...pending };
 		let edits = {};
 		for ( const [ attribute, binding ] of Object.entries( bindings ) ) {
 			const args = bindingArgs( binding );
@@ -145,7 +149,7 @@ registerBlockBindingsSource( {
 			edits = {
 				...edits,
 				...editedValue(
-					{ ...nf, ...edits },
+					{ ...nfields, ...edits },
 					args,
 					written[ attribute ]
 				),
@@ -160,7 +164,7 @@ registerBlockBindingsSource( {
 			}
 			watched.set( `${ postType }:${ postId }`, [ postType, postId ] );
 			dispatch( 'core' ).editEntityRecord( 'postType', postType, postId, {
-				nf: { ...pending, ...edits },
+				nfields: { ...pending, ...edits },
 			} );
 			// Plain values also replace what the panel last put in, so the block keeps the text being typed.
 			const plain = Object.fromEntries(

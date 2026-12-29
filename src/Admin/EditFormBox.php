@@ -7,26 +7,26 @@
 
 declare(strict_types=1);
 
-namespace NF\Admin;
+namespace NFields\Admin;
 
-use NF\Acf\LocalRegistry;
-use NF\Collections\Presentation;
+use NFields\Acf\LocalRegistry;
+use NFields\Collections\Presentation;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Adds a meta box per matching collection, titled by the collection and placed by its presentation settings
  * (after the title, in the main column or in the sidebar; boxed or seamless; ordered by `menu_order`), and loads the
- * form script there. One form drives every box; it reads and saves through the `nf/v1/admin/objects` routes, so this
+ * form script there. One form drives every box; it reads and saves through the `nfields/v1/admin/objects` routes, so this
  * class does no field work.
  */
 final class EditFormBox {
 
-	public const HANDLE = 'nf-edit-form';
-	public const BOX_ID = 'nf-edit-form';
+	public const HANDLE = 'nfields-edit-form';
+	public const BOX_ID = 'nfields-edit-form';
 
 	/** Meta box context printed right after the title in the classic editor. */
-	public const AFTER_TITLE = 'nf_after_title';
+	public const AFTER_TITLE = 'nfields_after_title';
 
 	/**
 	 * Hidden screen elements of the collections on this screen (classic editor).
@@ -91,9 +91,9 @@ final class EditFormBox {
 				// In the sidebar, and in the block editor's main column (a plain white panel), a seamless box keeps
 				// its inner spacing, so fields do not touch the edges.
 				$extra = match ( true ) {
-					'side' === $context => array( 'nf-seamless', 'nf-seamless--side' ),
-					$block              => array( 'nf-seamless', 'nf-seamless--inset' ),
-					default             => array( 'nf-seamless' ),
+					'side' === $context => array( 'nfields-seamless', 'nfields-seamless--side' ),
+					$block              => array( 'nfields-seamless', 'nfields-seamless--inset' ),
+					default             => array( 'nfields-seamless' ),
 				};
 				add_filter(
 					'postbox_classes_' . $post_type . '_' . $id,
@@ -121,7 +121,7 @@ final class EditFormBox {
 	 * @return void
 	 */
 	public function afterTitle( \WP_Post $post ): void {
-		echo '<div id="nf-after-title" class="nf-after-title">';
+		echo '<div id="nfields-after-title" class="nfields-after-title">';
 		do_meta_boxes( get_current_screen(), self::AFTER_TITLE, $post );
 		echo '</div>';
 	}
@@ -137,9 +137,9 @@ final class EditFormBox {
 		}
 		$selectors = array_map( static fn( string $item ): string => Presentation::HIDE[ $item ], $this->hide );
 		// Fixed selectors from Presentation::HIDE only.
-		wp_register_style( 'nf-hide-on-screen', false, array(), NF_VERSION );
-		wp_add_inline_style( 'nf-hide-on-screen', implode( ', ', $selectors ) . ' { display: none !important; }' );
-		wp_print_styles( array( 'nf-hide-on-screen' ) );
+		wp_register_style( 'nfields-hide-on-screen', false, array(), NFIELDS_VERSION );
+		wp_add_inline_style( 'nfields-hide-on-screen', implode( ', ', $selectors ) . ' { display: none !important; }' );
+		wp_print_styles( array( 'nfields-hide-on-screen' ) );
 	}
 
 	/**
@@ -153,7 +153,7 @@ final class EditFormBox {
 		$args = (array) ( $box['args'] ?? array() );
 		$look = (array) ( $args['look'] ?? array() );
 		printf(
-			'<div class="nf-edit-form-mount" data-type="post" data-id="%1$s" data-collection="%2$s" data-label="%3$s" data-instructions="%4$s"></div>',
+			'<div class="nfields-edit-form-mount" data-type="post" data-id="%1$s" data-collection="%2$s" data-label="%3$s" data-instructions="%4$s"></div>',
 			esc_attr( (string) absint( $post->ID ) ),
 			esc_attr( (string) ( $args['collection'] ?? '' ) ),
 			esc_attr( (string) ( $look['label_placement'] ?? 'top' ) ),
@@ -187,13 +187,13 @@ final class EditFormBox {
 	 * @return bool
 	 */
 	public static function aiFill( string $post_type, ?\Closure $connected = null ): bool {
-		if ( ! current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) ) {
+		if ( ! current_user_can( \NFields\Rest\AdminCollectionsController::CAPABILITY ) ) {
 			return false;
 		}
-		if ( ! ( new \NF\Ai\FieldGuard( new \NF\Ai\AiSettings() ) )->allowsPostType( $post_type ) ) {
+		if ( ! ( new \NFields\Ai\FieldGuard( new \NFields\Ai\AiSettings() ) )->allowsPostType( $post_type ) ) {
 			return false;
 		}
-		return null !== $connected ? $connected() : \NF\Ai\CoreModel::connected();
+		return null !== $connected ? $connected() : \NFields\Ai\CoreModel::connected();
 	}
 
 	/**
@@ -215,7 +215,7 @@ final class EditFormBox {
 		wp_enqueue_script( self::HANDLE, $url . 'edit-form.js', $asset['dependencies'], (string) $asset['version'], true );
 		wp_add_inline_script(
 			self::HANDLE,
-			'window.nfAdmin = window.nfAdmin || {}; window.nfAdmin.site = Object.assign( window.nfAdmin.site || {}, { dateFormats: ' . wp_json_encode( ( new \NF\Core\PluginSettings() )->effective() ) . ' } ); window.nfAdmin.aiFill = ' . wp_json_encode( null !== $post_type && self::aiFill( $post_type ) ) . ';',
+			'window.nfieldsAdmin = window.nfieldsAdmin || {}; window.nfieldsAdmin.site = Object.assign( window.nfieldsAdmin.site || {}, { dateFormats: ' . wp_json_encode( ( new \NFields\Core\PluginSettings() )->effective() ) . ' } ); window.nfieldsAdmin.aiFill = ' . wp_json_encode( null !== $post_type && self::aiFill( $post_type ) ) . ';',
 			'before'
 		);
 		wp_set_script_translations( self::HANDLE, 'normalized-fields' );

@@ -5,10 +5,10 @@
  * @package NF
  */
 
-use NF\Migration\ObjectPortJob;
+use NFields\Migration\ObjectPortJob;
 
-require_once __DIR__ . '/class-nf-test-port-source.php';
-require_once __DIR__ . '/class-nf-test-port-copier.php';
+require_once __DIR__ . '/class-nfields-test-port-source.php';
+require_once __DIR__ . '/class-nfields-test-port-copier.php';
 
 /**
  * Job tests with doubles: no ACF needed.
@@ -18,24 +18,24 @@ class ObjectPortJobTest extends WP_UnitTestCase {
 	/**
 	 * Source double.
 	 *
-	 * @var NF_Test_Port_Source
+	 * @var NFIELDS_Test_Port_Source
 	 */
-	private NF_Test_Port_Source $source;
+	private NFIELDS_Test_Port_Source $source;
 
 	/**
 	 * Copier double.
 	 *
-	 * @var NF_Test_Port_Copier
+	 * @var NFIELDS_Test_Port_Copier
 	 */
-	private NF_Test_Port_Copier $copier;
+	private NFIELDS_Test_Port_Copier $copier;
 
 	/**
 	 * One portable collection.
 	 */
 	public function set_up() {
 		parent::set_up();
-		$this->source       = new NF_Test_Port_Source();
-		$this->copier       = new NF_Test_Port_Copier();
+		$this->source       = new NFIELDS_Test_Port_Source();
+		$this->copier       = new NFIELDS_Test_Port_Copier();
 		$this->source->data = array(
 			array(
 				'key'    => 'group_a',
@@ -167,10 +167,10 @@ class ObjectPortJobTest extends WP_UnitTestCase {
 	 * Every ID the job builds decodes to the matching object type in the bridge.
 	 */
 	public function test_ids_decode_in_bridge() {
-		$this->assertSame( \NF\Storage\ObjectType::Term, \NF\Acf\Bridge::decode( 'term_5' )[0] );
-		$this->assertSame( \NF\Storage\ObjectType::User, \NF\Acf\Bridge::decode( 'user_5' )[0] );
-		$this->assertSame( \NF\Storage\ObjectType::Comment, \NF\Acf\Bridge::decode( 'comment_5' )[0] );
-		$this->assertSame( \NF\Storage\ObjectType::Option, \NF\Acf\Bridge::decode( 'options' )[0] );
-		$this->assertNull( \NF\Acf\Bridge::decode( 'site_settings' ) );
+		$this->assertSame( \NFields\Storage\ObjectType::Term, \NFields\Acf\Bridge::decode( 'term_5' )[0] );
+		$this->assertSame( \NFields\Storage\ObjectType::User, \NFields\Acf\Bridge::decode( 'user_5' )[0] );
+		$this->assertSame( \NFields\Storage\ObjectType::Comment, \NFields\Acf\Bridge::decode( 'comment_5' )[0] );
+		$this->assertSame( \NFields\Storage\ObjectType::Option, \NFields\Acf\Bridge::decode( 'options' )[0] );
+		$this->assertNull( \NFields\Acf\Bridge::decode( 'site_settings' ) );
 	}
 }

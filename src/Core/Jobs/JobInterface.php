@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Core\Jobs;
+namespace NFields\Core\Jobs;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 interface JobInterface {
 
 	/**
-	 * Job type, used in the job id and in WP-CLI (`wp nf job run <key>`).
+	 * Job type, used in the job id and in WP-CLI (`wp nfields job run <key>`).
 	 *
 	 * @return string
 	 */

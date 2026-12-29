@@ -1,19 +1,19 @@
 <?php
 /**
- * `nf/v1/admin/tools/meta-backups`: list, restore and delete the meta rows moved out at standalone.
+ * `nfields/v1/admin/tools/meta-backups`: list, restore and delete the meta rows moved out at standalone.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Install\Upgrader;
-use NF\Migration\MetaBackup;
+use NFields\Install\Upgrader;
+use NFields\Migration\MetaBackup;
 
 /**
- * The admin side of `wp nf meta-backup`. Administrators only.
+ * The admin side of `wp nfields meta-backup`. Administrators only.
  */
 final class AdminMetaBackupController {
 
@@ -108,15 +108,15 @@ final class AdminMetaBackupController {
 	 */
 	public function restore( \WP_REST_Request $request ) {
 		if ( ! Upgrader::isCurrent() ) {
-			return new \WP_Error( 'nf_schema_behind', __( 'The NF database needs an update first.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_schema_behind', __( 'The NF database needs an update first.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$collection = $this->known( (string) $request['collection'] );
 		if ( null === $collection ) {
-			return new \WP_Error( 'nf_backup_not_found', __( 'There is no backup for that collection.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_backup_not_found', __( 'There is no backup for that collection.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$report = $this->backup->restore( $collection );
 		if ( null === $report ) {
-			return new \WP_Error( 'nf_schema_behind', __( 'The NF database needs an update first.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_schema_behind', __( 'The NF database needs an update first.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$skipped = array();
 		foreach ( array_slice( $report['skipped'], 0, self::SKIPPED_SHOWN ) as $row ) {
@@ -145,11 +145,11 @@ final class AdminMetaBackupController {
 	 */
 	public function delete( \WP_REST_Request $request ) {
 		if ( ! Upgrader::isCurrent() ) {
-			return new \WP_Error( 'nf_schema_behind', __( 'The NF database needs an update first.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_schema_behind', __( 'The NF database needs an update first.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$collection = $this->known( (string) $request['collection'] );
 		if ( null === $collection ) {
-			return new \WP_Error( 'nf_backup_not_found', __( 'There is no backup for that collection.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_backup_not_found', __( 'There is no backup for that collection.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		return $this->respond(
 			array(
@@ -181,7 +181,7 @@ final class AdminMetaBackupController {
 	 */
 	private function listing(): array {
 		$out   = array();
-		$repo  = new \NF\Collections\CollectionRepository();
+		$repo  = new \NFields\Collections\CollectionRepository();
 		$known = $repo->all();
 		foreach ( $this->backup->lists() as $row ) {
 			$user  = $row['taken_by'] > 0 ? get_userdata( $row['taken_by'] ) : false;

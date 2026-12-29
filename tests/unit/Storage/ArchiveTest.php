@@ -5,11 +5,11 @@
  * @package NF
  */
 
-use NF\Storage\Archive;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Storage\Archive;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Snapshots live outside the typed tables; restore writes them back.
@@ -37,10 +37,10 @@ class ArchiveTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		$db     = nf_db();
+		NFields\Install\Schema::install();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t23%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t23%' ) );
 		$fields->flush();
 		$fields->register( 'field_t23_title', 'title', DataTable::Str );
 		$fields->register( 'field_t23_rel', 'related', DataTable::Int, true );

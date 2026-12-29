@@ -5,12 +5,12 @@
  * @package NF
  */
 
-use NF\Backend\BackendStatus;
-use NF\Backend\Pgsql\ArrayBreakerStore;
-use NF\Backend\Pgsql\CircuitBreaker;
-use NF\Backend\Pgsql\PgsqlConfig;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Backend\ProviderPresets;
+use NFields\Backend\BackendStatus;
+use NFields\Backend\Pgsql\ArrayBreakerStore;
+use NFields\Backend\Pgsql\CircuitBreaker;
+use NFields\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Backend\ProviderPresets;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -52,10 +52,10 @@ class BackendStatusTest extends TestCase {
 	public function test_sources(): void {
 		$report = $this->makeStatus(
 			array(
-				'NF_PGSQL_HOST' => 'db.example.com',
-				'NF_PGSQL_URL'  => 'postgresql://u:secret@ignored.example.com:6543/nfdb?sslmode=verify-ca',
+				'NFIELDS_PGSQL_HOST' => 'db.example.com',
+				'NFIELDS_PGSQL_URL'  => 'postgresql://u:secret@ignored.example.com:6543/nfdb?sslmode=verify-ca',
 			),
-			array( 'NF_PGSQL_USER' => 'env_user' )
+			array( 'NFIELDS_PGSQL_USER' => 'env_user' )
 		)->report();
 		$s      = $report['settings'];
 		$this->assertSame( 'pgsql', $report['backend'] );
@@ -77,8 +77,8 @@ class BackendStatusTest extends TestCase {
 	public function test_password_and_url_never_shown(): void {
 		$report = $this->makeStatus(
 			array(
-				'NF_PGSQL_PASSWORD' => 'hunter2-secret',
-				'NF_PGSQL_URL'      => 'postgresql://u:url-secret-pw@db.example.com/nfdb?sslmode=verify-full',
+				'NFIELDS_PGSQL_PASSWORD' => 'hunter2-secret',
+				'NFIELDS_PGSQL_URL'      => 'postgresql://u:url-secret-pw@db.example.com/nfdb?sslmode=verify-full',
 			)
 		)->report();
 		$json   = $this->json( $report );
@@ -95,11 +95,11 @@ class BackendStatusTest extends TestCase {
 	public function test_error_is_redacted(): void {
 		$report = $this->makeStatus(
 			array(
-				'NF_PGSQL_HOST'     => 'db.example.com',
-				'NF_PGSQL_DBNAME'   => 'nf',
-				'NF_PGSQL_USER'     => 'u',
-				'NF_PGSQL_PASSWORD' => 'pw-secret-1',
-				'NF_PGSQL_SSLMODE'  => 'disable',
+				'NFIELDS_PGSQL_HOST'     => 'db.example.com',
+				'NFIELDS_PGSQL_DBNAME'   => 'nfields',
+				'NFIELDS_PGSQL_USER'     => 'u',
+				'NFIELDS_PGSQL_PASSWORD' => 'pw-secret-1',
+				'NFIELDS_PGSQL_SSLMODE'  => 'disable',
 			)
 		)->report();
 		$this->assertTrue( $report['configured'] );
@@ -111,14 +111,14 @@ class BackendStatusTest extends TestCase {
 	 * The breaker state comes through the connection.
 	 */
 	public function test_breaker_state(): void {
-		$config     = new PgsqlConfig( '127.0.0.1', 'nf', 'u', 'p', 5432, 'disable' );
+		$config     = new PgsqlConfig( '127.0.0.1', 'nfields', 'u', 'p', 5432, 'disable' );
 		$connection = new PgsqlConnection( $config, new CircuitBreaker( new ArrayBreakerStore(), 3, 30, 10 ) );
 		$constants  = array(
-			'NF_PGSQL_HOST'     => '127.0.0.1',
-			'NF_PGSQL_DBNAME'   => 'nf',
-			'NF_PGSQL_USER'     => 'u',
-			'NF_PGSQL_PASSWORD' => 'p',
-			'NF_PGSQL_SSLMODE'  => 'disable',
+			'NFIELDS_PGSQL_HOST'     => '127.0.0.1',
+			'NFIELDS_PGSQL_DBNAME'   => 'nfields',
+			'NFIELDS_PGSQL_USER'     => 'u',
+			'NFIELDS_PGSQL_PASSWORD' => 'p',
+			'NFIELDS_PGSQL_SSLMODE'  => 'disable',
 		);
 		$report     = $this->makeStatus( $constants, array(), static fn(): PgsqlConnection => $connection )->report();
 		$this->assertSame(
@@ -192,14 +192,14 @@ class BackendStatusTest extends TestCase {
 				'sslrootcert' => '/etc/ca.pem',
 			)
 		);
-		$this->assertStringContainsString( "define( 'NF_PGSQL_HOST', 'db.example.com' );", $snippet );
-		$this->assertStringContainsString( "define( 'NF_PGSQL_PORT', 5433 );", $snippet );
-		$this->assertStringContainsString( "define( 'NF_PGSQL_SSLROOTCERT', '/etc/ca.pem' );", $snippet );
-		$this->assertStringNotContainsString( "define( 'NF_PGSQL_PASSWORD'", $snippet, 'A password define would hide the environment and the URL.' );
-		$this->assertStringContainsString( '// NF_PGSQL_PASSWORD: set it in the server environment', $snippet );
+		$this->assertStringContainsString( "define( 'NFIELDS_PGSQL_HOST', 'db.example.com' );", $snippet );
+		$this->assertStringContainsString( "define( 'NFIELDS_PGSQL_PORT', 5433 );", $snippet );
+		$this->assertStringContainsString( "define( 'NFIELDS_PGSQL_SSLROOTCERT', '/etc/ca.pem' );", $snippet );
+		$this->assertStringNotContainsString( "define( 'NFIELDS_PGSQL_PASSWORD'", $snippet, 'A password define would hide the environment and the URL.' );
+		$this->assertStringContainsString( '// NFIELDS_PGSQL_PASSWORD: set it in the server environment', $snippet );
 		$this->assertStringContainsString( "'verify-full'", $snippet );
-		$this->assertStringNotContainsString( 'NF_PGSQL_URL', $snippet );
-		$this->assertStringContainsString( 'Remove every NF_PGSQL_*', ProviderPresets::snippet( 'mysql' ) );
+		$this->assertStringNotContainsString( 'NFIELDS_PGSQL_URL', $snippet );
+		$this->assertStringContainsString( 'Remove every NFIELDS_PGSQL_*', ProviderPresets::snippet( 'mysql' ) );
 	}
 
 	/**

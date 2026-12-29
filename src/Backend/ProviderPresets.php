@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Backend;
+namespace NFields\Backend;
 
 use InvalidArgumentException;
 
@@ -35,7 +35,7 @@ final class ProviderPresets {
 	 */
 	public static function all(): array {
 		return array(
-			self::MYSQL    => self::preset( __( 'MySQL / MariaDB', 'normalized-fields' ), false, '', 0, '', '', 'none', '', __( 'The default. NF keeps its tables in the WordPress database and needs no connection settings. Remove any NF_PGSQL_* settings from wp-config.php and the environment to use it.', 'normalized-fields' ) ),
+			self::MYSQL    => self::preset( __( 'MySQL / MariaDB', 'normalized-fields' ), false, '', 0, '', '', 'none', '', __( 'The default. NF keeps its tables in the WordPress database and needs no connection settings. Remove any NFIELDS_PGSQL_* settings from wp-config.php and the environment to use it.', 'normalized-fields' ) ),
 			self::NEON     => self::preset( __( 'Neon', 'normalized-fields' ), true, 'ep-your-endpoint-pooler.your-region.aws.neon.tech', 5432, 'neondb', 'your_role', 'verify-full', '', __( 'Use the pooled host (the name contains -pooler). Persistent connections stay off behind the pooler. With no CA path, NF checks the certificate against the trusted certificates on this server.', 'normalized-fields' ) ),
 			self::SUPABASE => self::preset( __( 'Supabase', 'normalized-fields' ), true, 'aws-0-your-region.pooler.supabase.com', 6543, 'postgres', 'postgres.your_project_ref', 'verify-full', '', __( 'Use the pooler host. The role name carries the project reference. Persistent connections stay off.', 'normalized-fields' ) ),
 			self::RDS      => self::preset( __( 'Amazon RDS', 'normalized-fields' ), true, 'your-instance.xxxxxxxx.your-region.rds.amazonaws.com', 5432, 'postgres', 'your_role', 'verify-full', '/path/to/global-bundle.pem', __( 'Download the RDS CA bundle to the server and give its path.', 'normalized-fields' ) ), // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- A sample database host name, nothing is loaded from it.
@@ -58,7 +58,7 @@ final class ProviderPresets {
 		}
 		$preset = $presets[ $provider ];
 		if ( ! $preset['pgsql'] ) {
-			return "// MySQL / MariaDB is the default. Remove every NF_PGSQL_* define from this file\n// and unset NF_PGSQL_* in the server environment.\n";
+			return "// MySQL / MariaDB is the default. Remove every NFIELDS_PGSQL_* define from this file\n// and unset NFIELDS_PGSQL_* in the server environment.\n";
 		}
 		$host = self::value( $values, 'host', '' !== $preset['host'] ? $preset['host'] : 'your-host' );
 		$port = self::value( $values, 'port', (string) $preset['port'] );
@@ -69,18 +69,18 @@ final class ProviderPresets {
 			throw new InvalidArgumentException( 'Invalid port.' );
 		}
 		$lines   = array();
-		$lines[] = "define( 'NF_PGSQL_HOST', '" . $host . "' );";
-		$lines[] = "define( 'NF_PGSQL_PORT', " . (int) $port . ' );';
-		$lines[] = "define( 'NF_PGSQL_DBNAME', '" . $name . "' );";
-		$lines[] = "define( 'NF_PGSQL_USER', '" . $user . "' );";
-		// No define for the password: NF reads NF_PGSQL_PASSWORD from the server environment by itself, and a constant
+		$lines[] = "define( 'NFIELDS_PGSQL_HOST', '" . $host . "' );";
+		$lines[] = "define( 'NFIELDS_PGSQL_PORT', " . (int) $port . ' );';
+		$lines[] = "define( 'NFIELDS_PGSQL_DBNAME', '" . $name . "' );";
+		$lines[] = "define( 'NFIELDS_PGSQL_USER', '" . $user . "' );";
+		// No define for the password: NF reads NFIELDS_PGSQL_PASSWORD from the server environment by itself, and a constant
 		// would win over the environment and the URL, so a missing variable would become an empty password.
-		$lines[] = '// NF_PGSQL_PASSWORD: set it in the server environment (or a secret manager), not in this file.';
-		$lines[] = "define( 'NF_PGSQL_SSLMODE', '" . $preset['sslmode'] . "' );";
+		$lines[] = '// NFIELDS_PGSQL_PASSWORD: set it in the server environment (or a secret manager), not in this file.';
+		$lines[] = "define( 'NFIELDS_PGSQL_SSLMODE', '" . $preset['sslmode'] . "' );";
 		if ( '' !== $cert ) {
-			$lines[] = "define( 'NF_PGSQL_SSLROOTCERT', '" . $cert . "' );";
+			$lines[] = "define( 'NFIELDS_PGSQL_SSLROOTCERT', '" . $cert . "' );";
 		}
-		$lines[] = "define( 'NF_PGSQL_PERSISTENT', false );";
+		$lines[] = "define( 'NFIELDS_PGSQL_PERSISTENT', false );";
 		return implode( "\n", $lines ) . "\n";
 	}
 

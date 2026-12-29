@@ -12,11 +12,11 @@ A standalone, ACF-compatible WordPress plugin that stores field data in typed, p
 - Documentation: [wiki](https://github.com/gentecsys/normalized-fields/wiki)
 - Cron setup (needed for background jobs): [docs/cron.md](docs/cron.md)
 - Caching (object cache, page caches, hooks): [docs/caching.md](docs/caching.md)
-- AI agents: [docs/ai-agents.md](docs/ai-agents.md) lists the abilities an agent can call; `wp nf abilities guide` regenerates it
+- AI agents: [docs/ai-agents.md](docs/ai-agents.md) lists the abilities an agent can call; `wp nfields abilities guide` regenerates it
 
 ## Installation
 
-**Zip:** upload it under Plugins > Add New > Upload Plugin, and activate it. If the admin asks for a database update, start it there or run `wp nf upgrade`. A checkout of this repository needs `composer install` and `npm ci && npm run build` first.
+**Zip:** upload it under Plugins > Add New > Upload Plugin, and activate it. If the admin asks for a database update, start it there or run `wp nfields upgrade`. A checkout of this repository needs `composer install` and `npm ci && npm run build` first.
 
 **Composer:** the package is on [Packagist](https://packagist.org/packages/gentecsys/normalized-fields), of the type `wordpress-plugin`:
 

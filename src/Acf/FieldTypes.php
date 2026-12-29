@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
 /**
  * Registered field type instances by name. Built-in types are descriptors (name, label, category); plugin types are the instances they register.

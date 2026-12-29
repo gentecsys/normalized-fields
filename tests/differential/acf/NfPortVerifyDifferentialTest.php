@@ -10,14 +10,14 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Install\Schema;
-use NF\Migration\AcfCopier;
-use NF\Migration\PortVerifier;
-use NF\Plugin;
-use NF\Storage\ObjectType;
-use NF\Storage\RowSortRule;
+use NFields\Install\Schema;
+use NFields\Migration\AcfCopier;
+use NFields\Migration\PortVerifier;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
+use NFields\Storage\RowSortRule;
 use PHPUnit\Framework\TestCase;
 
 final class NfPortVerifyDifferentialTest extends TestCase {
@@ -216,7 +216,7 @@ final class NfPortVerifyDifferentialTest extends TestCase {
 		$this->assertSame( array(), $this->verifier()->verify( self::$id, $this->fields() ) );
 	}
 
-	public function test_changed_nf_values_are_reported(): void {
+	public function test_changed_nfields_values_are_reported(): void {
 		$this->save();
 		$rows            = Plugin::store()->getRows( ObjectType::Post, self::$id, self::SERIES );
 		$rows[1]['room'] = 'Room 99';

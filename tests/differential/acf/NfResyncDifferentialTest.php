@@ -1,19 +1,19 @@
 <?php
 /**
  * Re-sync after a manual upgrade, through real ACF: values ACF saved while the NF schema was behind are
- * copied into NF when the upgrade finishes (`nf/upgraded`), including Series, groups and clones.
+ * copied into NF when the upgrade finishes (`nfields/upgraded`), including Series, groups and clones.
  *
  * @package NormalizedFields
  */
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Install\Schema;
-use NF\Install\Upgrader;
-use NF\Plugin;
-use NF\Storage\ObjectType;
+use NFields\Install\Schema;
+use NFields\Install\Upgrader;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
 use PHPUnit\Framework\TestCase;
 
 final class NfResyncDifferentialTest extends TestCase {
@@ -85,8 +85,8 @@ final class NfResyncDifferentialTest extends TestCase {
 	}
 
 	public static function tearDownAfterClass(): void {
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfrs%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfrs%' ) );
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		delete_option( Upgrader::NEEDS_RESYNC );
 		wp_cache_flush();
@@ -139,7 +139,7 @@ final class NfResyncDifferentialTest extends TestCase {
 	 * @param string $key Field key.
 	 * @return mixed
 	 */
-	private function nf( int $id, string $key ): mixed {
+	private function nfields( int $id, string $key ): mixed {
 		try {
 			return Plugin::store()->get( ObjectType::Post, $id, $key );
 		} catch ( \InvalidArgumentException $e ) {
@@ -149,17 +149,17 @@ final class NfResyncDifferentialTest extends TestCase {
 
 	public function test_values_saved_while_behind_are_copied_after_the_upgrade(): void {
 		$id = $this->save_behind( 'T' );
-		$this->assertContains( 'unregistered', array( $this->nf( $id, 'field_nfrs_title' ), null ), 'Nothing written while behind' );
+		$this->assertContains( 'unregistered', array( $this->nfields( $id, 'field_nfrs_title' ), null ), 'Nothing written while behind' );
 		$flag = get_option( Upgrader::NEEDS_RESYNC );
 		$this->assertSame( array( (string) $id ), $flag['objects'] );
 
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
-		do_action( 'nf/upgraded', Upgrader::SCHEMA_VERSION - 1, Upgrader::SCHEMA_VERSION ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/upgraded', Upgrader::SCHEMA_VERSION - 1, Upgrader::SCHEMA_VERSION ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 
-		$this->assertSame( 'T', $this->nf( $id, 'field_nfrs_title' ) );
+		$this->assertSame( 'T', $this->nfields( $id, 'field_nfrs_title' ) );
 		$this->assertSame( array( 'A', 'B' ), array_column( Plugin::store()->getRows( ObjectType::Post, $id, 'field_nfrs_rows' ), 'room' ) );
-		$this->assertSame( array( 'note' => 'n-T' ), $this->nf( $id, 'field_nfrs_box' ) );
-		$this->assertSame( 'c-T', $this->nf( $id, 'field_nfrs_clone_field_nfrs_title' ), 'Seamless clone keeps its own NF field' );
+		$this->assertSame( array( 'note' => 'n-T' ), $this->nfields( $id, 'field_nfrs_box' ) );
+		$this->assertSame( 'c-T', $this->nfields( $id, 'field_nfrs_clone_field_nfrs_title' ), 'Seamless clone keeps its own NF field' );
 		$this->assertFalse( get_option( Upgrader::NEEDS_RESYNC ), 'Flag cleared' );
 	}
 
@@ -168,11 +168,11 @@ final class NfResyncDifferentialTest extends TestCase {
 		$b = $this->save_behind( 'B' );
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		$this->assertSame( 1, Plugin::bridge()->resync( 1 ) );
-		$this->assertSame( 'A', $this->nf( $a, 'field_nfrs_title' ) );
+		$this->assertSame( 'A', $this->nfields( $a, 'field_nfrs_title' ) );
 		$this->assertSame( array( (string) $b ), get_option( Upgrader::NEEDS_RESYNC )['objects'] );
 		$this->assertSame( 1, Upgrader::resyncPending()['count'] );
 		Plugin::bridge()->resync( 0 );
-		$this->assertSame( 'B', $this->nf( $b, 'field_nfrs_title' ) );
+		$this->assertSame( 'B', $this->nfields( $b, 'field_nfrs_title' ) );
 		$this->assertNull( Upgrader::resyncPending() );
 	}
 
@@ -183,20 +183,20 @@ final class NfResyncDifferentialTest extends TestCase {
 		update_post_meta( $id, '_other_thing', 'field_nfrs_not_loaded' );
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		$this->assertSame( 0, Plugin::bridge()->resync( 0 ) );
-		$this->assertSame( 'T', $this->nf( $id, 'field_nfrs_title' ), 'Loaded fields are still copied' );
-		$this->assertSame( array( (string) $id ), get_option( Upgrader::NEEDS_RESYNC )['objects'], 'Kept for wp nf resync' );
+		$this->assertSame( 'T', $this->nfields( $id, 'field_nfrs_title' ), 'Loaded fields are still copied' );
+		$this->assertSame( array( (string) $id ), get_option( Upgrader::NEEDS_RESYNC )['objects'], 'Kept for wp nfields resync' );
 	}
 
 	public function test_value_deleted_while_behind_is_removed(): void {
 		$id = $this->save_behind( 'T' );
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		Plugin::bridge()->resync( 0 );
-		$this->assertSame( 'T', $this->nf( $id, 'field_nfrs_title' ) );
+		$this->assertSame( 'T', $this->nfields( $id, 'field_nfrs_title' ) );
 
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION - 1 );
 		delete_field( 'nfrs_title', $id );
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		Plugin::bridge()->resync( 0 );
-		$this->assertNull( $this->nf( $id, 'field_nfrs_title' ) );
+		$this->assertNull( $this->nfields( $id, 'field_nfrs_title' ) );
 	}
 }

@@ -7,8 +7,8 @@
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, NormalizedArrays, Universal.WhiteSpace.PrecisionAlignment
 
-use NF\Collections\CollectionSanitizer;
-use NF\SchemaIO\SchemaReader;
+use NFields\Collections\CollectionSanitizer;
+use NFields\SchemaIO\SchemaReader;
 
 /**
  * Formats, validation, unknown types and flexible content.
@@ -57,7 +57,7 @@ class SchemaReaderTest extends WP_UnitTestCase {
 	public function test_all_formats(): void {
 		$g = $this->group();
 		foreach ( array(
-			array( 'nf_schema_version' => 1, 'collections' => array( $g ) ),
+			array( 'nfields_schema_version' => 1, 'collections' => array( $g ) ),
 			array( $g ),
 			$g,
 		) as $data ) {
@@ -94,12 +94,12 @@ class SchemaReaderTest extends WP_UnitTestCase {
 		$this->assertFalse( $reader->read( 'nope' )['ok'] );
 		$this->assertFalse( $reader->read( '"x"' )['ok'] );
 		$this->assertFalse( $reader->read( str_repeat( ' ', SchemaReader::MAX_BYTES + 1 ) )['ok'] );
-		$this->assertFalse( $this->read( array( 'nf_schema_version' => 2, 'collections' => array() ) )['ok'] );
+		$this->assertFalse( $this->read( array( 'nfields_schema_version' => 2, 'collections' => array() ) )['ok'] );
 		$this->assertFalse( $this->read( array( 'a' => 'b' ) )['ok'] );
 	}
 
 	/**
-	 * Key, title, location, nf block and name rules.
+	 * Key, title, location, nfields block and name rules.
 	 *
 	 * @dataProvider invalid_groups
 	 *
@@ -120,42 +120,42 @@ class SchemaReaderTest extends WP_UnitTestCase {
 	public function invalid_groups(): array {
 		$f = fn( array $field ) => $this->group( array( 'fields' => array( array_merge( array( 'key' => 'field_a', 'name' => 'a', 'type' => 'text' ), $field ) ) ) );
 		return array(
-			'group key'     => array( $this->group( array( 'key' => 'events' ) ) ),
-			'no title'      => array( $this->group( array( 'title' => ' ' ) ) ),
-			'fields shape'  => array( $this->group( array( 'fields' => 'x' ) ) ),
-			'location'      => array( $this->group( array( 'location' => array( array( array( 'param' => 'a', 'operator' => '>', 'value' => 'b' ) ) ) ) ) ),
-			'bad hash'      => array( $this->group( array( 'nf_hash' => 'md5:1' ) ) ),
-			'field key'     => array( $f( array( 'key' => 'a' ) ) ),
-			'no name'       => array( $f( array( 'name' => null ) ) ),
-			'no type'       => array( $f( array( 'type' => '' ) ) ),
-			'choices'       => array( $f( array( 'choices' => 'x' ) ) ),
-			'unknown nf'    => array( $f( array( 'nf' => array( 'bogus' => true ) ) ) ),
-			'slot'          => array( $f( array( 'nf' => array( 'slot' => 'z9' ) ) ) ),
-			'storage'       => array( $f( array( 'nf' => array( 'storage' => 'json' ) ) ) ),
-			'sort mode'     => array( $f( array( 'nf' => array( 'sort' => array( 'mode' => 'x' ) ) ) ) ),
-			'rollup'        => array( $f( array( 'nf' => array( 'rollups' => array( 'sum:a' ) ) ) ) ),
-			'field type'    => array( $f( array( 'sub_fields' => 'x' ) ) ),
-			'key newline'   => array( $f( array( 'key' => "field_a\n" ) ) ),
-			'menu order'    => array( $this->group( array( 'menu_order' => 'first' ) ) ),
-			'sort shape'    => array( $f( array( 'nf' => array( 'sort' => 'asc' ) ) ) ),
-			'rollups shape' => array( $f( array( 'nf' => array( 'rollups' => 'min:a' ) ) ) ),
-			'filterable'    => array( $f( array( 'nf' => array( 'filterable' => 'yes' ) ) ) ),
+			'group key'       => array( $this->group( array( 'key' => 'events' ) ) ),
+			'no title'        => array( $this->group( array( 'title' => ' ' ) ) ),
+			'fields shape'    => array( $this->group( array( 'fields' => 'x' ) ) ),
+			'location'        => array( $this->group( array( 'location' => array( array( array( 'param' => 'a', 'operator' => '>', 'value' => 'b' ) ) ) ) ) ),
+			'bad hash'        => array( $this->group( array( 'nfields_hash' => 'md5:1' ) ) ),
+			'field key'       => array( $f( array( 'key' => 'a' ) ) ),
+			'no name'         => array( $f( array( 'name' => null ) ) ),
+			'no type'         => array( $f( array( 'type' => '' ) ) ),
+			'choices'         => array( $f( array( 'choices' => 'x' ) ) ),
+			'unknown nfields' => array( $f( array( 'nfields' => array( 'bogus' => true ) ) ) ),
+			'slot'            => array( $f( array( 'nfields' => array( 'slot' => 'z9' ) ) ) ),
+			'storage'         => array( $f( array( 'nfields' => array( 'storage' => 'json' ) ) ) ),
+			'sort mode'       => array( $f( array( 'nfields' => array( 'sort' => array( 'mode' => 'x' ) ) ) ) ),
+			'rollup'          => array( $f( array( 'nfields' => array( 'rollups' => array( 'sum:a' ) ) ) ) ),
+			'field type'      => array( $f( array( 'sub_fields' => 'x' ) ) ),
+			'key newline'     => array( $f( array( 'key' => "field_a\n" ) ) ),
+			'menu order'      => array( $this->group( array( 'menu_order' => 'first' ) ) ),
+			'sort shape'      => array( $f( array( 'nfields' => array( 'sort' => 'asc' ) ) ) ),
+			'rollups shape'   => array( $f( array( 'nfields' => array( 'rollups' => 'min:a' ) ) ) ),
+			'filterable'      => array( $f( array( 'nfields' => array( 'filterable' => 'yes' ) ) ) ),
 		);
 	}
 
 	/**
-	 * Valid nf settings and nameless layout fields pass.
+	 * Valid nfields settings and nameless layout fields pass.
 	 */
-	public function test_valid_nf_and_nameless(): void {
+	public function test_valid_nfields_and_nameless(): void {
 		$g = $this->group(
 			array(
 				'fields' => array(
 					array( 'key' => 'field_tab', 'name' => '', 'type' => 'tab' ),
 					array(
-						'key'  => 'field_a',
-						'name' => 'a',
-						'type' => 'repeater',
-						'nf'   => array(
+						'key'     => 'field_a',
+						'name'    => 'a',
+						'type'    => 'repeater',
+						'nfields' => array(
 							'filterable' => true,
 							'slot'       => 't1',
 							'storage'    => 'normalized',
@@ -255,7 +255,7 @@ class SchemaReaderTest extends WP_UnitTestCase {
 	 * may come without a name.
 	 */
 	public function test_normalises(): void {
-		$sub = array( 'key' => 'field_a', 'name' => 'a', 'type' => 'icon_picker', 'nf' => array( 'rest_filterable' => 1, 'count' => '0' ) );
+		$sub = array( 'key' => 'field_a', 'name' => 'a', 'type' => 'icon_picker', 'nfields' => array( 'rest_filterable' => 1, 'count' => '0' ) );
 		$g   = $this->group(
 			array(
 				'menu_order' => '-2',
@@ -273,7 +273,7 @@ class SchemaReaderTest extends WP_UnitTestCase {
 		$this->assertSame( -2, $out['menu_order'] );
 		$this->assertSame( '12', $out['location'][0][0]['value'] );
 		$this->assertSame( '', $out['fields'][0]['name'] );
-		$this->assertSame( array( 'rest_filterable' => true, 'count' => false ), $out['fields'][1]['sub_fields'][0]['nf'] );
+		$this->assertSame( array( 'rest_filterable' => true, 'count' => false ), $out['fields'][1]['sub_fields'][0]['nfields'] );
 	}
 
 	/**
@@ -281,9 +281,9 @@ class SchemaReaderTest extends WP_UnitTestCase {
 	 */
 	public function test_added_type_is_known(): void {
 		$add = static fn( array $types ): array => array_merge( $types, array( 'acfe_forms' ) );
-		add_filter( 'nf/collections/field_types', $add );
+		add_filter( 'nfields/collections/field_types', $add );
 		$r   = $this->read( $this->group( array( 'fields' => array( array( 'key' => 'field_x', 'name' => 'x', 'type' => 'acfe_forms' ) ) ) ) );
-		remove_filter( 'nf/collections/field_types', $add );
+		remove_filter( 'nfields/collections/field_types', $add );
 		$this->assertSame( array(), $r['unknown_types'] );
 	}
 

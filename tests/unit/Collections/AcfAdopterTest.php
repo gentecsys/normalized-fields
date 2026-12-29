@@ -7,8 +7,8 @@
 
 declare(strict_types=1);
 
-use NF\Collections\AcfAdopter;
-use NF\Collections\CollectionSanitizer;
+use NFields\Collections\AcfAdopter;
+use NFields\Collections\CollectionSanitizer;
 
 /**
  * Adopter and sanitizer HTML tests.

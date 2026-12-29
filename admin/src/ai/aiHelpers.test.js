@@ -26,14 +26,15 @@ test( 'prompt limits', () => {
 	assert.equal( helpers.promptOk( 'x'.repeat( 2000 ) ), true );
 } );
 
-test( 'errors: off and unavailable are worded by the screen, nf_ messages pass', () => {
+test( 'errors: off and unavailable are worded by the screen, nfields_ messages pass', () => {
 	assert.equal(
-		helpers.describeError( { code: 'nf_ai_off', message: 'a' } ).message,
+		helpers.describeError( { code: 'nfields_ai_off', message: 'a' } )
+			.message,
 		''
 	);
 	assert.equal(
 		helpers.describeError( {
-			code: 'nf_ai_invalid_output',
+			code: 'nfields_ai_invalid_output',
 			message: 'Bad',
 		} ).message,
 		'Bad'

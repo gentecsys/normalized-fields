@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Core;
+namespace NFields\Core;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Detected on activation and on each schema upgrade, then stored in the `nf_site_mode` option.
+ * Detected on activation and on each schema upgrade, then stored in the `nfields_site_mode` option.
  */
 enum SiteMode: string {
 

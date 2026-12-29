@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Compat;
+namespace NFields\Tests\Compat;
 
 use InvalidArgumentException;
 
@@ -63,7 +63,7 @@ final class ResultTable {
 	/**
 	 * Free plugins of the manifest with no result for some scenario.
 	 *
-	 * @return string[] Entries like "relevanssi:nf-only".
+	 * @return string[] Entries like "relevanssi:nfields-only".
 	 */
 	public function missingFree(): array {
 		$have = array();
@@ -84,7 +84,7 @@ final class ResultTable {
 	/**
 	 * Premium plugins of the manifest with no result for some scenario (filled in by hand on a local site).
 	 *
-	 * @return string[] Entries like "facetwp:nf-only".
+	 * @return string[] Entries like "facetwp:nfields-only".
 	 */
 	public function missingPremium(): array {
 		$have = array();

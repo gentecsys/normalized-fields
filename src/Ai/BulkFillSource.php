@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
 /**
  * The seam between the bulk fill job and the WordPress objects, so the job logic runs without a database.

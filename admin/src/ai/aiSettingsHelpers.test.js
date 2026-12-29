@@ -14,20 +14,20 @@ test( 'password, user and email fields are always excluded', () => {
 
 test( 'the flag excludes a field', () => {
 	assert.equal(
-		h.aiProfile( { type: 'text', nf_ai_exclude: 1 } ).excluded,
+		h.aiProfile( { type: 'text', nfields_ai_exclude: 1 } ).excluded,
 		true
 	);
 	assert.equal(
-		h.aiProfile( { type: 'text', nf_ai_exclude: '0' } ).excluded,
+		h.aiProfile( { type: 'text', nfields_ai_exclude: '0' } ).excluded,
 		false
 	);
 	assert.equal( h.aiProfile( { type: 'text' } ).excluded, false );
 } );
 
 test( 'applyAiExclude sets or clears the key', () => {
-	assert.deepEqual( h.applyAiExclude( true ), { nf_ai_exclude: 1 } );
+	assert.deepEqual( h.applyAiExclude( true ), { nfields_ai_exclude: 1 } );
 	assert.deepEqual( h.applyAiExclude( false ), {
-		nf_ai_exclude: undefined,
+		nfields_ai_exclude: undefined,
 	} );
 } );
 

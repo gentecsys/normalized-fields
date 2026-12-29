@@ -5,18 +5,18 @@
  * @package NF
  */
 
-use NF\Compat\TranslationAdapter;
-use NF\Compat\TranslationMode;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Compat\TranslationAdapter;
+use NFields\Compat\TranslationMode;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Copies NF values between translations by field mode.
  *
- * @covers \NF\Compat\TranslationAdapter
- * @covers \NF\Compat\TranslationMode
+ * @covers \NFields\Compat\TranslationAdapter
+ * @covers \NFields\Compat\TranslationMode
  */
 class TranslationAdapterTest extends WP_UnitTestCase {
 
@@ -48,10 +48,10 @@ class TranslationAdapterTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t48f%' ) );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t48f%' ) );
 		$fields      = new FieldMap( $db );
 		$this->store = new Store( $db, $fields );
 		$fields->register( 'field_t48fc', 't48f_copy', DataTable::Str );
@@ -106,8 +106,8 @@ class TranslationAdapterTest extends WP_UnitTestCase {
 			$this->store->deleteObject( ObjectType::Post, $id );
 		}
 		// Leave no Series behind: other suites walk every registered Series field.
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t48f%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t48f%' ) );
 		parent::tear_down();
 	}
 
@@ -129,9 +129,9 @@ class TranslationAdapterTest extends WP_UnitTestCase {
 	public function test_target_active(): void {
 		$this->assertTrue( $this->adapter->targetActive() );
 		$this->assertSame( 'translation', $this->adapter->id() );
-		$none = new TranslationAdapter( $this->store, new FieldMap( nf_db() ), static fn(): array => array(), array( 'wordpress-seo/wp-seo.php' ) );
+		$none = new TranslationAdapter( $this->store, new FieldMap( nfields_db() ), static fn(): array => array(), array( 'wordpress-seo/wp-seo.php' ) );
 		$this->assertFalse( $none->targetActive() );
-		$wpml = new TranslationAdapter( $this->store, new FieldMap( nf_db() ), static fn(): array => array(), array( 'sitepress-multilingual-cms/sitepress.php' ) );
+		$wpml = new TranslationAdapter( $this->store, new FieldMap( nfields_db() ), static fn(): array => array(), array( 'sitepress-multilingual-cms/sitepress.php' ) );
 		$this->assertTrue( $wpml->targetActive() );
 	}
 
@@ -189,9 +189,9 @@ class TranslationAdapterTest extends WP_UnitTestCase {
 	 */
 	public function test_mode_filter(): void {
 		$filter = static fn( string $mode, array $field ): string => 'field_t48fi' === $field['key'] ? 'copy' : $mode;
-		add_filter( 'nf/compat/translation_mode', $filter, 10, 2 );
+		add_filter( 'nfields/compat/translation_mode', $filter, 10, 2 );
 		$this->adapter->copy( $this->posts[0], $this->posts[1], TranslationAdapter::CONTEXT_CREATE );
-		remove_filter( 'nf/compat/translation_mode', $filter, 10 );
+		remove_filter( 'nfields/compat/translation_mode', $filter, 10 );
 		$this->assertSame( 'd', $this->store->get( ObjectType::Post, $this->posts[1], 'field_t48fi' ) );
 	}
 
@@ -199,11 +199,11 @@ class TranslationAdapterTest extends WP_UnitTestCase {
 	 * Nothing is written while the schema is behind; the resync flag is set.
 	 */
 	public function test_schema_behind_writes_nothing(): void {
-		update_option( NF\Install\Upgrader::OPTION, '0' );
-		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
+		update_option( NFields\Install\Upgrader::OPTION, '0' );
+		delete_option( NFields\Install\Upgrader::NEEDS_RESYNC );
 		$this->assertSame( array(), $this->adapter->copy( $this->posts[0], $this->posts[1], TranslationAdapter::CONTEXT_CREATE ) );
-		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		$this->assertNotFalse( get_option( NFields\Install\Upgrader::NEEDS_RESYNC ) );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		$this->assertNull( $this->store->get( ObjectType::Post, $this->posts[1], 'field_t48fc' ) );
 	}
 }

@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\PostTypes;
+namespace NFields\PostTypes;
 
-use NF\Collections\CollectionRepository;
+use NFields\Collections\CollectionRepository;
 
 defined( 'ABSPATH' ) || exit;
 

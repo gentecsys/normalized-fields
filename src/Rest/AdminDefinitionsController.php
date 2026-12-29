@@ -1,18 +1,18 @@
 <?php
 /**
- * `nf/v1/admin/definitions`: export and import post types, taxonomies and options pages as NF JSON.
+ * `nfields/v1/admin/definitions`: export and import post types, taxonomies and options pages as NF JSON.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Definitions\Bundle;
-use NF\Definitions\CodeRegistrations;
-use NF\Definitions\PhpExporter;
-use NF\Definitions\TakeOver;
+use NFields\Definitions\Bundle;
+use NFields\Definitions\CodeRegistrations;
+use NFields\Definitions\PhpExporter;
+use NFields\Definitions\TakeOver;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -113,7 +113,7 @@ final class AdminDefinitionsController {
 	 */
 	public function exportPhp( \WP_REST_Request $request ): \WP_REST_Response {
 		$domain = PhpExporter::clean( (string) $request->get_param( 'text_domain' ), PhpExporter::clean( (string) get_stylesheet(), 'default' ) );
-		$name   = PhpExporter::clean( (string) $request->get_param( 'function' ), 'nf_registrations' );
+		$name   = PhpExporter::clean( (string) $request->get_param( 'function' ), 'nfields_registrations' );
 		$bundle = $this->bundle->export( $this->selection( $request ) );
 		$code   = ( new PhpExporter() )->emit( $bundle, $domain, $name );
 		return $this->respond(
@@ -215,7 +215,7 @@ final class AdminDefinitionsController {
 		}
 		$selection = $this->selection( $request );
 		if ( array() === $selection ) {
-			return new \WP_Error( 'nf_selection_required', __( 'Choose what to take over.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_selection_required', __( 'Choose what to take over.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$choices = $request->get_param( 'choices' );
 		$chosen  = $this->takeOver->select( $selection );
@@ -232,7 +232,7 @@ final class AdminDefinitionsController {
 	 * @return \WP_Error
 	 */
 	private function unavailable(): \WP_Error {
-		return new \WP_Error( 'nf_unavailable', __( 'Moving to code is not available.', 'normalized-fields' ), array( 'status' => 500 ) );
+		return new \WP_Error( 'nfields_unavailable', __( 'Moving to code is not available.', 'normalized-fields' ), array( 'status' => 500 ) );
 	}
 
 	/**

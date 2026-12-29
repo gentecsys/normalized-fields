@@ -7,16 +7,16 @@
 
 declare(strict_types=1);
 
-namespace NF\Admin;
+namespace NFields\Admin;
 
-use NF\Install\Upgrader;
-use NF\Migration\ContentPackage;
-use NF\Rest\AdminCollectionsController;
+use NFields\Install\Upgrader;
+use NFields\Migration\ContentPackage;
+use NFields\Rest\AdminCollectionsController;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * `admin-post.php?action=nf_content_export`: builds the same package as `wp nf content export` and sends it as a
+ * `admin-post.php?action=nfields_content_export`: builds the same package as `wp nfields content export` and sends it as a
  * download. Administrators only, with a nonce. The zip is written to a temporary file and removed after sending.
  */
 final class ContentDownload {
@@ -24,7 +24,7 @@ final class ContentDownload {
 	/**
 	 * Admin-post action and nonce action.
 	 */
-	public const ACTION = 'nf_content_export';
+	public const ACTION = 'nfields_content_export';
 
 	/**
 	 * Hook the handler.
@@ -52,13 +52,13 @@ final class ContentDownload {
 	}
 
 	/**
-	 * File name of the download: site name, "nf-content" and the date.
+	 * File name of the download: site name, "nfields-content" and the date.
 	 *
 	 * @return string
 	 */
 	public static function filename(): string {
 		$site = sanitize_title( (string) get_bloginfo( 'name' ) );
-		return ( '' !== $site ? $site : 'site' ) . '-nf-content-' . gmdate( 'Y-m-d' ) . '.zip';
+		return ( '' !== $site ? $site : 'site' ) . '-nfields-content-' . gmdate( 'Y-m-d' ) . '.zip';
 	}
 
 	/**
@@ -88,7 +88,7 @@ final class ContentDownload {
 		if ( ! Upgrader::isCurrent() ) {
 			wp_die( esc_html__( 'The NF database is behind. Update it first.', 'normalized-fields' ), '', array( 'response' => 409 ) );
 		}
-		$zip = wp_tempnam( 'nf-content.zip' );
+		$zip = wp_tempnam( 'nfields-content.zip' );
 		try {
 			ContentPackage::build( $zip, array(), self::chosen() );
 		} catch ( \RuntimeException $e ) {
@@ -99,7 +99,7 @@ final class ContentDownload {
 	}
 
 	/**
-	 * Action `admin_post_nf_content_export`: send the package and end the request.
+	 * Action `admin_post_nfields_content_export`: send the package and end the request.
 	 *
 	 * @return void
 	 */

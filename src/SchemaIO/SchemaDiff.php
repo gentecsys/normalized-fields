@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\SchemaIO;
+namespace NFields\SchemaIO;
 
-use NF\Acf\TypeMap;
+use NFields\Acf\TypeMap;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -34,7 +34,7 @@ final class SchemaDiff {
 	 *
 	 * @var string[]
 	 */
-	private const GROUP_IGNORED = array( 'key', 'fields', 'ID', 'local', '_valid', 'nf_source', 'modified', 'nf_hash', 'local_file' );
+	private const GROUP_IGNORED = array( 'key', 'fields', 'ID', 'local', '_valid', 'nfields_source', 'modified', 'nfields_hash', 'local_file' );
 
 	/**
 	 * Settings whose key order is what editors see.

@@ -43,7 +43,7 @@ const PURPOSES = [
 ];
 
 function FormatControl( { group, purpose, value, defaults, wp, onChange } ) {
-	const id = `nf-format-${ group.kind }-${ purpose.name }`;
+	const id = `nfields-format-${ group.kind }-${ purpose.name }`;
 	const now = useMemo( () => new Date(), [] );
 	const presets = useMemo( () => {
 		const list = [ ...group.presets ];
@@ -58,7 +58,7 @@ function FormatControl( { group, purpose, value, defaults, wp, onChange } ) {
 	const selected = custom ? CUSTOM : value;
 
 	return (
-		<div className="nf-settings__control">
+		<div className="nfields-settings__control">
 			<label htmlFor={ id }>{ purpose.title }</label>
 			<select
 				id={ id }
@@ -89,7 +89,7 @@ function FormatControl( { group, purpose, value, defaults, wp, onChange } ) {
 			{ custom && (
 				<>
 					<label
-						className="nf-settings__sub"
+						className="nfields-settings__sub"
 						htmlFor={ id + '-custom' }
 					>
 						{ __( 'Custom format', 'normalized-fields' ) }
@@ -97,7 +97,7 @@ function FormatControl( { group, purpose, value, defaults, wp, onChange } ) {
 					<input
 						id={ id + '-custom' }
 						type="text"
-						className="nf-settings__input"
+						className="nfields-settings__input"
 						value={ value }
 						maxLength={ 40 }
 						spellCheck={ false }
@@ -105,12 +105,12 @@ function FormatControl( { group, purpose, value, defaults, wp, onChange } ) {
 					/>
 				</>
 			) }
-			<p id={ id + '-help' } className="nf-muted">
+			<p id={ id + '-help' } className="nfields-muted">
 				{ purpose.help }
 			</p>
 			<p
 				id={ id + '-preview' }
-				className="nf-settings__preview"
+				className="nfields-settings__preview"
 				aria-live="polite"
 			>
 				{ __( 'Preview:', 'normalized-fields' ) }{ ' ' }
@@ -129,7 +129,7 @@ export default function SettingsScreen() {
 	const [ deleting, setDeleting ] = useState( false );
 
 	useEffect( () => {
-		apiFetch( { path: '/nf/v1/admin/settings' } )
+		apiFetch( { path: '/nfields/v1/admin/settings' } )
 			.then( ( response ) => {
 				setData( response );
 				setValues( response.settings );
@@ -139,9 +139,9 @@ export default function SettingsScreen() {
 
 	if ( failed ) {
 		return (
-			<section className="nf-admin__panel">
-				<div className="nf-card nf-empty" role="alert">
-					<p className="nf-empty__text">
+			<section className="nfields-admin__panel">
+				<div className="nfields-card nfields-empty" role="alert">
+					<p className="nfields-empty__text">
 						{ __(
 							'The settings could not be loaded.',
 							'normalized-fields'
@@ -153,9 +153,9 @@ export default function SettingsScreen() {
 	}
 	if ( ! data ) {
 		return (
-			<section className="nf-admin__panel" aria-busy="true">
-				<div className="nf-card nf-empty">
-					<p className="nf-empty__text">
+			<section className="nfields-admin__panel" aria-busy="true">
+				<div className="nfields-card nfields-empty">
+					<p className="nfields-empty__text">
 						{ __( 'Loading…', 'normalized-fields' ) }
 					</p>
 				</div>
@@ -171,7 +171,7 @@ export default function SettingsScreen() {
 		setSaving( true );
 		try {
 			const response = await apiFetch( {
-				path: '/nf/v1/admin/settings',
+				path: '/nfields/v1/admin/settings',
 				method: 'PUT',
 				// The AI agents' switch is saved with the AI settings; leave it out so this save cannot undo it.
 				data: Object.fromEntries(
@@ -201,7 +201,7 @@ export default function SettingsScreen() {
 		setDeleting( true );
 		try {
 			await apiFetch( {
-				path: '/nf/v1/admin/settings/options-history',
+				path: '/nfields/v1/admin/settings/options-history',
 				method: 'DELETE',
 			} );
 			setData( ( prev ) => ( { ...prev, history_saves: 0 } ) );
@@ -224,13 +224,13 @@ export default function SettingsScreen() {
 	};
 
 	return (
-		<section className="nf-admin__panel">
+		<section className="nfields-admin__panel">
 			<form onSubmit={ save }>
-				<div className="nf-card nf-settings">
-					<h2 className="nf-settings__title">
+				<div className="nfields-card nfields-settings">
+					<h2 className="nfields-settings__title">
 						{ __( 'Date and time formats', 'normalized-fields' ) }
 					</h2>
-					<p className="nf-muted">
+					<p className="nfields-muted">
 						{ __(
 							'Date fields use these formats unless a field sets its own. Formats follow the PHP date() syntax.',
 							'normalized-fields'
@@ -239,10 +239,10 @@ export default function SettingsScreen() {
 					{ GROUPS.map( ( group ) => (
 						<fieldset
 							key={ group.kind }
-							className="nf-settings__group"
+							className="nfields-settings__group"
 						>
 							<legend>{ group.title }</legend>
-							<div className="nf-settings__row">
+							<div className="nfields-settings__row">
 								{ PURPOSES.map( ( purpose ) => {
 									const key = `${ group.kind }_${ purpose.name }_format`;
 									return (
@@ -268,21 +268,21 @@ export default function SettingsScreen() {
 						</fieldset>
 					) ) }
 				</div>
-				{ window.nfAdmin?.collectionsEditable && (
-					<div className="nf-card nf-settings">
-						<h2 className="nf-settings__title">
+				{ window.nfieldsAdmin?.collectionsEditable && (
+					<div className="nfields-card nfields-settings">
+						<h2 className="nfields-settings__title">
 							{ __(
 								'Options pages history',
 								'normalized-fields'
 							) }
 						</h2>
-						<p className="nf-muted">
+						<p className="nfields-muted">
 							{ __(
 								'Records who changed which field and when, with the value before and after, so earlier values can be put back. Passwords are never recorded.',
 								'normalized-fields'
 							) }
 						</p>
-						<div className="nf-settings__group nf-settings__history">
+						<div className="nfields-settings__group nfields-settings__history">
 							<CheckboxControl
 								__nextHasNoMarginBottom
 								label={ __(
@@ -298,22 +298,22 @@ export default function SettingsScreen() {
 								}
 							/>
 							{ values.options_history === '1' && (
-								<div className="nf-settings__control">
-									<label htmlFor="nf-options-history-keep">
+								<div className="nfields-settings__control">
+									<label htmlFor="nfields-options-history-keep">
 										{ __(
 											'Saves to keep per options page',
 											'normalized-fields'
 										) }
 									</label>
 									<input
-										id="nf-options-history-keep"
+										id="nfields-options-history-keep"
 										type="number"
 										min="1"
 										max="1000"
 										required
-										className="nf-settings__input nf-settings__input--short"
+										className="nfields-settings__input nfields-settings__input--short"
 										value={ values.options_history_keep }
-										aria-describedby="nf-options-history-keep-help"
+										aria-describedby="nfields-options-history-keep-help"
 										onChange={ ( event ) =>
 											setValues( ( prev ) => ( {
 												...prev,
@@ -323,8 +323,8 @@ export default function SettingsScreen() {
 										}
 									/>
 									<p
-										id="nf-options-history-keep-help"
-										className="nf-muted"
+										id="nfields-options-history-keep-help"
+										className="nfields-muted"
 									>
 										{ __(
 											'From 1 to 1000. Older saves are deleted when the page is saved next.',
@@ -336,7 +336,7 @@ export default function SettingsScreen() {
 							{ data.settings.options_history === '0' &&
 								data.history_saves > 0 && (
 									<div>
-										<p className="nf-muted">
+										<p className="nfields-muted">
 											{ sprintf(
 												/* translators: %d: number of saves. */
 												_n(
@@ -363,20 +363,20 @@ export default function SettingsScreen() {
 						</div>
 					</div>
 				) }
-				<div className="nf-card nf-settings">
-					<h2 className="nf-settings__title">
+				<div className="nfields-card nfields-settings">
+					<h2 className="nfields-settings__title">
 						{ __(
 							'Definitions in production',
 							'normalized-fields'
 						) }
 					</h2>
-					<p className="nf-muted">
+					<p className="nfields-muted">
 						{ __(
 							'On a site whose environment type is production, post types, taxonomies and options pages are read-only in the admin and for AI agents. Import and WP-CLI still work.',
 							'normalized-fields'
 						) }
 					</p>
-					<div className="nf-settings__group">
+					<div className="nfields-settings__group">
 						<CheckboxControl
 							__nextHasNoMarginBottom
 							label={ __(
@@ -393,17 +393,17 @@ export default function SettingsScreen() {
 						/>
 					</div>
 				</div>
-				<div className="nf-card nf-settings">
-					<h2 className="nf-settings__title">
+				<div className="nfields-card nfields-settings">
+					<h2 className="nfields-settings__title">
 						{ __( 'Guest forms', 'normalized-fields' ) }
 					</h2>
-					<p className="nf-muted">
+					<p className="nfields-muted">
 						{ __(
 							'Front-end forms (acf_form) are for logged-in users. When this is on, visitors who are not logged in can also send a form that creates a new post. Their posts wait for review and never publish on their own.',
 							'normalized-fields'
 						) }
 					</p>
-					<div className="nf-settings__group">
+					<div className="nfields-settings__group">
 						<CheckboxControl
 							__nextHasNoMarginBottom
 							label={ __(
@@ -418,7 +418,7 @@ export default function SettingsScreen() {
 								} ) )
 							}
 						/>
-						<p className="nf-muted">
+						<p className="nfields-muted">
 							{ data.guest_counter
 								? __(
 										'Each visitor address can send 5 forms every 10 minutes.',
@@ -431,7 +431,7 @@ export default function SettingsScreen() {
 						</p>
 					</div>
 				</div>
-				<div className="nf-settings__actions">
+				<div className="nfields-settings__actions">
 					<button
 						type="submit"
 						className="button button-primary"
@@ -450,14 +450,14 @@ export default function SettingsScreen() {
 					onRequestClose={ () => setAsking( false ) }
 					size="medium"
 				>
-					<div className="nf-confirm">
-						<p className="nf-confirm__text">
+					<div className="nfields-confirm">
+						<p className="nfields-confirm__text">
 							{ __(
 								'Delete every recorded options page save? The current values stay. This cannot be undone.',
 								'normalized-fields'
 							) }
 						</p>
-						<div className="nf-confirm__actions">
+						<div className="nfields-confirm__actions">
 							<Button
 								variant="tertiary"
 								onClick={ () => setAsking( false ) }

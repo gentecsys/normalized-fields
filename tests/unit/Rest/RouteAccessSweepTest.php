@@ -1,6 +1,6 @@
 <?php
 /**
- * Access sweep over every registered `nf/v1` route.
+ * Access sweep over every registered `nfields/v1` route.
  *
  * @package NF
  */
@@ -16,10 +16,10 @@ class RouteAccessSweepTest extends WP_UnitTestCase {
 	 * @var string[]
 	 */
 	private const PUBLIC_READS = array(
-		'#^/nf/v1/collections(/.*)?$#',
-		'#^/nf/v1/query/#',
-		'#^/nf/v1/facets/#',
-		'#^/nf/v1/\(\?P<type>[^/]+/\(\?P<id>[^/]+/fields$#',
+		'#^/nfields/v1/collections(/.*)?$#',
+		'#^/nfields/v1/query/#',
+		'#^/nfields/v1/facets/#',
+		'#^/nfields/v1/\(\?P<type>[^/]+/\(\?P<id>[^/]+/fields$#',
 	);
 
 	/**
@@ -73,13 +73,13 @@ class RouteAccessSweepTest extends WP_UnitTestCase {
 	 */
 	public function test_non_public_routes_refuse_low_privilege_users(): void {
 		$GLOBALS['wp_rest_server'] = null;
-		$routes                    = rest_get_server()->get_routes( 'nf/v1' );
+		$routes                    = rest_get_server()->get_routes( 'nfields/v1' );
 		$subscriber                = self::factory()->user->create( array( 'role' => 'subscriber' ) );
 		$checked                   = 0;
 		$leaks                     = array();
 
 		foreach ( $routes as $route => $handlers ) {
-			if ( '/nf/v1' === $route ) {
+			if ( '/nfields/v1' === $route ) {
 				continue; // The namespace index, served by core.
 			}
 			$params = array();

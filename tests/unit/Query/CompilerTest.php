@@ -9,26 +9,26 @@ declare(strict_types=1);
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
 
-use NF\Backend\BackendInterface;
-use NF\Backend\DialectInterface;
-use NF\Backend\MysqlDialect;
-use NF\Install\Upgrader;
-use NF\Query\Compiler;
-use NF\Query\Condition;
-use NF\Query\QuerySpec;
-use NF\Query\UnsupportedQueryException;
-use NF\Storage\DataTable;
-use NF\Storage\FieldDef;
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
+use NFields\Backend\BackendInterface;
+use NFields\Backend\DialectInterface;
+use NFields\Backend\MysqlDialect;
+use NFields\Install\Upgrader;
+use NFields\Query\Compiler;
+use NFields\Query\Condition;
+use NFields\Query\QuerySpec;
+use NFields\Query\UnsupportedQueryException;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldDef;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Pivot-tier compiler.
  *
- * @covers \NF\Query\Compiler
- * @covers \NF\Query\CompiledQuery
- * @covers \NF\Query\Condition
+ * @covers \NFields\Query\Compiler
+ * @covers \NFields\Query\CompiledQuery
+ * @covers \NFields\Query\Condition
  */
 final class CompilerTest extends TestCase {
 
@@ -117,11 +117,11 @@ final class CompilerTest extends TestCase {
 		);
 		$q    = $this->compiler()->compile( $spec, 7, self::SLOTS );
 		$this->assertSame(
-			'SELECT `object_id` FROM wp_nf_pivot WHERE `pivot_id` = ? AND `status` IN (?) AND `i1` = ? AND `n1` < ? AND `t1` >= ? ORDER BY `t1` ASC, `object_id` ASC LIMIT 20 OFFSET 40',
+			'SELECT `object_id` FROM wp_nfields_pivot WHERE `pivot_id` = ? AND `status` IN (?) AND `i1` = ? AND `n1` < ? AND `t1` >= ? ORDER BY `t1` ASC, `object_id` ASC LIMIT 20 OFFSET 40',
 			$q->sql
 		);
 		$this->assertSame( array( 7, 1, 1, '50', '2026-11-01 00:00:00' ), $q->params );
-		$this->assertStringStartsWith( 'SELECT COUNT(*) AS c FROM wp_nf_pivot WHERE', $q->count_sql );
+		$this->assertStringStartsWith( 'SELECT COUNT(*) AS c FROM wp_nfields_pivot WHERE', $q->count_sql );
 		$this->assertStringNotContainsString( 'LIMIT', $q->count_sql );
 		$this->assertSame( 'pivot', $q->plan['mode'] );
 		$this->assertStringContainsString( "'2026-11-01 00:00:00'", $q->toSql() );
@@ -231,7 +231,7 @@ final class CompilerTest extends TestCase {
 			20
 		);
 		$q    = $this->compiler()->compile( $spec, 7, self::SLOTS, $this->fields() );
-		$this->assertStringContainsString( 'AND `object_id` IN (SELECT `object_id` FROM wp_nf_int WHERE `object_type` = ? AND `field_id` = ? AND `value` = ?) AND `i1` = ?', $q->sql );
+		$this->assertStringContainsString( 'AND `object_id` IN (SELECT `object_id` FROM wp_nfields_int WHERE `object_type` = ? AND `field_id` = ? AND `value` = ?) AND `i1` = ?', $q->sql );
 		$this->assertSame( array( 7, 1, 1, 11, 123, 1 ), $q->params );
 		$this->assertSame( 'pivot+probe', $q->plan['mode'] );
 		$this->assertSame( array( 'venue' ), $q->plan['probes'] );
@@ -249,9 +249,9 @@ final class CompilerTest extends TestCase {
 			array( new Condition( 'venue', 'not_in', array( 1, 2 ) ), new Condition( 'tagline', 'null' ), new Condition( 'tagline', '!=', 'x' ) )
 		);
 		$q    = $this->compiler()->compile( $spec, 7, self::SLOTS, $this->fields() );
-		$this->assertStringContainsString( '`object_id` NOT IN (SELECT `object_id` FROM wp_nf_int WHERE `object_type` = ? AND `field_id` = ? AND `value` IN (?, ?))', $q->sql );
-		$this->assertStringContainsString( '`object_id` NOT IN (SELECT `object_id` FROM wp_nf_str WHERE `object_type` = ? AND `field_id` = ?)', $q->sql );
-		$this->assertStringContainsString( '`object_id` IN (SELECT `object_id` FROM wp_nf_str WHERE `object_type` = ? AND `field_id` = ? AND `value` != ?)', $q->sql );
+		$this->assertStringContainsString( '`object_id` NOT IN (SELECT `object_id` FROM wp_nfields_int WHERE `object_type` = ? AND `field_id` = ? AND `value` IN (?, ?))', $q->sql );
+		$this->assertStringContainsString( '`object_id` NOT IN (SELECT `object_id` FROM wp_nfields_str WHERE `object_type` = ? AND `field_id` = ?)', $q->sql );
+		$this->assertStringContainsString( '`object_id` IN (SELECT `object_id` FROM wp_nfields_str WHERE `object_type` = ? AND `field_id` = ? AND `value` != ?)', $q->sql );
 		$this->assertSame( array( 7, 1, 1, 11, 1, 2, 1, 12, 1, 12, 'x' ), $q->params );
 	}
 
@@ -261,7 +261,7 @@ final class CompilerTest extends TestCase {
 	public function test_probe_str_and_limits(): void {
 		$c = $this->compiler();
 		$q = $c->compile( new QuerySpec( ObjectType::Post, 'event', array(), array( new Condition( 'title_text', '=', 'Hi' ) ) ), 7, self::SLOTS, $this->fields() );
-		$this->assertStringContainsString( 'FROM wp_nf_str', $q->sql );
+		$this->assertStringContainsString( 'FROM wp_nfields_str', $q->sql );
 		foreach ( array( new Condition( 'bio', '=', 'x' ), new Condition( 'tagline', '=', str_repeat( 'a', 192 ) ), new Condition( 'nope', '=', 1 ), new Condition( 'tagline', 'in', array( 'a', str_repeat( 'a', 192 ) ) ), new Condition( 'tagline', '>', 'a' ), new Condition( 'sub', '=', 1 ) ) as $cond ) {
 			try {
 				$c->compile( new QuerySpec( ObjectType::Post, 'event', array(), array( $cond ) ), 7, self::SLOTS, $this->fields() );

@@ -93,7 +93,7 @@ test( 'listItems puts stored taxonomies before code ones', () => {
 	assert.equal( items[ 0 ].total, 3 );
 	assert.equal( items[ 1 ].status, 'active' );
 	assert.equal( runtimeState( items[ 0 ] ), 'none' );
-	assert.equal( runtimeState( { registered: true } ), 'nf' );
+	assert.equal( runtimeState( { registered: true } ), 'nfields' );
 	assert.equal( runtimeState( items[ 1 ] ), 'code-only' );
 } );
 

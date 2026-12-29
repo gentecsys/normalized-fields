@@ -21,7 +21,7 @@ import {
 	validateForm,
 } from './taxonomyHelpers';
 
-const BASE = '/nf/v1/admin/taxonomies';
+const BASE = '/nfields/v1/admin/taxonomies';
 
 const LABEL_TEXT = {
 	name: __( 'Plural name', 'normalized-fields' ),
@@ -77,8 +77,8 @@ function errorTexts( codes ) {
 
 function Panel( { title, children } ) {
 	return (
-		<section className="nf-card nf-post-type-panel">
-			<h2 className="nf-post-type-panel__title">{ title }</h2>
+		<section className="nfields-card nfields-post-type-panel">
+			<h2 className="nfields-post-type-panel__title">{ title }</h2>
 			{ children }
 		</section>
 	);
@@ -156,8 +156,8 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 
 	if ( state.status === 'loading' ) {
 		return (
-			<section className="nf-admin__panel">
-				<p className="nf-muted">
+			<section className="nfields-admin__panel">
+				<p className="nfields-muted">
 					{ __( 'Loading the taxonomy…', 'normalized-fields' ) }
 				</p>
 			</section>
@@ -165,7 +165,7 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 	}
 	if ( state.status === 'error' ) {
 		return (
-			<section className="nf-admin__panel">
+			<section className="nfields-admin__panel">
 				<Notice
 					status="error"
 					isDismissible={ false }
@@ -208,7 +208,9 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 		onChange: set( name ),
 		'aria-invalid': errors[ name ] ? 'true' : undefined,
 		help: errors[ name ] ? (
-			<span className="nf-options-form__error">{ errors[ name ] }</span>
+			<span className="nfields-options-form__error">
+				{ errors[ name ] }
+			</span>
 		) : undefined,
 	} );
 	const check = ( name, label, help ) => (
@@ -267,18 +269,18 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 	};
 
 	return (
-		<section className="nf-admin__panel">
+		<section className="nfields-admin__panel">
 			<form
 				ref={ formRef }
 				onSubmit={ submit }
 				noValidate
-				className="nf-post-type-editor"
+				className="nfields-post-type-editor"
 			>
-				<div className="nf-builder__bar">
+				<div className="nfields-builder__bar">
 					<Button variant="tertiary" onClick={ onBack }>
 						{ __( '← Taxonomies', 'normalized-fields' ) }
 					</Button>
-					<h2 className="nf-builder__heading">
+					<h2 className="nfields-builder__heading">
 						{ sprintf(
 							/* translators: %s: taxonomy label. */
 							__( 'Edit taxonomy: %s', 'normalized-fields' ),
@@ -301,7 +303,7 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 					</Notice>
 				) }
 				{ locked && <LockedNotice /> }
-				<fieldset disabled={ locked } className="nf-lock-fieldset">
+				<fieldset disabled={ locked } className="nfields-lock-fieldset">
 					<Panel
 						title={ __( 'Basic settings', 'normalized-fields' ) }
 					>
@@ -344,7 +346,7 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 						) }
 					</Panel>
 					<Panel title={ __( 'Post types', 'normalized-fields' ) }>
-						<p className="nf-muted">
+						<p className="nfields-muted">
 							{ __(
 								'Terms of this taxonomy can be set on these post types, including post types made in NF.',
 								'normalized-fields'
@@ -357,7 +359,10 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 							invalid={ !! errors.object_types }
 						/>
 						{ errors.object_types && (
-							<p className="nf-options-form__error" role="alert">
+							<p
+								className="nfields-options-form__error"
+								role="alert"
+							>
 								{ errors.object_types }
 							</p>
 						) }
@@ -371,13 +376,13 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 						) }
 					</Panel>
 					<Panel title={ __( 'Labels', 'normalized-fields' ) }>
-						<p className="nf-muted">
+						<p className="nfields-muted">
 							{ __(
 								'Labels are made from the singular and plural labels. Change one to use your own text; clear it to go back to the generated text.',
 								'normalized-fields'
 							) }
 						</p>
-						<div className="nf-post-type-labels">
+						<div className="nfields-post-type-labels">
 							{ LABEL_FIELDS.map( ( { key } ) => (
 								<TextControl
 									key={ key }
@@ -446,7 +451,7 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 							label={ __( 'URL slug', 'normalized-fields' ) }
 							help={
 								errors.rewrite_slug ? (
-									<span className="nf-options-form__error">
+									<span className="nfields-options-form__error">
 										{ errors.rewrite_slug }
 									</span>
 								) : (
@@ -480,7 +485,7 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 							) }
 							help={
 								errors.query_var ? (
-									<span className="nf-options-form__error">
+									<span className="nfields-options-form__error">
 										{ errors.query_var }
 									</span>
 								) : (
@@ -506,7 +511,7 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 							label={ __( 'REST base', 'normalized-fields' ) }
 							help={
 								errors.rest_base ? (
-									<span className="nf-options-form__error">
+									<span className="nfields-options-form__error">
 										{ errors.rest_base }
 									</span>
 								) : (
@@ -519,7 +524,7 @@ export default function TaxonomyEditor( { taxKey, onBack, onDirty } ) {
 						/>
 					</Panel>
 				</fieldset>
-				<div className="nf-builder__bar">
+				<div className="nfields-builder__bar">
 					<Button
 						variant="primary"
 						type="submit"

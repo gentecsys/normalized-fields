@@ -23,7 +23,7 @@ import {
 	textUrl,
 } from './definitionsHelpers';
 
-const BASE = '/nf/v1/admin/definitions';
+const BASE = '/nfields/v1/admin/definitions';
 
 // Badge tones per status.
 const PREVIEW_TONES = {
@@ -53,10 +53,10 @@ const kindLabel = ( kind ) =>
 function ItemPicker( { items, ticked, onChange, legend } ) {
 	const n = items.filter( ( i ) => ticked[ i.id ] ).length;
 	return (
-		<fieldset className="nf-tools__pick">
-			<legend className="nf-tools__label">{ legend }</legend>
-			<div className="nf-tools__pick-head">
-				<span className="nf-muted">
+		<fieldset className="nfields-tools__pick">
+			<legend className="nfields-tools__label">{ legend }</legend>
+			<div className="nfields-tools__pick-head">
+				<span className="nfields-muted">
 					{ sprintf(
 						/* translators: 1: items ticked, 2: items offered. */
 						_n(
@@ -92,7 +92,7 @@ function ItemPicker( { items, ticked, onChange, legend } ) {
 					{ __( 'Select none', 'normalized-fields' ) }
 				</Button>
 			</div>
-			<ul className="nf-tools__pick-list">
+			<ul className="nfields-tools__pick-list">
 				{ items.map( ( item ) => (
 					<li key={ item.id }>
 						<CheckboxControl
@@ -120,7 +120,10 @@ function ItemPicker( { items, ticked, onChange, legend } ) {
 // A failed request or a bad file, shown in the panel.
 function ErrorBox( { children } ) {
 	return (
-		<div role="alert" className="nf-tools__job nf-tools__job--error">
+		<div
+			role="alert"
+			className="nfields-tools__job nfields-tools__job--error"
+		>
 			{ children }
 		</div>
 	);
@@ -135,37 +138,37 @@ function CodeItems( { items, busy, takeBack } ) {
 		return null;
 	}
 	return (
-		<div className="nf-card nf-tools__panel">
-			<h3 className="nf-tools__subtitle">
+		<div className="nfields-card nfields-tools__panel">
+			<h3 className="nfields-tools__subtitle">
 				{ __( 'Registered in code', 'normalized-fields' ) }
 			</h3>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'Your theme or plugin code registers these, not NF. Take one back to manage it here again.',
 					'normalized-fields'
 				) }
 			</p>
-			<ul className="nf-tools__cards">
+			<ul className="nfields-tools__cards">
 				{ items.map( ( c ) => (
 					<li
 						key={ `${ c.kind }:${ c.key }` }
-						className="nf-card nf-tools__card"
+						className="nfields-card nfields-tools__card"
 					>
-						<div className="nf-tools__head">
-							<h4 className="nf-tools__subtitle">
+						<div className="nfields-tools__head">
+							<h4 className="nfields-tools__subtitle">
 								<code>{ c.key }</code>
 							</h4>
 							<span
-								className={ `nf-badge nf-badge--${
+								className={ `nfields-badge nfields-badge--${
 									CODE_TONES[ c.status ] ?? 'neutral'
 								}` }
 							>
 								{ codeStatusLabel( c.status ) }
 							</span>
 						</div>
-						<p className="nf-muted">{ kindLabel( c.kind ) }</p>
+						<p className="nfields-muted">{ kindLabel( c.kind ) }</p>
 						{ c.changed?.length > 0 && (
-							<p className="nf-muted">
+							<p className="nfields-muted">
 								{ sprintf(
 									/* translators: %s: changed settings. */
 									__(
@@ -226,11 +229,11 @@ function ExportSection( { items, codeItems, reload } ) {
 	const none = ids.length === 0;
 	return (
 		<>
-			<div className="nf-card nf-tools__panel">
-				<h3 className="nf-tools__subtitle">
+			<div className="nfields-card nfields-tools__panel">
+				<h3 className="nfields-tools__subtitle">
 					{ __( 'Export', 'normalized-fields' ) }
 				</h3>
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
 						'A JSON file copies these registrations to another site. PHP code lets your theme register them instead of NF.',
 						'normalized-fields'
@@ -242,7 +245,7 @@ function ExportSection( { items, codeItems, reload } ) {
 					ticked={ ticked }
 					onChange={ setTicked }
 				/>
-				<div className="nf-tools__row">
+				<div className="nfields-tools__row">
 					<TextControl
 						id={ domainId }
 						__nextHasNoMarginBottom
@@ -255,7 +258,7 @@ function ExportSection( { items, codeItems, reload } ) {
 						onChange={ setDomain }
 					/>
 				</div>
-				<div className="nf-tools__row">
+				<div className="nfields-tools__row">
 					<Button
 						variant="secondary"
 						__next40pxDefaultSize
@@ -266,7 +269,7 @@ function ExportSection( { items, codeItems, reload } ) {
 								const bundle = await post( '/export', body() );
 								download(
 									JSON.stringify( bundle, null, 2 ),
-									'nf-definitions.json',
+									'nfields-definitions.json',
 									'application/json'
 								);
 							} )
@@ -307,7 +310,7 @@ function ExportSection( { items, codeItems, reload } ) {
 				</div>
 				{ confirm && (
 					<div
-						className="nf-tools__job nf-tools__job--warning"
+						className="nfields-tools__job nfields-tools__job--warning"
 						role="group"
 						aria-label={ __(
 							'Confirm move to code',
@@ -320,7 +323,7 @@ function ExportSection( { items, codeItems, reload } ) {
 								'normalized-fields'
 							) }
 						</p>
-						<div className="nf-tools__row">
+						<div className="nfields-tools__row">
 							<Button
 								variant="primary"
 								__next40pxDefaultSize
@@ -361,19 +364,19 @@ function ExportSection( { items, codeItems, reload } ) {
 					</div>
 				) }
 				{ code && (
-					<div className="nf-tools__block">
+					<div className="nfields-tools__block">
 						<TextareaControl
 							__nextHasNoMarginBottom
 							label={ __( 'PHP code', 'normalized-fields' ) }
 							help={ __(
-								'Save as inc/nf-registrations.php in your theme and require it from functions.php.',
+								'Save as inc/nfields-registrations.php in your theme and require it from functions.php.',
 								'normalized-fields'
 							) }
 							value={ code }
 							readOnly
 							rows={ 12 }
 						/>
-						<div className="nf-tools__row">
+						<div className="nfields-tools__row">
 							<Button
 								variant="secondary"
 								__next40pxDefaultSize
@@ -408,7 +411,7 @@ function ExportSection( { items, codeItems, reload } ) {
 								onClick={ () =>
 									download(
 										code,
-										'nf-registrations.php',
+										'nfields-registrations.php',
 										'text/x-php'
 									)
 								}
@@ -442,7 +445,7 @@ function ExportSection( { items, codeItems, reload } ) {
 // Preview table with a choice per item, then write.
 function PreviewTable( { rows, picked, setPicked } ) {
 	return (
-		<table className="nf-tools__table">
+		<table className="nfields-tools__table">
 			<caption className="screen-reader-text">
 				{ __( 'What the import would do', 'normalized-fields' ) }
 			</caption>
@@ -511,7 +514,7 @@ function PreviewTable( { rows, picked, setPicked } ) {
 						<tr key={ id }>
 							<th scope="row">
 								<code>{ row.key }</code>
-								<span className="nf-muted">
+								<span className="nfields-muted">
 									{ ' ' }
 									{ kindLabel( row.kind ) }
 									{ row.source && ` · ${ row.source }` }
@@ -519,26 +522,26 @@ function PreviewTable( { rows, picked, setPicked } ) {
 							</th>
 							<td>
 								<span
-									className={ `nf-badge nf-badge--${
+									className={ `nfields-badge nfields-badge--${
 										PREVIEW_TONES[ row.status ] ?? 'neutral'
 									}` }
 								>
 									{ statusLabel( row.status ) }
 								</span>
 								{ row.changes?.length > 0 && (
-									<p className="nf-muted">
+									<p className="nfields-muted">
 										{ row.changes.join( ', ' ) }
 									</p>
 								) }
 								{ row.errors?.length > 0 && (
-									<ul className="nf-tools__refs">
+									<ul className="nfields-tools__refs">
 										{ row.errors.map( ( e, i ) => (
 											<li key={ i }>{ e }</li>
 										) ) }
 									</ul>
 								) }
 								{ row.notes?.length > 0 && (
-									<ul className="nf-tools__refs nf-muted">
+									<ul className="nfields-tools__refs nfields-muted">
 										{ row.notes.map( ( n, i ) => (
 											<li key={ i }>{ n }</li>
 										) ) }
@@ -660,7 +663,7 @@ function ImportFlow( { preview, apply, ready, onDone, applyLabel } ) {
 	};
 	return (
 		<div>
-			<div className="nf-tools__row">
+			<div className="nfields-tools__row">
 				<Button
 					variant="secondary"
 					__next40pxDefaultSize
@@ -674,7 +677,7 @@ function ImportFlow( { preview, apply, ready, onDone, applyLabel } ) {
 			</div>
 			{ errors && (
 				<ErrorBox>
-					<ul className="nf-tools__refs">
+					<ul className="nfields-tools__refs">
 						{ Object.entries( errors ).map( ( [ id, list ] ) =>
 							[]
 								.concat( list )
@@ -688,7 +691,7 @@ function ImportFlow( { preview, apply, ready, onDone, applyLabel } ) {
 				</ErrorBox>
 			) }
 			{ rows && rows.length === 0 && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __( 'Nothing to import.', 'normalized-fields' ) }
 				</p>
 			) }
@@ -699,7 +702,7 @@ function ImportFlow( { preview, apply, ready, onDone, applyLabel } ) {
 						picked={ picked }
 						setPicked={ setPicked }
 					/>
-					<div className="nf-tools__row">
+					<div className="nfields-tools__row">
 						<Button
 							variant="primary"
 							__next40pxDefaultSize
@@ -741,22 +744,22 @@ function ImportSection( { reload } ) {
 		}
 	};
 	return (
-		<div className="nf-card nf-tools__panel">
-			<h3 className="nf-tools__subtitle">
+		<div className="nfields-card nfields-tools__panel">
+			<h3 className="nfields-tools__subtitle">
 				{ __( 'Import', 'normalized-fields' ) }
 			</h3>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'Use a JSON file exported from this panel on another site. The preview shows what would change; nothing is saved until you import.',
 					'normalized-fields'
 				) }
 			</p>
-			<div className="nf-tools__row">
-				<div className="nf-tools__file">
-					<span id={ labelId } className="nf-tools__label">
+			<div className="nfields-tools__row">
+				<div className="nfields-tools__file">
+					<span id={ labelId } className="nfields-tools__label">
 						{ __( 'Registrations file', 'normalized-fields' ) }
 					</span>
-					<div className="nf-tools__file-row">
+					<div className="nfields-tools__file-row">
 						<Button
 							variant="secondary"
 							__next40pxDefaultSize
@@ -773,7 +776,7 @@ function ImportSection( { reload } ) {
 										'normalized-fields'
 									) }
 						</Button>
-						<span id={ nameId } className="nf-muted">
+						<span id={ nameId } className="nfields-muted">
 							{ name ||
 								__( 'No file chosen', 'normalized-fields' ) }
 						</span>
@@ -834,20 +837,20 @@ function TakeOverSection( { reload } ) {
 	} ) );
 	const selection = selectionFrom( ids );
 	return (
-		<div className="nf-card nf-tools__panel">
-			<h3 className="nf-tools__subtitle">
+		<div className="nfields-card nfields-tools__panel">
+			<h3 className="nfields-tools__subtitle">
 				{ __(
 					'Take over existing registrations',
 					'normalized-fields'
 				) }
 			</h3>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'Post types and taxonomies that ACF, Custom Post Type UI or theme code registers. NF copies their settings and registers them from then on.',
 					'normalized-fields'
 				) }
 			</p>
-			<div className="nf-tools__job nf-tools__job--warning">
+			<div className="nfields-tools__job nfields-tools__job--warning">
 				<p>
 					{ __(
 						'After the take-over, delete or deactivate the original in ACF, CPT UI or your theme code. Until you do, both register the same type.',
@@ -903,8 +906,8 @@ export default function DefinitionsPanel() {
 	const reload = () => setN( ( v ) => v + 1 );
 	const titleId = useId();
 	return (
-		<section aria-labelledby={ titleId } id="nf-tools-definitions">
-			<h2 id={ titleId } className="nf-settings__title">
+		<section aria-labelledby={ titleId } id="nfields-tools-definitions">
+			<h2 id={ titleId } className="nfields-settings__title">
 				{ __(
 					'Post types, taxonomies and options pages',
 					'normalized-fields'

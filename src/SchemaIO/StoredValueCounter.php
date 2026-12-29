@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\SchemaIO;
+namespace NFields\SchemaIO;
 
-use NF\Backend\BackendInterface;
-use NF\Storage\FieldMap;
+use NFields\Backend\BackendInterface;
+use NFields\Storage\FieldMap;
 
 defined( 'ABSPATH' ) || exit;
 

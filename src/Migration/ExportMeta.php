@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Acf\MetaInterceptor;
+use NFields\Acf\MetaInterceptor;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -68,7 +68,7 @@ final class ExportMeta {
 			\WP_CLI::add_hook(
 				'before_invoke:export',
 				static function (): void {
-					\WP_CLI::warning( __( 'Normalized Fields values are not included by "wp export". Use Tools > Export in the admin, or "wp nf content export".', 'normalized-fields' ) );
+					\WP_CLI::warning( __( 'Normalized Fields values are not included by "wp export". Use Tools > Export in the admin, or "wp nfields content export".', 'normalized-fields' ) );
 				}
 			);
 		}

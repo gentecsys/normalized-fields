@@ -105,7 +105,7 @@ test( 'query columns', () => {
 		/\(Pages: a, b\)/
 	);
 	const missing = check( slot( { missing: [ 'a' ], full: [ 'b' ] } ) );
-	assert.equal( missing.command, 'wp nf pivot sync' );
+	assert.equal( missing.command, 'wp nfields pivot sync' );
 	assert.equal( missing.tone, 'warning' );
 } );
 
@@ -160,9 +160,9 @@ test( 'the schema check says where definitions are stored', () => {
 	data.definitions = { table: [ 'post_type' ], options: [] };
 	let text = h.buildChecks( data ).find( ( c ) => c.id === 'schema' ).text;
 	assert.match( text, /definitions table/ );
-	data.definitions = { table: [], options: [ 'nf_post_types' ] };
+	data.definitions = { table: [], options: [ 'nfields_post_types' ] };
 	text = h.buildChecks( data ).find( ( c ) => c.id === 'schema' ).text;
-	assert.match( text, /nf_post_types/ );
+	assert.match( text, /nfields_post_types/ );
 } );
 
 test( 'no reconcile check unless data is on PostgreSQL', () => {

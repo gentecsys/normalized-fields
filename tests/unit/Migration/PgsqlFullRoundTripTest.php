@@ -5,34 +5,34 @@
  * @package NF
  */
 
-use NF\Backend\BackendInterface;
-use NF\Backend\MysqlBackend;
-use NF\Backend\Pgsql\ArrayBreakerStore;
-use NF\Backend\Pgsql\CircuitBreaker;
-use NF\Backend\Pgsql\PgsqlConfig;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Backend\PgsqlBackend;
-use NF\Install\Pgsql\PgsqlMigrator;
-use NF\Install\Upgrader;
-use NF\Migration\Backend\BackendCopyJob;
-use NF\Migration\ContentExporter;
-use NF\Migration\ContentImporter;
-use NF\Migration\ContentObjects;
-use NF\Migration\ContentResolver;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\Store;
+use NFields\Backend\BackendInterface;
+use NFields\Backend\MysqlBackend;
+use NFields\Backend\Pgsql\ArrayBreakerStore;
+use NFields\Backend\Pgsql\CircuitBreaker;
+use NFields\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Backend\PgsqlBackend;
+use NFields\Install\Pgsql\PgsqlMigrator;
+use NFields\Install\Upgrader;
+use NFields\Migration\Backend\BackendCopyJob;
+use NFields\Migration\ContentExporter;
+use NFields\Migration\ContentImporter;
+use NFields\Migration\ContentObjects;
+use NFields\Migration\ContentResolver;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\Store;
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing,WordPress.DB.PreparedSQL,WordPress.DB.RestrictedClasses,WordPress.WP.AlternativeFunctions -- Fixture SQL with fixed names; the PostgreSQL side is reached with PDO.
 
 /**
  * Values of every object type (post, term, user, comment, options page) with a Series, written on one backend, moved to
- * the other and back, and compared field by field. Needs WordPress with MySQL plus NF_PGSQL_DSN, NF_PGSQL_USER and
- * NF_PGSQL_PASSWORD and the pdo_pgsql extension; skipped otherwise.
+ * the other and back, and compared field by field. Needs WordPress with MySQL plus NFIELDS_PGSQL_DSN, NFIELDS_PGSQL_USER and
+ * NFIELDS_PGSQL_PASSWORD and the pdo_pgsql extension; skipped otherwise.
  */
 class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 
-	private const SCHEMA = 'nf_test_full';
+	private const SCHEMA = 'nfields_test_full';
 
 	/**
 	 * MySQL side.
@@ -104,23 +104,23 @@ class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 
 	public function set_up() {
 		parent::set_up();
-		$dsn = getenv( 'NF_PGSQL_DSN' );
+		$dsn = getenv( 'NFIELDS_PGSQL_DSN' );
 		if ( ! $dsn || ! extension_loaded( 'pdo_pgsql' ) ) {
-			$this->markTestSkipped( 'No PostgreSQL server configured (NF_PGSQL_DSN) or no pdo_pgsql.' );
+			$this->markTestSkipped( 'No PostgreSQL server configured (NFIELDS_PGSQL_DSN) or no pdo_pgsql.' );
 		}
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		$this->mysql = new MysqlBackend();
 		$this->clearMysql();
-		$this->admin = new PDO( $dsn, (string) getenv( 'NF_PGSQL_USER' ), (string) getenv( 'NF_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
+		$this->admin = new PDO( $dsn, (string) getenv( 'NFIELDS_PGSQL_USER' ), (string) getenv( 'NFIELDS_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
 		$this->admin->exec( 'DROP SCHEMA IF EXISTS ' . self::SCHEMA . ' CASCADE' );
 		( new PgsqlMigrator( $this->admin, self::SCHEMA ) )->run();
 		preg_match( '/host=([^;]+)/', (string) $dsn, $h );
 		preg_match( '/port=(\d+)/', (string) $dsn, $p );
 		preg_match( '/dbname=([^;]+)/', (string) $dsn, $d );
-		$config      = new PgsqlConfig( $h[1] ?? '127.0.0.1', $d[1] ?? 'nftest', (string) getenv( 'NF_PGSQL_USER' ), (string) getenv( 'NF_PGSQL_PASSWORD' ), (int) ( $p[1] ?? 5432 ), 'disable', '', 1, 5000, false, self::SCHEMA, 1 );
+		$config      = new PgsqlConfig( $h[1] ?? '127.0.0.1', $d[1] ?? 'nftest', (string) getenv( 'NFIELDS_PGSQL_USER' ), (string) getenv( 'NFIELDS_PGSQL_PASSWORD' ), (int) ( $p[1] ?? 5432 ), 'disable', '', 1, 5000, false, self::SCHEMA, 1 );
 		$this->pgsql = new PgsqlBackend( new PgsqlConnection( $config, new CircuitBreaker( new ArrayBreakerStore(), 3, 30, 10 ) ), static fn(): int => 1 );
 	}
 
@@ -269,7 +269,7 @@ class PgsqlFullRoundTripTest extends WP_UnitTestCase {
 	 * @return string Directory.
 	 */
 	private function export( Store $store ): string {
-		$dir = get_temp_dir() . 'nf-rt-' . wp_generate_password( 8, false );
+		$dir = get_temp_dir() . 'nfields-rt-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$ids    = $this->objects;
 		$lister = static function ( string $type, int $after, int $limit ) use ( $ids ): array {

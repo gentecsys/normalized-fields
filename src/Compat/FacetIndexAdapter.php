@@ -7,13 +7,13 @@
 
 declare(strict_types=1);
 
-namespace NF\Compat;
+namespace NFields\Compat;
 
-use NF\Acf\TypeMap;
-use NF\Install\Upgrader;
-use NF\Storage\DataTable;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\TypeMap;
+use NFields\Install\Upgrader;
+use NFields\Storage\DataTable;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -77,7 +77,7 @@ final class FacetIndexAdapter implements AdapterInterface {
 	 */
 	public function register(): void {
 		add_filter( 'facetwp_indexer_post_facet', array( $this, 'indexFacet' ), 10, 2 );
-		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 30, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/store/changed', array( $this, 'onStoreChanged' ), 30, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_action( 'shutdown', array( $this, 'flush' ), 5, 0 );
 	}
 

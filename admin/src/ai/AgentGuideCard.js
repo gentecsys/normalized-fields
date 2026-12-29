@@ -4,7 +4,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { Button, CheckboxControl } from '@wordpress/components';
 import { notify } from '../toasts/store';
 
-const PATH = '/nf/v1/admin/ai/guide';
+const PATH = '/nfields/v1/admin/ai/guide';
 
 /**
  * Copy text. Browsers offer the clipboard API only on https pages, so a plain http site falls back to a hidden text area.
@@ -97,11 +97,11 @@ export default function AgentGuideCard() {
 	};
 
 	return (
-		<div className="nf-settings__group">
-			<h3 className="nf-settings__sub">
+		<div className="nfields-settings__group">
+			<h3 className="nfields-settings__sub">
 				{ __( 'Agent guide', 'normalized-fields' ) }
 			</h3>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'A Markdown file that tells an AI agent which NF abilities this site offers and how to call them. It holds no secrets and no field values.',
 					'normalized-fields'
@@ -116,7 +116,7 @@ export default function AgentGuideCard() {
 				checked={ withNames }
 				onChange={ setWithNames }
 			/>
-			<div className="nf-settings__actions">
+			<div className="nfields-settings__actions">
 				<Button
 					variant="primary"
 					onClick={ download }

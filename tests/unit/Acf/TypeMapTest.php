@@ -5,8 +5,8 @@
  * @package NF
  */
 
-use NF\Acf\TypeMap;
-use NF\Storage\DataTable;
+use NFields\Acf\TypeMap;
+use NFields\Storage\DataTable;
 
 /**
  * Pure mapping tests.

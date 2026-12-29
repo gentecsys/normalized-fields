@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-use NF\Admin\NetworkSyncPage;
+use NFields\Admin\NetworkSyncPage;
 
 /**
  * Page tests.

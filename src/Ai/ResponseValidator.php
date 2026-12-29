@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
 /**
  * Model output is data, never code. Anything outside the schema is rejected, not repaired.
@@ -24,18 +24,18 @@ final class ResponseValidator {
 	public function parse( string $json, array $schema ): array|\WP_Error {
 		$data = json_decode( $json, true );
 		if ( ! is_array( $data ) || ( array_is_list( $data ) && array() !== $data ) ) {
-			return new \WP_Error( 'nf_ai_invalid_output', __( 'The model did not return a JSON object.', 'normalized-fields' ) );
+			return new \WP_Error( 'nfields_ai_invalid_output', __( 'The model did not return a JSON object.', 'normalized-fields' ) );
 		}
 		$properties = isset( $schema['properties'] ) && is_array( $schema['properties'] ) ? $schema['properties'] : array();
 		foreach ( $data as $name => $value ) {
 			$name = (string) $name;
 			if ( ! isset( $properties[ $name ] ) || ! is_array( $properties[ $name ] ) ) {
 				/* translators: %s: field name. */
-				return new \WP_Error( 'nf_ai_invalid_output', sprintf( __( 'The model returned a value for "%s", which was not asked for.', 'normalized-fields' ), $name ) );
+				return new \WP_Error( 'nfields_ai_invalid_output', sprintf( __( 'The model returned a value for "%s", which was not asked for.', 'normalized-fields' ), $name ) );
 			}
 			if ( ! $this->valid( $value, $properties[ $name ] ) ) {
 				/* translators: %s: field name. */
-				return new \WP_Error( 'nf_ai_invalid_output', sprintf( __( 'The value for "%s" does not fit the field.', 'normalized-fields' ), $name ) );
+				return new \WP_Error( 'nfields_ai_invalid_output', sprintf( __( 'The value for "%s" does not fit the field.', 'normalized-fields' ), $name ) );
 			}
 		}
 		return $data;
@@ -63,7 +63,7 @@ final class ResponseValidator {
 				$values[ $name ] = wp_kses_post( $value );
 			} elseif ( in_array( $type, array( 'text', 'textarea', 'url' ), true ) && 1 === preg_match( '/<\s*\/?\s*[a-z!?]/i', $value ) ) {
 				/* translators: %s: field name. */
-				return new \WP_Error( 'nf_ai_invalid_output', sprintf( __( 'The value for "%s" contains HTML, which the field does not take.', 'normalized-fields' ), (string) $name ) );
+				return new \WP_Error( 'nfields_ai_invalid_output', sprintf( __( 'The value for "%s" contains HTML, which the field does not take.', 'normalized-fields' ), (string) $name ) );
 			}
 		}
 		return $values;

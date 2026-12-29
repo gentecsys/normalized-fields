@@ -5,11 +5,11 @@
  * @package NF
  */
 
-use NF\Acf\MetaInterceptor;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\MetaInterceptor;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Core meta API answered from NF tables.
@@ -44,10 +44,10 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t24%' ) );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t24%' ) );
 		$fields      = new FieldMap( $db );
 		$this->store = new Store( $db, $fields );
 		$fields->register( 'field_t24a', 't24_price', DataTable::Int );
@@ -82,7 +82,7 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	 * Names with capital letters, also in a Series, are read and written by their exact name.
 	 */
 	public function test_names_with_capitals(): void {
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
 		$fields->register( 'field_t24cap', 't24HeroTitle', DataTable::Str );
 		$series = $fields->register( 'field_t24rows', 't24HeroRows', DataTable::Rows );
@@ -137,7 +137,7 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	 * Series raw meta: count, field keys and sub-field values are answered from the rows.
 	 */
 	public function test_series_raw_meta_reads(): void {
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
 		$series = $fields->byKey( 'field_t24s' );
 		$fields->register( 'field_t24sa', 'label', DataTable::Str, false, $series->id );
@@ -172,7 +172,7 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	 * A raw Series write above the ceiling is refused and reported.
 	 */
 	public function test_series_row_ceiling_refuses_large_writes(): void {
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
 		$series = $fields->byKey( 'field_t24s' );
 		$fields->register( 'field_t24sa', 'label', DataTable::Str, false, $series->id );
@@ -180,12 +180,12 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 		( new MetaInterceptor( $store, $db, static fn(): bool => true ) )->register();
 		$errors = 0;
 		add_action(
-			'nf/meta/error',
+			'nfields/meta/error',
 			static function () use ( &$errors ): void {
 				++$errors;
 			}
 		);
-		add_filter( 'nf/meta/series_row_ceiling', static fn(): int => 5 );
+		add_filter( 'nfields/meta/series_row_ceiling', static fn(): int => 5 );
 		try {
 			$this->assertFalse( update_post_meta( $this->post, 't24_series', '6' ) );
 			$this->assertFalse( update_post_meta( $this->post, 't24_series_9_label', 'x' ) );
@@ -194,7 +194,7 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 			update_post_meta( $this->post, 't24_series', '5' );
 			$this->assertCount( 5, $store->getRows( ObjectType::Post, $this->post, 'field_t24s' ) );
 		} finally {
-			remove_all_filters( 'nf/meta/series_row_ceiling' );
+			remove_all_filters( 'nfields/meta/series_row_ceiling' );
 		}
 	}
 
@@ -203,7 +203,7 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	 */
 	public function test_series_raw_meta_writes(): void {
 		global $wpdb;
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
 		$series = $fields->byKey( 'field_t24s' );
 		$fields->register( 'field_t24sa', 'label', DataTable::Str, false, $series->id );
@@ -236,7 +236,7 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	 * Group raw meta (`group_sub`, nested groups, reference rows) and the full-array read of Series and Groups.
 	 */
 	public function test_group_raw_meta_reads_and_full_array(): void {
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
 		$g      = $fields->register( 'field_t24g', 't24_grp', DataTable::None );
 		$fields->register( 'field_t24ga', 'title', DataTable::Str, false, $g->id );
@@ -279,7 +279,7 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	 */
 	public function test_group_raw_meta_writes(): void {
 		global $wpdb;
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
 		$g      = $fields->register( 'field_t24w', 't24w_grp', DataTable::None );
 		$fields->register( 'field_t24wa', 'title', DataTable::Str, false, $g->id );
@@ -387,7 +387,7 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	public function test_writes_refused_while_schema_behind(): void {
 		global $wpdb;
 		update_post_meta( $this->post, 't24_price', '5' );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION - 1 );
 		$this->assertFalse( update_post_meta( $this->post, 't24_price', '6' ) );
 		$this->assertFalse( add_post_meta( $this->post, 't24_tags', 'x' ) );
 		$this->assertFalse( update_post_meta( $this->post, '_t24_price', 'field_t24a' ) );
@@ -397,7 +397,7 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test asserts nothing reached core meta.
 		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key IN ('t24_price','_t24_price','t24_tags','t24_series_0_label','_t24_series_0_label')", $this->post ) ) );
 		$this->assertTrue( (bool) update_post_meta( $this->post, 'other_key', 'v' ) );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		$this->assertSame( 5, $this->store->get( ObjectType::Post, $this->post, 'field_t24a' ) );
 	}
 
@@ -405,9 +405,9 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	 * No schema installed: NF manages nothing, so writes pass through.
 	 */
 	public function test_writes_pass_through_when_never_installed(): void {
-		update_option( NF\Install\Upgrader::OPTION, 0 );
+		update_option( NFields\Install\Upgrader::OPTION, 0 );
 		$this->assertTrue( (bool) update_post_meta( $this->post, 't24_price', '6' ) );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		delete_metadata( 'post', $this->post, 't24_price' );
 	}
 
@@ -415,7 +415,7 @@ class MetaInterceptorTest extends WP_UnitTestCase {
 	 * Date, date-time and time values round-trip through the meta API in ACF's raw formats.
 	 */
 	public function test_meta_formats_round_trip(): void {
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
 		$fields->register( 'field_t24d', 't24_date', DataTable::Date );
 		$fields->register( 'field_t24dt', 't24_dt', DataTable::Date );

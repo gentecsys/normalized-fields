@@ -5,9 +5,9 @@
  * @package NF
  */
 
-use NF\Timber\MetaProvider;
-use NF\Timber\Registrar;
-use NF\Timber\Transformer;
+use NFields\Timber\MetaProvider;
+use NFields\Timber\Registrar;
+use NFields\Timber\Transformer;
 
 /**
  * Hooks and conversions that run without Timber.
@@ -35,13 +35,13 @@ class MetaProviderTest extends WP_UnitTestCase {
 		$term     = self::factory()->term->create_and_get( array( 'taxonomy' => 'category' ) );
 		$user_id  = self::factory()->user->create();
 		$provider = new MetaProvider();
-		update_post_meta( $post_id, 'nf_timber_plain', 'hello' );
+		update_post_meta( $post_id, 'nfields_timber_plain', 'hello' );
 
-		$this->assertSame( get_field( 'nf_timber_plain', $post_id ), $provider->postMeta( null, $post_id, 'nf_timber_plain' ) );
-		$this->assertSame( get_field( 'nf_timber_plain', $post_id, false ), $provider->postMeta( null, $post_id, 'nf_timber_plain', null, array( 'format_value' => false ) ) );
+		$this->assertSame( get_field( 'nfields_timber_plain', $post_id ), $provider->postMeta( null, $post_id, 'nfields_timber_plain' ) );
+		$this->assertSame( get_field( 'nfields_timber_plain', $post_id, false ), $provider->postMeta( null, $post_id, 'nfields_timber_plain', null, array( 'format_value' => false ) ) );
 		$this->assertSame( get_field( 'x', 'category_' . $term->term_id ), $provider->termMeta( null, $term->term_id, 'x', $term ) );
 		$this->assertSame( get_field( 'x', 'user_' . $user_id ), $provider->userMeta( null, $user_id, 'x' ) );
-		$this->assertSame( get_field_object( 'nf_timber_plain', $post_id ), $provider->metaObject( null, $post_id, 'nf_timber_plain' ) );
+		$this->assertSame( get_field_object( 'nfields_timber_plain', $post_id ), $provider->metaObject( null, $post_id, 'nfields_timber_plain' ) );
 	}
 
 	/**

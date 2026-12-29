@@ -14,18 +14,18 @@ class PluginLoadsTest extends WP_UnitTestCase {
 	 * Constants exist and the autoloader resolves NF classes.
 	 */
 	public function test_plugin_loaded() {
-		$this->assertTrue( defined( 'NF_VERSION' ) );
-		$this->assertTrue( class_exists( 'NF\Plugin' ) );
-		$this->assertTrue( class_exists( 'NF\Install\Activator' ) );
+		$this->assertTrue( defined( 'NFIELDS_VERSION' ) );
+		$this->assertTrue( class_exists( 'NFields\Plugin' ) );
+		$this->assertTrue( class_exists( 'NFields\Install\Activator' ) );
 	}
 
 	/**
 	 * Activation runs and records the version.
 	 */
 	public function test_activation_stores_version() {
-		delete_option( 'nf_version' );
-		NF\Core\Requirements::activate();
-		$this->assertSame( NF_VERSION, get_option( 'nf_version' ) );
+		delete_option( 'nfields_version' );
+		NFields\Core\Requirements::activate();
+		$this->assertSame( NFIELDS_VERSION, get_option( 'nfields_version' ) );
 	}
 
 	/**
@@ -33,7 +33,7 @@ class PluginLoadsTest extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		global $wpdb;
-		delete_option( 'nf_upgrade_lock' );
+		delete_option( 'nfields_upgrade_lock' );
 		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		parent::tear_down();
 	}

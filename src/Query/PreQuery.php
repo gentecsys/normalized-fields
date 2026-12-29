@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Install\Upgrader;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
 final class PreQuery {
 
 	/**
-	 * Default cap for `nf_count => capped` (found_posts is the cap plus one), and for a count that stops early.
+	 * Default cap for `nfields_count => capped` (found_posts is the cap plus one), and for a count that stops early.
 	 */
 	public const CAP = 1000;
 
@@ -64,9 +64,9 @@ final class PreQuery {
 			return $posts;
 		}
 		$result = $this->resolve( $query );
-		if ( null === $result && ! empty( $query->query_vars['nf'] ) && null !== $this->args( $query ) ) {
-			// Core ignores the `nf` argument and would return every post of the type: fail closed with an empty result.
-			$query->set( 'nf_mode', 'unanswerable' );
+		if ( null === $result && ! empty( $query->query_vars['nfields'] ) && null !== $this->args( $query ) ) {
+			// Core ignores the `nfields` argument and would return every post of the type: fail closed with an empty result.
+			$query->set( 'nfields_mode', 'unanswerable' );
 			return array();
 		}
 		return $result;
@@ -120,7 +120,7 @@ final class PreQuery {
 		} catch ( \Throwable $e ) {
 			return null; // Unsupported or a backend error: core answers.
 		}
-		$query->set( 'nf_mode', 'short-circuit' );
+		$query->set( 'nfields_mode', 'short-circuit' );
 		if ( 'ids' === ( $args['fields'] ?? '' ) ) {
 			return $ids;
 		}
@@ -173,10 +173,10 @@ final class PreQuery {
 			return $page; // First page not full: that is the whole set.
 		}
 		$total = $page < $spec->limit ? $spec->offset + $page : $this->context->count( $spec, false, $page ); // A page that is not full is the last.
-		if ( 'capped' === ( $args['nf_count'] ?? '' ) ) {
+		if ( 'capped' === ( $args['nfields_count'] ?? '' ) ) {
 			$cap = self::cap();
 			if ( $total > $cap && $spec->offset < $cap ) {
-				$query->set( 'nf_count_capped', true );
+				$query->set( 'nfields_count_capped', true );
 				return $cap + 1;
 			}
 		}
@@ -184,12 +184,12 @@ final class PreQuery {
 	}
 
 	/**
-	 * Where a capped count stops (filter `nf/count/cap`).
+	 * Where a capped count stops (filter `nfields/count/cap`).
 	 *
 	 * @return int
 	 */
 	public static function cap(): int {
-		return max( 1, (int) apply_filters( 'nf/count/cap', self::CAP ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return max( 1, (int) apply_filters( 'nfields/count/cap', self::CAP ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
@@ -225,7 +225,7 @@ final class PreQuery {
 			return null;
 		}
 		$vars = $query->query_vars;
-		if ( $this->fieldsOnly && empty( $vars['meta_query'] ) && empty( $vars['meta_key'] ) && empty( $vars['nf'] ) ) {
+		if ( $this->fieldsOnly && empty( $vars['meta_query'] ) && empty( $vars['meta_key'] ) && empty( $vars['nfields'] ) ) {
 			return null;
 		}
 		if ( empty( $vars['suppress_filters'] ) && self::sqlIsFiltered() ) {
@@ -235,8 +235,8 @@ final class PreQuery {
 			return null; // Sticky posts are core's: it adds them to page 1 after the IDs come back.
 		}
 		unset( $vars['comments_per_page'] );
-		if ( empty( $vars['nf_count'] ) && is_array( $vars['nf'] ?? null ) && isset( $vars['nf']['count'] ) ) {
-			$vars['nf_count'] = $vars['nf']['count']; // The NF argument's count mode is the same as nf_count.
+		if ( empty( $vars['nfields_count'] ) && is_array( $vars['nfields'] ?? null ) && isset( $vars['nfields']['count'] ) ) {
+			$vars['nfields_count'] = $vars['nfields']['count']; // The NF argument's count mode is the same as nfields_count.
 		}
 		// Core fills these integer arguments with 0 when unset; the translator treats 0 as a real filter.
 		foreach ( array( 'p', 'page', 'page_id', 'attachment_id', 'm', 'year', 'monthnum', 'day', 'w', 'hour', 'minute', 'second', 'tag_id', 'posts_per_archive_page' ) as $zero ) {

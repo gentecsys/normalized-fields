@@ -8,16 +8,16 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Bench\AcfStore;
-use NF\Bench\Dataset;
+use NFields\Bench\AcfStore;
+use NFields\Bench\Dataset;
 use PHPUnit\Framework\TestCase;
 
 final class NfStandaloneDifferentialTest extends TestCase {
 
 	public function test_acf_is_not_loaded(): void {
-		$this->assertTrue( \NF\Plugin::standalone() );
+		$this->assertTrue( \NFields\Plugin::standalone() );
 		$this->assertTrue( function_exists( 'get_field' ) );
 	}
 
@@ -25,7 +25,7 @@ final class NfStandaloneDifferentialTest extends TestCase {
 		global $wpdb;
 		$file = TraceFile::path();
 		if ( ! is_file( $file ) ) {
-			if ( getenv( 'NF_DIFF_REQUIRE' ) ) {
+			if ( getenv( 'NFIELDS_DIFF_REQUIRE' ) ) {
 				$this->fail( 'Recorded ACF trace missing: ' . $file );
 			}
 			$this->markTestSkipped( 'No recorded ACF trace; run the real-ACF suite first.' );
@@ -57,7 +57,7 @@ final class NfStandaloneDifferentialTest extends TestCase {
 		$this->assertSame( $trace['artists'], $artists, 'Artist IDs must match the recording.' );
 
 		$left   = new ReplayTarget( $trace['results'] );
-		$right  = new GlobalFunctionTarget( 'nf-standalone', static fn() => wp_cache_flush(), true );
+		$right  = new GlobalFunctionTarget( 'nfields-standalone', static fn() => wp_cache_flush(), true );
 		$report = ( new Runner() )->run( array( new WriteRoundTripScenario( $ids, $artists ) ), $left, $right );
 
 		$store->clear( $dataset );

@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Definitions;
+namespace NFields\Definitions;
 
-use NF\Core\PluginSettings;
+use NFields\Core\PluginSettings;
 
 /**
  * On a `production` environment the admin routes that change post types, taxonomies and options pages refuse writes,
@@ -21,12 +21,12 @@ final class ProductionLock {
 	/**
 	 * Error code of a refused write.
 	 */
-	public const CODE = 'nf_definitions_locked';
+	public const CODE = 'nfields_definitions_locked';
 
 	/**
 	 * Routes whose writes are locked.
 	 */
-	private const ROUTES = '#^/nf/v1/admin/(post-types|taxonomies|options-pages)(/|$)#';
+	private const ROUTES = '#^/nfields/v1/admin/(post-types|taxonomies|options-pages)(/|$)#';
 
 	/**
 	 * Constructor.
@@ -58,7 +58,7 @@ final class ProductionLock {
 		 *
 		 * @param bool $locked True on a production site where editing has not been allowed.
 		 */
-		return (bool) apply_filters( 'nf/definitions/locked', 'production' === $env && ! $unlock ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return (bool) apply_filters( 'nfields/definitions/locked', 'production' === $env && ! $unlock ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**

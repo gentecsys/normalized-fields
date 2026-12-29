@@ -2,12 +2,12 @@
 /**
  * Writes the dataset as ACF would: wp_posts + wp_postmeta.
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
 /**
  * Core tables only, so `$wpdb` is correct here (ADR-0009 covers NF tables).

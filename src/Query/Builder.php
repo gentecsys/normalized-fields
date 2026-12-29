@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * `nf_query( 'event' )->where( … )->orderBy( … )`. Pure: no database access; it only builds the spec the compiler takes.
+ * `nfields_query( 'event' )->where( … )->orderBy( … )`. Pure: no database access; it only builds the spec the compiler takes.
  * Results, SQL and explain() arrive with the query context in WP 3.2b.
  */
 final class Builder {
@@ -434,7 +434,7 @@ final class Builder {
 			$seen   += count( $ids );
 			$cursor  = $page->cursor( $ids[ count( $ids ) - 1 ] );
 			$stop    = false === $callback( $objects );
-			do_action( 'nf/loading/flush' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/loading/flush' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			if ( function_exists( 'wp_cache_flush_runtime' ) ) {
 				wp_cache_flush_runtime();
 			}
@@ -582,7 +582,7 @@ final class Builder {
 			return array();
 		}
 		_prime_post_caches( $ids, true, true );
-		do_action( 'nf/loading/register', $ids ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/loading/register', $ids ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$posts = array();
 		foreach ( $ids as $id ) {
 			$post = get_post( $id );
@@ -627,7 +627,7 @@ final class Builder {
 			$stati[] = Status::AutoDraft === $status ? 'auto-draft' : strtolower( $status->name );
 		}
 		$hook = static function ( $pre, \WP_Query $query ) use ( &$hook, $posts ) {
-			if ( ! $query->get( 'nf_builder' ) ) {
+			if ( ! $query->get( 'nfields_builder' ) ) {
 				return $pre;
 			}
 			remove_filter( 'posts_pre_query', $hook, 10 );
@@ -637,12 +637,12 @@ final class Builder {
 		try {
 			$query = new \WP_Query(
 				array(
-					'nf_builder'     => true,
-					'post_type'      => $this->subtype,
-					'post_status'    => array() === $stati ? 'any' : $stati,
-					'posts_per_page' => $limit > 0 ? $limit : -1,
-					'offset'         => $this->offset,
-					'no_found_rows'  => $none,
+					'nfields_builder' => true,
+					'post_type'       => $this->subtype,
+					'post_status'     => array() === $stati ? 'any' : $stati,
+					'posts_per_page'  => $limit > 0 ? $limit : -1,
+					'offset'          => $this->offset,
+					'no_found_rows'   => $none,
 				)
 			);
 		} finally {
@@ -716,7 +716,7 @@ final class Builder {
 	 */
 	private function context(): QueryContext {
 		if ( null === $this->context ) {
-			throw new \LogicException( 'This builder has no query context; create it with nf_query().' );
+			throw new \LogicException( 'This builder has no query context; create it with nfields_query().' );
 		}
 		return $this->context;
 	}

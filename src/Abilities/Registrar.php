@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace NF\Abilities;
+namespace NFields\Abilities;
 
-use NF\Core\PluginSettings;
-use NF\Rest\AdminHealthController;
-use NF\Rest\CollectionsController;
-use NF\Rest\LimitScope;
+use NFields\Core\PluginSettings;
+use NFields\Rest\AdminHealthController;
+use NFields\Rest\CollectionsController;
+use NFields\Rest\LimitScope;
 
 /**
- * Category `nf`, abilities `nf/health` and `nf/describe-schema`. Nothing here writes: both abilities only read what
+ * Category `nfields`, abilities `nfields/health` and `nfields/describe-schema`. Nothing here writes: both abilities only read what
  * the matching REST routes already report. Without the Abilities API the service does nothing.
  */
 final class Registrar {
@@ -23,7 +23,7 @@ final class Registrar {
 	/**
 	 * Category slug.
 	 */
-	public const CATEGORY = 'nf';
+	public const CATEGORY = 'nfields';
 
 	/**
 	 * Keys of the JSON spec that map to REST /query parameters.
@@ -52,7 +52,7 @@ final class Registrar {
 	}
 
 	/**
-	 * Add the `nf` category.
+	 * Add the `nfields` category.
 	 *
 	 * @return void
 	 */
@@ -79,7 +79,7 @@ final class Registrar {
 			return;
 		}
 		wp_register_ability(
-			'nf/describe-schema',
+			'nfields/describe-schema',
 			array(
 				'label'               => __( 'Describe the field schema', 'normalized-fields' ),
 				'description'         => __( 'Lists the collections and fields that the REST API exposes, with their types.', 'normalized-fields' ),
@@ -107,7 +107,7 @@ final class Registrar {
 			)
 		);
 		wp_register_ability(
-			'nf/get-fields',
+			'nfields/get-fields',
 			array(
 				'label'               => __( 'Read the fields of one object', 'normalized-fields' ),
 				'description'         => __( 'Reads the exposed field values of one post, term, user, comment or options page, as the REST API does.', 'normalized-fields' ),
@@ -144,7 +144,7 @@ final class Registrar {
 			)
 		);
 		wp_register_ability(
-			'nf/query',
+			'nfields/query',
 			array(
 				'label'               => __( 'Query posts by field values', 'normalized-fields' ),
 				'description'         => __( 'Runs the same JSON query as the REST /query route: filters on exposed fields, sorting, paging. Never SQL.', 'normalized-fields' ),
@@ -165,10 +165,10 @@ final class Registrar {
 			)
 		);
 		wp_register_ability(
-			'nf/count',
+			'nfields/count',
 			array(
 				'label'               => __( 'Count posts by field values', 'normalized-fields' ),
-				'description'         => __( 'Counts the posts that match the same JSON filters as nf/query.', 'normalized-fields' ),
+				'description'         => __( 'Counts the posts that match the same JSON filters as nfields/query.', 'normalized-fields' ),
 				'category'            => self::CATEGORY,
 				'input_schema'        => self::querySchema( false ),
 				'output_schema'       => array(
@@ -185,7 +185,7 @@ final class Registrar {
 			)
 		);
 		wp_register_ability(
-			'nf/update-fields',
+			'nfields/update-fields',
 			array(
 				'label'               => __( 'Save field values of one object', 'normalized-fields' ),
 				'description'         => __( 'Saves field values of one post, term, user, comment or options page, as PATCH on the REST fields route does: the user needs the edit capability, every value is validated, and nothing is saved if one fails. Off until an administrator allows AI writes in the NF settings.', 'normalized-fields' ),
@@ -218,14 +218,14 @@ final class Registrar {
 				'execute_callback'    => array( $this, 'updateFields' ),
 				'permission_callback' => array( $this, 'canWrite' ),
 				'meta'                => array(
-					'annotations'   => array(
+					'annotations'        => array(
 						'readonly'    => false,
 						'destructive' => false,
 						'idempotent'  => true,
 					),
-					'nf_capability' => 'AI writes on, and the edit capability for the object',
-					'show_in_rest'  => true,
-					'mcp'           => array(
+					'nfields_capability' => 'AI writes on, and the edit capability for the object',
+					'show_in_rest'       => true,
+					'mcp'                => array(
 						'public' => true,
 						'type'   => 'tool',
 					),
@@ -233,7 +233,7 @@ final class Registrar {
 			)
 		);
 		wp_register_ability(
-			'nf/health',
+			'nfields/health',
 			array(
 				'label'               => __( 'Report NF health', 'normalized-fields' ),
 				'description'         => __( 'Reports the schema version, background jobs, cache and limits.', 'normalized-fields' ),
@@ -297,7 +297,7 @@ final class Registrar {
 	}
 
 	/**
-	 * The exposed schema, as `GET /nf/v1/collections` returns it.
+	 * The exposed schema, as `GET /nfields/v1/collections` returns it.
 	 *
 	 * @return array<string,mixed>
 	 */
@@ -307,7 +307,7 @@ final class Registrar {
 	}
 
 	/**
-	 * The health report, as `GET /nf/v1/admin/health` returns it.
+	 * The health report, as `GET /nfields/v1/admin/health` returns it.
 	 *
 	 * @return array<string,mixed>
 	 */
@@ -317,7 +317,7 @@ final class Registrar {
 	}
 
 	/**
-	 * `GET /nf/v1/{type}/{id}/fields`.
+	 * `GET /nfields/v1/{type}/{id}/fields`.
 	 *
 	 * @param mixed $input Ability input.
 	 * @return array<string,mixed>|\WP_Error
@@ -327,7 +327,7 @@ final class Registrar {
 		$type = isset( $in['type'] ) && is_string( $in['type'] ) ? $in['type'] : '';
 		$id   = isset( $in['id'] ) && ( is_string( $in['id'] ) || is_int( $in['id'] ) ) ? (string) $in['id'] : '';
 		if ( ! in_array( $type, array( 'post', 'term', 'user', 'comment', 'options' ), true ) || 1 !== preg_match( '/^[A-Za-z0-9_\-]+$/', $id ) ) {
-			return new \WP_Error( 'nf_rest_invalid_param', __( 'type and id are required.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_rest_invalid_param', __( 'type and id are required.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$params = array();
 		if ( isset( $in['fields'] ) && is_array( $in['fields'] ) ) {
@@ -336,27 +336,27 @@ final class Registrar {
 				$params['fields'] = implode( ',', $names );
 			}
 		}
-		return $this->dispatch( '/nf/v1/' . $type . '/' . $id . '/fields', $params );
+		return $this->dispatch( '/nfields/v1/' . $type . '/' . $id . '/fields', $params );
 	}
 
 	/**
-	 * `PATCH /nf/v1/{type}/{id}/fields`: same permission, validation and all-or-nothing write as the route.
+	 * `PATCH /nfields/v1/{type}/{id}/fields`: same permission, validation and all-or-nothing write as the route.
 	 *
 	 * @param mixed $input Ability input.
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public function updateFields( mixed $input = null ): array|\WP_Error {
 		if ( ! PluginSettings::aiWritesAllowed() ) {
-			return new \WP_Error( 'nf_abilities_writes_off', __( 'AI writes are off.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_abilities_writes_off', __( 'AI writes are off.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		$in     = is_array( $input ) ? $input : array();
 		$type   = isset( $in['type'] ) && is_string( $in['type'] ) ? $in['type'] : '';
 		$id     = isset( $in['id'] ) && ( is_string( $in['id'] ) || is_int( $in['id'] ) ) ? (string) $in['id'] : '';
 		$fields = $in['fields'] ?? null;
 		if ( ! in_array( $type, array( 'post', 'term', 'user', 'comment', 'options' ), true ) || 1 !== preg_match( '/^[A-Za-z0-9_\-]+$/', $id ) || ! is_array( $fields ) || array() === $fields || array_is_list( $fields ) ) {
-			return new \WP_Error( 'nf_rest_invalid_param', __( 'type, id and a non-empty fields object are required.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_rest_invalid_param', __( 'type, id and a non-empty fields object are required.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
-		$request = new \WP_REST_Request( 'PATCH', '/nf/v1/' . $type . '/' . $id . '/fields' );
+		$request = new \WP_REST_Request( 'PATCH', '/nfields/v1/' . $type . '/' . $id . '/fields' );
 		$request->set_header( 'Content-Type', 'application/json' );
 		$request->set_body( (string) wp_json_encode( array( 'fields' => $fields ) ) );
 		$response = rest_do_request( $request );
@@ -366,30 +366,30 @@ final class Registrar {
 		$data = $response->get_data();
 		$data = is_array( $data ) ? $data : array();
 		/**
-		 * Fires after an AI agent saved field values through the `nf/update-fields` ability.
+		 * Fires after an AI agent saved field values through the `nfields/update-fields` ability.
 		 *
 		 * @param int                 $user_id User who wrote.
 		 * @param string              $type    Object type.
 		 * @param string              $id      Object ID.
 		 * @param array<string,mixed> $fields  Submitted values by field name.
 		 */
-		do_action( 'nf/abilities/write', get_current_user_id(), $type, $id, $fields ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/abilities/write', get_current_user_id(), $type, $id, $fields ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return $data;
 	}
 
 	/**
-	 * `GET /nf/v1/query/{post_type}`.
+	 * `GET /nfields/v1/query/{post_type}`.
 	 *
 	 * @param mixed $input Ability input.
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public function query( mixed $input = null ): array|\WP_Error {
 		$params = $this->queryParams( is_array( $input ) ? $input : array(), false );
-		return $params instanceof \WP_Error ? $params : $this->dispatch( '/nf/v1/query/' . $params['post_type'], $params['params'] );
+		return $params instanceof \WP_Error ? $params : $this->dispatch( '/nfields/v1/query/' . $params['post_type'], $params['params'] );
 	}
 
 	/**
-	 * The total of `GET /nf/v1/query/{post_type}`, without items.
+	 * The total of `GET /nfields/v1/query/{post_type}`, without items.
 	 *
 	 * @param mixed $input Ability input.
 	 * @return array<string,mixed>|\WP_Error
@@ -399,7 +399,7 @@ final class Registrar {
 		if ( $params instanceof \WP_Error ) {
 			return $params;
 		}
-		$data = $this->dispatch( '/nf/v1/query/' . $params['post_type'], $params['params'] );
+		$data = $this->dispatch( '/nfields/v1/query/' . $params['post_type'], $params['params'] );
 		if ( $data instanceof \WP_Error ) {
 			return $data;
 		}
@@ -419,7 +419,7 @@ final class Registrar {
 	private function queryParams( array $in, bool $count ): array|\WP_Error {
 		$post_type = isset( $in['post_type'] ) && is_string( $in['post_type'] ) ? $in['post_type'] : '';
 		if ( 1 !== preg_match( '/^[a-z0-9_\-]+$/', $post_type ) ) {
-			return new \WP_Error( 'nf_rest_invalid_param', __( 'post_type is required.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_rest_invalid_param', __( 'post_type is required.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$spec   = isset( $in['spec'] ) && is_array( $in['spec'] ) ? $in['spec'] : array();
 		$params = array();
@@ -427,7 +427,7 @@ final class Registrar {
 			if ( isset( $spec[ $key ] ) ) {
 				$value = self::plain( $spec[ $key ], 4 );
 				if ( null === $value ) {
-					return new \WP_Error( 'nf_rest_invalid_param', __( 'The spec holds a value that is not plain JSON.', 'normalized-fields' ), array( 'status' => 400 ) );
+					return new \WP_Error( 'nfields_rest_invalid_param', __( 'The spec holds a value that is not plain JSON.', 'normalized-fields' ), array( 'status' => 400 ) );
 				}
 				$params[ $key ] = $value;
 			}
@@ -511,9 +511,9 @@ final class Registrar {
 	}
 
 	/**
-	 * Input schema shared by nf/query and nf/count.
+	 * Input schema shared by nfields/query and nfields/count.
 	 *
-	 * @param bool $paged True for nf/query (adds limit, page, after, count).
+	 * @param bool $paged True for nfields/query (adds limit, page, after, count).
 	 * @return array<string,mixed>
 	 */
 	private static function querySchema( bool $paged ): array {
@@ -557,14 +557,14 @@ final class Registrar {
 	 */
 	private static function meta( string $capability ): array {
 		return array(
-			'annotations'   => array(
+			'annotations'        => array(
 				'readonly'    => true,
 				'destructive' => false,
 				'idempotent'  => true,
 			),
-			'nf_capability' => $capability,
-			'show_in_rest'  => true,
-			'mcp'           => array(
+			'nfields_capability' => $capability,
+			'show_in_rest'       => true,
+			'mcp'                => array(
 				'public' => true,
 				'type'   => 'tool',
 			),

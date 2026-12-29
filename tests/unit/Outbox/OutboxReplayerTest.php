@@ -5,14 +5,14 @@
  * @package NF
  */
 
-use NF\Backend\MysqlBackend;
-use NF\Install\Upgrader;
-use NF\Outbox\OutboxReplayer;
-use NF\Outbox\OutboxStore;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Backend\MysqlBackend;
+use NFields\Install\Upgrader;
+use NFields\Outbox\OutboxReplayer;
+use NFields\Outbox\OutboxStore;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 require_once dirname( __DIR__ ) . '/Storage/FlakyPgsqlBackend.php';
 
@@ -56,11 +56,11 @@ class OutboxReplayerTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		$mysql = new MysqlBackend();
-		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nf_outbox' ) );
-		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t56c%' ) );
+		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nfields_outbox' ) );
+		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t56c%' ) );
 		$this->db       = new FlakyPgsqlBackend( $mysql );
 		$fields         = new FieldMap( $this->db );
 		$this->outbox   = new OutboxStore( $mysql );
@@ -89,7 +89,7 @@ class OutboxReplayerTest extends WP_UnitTestCase {
 		$this->queueWrite( 5611, 'replayed' );
 		$fired = array();
 		add_action(
-			'nf/store/changed',
+			'nfields/store/changed',
 			static function ( $type, $id ) use ( &$fired ): void {
 				$fired[] = array( $type, $id );
 			},
@@ -113,7 +113,7 @@ class OutboxReplayerTest extends WP_UnitTestCase {
 		$this->store->set( ObjectType::Post, 5612, 'field_t56c_title', 'second' );
 		$fired = 0;
 		add_action(
-			'nf/store/changed',
+			'nfields/store/changed',
 			static function () use ( &$fired ): void {
 				++$fired;
 			}

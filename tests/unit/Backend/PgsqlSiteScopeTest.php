@@ -7,36 +7,36 @@
 
 // phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Formatting,WordPress.Arrays,WordPress.NamingConventions.ValidVariableName,WordPress.PHP.DevelopmentFunctions,WordPress.DB.RestrictedClasses,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL -- these tests talk to a PostgreSQL server directly.
 
-use NF\Backend\Pgsql\ArrayBreakerStore;
-use NF\Backend\Pgsql\CircuitBreaker;
-use NF\Backend\Pgsql\PgsqlConfig;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Backend\PgsqlBackend;
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionStore;
-use NF\Install\Pgsql\PgsqlMigrator;
-use NF\Install\Pgsql\PgsqlSchema;
+use NFields\Backend\Pgsql\ArrayBreakerStore;
+use NFields\Backend\Pgsql\CircuitBreaker;
+use NFields\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Backend\PgsqlBackend;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionStore;
+use NFields\Install\Pgsql\PgsqlMigrator;
+use NFields\Install\Pgsql\PgsqlSchema;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Needs NF_PGSQL_DSN with a role that may create roles and schemas (the CI role is a superuser). The migrated schema
+ * Needs NFIELDS_PGSQL_DSN with a role that may create roles and schemas (the CI role is a superuser). The migrated schema
  * is used through a plain role, because superusers ignore row level security.
  */
 class PgsqlSiteScopeTest extends TestCase {
 
-	private const SCHEMA = 'nf_test_scope';
-	private const ROLE   = 'nf_scope_app';
+	private const SCHEMA = 'nfields_test_scope';
+	private const ROLE   = 'nfields_scope_app';
 
 	private int $site = 1;
 	private ?PDO $admin = null;
 	private ?PgsqlBackend $db = null;
 
 	protected function setUp(): void {
-		$dsn = getenv( 'NF_PGSQL_DSN' );
+		$dsn = getenv( 'NFIELDS_PGSQL_DSN' );
 		if ( ! $dsn || ! extension_loaded( 'pdo_pgsql' ) ) {
-			$this->markTestSkipped( 'No PostgreSQL server configured (NF_PGSQL_DSN).' );
+			$this->markTestSkipped( 'No PostgreSQL server configured (NFIELDS_PGSQL_DSN).' );
 		}
-		$this->admin = new PDO( $dsn, (string) getenv( 'NF_PGSQL_USER' ), (string) getenv( 'NF_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
+		$this->admin = new PDO( $dsn, (string) getenv( 'NFIELDS_PGSQL_USER' ), (string) getenv( 'NFIELDS_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
 		$this->admin->exec( 'DROP SCHEMA IF EXISTS ' . self::SCHEMA . ' CASCADE' );
 		try {
 			$this->admin->exec( 'CREATE ROLE ' . self::ROLE . " LOGIN PASSWORD 'scope' NOSUPERUSER NOBYPASSRLS" );
@@ -59,12 +59,12 @@ class PgsqlSiteScopeTest extends TestCase {
 	}
 
 	private function addField( string $key ): void {
-		$this->db->execute( "INSERT INTO nf_fields (field_key, field_name, data_table) VALUES (?, ?, 'str')", array( $key, $key ) );
+		$this->db->execute( "INSERT INTO nfields_fields (field_key, field_name, data_table) VALUES (?, ?, 'str')", array( $key, $key ) );
 	}
 
 	public function test_every_table_has_site_id_and_a_policy(): void {
 		$tables = PgsqlSchema::tables();
-		$this->assertContains( 'nf_pivot', $tables );
+		$this->assertContains( 'nfields_pivot', $tables );
 		foreach ( $tables as $table ) {
 			$row = $this->admin->query( "SELECT (SELECT count(*) FROM information_schema.columns WHERE table_schema = '" . self::SCHEMA . "' AND table_name = '$table' AND column_name = 'site_id') AS c, c.relforcerowsecurity AS f FROM pg_class c WHERE c.oid = '" . self::SCHEMA . ".$table'::regclass" )->fetch( PDO::FETCH_ASSOC );
 			$this->assertSame( 1, (int) $row['c'], "$table has site_id" );
@@ -78,12 +78,12 @@ class PgsqlSiteScopeTest extends TestCase {
 		$this->site = 2;
 		$this->addField( 'field_a' ); // The same key on another site is not a conflict.
 		$this->addField( 'field_b' );
-		$this->assertSame( array( 'field_a', 'field_b' ), array_column( $this->db->select( 'SELECT field_key FROM nf_fields ORDER BY field_key' ), 'field_key' ) );
+		$this->assertSame( array( 'field_a', 'field_b' ), array_column( $this->db->select( 'SELECT field_key FROM nfields_fields ORDER BY field_key' ), 'field_key' ) );
 		$this->site = 1;
-		$this->assertSame( array( 'field_a' ), array_column( $this->db->select( 'SELECT field_key FROM nf_fields ORDER BY field_key' ), 'field_key' ) );
-		$this->assertSame( '1', $this->db->select( 'SELECT site_id FROM nf_fields' )[0]['site_id'] );
-		$this->assertSame( 0, $this->db->execute( 'DELETE FROM nf_fields WHERE field_key = ?', array( 'field_b' ) ), 'Site 1 cannot delete a row of site 2.' );
-		$this->assertSame( 0, $this->db->execute( "UPDATE nf_fields SET field_name = 'x' WHERE field_key = ?", array( 'field_b' ) ) );
+		$this->assertSame( array( 'field_a' ), array_column( $this->db->select( 'SELECT field_key FROM nfields_fields ORDER BY field_key' ), 'field_key' ) );
+		$this->assertSame( '1', $this->db->select( 'SELECT site_id FROM nfields_fields' )[0]['site_id'] );
+		$this->assertSame( 0, $this->db->execute( 'DELETE FROM nfields_fields WHERE field_key = ?', array( 'field_b' ) ), 'Site 1 cannot delete a row of site 2.' );
+		$this->assertSame( 0, $this->db->execute( "UPDATE nfields_fields SET field_name = 'x' WHERE field_key = ?", array( 'field_b' ) ) );
 	}
 
 	public function test_definitions_store_round_trips_and_is_site_scoped(): void {
@@ -113,36 +113,36 @@ class PgsqlSiteScopeTest extends TestCase {
 	}
 
 	public function test_definitions_table_has_site_id_and_a_policy(): void {
-		$row = $this->admin->query( "SELECT c.relforcerowsecurity AS f, (SELECT count(*) FROM information_schema.columns WHERE table_schema = '" . self::SCHEMA . "' AND table_name = 'nf_definitions' AND column_name = 'site_id') AS c FROM pg_class c WHERE c.oid = '" . self::SCHEMA . ".nf_definitions'::regclass" )->fetch( PDO::FETCH_ASSOC );
+		$row = $this->admin->query( "SELECT c.relforcerowsecurity AS f, (SELECT count(*) FROM information_schema.columns WHERE table_schema = '" . self::SCHEMA . "' AND table_name = 'nfields_definitions' AND column_name = 'site_id') AS c FROM pg_class c WHERE c.oid = '" . self::SCHEMA . ".nfields_definitions'::regclass" )->fetch( PDO::FETCH_ASSOC );
 		$this->assertSame( 1, (int) $row['c'] );
 		$this->assertTrue( (bool) $row['f'] );
 	}
 
 	public function test_upsert_conflicts_only_within_a_site(): void {
 		$d   = $this->db->dialect();
-		$sql = $d->upsert( 'nf_meta', array( 'meta_key' ), array( 'meta_value' ) );
+		$sql = $d->upsert( 'nfields_meta', array( 'meta_key' ), array( 'meta_value' ) );
 		$this->assertStringContainsString( 'ON CONFLICT ("site_id", "meta_key")', $sql );
 		foreach ( array( 1, 1, 2 ) as $i => $site ) {
 			$this->site = $site;
 			$this->db->execute( $sql, array( 'k', 'v' . $i ) );
 		}
 		$this->site = 1;
-		$this->assertSame( 'v1', $this->db->select( "SELECT meta_value FROM nf_meta WHERE meta_key = 'k'" )[0]['meta_value'] );
+		$this->assertSame( 'v1', $this->db->select( "SELECT meta_value FROM nfields_meta WHERE meta_key = 'k'" )[0]['meta_value'] );
 		$this->site = 2;
-		$this->assertSame( 'v2', $this->db->select( "SELECT meta_value FROM nf_meta WHERE meta_key = 'k'" )[0]['meta_value'] );
+		$this->assertSame( 'v2', $this->db->select( "SELECT meta_value FROM nfields_meta WHERE meta_key = 'k'" )[0]['meta_value'] );
 	}
 
 	public function test_a_site_cannot_write_another_sites_row_and_a_missing_scope_fails_closed(): void {
 		$this->site = 1;
 		try {
-			$this->db->execute( "INSERT INTO nf_fields (site_id, field_key, field_name, data_table) VALUES (2, 'x', 'x', 'str')" );
+			$this->db->execute( "INSERT INTO nfields_fields (site_id, field_key, field_name, data_table) VALUES (2, 'x', 'x', 'str')" );
 			$this->fail( 'Writing a row of another site must be refused.' );
 		} catch ( RuntimeException $e ) {
 			$this->assertSame( 'NF database error.', $e->getMessage() );
 		}
-		$role = new PDO( 'pgsql:' . preg_replace( '/^pgsql:/', '', (string) getenv( 'NF_PGSQL_DSN' ) ), self::ROLE, 'scope', array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
+		$role = new PDO( 'pgsql:' . preg_replace( '/^pgsql:/', '', (string) getenv( 'NFIELDS_PGSQL_DSN' ) ), self::ROLE, 'scope', array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
 		$role->exec( 'SET search_path TO ' . self::SCHEMA );
-		$this->assertSame( 0, (int) $role->query( 'SELECT count(*) FROM nf_fields' )->fetchColumn(), 'No scope set: no rows.' );
+		$this->assertSame( 0, (int) $role->query( 'SELECT count(*) FROM nfields_fields' )->fetchColumn(), 'No scope set: no rows.' );
 	}
 
 	public function test_scope_follows_switch_blog_inside_a_transaction_and_survives_a_rolled_back_savepoint(): void {
@@ -166,9 +166,9 @@ class PgsqlSiteScopeTest extends TestCase {
 			}
 		);
 		$this->site = 2;
-		$this->assertSame( array( 'three', 'two' ), array_column( $this->db->select( 'SELECT field_key FROM nf_fields ORDER BY field_key' ), 'field_key' ) );
+		$this->assertSame( array( 'three', 'two' ), array_column( $this->db->select( 'SELECT field_key FROM nfields_fields ORDER BY field_key' ), 'field_key' ) );
 		$this->site = 1;
-		$this->assertSame( array( 'one' ), array_column( $this->db->select( 'SELECT field_key FROM nf_fields' ), 'field_key' ) );
+		$this->assertSame( array( 'one' ), array_column( $this->db->select( 'SELECT field_key FROM nfields_fields' ), 'field_key' ) );
 	}
 
 	public function test_bypassesRls_reports_a_superuser(): void {
@@ -177,7 +177,7 @@ class PgsqlSiteScopeTest extends TestCase {
 	}
 
 	public function test_a_network_refuses_a_role_that_ignores_row_level_security(): void {
-		$role = new PDO( (string) getenv( 'NF_PGSQL_DSN' ), self::ROLE, 'scope', array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
+		$role = new PDO( (string) getenv( 'NFIELDS_PGSQL_DSN' ), self::ROLE, 'scope', array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
 		$plain = new PgsqlMigrator( $role, self::SCHEMA );
 		$plain->assertScoped( true ); // A plain role is fine on a network.
 		$admin = new PgsqlMigrator( $this->admin, self::SCHEMA );

@@ -5,9 +5,9 @@
  * @package NF
  */
 
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionStore;
-use NF\Install\Upgrader;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionStore;
+use NFields\Install\Upgrader;
 
 /**
  * Put, get, delete, allActive, nested settings and the version token.
@@ -28,10 +28,10 @@ class DefinitionStoreTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_definitions' ) ); // Also clears the version row.
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_definitions' ) ); // Also clears the version row.
 		$this->store = new DefinitionStore( $db );
 	}
 
@@ -120,12 +120,12 @@ class DefinitionStoreTest extends WP_UnitTestCase {
 		$this->store->put( DefinitionKind::PostType, 'event', array( 'v' => 1 ) );
 		$fired = 0;
 		add_action(
-			'nf/definitions/write_skipped',
+			'nfields/definitions/write_skipped',
 			function () use ( &$fired ): void {
 				++$fired;
 			}
 		);
-		$behind = new DefinitionStore( nf_db(), fn(): bool => false );
+		$behind = new DefinitionStore( nfields_db(), fn(): bool => false );
 		$this->assertFalse( $behind->put( DefinitionKind::PostType, 'event', array( 'v' => 2 ) ) );
 		$this->assertFalse( $behind->delete( DefinitionKind::PostType, 'event' ) );
 		$this->assertSame( 2, $fired );

@@ -7,13 +7,13 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential\Tests;
+namespace NFields\Tests\Differential\Tests;
 
-use NF\Tests\Differential\ClosureTarget;
-use NF\Tests\Differential\Comparator;
-use NF\Tests\Differential\Runner;
-use NF\Tests\Differential\ScenarioInterface;
-use NF\Tests\Differential\Step;
+use NFields\Tests\Differential\ClosureTarget;
+use NFields\Tests\Differential\Comparator;
+use NFields\Tests\Differential\Runner;
+use NFields\Tests\Differential\ScenarioInterface;
+use NFields\Tests\Differential\Step;
 use PHPUnit\Framework\TestCase;
 
 require_once dirname( __DIR__ ) . '/bootstrap.php';
@@ -84,7 +84,7 @@ final class RunnerTest extends TestCase {
 			$value[1]['room'] = 'C';
 			return $value;
 		};
-		$report = ( new Runner() )->run( array( $this->scenario() ), $this->fakeAcf( 'acf' ), $this->fakeAcf( 'nf', $tamper ) );
+		$report = ( new Runner() )->run( array( $this->scenario() ), $this->fakeAcf( 'acf' ), $this->fakeAcf( 'nfields', $tamper ) );
 		$this->assertFalse( $report->is_clean() );
 		$this->assertSame( '[1].room', $report->diffs[0]->path );
 	}

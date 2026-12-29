@@ -6,7 +6,7 @@ import { notify } from '../toasts/store';
 import { parseNames, toggleIn } from './aiSettingsHelpers';
 import AgentGuideCard from './AgentGuideCard';
 
-const PATH = '/nf/v1/admin/ai/settings';
+const PATH = '/nfields/v1/admin/ai/settings';
 
 /**
  * One card for everything AI: the admin's AI features (on or off, post types, field names kept out), whether AI agents
@@ -35,8 +35,8 @@ export default function AiSettingsCard() {
 
 	if ( failed ) {
 		return (
-			<div className="nf-card nf-settings">
-				<h2 className="nf-settings__title">
+			<div className="nfields-card nfields-settings">
+				<h2 className="nfields-settings__title">
 					{ __( 'AI', 'normalized-fields' ) }
 				</h2>
 				<p role="alert">
@@ -50,11 +50,11 @@ export default function AiSettingsCard() {
 	}
 	if ( ! data || ! values ) {
 		return (
-			<div className="nf-card nf-settings" aria-busy="true">
-				<h2 className="nf-settings__title">
+			<div className="nfields-card nfields-settings" aria-busy="true">
+				<h2 className="nfields-settings__title">
 					{ __( 'AI', 'normalized-fields' ) }
 				</h2>
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __( 'Loading…', 'normalized-fields' ) }
 				</p>
 			</div>
@@ -99,14 +99,14 @@ export default function AiSettingsCard() {
 	} );
 
 	return (
-		<div className="nf-card nf-settings" id="nf-ai-settings">
-			<h2 className="nf-settings__title">
+		<div className="nfields-card nfields-settings" id="nfields-ai-settings">
+			<h2 className="nfields-settings__title">
 				{ __( 'AI', 'normalized-fields' ) }
 			</h2>
-			<h3 className="nf-settings__sub">
+			<h3 className="nfields-settings__sub">
 				{ __( 'AI features in this admin', 'normalized-fields' ) }
 			</h3>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'AI features use the AI provider connected in WordPress; NF stores no keys. They run only from this admin and WP-CLI, never for visitors. Passwords, users and emails are never sent.',
 					'normalized-fields'
@@ -114,7 +114,7 @@ export default function AiSettingsCard() {
 			</p>
 			{ ! data.provider && (
 				<p
-					className="nf-ai__banner nf-ai__banner--settings"
+					className="nfields-ai__banner nfields-ai__banner--settings"
 					role="note"
 				>
 					{ __(
@@ -123,7 +123,7 @@ export default function AiSettingsCard() {
 					) }
 				</p>
 			) }
-			<div className="nf-settings__group">
+			<div className="nfields-settings__group">
 				<CheckboxControl
 					__nextHasNoMarginBottom
 					label={ __( 'Turn on AI features', 'normalized-fields' ) }
@@ -136,8 +136,8 @@ export default function AiSettingsCard() {
 					}
 				/>
 			</div>
-			<fieldset className="nf-settings__group nf-ai__types">
-				<legend className="nf-settings__sub">
+			<fieldset className="nfields-settings__group nfields-ai__types">
+				<legend className="nfields-settings__sub">
 					{ __(
 						'Post types AI may read and fill',
 						'normalized-fields'
@@ -162,7 +162,7 @@ export default function AiSettingsCard() {
 					/>
 				) ) }
 			</fieldset>
-			<div className="nf-settings__group">
+			<div className="nfields-settings__group">
 				<TextareaControl
 					__nextHasNoMarginBottom
 					label={ __(
@@ -178,11 +178,11 @@ export default function AiSettingsCard() {
 					onChange={ setExclude }
 				/>
 			</div>
-			<div className="nf-settings__group">
-				<h3 className="nf-settings__sub">
+			<div className="nfields-settings__group">
+				<h3 className="nfields-settings__sub">
 					{ __( 'AI agents', 'normalized-fields' ) }
 				</h3>
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
 						'Logged-in AI agents that use the WordPress Abilities API can always read fields and run queries, within what their user may see. Changing values is off until you allow it here.',
 						'normalized-fields'
@@ -197,9 +197,9 @@ export default function AiSettingsCard() {
 					checked={ writes }
 					onChange={ setWrites }
 				/>
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
-						'When this is on, agents can save field values only where their user may edit, and every value is checked as in the editor. Each save fires the nf/abilities/write action, so an activity log plugin can record it.',
+						'When this is on, agents can save field values only where their user may edit, and every value is checked as in the editor. Each save fires the nfields/abilities/write action, so an activity log plugin can record it.',
 						'normalized-fields'
 					) }
 				</p>
@@ -212,14 +212,14 @@ export default function AiSettingsCard() {
 					checked={ schemaWrites }
 					onChange={ setSchemaWrites }
 				/>
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
-						"When this is on, administrators' agents can create, change and delete post types and taxonomies. Deleting keeps the posts and terms. Each change fires the nf/abilities/write action.",
+						"When this is on, administrators' agents can create, change and delete post types and taxonomies. Deleting keeps the posts and terms. Each change fires the nfields/abilities/write action.",
 						'normalized-fields'
 					) }
 				</p>
 			</div>
-			<div className="nf-settings__actions">
+			<div className="nfields-settings__actions">
 				<button
 					type="button"
 					className="button button-primary"
@@ -232,12 +232,12 @@ export default function AiSettingsCard() {
 				</button>
 			</div>
 			<AgentGuideCard />
-			<div className="nf-settings__group">
-				<h3 className="nf-settings__sub">
+			<div className="nfields-settings__group">
+				<h3 className="nfields-settings__sub">
 					{ __( 'Recent AI calls', 'normalized-fields' ) }
 				</h3>
 				{ data.log.length === 0 ? (
-					<p className="nf-muted">
+					<p className="nfields-muted">
 						{ __(
 							'No AI call has been made yet.',
 							'normalized-fields'
@@ -245,7 +245,7 @@ export default function AiSettingsCard() {
 					</p>
 				) : (
 					<div
-						className="nf-settings__scroll"
+						className="nfields-settings__scroll"
 						style={ { overflowX: 'auto' } }
 						tabIndex={ 0 }
 						role="region"
@@ -254,8 +254,8 @@ export default function AiSettingsCard() {
 							'normalized-fields'
 						) }
 					>
-						<table className="nf-rest">
-							<caption className="nf-muted">
+						<table className="nfields-rest">
+							<caption className="nfields-muted">
 								{ sprintf(
 									/* translators: %d: number of log entries shown. */
 									__(

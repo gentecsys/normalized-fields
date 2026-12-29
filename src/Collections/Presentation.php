@@ -8,7 +8,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Collections;
+namespace NFields\Collections;
 
 defined( 'ABSPATH' ) || exit;
 

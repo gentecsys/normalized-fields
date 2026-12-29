@@ -1,24 +1,24 @@
 <?php
 /**
- * `nf/v1/admin/tools/ai-bulk`: options, dry run, start, status, pause, resume and undo of an AI bulk fill.
+ * `nfields/v1/admin/tools/ai-bulk`: options, dry run, start, status, pause, resume and undo of an AI bulk fill.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Ai\BulkFill;
-use NF\Ai\BulkFillJob;
-use NF\Ai\BulkFillSource;
-use NF\Ai\FieldGuard;
-use NF\Core\Jobs\JobRunner;
+use NFields\Ai\BulkFill;
+use NFields\Ai\BulkFillJob;
+use NFields\Ai\BulkFillSource;
+use NFields\Ai\FieldGuard;
+use NFields\Core\Jobs\JobRunner;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The admin side of `wp nf ai`. Administrators only; every write goes through `BulkFill`.
+ * The admin side of `wp nfields ai`. Administrators only; every write goes through `BulkFill`.
  */
 final class AdminAiBulkController {
 
@@ -136,7 +136,7 @@ final class AdminAiBulkController {
 	public function fields( \WP_REST_Request $request ) {
 		$type = sanitize_key( (string) $request['post_type'] );
 		if ( ! $this->guard->allowsPostType( $type ) ) {
-			return $this->error( 'nf_ai_post_type', __( 'AI features are not allowed for this post type.', 'normalized-fields' ), 403 );
+			return $this->error( 'nfields_ai_post_type', __( 'AI features are not allowed for this post type.', 'normalized-fields' ), 403 );
 		}
 		$ids = $this->source->ids( $type, 0, 1 );
 		$out = array();
@@ -168,7 +168,7 @@ final class AdminAiBulkController {
 			// AI off, no provider or no permission fails every post the same way: say it once, as a preview error.
 			$code = (string) $row['error'];
 			if ( in_array( $code, BulkFillJob::STOPPING, true ) ) {
-				return $this->error( $code, $this->previewMessage( $code ), 'nf_ai_unavailable' === $code ? 503 : 403 );
+				return $this->error( $code, $this->previewMessage( $code ), 'nfields_ai_unavailable' === $code ? 503 : 403 );
 			}
 		}
 		foreach ( $rows as $i => $row ) {
@@ -198,7 +198,7 @@ final class AdminAiBulkController {
 	 */
 	public function status( \WP_REST_Request $request ) {
 		$id = sanitize_key( (string) $request['id'] );
-		return $this->known( $id ) ? $this->respond( $this->view( $id ) ) : $this->error( 'nf_job_not_found', __( 'No such job.', 'normalized-fields' ), 404 );
+		return $this->known( $id ) ? $this->respond( $this->view( $id ) ) : $this->error( 'nfields_job_not_found', __( 'No such job.', 'normalized-fields' ), 404 );
 	}
 
 	/**
@@ -211,9 +211,9 @@ final class AdminAiBulkController {
 		$id     = sanitize_key( (string) $request['id'] );
 		$status = $this->jobs->record( $id )['status'] ?? '';
 		if ( ! in_array( $status, array( 'queued', 'running' ), true ) && $this->known( $id ) ) {
-			return $this->error( 'nf_ai_job_ended', __( 'This run has already ended.', 'normalized-fields' ), 409 );
+			return $this->error( 'nfields_ai_job_ended', __( 'This run has already ended.', 'normalized-fields' ), 409 );
 		}
-		return $this->known( $id ) && $this->bulk->pause( $id ) ? $this->respond( $this->view( $id ) ) : $this->error( 'nf_job_not_found', __( 'No such job.', 'normalized-fields' ), 404 );
+		return $this->known( $id ) && $this->bulk->pause( $id ) ? $this->respond( $this->view( $id ) ) : $this->error( 'nfields_job_not_found', __( 'No such job.', 'normalized-fields' ), 404 );
 	}
 
 	/**
@@ -224,7 +224,7 @@ final class AdminAiBulkController {
 	 */
 	public function resume( \WP_REST_Request $request ) {
 		$id = sanitize_key( (string) $request['id'] );
-		return $this->known( $id ) && $this->bulk->resume( $id ) ? $this->respond( $this->view( $id ), 202 ) : $this->error( 'nf_job_not_found', __( 'No such job.', 'normalized-fields' ), 404 );
+		return $this->known( $id ) && $this->bulk->resume( $id ) ? $this->respond( $this->view( $id ), 202 ) : $this->error( 'nfields_job_not_found', __( 'No such job.', 'normalized-fields' ), 404 );
 	}
 
 	/**
@@ -311,19 +311,19 @@ final class AdminAiBulkController {
 	 */
 	private function message( string $code ): string {
 		$map = array(
-			'complete'             => __( 'Every post has been looked at.', 'normalized-fields' ),
-			'limit'                => __( 'Stopped at the post limit.', 'normalized-fields' ),
-			'budget'               => __( 'Stopped at the token budget.', 'normalized-fields' ),
-			'paused'               => __( 'Paused. Resume to carry on after the last finished post.', 'normalized-fields' ),
-			'no_user'              => __( 'Stopped: the person who started the run can no longer manage the site.', 'normalized-fields' ),
-			'nf_ai_off'            => __( 'Stopped: AI features are off. Turn them on in the AI settings, then resume.', 'normalized-fields' ),
-			'nf_ai_forbidden'      => __( 'Stopped: you are not allowed to use AI features.', 'normalized-fields' ),
-			'nf_ai_post_type'      => __( 'Stopped: AI features are not allowed for this post type. Allow it in the AI settings, then resume.', 'normalized-fields' ),
-			'nf_ai_context'        => __( 'Stopped: the AI provider could not be used for this run. Check the AI settings, then resume.', 'normalized-fields' ),
-			'nf_ai_unavailable'    => __( 'Stopped: no AI provider answered. Connect one in WordPress, then resume.', 'normalized-fields' ),
-			'nf_ai_bulk_not_empty' => __( 'Every chosen field already has a value. Turn on "replace existing values" to fill them.', 'normalized-fields' ),
-			'nf_ai_bulk_undo'      => __( 'The old values could not be kept for undo, so nothing was changed.', 'normalized-fields' ),
-			'nf_ai_bulk_nothing'   => __( 'Nothing to fill for this post.', 'normalized-fields' ),
+			'complete'                  => __( 'Every post has been looked at.', 'normalized-fields' ),
+			'limit'                     => __( 'Stopped at the post limit.', 'normalized-fields' ),
+			'budget'                    => __( 'Stopped at the token budget.', 'normalized-fields' ),
+			'paused'                    => __( 'Paused. Resume to carry on after the last finished post.', 'normalized-fields' ),
+			'no_user'                   => __( 'Stopped: the person who started the run can no longer manage the site.', 'normalized-fields' ),
+			'nfields_ai_off'            => __( 'Stopped: AI features are off. Turn them on in the AI settings, then resume.', 'normalized-fields' ),
+			'nfields_ai_forbidden'      => __( 'Stopped: you are not allowed to use AI features.', 'normalized-fields' ),
+			'nfields_ai_post_type'      => __( 'Stopped: AI features are not allowed for this post type. Allow it in the AI settings, then resume.', 'normalized-fields' ),
+			'nfields_ai_context'        => __( 'Stopped: the AI provider could not be used for this run. Check the AI settings, then resume.', 'normalized-fields' ),
+			'nfields_ai_unavailable'    => __( 'Stopped: no AI provider answered. Connect one in WordPress, then resume.', 'normalized-fields' ),
+			'nfields_ai_bulk_not_empty' => __( 'Every chosen field already has a value. Turn on "replace existing values" to fill them.', 'normalized-fields' ),
+			'nfields_ai_bulk_undo'      => __( 'The old values could not be kept for undo, so nothing was changed.', 'normalized-fields' ),
+			'nfields_ai_bulk_nothing'   => __( 'Nothing to fill for this post.', 'normalized-fields' ),
 		);
 		return $map[ $code ] ?? $code;
 	}
@@ -336,11 +336,11 @@ final class AdminAiBulkController {
 	 */
 	private function previewMessage( string $code ): string {
 		$map = array(
-			'nf_ai_off'         => __( 'AI features are off. Turn them on in the AI settings, then preview again.', 'normalized-fields' ),
-			'nf_ai_forbidden'   => __( 'You are not allowed to use AI features.', 'normalized-fields' ),
-			'nf_ai_post_type'   => __( 'AI features are not allowed for this post type. Allow it in the AI settings, then preview again.', 'normalized-fields' ),
-			'nf_ai_context'     => __( 'AI features run only from the admin.', 'normalized-fields' ),
-			'nf_ai_unavailable' => __( 'No AI provider answered. Connect one in WordPress, then preview again.', 'normalized-fields' ),
+			'nfields_ai_off'         => __( 'AI features are off. Turn them on in the AI settings, then preview again.', 'normalized-fields' ),
+			'nfields_ai_forbidden'   => __( 'You are not allowed to use AI features.', 'normalized-fields' ),
+			'nfields_ai_post_type'   => __( 'AI features are not allowed for this post type. Allow it in the AI settings, then preview again.', 'normalized-fields' ),
+			'nfields_ai_context'     => __( 'AI features run only from the admin.', 'normalized-fields' ),
+			'nfields_ai_unavailable' => __( 'No AI provider answered. Connect one in WordPress, then preview again.', 'normalized-fields' ),
 		);
 		return $map[ $code ] ?? $this->message( $code );
 	}

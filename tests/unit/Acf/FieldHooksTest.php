@@ -5,10 +5,10 @@
  * @package NF
  */
 
-use NF\Acf\FieldHooks;
-use NF\Acf\LocalRegistry;
-use NF\Rest\AdminObjectFormController;
-use NF\Rest\Headers;
+use NFields\Acf\FieldHooks;
+use NFields\Acf\LocalRegistry;
+use NFields\Rest\AdminObjectFormController;
+use NFields\Rest\Headers;
 
 /**
  * `acf/load_field`, `acf/prepare_field`, `acf/update_field` and the metadata short circuits.
@@ -27,7 +27,7 @@ class FieldHooksTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		if ( ! NF\Plugin::standalone() ) {
+		if ( ! NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
 		$this->registry = new LocalRegistry( static fn(): array => array() );
@@ -196,7 +196,7 @@ class FieldHooksTest extends WP_UnitTestCase {
 	 * The metadata filters stop a write or a delete and answer for it.
 	 */
 	public function test_metadata_short_circuit(): void {
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		$post = self::factory()->post->create();
 		update_field( 'fh_plain', 'kept', $post );
 		$args = array();

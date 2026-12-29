@@ -5,19 +5,19 @@
  * @package NF
  */
 
-use NF\Core\Jobs\PivotRebuildJob;
-use NF\Pivot\Pivot;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Core\Jobs\PivotRebuildJob;
+use NFields\Pivot\Pivot;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * The job walks the set in chunks, resumes from its state and finishes with a prune.
  */
 class PivotRebuildJobTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_job_evt';
+	private const TYPE = 'nfields_job_evt';
 
 	/**
 	 * Pivot.
@@ -40,9 +40,9 @@ class PivotRebuildJobTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		register_post_type( self::TYPE );
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_tjob_city', 'city', DataTable::Str );
@@ -55,8 +55,8 @@ class PivotRebuildJobTest extends WP_UnitTestCase {
 	 * Remove the set's rows.
 	 */
 	public function tear_down() {
-		$db = nf_db();
-		foreach ( array( 'nf_pivot', 'nf_row_pivot', 'nf_pivot_slots' ) as $t ) {
+		$db = nfields_db();
+		foreach ( array( 'nfields_pivot', 'nfields_row_pivot', 'nfields_pivot_slots' ) as $t ) {
 			$db->execute( 'DELETE FROM ' . $db->table( $t ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		}
 		parent::tear_down();

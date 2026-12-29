@@ -5,14 +5,14 @@
  * @package NF
  */
 
-use NF\Ai\AiService;
-use NF\Ai\AiSettings;
-use NF\Ai\CallLog;
-use NF\Ai\FieldGuard;
-use NF\Ai\FillService;
-use NF\Ai\ModelInterface;
-use NF\Ai\ResponseValidator;
-use NF\Ai\SchemaBuilder;
+use NFields\Ai\AiService;
+use NFields\Ai\AiSettings;
+use NFields\Ai\CallLog;
+use NFields\Ai\FieldGuard;
+use NFields\Ai\FillService;
+use NFields\Ai\ModelInterface;
+use NFields\Ai\ResponseValidator;
+use NFields\Ai\SchemaBuilder;
 
 /**
  * The fill service with a mock model.
@@ -45,10 +45,10 @@ class FillServiceTest extends WP_UnitTestCase {
 				'type' => 'password',
 			),
 			'field_n' => array(
-				'key'           => 'field_n',
-				'name'          => 'notes',
-				'type'          => 'textarea',
-				'nf_ai_exclude' => 1,
+				'key'                => 'field_n',
+				'name'               => 'notes',
+				'type'               => 'textarea',
+				'nfields_ai_exclude' => 1,
 			),
 		);
 	}

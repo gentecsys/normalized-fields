@@ -7,11 +7,11 @@
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Acf\LocalRegistry;
-use NF\Admin\OptionsHistory;
-use NF\Core\PluginSettings;
-use NF\Rest\AdminObjectFormController;
-use NF\Rest\Headers;
+use NFields\Acf\LocalRegistry;
+use NFields\Admin\OptionsHistory;
+use NFields\Core\PluginSettings;
+use NFields\Rest\AdminObjectFormController;
+use NFields\Rest\Headers;
 
 /**
  * Saves through the options routes with an in-memory value store.
@@ -65,7 +65,7 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 			)
 		);
 		$this->values = array();
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION );
 		update_option( PluginSettings::OPTION, $settings );
 		$read  = fn( string $key, mixed $id ): mixed => $this->values[ $id . '|' . $key ] ?? null;
 		$write = function ( string $key, mixed $value, mixed $id ): bool {
@@ -113,7 +113,7 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 	 * @return WP_REST_Response
 	 */
 	private function save( array $values ): WP_REST_Response {
-		return $this->call( 'PUT', '/nf/v1/admin/objects/options/option/values', array( 'values' => $values ) );
+		return $this->call( 'PUT', '/nfields/v1/admin/objects/options/option/values', array( 'values' => $values ) );
 	}
 
 	/**
@@ -130,7 +130,7 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'Phone', $entries[0]['fields'][0]['label'] );
 		$this->assertSame( '111', $entries[0]['fields'][0]['old'] );
 		$this->assertSame( '222', $entries[0]['fields'][0]['new'] );
-		$this->assertSame( 200, $this->call( 'GET', '/nf/v1/admin/objects/options/option/history' )->get_status() );
+		$this->assertSame( 200, $this->call( 'GET', '/nfields/v1/admin/objects/options/option/history' )->get_status() );
 	}
 
 	/**
@@ -140,7 +140,7 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 		$this->boot( array() );
 		$this->save( array( 'field_o' => '111' ) );
 		$this->assertSame( array(), ( new OptionsHistory( new PluginSettings() ) )->entries( 'option' ) );
-		$this->assertFalse( $this->call( 'GET', '/nf/v1/admin/objects/options/option/history' )->get_data()['enabled'] );
+		$this->assertFalse( $this->call( 'GET', '/nfields/v1/admin/objects/options/option/history' )->get_data()['enabled'] );
 	}
 
 	/**
@@ -157,7 +157,7 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 			)
 		);
 		global $wpdb;
-		$stored = (string) $wpdb->get_var( 'SELECT GROUP_CONCAT(changes) FROM ' . nf_db()->table( 'nf_options_history' ) ); // phpcs:ignore WordPress.DB
+		$stored = (string) $wpdb->get_var( 'SELECT GROUP_CONCAT(changes) FROM ' . nfields_db()->table( 'nfields_options_history' ) ); // phpcs:ignore WordPress.DB
 		$this->assertStringNotContainsString( 'hunter', $stored );
 		$this->assertStringNotContainsString( 'topsecret', $stored );
 		$this->assertStringContainsString( '"a"', $stored );
@@ -187,10 +187,10 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 		$this->save( array( 'field_o' => 'second' ) );
 		$history = new OptionsHistory( new PluginSettings() );
 		$entry   = $history->entries( 'option' )[0];
-		$this->assertSame( 200, $this->call( 'POST', '/nf/v1/admin/objects/options/option/history/' . $entry['id'] . '/restore' )->get_status() );
+		$this->assertSame( 200, $this->call( 'POST', '/nfields/v1/admin/objects/options/option/history/' . $entry['id'] . '/restore' )->get_status() );
 		$this->assertSame( 'first', $this->values['option|field_o'] );
 		$this->assertCount( 3, $history->entries( 'option' ) );
-		$this->assertSame( 404, $this->call( 'POST', '/nf/v1/admin/objects/options/option/history/999999/restore' )->get_status() );
+		$this->assertSame( 404, $this->call( 'POST', '/nfields/v1/admin/objects/options/option/history/999999/restore' )->get_status() );
 	}
 
 	/**
@@ -201,7 +201,7 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 		$this->save( array( 'field_o' => 'first' ) );
 		$entry = ( new OptionsHistory( new PluginSettings() ) )->entries( 'option' )[0];
 		$this->assertNull( $entry['fields'][0]['old'] );
-		$this->assertSame( 200, $this->call( 'POST', '/nf/v1/admin/objects/options/option/history/' . $entry['id'] . '/restore' )->get_status() );
+		$this->assertSame( 200, $this->call( 'POST', '/nfields/v1/admin/objects/options/option/history/' . $entry['id'] . '/restore' )->get_status() );
 		$this->assertSame( '', $this->values['option|field_o'] );
 	}
 
@@ -214,11 +214,11 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 		$two = array( array( 'field_r1' => 'b', 'field_r2' => 'topsecret' ) );
 		$this->save( array( 'field_rows' => $one ) );
 		$this->save( array( 'field_rows' => $two, 'field_o' => 'x' ) );
-		$data = $this->call( 'GET', '/nf/v1/admin/objects/options/option/history' )->get_data();
+		$data = $this->call( 'GET', '/nfields/v1/admin/objects/options/option/history' )->get_data();
 		$this->assertSame( array( 'field_rows' => false, 'field_o' => true ), array_column( $data['entries'][0]['fields'], 'restorable', 'key' ) );
-		$this->assertSame( 200, $this->call( 'POST', '/nf/v1/admin/objects/options/option/history/' . $data['entries'][0]['id'] . '/restore' )->get_status() );
+		$this->assertSame( 200, $this->call( 'POST', '/nfields/v1/admin/objects/options/option/history/' . $data['entries'][0]['id'] . '/restore' )->get_status() );
 		$this->assertSame( $two, $this->values['option|field_rows'] );
-		$this->assertSame( 400, $this->call( 'POST', '/nf/v1/admin/objects/options/option/history/' . $data['entries'][1]['id'] . '/restore' )->get_status(), 'Only the Series changed in that save.' );
+		$this->assertSame( 400, $this->call( 'POST', '/nfields/v1/admin/objects/options/option/history/' . $data['entries'][1]['id'] . '/restore' )->get_status(), 'Only the Series changed in that save.' );
 		$this->save( array( 'field_rows' => array( array( 'field_r1' => 'b', 'field_r2' => 'othersecret' ) ) ) );
 		$this->assertSame( 3, ( new OptionsHistory( new PluginSettings() ) )->count(), 'Two saves and one restore: a new password alone is no entry.' );
 	}
@@ -240,11 +240,11 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 		for ( $i = 1; $i <= 12; $i++ ) {
 			$this->save( array( 'field_o' => '<b>v' . $i . '</b>' ) );
 		}
-		$data = $this->call( 'GET', '/nf/v1/admin/objects/options/option/history' )->get_data();
+		$data = $this->call( 'GET', '/nfields/v1/admin/objects/options/option/history' )->get_data();
 		$this->assertCount( 10, $data['entries'] );
 		$this->assertTrue( $data['more'] );
 		$this->assertSame( array( 'v11', 'v12' ), array( $data['entries'][0]['fields'][0]['old'], $data['entries'][0]['fields'][0]['new'] ) );
-		$request = new WP_REST_Request( 'GET', '/nf/v1/admin/objects/options/option/history' );
+		$request = new WP_REST_Request( 'GET', '/nfields/v1/admin/objects/options/option/history' );
 		$request->set_param( 'before', $data['entries'][9]['id'] );
 		$rest = rest_get_server()->dispatch( $request )->get_data();
 		$this->assertCount( 2, $rest['entries'] );
@@ -270,7 +270,7 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 	 * Values read as people know them.
 	 */
 	public function test_history_text(): void {
-		$text = new \NF\Admin\HistoryText( new PluginSettings() );
+		$text = new \NFields\Admin\HistoryText( new PluginSettings() );
 		$post = self::factory()->post->create( array( 'post_title' => 'About us' ) );
 		$this->assertSame( array( 'No', 'Yes' ), $text->pair( array( 'type' => 'true_false' ), '0', '1' ) );
 		$this->assertSame( array( '', 'Red, Blue' ), $text->pair( array( 'type' => 'checkbox', 'choices' => array( 'r' => 'Red', 'b' => 'Blue' ) ), null, array( 'r', 'b' ) ) );
@@ -290,9 +290,9 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 	public function test_permissions(): void {
 		$this->boot();
 		wp_set_current_user( 0 );
-		$this->assertContains( $this->call( 'GET', '/nf/v1/admin/objects/options/option/history' )->get_status(), array( 401, 403 ) );
+		$this->assertContains( $this->call( 'GET', '/nfields/v1/admin/objects/options/option/history' )->get_status(), array( 401, 403 ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertSame( 403, $this->call( 'POST', '/nf/v1/admin/objects/options/option/history/1/restore' )->get_status() );
+		$this->assertSame( 403, $this->call( 'POST', '/nfields/v1/admin/objects/options/option/history/1/restore' )->get_status() );
 	}
 
 	/**
@@ -302,10 +302,10 @@ class OptionsHistoryRestTest extends WP_UnitTestCase {
 		$this->boot();
 		$this->save( array( 'field_o' => 'a' ) );
 		$history = new OptionsHistory( new PluginSettings() );
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION - 1 );
 		$this->assertSame( 0, $history->record( 'option', 1, array( 'field_o' => array( 'label' => 'x', 'old' => 'a', 'new' => 'b' ) ) ) );
 		$this->assertSame( array(), $history->entries( 'option' ) );
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION );
 		$this->assertSame( 1, $history->deleteAll() );
 		$this->assertSame( array(), $history->entries( 'option' ) );
 	}

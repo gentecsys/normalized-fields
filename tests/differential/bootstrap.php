@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 spl_autoload_register(
 	static function ( string $class_name ): void {
-		$prefix = 'NF\\Tests\\Differential\\';
+		$prefix = 'NFields\\Tests\\Differential\\';
 		if ( 0 !== strpos( $class_name, $prefix ) ) {
 			return;
 		}

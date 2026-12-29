@@ -55,7 +55,7 @@ export function totalPosts( counts ) {
 }
 
 /**
- * The runtime state of a list item: `nf` (registered by NF), `code` (another registration won, or a type that only
+ * The runtime state of a list item: `nfields` (registered by NF), `code` (another registration won, or a type that only
  * code registers) or `none` (not registered).
  *
  * @param {Object} item List item.

@@ -7,13 +7,13 @@
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing
 
-use NF\Compat\BulkImportAdapter;
+use NFields\Compat\BulkImportAdapter;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Detection of WP All Import and the begin / end calls.
  *
- * @covers \NF\Compat\BulkImportAdapter
+ * @covers \NFields\Compat\BulkImportAdapter
  */
 class BulkImportAdapterTest extends TestCase {
 

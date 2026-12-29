@@ -2,12 +2,12 @@
 /**
  * Maps a dataset record to ACF-format wp_postmeta rows.
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
 /**
  * ACF storage format: value row plus `_name` => field key row; checkbox and

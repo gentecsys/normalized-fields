@@ -57,7 +57,9 @@ function formFor( id, presets ) {
 
 function Badge( { tone, children } ) {
 	return (
-		<span className={ `nf-badge nf-badge--${ tone }` }>{ children }</span>
+		<span className={ `nfields-badge nfields-badge--${ tone }` }>
+			{ children }
+		</span>
 	);
 }
 
@@ -65,20 +67,20 @@ function StatusCard( { status, onTest, testing, result } ) {
 	const badge = backendBadge( status );
 	const rows = settingRows( status.settings );
 	return (
-		<div className="nf-card nf-tools__panel">
-			<div className="nf-tools__head">
-				<h2 className="nf-settings__title">
+		<div className="nfields-card nfields-tools__panel">
+			<div className="nfields-tools__head">
+				<h2 className="nfields-settings__title">
 					{ __( 'Active backend', 'normalized-fields' ) }
 				</h2>
 				<Badge tone={ badge.tone }>{ badge.label }</Badge>
 			</div>
 			{ status.error && (
-				<p className="nf-health__error" role="alert">
+				<p className="nfields-health__error" role="alert">
 					{ status.error }
 				</p>
 			) }
 			{ status.backend === 'pgsql' || status.configured ? (
-				<table className="nf-tools__table">
+				<table className="nfields-tools__table">
 					<caption className="screen-reader-text">
 						{ __(
 							'PostgreSQL connection settings',
@@ -104,7 +106,7 @@ function StatusCard( { status, onTest, testing, result } ) {
 								<th scope="row">{ row.label }</th>
 								<td>
 									{ row.value === '' ? (
-										<span className="nf-muted">
+										<span className="nfields-muted">
 											{ __(
 												'Not set',
 												'normalized-fields'
@@ -131,8 +133,8 @@ function StatusCard( { status, onTest, testing, result } ) {
 				<p>{ breakerText( status.breaker ) }</p>
 			) }
 			<p>{ copyStateText( status.copy_state ) }</p>
-			<p className="nf-muted">{ status.fpm_note }</p>
-			<div className="nf-tools__row">
+			<p className="nfields-muted">{ status.fpm_note }</p>
+			<div className="nfields-tools__row">
 				<Button
 					variant="secondary"
 					__next40pxDefaultSize
@@ -144,7 +146,7 @@ function StatusCard( { status, onTest, testing, result } ) {
 					{ __( 'Test connection', 'normalized-fields' ) }
 				</Button>
 			</div>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'The test makes one attempt. While NF has paused the connection after repeated failures, it fails fast until the next try.',
 					'normalized-fields'
@@ -152,7 +154,11 @@ function StatusCard( { status, onTest, testing, result } ) {
 			</p>
 			<div role="status" aria-live="polite">
 				{ result && (
-					<p className={ result.ok ? undefined : 'nf-health__error' }>
+					<p
+						className={
+							result.ok ? undefined : 'nfields-health__error'
+						}
+					>
 						{ testText( result ) }
 					</p>
 				) }
@@ -179,7 +185,7 @@ function SnippetCard( { providers } ) {
 		setBusy( true );
 		try {
 			const out = await apiFetch( {
-				path: '/nf/v1/admin/backend/snippet',
+				path: '/nfields/v1/admin/backend/snippet',
 				method: 'POST',
 				data: snippetBody( form ),
 			} );
@@ -215,17 +221,17 @@ function SnippetCard( { providers } ) {
 			);
 
 	return (
-		<div className="nf-card nf-tools__panel">
-			<h2 className="nf-settings__title">
+		<div className="nfields-card nfields-tools__panel">
+			<h2 className="nfields-settings__title">
 				{ __( 'Change the backend', 'normalized-fields' ) }
 			</h2>
 			<p>
 				{ __(
-					'NF never writes wp-config.php. Pick a provider, check the values and copy the lines into wp-config.php yourself. Set the password in the server environment as NF_PGSQL_PASSWORD, never in this screen.',
+					'NF never writes wp-config.php. Pick a provider, check the values and copy the lines into wp-config.php yourself. Set the password in the server environment as NFIELDS_PGSQL_PASSWORD, never in this screen.',
 					'normalized-fields'
 				) }
 			</p>
-			<div className="nf-tools__row">
+			<div className="nfields-tools__row">
 				<SelectControl
 					__nextHasNoMarginBottom
 					__next40pxDefaultSize
@@ -240,7 +246,7 @@ function SnippetCard( { providers } ) {
 				/>
 			</div>
 			{ preset.pgsql && (
-				<div className="nf-tools__row">
+				<div className="nfields-tools__row">
 					{ FIELDS.map( ( [ key, label ] ) => (
 						<TextControl
 							key={ key }
@@ -255,7 +261,7 @@ function SnippetCard( { providers } ) {
 					) ) }
 				</div>
 			) }
-			<div className="nf-tools__row">
+			<div className="nfields-tools__row">
 				<Button
 					variant="primary"
 					__next40pxDefaultSize
@@ -268,7 +274,7 @@ function SnippetCard( { providers } ) {
 				</Button>
 			</div>
 			{ snippet && (
-				<div className="nf-backend__snippet">
+				<div className="nfields-backend__snippet">
 					<TextareaControl
 						__nextHasNoMarginBottom
 						label={ __(
@@ -279,7 +285,7 @@ function SnippetCard( { providers } ) {
 						readOnly
 						rows={ 10 }
 					/>
-					<div className="nf-tools__row">
+					<div className="nfields-tools__row">
 						<Button
 							variant="secondary"
 							__next40pxDefaultSize
@@ -304,14 +310,14 @@ function CopyRow( { direction, label, copy, blocker, busy, onStart } ) {
 	const percent = copyPercent( copy );
 	const active = copyActive( copy );
 	return (
-		<li className="nf-backend__copy">
-			<div className="nf-tools__head">
-				<h3 className="nf-settings__subtitle">{ label }</h3>
+		<li className="nfields-backend__copy">
+			<div className="nfields-tools__head">
+				<h3 className="nfields-settings__subtitle">{ label }</h3>
 				<Badge tone={ badge.tone }>{ badge.label }</Badge>
 			</div>
 			{ ( active || copy?.status === 'done' ) && (
 				<progress
-					className="nf-backend__progress"
+					className="nfields-backend__progress"
 					max="100"
 					value={ percent }
 					aria-label={ sprintf(
@@ -321,11 +327,11 @@ function CopyRow( { direction, label, copy, blocker, busy, onStart } ) {
 					) }
 				/>
 			) }
-			<p className={ copy?.error ? 'nf-health__error' : undefined }>
+			<p className={ copy?.error ? 'nfields-health__error' : undefined }>
 				{ copyProgressText( copy ) }
 			</p>
 			{ copy?.list?.length > 0 && (
-				<ul className="nf-backend__list">
+				<ul className="nfields-backend__list">
 					{ copy.list.map( ( line ) => (
 						<li key={ line }>
 							<code>{ line }</code>
@@ -333,7 +339,7 @@ function CopyRow( { direction, label, copy, blocker, busy, onStart } ) {
 					) ) }
 				</ul>
 			) }
-			<div className="nf-tools__row">
+			<div className="nfields-tools__row">
 				<Button
 					variant="secondary"
 					__next40pxDefaultSize
@@ -351,7 +357,7 @@ function CopyRow( { direction, label, copy, blocker, busy, onStart } ) {
 			</div>
 			{ copy?.ok && (
 				<>
-					<h4 className="nf-settings__subtitle">
+					<h4 className="nfields-settings__subtitle">
 						{ __( 'Cutover', 'normalized-fields' ) }
 					</h4>
 					<ol>
@@ -374,7 +380,7 @@ function CopyCard() {
 		!! copies && Object.values( copies ).some( ( c ) => copyActive( c ) );
 
 	const load = () =>
-		apiFetch( { path: '/nf/v1/admin/backend/copy' } )
+		apiFetch( { path: '/nfields/v1/admin/backend/copy' } )
 			.then( ( out ) => {
 				setReady( out );
 				setFailed( false );
@@ -397,7 +403,7 @@ function CopyCard() {
 		setBusy( direction );
 		try {
 			await apiFetch( {
-				path: '/nf/v1/admin/backend/copy',
+				path: '/nfields/v1/admin/backend/copy',
 				method: 'POST',
 				data: { direction },
 			} );
@@ -420,8 +426,8 @@ function CopyCard() {
 
 	if ( failed && ! ready ) {
 		return (
-			<div className="nf-card nf-tools__panel">
-				<p className="nf-health__error" role="alert">
+			<div className="nfields-card nfields-tools__panel">
+				<p className="nfields-health__error" role="alert">
 					{ __(
 						'The copy status could not be loaded.',
 						'normalized-fields'
@@ -435,8 +441,8 @@ function CopyCard() {
 	}
 	const blocker = copyBlocker( ready );
 	return (
-		<div className="nf-card nf-tools__panel">
-			<h2 className="nf-settings__title">
+		<div className="nfields-card nfields-tools__panel">
+			<h2 className="nfields-settings__title">
 				{ __( 'Copy the data', 'normalized-fields' ) }
 			</h2>
 			<p>
@@ -451,24 +457,24 @@ function CopyCard() {
 							'normalized-fields'
 						) }
 			</p>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'A copy needs an empty target. After a stopped copy, empty the target tables (or use a new database) before you start again.',
 					'normalized-fields'
 				) }
 			</p>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'The copy runs on WP-Cron and moves only as often as cron fires. See docs/cron.md.',
 					'normalized-fields'
 				) }
 			</p>
 			{ blocker !== '' && (
-				<p className="nf-health__error" role="status">
+				<p className="nfields-health__error" role="status">
 					{ blocker }
 				</p>
 			) }
-			<ul className="nf-backend__copies">
+			<ul className="nfields-backend__copies">
 				{ DIRECTIONS.map( ( [ direction, label ] ) => (
 					<CopyRow
 						key={ direction }
@@ -492,7 +498,7 @@ export default function BackendScreen() {
 	const [ result, setResult ] = useState( null );
 
 	useEffect( () => {
-		apiFetch( { path: '/nf/v1/admin/backend' } )
+		apiFetch( { path: '/nfields/v1/admin/backend' } )
 			.then( setData )
 			.catch( () => setFailed( true ) );
 	}, [] );
@@ -502,7 +508,7 @@ export default function BackendScreen() {
 		try {
 			setResult(
 				await apiFetch( {
-					path: '/nf/v1/admin/backend/test',
+					path: '/nfields/v1/admin/backend/test',
 					method: 'POST',
 				} )
 			);
@@ -518,7 +524,7 @@ export default function BackendScreen() {
 		}
 		// Reload: the test moves the breaker. A failed reload keeps the old status.
 		try {
-			setData( await apiFetch( { path: '/nf/v1/admin/backend' } ) );
+			setData( await apiFetch( { path: '/nfields/v1/admin/backend' } ) );
 		} catch {
 			// Keep what is shown.
 		}
@@ -527,9 +533,9 @@ export default function BackendScreen() {
 
 	if ( failed ) {
 		return (
-			<section className="nf-admin__panel">
-				<div className="nf-card nf-empty" role="alert">
-					<p className="nf-empty__text">
+			<section className="nfields-admin__panel">
+				<div className="nfields-card nfields-empty" role="alert">
+					<p className="nfields-empty__text">
 						{ __(
 							'The backend settings could not be loaded. On a network, only a network admin can see them.',
 							'normalized-fields'
@@ -542,10 +548,10 @@ export default function BackendScreen() {
 
 	if ( ! data ) {
 		return (
-			<section className="nf-admin__panel" aria-busy="true">
-				<div className="nf-card nf-empty">
+			<section className="nfields-admin__panel" aria-busy="true">
+				<div className="nfields-card nfields-empty">
 					<Spinner />
-					<p className="nf-empty__text">
+					<p className="nfields-empty__text">
 						{ __( 'Loading the backend…', 'normalized-fields' ) }
 					</p>
 				</div>
@@ -554,7 +560,7 @@ export default function BackendScreen() {
 	}
 
 	return (
-		<section className="nf-admin__panel nf-tools">
+		<section className="nfields-admin__panel nfields-tools">
 			<StatusCard
 				status={ data.status }
 				onTest={ test }

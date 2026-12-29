@@ -9,14 +9,14 @@ const { login } = require( '../login' );
  * the PHP tests run the real importer.
  */
 
-const TOOLS = '/wp-admin/admin.php?page=nf&tab=tools';
+const TOOLS = '/wp-admin/admin.php?page=nfields&tab=tools';
 
 test( 'full file: preview and import with collections and definitions', async ( {
 	page,
 } ) => {
 	test.setTimeout( 60000 );
 	const bodies = [];
-	await page.route( '**/nf/v1/admin/tools/content/import*', ( route ) => {
+	await page.route( '**/nfields/v1/admin/tools/content/import*', ( route ) => {
 		const body = route.request().postData() || '';
 		bodies.push( body );
 		const dry = body.includes( 'name="dry_run"\r\n\r\n1' );
@@ -36,15 +36,15 @@ test( 'full file: preview and import with collections and definitions', async ( 
 	} );
 	await login( page );
 	await page.goto( TOOLS );
-	await page.waitForFunction( () => !! window.nfAdmin );
+	await page.waitForFunction( () => !! window.nfieldsAdmin );
 	const available = await page.evaluate(
-		() => !! window.nfAdmin.contentFull
+		() => !! window.nfieldsAdmin.contentFull
 	);
 	test.skip( ! available, 'Needs a standalone site with a full-file right.' );
 
-	const file = path.join( os.tmpdir(), 'nf-full-file.zip' );
+	const file = path.join( os.tmpdir(), 'nfields-full-file.zip' );
 	fs.writeFileSync( file, 'PK' );
-	const section = page.locator( '#nf-tools-content' ).locator( '..' );
+	const section = page.locator( '#nfields-tools-content' ).locator( '..' );
 	const box = section.getByRole( 'checkbox', { name: /^Full file/ } );
 	await expect( box ).not.toBeChecked();
 	await box.check();

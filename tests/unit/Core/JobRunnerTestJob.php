@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Core\Jobs\JobInterface;
+use NFields\Core\Jobs\JobInterface;
 
 /**
  * Counts to a target, one per step.

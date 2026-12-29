@@ -11,9 +11,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ResetsDefinitions.php';
 
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionReader;
-use NF\Definitions\DefinitionStore;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionReader;
+use NFields\Definitions\DefinitionStore;
 
 /**
  * A store that fails the test when it is used.
@@ -76,24 +76,24 @@ class DefinitionPendingSchemaTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_site_without_postgresql_is_never_pending(): void {
-		$this->assertFalse( \NF\Install\Upgrader::pgsqlSchemaPending() );
+		$this->assertFalse( \NFields\Install\Upgrader::pgsqlSchemaPending() );
 	}
 
 	public function test_another_database_is_pending_until_it_is_migrated(): void {
-		$upgrader = \NF\Install\Upgrader::class;
-		$names    = array( 'NF_PGSQL_HOST', 'NF_PGSQL_DBNAME', 'NF_PGSQL_USER', 'NF_PGSQL_PASSWORD' );
+		$upgrader = \NFields\Install\Upgrader::class;
+		$names    = array( 'NFIELDS_PGSQL_HOST', 'NFIELDS_PGSQL_DBNAME', 'NFIELDS_PGSQL_USER', 'NFIELDS_PGSQL_PASSWORD' );
 		try {
-			putenv( 'NF_PGSQL_HOST=127.0.0.1' );
-			putenv( 'NF_PGSQL_USER=nf' );
-			putenv( 'NF_PGSQL_PASSWORD=nf' );
+			putenv( 'NFIELDS_PGSQL_HOST=127.0.0.1' );
+			putenv( 'NFIELDS_PGSQL_USER=nfields' );
+			putenv( 'NFIELDS_PGSQL_PASSWORD=nfields' );
 			$this->useDatabase( 'nfpend_a' );
 			$this->assertTrue( $upgrader::pgsqlSchemaPending(), 'Never migrated' );
 
 			// The migrator finished for database a.
-			$up = new \NF\Install\Upgrader( array(), static fn(): int => 1 );
+			$up = new \NFields\Install\Upgrader( array(), static fn(): int => 1 );
 			update_option( $upgrader::OPTION, $upgrader::SCHEMA_VERSION );
 			$this->assertTrue( $up->maybe_upgrade() );
-			$this->assertSame( \NF\Backend\BackendFactory::pgsqlLocation(), get_option( $upgrader::PGSQL_LOCATION_OPTION ) );
+			$this->assertSame( \NFields\Backend\BackendFactory::pgsqlLocation(), get_option( $upgrader::PGSQL_LOCATION_OPTION ) );
 			$this->assertFalse( $upgrader::pgsqlSchemaPending(), 'Migrated' );
 
 			// The site now points at database b: its tables do not exist yet.
@@ -106,7 +106,7 @@ class DefinitionPendingSchemaTest extends WP_UnitTestCase {
 			// A site migrated before the location was recorded: the upgrade adopts it while the schema record matches.
 			delete_option( $upgrader::PGSQL_LOCATION_OPTION );
 			$this->assertFalse( $up->maybe_upgrade(), 'Nothing to migrate' );
-			$this->assertSame( \NF\Backend\BackendFactory::pgsqlLocation(), get_option( $upgrader::PGSQL_LOCATION_OPTION ), 'Location adopted' );
+			$this->assertSame( \NFields\Backend\BackendFactory::pgsqlLocation(), get_option( $upgrader::PGSQL_LOCATION_OPTION ), 'Location adopted' );
 			$this->useDatabase( 'nfpend_c' );
 			$this->assertTrue( $upgrader::pgsqlSchemaPending(), 'A switch after adoption is pending' );
 
@@ -117,38 +117,38 @@ class DefinitionPendingSchemaTest extends WP_UnitTestCase {
 			foreach ( $names as $name ) {
 				putenv( $name );
 			}
-			\NF\Backend\BackendFactory::reset();
+			\NFields\Backend\BackendFactory::reset();
 			delete_option( $upgrader::PGSQL_OPTION );
 			delete_option( $upgrader::PGSQL_LOCATION_OPTION );
 		}
 	}
 
 	public function test_only_the_upgrade_loads_while_the_schema_is_pending(): void {
-		$names = array( 'NF_PGSQL_HOST', 'NF_PGSQL_DBNAME', 'NF_PGSQL_USER', 'NF_PGSQL_PASSWORD' );
+		$names = array( 'NFIELDS_PGSQL_HOST', 'NFIELDS_PGSQL_DBNAME', 'NFIELDS_PGSQL_USER', 'NFIELDS_PGSQL_PASSWORD' );
 		try {
-			putenv( 'NF_PGSQL_HOST=127.0.0.1' );
-			putenv( 'NF_PGSQL_USER=nf' );
-			putenv( 'NF_PGSQL_PASSWORD=nf' );
+			putenv( 'NFIELDS_PGSQL_HOST=127.0.0.1' );
+			putenv( 'NFIELDS_PGSQL_USER=nfields' );
+			putenv( 'NFIELDS_PGSQL_PASSWORD=nfields' );
 			$this->useDatabase( 'nfpend_new' );
-			delete_option( \NF\Install\Upgrader::PGSQL_OPTION );
-			delete_option( \NF\Install\Upgrader::PGSQL_LOCATION_OPTION );
-			$this->assertTrue( \NF\Install\Upgrader::pgsqlSchemaPending() );
+			delete_option( \NFields\Install\Upgrader::PGSQL_OPTION );
+			delete_option( \NFields\Install\Upgrader::PGSQL_LOCATION_OPTION );
+			$this->assertTrue( \NFields\Install\Upgrader::pgsqlSchemaPending() );
 
 			$before = $this->callbacks();
-			$loaded = did_action( 'nf_loaded' );
-			$plugin = ( new ReflectionClass( \NF\Plugin::class ) )->newInstanceWithoutConstructor();
+			$loaded = did_action( 'nfields_loaded' );
+			$plugin = ( new ReflectionClass( \NFields\Plugin::class ) )->newInstanceWithoutConstructor();
 			$plugin->register();
 			$added = array_diff_key( $this->callbacks(), $before );
 			$this->assertNotEmpty( $added, 'The upgrade registers its notice and button' );
 			foreach ( $added as $id => $owner ) {
-				$this->assertSame( \NF\Install\Upgrader::class, $owner, 'Only the upgrade hooks in: ' . $id );
+				$this->assertSame( \NFields\Install\Upgrader::class, $owner, 'Only the upgrade hooks in: ' . $id );
 			}
-			$this->assertSame( $loaded, did_action( 'nf_loaded' ), 'NF has not loaded' );
+			$this->assertSame( $loaded, did_action( 'nfields_loaded' ), 'NF has not loaded' );
 		} finally {
 			foreach ( $names as $name ) {
 				putenv( $name );
 			}
-			\NF\Backend\BackendFactory::reset();
+			\NFields\Backend\BackendFactory::reset();
 		}
 	}
 
@@ -175,7 +175,7 @@ class DefinitionPendingSchemaTest extends WP_UnitTestCase {
 	}
 
 	private function useDatabase( string $name ): void {
-		putenv( 'NF_PGSQL_DBNAME=' . $name );
-		\NF\Backend\BackendFactory::reset();
+		putenv( 'NFIELDS_PGSQL_DBNAME=' . $name );
+		\NFields\Backend\BackendFactory::reset();
 	}
 }

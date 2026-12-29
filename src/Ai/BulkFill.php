@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
-use NF\Collections\CollectionSanitizer;
-use NF\Core\Jobs\JobRunner;
+use NFields\Collections\CollectionSanitizer;
+use NFields\Core\Jobs\JobRunner;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -75,7 +75,7 @@ final class BulkFill {
 		$args = $this->normalise( $args );
 		$id   = $this->jobs->start( BulkFillJob::KEY, $args );
 		if ( '' === $id ) {
-			return new \WP_Error( 'nf_ai_job_not_started', __( 'The job could not be started. Update the NF database first.', 'normalized-fields' ) );
+			return new \WP_Error( 'nfields_ai_job_not_started', __( 'The job could not be started. Update the NF database first.', 'normalized-fields' ) );
 		}
 		delete_option( BulkFillJob::pauseOption( $id ) );
 		return $id;
@@ -114,15 +114,15 @@ final class BulkFill {
 	 */
 	public function undo( string $id ): int|\WP_Error {
 		if ( ! $this->may() ) {
-			return new \WP_Error( 'nf_ai_forbidden', __( 'You are not allowed to use AI features.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_ai_forbidden', __( 'You are not allowed to use AI features.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		$record = $this->jobs->record( $id );
 		if ( null !== $record && ! in_array( $record['status'], array( 'done', 'failed' ), true ) ) {
-			return new \WP_Error( 'nf_ai_job_active', __( 'Pause the run and let it stop before undoing it.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_ai_job_active', __( 'Pause the run and let it stop before undoing it.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$names = BulkFillJob::undoOptions( $id );
 		if ( array() === $names ) {
-			return new \WP_Error( 'nf_ai_nothing_to_undo', __( 'Nothing to undo for this run.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_ai_nothing_to_undo', __( 'Nothing to undo for this run.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$count = 0;
 		foreach ( $names as $name ) {
@@ -176,16 +176,16 @@ final class BulkFill {
 	 */
 	private function allowed( array $args ): ?\WP_Error {
 		if ( ! $this->may() ) {
-			return new \WP_Error( 'nf_ai_forbidden', __( 'You are not allowed to use AI features.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_ai_forbidden', __( 'You are not allowed to use AI features.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		if ( ! $this->config->enabled() ) {
-			return new \WP_Error( 'nf_ai_off', __( 'AI features are off.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_ai_off', __( 'AI features are off.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		if ( ! $this->guard->allowsPostType( sanitize_key( (string) ( $args['post_type'] ?? '' ) ) ) ) {
-			return new \WP_Error( 'nf_ai_post_type', __( 'AI features are not allowed for this post type.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_ai_post_type', __( 'AI features are not allowed for this post type.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		if ( array() === (array) ( $args['fields'] ?? array() ) || '' === trim( (string) ( $args['template'] ?? '' ) ) ) {
-			return new \WP_Error( 'nf_ai_bulk_args', __( 'Choose the fields to fill and write a template.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_ai_bulk_args', __( 'Choose the fields to fill and write a template.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		return null;
 	}

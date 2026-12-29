@@ -3,19 +3,19 @@ import Default from '@astrojs/starlight/components/SiteTitle.astro';
 import site from '../generated/site.json';
 ---
 
-<div class="nf-title">
+<div class="nfields-title">
 	<Default />
-	<a class="nf-version" href={site.url} aria-label={`Version ${site.version}, release notes`}>{site.version}</a>
+	<a class="nfields-version" href={site.url} aria-label={`Version ${site.version}, release notes`}>{site.version}</a>
 </div>
 
 <style>
-	.nf-title {
+	.nfields-title {
 		display: flex;
 		align-items: center;
 		gap: 0.6rem;
 		min-width: 0;
 	}
-	.nf-version {
+	.nfields-version {
 		flex: none;
 		padding: 0.1rem 0.55rem;
 		border: 1px solid var(--sl-color-gray-5);
@@ -26,12 +26,12 @@ import site from '../generated/site.json';
 		text-decoration: none;
 		white-space: nowrap;
 	}
-	.nf-version:hover {
+	.nfields-version:hover {
 		border-color: currentColor;
 	}
 	/* The banner names the version too; the site's name needs the room. */
 	@media (max-width: 30rem) {
-		.nf-version {
+		.nfields-version {
 			display: none;
 		}
 	}

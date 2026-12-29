@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace NF\Pivot;
+namespace NFields\Pivot;
 
-use NF\Backend\BackendInterface;
+use NFields\Backend\BackendInterface;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Access to nf_dict (design: "Pivot and lookup tables"). Entries are derived data and ids are never reused,
+ * Access to nfields_dict (design: "Pivot and lookup tables"). Entries are derived data and ids are never reused,
  * so a pivot s-slot stays valid until its row is rewritten. Only write paths call id(); query paths call find().
  */
 final class Dictionary {
@@ -60,7 +60,7 @@ final class Dictionary {
 		}
 		// Concurrent writers may both reach here; the unique key rejects the second insert, then we read the winner's id.
 		try {
-			$this->db->execute( 'INSERT INTO ' . $this->db->table( 'nf_dict' ) . ' (field_id, value) VALUES (?, ?)', array( $fieldId, $value ) );
+			$this->db->execute( 'INSERT INTO ' . $this->db->table( 'nfields_dict' ) . ' (field_id, value) VALUES (?, ?)', array( $fieldId, $value ) );
 		} catch ( \RuntimeException $e ) {
 			unset( $e );
 		}
@@ -79,7 +79,7 @@ final class Dictionary {
 	 * @return int|null
 	 */
 	public function find( int $fieldId, string $value ): ?int {
-		$rows = $this->db->select( 'SELECT dict_id FROM ' . $this->db->table( 'nf_dict' ) . ' WHERE field_id = ? AND value = ?', array( $fieldId, $value ) );
+		$rows = $this->db->select( 'SELECT dict_id FROM ' . $this->db->table( 'nfields_dict' ) . ' WHERE field_id = ? AND value = ?', array( $fieldId, $value ) );
 		return $rows ? (int) $rows[0]['dict_id'] : null;
 	}
 
@@ -90,7 +90,7 @@ final class Dictionary {
 	 * @return string|null
 	 */
 	public function value( int $dictId ): ?string {
-		$rows = $this->db->select( 'SELECT value FROM ' . $this->db->table( 'nf_dict' ) . ' WHERE dict_id = ?', array( $dictId ) );
+		$rows = $this->db->select( 'SELECT value FROM ' . $this->db->table( 'nfields_dict' ) . ' WHERE dict_id = ?', array( $dictId ) );
 		return $rows ? (string) $rows[0]['value'] : null;
 	}
 
@@ -111,7 +111,7 @@ final class Dictionary {
 		if ( ! self::fits( $value ) ) {
 			return true;
 		}
-		$rows = $this->db->select( 'SELECT COUNT(*) AS c FROM ' . $this->db->table( 'nf_dict' ) . ' WHERE field_id = ? AND bit IS NOT NULL', array( $fieldId ) );
+		$rows = $this->db->select( 'SELECT COUNT(*) AS c FROM ' . $this->db->table( 'nfields_dict' ) . ' WHERE field_id = ? AND bit IS NOT NULL', array( $fieldId ) );
 		return (int) ( $rows[0]['c'] ?? 0 ) > self::MAX_BIT;
 	}
 
@@ -131,7 +131,7 @@ final class Dictionary {
 		if ( null !== $known ) {
 			return $known;
 		}
-		$t    = $this->db->table( 'nf_dict' );
+		$t    = $this->db->table( 'nfields_dict' );
 		$used = array_map( 'intval', array_column( $this->db->select( "SELECT bit FROM {$t} WHERE field_id = ? AND bit IS NOT NULL", array( $fieldId ) ), 'bit' ) );
 		if ( count( $used ) > self::MAX_BIT ) {
 			return null;
@@ -175,7 +175,7 @@ final class Dictionary {
 			return array();
 		}
 		$rows = $this->db->select(
-			'SELECT value, bit FROM ' . $this->db->table( 'nf_dict' ) . ' WHERE field_id = ? AND bit IS NOT NULL AND value IN (' . implode( ', ', array_fill( 0, count( $values ), '?' ) ) . ')',
+			'SELECT value, bit FROM ' . $this->db->table( 'nfields_dict' ) . ' WHERE field_id = ? AND bit IS NOT NULL AND value IN (' . implode( ', ', array_fill( 0, count( $values ), '?' ) ) . ')',
 			array( $fieldId, ...array_values( $values ) )
 		);
 		return array_map( 'intval', array_column( $rows, 'bit', 'value' ) );
@@ -189,7 +189,7 @@ final class Dictionary {
 	 * @return int|null
 	 */
 	public function findBit( int $fieldId, string $value ): ?int {
-		$rows = $this->db->select( 'SELECT bit FROM ' . $this->db->table( 'nf_dict' ) . ' WHERE field_id = ? AND value = ? AND bit IS NOT NULL', array( $fieldId, $value ) );
+		$rows = $this->db->select( 'SELECT bit FROM ' . $this->db->table( 'nfields_dict' ) . ' WHERE field_id = ? AND value = ? AND bit IS NOT NULL', array( $fieldId, $value ) );
 		return $rows ? (int) $rows[0]['bit'] : null;
 	}
 }

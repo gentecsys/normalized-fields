@@ -7,11 +7,11 @@ const { login } = require( '../login' );
  * the PHP tests run them against real registries.
  */
 
-const TOOLS = '/wp-admin/admin.php?page=nf&tab=tools';
+const TOOLS = '/wp-admin/admin.php?page=nfields&tab=tools';
 const WCAG = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa' ];
 
 const BUNDLE = {
-	nf_schema_version: 1,
+	nfields_schema_version: 1,
 	collections: [],
 	post_types: [ { key: 'car', singular: 'Car', plural: 'Cars' } ],
 	taxonomies: [ { key: 'car_type', singular: 'Type', plural: 'Types' } ],
@@ -27,7 +27,7 @@ async function answer( page, state ) {
 	await page.route(
 		( url ) =>
 			decodeURIComponent( url.href ).includes(
-				'/nf/v1/admin/definitions/'
+				'/nfields/v1/admin/definitions/'
 			),
 		( route ) => {
 			const url = decodeURIComponent( route.request().url() );
@@ -36,8 +36,8 @@ async function answer( page, state ) {
 				return route.fulfill( {
 					json: {
 						code: '<?php\n// car code\n',
-						filename: 'nf-registrations.php',
-						target: 'inc/nf-registrations.php',
+						filename: 'nfields-registrations.php',
+						target: 'inc/nfields-registrations.php',
 						text_domain: 'my-theme',
 					},
 				} );
@@ -117,7 +117,7 @@ test( 'export as PHP, move to code, import with a new key', async ( {
 	await answer( page, state );
 	await login( page );
 	await page.goto( TOOLS );
-	const panel = page.locator( '#nf-tools-definitions' );
+	const panel = page.locator( '#nfields-tools-definitions' );
 	await expect(
 		panel.getByRole( 'heading', {
 			name: 'Post types, taxonomies and options pages',

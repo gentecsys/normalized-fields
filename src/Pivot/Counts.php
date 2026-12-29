@@ -1,21 +1,21 @@
 <?php
 /**
- * Count rollup (nf_count): exact per-day counts per pivot set, status, dimension and value.
+ * Count rollup (nfields_count): exact per-day counts per pivot set, status, dimension and value.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Pivot;
+namespace NFields\Pivot;
 
-use NF\Backend\BackendInterface;
+use NFields\Backend\BackendInterface;
 
 /**
  * Maintained by diffing a pivot row before and after each write, in the caller's transaction.
  *
  * Dimensions: `*` (total), every `s` slot (dictionary id), every `m` slot (one cell per set bit, `val` = bit number) and
- * the integer slots the `nf/count/int_dimensions` filter lists (booleans). Numbers, dates and relationships are not counted.
+ * the integer slots the `nfields/count/int_dimensions` filter lists (booleans). Numbers, dates and relationships are not counted.
  * The day is the date of `published`; objects without one use {@see self::NO_DAY}.
  */
 final class Counts {
@@ -39,7 +39,7 @@ final class Counts {
 	 * @return string[]
 	 */
 	public function dimensions( array $slots ): array {
-		$ints = (array) apply_filters( 'nf/count/int_dimensions', array() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$ints = (array) apply_filters( 'nfields/count/int_dimensions', array() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$out  = array();
 		foreach ( $slots as $slot ) {
 			$slot = (string) $slot;
@@ -134,7 +134,7 @@ final class Counts {
 	 */
 	private function add( int $pivotId, string $cell, int $delta ): void {
 		$parts = explode( '|', $cell );
-		$t     = $this->db->table( 'nf_count' );
+		$t     = $this->db->table( 'nfields_count' );
 		$where = 'pivot_id = ? AND status = ? AND dim = ? AND val = ? AND day = ?';
 		$key   = array( $pivotId, (int) $parts[0], $parts[1], (int) $parts[2], $parts[3] );
 		if ( $delta < 0 ) {
@@ -156,8 +156,8 @@ final class Counts {
 	 * @return void
 	 */
 	public function rebuild( int $pivotId, array $dims ): void {
-		$t = $this->db->table( 'nf_count' );
-		$p = $this->db->table( 'nf_pivot' );
+		$t = $this->db->table( 'nfields_count' );
+		$p = $this->db->table( 'nfields_pivot' );
 		$d = $this->db->dialect();
 		$this->db->transaction(
 			function () use ( $pivotId, $dims, $t, $p, $d ): void {
@@ -193,7 +193,7 @@ final class Counts {
 		if ( 0 === count( $statuses ) ) {
 			return 0;
 		}
-		$t      = $this->db->table( 'nf_count' );
+		$t      = $this->db->table( 'nfields_count' );
 		$in     = implode( ', ', array_fill( 0, max( 1, count( $statuses ) ), '?' ) );
 		$params = array_merge( array( $pivotId ), array_map( 'intval', $statuses ), array( $dim, $val ) );
 		$sql    = "SELECT COALESCE(SUM(n), 0) AS c FROM {$t} WHERE pivot_id = ? AND status IN ({$in}) AND dim = ? AND val = ?";

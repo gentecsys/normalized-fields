@@ -1,22 +1,22 @@
 <?php
 /**
- * `nf/v1/admin/post-types`: list, read, create, update, duplicate and delete post type definitions.
+ * `nfields/v1/admin/post-types`: list, read, create, update, duplicate and delete post type definitions.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Core\Jobs\JobRunner;
-use NF\PostTypes\LocationRules;
-use NF\PostTypes\PostTypeCaps;
-use NF\PostTypes\PostTypeCollections;
-use NF\PostTypes\PostTypePostsJob;
-use NF\PostTypes\PostTypeRegistrar;
-use NF\PostTypes\PostTypeRegistry;
-use NF\PostTypes\PostTypeValidator;
+use NFields\Core\Jobs\JobRunner;
+use NFields\PostTypes\LocationRules;
+use NFields\PostTypes\PostTypeCaps;
+use NFields\PostTypes\PostTypeCollections;
+use NFields\PostTypes\PostTypePostsJob;
+use NFields\PostTypes\PostTypeRegistrar;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\PostTypes\PostTypeValidator;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -203,7 +203,7 @@ final class AdminPostTypesController {
 	 */
 	private function applyLink( string $type, array $body ) {
 		if ( null === $this->links ) {
-			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$action = (string) ( $body['action'] ?? '' );
 		if ( 'attach' === $action ) {
@@ -239,7 +239,7 @@ final class AdminPostTypesController {
 				'title' => (string) $group['title'],
 			);
 		}
-		return new \WP_Error( 'nf_post_type_invalid', __( 'Choose attach or create.', 'normalized-fields' ), array( 'status' => 400 ) );
+		return new \WP_Error( 'nfields_post_type_invalid', __( 'Choose attach or create.', 'normalized-fields' ), array( 'status' => 400 ) );
 	}
 
 	/**
@@ -348,13 +348,13 @@ final class AdminPostTypesController {
 		$choice = (string) ( $request['posts'] ?? 'keep' );
 		$target = sanitize_key( (string) ( $request['move_to'] ?? '' ) );
 		if ( ! in_array( $choice, array( 'keep', 'move', 'trash' ), true ) ) {
-			return new \WP_Error( 'nf_post_type_invalid', __( 'Choose keep, move or trash for the posts.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_post_type_invalid', __( 'Choose keep, move or trash for the posts.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( 'move' === $choice && ( '' === $target || $target === $key || ! self::moveTarget( $target ) ) ) {
-			return new \WP_Error( 'nf_post_type_invalid', __( 'Choose a content post type, such as Posts or Pages, to move the posts to.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_post_type_invalid', __( 'Choose a content post type, such as Posts or Pages, to move the posts to.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( 'trash' === $choice && ( ! defined( 'EMPTY_TRASH_DAYS' ) || (int) EMPTY_TRASH_DAYS <= 0 ) ) {
-			return new \WP_Error( 'nf_trash_disabled', __( 'The trash is turned off on this site, so the posts cannot be trashed.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_trash_disabled', __( 'The trash is turned off on this site, so the posts cannot be trashed.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( ! $this->types->delete( $key ) ) {
 			return $this->notFound();
@@ -417,7 +417,7 @@ final class AdminPostTypesController {
 	 */
 	private function shape( array $def ): array {
 		return $def + array(
-			'source'     => 'nf',
+			'source'     => 'nfields',
 			'registered' => post_type_exists( (string) $def['key'] ),
 			'runtime'    => PostTypeRegistrar::state( $def ),
 			'counts'     => $this->counts( (string) $def['key'] ),
@@ -479,7 +479,7 @@ final class AdminPostTypesController {
 	 * @return \WP_Error
 	 */
 	private function notFound(): \WP_Error {
-		return new \WP_Error( 'nf_post_type_not_found', __( 'Post type not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+		return new \WP_Error( 'nfields_post_type_not_found', __( 'Post type not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 	}
 
 	/**

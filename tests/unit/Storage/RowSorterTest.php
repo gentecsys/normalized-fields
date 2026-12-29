@@ -5,12 +5,12 @@
  * @package NF
  */
 
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\RowSortRule;
-use NF\Storage\RowSorter;
-use NF\Storage\Store;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\RowSortRule;
+use NFields\Storage\RowSorter;
+use NFields\Storage\Store;
 
 /**
  * Sorting by sub-field, linked post date and callback; manual, on_save and on_read.
@@ -224,9 +224,9 @@ class RowSorterTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'z', 'a', 'b' ), $this->names( $out ) );
 		$this->assertSame( $rows, $this->sorter->sort( $rows, new RowSortRule( 'manual', 'callback:missing' ) ) );
 
-		add_filter( 'nf/repeater/sort_rows', static fn( array $r ) => array_reverse( $r ) );
+		add_filter( 'nfields/repeater/sort_rows', static fn( array $r ) => array_reverse( $r ) );
 		$out = $this->sorter->sort( $rows, new RowSortRule( 'manual', 'callback:price_then_name' ), 'field_x', 7 );
-		remove_all_filters( 'nf/repeater/sort_rows' );
+		remove_all_filters( 'nfields/repeater/sort_rows' );
 		$this->assertSame( array( 'b', 'a', 'z' ), $this->names( $out ) );
 	}
 
@@ -239,9 +239,9 @@ class RowSorterTest extends WP_UnitTestCase {
 	private function store( ?RowSortRule $rule ): Store {
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t27%' ) );
+		NFields\Install\Schema::install();
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t27%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$s = $fields->register( 'field_t27_series', 'series', DataTable::Rows );
@@ -284,7 +284,7 @@ class RowSorterTest extends WP_UnitTestCase {
 
 		$fired = 0;
 		add_action(
-			'nf/repeater/sorted',
+			'nfields/repeater/sorted',
 			static function () use ( &$fired ) {
 				++$fired;
 			}
@@ -295,7 +295,7 @@ class RowSorterTest extends WP_UnitTestCase {
 
 		$this->assertTrue( $store->sortRows( ObjectType::Post, 271, 'field_t27_series' ), 'Already sorted is a no-op.' );
 		$this->assertSame( 1, $fired );
-		remove_all_actions( 'nf/repeater/sorted' );
+		remove_all_actions( 'nfields/repeater/sorted' );
 
 		$desc = new RowSortRule( 'manual', 'sub_field:name', 'desc', 'natural' );
 		$store->sortRows( ObjectType::Post, 271, 'field_t27_series', $desc );
@@ -321,7 +321,7 @@ class RowSorterTest extends WP_UnitTestCase {
 		$store->setRows( ObjectType::Post, 271, 'field_t27_series', $this->fixture() );
 		$this->assertSame( array( 'alpha', 'Bravo', 'Charlie' ), $this->stored( $store ) );
 
-		$plain = new Store( nf_db(), new FieldMap( nf_db() ) );
+		$plain = new Store( nfields_db(), new FieldMap( nfields_db() ) );
 		$this->assertSame( array( 'Charlie', 'alpha', 'Bravo' ), $this->names( $plain->getRows( ObjectType::Post, 271, 'field_t27_series' ) ) );
 		$store->deleteObject( ObjectType::Post, 271 );
 	}

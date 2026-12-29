@@ -5,17 +5,17 @@
  * @package NF
  */
 
-use NF\Acf\FieldNames;
-use NF\Acf\LocalRegistry;
-use NF\Acf\PostId;
-use NF\Acf\Reader;
-use NF\Loading\FieldLoader;
-use NF\Loading\Primer;
-use NF\Loading\ResultSetRegistry;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\FieldNames;
+use NFields\Acf\LocalRegistry;
+use NFields\Acf\PostId;
+use NFields\Acf\Reader;
+use NFields\Loading\FieldLoader;
+use NFields\Loading\Primer;
+use NFields\Loading\ResultSetRegistry;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * `$post_id` conventions, raw and formatted values of scalar types, get_field_object(s), get_fields, the_field.
@@ -168,11 +168,11 @@ class ReaderTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db           = nf_db();
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db           = nfields_db();
 		$this->fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t36b%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t36b%' ) );
 		$this->fields->flush();
 		$acf = array();
 		foreach ( self::definitions() as [ $key, $name, $table, $multi, $def ] ) {
@@ -220,7 +220,7 @@ class ReaderTest extends WP_UnitTestCase {
 		return new Reader(
 			$this->store,
 			new FieldLoader( $this->store, new ResultSetRegistry(), new Primer() ),
-			new FieldNames( nf_db(), $this->fields ),
+			new FieldNames( nfields_db(), $this->fields ),
 			fn( string $key ) => $this->local->field( $key )
 		);
 	}
@@ -612,10 +612,10 @@ class ReaderTest extends WP_UnitTestCase {
 		$id = $this->event();
 		update_post_meta( $id, 't36b_headline', 'From core' );
 		update_post_meta( $id, '_t36b_headline', 'field_t36b_text' );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION - 1 );
 		$this->assertSame( 'From core', $this->reader()->getField( 't36b_headline', $id ) );
 		$this->assertNull( $this->reader()->getField( 't36b_level', $id ) );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		$this->assertSame( 'Hello <b>world</b><script>x</script>', $this->reader()->getField( 't36b_headline', $id ) );
 	}
 
@@ -652,8 +652,8 @@ class ReaderTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $wpdb->num_queries - $before );
 		$this->store->set( ObjectType::Option, 0, 'field_t36b_text', 'New name' );
 		$this->assertSame( 'New name', $this->reader->getField( 't36b_headline', 'option' ) );
-		remove_action( 'nf/store/changed', array( $this->reader, 'flush' ) );
-		remove_action( 'nf/loading/flush', array( $this->reader, 'flush' ) );
+		remove_action( 'nfields/store/changed', array( $this->reader, 'flush' ) );
+		remove_action( 'nfields/loading/flush', array( $this->reader, 'flush' ) );
 	}
 
 	/**
@@ -683,7 +683,7 @@ class ReaderTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_dates_match_date_i18n(): void {
-		$format = new ReflectionMethod( \NF\Acf\Formatters::class, 'formatDate' );
+		$format = new ReflectionMethod( \NFields\Acf\Formatters::class, 'formatDate' );
 		$value  = static fn( string $f, mixed $v ) => $format->invoke( null, $v, $f );
 		$check  = function ( string $label ) use ( $value ): void {
 			foreach ( array( 'Ymd', 'd/m/Y', 'j.n.y', 'Y-m-d H:i:s', 'g:i a', 'F j, Y', 'D jS M', 'l', 'c', 'U', 'T P', '\\Y Y', 'Y \\d\\e m', 'L N z', 'G\\h' ) as $f ) {
@@ -785,12 +785,12 @@ class ReaderTest extends WP_UnitTestCase {
 				) + $def
 			);
 		}
-		NF\Plugin::fields()->flush();
+		NFields\Plugin::fields()->flush();
 		$ids = self::factory()->post->create_many( 5 );
 		foreach ( $ids as $i => $id ) {
 			$this->put( ObjectType::Post, $id, array( 'field_t36b_select' => 0 === $i % 2 ? 'pro' : 'new' ) );
 		}
-		NF\Plugin::registry()->register( $ids );
+		NFields\Plugin::registry()->register( $ids );
 		get_field( 't36b_level', $ids[0] ); // Field lookups and the batch for the whole set.
 		$before = $wpdb->num_queries;
 		$labels = array();

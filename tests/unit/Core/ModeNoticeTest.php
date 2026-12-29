@@ -5,8 +5,8 @@
  * @package NF
  */
 
-use NF\Core\ModeNotice;
-use NF\Core\SiteMode;
+use NFields\Core\ModeNotice;
+use NFields\Core\SiteMode;
 
 /**
  * The notice appears only when the stored mode and the ACF state disagree.
@@ -31,7 +31,7 @@ class ModeNoticeTest extends WP_UnitTestCase {
 	 * Only administrators see it, and the stored mode drives it.
 	 */
 	public function test_notice_output_needs_capability(): void {
-		update_option( \NF\Core\Ownership::MODE_OPTION, SiteMode::AcfDataOnly->value );
+		update_option( \NFields\Core\Ownership::MODE_OPTION, SiteMode::AcfDataOnly->value );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		ob_start();
 		( new ModeNotice() )->notice();
@@ -46,6 +46,6 @@ class ModeNoticeTest extends WP_UnitTestCase {
 	 * Activation on a site with no ACF and no ACF data stores native.
 	 */
 	public function test_refresh_without_acf_is_native(): void {
-		$this->assertSame( SiteMode::Native, \NF\Core\Ownership::detect( false, false ) );
+		$this->assertSame( SiteMode::Native, \NFields\Core\Ownership::detect( false, false ) );
 	}
 }

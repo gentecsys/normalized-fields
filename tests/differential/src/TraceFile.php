@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
 final class TraceFile {
 
-	/** Default trace location; override with NF_DIFF_TRACE. */
+	/** Default trace location; override with NFIELDS_DIFF_TRACE. */
 	public static function path( string $kind = '' ): string {
-		$env = getenv( 'NF_DIFF_TRACE' );
+		$env = getenv( 'NFIELDS_DIFF_TRACE' );
 		$env = $env && '' !== $kind ? $env . '.' . $kind : $env;
-		return $env ? $env : rtrim( sys_get_temp_dir(), '/\\' ) . '/nf-diff-trace' . ( '' !== $kind ? '-' . $kind : '' ) . '.ser';
+		return $env ? $env : rtrim( sys_get_temp_dir(), '/\\' ) . '/nfields-diff-trace' . ( '' !== $kind ? '-' . $kind : '' ) . '.ser';
 	}
 }

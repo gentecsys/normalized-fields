@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration\Backend;
+namespace NFields\Migration\Backend;
 
-use NF\Backend\BackendInterface;
+use NFields\Backend\BackendInterface;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -45,7 +45,7 @@ final class TableCopier {
 		$dialect = $this->target->dialect();
 		$table   = $this->target->table( $spec->table );
 		$column  = $dialect->quoteIdentifier( $spec->identity );
-		// Table names are lower-case nf_ names (backend table()), so the unquoted regclass text is safe.
+		// Table names are lower-case nfields_ names (backend table()), so the unquoted regclass text is safe.
 		$max      = $this->target->select( 'SELECT COALESCE( MAX( ' . $column . ' ), 0 ) + 1 AS n FROM ' . $dialect->quoteIdentifier( $table ) );
 		$sequence = 'pg_get_serial_sequence( ?, ? )';
 		$this->target->select(

@@ -44,14 +44,14 @@ function hideLabels() {
  */
 function Segmented( { label, name, value, options, onChange } ) {
 	return (
-		<fieldset className="nf-segmented">
-			<legend className="nf-segmented__legend">{ label }</legend>
-			<div className="nf-segmented__track">
+		<fieldset className="nfields-segmented">
+			<legend className="nfields-segmented__legend">{ label }</legend>
+			<div className="nfields-segmented__track">
 				{ options.map( ( o ) => (
 					<label
 						key={ o.value }
 						htmlFor={ `${ name }-${ o.value }` }
-						className={ `nf-segmented__option${
+						className={ `nfields-segmented__option${
 							o.value === value ? ' is-selected' : ''
 						}` }
 					>
@@ -81,19 +81,19 @@ function Segmented( { label, name, value, options, onChange } ) {
  */
 function Preview( { position, style } ) {
 	const at = ( slot ) =>
-		`nf-place__slot${ slot === position ? ' is-here' : '' }${
+		`nfields-place__slot${ slot === position ? ' is-here' : '' }${
 			slot === position && style === 'seamless' ? ' is-seamless' : ''
 		}`;
 	return (
-		<div className="nf-place" aria-hidden="true">
-			<div className="nf-place__main">
-				<div className="nf-place__title" />
+		<div className="nfields-place" aria-hidden="true">
+			<div className="nfields-place__main">
+				<div className="nfields-place__title" />
 				<div className={ at( 'acf_after_title' ) } />
-				<div className="nf-place__content" />
+				<div className="nfields-place__content" />
 				<div className={ at( 'normal' ) } />
 			</div>
-			<div className="nf-place__side">
-				<div className="nf-place__panel" />
+			<div className="nfields-place__side">
+				<div className="nfields-place__panel" />
 				<div className={ at( 'side' ) } />
 			</div>
 		</div>
@@ -109,11 +109,11 @@ function Preview( { position, style } ) {
  * @return {Element} The card body.
  */
 export default function PresentationCard( { collection, onChange } ) {
-	const id = useInstanceId( PresentationCard, 'nf-present' );
+	const id = useInstanceId( PresentationCard, 'nfields-present' );
 	const p = presentationOf( collection );
 	const labels = hideLabels();
 	return (
-		<div className="nf-present">
+		<div className="nfields-present">
 			<Preview position={ p.position } style={ p.style } />
 			<Segmented
 				label={ __( 'Position', 'normalized-fields' ) }
@@ -194,22 +194,22 @@ export default function PresentationCard( { collection, onChange } ) {
 					onChange( { menu_order: Math.trunc( Number( v ) || 0 ) } )
 				}
 			/>
-			<details className="nf-present__hide">
+			<details className="nfields-present__hide">
 				<summary>
 					{ __( 'Hide on screen', 'normalized-fields' ) }
 					{ p.hide_on_screen.length > 0 && (
-						<span className="nf-present__badge">
+						<span className="nfields-present__badge">
 							{ p.hide_on_screen.length }
 						</span>
 					) }
 				</summary>
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
 						'Hides these parts of the classic editor where this collection shows. The block editor has its own panels and ignores this.',
 						'normalized-fields'
 					) }
 				</p>
-				<div className="nf-present__hide-grid">
+				<div className="nfields-present__hide-grid">
 					{ HIDE_ITEMS.map( ( item ) => (
 						<CheckboxControl
 							key={ item }

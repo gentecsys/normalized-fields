@@ -7,24 +7,24 @@
 
 // phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Formatting,WordPress.Arrays,WordPress.NamingConventions.ValidVariableName,WordPress.PHP.DevelopmentFunctions,WordPress.DB.RestrictedClasses,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL,Universal.Files.SeparateFunctionsFromOO,Universal.NamingConventions.NoReservedKeywordParameterNames,Generic.CodeAnalysis.UnusedFunctionParameter,WordPress.WP.AlternativeFunctions,WordPress.NamingConventions.PrefixAllGlobals -- talks to a PostgreSQL server directly, outside WordPress.
 
-use NF\Backend\Pgsql\ArrayBreakerStore;
-use NF\Backend\Pgsql\CircuitBreaker;
-use NF\Backend\Pgsql\PgsqlConfig;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Backend\Pgsql\PgsqlUnavailableException;
-use NF\Backend\PgsqlBackend;
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionStore;
-use NF\Install\Pgsql\PgsqlMigrator;
+use NFields\Backend\Pgsql\ArrayBreakerStore;
+use NFields\Backend\Pgsql\CircuitBreaker;
+use NFields\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Backend\Pgsql\PgsqlUnavailableException;
+use NFields\Backend\PgsqlBackend;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionStore;
+use NFields\Install\Pgsql\PgsqlMigrator;
 use PHPUnit\Framework\TestCase;
 
 /**
  * A PostgreSQL-backed site reads its definitions from PostgreSQL (per-site scoping is covered in PgsqlSiteScopeTest); an unreachable server
- * raises the exception the reader turns into its last-good copy. Needs NF_PGSQL_DSN, NF_PGSQL_USER and NF_PGSQL_PASSWORD.
+ * raises the exception the reader turns into its last-good copy. Needs NFIELDS_PGSQL_DSN, NFIELDS_PGSQL_USER and NFIELDS_PGSQL_PASSWORD.
  */
 class PgsqlDefinitionsTest extends TestCase {
 
-	private const SCHEMA = 'nf_test_defs';
+	private const SCHEMA = 'nfields_test_defs';
 
 	private ?PDO $pdo = null;
 
@@ -39,9 +39,9 @@ class PgsqlDefinitionsTest extends TestCase {
 	private string $password = '';
 
 	protected function setUp(): void {
-		$dsn = getenv( 'NF_PGSQL_DSN' );
+		$dsn = getenv( 'NFIELDS_PGSQL_DSN' );
 		if ( ! $dsn || ! extension_loaded( 'pdo_pgsql' ) ) {
-			$this->markTestSkipped( 'No PostgreSQL server configured (NF_PGSQL_DSN).' );
+			$this->markTestSkipped( 'No PostgreSQL server configured (NFIELDS_PGSQL_DSN).' );
 		}
 		preg_match( '/host=([^;]+)/', $dsn, $h );
 		preg_match( '/port=(\d+)/', $dsn, $p );
@@ -49,8 +49,8 @@ class PgsqlDefinitionsTest extends TestCase {
 		$this->host     = $h[1] ?? $this->host;
 		$this->port     = (int) ( $p[1] ?? $this->port );
 		$this->dbname   = $d[1] ?? $this->dbname;
-		$this->user     = (string) getenv( 'NF_PGSQL_USER' );
-		$this->password = (string) getenv( 'NF_PGSQL_PASSWORD' );
+		$this->user     = (string) getenv( 'NFIELDS_PGSQL_USER' );
+		$this->password = (string) getenv( 'NFIELDS_PGSQL_PASSWORD' );
 		$this->pdo      = new PDO( $dsn, $this->user, $this->password, array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
 		$this->pdo->exec( 'DROP SCHEMA IF EXISTS ' . self::SCHEMA . ' CASCADE' );
 		( new PgsqlMigrator( $this->pdo, self::SCHEMA ) )->run();
@@ -99,12 +99,12 @@ class PgsqlDefinitionsTest extends TestCase {
 
 // The WordPress functions the store calls, for a run outside WordPress.
 if ( ! function_exists( 'get_option' ) ) {
-	$GLOBALS['nf_test_options'] = array();
+	$GLOBALS['nfields_test_options'] = array();
 	function get_option( $k, $d = false ) {
-		return $GLOBALS['nf_test_options'][ $k ] ?? $d;
+		return $GLOBALS['nfields_test_options'][ $k ] ?? $d;
 	}
 	function update_option( $k, $v ) {
-		$GLOBALS['nf_test_options'][ $k ] = $v;
+		$GLOBALS['nfields_test_options'][ $k ] = $v;
 		return true;
 	}
 	if ( ! function_exists( 'do_action' ) ) {

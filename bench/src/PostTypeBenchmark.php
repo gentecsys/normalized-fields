@@ -2,12 +2,12 @@
 /**
  * Time to register many custom post types on a request: NF's compiled registry against ACF's post type loader.
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
 /**
  * Creates a set of post type definitions on whichever plugin is active, then times what a request does to register them:
@@ -49,7 +49,7 @@ final class PostTypeBenchmark {
 	public function run(): array {
 		global $wpdb;
 		$acf = defined( 'ACF_VERSION' );
-		if ( ! $acf && ! class_exists( '\\NF\\PostTypes\\PostTypeRegistry' ) ) {
+		if ( ! $acf && ! class_exists( '\\NFields\\PostTypes\\PostTypeRegistry' ) ) {
 			return array( 'error' => 'Neither ACF nor NF is active.' );
 		}
 		$saved = $acf ? array() : self::snapshot();
@@ -64,7 +64,7 @@ final class PostTypeBenchmark {
 			for ( $i = 0; $i < $this->runs; $i++ ) {
 				$this->unregister();
 				wp_cache_flush();
-				\NF\Definitions\DefinitionReader::forget();
+				\NFields\Definitions\DefinitionReader::forget();
 				if ( $acf && function_exists( 'acf_get_store' ) && acf_get_store( 'post-types' ) ) {
 					acf_get_store( 'post-types' )->reset();
 				}
@@ -94,7 +94,7 @@ final class PostTypeBenchmark {
 			}
 		}
 		return array(
-			'side'       => $acf ? 'acf' : 'nf',
+			'side'       => $acf ? 'acf' : 'nfields',
 			'types'      => $this->count,
 			'runs'       => $this->runs,
 			'median_ms'  => round( self::median( $times ), 3 ),
@@ -111,8 +111,8 @@ final class PostTypeBenchmark {
 	 */
 	private static function snapshot(): array {
 		return array(
-			'defs'  => \NF\Definitions\DefinitionReader::all( \NF\Definitions\DefinitionKind::PostType ),
-			'flush' => get_option( \NF\PostTypes\PostTypeRegistry::FLUSH, null ),
+			'defs'  => \NFields\Definitions\DefinitionReader::all( \NFields\Definitions\DefinitionKind::PostType ),
+			'flush' => get_option( \NFields\PostTypes\PostTypeRegistry::FLUSH, null ),
 		);
 	}
 
@@ -123,11 +123,11 @@ final class PostTypeBenchmark {
 	 * @return void
 	 */
 	private static function restore( array $saved ): void {
-		\NF\Definitions\DefinitionReader::replace( \NF\Definitions\DefinitionKind::PostType, $saved['defs'] );
+		\NFields\Definitions\DefinitionReader::replace( \NFields\Definitions\DefinitionKind::PostType, $saved['defs'] );
 		if ( null === $saved['flush'] ) {
-			delete_option( \NF\PostTypes\PostTypeRegistry::FLUSH );
+			delete_option( \NFields\PostTypes\PostTypeRegistry::FLUSH );
 		} else {
-			update_option( \NF\PostTypes\PostTypeRegistry::FLUSH, $saved['flush'], true );
+			update_option( \NFields\PostTypes\PostTypeRegistry::FLUSH, $saved['flush'], true );
 		}
 	}
 
@@ -181,7 +181,7 @@ final class PostTypeBenchmark {
 	 * @return string|null Error message.
 	 */
 	private function createNf(): ?string {
-		$registry = new \NF\PostTypes\PostTypeRegistry();
+		$registry = new \NFields\PostTypes\PostTypeRegistry();
 		foreach ( $this->keys() as $key ) {
 			$saved = $registry->save( self::definition( $key ) );
 			if ( is_wp_error( $saved ) ) {
@@ -197,7 +197,7 @@ final class PostTypeBenchmark {
 	 * @return void
 	 */
 	private function loadNf(): void {
-		( new \NF\PostTypes\PostTypeRegistrar() )->registerTypes();
+		( new \NFields\PostTypes\PostTypeRegistrar() )->registerTypes();
 	}
 
 	/**
@@ -206,7 +206,7 @@ final class PostTypeBenchmark {
 	 * @return void
 	 */
 	private function removeNf(): void {
-		$registry = new \NF\PostTypes\PostTypeRegistry();
+		$registry = new \NFields\PostTypes\PostTypeRegistry();
 		foreach ( $this->keys() as $key ) {
 			$registry->delete( $key );
 		}

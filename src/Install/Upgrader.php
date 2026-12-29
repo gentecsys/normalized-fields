@@ -7,40 +7,40 @@
 
 declare(strict_types=1);
 
-namespace NF\Install;
+namespace NFields\Install;
 
-use NF\Install\Migrations\MigrationInterface;
-use NF\Pivot\Pivot;
-use NF\Storage\Store;
+use NFields\Install\Migrations\MigrationInterface;
+use NFields\Pivot\Pivot;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Compares the stored schema version (nf_db_version, per site) with SCHEMA_VERSION. When it is lower,
+ * Compares the stored schema version (nfields_db_version, per site) with SCHEMA_VERSION. When it is lower,
  * creates missing tables with dbDelta and runs the versioned migrations in order.
  * Raise SCHEMA_VERSION whenever contracts/schema.sql changes.
  */
 final class Upgrader {
 
 	/**
-	 * Current schema version. 2 = 1.3 pivot tables added; 3 = 2.2a nf_dict added; 4 = 2.3 nf_archive added; 5 = decimals widened to DECIMAL(24,10) (M005WidenDecimals, before dbDelta); 6 = 2.2c nf_row_pivot added; 7 = 3.4a nf_count added; 8 = 3.4c nf_count_cache added; 9 = nf_pivot.title and by_title added (3.9c2d); 10 = by_field added to nf_text and nf_json (3.24); 11 = nf_pivot's keys end in object_id (M011PivotKeysByObject, before dbDelta); 12 = nf_options_history added (4.3g2); 13 = nf_definitions added (4.25a); 14 = definitions moved out of options (DefinitionsMover, 4.25d); 15 = nf_outbox added (5.6a); 16 = nf_meta_backup added (4.4c3).
+	 * Current schema version. 2 = 1.3 pivot tables added; 3 = 2.2a nfields_dict added; 4 = 2.3 nfields_archive added; 5 = decimals widened to DECIMAL(24,10) (M005WidenDecimals, before dbDelta); 6 = 2.2c nfields_row_pivot added; 7 = 3.4a nfields_count added; 8 = 3.4c nfields_count_cache added; 9 = nfields_pivot.title and by_title added (3.9c2d); 10 = by_field added to nfields_text and nfields_json (3.24); 11 = nfields_pivot's keys end in object_id (M011PivotKeysByObject, before dbDelta); 12 = nfields_options_history added (4.3g2); 13 = nfields_definitions added (4.25a); 14 = definitions moved out of options (DefinitionsMover, 4.25d); 15 = nfields_outbox added (5.6a); 16 = nfields_meta_backup added (4.4c3).
 	 */
 	public const SCHEMA_VERSION = 16;
 
 	/**
 	 * Option holding the installed schema version for the current site.
 	 */
-	public const OPTION = 'nf_db_version';
+	public const OPTION = 'nfields_db_version';
 
 	/**
 	 * Option holding which PostgreSQL schema (host, database, schema, migration count) the migrator last completed.
 	 */
-	public const PGSQL_OPTION = 'nf_pgsql_schema';
+	public const PGSQL_OPTION = 'nfields_pgsql_schema';
 
 	/**
 	 * Option holding which PostgreSQL database and schema (host, port, database, schema) the migrator last completed.
 	 */
-	public const PGSQL_LOCATION_OPTION = 'nf_pgsql_location';
+	public const PGSQL_LOCATION_OPTION = 'nfields_pgsql_location';
 
 	/**
 	 * Migrations, run in version order.
@@ -75,7 +75,7 @@ final class Upgrader {
 	/**
 	 * Option used as an atomic lock so concurrent requests never run dbDelta at the same time.
 	 */
-	public const LOCK = 'nf_upgrade_lock';
+	public const LOCK = 'nfields_upgrade_lock';
 
 	/**
 	 * Seconds after which a lock left by a crashed upgrade is ignored.
@@ -90,25 +90,25 @@ final class Upgrader {
 	/**
 	 * Option recording the last failed upgrade: array{version:int,time:int,message:string}.
 	 */
-	public const FAILED = 'nf_upgrade_failed';
+	public const FAILED = 'nfields_upgrade_failed';
 
 	/**
 	 * Option set when NF skipped a write because the schema was behind: array{since:int,objects:string[],overflow:bool}.
 	 * `objects` lists ACF post IDs (12, 'user_3', 'term_5', 'option') to re-copy from ACF after the upgrade.
 	 */
-	public const NEEDS_RESYNC = 'nf_needs_resync';
+	public const NEEDS_RESYNC = 'nfields_needs_resync';
 
 	/**
 	 * Action name (admin-post.php and nonce) of the update button.
 	 */
-	public const ACTION = 'nf_upgrade';
+	public const ACTION = 'nfields_upgrade';
 
 	/**
-	 * Set when an upgrade ran while writes were paused (a backend cutover): `nf/upgraded` then fires on the first
+	 * Set when an upgrade ran while writes were paused (a backend cutover): `nfields/upgraded` then fires on the first
 	 * trusted request after writes resume, so its follow-up syncs do not write into a copy target. Holds the version
 	 * the first deferred upgrade started from; UpgradedFollowUp fires it.
 	 */
-	public const UPGRADED_PENDING = 'nf_upgraded_pending';
+	public const UPGRADED_PENDING = 'nfields_upgraded_pending';
 
 	/**
 	 * Message of the last failed upgrade in this request.
@@ -118,10 +118,10 @@ final class Upgrader {
 	private ?string $error = null;
 
 	/**
-	 * Add the update notice, the button handler and `wp nf upgrade`.
+	 * Add the update notice, the button handler and `wp nfields upgrade`.
 	 *
 	 * The upgrade never runs on its own: not on visitor, REST, admin-ajax, cron or admin page requests.
-	 * Only plugin activation, the button and `wp nf upgrade` run it. Until then NF skips its writes
+	 * Only plugin activation, the button and `wp nfields upgrade` run it. Until then NF skips its writes
 	 * (Bridge) and records that a re-sync is needed. wp-cron.php is public, so cron is not trusted.
 	 *
 	 * @return void
@@ -130,7 +130,7 @@ final class Upgrader {
 		add_action( 'admin_notices', array( $this, 'notice' ) );
 		add_action( 'admin_post_' . self::ACTION, array( $this, 'handleButton' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
-			\WP_CLI::add_command( 'nf upgrade', array( $this, 'cliUpgrade' ) );
+			\WP_CLI::add_command( 'nfields upgrade', array( $this, 'cliUpgrade' ) );
 		}
 	}
 
@@ -144,7 +144,7 @@ final class Upgrader {
 			return;
 		}
 		// Display only: the result of our own redirect, never acted on.
-		$result = isset( $_GET['nf_upgrade'] ) ? sanitize_key( wp_unslash( (string) $_GET['nf_upgrade'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$result = isset( $_GET['nfields_upgrade'] ) ? sanitize_key( wp_unslash( (string) $_GET['nfields_upgrade'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$pgsql  = self::pgsqlSchemaPending();
 		if ( self::isCurrent() && ! $pgsql ) {
 			if ( 'done' === $result ) {
@@ -153,9 +153,9 @@ final class Upgrader {
 				if ( null !== $pending ) {
 					echo '<p>' . esc_html(
 						$pending['all']
-							? __( 'More ACF values were saved while the update was pending than NF could list. Copy them again from ACF with wp nf resync --all.', 'normalized-fields' )
+							? __( 'More ACF values were saved while the update was pending than NF could list. Copy them again from ACF with wp nfields resync --all.', 'normalized-fields' )
 							/* translators: %d: number of objects (posts, terms, users, options) still to re-sync. */
-							: sprintf( _n( '%d object saved while the update was pending still needs a re-sync from ACF. Run wp nf resync.', '%d objects saved while the update was pending still need a re-sync from ACF. Run wp nf resync.', $pending['count'], 'normalized-fields' ), $pending['count'] )
+							: sprintf( _n( '%d object saved while the update was pending still needs a re-sync from ACF. Run wp nfields resync.', '%d objects saved while the update was pending still need a re-sync from ACF. Run wp nfields resync.', $pending['count'], 'normalized-fields' ), $pending['count'] )
 					) . '</p>';
 				}
 				echo '</div>';
@@ -164,12 +164,16 @@ final class Upgrader {
 		}
 		$failed = get_option( self::FAILED );
 		echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Normalized Fields needs a database update.', 'normalized-fields' ) . '</strong> ';
-		printf(
-			/* translators: 1: installed schema version, 2: required schema version. */
-			esc_html__( 'Schema %1$d is installed; this version needs %2$d. Until the update runs, NF does not write to its tables.', 'normalized-fields' ),
-			(int) get_option( self::OPTION, 0 ),
-			(int) self::SCHEMA_VERSION
-		);
+		if ( 0 === (int) get_option( self::OPTION, 0 ) && PrefixMove::pending() ) {
+			esc_html_e( 'This version uses new names for its tables and settings. Until the update renames them, field groups and values are not shown and NF does not write to its tables.', 'normalized-fields' );
+		} else {
+			printf(
+				/* translators: 1: installed schema version, 2: required schema version. */
+				esc_html__( 'Schema %1$d is installed; this version needs %2$d. Until the update runs, NF does not write to its tables.', 'normalized-fields' ),
+				(int) get_option( self::OPTION, 0 ),
+				(int) self::SCHEMA_VERSION
+			);
+		}
 		echo '</p>';
 		if ( $pgsql ) {
 			echo '<p>' . esc_html__( 'The PostgreSQL database has no NF tables yet, so NF shows no collections, post types, taxonomies or options pages until the update runs.', 'normalized-fields' ) . '</p>';
@@ -183,7 +187,7 @@ final class Upgrader {
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '" />';
 		wp_nonce_field( self::ACTION );
 		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Update the NF database', 'normalized-fields' ) . '</button> ';
-		echo esc_html__( 'or run', 'normalized-fields' ) . ' <code>wp nf upgrade</code> ' . esc_html__( '(recommended on large sites: some updates rebuild tables).', 'normalized-fields' ) . '</p></form></div>';
+		echo esc_html__( 'or run', 'normalized-fields' ) . ' <code>wp nfields upgrade</code> ' . esc_html__( '(recommended on large sites: some updates rebuild tables).', 'normalized-fields' ) . '</p></form></div>';
 	}
 
 	/**
@@ -194,7 +198,7 @@ final class Upgrader {
 	public function handleButton(): void {
 		$result = $this->runFromAdmin();
 		$back   = wp_get_referer();
-		wp_safe_redirect( add_query_arg( 'nf_upgrade', $result, $back ? $back : admin_url() ) );
+		wp_safe_redirect( add_query_arg( 'nfields_upgrade', $result, $back ? $back : admin_url() ) );
 		exit;
 	}
 
@@ -208,7 +212,7 @@ final class Upgrader {
 			wp_die( esc_html__( 'You are not allowed to update the Normalized Fields database.', 'normalized-fields' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( self::ACTION );
-		// Table rebuilds can be slow on large sites; wp nf upgrade avoids web server timeouts altogether.
+		// Table rebuilds can be slow on large sites; wp nfields upgrade avoids web server timeouts altogether.
 		wp_raise_memory_limit( 'admin' );
 		if ( function_exists( 'set_time_limit' ) ) {
 			set_time_limit( 0 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged
@@ -245,8 +249,8 @@ final class Upgrader {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf upgrade
-	 *     wp site list --field=url | xargs -I{} wp nf upgrade --url={}
+	 *     wp nfields upgrade
+	 *     wp site list --field=url | xargs -I{} wp nfields upgrade --url={}
 	 *
 	 * @return void
 	 */
@@ -311,12 +315,12 @@ final class Upgrader {
 	 */
 	public static function pgsqlSchemaPending(): bool {
 		try {
-			if ( '' === \NF\Backend\BackendFactory::pgsqlFingerprint() ) {
+			if ( '' === \NFields\Backend\BackendFactory::pgsqlFingerprint() ) {
 				return false;
 			}
 			$location = (string) get_option( self::PGSQL_LOCATION_OPTION, '' );
 			if ( '' !== $location ) {
-				return \NF\Backend\BackendFactory::pgsqlLocation() !== $location;
+				return \NFields\Backend\BackendFactory::pgsqlLocation() !== $location;
 			}
 			// Migrated before the location was recorded: only a missing schema record says the tables are missing.
 			return '' === (string) get_option( self::PGSQL_OPTION, '' );
@@ -328,10 +332,10 @@ final class Upgrader {
 
 	/**
 	 * Upgrade the current site when its schema version is behind. Callers are activation, the admin
-	 * button and `wp nf upgrade` only; see register(). A failure is recorded (FAILED) and not retried
+	 * button and `wp nfields upgrade` only; see register(). A failure is recorded (FAILED) and not retried
 	 * until someone runs the upgrade again.
 	 *
-	 * After a successful run, `nf/upgraded` fires (outside the lock): the ACF bridge re-syncs what it had to skip.
+	 * After a successful run, `nfields/upgraded` fires (outside the lock): the ACF bridge re-syncs what it had to skip.
 	 *
 	 * @return bool True when an upgrade ran; false when current, locked by another request, or failed.
 	 */
@@ -339,27 +343,27 @@ final class Upgrader {
 		$from = (int) get_option( self::OPTION, 0 );
 		$ran  = $this->runUpgrade();
 		if ( $ran ) {
-			\NF\Storage\ValueCache::reset( nf_db() );
-			\NF\Core\Ownership::refresh();
+			\NFields\Storage\ValueCache::reset( nfields_db() );
+			\NFields\Core\Ownership::refresh();
 			if ( self::writesPaused() ) {
 				// The follow-up syncs write field registrations and slots; during a cutover they would fill the copy target.
 				if ( false === get_option( self::UPGRADED_PENDING, false ) ) {
 					update_option( self::UPGRADED_PENDING, $from, false );
 				}
 			} else {
-				do_action( 'nf/upgraded', $from, self::SCHEMA_VERSION ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				do_action( 'nfields/upgraded', $from, self::SCHEMA_VERSION ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			}
 		}
 		return $ran;
 	}
 
 	/**
-	 * Whether writes are paused (maintenance mode or `NF_WRITES_PAUSED`).
+	 * Whether writes are paused (maintenance mode or `NFIELDS_WRITES_PAUSED`).
 	 *
 	 * @return bool
 	 */
 	public static function writesPaused(): bool {
-		return \NF\Migration\Backend\CopyGuard::writesPaused();
+		return \NFields\Migration\Backend\CopyGuard::writesPaused();
 	}
 
 	/**
@@ -381,6 +385,10 @@ final class Upgrader {
 			wp_cache_delete( 'alloptions', 'options' );
 			$stored = (int) get_option( self::OPTION, 0 );
 			$mysql  = $stored < self::SCHEMA_VERSION;
+			$rename = 0 === $stored && PrefixMove::pending() ? new PrefixMove() : null;
+			if ( null !== $rename ) {
+				$stored = $rename->run(); // A release candidate: its tables and settings get their current names first.
+			}
 			if ( ! $mysql && ! $this->pgsqlPending() ) {
 				return false;
 			}
@@ -393,11 +401,12 @@ final class Upgrader {
 			if ( DefinitionsMover::pending() ) {
 				( new DefinitionsMover() )->run();
 			}
+			$rename?->finish();
 			if ( $mysql ) {
 				update_option( self::OPTION, self::SCHEMA_VERSION, true );
 			}
 			// The last-good copy of the definitions, now that they are all in the table.
-			\NF\Definitions\DefinitionReader::refreshSnapshot();
+			\NFields\Definitions\DefinitionReader::refreshSnapshot();
 			delete_option( self::FAILED );
 			return true;
 		} catch ( \Throwable $e ) {
@@ -474,15 +483,15 @@ final class Upgrader {
 	 * Fingerprint of the configured PostgreSQL schema; '' on MySQL.
 	 *
 	 * @return string
-	 * @throws \InvalidArgumentException When an NF_PGSQL_* setting is unusable.
+	 * @throws \InvalidArgumentException When an NFIELDS_PGSQL_* setting is unusable.
 	 */
 	private function pgsqlFingerprint(): string {
-		return null !== $this->pgsqlFingerprint ? (string) ( $this->pgsqlFingerprint )() : \NF\Backend\BackendFactory::pgsqlFingerprint();
+		return null !== $this->pgsqlFingerprint ? (string) ( $this->pgsqlFingerprint )() : \NFields\Backend\BackendFactory::pgsqlFingerprint();
 	}
 
 	/**
 	 * Whether nothing is left to upgrade: true when current, false when work is pending, null when the PostgreSQL
-	 * setting is unusable (recorded as a failed upgrade, so activation, the button and `wp nf upgrade` report it).
+	 * setting is unusable (recorded as a failed upgrade, so activation, the button and `wp nfields upgrade` report it).
 	 *
 	 * @return bool|null
 	 */
@@ -533,7 +542,7 @@ final class Upgrader {
 		if ( '' === $fingerprint || '' !== (string) get_option( self::PGSQL_LOCATION_OPTION, '' ) || get_option( self::PGSQL_OPTION, '' ) !== $fingerprint ) {
 			return;
 		}
-		$location = null !== $this->pgsqlLocation ? (string) ( $this->pgsqlLocation )() : \NF\Backend\BackendFactory::pgsqlLocation();
+		$location = null !== $this->pgsqlLocation ? (string) ( $this->pgsqlLocation )() : \NFields\Backend\BackendFactory::pgsqlLocation();
 		if ( '' !== $location ) {
 			update_option( self::PGSQL_LOCATION_OPTION, $location, true );
 		}
@@ -552,7 +561,7 @@ final class Upgrader {
 		if ( null !== $this->pgsqlMigrate ) {
 			( $this->pgsqlMigrate )();
 		} else {
-			$migrator = \NF\Backend\BackendFactory::migrator();
+			$migrator = \NFields\Backend\BackendFactory::migrator();
 			if ( null !== $migrator ) {
 				$migrator->assertScoped( is_multisite() ); // Before migrating: the scoping is useless on a network with such a role.
 				$migrator->run();
@@ -560,7 +569,7 @@ final class Upgrader {
 		}
 		// Only after the migrator succeeded: a failure throws above and leaves the old fingerprint, so it is retried.
 		update_option( self::PGSQL_OPTION, $fingerprint, true );
-		$location = null !== $this->pgsqlLocation ? (string) ( $this->pgsqlLocation )() : \NF\Backend\BackendFactory::pgsqlLocation();
+		$location = null !== $this->pgsqlLocation ? (string) ( $this->pgsqlLocation )() : \NFields\Backend\BackendFactory::pgsqlLocation();
 		if ( '' !== $location ) {
 			update_option( self::PGSQL_LOCATION_OPTION, $location, true );
 		}

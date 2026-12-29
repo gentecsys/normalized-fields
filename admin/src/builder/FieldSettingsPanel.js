@@ -90,7 +90,7 @@ function ChoicesEditor( { choices, onChange } ) {
 				} }
 			/>
 			{ repeated.length > 0 && (
-				<p className="nf-field__problem">
+				<p className="nfields-field__problem">
 					{ __(
 						'A value is repeated; only its last label is kept.',
 						'normalized-fields'
@@ -123,10 +123,10 @@ export default function FieldSettings( { field, siblings, onChange } ) {
 		const [ inputs, options ] = splitOptions( content );
 		return (
 			<>
-				<div className="nf-settings__grid">{ inputs }</div>
+				<div className="nfields-settings__grid">{ inputs }</div>
 				{ options.length > 0 && (
 					<div
-						className="nf-settings__options"
+						className="nfields-settings__options"
 						role="group"
 						aria-label={ __( 'Options', 'normalized-fields' ) }
 					>
@@ -138,13 +138,13 @@ export default function FieldSettings( { field, siblings, onChange } ) {
 	};
 
 	return (
-		<div className="nf-field__settings">
-			<section className="nf-settings__section">
-				<h4 className="nf-settings__title">
+		<div className="nfields-field__settings">
+			<section className="nfields-settings__section">
+				<h4 className="nfields-settings__title">
 					{ __( 'Field settings', 'normalized-fields' ) }
 				</h4>
 				{ typeDescription( field.type ) && (
-					<p className="nf-settings__type-desc">
+					<p className="nfields-settings__type-desc">
 						{ typeDescription( field.type ) }
 					</p>
 				) }
@@ -166,7 +166,7 @@ export default function FieldSettings( { field, siblings, onChange } ) {
 									'Shown to editors under the field label.',
 									'normalized-fields'
 								),
-								className: 'nf-settings__wide',
+								className: 'nfields-settings__wide',
 							}
 						) }
 						{ hasTypeSettings( field.type ) && (
@@ -472,23 +472,23 @@ export default function FieldSettings( { field, siblings, onChange } ) {
 				) }
 			</section>
 			{ MEDIA_TYPES.includes( field.type ) && (
-				<section className="nf-settings__section">
-					<h4 className="nf-settings__title">
+				<section className="nfields-settings__section">
+					<h4 className="nfields-settings__title">
 						{ __( 'Restrictions', 'normalized-fields' ) }
 					</h4>
 					<MediaRestrictions field={ field } onChange={ onChange } />
 				</section>
 			) }
 			{ field.type === 'repeater' && (
-				<section className="nf-settings__section">
-					<h4 className="nf-settings__title">
+				<section className="nfields-settings__section">
+					<h4 className="nfields-settings__title">
 						{ __( 'Default sorting', 'normalized-fields' ) }
 					</h4>
 					<SeriesSorting field={ field } onChange={ onChange } />
 				</section>
 			) }
-			<section className="nf-settings__section">
-				<h4 className="nf-settings__title">
+			<section className="nfields-settings__section">
+				<h4 className="nfields-settings__title">
 					{ __( 'Conditional logic', 'normalized-fields' ) }
 				</h4>
 				<ConditionalLogic

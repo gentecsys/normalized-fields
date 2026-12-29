@@ -7,19 +7,19 @@
 
 declare(strict_types=1);
 
-namespace NF\Admin;
+namespace NFields\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Adds a page under Settings in the network admin and loads its script there only. The page does no database work on
- * load; the script fetches everything through `nf/v1/admin/network-sync`.
+ * load; the script fetches everything through `nfields/v1/admin/network-sync`.
  */
 final class NetworkSyncPage {
 
-	public const SLUG       = 'nf-network-sync';
+	public const SLUG       = 'nfields-network-sync';
 	public const CAPABILITY = 'manage_network';
-	public const HANDLE     = 'nf-network-sync';
+	public const HANDLE     = 'nfields-network-sync';
 
 	/**
 	 * Hook name WordPress gave the page (`settings_page_<slug>`); empty until the menu is added.
@@ -66,8 +66,8 @@ final class NetworkSyncPage {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
 			return;
 		}
-		echo '<div class="wrap nf-wrap"><h1 class="nf-admin-heading">' . esc_html__( 'Normalized Fields network sync', 'normalized-fields' ) . '</h1>'
-			. '<hr class="wp-header-end" /><div id="nf-network-sync-root"></div></div>';
+		echo '<div class="wrap nfields-wrap"><h1 class="nfields-admin-heading">' . esc_html__( 'Normalized Fields network sync', 'normalized-fields' ) . '</h1>'
+			. '<hr class="wp-header-end" /><div id="nfields-network-sync-root"></div></div>';
 	}
 
 	/**
@@ -92,7 +92,7 @@ final class NetworkSyncPage {
 		// The script calls the REST API of the main site: that is the site the definitions are read from.
 		wp_add_inline_script(
 			self::HANDLE,
-			'window.nfNetworkSync = ' . wp_json_encode(
+			'window.nfieldsNetworkSync = ' . wp_json_encode(
 				array(
 					'root'  => esc_url_raw( rest_url() ),
 					'nonce' => wp_create_nonce( 'wp_rest' ),

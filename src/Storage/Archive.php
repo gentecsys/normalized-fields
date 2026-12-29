@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace NF\Storage;
+namespace NFields\Storage;
 
-use NF\Backend\BackendInterface;
+use NFields\Backend\BackendInterface;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Each revision or autosave is one nf_archive row holding a JSON snapshot of every top-level field,
+ * Each revision or autosave is one nfields_archive row holding a JSON snapshot of every top-level field,
  * keyed by field key (design: "How the pivot is filled", Revisions). The typed tables never hold
  * revision rows. Restoring writes a snapshot back through the Store.
  */
@@ -62,7 +62,7 @@ final class Archive {
 		if ( false === $json ) {
 			throw new \InvalidArgumentException( 'Snapshot cannot be encoded.' );
 		}
-		$t = $this->db->table( 'nf_archive' );
+		$t = $this->db->table( 'nfields_archive' );
 		$this->db->transaction(
 			function () use ( $t, $type, $parentId, $archiveId, $json ): void {
 				$this->db->execute( 'DELETE FROM ' . $t . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $archiveId ) );
@@ -83,7 +83,7 @@ final class Archive {
 	 */
 	public function read( ObjectType $type, int $archiveId ): ?array {
 		$rows = $this->db->select(
-			'SELECT snapshot FROM ' . $this->db->table( 'nf_archive' ) . ' WHERE object_type = ? AND object_id = ?',
+			'SELECT snapshot FROM ' . $this->db->table( 'nfields_archive' ) . ' WHERE object_type = ? AND object_id = ?',
 			array( $type->value, $archiveId )
 		);
 		if ( array() === $rows ) {
@@ -102,7 +102,7 @@ final class Archive {
 	 */
 	public function ids( ObjectType $type, int $parentId ): array {
 		$rows = $this->db->select(
-			'SELECT object_id FROM ' . $this->db->table( 'nf_archive' ) . ' WHERE object_type = ? AND parent_id = ? ORDER BY object_id',
+			'SELECT object_id FROM ' . $this->db->table( 'nfields_archive' ) . ' WHERE object_type = ? AND parent_id = ? ORDER BY object_id',
 			array( $type->value, $parentId )
 		);
 		return array_map( static fn( array $r ): int => (int) $r['object_id'], $rows );
@@ -148,7 +148,7 @@ final class Archive {
 	 * @return void
 	 */
 	public function delete( ObjectType $type, int $archiveId ): void {
-		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_archive' ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $archiveId ) );
+		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nfields_archive' ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $archiveId ) );
 	}
 
 	/**
@@ -159,6 +159,6 @@ final class Archive {
 	 * @return void
 	 */
 	public function deleteForParent( ObjectType $type, int $parentId ): void {
-		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_archive' ) . ' WHERE object_type = ? AND parent_id = ?', array( $type->value, $parentId ) );
+		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nfields_archive' ) . ' WHERE object_type = ? AND parent_id = ?', array( $type->value, $parentId ) );
 	}
 }

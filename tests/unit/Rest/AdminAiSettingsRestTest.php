@@ -5,9 +5,9 @@
  * @package NF
  */
 
-use NF\Ai\AiSettings;
-use NF\Ai\CallLog;
-use NF\Rest\AdminAiSettingsController;
+use NFields\Ai\AiSettings;
+use NFields\Ai\CallLog;
+use NFields\Rest\AdminAiSettingsController;
 
 /**
  * Calls the route through the REST server.
@@ -22,7 +22,7 @@ class AdminAiSettingsRestTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null;
 		delete_option( AiSettings::OPTION );
 		delete_option( CallLog::OPTION );
-		delete_option( NF\Core\PluginSettings::OPTION );
+		delete_option( NFields\Core\PluginSettings::OPTION );
 		parent::tear_down();
 	}
 
@@ -43,7 +43,7 @@ class AdminAiSettingsRestTest extends WP_UnitTestCase {
 	 * @return WP_REST_Response
 	 */
 	private function call( string $method, array $body = array() ): WP_REST_Response {
-		$request = new WP_REST_Request( $method, '/nf/v1/admin/ai/settings' );
+		$request = new WP_REST_Request( $method, '/nfields/v1/admin/ai/settings' );
 		if ( array() !== $body ) {
 			$request->set_header( 'content-type', 'application/json' );
 			$request->set_body( (string) wp_json_encode( $body ) );
@@ -105,7 +105,7 @@ class AdminAiSettingsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_provider_needs_a_connected_provider(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$response = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/admin/ai/settings' ) );
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/nfields/v1/admin/ai/settings' ) );
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertTrue( function_exists( 'wp_ai_client_prompt' ) );
 		$this->assertFalse( $response->get_data()['provider'] );
@@ -123,7 +123,7 @@ class AdminAiSettingsRestTest extends WP_UnitTestCase {
 		);
 		$log   = new CallLog();
 		$log->record( 'fill', $admin, 'post:1', 12, 'ok' );
-		$log->record( 'collection', 0, 'collection', null, 'nf_ai_off' );
+		$log->record( 'collection', 0, 'collection', null, 'nfields_ai_off' );
 		$this->boot();
 		wp_set_current_user( $admin );
 		$rows = $this->call( 'GET' )->get_data()['log'];
@@ -145,12 +145,12 @@ class AdminAiSettingsRestTest extends WP_UnitTestCase {
 		$saved = $this->call( 'PUT', array( 'ai_writes' => '1' ) );
 		$this->assertSame( 200, $saved->get_status() );
 		$this->assertSame( '1', $saved->get_data()['ai_writes'] );
-		$this->assertTrue( NF\Core\PluginSettings::aiWritesAllowed() );
+		$this->assertTrue( NFields\Core\PluginSettings::aiWritesAllowed() );
 
 		$this->call( 'PUT', array( 'enabled' => '1' ) );
-		$this->assertTrue( NF\Core\PluginSettings::aiWritesAllowed() );
+		$this->assertTrue( NFields\Core\PluginSettings::aiWritesAllowed() );
 
 		$this->call( 'PUT', array( 'ai_writes' => '0' ) );
-		$this->assertFalse( NF\Core\PluginSettings::aiWritesAllowed() );
+		$this->assertFalse( NFields\Core\PluginSettings::aiWritesAllowed() );
 	}
 }

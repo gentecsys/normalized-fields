@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-use NF\Bench\AcfMeta;
-use NF\Bench\AcfSchema;
-use NF\Bench\Dataset;
+use NFields\Bench\AcfMeta;
+use NFields\Bench\AcfSchema;
+use NFields\Bench\Dataset;
 use PHPUnit\Framework\TestCase;
 
 require_once dirname( __DIR__, 3 ) . '/bench/src/Dataset.php';
@@ -19,9 +19,9 @@ require_once dirname( __DIR__, 3 ) . '/bench/src/AcfSchema.php';
 /**
  * Dataset determinism, shape and ACF row format.
  *
- * @covers \NF\Bench\Dataset
- * @covers \NF\Bench\AcfMeta
- * @covers \NF\Bench\AcfSchema
+ * @covers \NFields\Bench\Dataset
+ * @covers \NFields\Bench\AcfMeta
+ * @covers \NFields\Bench\AcfSchema
  */
 final class DatasetTest extends TestCase {
 

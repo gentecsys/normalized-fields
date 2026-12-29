@@ -7,31 +7,31 @@
 
 // phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Formatting,WordPress.Arrays,WordPress.NamingConventions.ValidVariableName,WordPress.PHP.DevelopmentFunctions,WordPress.DB.RestrictedClasses,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL,Universal.Files.SeparateFunctionsFromOO,Universal.NamingConventions.NoReservedKeywordParameterNames,WordPress.WP.AlternativeFunctions,WordPress.NamingConventions.PrefixAllGlobals -- these tests talk to a PostgreSQL server directly, outside WordPress.
 
-use NF\Backend\Pgsql\ArrayBreakerStore;
-use NF\Backend\Pgsql\CircuitBreaker;
-use NF\Backend\Pgsql\PgsqlConfig;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Backend\PgsqlBackend;
-use NF\Install\Pgsql\PgsqlMigrator;
-use NF\Pivot\Dictionary;
-use NF\Query\Compiler;
-use NF\Query\Condition;
-use NF\Query\MaskCondition;
-use NF\Query\QuerySpec;
-use NF\Query\RowCondition;
-use NF\Storage\DataTable;
-use NF\Storage\FieldDef;
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
+use NFields\Backend\Pgsql\ArrayBreakerStore;
+use NFields\Backend\Pgsql\CircuitBreaker;
+use NFields\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Backend\PgsqlBackend;
+use NFields\Install\Pgsql\PgsqlMigrator;
+use NFields\Pivot\Dictionary;
+use NFields\Query\Compiler;
+use NFields\Query\Condition;
+use NFields\Query\MaskCondition;
+use NFields\Query\QuerySpec;
+use NFields\Query\RowCondition;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldDef;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Compiles pivot-tier queries and runs them on a real PostgreSQL schema; the expected IDs are the ones the same
- * statements give on MySQL (order, NULL placement, paging, counts). Needs NF_PGSQL_DSN, NF_PGSQL_USER and NF_PGSQL_PASSWORD.
+ * statements give on MySQL (order, NULL placement, paging, counts). Needs NFIELDS_PGSQL_DSN, NFIELDS_PGSQL_USER and NFIELDS_PGSQL_PASSWORD.
  */
 class PgsqlCompilerTest extends TestCase {
 
-	private const SCHEMA = 'nf_test_compiler';
+	private const SCHEMA = 'nfields_test_compiler';
 
 	private const PIVOT = 7;
 
@@ -55,15 +55,15 @@ class PgsqlCompilerTest extends TestCase {
 	private ?PDO $pdo = null;
 
 	protected function setUp(): void {
-		$dsn = getenv( 'NF_PGSQL_DSN' );
+		$dsn = getenv( 'NFIELDS_PGSQL_DSN' );
 		if ( ! $dsn || ! extension_loaded( 'pdo_pgsql' ) ) {
-			$this->markTestSkipped( 'No PostgreSQL server configured (NF_PGSQL_DSN).' );
+			$this->markTestSkipped( 'No PostgreSQL server configured (NFIELDS_PGSQL_DSN).' );
 		}
 		preg_match( '/host=([^;]+)/', $dsn, $h );
 		preg_match( '/port=(\d+)/', $dsn, $p );
 		preg_match( '/dbname=([^;]+)/', $dsn, $d );
-		$user      = (string) getenv( 'NF_PGSQL_USER' );
-		$password  = (string) getenv( 'NF_PGSQL_PASSWORD' );
+		$user      = (string) getenv( 'NFIELDS_PGSQL_USER' );
+		$password  = (string) getenv( 'NFIELDS_PGSQL_PASSWORD' );
 		$this->pdo = new PDO( $dsn, $user, $password, array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
 		$this->pdo->exec( 'DROP SCHEMA IF EXISTS ' . self::SCHEMA . ' CASCADE' );
 		( new PgsqlMigrator( $this->pdo, self::SCHEMA ) )->run();
@@ -81,7 +81,7 @@ class PgsqlCompilerTest extends TestCase {
 		);
 		foreach ( $rows as $r ) {
 			$this->db->execute(
-				'INSERT INTO ' . $this->db->table( 'nf_pivot' ) . ' (pivot_id, object_id, status, published, i1, n1, t1, title) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+				'INSERT INTO ' . $this->db->table( 'nfields_pivot' ) . ' (pivot_id, object_id, status, published, i1, n1, t1, title) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
 				array( self::PIVOT, $r[0], $r[1], $r[2], $r[3], $r[4], $r[5], $r[6] )
 			);
 		}
@@ -187,7 +187,7 @@ class PgsqlCompilerTest extends TestCase {
 			foreach ( $vals as $v ) {
 				$m |= 1 << $bits[ $v ];
 			}
-			$this->db->execute( 'UPDATE ' . $this->db->table( 'nf_pivot' ) . ' SET m1 = ? WHERE pivot_id = ? AND object_id = ?', array( $m, self::PIVOT, $id ) );
+			$this->db->execute( 'UPDATE ' . $this->db->table( 'nfields_pivot' ) . ' SET m1 = ? WHERE pivot_id = ? AND object_id = ?', array( $m, self::PIVOT, $id ) );
 		}
 		$slots = self::SLOTS + array(
 			'm1' => array(
@@ -207,7 +207,7 @@ class PgsqlCompilerTest extends TestCase {
 	}
 
 	/**
-	 * One Series row must satisfy every condition (EXISTS on nf_row_pivot).
+	 * One Series row must satisfy every condition (EXISTS on nfields_row_pivot).
 	 */
 	public function test_same_row_condition(): void {
 		$rows = array(
@@ -216,7 +216,7 @@ class PgsqlCompilerTest extends TestCase {
 			array( 3, 102, 90, '5' ),
 		);
 		foreach ( $rows as $r ) {
-			$this->db->execute( 'INSERT INTO ' . $this->db->table( 'nf_row_pivot' ) . ' (row_id, pivot_id, object_id, field_id, i1, n1) VALUES (?, ?, ?, ?, ?, ?)', array( $r[0], self::PIVOT, $r[1], 5, $r[2], $r[3] ) );
+			$this->db->execute( 'INSERT INTO ' . $this->db->table( 'nfields_row_pivot' ) . ' (row_id, pivot_id, object_id, field_id, i1, n1) VALUES (?, ?, ?, ?, ?, ?)', array( $r[0], self::PIVOT, $r[1], 5, $r[2], $r[3] ) );
 		}
 		$rowSlots = array(
 			'sessions' => array(
@@ -244,18 +244,18 @@ class PgsqlCompilerTest extends TestCase {
 
 	/**
 	 * Typed-table rows: tagline (str, field 12) on 101, 102, 106; venue (int, multi, field 11) on 101 and 102; a
-	 * saved-empty marker (nf_json, row 0) for tagline on 103.
+	 * saved-empty marker (nfields_json, row 0) for tagline on 103.
 	 */
 	private function seedTyped(): void {
-		$str = $this->db->table( 'nf_str' );
+		$str = $this->db->table( 'nfields_str' );
 		foreach ( array( array( 101, 'Éclair night' ), array( 102, 'zebra' ), array( 106, 'eclair day' ), array( 103, '50%_ off' ), array( 104, '50 x' ), array( 105, '50' ) ) as $r ) {
 			$this->db->execute( "INSERT INTO {$str} (object_type, object_id, field_id, row_id, position, value) VALUES (1, ?, 12, 0, 0, ?)", array( $r[0], $r[1] ) );
 		}
-		$int = $this->db->table( 'nf_int' );
+		$int = $this->db->table( 'nfields_int' );
 		foreach ( array( array( 101, 0, 5 ), array( 101, 1, 6 ), array( 102, 0, 6 ) ) as $r ) {
 			$this->db->execute( "INSERT INTO {$int} (object_type, object_id, field_id, row_id, position, value) VALUES (1, ?, 11, 0, ?, ?)", array( $r[0], $r[1], $r[2] ) );
 		}
-		$this->db->execute( 'INSERT INTO ' . $this->db->table( 'nf_json' ) . " (object_type, object_id, field_id, row_id, position, value) VALUES (1, 103, 12, 0, 0, '\"\"')" );
+		$this->db->execute( 'INSERT INTO ' . $this->db->table( 'nfields_json' ) . " (object_type, object_id, field_id, row_id, position, value) VALUES (1, 103, 12, 0, 0, '\"\"')" );
 	}
 
 	/**
@@ -303,28 +303,28 @@ class PgsqlCompilerTest extends TestCase {
 	}
 
 	public function test_a_postgresql_timeout_message_is_recognised(): void {
-		$this->assertTrue( \NF\Query\ColdWork::isTimeout( 'SQLSTATE[57014]: Query canceled: 7 ERROR: canceling statement due to statement timeout' ) );
-		$this->assertFalse( \NF\Query\ColdWork::isTimeout( 'syntax error' ) );
+		$this->assertTrue( \NFields\Query\ColdWork::isTimeout( 'SQLSTATE[57014]: Query canceled: 7 ERROR: canceling statement due to statement timeout' ) );
+		$this->assertFalse( \NFields\Query\ColdWork::isTimeout( 'syntax error' ) );
 	}
 
 	public function test_facet_counts_and_the_count_cache_run_on_postgresql(): void {
-		$facets = new \NF\Query\Facets( $this->db );
+		$facets = new \NFields\Query\Facets( $this->db );
 		$this->assertSame( array( 0 => 1, 1 => 4 ), $facets->fromIds( self::PIVOT, array( 101, 102, 103, 104, 105, 106 ), 'i1' ), 'Grouped by slot value; NULL slots are left out.' );
 
-		$t = $this->db->table( 'nf_count' );
+		$t = $this->db->table( 'nfields_count' );
 		foreach ( array( array( 1, 'i1', 7, 3 ), array( 1, 'i1', 7, 2 ), array( 2, 'i1', 7, 9 ), array( 1, 'i1', 8, 1 ) ) as $i => $r ) {
 			$this->db->execute( "INSERT INTO {$t} (pivot_id, status, dim, val, day, n) VALUES (?, ?, ?, ?, ?, ?)", array( self::PIVOT, $r[0], $r[1], $r[2], '2026-01-0' . ( $i + 1 ), $r[3] ) );
 		}
 		$this->assertSame( array( 7 => 5, 8 => 1 ), $facets->fromRollup( self::PIVOT, array( 1 ), 'i1' ), 'Rollup sums across days for the chosen statuses.' );
 
-		$d = $this->db->table( 'nf_dict' );
+		$d = $this->db->table( 'nfields_dict' );
 		$this->db->execute( "INSERT INTO {$d} (field_id, value) VALUES (?, ?)", array( 5, 'Beta' ) );
 		$this->db->execute( "INSERT INTO {$d} (field_id, value) VALUES (?, ?)", array( 5, 'alpha' ) );
 		$ids = array_column( $this->db->select( "SELECT dict_id, value FROM {$d} WHERE field_id = ?", array( 5 ) ), 'dict_id', 'value' );
 		$out = $facets->decode( 5, 's1', array( (int) $ids['Beta'] => 2, (int) $ids['alpha'] => 2 ) );
 		$this->assertSame( array( 'Beta', 'alpha' ), array_column( $out, 'value' ), 'Equal counts sort by value in PHP byte order, as on MySQL.' );
 
-		$c   = $this->db->table( 'nf_count_cache' );
+		$c   = $this->db->table( 'nfields_count_cache' );
 		$sql = $this->db->dialect()->upsert( $c, array( 'cache_key' ), array( 'pivot_id', 'version', 'n', 'expires' ) );
 		$this->db->execute( $sql, array( sha1( 'k' ), self::PIVOT, 1, 10, '2999-01-01 00:00:00' ) );
 		$this->db->execute( $sql, array( sha1( 'k' ), self::PIVOT, 2, 12, '2999-01-01 00:00:00' ) );
@@ -333,8 +333,8 @@ class PgsqlCompilerTest extends TestCase {
 	}
 
 	public function test_the_count_rollup_rebuilds_and_updates_on_postgresql(): void {
-		$this->db->execute( 'UPDATE ' . $this->db->table( 'nf_pivot' ) . ' SET m1 = ? WHERE pivot_id = ? AND object_id IN (?, ?)', array( 5, self::PIVOT, 101, 102 ) );
-		$counts = new \NF\Pivot\Counts( $this->db );
+		$this->db->execute( 'UPDATE ' . $this->db->table( 'nfields_pivot' ) . ' SET m1 = ? WHERE pivot_id = ? AND object_id IN (?, ?)', array( 5, self::PIVOT, 101, 102 ) );
+		$counts = new \NFields\Pivot\Counts( $this->db );
 		$counts->rebuild( self::PIVOT, array( 'i1', 'm1' ) );
 		$this->assertSame( 5, $counts->count( self::PIVOT, array( 1 ), '*' ), 'Total of the published rows.' );
 		$this->assertSame( 6, $counts->count( self::PIVOT, array( 1, 2 ), '*' ) );
@@ -347,7 +347,7 @@ class PgsqlCompilerTest extends TestCase {
 		$counts->apply( self::PIVOT, null, array( 'status' => 1, 'published' => '2026-01-07 10:00:00', 'i1' => 1, 'm1' => 0 ), array( 'i1', 'm1' ) );
 		$counts->apply( self::PIVOT, null, array( 'status' => 1, 'published' => null, 'i1' => 0, 'm1' => 0 ), array( 'i1', 'm1' ) );
 		$this->assertSame( 7, $counts->count( self::PIVOT, array( 1 ), '*' ) );
-		$this->assertSame( 1, $counts->count( self::PIVOT, array( 1 ), '*', 0, \NF\Pivot\Counts::NO_DAY, \NF\Pivot\Counts::NO_DAY ), 'A row without a date counts on the no-day bucket.' );
+		$this->assertSame( 1, $counts->count( self::PIVOT, array( 1 ), '*', 0, \NFields\Pivot\Counts::NO_DAY, \NFields\Pivot\Counts::NO_DAY ), 'A row without a date counts on the no-day bucket.' );
 		$counts->apply( self::PIVOT, array( 'status' => 1, 'published' => '2026-01-07 10:00:00', 'i1' => 1, 'm1' => 0 ), array( 'status' => 1, 'published' => '2026-01-07 10:00:00', 'i1' => 0, 'm1' => 0 ), array( 'i1', 'm1' ) );
 		$this->assertSame( 3, $counts->count( self::PIVOT, array( 1 ), 'i1', 1 ) );
 		$this->assertSame( 3, $counts->count( self::PIVOT, array( 1 ), 'i1', 0 ) );

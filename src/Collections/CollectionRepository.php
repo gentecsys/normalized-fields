@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Collections;
+namespace NFields\Collections;
 
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionReader;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionReader;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -23,7 +23,7 @@ final class CollectionRepository {
 	/**
 	 * Option earlier versions kept every admin-built collection in; read only until the definitions are moved.
 	 */
-	public const OPTION = 'nf_collections';
+	public const OPTION = 'nfields_collections';
 
 	/**
 	 * Every stored collection, in creation order.
@@ -55,12 +55,12 @@ final class CollectionRepository {
 	 * Create or replace a collection.
 	 *
 	 * @param array<string,mixed> $group  Sanitised collection, with a `key`.
-	 * @param bool                $notify Fire `nf/collections/saved` (the JSON sync listens); false when reading a file back.
+	 * @param bool                $notify Fire `nfields/collections/saved` (the JSON sync listens); false when reading a file back.
 	 * @return bool False when the table could not be written (schema behind); the hook does not fire then.
 	 */
 	public function save( array $group, bool $notify = true ): bool {
 		if ( isset( $group['fields'] ) ) {
-			$group['fields'] = \NF\Acf\FieldHooks::update( $group['fields'] );
+			$group['fields'] = \NFields\Acf\FieldHooks::update( $group['fields'] );
 		}
 		if ( ! DefinitionReader::put( DefinitionKind::Collection, (string) $group['key'], $group ) ) {
 			return false;
@@ -71,7 +71,7 @@ final class CollectionRepository {
 			 *
 			 * @param array<string,mixed> $group Stored collection.
 			 */
-			do_action( 'nf/collections/saved', $group ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/collections/saved', $group ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		return true;
 	}
@@ -101,7 +101,7 @@ final class CollectionRepository {
 		 *
 		 * @param string $key Collection key.
 		 */
-		do_action( 'nf/collections/deleted', $key ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/collections/deleted', $key ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return true;
 	}
 
@@ -113,8 +113,8 @@ final class CollectionRepository {
 	public function groups(): array {
 		$out = array();
 		foreach ( $this->all() as $group ) {
-			$group['nf_source'] = 'database';
-			$out[]              = $group;
+			$group['nfields_source'] = 'database';
+			$out[]                   = $group;
 		}
 		return $out;
 	}

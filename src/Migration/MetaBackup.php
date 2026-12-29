@@ -7,19 +7,19 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Backend\BackendInterface;
-use NF\Backend\MysqlBackend;
-use NF\Install\Upgrader;
-use NF\Storage\ObjectType;
+use NFields\Backend\BackendInterface;
+use NFields\Backend\MysqlBackend;
+use NFields\Install\Upgrader;
+use NFields\Storage\ObjectType;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Moves the meta rows of a collection's fields (the value rows and their `_name` references) from the core meta
- * tables into `nf_meta_backup`, and puts them back. The backup table sits in the WordPress MySQL database, so it is
- * reached through a MySQL backend and never through nf_db() (contracts/schema.sql section 17). Core tables are
+ * tables into `nfields_meta_backup`, and puts them back. The backup table sits in the WordPress MySQL database, so it is
+ * reached through a MySQL backend and never through nfields_db() (contracts/schema.sql section 17). Core tables are
  * read and changed with `$wpdb` and core's metadata API (ADR-0009).
  *
  * A field's rows are found through its `_name` reference row, which must hold the field's key, so a meta row of the
@@ -87,7 +87,7 @@ class MetaBackup {
 	public function move( string $collection, array $fields, array $mirrored, int $userId, bool $dryRun = false, int $batch = 200 ): ?array {
 		if ( ! Upgrader::isCurrent() ) {
 			update_option( Upgrader::NEEDS_RESYNC, 1, false );
-			do_action( 'nf/meta_backup/write_skipped', $collection ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/meta_backup/write_skipped', $collection ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return null;
 		}
 		$this->seen = array();
@@ -265,7 +265,7 @@ class MetaBackup {
 	private function take( string $collection, int $type, int $oid, array $row, string $metaType, int $userId ): bool {
 		try {
 			$done = $this->db->execute(
-				'INSERT INTO ' . $this->db->table( 'nf_meta_backup' ) . ' (collection, object_type, object_id, meta_id, meta_key, meta_value, taken, taken_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+				'INSERT INTO ' . $this->db->table( 'nfields_meta_backup' ) . ' (collection, object_type, object_id, meta_id, meta_key, meta_value, taken, taken_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
 				array( $collection, $type, $oid, $row['id'], $row['key'], $row['value'], gmdate( 'Y-m-d H:i:s' ), $userId )
 			);
 		} catch ( \Throwable $e ) {
@@ -278,7 +278,7 @@ class MetaBackup {
 			return true;
 		}
 		// Not deleted: drop the copy again, so a second run does not store the row twice.
-		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_meta_backup' ) . ' WHERE backup_id = ?', array( $this->db->insertId() ) );
+		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nfields_meta_backup' ) . ' WHERE backup_id = ?', array( $this->db->insertId() ) );
 		return false;
 	}
 
@@ -292,7 +292,7 @@ class MetaBackup {
 			return array();
 		}
 		$out = array();
-		foreach ( $this->db->select( 'SELECT collection, COUNT(*) AS n, MIN(taken) AS taken, MAX(taken_by) AS taken_by FROM ' . $this->db->table( 'nf_meta_backup' ) . ' GROUP BY collection ORDER BY collection ASC' ) as $row ) {
+		foreach ( $this->db->select( 'SELECT collection, COUNT(*) AS n, MIN(taken) AS taken, MAX(taken_by) AS taken_by FROM ' . $this->db->table( 'nfields_meta_backup' ) . ' GROUP BY collection ORDER BY collection ASC' ) as $row ) {
 			$out[] = array(
 				'collection' => (string) $row['collection'],
 				'rows'       => (int) $row['n'],
@@ -318,7 +318,7 @@ class MetaBackup {
 		global $wpdb;
 		if ( ! Upgrader::isCurrent() ) {
 			update_option( Upgrader::NEEDS_RESYNC, 1, false );
-			do_action( 'nf/meta_backup/write_skipped', $collection ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/meta_backup/write_skipped', $collection ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return null;
 		}
 		$out   = array(
@@ -328,7 +328,7 @@ class MetaBackup {
 		$after = 0;
 		do {
 			$rows = $this->db->select(
-				'SELECT backup_id, object_type, object_id, meta_id, meta_key, meta_value FROM ' . $this->db->table( 'nf_meta_backup' ) . ' WHERE collection = ? AND backup_id > ? ORDER BY backup_id ASC LIMIT ' . max( 1, $batch ),
+				'SELECT backup_id, object_type, object_id, meta_id, meta_key, meta_value FROM ' . $this->db->table( 'nfields_meta_backup' ) . ' WHERE collection = ? AND backup_id > ? ORDER BY backup_id ASC LIMIT ' . max( 1, $batch ),
 				array( $collection, $after )
 			);
 			foreach ( $rows as $row ) {
@@ -372,7 +372,7 @@ class MetaBackup {
 					continue;
 				}
 				wp_cache_delete( $oid, $metaType . '_meta' );
-				$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_meta_backup' ) . ' WHERE backup_id = ?', array( (int) $row['backup_id'] ) );
+				$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nfields_meta_backup' ) . ' WHERE backup_id = ?', array( (int) $row['backup_id'] ) );
 				++$out['restored'];
 			}
 			$more = count( $rows ) >= max( 1, $batch );
@@ -395,9 +395,9 @@ class MetaBackup {
 		}
 		$own  = '/^_?(?:' . self::pattern( $field, preg_quote( $name, '/' ) ) . ')$/D';
 		$gone = 0;
-		foreach ( $this->db->select( 'SELECT backup_id, meta_key FROM ' . $this->db->table( 'nf_meta_backup' ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $id ) ) as $row ) {
+		foreach ( $this->db->select( 'SELECT backup_id, meta_key FROM ' . $this->db->table( 'nfields_meta_backup' ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $id ) ) as $row ) {
 			if ( 1 === preg_match( $own, (string) $row['meta_key'] ) ) {
-				$gone += $this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_meta_backup' ) . ' WHERE backup_id = ?', array( (int) $row['backup_id'] ) );
+				$gone += $this->db->execute( 'DELETE FROM ' . $this->db->table( 'nfields_meta_backup' ) . ' WHERE backup_id = ?', array( (int) $row['backup_id'] ) );
 			}
 		}
 		return $gone;
@@ -413,6 +413,6 @@ class MetaBackup {
 		if ( ! Upgrader::isCurrent() ) {
 			return 0;
 		}
-		return $this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_meta_backup' ) . ' WHERE collection = ?', array( $collection ) );
+		return $this->db->execute( 'DELETE FROM ' . $this->db->table( 'nfields_meta_backup' ) . ' WHERE collection = ?', array( $collection ) );
 	}
 }

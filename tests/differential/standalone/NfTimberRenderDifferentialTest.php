@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Bench\AcfStore;
-use NF\Bench\Dataset;
+use NFields\Bench\AcfStore;
+use NFields\Bench\Dataset;
 use PHPUnit\Framework\TestCase;
 
 final class NfTimberRenderDifferentialTest extends TestCase {
@@ -18,14 +18,14 @@ final class NfTimberRenderDifferentialTest extends TestCase {
 	public function test_rendered_html_matches_recorded_acf(): void {
 		global $wpdb;
 		if ( ! class_exists( \Timber\Timber::class ) ) {
-			if ( getenv( 'NF_TIMBER_REQUIRE' ) ) {
-				$this->fail( 'NF_TIMBER_REQUIRE is set but Timber is not loaded (NF_TIMBER_AUTOLOAD).' );
+			if ( getenv( 'NFIELDS_TIMBER_REQUIRE' ) ) {
+				$this->fail( 'NFIELDS_TIMBER_REQUIRE is set but Timber is not loaded (NFIELDS_TIMBER_AUTOLOAD).' );
 			}
 			$this->markTestSkipped( 'Timber is not installed.' );
 		}
 		$file = TraceFile::path( 'render' );
 		if ( ! is_file( $file ) ) {
-			if ( getenv( 'NF_DIFF_REQUIRE' ) ) {
+			if ( getenv( 'NFIELDS_DIFF_REQUIRE' ) ) {
 				$this->fail( 'Recorded ACF render trace missing: ' . $file );
 			}
 			$this->markTestSkipped( 'No recorded ACF render trace; run the real-ACF suite first.' );
@@ -52,20 +52,20 @@ final class NfTimberRenderDifferentialTest extends TestCase {
 			$ids[] = $record['id'];
 			// ACF's bridge mirrors the bench postmeta into NF; standalone NF reads only its own tables, so write the values there.
 			foreach ( $record['fields'] as $name => $value ) {
-				update_field( \NF\Bench\AcfMeta::key( $name ), $value, $record['id'] );
+				update_field( \NFields\Bench\AcfMeta::key( $name ), $value, $record['id'] );
 			}
-			update_field( \NF\Bench\AcfMeta::key( 'sessions' ), $record['sessions'], $record['id'] );
+			update_field( \NFields\Bench\AcfMeta::key( 'sessions' ), $record['sessions'], $record['id'] );
 		}
 		// Point the relationship at the artists created above, so the transformed render has real targets.
 		foreach ( $ids as $id ) {
-			update_field( \NF\Bench\AcfMeta::key( 'artists' ), $artists, $id );
+			update_field( \NFields\Bench\AcfMeta::key( 'artists' ), $artists, $id );
 		}
 		wp_cache_flush();
 		$this->assertSame( $trace['ids'], $ids, 'Bench post IDs must match the recording.' );
 		$this->assertSame( $trace['artists'], $artists, 'Artist IDs must match the recording.' );
 
 		$left   = new ReplayTarget( $trace['results'] );
-		$right  = new GlobalFunctionTarget( 'nf-timber', static fn() => wp_cache_flush(), true );
+		$right  = new GlobalFunctionTarget( 'nfields-timber', static fn() => wp_cache_flush(), true );
 		$report = ( new Runner() )->run( array( new TimberRenderScenario( $ids, theme_dirs() ) ), $left, $right );
 
 		$store->clear( $dataset );
@@ -73,10 +73,10 @@ final class NfTimberRenderDifferentialTest extends TestCase {
 			wp_delete_post( $id, true );
 		}
 		$this->assertGreaterThan( 0, $report->steps );
-		if ( getenv( 'NF_THEME_REQUIRE' ) ) {
+		if ( getenv( 'NFIELDS_THEME_REQUIRE' ) ) {
 			$themes = array_filter( array_keys( $trace['results'] ), static fn( $l ): bool => str_starts_with( (string) $l, 'theme:' ) );
-			$this->assertNotEmpty( $themes, 'NF_THEME_REQUIRE is set but the recording has no theme views.' );
-			foreach ( explode( PATH_SEPARATOR, (string) getenv( 'NF_THEME_DIRS' ) ) as $dir ) {
+			$this->assertNotEmpty( $themes, 'NFIELDS_THEME_REQUIRE is set but the recording has no theme views.' );
+			foreach ( explode( PATH_SEPARATOR, (string) getenv( 'NFIELDS_THEME_DIRS' ) ) as $dir ) {
 				if ( '' === trim( $dir ) ) {
 					continue;
 				}

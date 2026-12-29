@@ -9,20 +9,20 @@ declare(strict_types=1);
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid,WordPress.Arrays.ArrayDeclarationSpacing,WordPress.DB.SlowDBQuery,Generic.Commenting.DocComment.MissingShort
 
-use NF\Query\ArgsTranslator;
-use NF\Query\Condition;
-use NF\Query\ConditionGroup;
-use NF\Query\MaskCondition;
-use NF\Storage\Status;
+use NFields\Query\ArgsTranslator;
+use NFields\Query\Condition;
+use NFields\Query\ConditionGroup;
+use NFields\Query\MaskCondition;
+use NFields\Storage\Status;
 
 /**
  * Pure argument to spec translation.
  *
- * @covers \NF\Query\ArgsTranslator
+ * @covers \NFields\Query\ArgsTranslator
  */
 final class ArgsTranslatorTest extends WP_UnitTestCase {
 
-	private function t( array $args ): ?\NF\Query\QuerySpec {
+	private function t( array $args ): ?\NFields\Query\QuerySpec {
 		$kinds = array(
 			'price'       => 'number',
 			'start_date'  => 'date',
@@ -205,22 +205,22 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 	public function test_untyped_integer_equality_and_date_types(): void {
 		$meta = static fn( array $clause ) => array( 'post_type' => 'event', 'meta_query' => array( $clause ) );
 		$s    = $this->t( $meta( array( 'key' => 'price', 'value' => '1' ) ) );
-		$this->assertEquals( array( new \NF\Query\Condition( 'price', '=', '1' ) ), $s->conditions );
+		$this->assertEquals( array( new \NFields\Query\Condition( 'price', '=', '1' ) ), $s->conditions );
 		$this->assertNotNull( $this->t( $meta( array( 'key' => 'price', 'value' => array( 0, '-3' ), 'compare' => 'NOT IN' ) ) ) );
-		$this->assertEquals( array( new \NF\Query\Condition( 'price', 'not_null' ) ), $this->t( $meta( array( 'key' => 'price', 'compare' => 'EXISTS' ) ) )->conditions );
+		$this->assertEquals( array( new \NFields\Query\Condition( 'price', 'not_null' ) ), $this->t( $meta( array( 'key' => 'price', 'compare' => 'EXISTS' ) ) )->conditions );
 		$s = $this->t( $meta( array( 'key' => 'starts_at', 'value' => '20261231', 'compare' => '=', 'type' => 'DATE' ) ) );
 		$this->assertEquals(
-			array( new \NF\Query\Condition( 'starts_at', '>=', '2026-12-31 00:00:00' ), new \NF\Query\Condition( 'starts_at', '<', '2027-01-01 00:00:00' ) ),
+			array( new \NFields\Query\Condition( 'starts_at', '>=', '2026-12-31 00:00:00' ), new \NFields\Query\Condition( 'starts_at', '<', '2027-01-01 00:00:00' ) ),
 			$s->conditions
 		);
 		$s = $this->t( $meta( array( 'key' => 'legacy_date', 'value' => '2024-02-28', 'compare' => '>', 'type' => 'DATE' ) ) );
-		$this->assertEquals( array( new \NF\Query\Condition( 'legacy_date', '>=', '2024-02-29 00:00:00' ) ), $s->conditions );
+		$this->assertEquals( array( new \NFields\Query\Condition( 'legacy_date', '>=', '2024-02-29 00:00:00' ) ), $s->conditions );
 		$s = $this->t( $meta( array( 'key' => 'starts_at', 'value' => '20261209', 'compare' => '<=', 'type' => 'DATETIME' ) ) );
-		$this->assertEquals( array( new \NF\Query\Condition( 'starts_at', '<=', '2026-12-09 00:00:00' ) ), $s->conditions );
+		$this->assertEquals( array( new \NFields\Query\Condition( 'starts_at', '<=', '2026-12-09 00:00:00' ) ), $s->conditions );
 		$s = $this->t( $meta( array( 'key' => 'starts_at', 'value' => '2026-12-09 10:00:00', 'compare' => '<' ) ) );
-		$this->assertEquals( array( new \NF\Query\Condition( 'starts_at', '<', '2026-12-09 10:00:00' ) ), $s->conditions );
+		$this->assertEquals( array( new \NFields\Query\Condition( 'starts_at', '<', '2026-12-09 10:00:00' ) ), $s->conditions );
 		$s = $this->t( $meta( array( 'key' => 'start_date', 'value' => array( '2026-12-09', '20261210' ), 'compare' => 'IN', 'type' => 'DATE' ) ) );
-		$this->assertEquals( array( new \NF\Query\Condition( 'start_date', 'in', array( '2026-12-09 00:00:00', '2026-12-10 00:00:00' ) ) ), $s->conditions );
+		$this->assertEquals( array( new \NFields\Query\Condition( 'start_date', 'in', array( '2026-12-09 00:00:00', '2026-12-10 00:00:00' ) ) ), $s->conditions );
 		$s = $this->t( array( 'post_type' => 'event', 'meta_key' => 'starts_at', 'orderby' => 'meta_value', 'order' => 'ASC' ) );
 		$this->assertSame( array( array( 'starts_at', 'ASC' ) ), $s->orders );
 	}
@@ -246,26 +246,26 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 	public function test_id_and_author_lists(): void {
 		$spec = $this->t( array( 'post_type' => 'event', 'post__in' => array( '7', 3, 7 ), 'author__not_in' => array( 2 ) ) );
 		$this->assertNotNull( $spec );
-		$this->assertEquals( array( new \NF\Query\Condition( 'ID', 'in', array( 7, 3 ) ), new \NF\Query\Condition( 'author', 'not_in', array( 2 ) ) ), $spec->conditions );
+		$this->assertEquals( array( new \NFields\Query\Condition( 'ID', 'in', array( 7, 3 ) ), new \NFields\Query\Condition( 'author', 'not_in', array( 2 ) ) ), $spec->conditions );
 		$spec = $this->t( array( 'post_type' => 'event', 'post__not_in' => array( 9 ), 'author__in' => array( 1, 4 ) ) );
 		$this->assertNotNull( $spec );
-		$this->assertEquals( array( new \NF\Query\Condition( 'ID', 'not_in', array( 9 ) ), new \NF\Query\Condition( 'author', 'in', array( 1, 4 ) ) ), $spec->conditions );
+		$this->assertEquals( array( new \NFields\Query\Condition( 'ID', 'not_in', array( 9 ) ), new \NFields\Query\Condition( 'author', 'in', array( 1, 4 ) ) ), $spec->conditions );
 		$this->assertNotNull( $this->t( array( 'post_type' => 'event', 'post__in' => array(), 'author__in' => '' ) ) );
 	}
 
 	public function test_date_query_full_timestamps(): void {
 		$spec = $this->t( array( 'post_type' => 'event', 'date_query' => array( array( 'after' => '2020-01-01 00:00:00', 'before' => '2020-12-31 23:59:59', 'inclusive' => true ) ) ) );
 		$this->assertNotNull( $spec );
-		$this->assertEquals( array( new \NF\Query\Condition( 'date', '>=', '2020-01-01 00:00:00' ), new \NF\Query\Condition( 'date', '<=', '2020-12-31 23:59:59' ) ), $spec->conditions );
+		$this->assertEquals( array( new \NFields\Query\Condition( 'date', '>=', '2020-01-01 00:00:00' ), new \NFields\Query\Condition( 'date', '<=', '2020-12-31 23:59:59' ) ), $spec->conditions );
 		$spec = $this->t( array( 'post_type' => 'event', 'date_query' => array( 'after' => '2020-01-01 00:00:00' ) ) );
-		$this->assertEquals( array( new \NF\Query\Condition( 'date', '>', '2020-01-01 00:00:00' ) ), $spec->conditions );
+		$this->assertEquals( array( new \NFields\Query\Condition( 'date', '>', '2020-01-01 00:00:00' ) ), $spec->conditions );
 	}
 
-	public function test_nf_argument(): void {
+	public function test_nfields_argument(): void {
 		$s = $this->t(
 			array(
 				'post_type' => 'event',
-				'nf'        => array(
+				'nfields'   => array(
 					'row'     => array( 'sessions' => array( array( 'session_date', 'between', array( '20261103', '20261104' ) ) ) ),
 					'related' => array( 'artists' => array( 5, 6 ) ),
 					'orderby' => array( 'start_date' => 'asc' ),
@@ -279,7 +279,7 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 		$this->assertSame( array( array( 'start_date', 'ASC' ) ), $s->orders );
 	}
 
-	public function test_nf_argument_rejects_what_it_does_not_understand(): void {
+	public function test_nfields_argument_rejects_what_it_does_not_understand(): void {
 		$bad = array(
 			array( 'bogus' => 1 ),
 			array( 'related' => array( 'price' => 5 ) ),
@@ -291,9 +291,9 @@ final class ArgsTranslatorTest extends WP_UnitTestCase {
 			array( 'count' => 'estimated' ),
 		);
 		foreach ( $bad as $nf ) {
-			$this->assertNull( $this->t( array( 'post_type' => 'event', 'nf' => $nf ) ) );
+			$this->assertNull( $this->t( array( 'post_type' => 'event', 'nfields' => $nf ) ) );
 		}
-		$this->assertNull( $this->t( array( 'post_type' => 'event', 'nf' => 'x' ) ) );
+		$this->assertNull( $this->t( array( 'post_type' => 'event', 'nfields' => 'x' ) ) );
 	}
 
 	/**

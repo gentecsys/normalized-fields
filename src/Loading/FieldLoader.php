@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Loading;
+namespace NFields\Loading;
 
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -51,8 +51,8 @@ final class FieldLoader {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/loading/flush', array( $this, 'flush' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/loading/flush', array( $this, 'flush' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/store/changed', array( $this, 'onStoreChanged' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_action( 'switch_blog', array( $this, 'onSwitchBlog' ) );
 	}
 
@@ -67,7 +67,7 @@ final class FieldLoader {
 	 */
 	public function get( int $post_id, string $key, ?string $type = null, bool $ids = false ): mixed {
 		if ( ! array_key_exists( $post_id, $this->values[ $key ] ?? array() ) ) {
-			do_action( 'nf/loading/before_read' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/loading/before_read' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$this->primeSet( $post_id );
 			$batch = $this->registry->batchFor( $post_id, $key );
 			try {
@@ -99,7 +99,7 @@ final class FieldLoader {
 	 */
 	public function rows( int $post_id, string $key ): array {
 		if ( ! array_key_exists( $post_id, $this->rows[ $key ] ?? array() ) ) {
-			do_action( 'nf/loading/before_read' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/loading/before_read' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$this->primeSet( $post_id );
 			$mark  = 'rows:' . $key;
 			$batch = $this->registry->batchFor( $post_id, $mark );
@@ -203,7 +203,7 @@ final class FieldLoader {
 	 * @return void
 	 */
 	public function onSwitchBlog(): void {
-		do_action( 'nf/loading/flush' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/loading/flush' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**

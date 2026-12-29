@@ -5,11 +5,11 @@
  * @package NF
  */
 
-use NF\Pivot\Pivot;
-use NF\Pivot\SlotAssigner;
-use NF\Pivot\SlotSync;
-use NF\Plugin;
-use NF\Storage\ObjectType;
+use NFields\Pivot\Pivot;
+use NFields\Pivot\SlotAssigner;
+use NFields\Pivot\SlotSync;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
 
 /**
  * Text fields have no slot, but queries on them need the rows of a set.
@@ -31,16 +31,16 @@ class TextOnlySetTest extends WP_UnitTestCase {
 		if ( ! Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		foreach ( array( 'groups', 'fields', 'aliases', 'children' ) as $name ) {
 			$this->registry[ $name ] = ( new ReflectionProperty( Plugin::localRegistry(), $name ) )->getValue( Plugin::localRegistry() );
 		}
-		register_post_type( 'nf_tos', array( 'public' => true ) );
+		register_post_type( 'nfields_tos', array( 'public' => true ) );
 		$this->clean();
-		$context = new NF\Query\QueryContext( Plugin::db(), $this->pivot() );
-		$pre     = new NF\Query\PreQuery( $context );
+		$context = new NFields\Query\QueryContext( Plugin::db(), $this->pivot() );
+		$pre     = new NFields\Query\PreQuery( $context );
 		$pre->register();
-		( new NF\Query\Hybrid( $context, $pre ) )->register();
+		( new NFields\Query\Hybrid( $context, $pre ) )->register();
 	}
 
 	/**
@@ -56,16 +56,16 @@ class TextOnlySetTest extends WP_UnitTestCase {
 	 * Remove the sets a test made.
 	 */
 	private function clean(): void {
-		foreach ( array( array( ObjectType::Post, 'nf_tos' ), array( ObjectType::User, '' ) ) as [ $type, $subtype ] ) {
+		foreach ( array( array( ObjectType::Post, 'nfields_tos' ), array( ObjectType::User, '' ) ) as [ $type, $subtype ] ) {
 			$id = $this->pivot()->findSetId( $type, $subtype );
 			if ( null !== $id ) {
 				$this->pivot()->clearPending( $id );
-				foreach ( array( 'nf_pivot', 'nf_pivot_slots', 'nf_pivot_sets' ) as $table ) {
+				foreach ( array( 'nfields_pivot', 'nfields_pivot_slots', 'nfields_pivot_sets' ) as $table ) {
 					Plugin::db()->execute( 'DELETE FROM ' . Plugin::db()->table( $table ) . ' WHERE pivot_id = ?', array( $id ) );
 				}
 			}
 		}
-		NF\Pivot\FieldScope::flush();
+		NFields\Pivot\FieldScope::flush();
 		Pivot::definitionsChanged();
 	}
 
@@ -77,7 +77,7 @@ class TextOnlySetTest extends WP_UnitTestCase {
 			( new ReflectionProperty( Plugin::localRegistry(), $name ) )->setValue( Plugin::localRegistry(), $value );
 		}
 		$this->clean();
-		unregister_post_type( 'nf_tos' );
+		unregister_post_type( 'nfields_tos' );
 		parent::tear_down();
 	}
 
@@ -113,7 +113,7 @@ class TextOnlySetTest extends WP_UnitTestCase {
 	 * @param int $set Set id.
 	 */
 	private function rebuild( int $set ): void {
-		$job   = new NF\Core\Jobs\PivotRebuildJob( $this->pivot() );
+		$job   = new NFields\Core\Jobs\PivotRebuildJob( $this->pivot() );
 		$state = $job->init( array( 'pivot_id' => $set ) );
 		while ( ! $state['done'] ) {
 			$state = $job->step( $state );
@@ -121,23 +121,23 @@ class TextOnlySetTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Posts saved before the set existed are found by WP_Query while the set fills, and by nf_query() afterwards.
+	 * Posts saved before the set existed are found by WP_Query while the set fills, and by nfields_query() afterwards.
 	 */
 	public function test_posts(): void {
-		$group = $this->group( 'post_type', 'nf_tos' );
-		$old   = self::factory()->post->create( array( 'post_type' => 'nf_tos' ) );
+		$group = $this->group( 'post_type', 'nfields_tos' );
+		$old   = self::factory()->post->create( array( 'post_type' => 'nfields_tos' ) );
 		update_field( 'tos_city', 'Varna', $old );
-		$this->assertSame( array( 'nf_tos' => array() ), ( new SlotSync() )->syncGroups( array( $group ) ) );
+		$this->assertSame( array( 'nfields_tos' => array() ), ( new SlotSync() )->syncGroups( array( $group ) ) );
 		$this->assertSame( array(), ( new SlotSync() )->syncGroups( array( $group ) ) );
-		$new = self::factory()->post->create( array( 'post_type' => 'nf_tos' ) );
+		$new = self::factory()->post->create( array( 'post_type' => 'nfields_tos' ) );
 		update_field( 'tos_city', 'Varna', $new );
 		$pivot = $this->pivot();
-		$set   = (int) $pivot->findSetId( ObjectType::Post, 'nf_tos' );
+		$set   = (int) $pivot->findSetId( ObjectType::Post, 'nfields_tos' );
 		$this->assertSame( array( SlotAssigner::FILLING ), $pivot->pendingSlots( $set ) );
 		$find = static function ( array $more = array() ): array {
 			$ids = get_posts(
 				$more + array(
-					'post_type'   => 'nf_tos',
+					'post_type'   => 'nfields_tos',
 					'fields'      => 'ids',
 					'numberposts' => 10,
 					'meta_query'  => array( array( 'key' => 'tos_city', 'value' => 'Varna' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound, WordPress.DB.SlowDBQuery.slow_db_query_meta_query
@@ -151,7 +151,7 @@ class TextOnlySetTest extends WP_UnitTestCase {
 		$this->rebuild( $set );
 		$this->assertSame( array(), $pivot->pendingSlots( $set ) );
 		$this->assertSame( array( $old, $new ), $find() );
-		$this->assertSame( array( $old, $new ), nf_query( 'nf_tos' )->where( 'tos_city', 'Varna' )->orderBy( 'ID', 'ASC' )->ids() );
+		$this->assertSame( array( $old, $new ), nfields_query( 'nfields_tos' )->where( 'tos_city', 'Varna' )->orderBy( 'ID', 'ASC' )->ids() );
 	}
 
 	/**
@@ -162,8 +162,8 @@ class TextOnlySetTest extends WP_UnitTestCase {
 		( new SlotSync() )->syncGroups( array( $this->group( 'user_form', 'all' ) ) );
 		update_field( 'tos_city', 'Varna', 'user_' . $user );
 		$this->rebuild( (int) $this->pivot()->findSetId( ObjectType::User, '' ) );
-		$this->assertSame( array( $user ), nf_query( 'user' )->where( 'tos_city', 'Varna' )->ids() );
-		$this->assertSame( array(), ( new SlotSync() )->syncGroups( array( $this->group( 'post_type', 'nf_tos', 'message' ) ) ) );
-		$this->assertNull( $this->pivot()->findSetId( ObjectType::Post, 'nf_tos' ) );
+		$this->assertSame( array( $user ), nfields_query( 'user' )->where( 'tos_city', 'Varna' )->ids() );
+		$this->assertSame( array(), ( new SlotSync() )->syncGroups( array( $this->group( 'post_type', 'nfields_tos', 'message' ) ) ) );
+		$this->assertNull( $this->pivot()->findSetId( ObjectType::Post, 'nfields_tos' ) );
 	}
 }

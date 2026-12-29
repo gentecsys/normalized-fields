@@ -47,10 +47,10 @@ test( 'totalPosts adds counts', () => {
 test( 'runtimeState reads the state', () => {
 	assert.equal( runtimeState( { source: 'code' } ), 'code-only' );
 	assert.equal(
-		runtimeState( { source: 'nf', runtime: { state: 'nf' } } ),
-		'nf'
+		runtimeState( { source: 'nfields', runtime: { state: 'nfields' } } ),
+		'nfields'
 	);
-	assert.equal( runtimeState( { source: 'nf' } ), 'none' );
+	assert.equal( runtimeState( { source: 'nfields' } ), 'none' );
 } );
 
 test( 'listItems lists stored types, then code types', () => {

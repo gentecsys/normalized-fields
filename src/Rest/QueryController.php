@@ -1,21 +1,21 @@
 <?php
 /**
- * `GET /nf/v1/query/{post_type}` (contracts/rest.md).
+ * `GET /nfields/v1/query/{post_type}` (contracts/rest.md).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Acf\LocalRegistry;
-use NF\Install\Upgrader;
-use NF\Query\Builder;
-use NF\Query\Compiler;
+use NFields\Acf\LocalRegistry;
+use NFields\Install\Upgrader;
+use NFields\Query\Builder;
+use NFields\Query\Compiler;
 
 /**
- * Parses the public query grammar into an `nf_query()` builder and returns items with the exposed projection.
+ * Parses the public query grammar into an `nfields_query()` builder and returns items with the exposed projection.
  * `/facets` arrives in a later slice and is refused with a clear error until then.
  */
 final class QueryController {
@@ -165,7 +165,7 @@ final class QueryController {
 		if ( array() === $names ) {
 			return $this->invalid( 'facets must name at least one field.' );
 		}
-		$max = max( 1, (int) apply_filters( 'nf/rest/max_facets', 5 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$max = max( 1, (int) apply_filters( 'nfields/rest/max_facets', 5 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		if ( count( $names ) > $max ) {
 			return $this->limit( 'facets', $max );
 		}
@@ -219,9 +219,9 @@ final class QueryController {
 					$capped = true;
 				}
 			}
-		} catch ( \NF\Query\QueryTimeoutException ) {
+		} catch ( \NFields\Query\QueryTimeoutException ) {
 			return LoadControl::busy();
-		} catch ( \NF\Query\UnsupportedQueryException | \InvalidArgumentException | \LogicException ) {
+		} catch ( \NFields\Query\UnsupportedQueryException | \InvalidArgumentException | \LogicException ) {
 			return $this->invalid( 'The facets could not be computed for these fields.' );
 		}
 
@@ -245,16 +245,16 @@ final class QueryController {
 				'total'        => $total,
 				'total_capped' => $capped,
 			),
-			array( 'nf-query', 'nf-query-' . $post_type )
+			array( 'nfields-query', 'nfields-query-' . $post_type )
 		);
 		if ( $degraded ) {
-			$response->header( 'X-NF-Degraded', 'count' );
+			$response->header( 'X-NFields-Degraded', 'count' );
 			if ( ! is_user_logged_in() ) {
 				$response->header( 'Cache-Control', 'public, max-age=15' );
 			}
 		}
 		if ( $capped ) {
-			$response->header( 'X-NF-Total-Capped', '1' );
+			$response->header( 'X-NFields-Total-Capped', '1' );
 		}
 		return $response;
 	}
@@ -278,7 +278,7 @@ final class QueryController {
 		}
 		try {
 			list( $free, $total ) = $load->run( ColdSlots::COUNT, fn(): int => ( $this->count )( $builder ) );
-		} catch ( \NF\Query\QueryTimeoutException ) {
+		} catch ( \NFields\Query\QueryTimeoutException ) {
 			$degraded = true;
 			return null;
 		}
@@ -303,7 +303,7 @@ final class QueryController {
 		}
 		try {
 			return $builder->warmCount();
-		} catch ( \LogicException | \InvalidArgumentException | \NF\Query\UnsupportedQueryException ) {
+		} catch ( \LogicException | \InvalidArgumentException | \NFields\Query\UnsupportedQueryException ) {
 			return null;
 		}
 	}
@@ -317,7 +317,7 @@ final class QueryController {
 	private function rollupFacets( Builder $builder ): bool {
 		try {
 			return $builder->facetsFromRollup();
-		} catch ( \LogicException | \InvalidArgumentException | \NF\Query\UnsupportedQueryException ) {
+		} catch ( \LogicException | \InvalidArgumentException | \NFields\Query\UnsupportedQueryException ) {
 			return false;
 		}
 	}
@@ -347,12 +347,12 @@ final class QueryController {
 	public function canQuery( \WP_REST_Request $request ): bool|\WP_Error {
 		$type = get_post_type_object( (string) $request['post_type'] );
 		if ( ! $type instanceof \WP_Post_Type ) {
-			return new \WP_Error( 'nf_rest_collection_not_found', __( 'Unknown post type.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_rest_collection_not_found', __( 'Unknown post type.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		if ( $type->public || current_user_can( $type->cap->edit_posts ) ) {
 			return true;
 		}
-		return new \WP_Error( 'nf_rest_post_type_not_public', __( 'This post type is not public.', 'normalized-fields' ), array( 'status' => 403 ) );
+		return new \WP_Error( 'nfields_rest_post_type_not_public', __( 'This post type is not public.', 'normalized-fields' ), array( 'status' => 403 ) );
 	}
 
 	/**
@@ -380,15 +380,15 @@ final class QueryController {
 		if ( $per_page < 1 || $page < 1 ) {
 			return $this->invalid( 'per_page and page must be positive integers.' );
 		}
-		$max_per_page = max( 1, (int) apply_filters( 'nf/rest/max_per_page', 100 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$max_per_page = max( 1, (int) apply_filters( 'nfields/rest/max_per_page', 100 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		if ( $per_page > $max_per_page ) {
 			return $this->limit( 'per_page', $max_per_page );
 		}
 		if ( $anon && null === $after ) {
-			$max_offset = (int) apply_filters( 'nf/rest/max_offset', 1000 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$max_offset = (int) apply_filters( 'nfields/rest/max_offset', 1000 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			if ( ( $page - 1 ) * $per_page > $max_offset ) {
 				return new \WP_Error(
-					'nf_rest_use_cursor',
+					'nfields_rest_use_cursor',
 					__( 'This page is beyond the offset limit.', 'normalized-fields' ),
 					array(
 						'status' => 400,
@@ -400,7 +400,7 @@ final class QueryController {
 
 		$count_mode = (string) ( $request->get_param( 'count' ) ?? '' );
 		if ( '' === $count_mode ) {
-			$count_mode = $anon ? (string) apply_filters( 'nf/rest/default_count', 'capped' ) : 'exact'; // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$count_mode = $anon ? (string) apply_filters( 'nfields/rest/default_count', 'capped' ) : 'exact'; // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		if ( ! in_array( $count_mode, Builder::COUNT_MODES, true ) ) {
 			return $this->invalid( 'count must be exact, capped or none.' );
@@ -465,9 +465,9 @@ final class QueryController {
 					$capped = true;
 				}
 			}
-		} catch ( \NF\Query\QueryTimeoutException ) {
+		} catch ( \NFields\Query\QueryTimeoutException ) {
 			return LoadControl::busy();
-		} catch ( \NF\Query\UnsupportedQueryException ) {
+		} catch ( \NFields\Query\UnsupportedQueryException ) {
 			return null !== $after ? $this->cursorInvalid() : $this->invalid( 'The query could not be run.' );
 		} catch ( \InvalidArgumentException | \LogicException ) {
 			return $this->invalid( 'The query could not be run.' );
@@ -527,10 +527,10 @@ final class QueryController {
 				'total_capped' => $capped,
 				'next'         => $next,
 			),
-			array( 'nf-query', 'nf-query-' . $post_type )
+			array( 'nfields-query', 'nfields-query-' . $post_type )
 		);
 		if ( $degraded ) {
-			$response->header( 'X-NF-Degraded', 'count' );
+			$response->header( 'X-NFields-Degraded', 'count' );
 			if ( ! is_user_logged_in() ) {
 				$response->header( 'Cache-Control', 'public, max-age=15' );
 			}
@@ -540,7 +540,7 @@ final class QueryController {
 			$response->header( 'X-WP-TotalPages', (string) (int) ceil( $total / $per_page ) );
 		}
 		if ( $capped ) {
-			$response->header( 'X-NF-Total-Capped', '1' );
+			$response->header( 'X-NFields-Total-Capped', '1' );
 		}
 		if ( null !== $next ) {
 			$params          = array_diff_key(
@@ -551,16 +551,16 @@ final class QueryController {
 				)
 			);
 			$params['after'] = $next;
-			$url             = add_query_arg( $params, rest_url( '/nf/v1/query/' . $post_type ) );
+			$url             = add_query_arg( $params, rest_url( '/nfields/v1/query/' . $post_type ) );
 			$response->header( 'Link', '<' . esc_url_raw( $url ) . '>; rel="next"' );
 		}
 		return $response;
 	}
 
 	/**
-	 * IDs matching the `nf` parameter of a core `/wp/v2` collection request, under the same limits as `/query`.
+	 * IDs matching the `nfields` parameter of a core `/wp/v2` collection request, under the same limits as `/query`.
 	 *
-	 * @param array<string,mixed> $spec      The `nf` parameter: where, any, all, related, tax, row, search.
+	 * @param array<string,mixed> $spec      The `nfields` parameter: where, any, all, related, tax, row, search.
 	 * @param string              $post_type Post type.
 	 * @param string              $status    Core `status` parameter (authenticated requests only).
 	 * @param bool                $trusted   The spec comes from saved content, not from the visitor (a Query Loop
@@ -574,13 +574,13 @@ final class QueryController {
 		if ( $anon ) {
 			$mode = Guard::mode();
 			if ( 'off' === $mode ) {
-				return new \WP_Error( 'nf_rest_query_not_allowed', __( 'Anonymous queries are turned off.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nfields_rest_query_not_allowed', __( 'Anonymous queries are turned off.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			if ( 'profiles' === $mode ) {
-				$max   = max( 1, (int) apply_filters( 'nf/rest/max_values', 20 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				$max   = max( 1, (int) apply_filters( 'nfields/rest/max_values', 20 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				$check = Profile::check( $this->profileFor( $post_type ), $params, $max );
 				if ( null !== $check['error'] ) {
-					return new \WP_Error( 'nf_rest_query_not_allowed', $check['error'], array( 'status' => 400 ) );
+					return new \WP_Error( 'nfields_rest_query_not_allowed', $check['error'], array( 'status' => 400 ) );
 				}
 				$params = $check['params'];
 			}
@@ -591,7 +591,7 @@ final class QueryController {
 		if ( $builder instanceof \WP_Error ) {
 			return $builder;
 		}
-		$cap = max( 1, (int) apply_filters( 'nf/rest/core_nf_max_ids', $anon ? 1000 : 10000, $anon ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$cap = max( 1, (int) apply_filters( 'nfields/rest/core_nfields_max_ids', $anon ? 1000 : 10000, $anon ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$builder->limit( $cap + 1 );
 		$load = $anon ? $this->load : null;
 		try {
@@ -607,7 +607,7 @@ final class QueryController {
 			} else {
 				$ids = ( $this->ids )( $builder );
 			}
-		} catch ( \NF\Query\QueryTimeoutException ) {
+		} catch ( \NFields\Query\QueryTimeoutException ) {
 			return LoadControl::busy();
 		} catch ( \InvalidArgumentException | \LogicException ) {
 			return $this->invalid( 'The query could not be run.' );
@@ -622,7 +622,7 @@ final class QueryController {
 	 * One page of the IDs matching a saved spec, with the total, for a spec that matches more than the ID cap. Trusted
 	 * callers only (a saved block attribute), so no anonymous gate, rate limit or cold slot.
 	 *
-	 * @param array<string,mixed> $spec      The `nf` attribute.
+	 * @param array<string,mixed> $spec      The `nfields` attribute.
 	 * @param string              $post_type Post type.
 	 * @param string              $status    Post status, or empty.
 	 * @param int                 $offset    Rows to skip.
@@ -643,7 +643,7 @@ final class QueryController {
 			$total = max( 0, (int) ( $this->count )( $builder ) );
 			$builder->offset( max( 0, $offset ) )->limit( max( 1, $per_page ) );
 			$ids = ( $this->ids )( $builder );
-		} catch ( \NF\Query\QueryTimeoutException ) {
+		} catch ( \NFields\Query\QueryTimeoutException ) {
 			return LoadControl::busy();
 		} catch ( \InvalidArgumentException | \LogicException ) {
 			return $this->invalid( 'The query could not be run.' );
@@ -665,7 +665,7 @@ final class QueryController {
 	 * @return Builder|\WP_Error
 	 */
 	public function build( \WP_REST_Request $request, string $post_type, array $fields, bool $anon, bool $trusted = false ): Builder|\WP_Error {
-		$builder = new Builder( $post_type, \NF\Plugin::queryContext() );
+		$builder = new Builder( $post_type, \NFields\Plugin::queryContext() );
 		$count   = 0;
 
 		try {
@@ -745,7 +745,7 @@ final class QueryController {
 				}
 				$taxonomy = sanitize_key( (string) $taxonomy );
 				$object   = get_taxonomy( $taxonomy );
-				$allowed  = $object instanceof \WP_Taxonomy && $object->public && in_array( $post_type, (array) $object->object_type, true ) && (bool) apply_filters( 'nf/rest/taxonomy_filterable', false, $taxonomy ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				$allowed  = $object instanceof \WP_Taxonomy && $object->public && in_array( $post_type, (array) $object->object_type, true ) && (bool) apply_filters( 'nfields/rest/taxonomy_filterable', false, $taxonomy ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				if ( ! $allowed ) {
 					return $this->notExposed();
 				}
@@ -785,7 +785,7 @@ final class QueryController {
 				}
 				$builder->whereRow(
 					$series,
-					static function ( \NF\Query\RowBuilder $row ) use ( $conds ): void {
+					static function ( \NFields\Query\RowBuilder $row ) use ( $conds ): void {
 						foreach ( $conds as [ $sub, $mapped, $val ] ) {
 							'between' === $mapped ? $row->whereBetween( $sub, $val ) : $row->where( $sub, $mapped, $val );
 						}
@@ -797,7 +797,7 @@ final class QueryController {
 				$builder->search( sanitize_text_field( $search ) );
 			}
 
-			$max = (int) apply_filters( 'nf/rest/max_conditions', 8 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$max = (int) apply_filters( 'nfields/rest/max_conditions', 8 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			if ( $anon && $count > $max ) {
 				return $this->limit( 'conditions', $max );
 			}
@@ -805,7 +805,7 @@ final class QueryController {
 			if ( ! $trusted ) {
 				$hidden = LimitScope::hiddenIds( $post_type, $anon );
 				if ( null === $hidden ) {
-					return new \WP_Error( 'nf_rest_busy', __( 'This query is not available right now.', 'normalized-fields' ), array( 'status' => 503 ) );
+					return new \WP_Error( 'nfields_rest_busy', __( 'This query is not available right now.', 'normalized-fields' ), array( 'status' => 503 ) );
 				}
 				if ( array() !== $hidden ) {
 					$builder->where( 'ID', 'not_in', $hidden );
@@ -914,7 +914,7 @@ final class QueryController {
 			}
 			$out[ $name ] = $name;
 		}
-		$max = max( 1, (int) apply_filters( 'nf/rest/embed_fields', 5 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$max = max( 1, (int) apply_filters( 'nfields/rest/embed_fields', 5 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		if ( count( $out ) > $max ) {
 			return $this->limit( 'embed', $max );
 		}
@@ -928,7 +928,7 @@ final class QueryController {
 	 * @return int[]
 	 */
 	private function relatedIds( mixed $value ): array {
-		$max = max( 1, (int) apply_filters( 'nf/rest/embed_items', 10 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$max = max( 1, (int) apply_filters( 'nfields/rest/embed_items', 10 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$ids = array();
 		foreach ( is_array( $value ) ? $value : array( $value ) as $entry ) {
 			$id = $entry instanceof \WP_Post ? (int) $entry->ID : ( is_scalar( $entry ) ? absint( $entry ) : 0 );
@@ -1108,7 +1108,7 @@ final class QueryController {
 	 * @return \WP_Error
 	 */
 	private function notExposed(): \WP_Error {
-		return new \WP_Error( 'nf_rest_field_not_exposed', __( 'A field in this request is not available.', 'normalized-fields' ), array( 'status' => 400 ) );
+		return new \WP_Error( 'nfields_rest_field_not_exposed', __( 'A field in this request is not available.', 'normalized-fields' ), array( 'status' => 400 ) );
 	}
 
 	/**
@@ -1120,7 +1120,7 @@ final class QueryController {
 	 */
 	private function limit( string $limit, int $max ): \WP_Error {
 		return new \WP_Error(
-			'nf_rest_limit_exceeded',
+			'nfields_rest_limit_exceeded',
 			__( 'The request is over a limit.', 'normalized-fields' ),
 			array(
 				'status' => 400,
@@ -1137,7 +1137,7 @@ final class QueryController {
 	 * @return \WP_Error
 	 */
 	private function invalid( string $message ): \WP_Error {
-		return new \WP_Error( 'nf_rest_invalid_param', esc_html( $message ), array( 'status' => 400 ) );
+		return new \WP_Error( 'nfields_rest_invalid_param', esc_html( $message ), array( 'status' => 400 ) );
 	}
 
 	/**
@@ -1221,6 +1221,6 @@ final class QueryController {
 	 * @return \WP_Error
 	 */
 	private function cursorInvalid(): \WP_Error {
-		return new \WP_Error( 'nf_rest_cursor_invalid', __( 'The cursor is not valid for this request.', 'normalized-fields' ), array( 'status' => 400 ) );
+		return new \WP_Error( 'nfields_rest_cursor_invalid', __( 'The cursor is not valid for this request.', 'normalized-fields' ), array( 'status' => 400 ) );
 	}
 }

@@ -7,8 +7,8 @@
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Acf\LocalRegistry;
-use NF\Rest\AdminCollectionsController;
+use NFields\Acf\LocalRegistry;
+use NFields\Rest\AdminCollectionsController;
 
 /**
  * Permissions and payload of the admin list.
@@ -78,10 +78,10 @@ class AdminCollectionsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_refuses_non_admins(): void {
 		$server = $this->server();
-		$res    = $server->dispatch( new WP_REST_Request( 'GET', '/nf/v1/admin/collections' ) );
+		$res    = $server->dispatch( new WP_REST_Request( 'GET', '/nfields/v1/admin/collections' ) );
 		$this->assertContains( $res->get_status(), array( 401, 403 ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$res = $server->dispatch( new WP_REST_Request( 'GET', '/nf/v1/admin/collections' ) );
+		$res = $server->dispatch( new WP_REST_Request( 'GET', '/nfields/v1/admin/collections' ) );
 		$this->assertSame( 403, $res->get_status() );
 	}
 
@@ -91,7 +91,7 @@ class AdminCollectionsRestTest extends WP_UnitTestCase {
 	public function test_lists_all_for_admin(): void {
 		$server = $this->server();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$res  = $server->dispatch( new WP_REST_Request( 'GET', '/nf/v1/admin/collections' ) );
+		$res  = $server->dispatch( new WP_REST_Request( 'GET', '/nfields/v1/admin/collections' ) );
 		$data = $res->get_data();
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertCount( 2, $data['collections'] );
@@ -100,7 +100,7 @@ class AdminCollectionsRestTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'post_type == page' ), $by['group_one']['location'] );
 		$this->assertFalse( $by['group_off']['active'] );
 		$this->assertSame( 'code', $by['group_one']['source'] );
-		$this->assertSame( 'nf', $by['group_one']['owner'] );
+		$this->assertSame( 'nfields', $by['group_one']['owner'] );
 		$this->assertStringContainsString( 'no-store', $res->get_headers()['Cache-Control'] );
 	}
 
@@ -109,19 +109,19 @@ class AdminCollectionsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_lists_acf_groups_while_acf_is_active(): void {
 		$acf    = static fn(): array => array(
-			array( 'key' => 'group_db', 'title' => 'In the database', 'ID' => 12, 'nf_source' => 'database', 'nf_field_count' => 4, 'location' => array() ),
-			array( 'key' => 'group_json', 'title' => 'From JSON', 'nf_source' => 'json', 'nf_field_count' => 2, 'active' => false, 'location' => array() ),
+			array( 'key' => 'group_db', 'title' => 'In the database', 'ID' => 12, 'nfields_source' => 'database', 'nfields_field_count' => 4, 'location' => array() ),
+			array( 'key' => 'group_json', 'title' => 'From JSON', 'nfields_source' => 'json', 'nfields_field_count' => 2, 'active' => false, 'location' => array() ),
 		);
 		$server = $this->server( $acf, static fn( string $key ): bool => 'group_json' === $key );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$res = $server->dispatch( new WP_REST_Request( 'GET', '/nf/v1/admin/collections' ) );
+		$res = $server->dispatch( new WP_REST_Request( 'GET', '/nfields/v1/admin/collections' ) );
 		$this->assertSame( 200, $res->get_status() );
 		$by = array_column( $res->get_data()['collections'], null, 'key' );
 		$this->assertSame( array( 'group_db', 'group_json' ), array_keys( $by ), 'ACF groups listed, the NF registry is not used' );
 		$this->assertSame( 'acf', $by['group_db']['owner'] );
 		$this->assertSame( 'database', $by['group_db']['source'] );
 		$this->assertSame( 4, $by['group_db']['field_count'] );
-		$this->assertSame( 'nf', $by['group_json']['owner'] );
+		$this->assertSame( 'nfields', $by['group_json']['owner'] );
 		$this->assertSame( 'json', $by['group_json']['source'] );
 		$this->assertFalse( $by['group_json']['active'] );
 	}

@@ -30,21 +30,21 @@ function Toast( { toast, onClose } ) {
 
 	return (
 		<li
-			className={ `nf-toast is-${ toast.kind }` }
+			className={ `nfields-toast is-${ toast.kind }` }
 			onMouseEnter={ () => setPaused( true ) }
 			onMouseLeave={ () => setPaused( false ) }
 			onFocus={ () => setPaused( true ) }
 			onBlur={ () => setPaused( false ) }
 		>
 			<Icon
-				className="nf-toast__icon"
+				className="nfields-toast__icon"
 				icon={ ICONS[ toast.kind ] }
 				size={ 22 }
 			/>
-			<p className="nf-toast__text">{ toast.text }</p>
+			<p className="nfields-toast__text">{ toast.text }</p>
 			<button
 				type="button"
-				className="nf-toast__close"
+				className="nfields-toast__close"
 				onClick={ onClose }
 				aria-label={ __( 'Dismiss notification', 'normalized-fields' ) }
 			>
@@ -68,7 +68,7 @@ export default function ToastRegion() {
 	}
 	return (
 		<ul
-			className="nf-toasts"
+			className="nfields-toasts"
 			aria-label={ __( 'Notifications', 'normalized-fields' ) }
 		>
 			{ toasts.map( ( toast ) => (

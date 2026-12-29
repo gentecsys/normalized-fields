@@ -5,10 +5,10 @@
  * @package NF
  */
 
-use NF\Backend\BackendInterface;
-use NF\Backend\DialectInterface;
-use NF\Backend\MysqlBackend;
-use NF\Backend\Pgsql\PgsqlUnavailableException;
+use NFields\Backend\BackendInterface;
+use NFields\Backend\DialectInterface;
+use NFields\Backend\MysqlBackend;
+use NFields\Backend\Pgsql\PgsqlUnavailableException;
 
 /**
  * A backend that reports itself as PostgreSQL and can be told to fail, wrapping MySQL.

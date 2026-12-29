@@ -7,13 +7,13 @@
 
 declare(strict_types=1);
 
-namespace NF\Compat;
+namespace NFields\Compat;
 
-use NF\Install\Upgrader;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Install\Upgrader;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -124,7 +124,7 @@ final class TranslationAdapter implements AdapterInterface {
 			if ( false === get_option( Upgrader::NEEDS_RESYNC ) ) {
 				update_option( Upgrader::NEEDS_RESYNC, 1, false );
 			}
-			do_action( 'nf/compat/translation_schema_behind', $from, $to ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/compat/translation_schema_behind', $from, $to ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return array();
 		}
 		$written = array();
@@ -137,7 +137,7 @@ final class TranslationAdapter implements AdapterInterface {
 			 * @param array<string,mixed> $field Field definition.
 			 * @param string              $context `create`, `sync` or `duplicate`.
 			 */
-			$mode = TranslationMode::tryFrom( (string) apply_filters( 'nf/compat/translation_mode', TranslationMode::fromField( $field )->value, $field, $context ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$mode = TranslationMode::tryFrom( (string) apply_filters( 'nfields/compat/translation_mode', TranslationMode::fromField( $field )->value, $field, $context ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			if ( '' === $key || null === $mode || ! in_array( $mode, self::APPLIES[ $context ], true ) ) {
 				continue;
 			}
@@ -147,11 +147,11 @@ final class TranslationAdapter implements AdapterInterface {
 				}
 			} catch ( \Throwable $e ) {
 				// A field NF cannot copy (for example a nested Series) must not break the translation plugin's save.
-				do_action( 'nf/meta/error', $e, $key, $to ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				do_action( 'nfields/meta/error', $e, $key, $to ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			}
 		}
 		if ( array() !== $written ) {
-			do_action( 'nf/compat/translation_copied', $from, $to, $written ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/compat/translation_copied', $from, $to, $written ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		return $written;
 	}

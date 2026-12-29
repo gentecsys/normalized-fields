@@ -5,10 +5,10 @@
  * @package NF
  */
 
-use NF\Acf\FieldTypes;
-use NF\Acf\ImageSizes;
-use NF\Acf\Metadata;
-use NF\Acf\Settings;
+use NFields\Acf\FieldTypes;
+use NFields\Acf\ImageSizes;
+use NFields\Acf\Metadata;
+use NFields\Acf\Settings;
 
 /**
  * Standalone ACF helpers that do not touch NF tables.
@@ -47,11 +47,11 @@ class StandaloneApiTest extends WP_UnitTestCase {
 			 *
 			 * @var string
 			 */
-			public $name = 'nf_test_type';
+			public $name = 'nfields_test_type';
 		};
 		$this->assertSame( $one, $types->add( $one ) );
-		$this->assertSame( $one, $types->get( 'nf_test_type' ) );
-		$this->assertTrue( $types->is_field_type( 'nf_test_type' ) );
+		$this->assertSame( $one, $types->get( 'nfields_test_type' ) );
+		$this->assertTrue( $types->is_field_type( 'nfields_test_type' ) );
 		$this->assertNull( $types->get( 'missing' ) );
 		$this->assertNull( $types->add( new stdClass() ) );
 		$this->assertNull( $types->add( 'No_Such_Class' ) );
@@ -63,24 +63,24 @@ class StandaloneApiTest extends WP_UnitTestCase {
 	public function test_metadata_round_trip(): void {
 		$meta    = new Metadata( new Settings() );
 		$post_id = self::factory()->post->create();
-		$this->assertNull( $meta->get( $post_id, 'nf_raw' ) );
-		$meta->update( $post_id, 'nf_raw', 'v' );
-		$meta->update( $post_id, 'nf_raw', 'field_x', true );
-		$this->assertSame( 'v', $meta->get( $post_id, 'nf_raw' ) );
-		$this->assertSame( 'field_x', get_post_meta( $post_id, '_nf_raw', true ) );
-		$this->assertSame( 'field_x', $meta->get( $post_id, 'nf_raw', true ) );
-		$this->assertTrue( $meta->delete( $post_id, 'nf_raw' ) );
-		$this->assertNull( $meta->get( $post_id, 'nf_raw' ) );
+		$this->assertNull( $meta->get( $post_id, 'nfields_raw' ) );
+		$meta->update( $post_id, 'nfields_raw', 'v' );
+		$meta->update( $post_id, 'nfields_raw', 'field_x', true );
+		$this->assertSame( 'v', $meta->get( $post_id, 'nfields_raw' ) );
+		$this->assertSame( 'field_x', get_post_meta( $post_id, '_nfields_raw', true ) );
+		$this->assertSame( 'field_x', $meta->get( $post_id, 'nfields_raw', true ) );
+		$this->assertTrue( $meta->delete( $post_id, 'nfields_raw' ) );
+		$this->assertNull( $meta->get( $post_id, 'nfields_raw' ) );
 
 		$user_id = self::factory()->user->create();
-		$meta->update( 'user_' . $user_id, 'nf_raw', 'u' );
-		$this->assertSame( 'u', get_user_meta( $user_id, 'nf_raw', true ) );
+		$meta->update( 'user_' . $user_id, 'nfields_raw', 'u' );
+		$this->assertSame( 'u', get_user_meta( $user_id, 'nfields_raw', true ) );
 
-		$meta->update( 'options', 'nf_raw', 'o' );
-		$this->assertSame( 'o', get_option( 'options_nf_raw' ) );
-		$this->assertSame( 'o', $meta->get( 'options', 'nf_raw' ) );
-		$meta->delete( 'options', 'nf_raw' );
-		$this->assertNull( $meta->get( 'options', 'nf_raw' ) );
+		$meta->update( 'options', 'nfields_raw', 'o' );
+		$this->assertSame( 'o', get_option( 'options_nfields_raw' ) );
+		$this->assertSame( 'o', $meta->get( 'options', 'nfields_raw' ) );
+		$meta->delete( 'options', 'nfields_raw' );
+		$this->assertNull( $meta->get( 'options', 'nfields_raw' ) );
 	}
 
 	/**
@@ -96,15 +96,15 @@ class StandaloneApiTest extends WP_UnitTestCase {
 	 * The shim class and the global helpers exist in standalone mode.
 	 */
 	public function test_shim_and_helpers(): void {
-		if ( ! NF\Plugin::standalone() ) {
+		if ( ! NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
 		$this->assertTrue( class_exists( 'ACF' ) );
 		$this->assertInstanceOf( 'ACF', acf() );
 		$this->assertSame( acf()->version, acf_get_setting( 'version' ) );
 		$this->assertFalse( acf_is_pro() );
-		$this->assertTrue( acf_update_setting( 'nf_test_setting', 5 ) );
-		$this->assertSame( 5, acf()->get_setting( 'nf_test_setting' ) );
+		$this->assertTrue( acf_update_setting( 'nfields_test_setting', 5 ) );
+		$this->assertSame( 5, acf()->get_setting( 'nfields_test_setting' ) );
 		$this->assertFalse( update_sub_row( 'a', 1, array(), 1 ) );
 	}
 
@@ -112,7 +112,7 @@ class StandaloneApiTest extends WP_UnitTestCase {
 	 * Built-in types are found by name; a plugin type extending acf_field registers and hooks its filters.
 	 */
 	public function test_builtin_and_plugin_field_types(): void {
-		if ( ! NF\Plugin::standalone() ) {
+		if ( ! NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
 		$this->assertSame( 'text', acf_get_field_type( 'text' )->name );
@@ -124,7 +124,7 @@ class StandaloneApiTest extends WP_UnitTestCase {
 			 * @return void
 			 */
 			public function initialize() {
-				$this->name = 'nf_plugin_type';
+				$this->name = 'nfields_plugin_type';
 			}
 
 			/**
@@ -138,16 +138,16 @@ class StandaloneApiTest extends WP_UnitTestCase {
 			}
 		};
 		acf_register_field_type( $type );
-		$this->assertSame( $type, acf_get_field_type( 'nf_plugin_type' ) );
+		$this->assertSame( $type, acf_get_field_type( 'nfields_plugin_type' ) );
 		// phpcs:ignore WordPress.NamingConventions.ValidHookName
-		$this->assertSame( 'formatted:x', apply_filters( 'acf/format_value/type=nf_plugin_type', 'x', 1, array(), false ) );
+		$this->assertSame( 'formatted:x', apply_filters( 'acf/format_value/type=nfields_plugin_type', 'x', 1, array(), false ) );
 	}
 
 	/**
 	 * The row index follows the `row_index_offset` setting.
 	 */
 	public function test_row_index_offset(): void {
-		$loop = new NF\Acf\Loop( NF\Plugin::reader(), new Settings() );
+		$loop = new NFields\Acf\Loop( NFields\Plugin::reader(), new Settings() );
 		$this->assertSame( 0, $loop->rowIndex() );
 	}
 }

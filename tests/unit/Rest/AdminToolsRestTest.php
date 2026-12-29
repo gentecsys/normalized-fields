@@ -1,18 +1,18 @@
 <?php
 /**
- * `nf/v1/admin/tools/*`: scan, port and verify routes.
+ * `nfields/v1/admin/tools/*`: scan, port and verify routes.
  *
  * @package NF
  */
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Core\Jobs\JobInterface;
-use NF\Core\Jobs\JobRunner;
-use NF\Install\Upgrader;
-use NF\Migration\AcfSource;
-use NF\Migration\ScanReport;
-use NF\Rest\AdminToolsController;
+use NFields\Core\Jobs\JobInterface;
+use NFields\Core\Jobs\JobRunner;
+use NFields\Install\Upgrader;
+use NFields\Migration\AcfSource;
+use NFields\Migration\ScanReport;
+use NFields\Rest\AdminToolsController;
 
 /**
  * Routes with a stub ACF source and a stub job.
@@ -144,16 +144,16 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	public function test_refuses_non_admins(): void {
 		$server = $this->server();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertSame( 403, $this->send( $server, 'GET', '/nf/v1/admin/tools/scan' )->get_status() );
-		$this->assertSame( 403, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) )->get_status() );
-		$this->assertSame( 403, $this->send( $server, 'GET', '/nf/v1/admin/tools/jobs/port_group-abc' )->get_status() );
+		$this->assertSame( 403, $this->send( $server, 'GET', '/nfields/v1/admin/tools/scan' )->get_status() );
+		$this->assertSame( 403, $this->send( $server, 'POST', '/nfields/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) )->get_status() );
+		$this->assertSame( 403, $this->send( $server, 'GET', '/nfields/v1/admin/tools/jobs/port_group-abc' )->get_status() );
 	}
 
 	/**
 	 * The scan returns the report and is never cached.
 	 */
 	public function test_scan_returns_report(): void {
-		$res = $this->send( $this->server(), 'GET', '/nf/v1/admin/tools/scan' );
+		$res = $this->send( $this->server(), 'GET', '/nfields/v1/admin/tools/scan' );
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertArrayHasKey( 'collections', $res->get_data() );
 		$this->assertArrayHasKey( 'offtype', $res->get_data() );
@@ -165,19 +165,19 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_refused_without_acf(): void {
 		$server = $this->server( false );
-		$this->assertSame( 409, $this->send( $server, 'GET', '/nf/v1/admin/tools/scan' )->get_status() );
-		$res = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) );
+		$this->assertSame( 409, $this->send( $server, 'GET', '/nfields/v1/admin/tools/scan' )->get_status() );
+		$res = $this->send( $server, 'POST', '/nfields/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) );
 		$this->assertSame( 409, $res->get_status() );
-		$this->assertSame( 'nf_acf_inactive', $res->get_data()['code'] );
+		$this->assertSame( 'nfields_acf_inactive', $res->get_data()['code'] );
 	}
 
 	/**
 	 * NF's own ACF functions are not ACF: a verify would compare NF with itself.
 	 */
-	public function test_refused_when_nf_is_standalone(): void {
+	public function test_refused_when_nfields_is_standalone(): void {
 		$server = $this->server( true, true );
-		$this->assertSame( 409, $this->send( $server, 'GET', '/nf/v1/admin/tools/scan' )->get_status() );
-		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'verify', 'group' => 'group_t' ) )->get_status() );
+		$this->assertSame( 409, $this->send( $server, 'GET', '/nfields/v1/admin/tools/scan' )->get_status() );
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nfields/v1/admin/tools/port', array( 'action' => 'verify', 'group' => 'group_t' ) )->get_status() );
 	}
 
 	/**
@@ -186,9 +186,9 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	public function test_refused_while_schema_is_behind(): void {
 		$server = $this->server();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION - 1 );
-		$res = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) );
+		$res = $this->send( $server, 'POST', '/nfields/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) );
 		$this->assertSame( 503, $res->get_status() );
-		$this->assertSame( 'nf_rest_schema_outdated', $res->get_data()['code'] );
+		$this->assertSame( 'nfields_rest_schema_outdated', $res->get_data()['code'] );
 	}
 
 	/**
@@ -196,9 +196,9 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_status_reports_the_jobs_own_error(): void {
 		$server = $this->server( true, false, 'acf_unavailable' );
-		$id     = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) )->get_data()['id'];
+		$id     = $this->send( $server, 'POST', '/nfields/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) )->get_data()['id'];
 		$this->jobs->run( $id );
-		$data = $this->send( $server, 'GET', '/nf/v1/admin/tools/jobs/' . $id )->get_data();
+		$data = $this->send( $server, 'GET', '/nfields/v1/admin/tools/jobs/' . $id )->get_data();
 		$this->assertSame( array( 'done', 'acf_unavailable' ), array( $data['status'], $data['error'] ) );
 	}
 
@@ -207,9 +207,9 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_start_validates_input(): void {
 		$server = $this->server();
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'drop', 'group' => 'group_t' ) )->get_status() );
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_gone' ) )->get_status() );
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => array( 'port' ), 'group' => array( 'group_t' ) ) )->get_status() );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nfields/v1/admin/tools/port', array( 'action' => 'drop', 'group' => 'group_t' ) )->get_status() );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nfields/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_gone' ) )->get_status() );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nfields/v1/admin/tools/port', array( 'action' => array( 'port' ), 'group' => array( 'group_t' ) ) )->get_status() );
 	}
 
 	/**
@@ -217,13 +217,13 @@ class AdminToolsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_start_then_status(): void {
 		$server = $this->server();
-		$res    = $this->send( $server, 'POST', '/nf/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) );
+		$res    = $this->send( $server, 'POST', '/nfields/v1/admin/tools/port', array( 'action' => 'port', 'group' => 'group_t' ) );
 		$this->assertSame( 202, $res->get_status() );
 		$id = $res->get_data()['id'];
-		$st = $this->send( $server, 'GET', '/nf/v1/admin/tools/jobs/' . $id );
+		$st = $this->send( $server, 'GET', '/nfields/v1/admin/tools/jobs/' . $id );
 		$this->assertSame( 200, $st->get_status() );
 		$this->assertSame( 'queued', $st->get_data()['status'] );
 		$this->assertSame( 'port_group', $st->get_data()['key'] );
-		$this->assertSame( 404, $this->send( $server, 'GET', '/nf/v1/admin/tools/jobs/nope-123' )->get_status() );
+		$this->assertSame( 404, $this->send( $server, 'GET', '/nfields/v1/admin/tools/jobs/nope-123' )->get_status() );
 	}
 }

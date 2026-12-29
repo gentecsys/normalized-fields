@@ -5,16 +5,16 @@
  * @package NF
  */
 
-use NF\Compat\PostmetaMirror;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Compat\PostmetaMirror;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Write-only copy of chosen scalar fields in wp_postmeta.
  *
- * @covers \NF\Compat\PostmetaMirror
+ * @covers \NFields\Compat\PostmetaMirror
  */
 class PostmetaMirrorTest extends WP_UnitTestCase {
 
@@ -53,10 +53,10 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t48%' ) );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t48%' ) );
 		$fields      = new FieldMap( $db );
 		$this->store = new Store( $db, $fields );
 		$fields->register( 'field_t48n', 't48_num', DataTable::Int );
@@ -96,7 +96,7 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 	 * Clean up.
 	 */
 	public function tear_down() {
-		remove_action( 'nf/store/changed', array( $this->mirror, 'onStoreChanged' ), 20 );
+		remove_action( 'nfields/store/changed', array( $this->mirror, 'onStoreChanged' ), 20 );
 		$this->store->deleteObject( ObjectType::Post, $this->post );
 		parent::tear_down();
 	}
@@ -236,12 +236,12 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 	 */
 	public function test_skips_while_schema_is_behind(): void {
 		$this->store->set( ObjectType::Post, $this->post, 'field_t48t', 'kept' );
-		update_option( NF\Install\Upgrader::OPTION, 1 );
-		remove_action( 'nf/store/changed', array( $this->mirror, 'onStoreChanged' ), 20 );
+		update_option( NFields\Install\Upgrader::OPTION, 1 );
+		remove_action( 'nfields/store/changed', array( $this->mirror, 'onStoreChanged' ), 20 );
 		$this->store->set( ObjectType::Post, $this->post, 'field_t48t', 'changed' );
 		$fired = 0;
 		add_action(
-			'nf/compat/mirror_schema_behind',
+			'nfields/compat/mirror_schema_behind',
 			static function () use ( &$fired ): void {
 				++$fired;
 			}
@@ -249,8 +249,8 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 		$this->mirror->onStoreChanged( ObjectType::Post->value, $this->post );
 		$this->assertSame( 1, $fired );
 		$this->assertSame( 'kept', $this->raw( 't48_text' ) );
-		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		$this->assertNotFalse( get_option( NFields\Install\Upgrader::NEEDS_RESYNC ) );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 	}
 
 	/**
@@ -327,7 +327,7 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 		delete_option( PostmetaMirror::DRIFT_OPTION );
 		$this->store->set( ObjectType::Post, $this->post, 'field_t48n', 7 );
 		$this->rawSet( $this->post, 't48_num', '5' );
-		$job   = new NF\Compat\MirrorDriftJob( $this->mirror );
+		$job   = new NFields\Compat\MirrorDriftJob( $this->mirror );
 		$state = $job->init( array() );
 		$steps = 0;
 		while ( empty( $state['done'] ) && $steps < 100 ) {
@@ -359,7 +359,7 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 		$started = array();
 		$mirror  = new PostmetaMirror(
 			$this->store,
-			new FieldMap( nf_db() ),
+			new FieldMap( nfields_db() ),
 			static fn(): array|false => false,
 			fn(): array => $this->chosen,
 			static function ( array $args ) use ( &$started ): string {
@@ -371,7 +371,7 @@ class PostmetaMirrorTest extends WP_UnitTestCase {
 		$this->assertSame( array( array( 'fix' => false ) ), $started );
 		$none = new PostmetaMirror(
 			$this->store,
-			new FieldMap( nf_db() ),
+			new FieldMap( nfields_db() ),
 			static fn(): array|false => false,
 			static fn(): array => array(),
 			static function () use ( &$started ): string {

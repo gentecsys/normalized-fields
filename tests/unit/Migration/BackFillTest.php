@@ -1,14 +1,14 @@
 <?php
 /**
- * Back-fill on demote and wp nf stage (WP 3.18).
+ * Back-fill on demote and wp nfields stage (WP 3.18).
  *
  * @package NF
  */
 
-use NF\Core\Ownership;
-use NF\Core\Stage;
-use NF\Core\StageCommand;
-use NF\Migration\BackFill;
+use NFields\Core\Ownership;
+use NFields\Core\Stage;
+use NFields\Core\StageCommand;
+use NFields\Migration\BackFill;
 
 require_once dirname( __DIR__ ) . '/Core/JobCommandTestCli.php';
 
@@ -57,13 +57,13 @@ class BackFillTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		update_option( Ownership::MODE_OPTION, 'bridge' );
 		update_option( Ownership::STAGES_OPTION, array( 'group_bf' => Stage::ReadNf->value ) );
-		$this->owner  = new Ownership( static fn(): string => 'group_bf' );
-		$this->nf     = array();
-		$this->acf    = array();
-		$this->writes = array();
+		$this->owner   = new Ownership( static fn(): string => 'group_bf' );
+		$this->nfields = array();
+		$this->acf     = array();
+		$this->writes  = array();
 	}
 
 	/**
@@ -96,9 +96,9 @@ class BackFillTest extends WP_UnitTestCase {
 		return new BackFill(
 			$this->owner,
 			static fn(): array => $fields,
-			fn(): array => array_values( array_unique( array_merge( array_keys( $this->nf ), array_keys( $this->acf ) ) ) ),
+			fn(): array => array_values( array_unique( array_merge( array_keys( $this->nfields ), array_keys( $this->acf ) ) ) ),
 			function ( int|string $id, array $field ): array {
-				$side = $this->owner->stage( 'group_bf' )->ownsValues() ? $this->nf : $this->acf;
+				$side = $this->owner->stage( 'group_bf' )->ownsValues() ? $this->nfields : $this->acf;
 				return $side[ $id ][ $field['name'] ] ?? array( false, null );
 			},
 			function ( int|string $id, array $field, mixed $value ) use ( $fail ): void {
@@ -128,20 +128,20 @@ class BackFillTest extends WP_UnitTestCase {
 	 * Only differing values are written; a clean run stores the stage; a second run finds nothing.
 	 */
 	public function test_writes_differences_and_moves(): void {
-		$this->nf  = array(
+		$this->nfields = array(
 			'1'      => array(
 				'a' => array( true, 'new' ),
 				'b' => array( true, array( 'x' => '1' ) ),
 			),
 			'term_4' => array( 'a' => array( true, '' ) ),
 		);
-		$this->acf = array(
+		$this->acf     = array(
 			'1' => array(
 				'a' => array( true, 'old' ),
 				'b' => array( true, array( 'x' => 1 ) ),
 			),
 		);
-		$dry       = $this->backfill()->run( 'group_bf', Stage::Shadow, true );
+		$dry           = $this->backfill()->run( 'group_bf', Stage::Shadow, true );
 		$this->assertSame( 2, $dry['written'] );
 		$this->assertFalse( $dry['applied'] );
 		$this->assertSame( array(), $this->writes, 'Dry run writes nothing.' );
@@ -162,14 +162,14 @@ class BackFillTest extends WP_UnitTestCase {
 	 * A field only in ACF's rows is reported and keeps the stage, unless deleting was asked for.
 	 */
 	public function test_missing_refuses_unless_deleted(): void {
-		$this->nf  = array( '2' => array( 'a' => array( true, 'v' ) ) );
-		$this->acf = array(
+		$this->nfields = array( '2' => array( 'a' => array( true, 'v' ) ) );
+		$this->acf     = array(
 			'2' => array(
 				'a' => array( true, 'v' ),
 				'b' => array( true, 'gone in NF' ),
 			),
 		);
-		$report    = $this->backfill()->run( 'group_bf', Stage::Shadow );
+		$report        = $this->backfill()->run( 'group_bf', Stage::Shadow );
 		$this->assertSame( 1, $report['missing'] );
 		$this->assertSame( 'missing', $report['list'][0]['kind'] );
 		$this->assertFalse( $report['applied'] );
@@ -185,19 +185,19 @@ class BackFillTest extends WP_UnitTestCase {
 	 * Lists that hold nothing but differ in shape are written back; '' and null in them are the same.
 	 */
 	public function test_blank_lists_of_another_shape_are_written(): void {
-		$this->nf  = array(
+		$this->nfields = array(
 			'5' => array(
 				'a' => array( true, array( array() ) ),
 				'b' => array( true, array( array( 'x' => null ) ) ),
 			),
 		);
-		$this->acf = array(
+		$this->acf     = array(
 			'5' => array(
 				'a' => array( true, array( array( 'x' => '' ) ) ),
 				'b' => array( true, array( array( 'x' => '' ) ) ),
 			),
 		);
-		$report    = $this->backfill()->run( 'group_bf', Stage::Shadow );
+		$report        = $this->backfill()->run( 'group_bf', Stage::Shadow );
 		$this->assertSame( 1, $report['written'] );
 		$this->assertSame( array( '5 a' ), $this->writes );
 	}
@@ -229,10 +229,10 @@ class BackFillTest extends WP_UnitTestCase {
 	 * A failed write keeps the stage.
 	 */
 	public function test_failure_keeps_stage(): void {
-		$this->nf = array( '3' => array( 'a' => array( true, 'v' ) ) );
-		$errors   = 0;
+		$this->nfields = array( '3' => array( 'a' => array( true, 'v' ) ) );
+		$errors        = 0;
 		add_action(
-			'nf/backfill/error',
+			'nfields/backfill/error',
 			static function () use ( &$errors ): void {
 				++$errors;
 			}
@@ -294,9 +294,9 @@ class BackFillTest extends WP_UnitTestCase {
 		$this->assertSame( 'Error: 1 collection(s) not moved.', $lines[1] );
 		$this->assertSame( Stage::ReadNf, $this->owner->stage( 'group_bf' ) );
 
-		$this->nf  = array( '5' => array( 'a' => array( true, 'edit' ) ) );
-		$this->acf = array( '5' => array( 'a' => array( true, 'stale' ) ) );
-		$lines     = $this->cli( array( 'shadow' ), array( 'all' => true ) );
+		$this->nfields = array( '5' => array( 'a' => array( true, 'edit' ) ) );
+		$this->acf     = array( '5' => array( 'a' => array( true, 'stale' ) ) );
+		$lines         = $this->cli( array( 'shadow' ), array( 'all' => true ) );
 		$this->assertContains( '  object 5, field a: written', $lines );
 		$this->assertContains( 'group_bf: 1 object(s), 2 value(s) compared, 1 written back to ACF, 0 deleted, 0 only in ACF, 0 failed.', $lines );
 		$this->assertContains( 'group_bf: read-nf -> shadow.', $lines );

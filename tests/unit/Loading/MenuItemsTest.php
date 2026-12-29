@@ -5,13 +5,13 @@
  * @package NF
  */
 
-use NF\Loading\FieldLoader;
-use NF\Loading\MenuItems;
-use NF\Loading\ResultSetRegistry;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Loading\FieldLoader;
+use NFields\Loading\MenuItems;
+use NFields\Loading\ResultSetRegistry;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * The stored answer, the first write to a menu item, and the queries saved.
@@ -46,10 +46,10 @@ class MenuItemsTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		delete_option( MenuItems::OPTION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t321b%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t321b%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t321b_type', 't321b_type', DataTable::Str );
@@ -59,7 +59,7 @@ class MenuItemsTest extends WP_UnitTestCase {
 		foreach ( $this->items as $id ) {
 			$this->store->deleteObject( ObjectType::Post, $id ); // Post IDs come round again between runs; NF's rows are not rolled back.
 		}
-		add_action( 'nf/store/changed', array( $this->menu, 'onStoreChanged' ), 10, 2 );
+		add_action( 'nfields/store/changed', array( $this->menu, 'onStoreChanged' ), 10, 2 );
 	}
 
 	/**
@@ -113,7 +113,7 @@ class MenuItemsTest extends WP_UnitTestCase {
 	public function test_no_query_when_nothing_is_held(): void {
 		$this->menu->check();
 		$loader = $this->loader();
-		FieldMap::rows( nf_db() ); // Read by the first lookup of the request.
+		FieldMap::rows( nfields_db() ); // Read by the first lookup of the request.
 		$this->assertNull( $loader->get( $this->items[0], 'field_t321b_type' ) ); // Loads the field map of this store.
 		$queries = $this->queries(
 			function () use ( $loader ): void {
@@ -145,9 +145,9 @@ class MenuItemsTest extends WP_UnitTestCase {
 	 * Values stored before the check are found by it, and a write that comes before it is not forgotten.
 	 */
 	public function test_check_finds_existing_values(): void {
-		remove_action( 'nf/store/changed', array( $this->menu, 'onStoreChanged' ) );
+		remove_action( 'nfields/store/changed', array( $this->menu, 'onStoreChanged' ) );
 		$this->store->set( ObjectType::Post, $this->items[2], 'field_t321b_type', 'x' );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		$this->menu->checkOnce();
 		$this->assertSame( '1', get_option( MenuItems::OPTION ) );
 		$this->store->deleteObject( ObjectType::Post, $this->items[2] );
@@ -162,7 +162,7 @@ class MenuItemsTest extends WP_UnitTestCase {
 	 */
 	public function test_core_meta_batches_are_result_sets(): void {
 		$registry = new ResultSetRegistry();
-		$watcher  = new NF\Loading\QueryWatcher( $registry );
+		$watcher  = new NFields\Loading\QueryWatcher( $registry );
 		$ids      = self::factory()->post->create_many( 3 );
 		$this->assertNull( $watcher->watchMeta( null, array( $ids[0] ) ) );
 		$this->assertFalse( $registry->inSet( $ids[0] ) );

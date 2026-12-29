@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Pivot\SlotSync;
+use NFields\Pivot\SlotSync;
 
 /**
  * Only trusted contexts sync; anonymous requests write nothing.
@@ -19,8 +19,8 @@ class SlotSyncTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 	}
 
 	/**
@@ -72,7 +72,7 @@ class SlotSyncTest extends WP_UnitTestCase {
 					array(
 						'param'    => 'post_type',
 						'operator' => '==',
-						'value'    => 'nf_sync_t30e',
+						'value'    => 'nfields_sync_t30e',
 					),
 				),
 			),
@@ -93,7 +93,7 @@ class SlotSyncTest extends WP_UnitTestCase {
 	public function test_sync_assigns_and_is_idempotent(): void {
 		$sync  = new SlotSync();
 		$first = $sync->syncGroups( array( $this->group() ) );
-		$this->assertSame( array( 'nf_sync_t30e' => array( 'n1' ) ), $first );
+		$this->assertSame( array( 'nfields_sync_t30e' => array( 'n1' ) ), $first );
 		$this->assertSame( array(), $sync->syncGroups( array( $this->group() ) ) );
 	}
 
@@ -112,7 +112,7 @@ class SlotSyncTest extends WP_UnitTestCase {
 	 * Schema behind: nothing is written.
 	 */
 	public function test_schema_behind_with_group_writes_nothing(): void {
-		update_option( NF\Install\Upgrader::OPTION, '0' );
+		update_option( NFields\Install\Upgrader::OPTION, '0' );
 		$this->assertSame( array(), ( new SlotSync() )->syncGroups( array( $this->group() ) ) );
 	}
 
@@ -122,17 +122,17 @@ class SlotSyncTest extends WP_UnitTestCase {
 	public function test_port_finished_hook_registered(): void {
 		$sync = new SlotSync();
 		$sync->register();
-		$this->assertNotFalse( has_action( 'nf/port/finished', array( $sync, 'onPortFinished' ) ) );
+		$this->assertNotFalse( has_action( 'nfields/port/finished', array( $sync, 'onPortFinished' ) ) );
 	}
 
 	/**
 	 * A source that serves one synthetic group.
 	 *
 	 * @param array<string,mixed> $group Group.
-	 * @return NF\Migration\AcfSource
+	 * @return NFields\Migration\AcfSource
 	 */
-	private function source( array $group ): NF\Migration\AcfSource {
-		return new class( $group ) extends NF\Migration\AcfSource {
+	private function source( array $group ): NFields\Migration\AcfSource {
+		return new class( $group ) extends NFields\Migration\AcfSource {
 			/**
 			 * Constructor.
 			 *
@@ -168,7 +168,7 @@ class SlotSyncTest extends WP_UnitTestCase {
 	private function skipCounter(): callable {
 		$fired = 0;
 		add_action(
-			'nf/pivot/slots_skipped',
+			'nfields/pivot/slots_skipped',
 			static function () use ( &$fired ): void {
 				++$fired;
 			}
@@ -182,10 +182,10 @@ class SlotSyncTest extends WP_UnitTestCase {
 	 * An untrusted request never reaches the sync.
 	 */
 	public function test_port_finished_untrusted_does_not_sync(): void {
-		update_option( NF\Install\Upgrader::OPTION, '0' );
+		update_option( NFields\Install\Upgrader::OPTION, '0' );
 		wp_set_current_user( 0 );
 		$count = $this->skipCounter();
-		( new SlotSync( $this->source( $this->group() ) ) )->onPortFinished( 'nf_sync_t30e' );
+		( new SlotSync( $this->source( $this->group() ) ) )->onPortFinished( 'nfields_sync_t30e' );
 		$this->assertSame( 0, $count() );
 	}
 
@@ -193,11 +193,11 @@ class SlotSyncTest extends WP_UnitTestCase {
 	 * A trusted request reaches the sync for the ported post type.
 	 */
 	public function test_port_finished_trusted_syncs(): void {
-		update_option( NF\Install\Upgrader::OPTION, '0' );
+		update_option( NFields\Install\Upgrader::OPTION, '0' );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		set_current_screen( 'dashboard' );
 		$count = $this->skipCounter();
-		( new SlotSync( $this->source( $this->group() ) ) )->onPortFinished( 'nf_sync_t30e' );
+		( new SlotSync( $this->source( $this->group() ) ) )->onPortFinished( 'nfields_sync_t30e' );
 		$this->assertSame( 1, $count() );
 	}
 
@@ -205,7 +205,7 @@ class SlotSyncTest extends WP_UnitTestCase {
 	 * An empty post type syncs nothing.
 	 */
 	public function test_port_finished_empty_post_type_returns_early(): void {
-		update_option( NF\Install\Upgrader::OPTION, '0' );
+		update_option( NFields\Install\Upgrader::OPTION, '0' );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		set_current_screen( 'dashboard' );
 		$count = $this->skipCounter();

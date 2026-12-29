@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Install\Pgsql;
+namespace NFields\Install\Pgsql;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -33,8 +33,8 @@ final class P003TrimmedSlotNames implements PgsqlMigrationInterface {
 	 */
 	public function statements(): array {
 		return array(
-			'ALTER TABLE nf_pivot_slots ALTER COLUMN slot TYPE varchar(3)',
-			'ALTER TABLE nf_count ALTER COLUMN dim TYPE varchar(3)',
+			'ALTER TABLE nfields_pivot_slots ALTER COLUMN slot TYPE varchar(3)',
+			'ALTER TABLE nfields_count ALTER COLUMN dim TYPE varchar(3)',
 		);
 	}
 }

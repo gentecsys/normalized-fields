@@ -19,9 +19,9 @@ Premium plugins need a licence and a download from the vendor, so they are check
 | `acf-verify` | yes | `verify` |
 | `long-term-bridge` | yes | `read-nf` |
 | `bridge-standalone` | yes | `standalone` |
-| `nf-only` | no | none |
+| `nfields-only` | no | none |
 
-Set the stage with `wp nf stage --all <stage>` (see `wp nf stage --help`). For `nf-only`, deactivate the ACF plugin as well.
+Set the stage with `wp nfields stage --all <stage>` (see `wp nfields stage --help`). For `nfields-only`, deactivate the ACF plugin as well.
 
 ### Checks per plugin and scenario
 
@@ -48,54 +48,54 @@ Run date and site: _to be filled in by the owner_
 | WPML with ACF Multilingual | `wpml` | | acf-verify | | |
 | WPML with ACF Multilingual | `wpml` | | long-term-bridge | | |
 | WPML with ACF Multilingual | `wpml` | | bridge-standalone | | |
-| WPML with ACF Multilingual | `wpml` | | nf-only | | |
+| WPML with ACF Multilingual | `wpml` | | nfields-only | | |
 | Polylang Pro | `polylang-pro` | | acf-stage | | |
 | Polylang Pro | `polylang-pro` | | acf-verify | | |
 | Polylang Pro | `polylang-pro` | | long-term-bridge | | |
 | Polylang Pro | `polylang-pro` | | bridge-standalone | | |
-| Polylang Pro | `polylang-pro` | | nf-only | | |
+| Polylang Pro | `polylang-pro` | | nfields-only | | |
 | FacetWP | `facetwp` | | acf-stage | | |
 | FacetWP | `facetwp` | | acf-verify | | |
 | FacetWP | `facetwp` | | long-term-bridge | | |
 | FacetWP | `facetwp` | | bridge-standalone | | |
-| FacetWP | `facetwp` | | nf-only | | |
+| FacetWP | `facetwp` | | nfields-only | | |
 | SearchWP | `searchwp` | | acf-stage | | |
 | SearchWP | `searchwp` | | acf-verify | | |
 | SearchWP | `searchwp` | | long-term-bridge | | |
 | SearchWP | `searchwp` | | bridge-standalone | | |
-| SearchWP | `searchwp` | | nf-only | | |
+| SearchWP | `searchwp` | | nfields-only | | |
 | Search & Filter Pro | `search-filter-pro` | | acf-stage | | |
 | Search & Filter Pro | `search-filter-pro` | | acf-verify | | |
 | Search & Filter Pro | `search-filter-pro` | | long-term-bridge | | |
 | Search & Filter Pro | `search-filter-pro` | | bridge-standalone | | |
-| Search & Filter Pro | `search-filter-pro` | | nf-only | | |
+| Search & Filter Pro | `search-filter-pro` | | nfields-only | | |
 | Gravity Forms with Advanced Post Creation | `gravity-forms` | | acf-stage | | |
 | Gravity Forms with Advanced Post Creation | `gravity-forms` | | acf-verify | | |
 | Gravity Forms with Advanced Post Creation | `gravity-forms` | | long-term-bridge | | |
 | Gravity Forms with Advanced Post Creation | `gravity-forms` | | bridge-standalone | | |
-| Gravity Forms with Advanced Post Creation | `gravity-forms` | | nf-only | | |
+| Gravity Forms with Advanced Post Creation | `gravity-forms` | | nfields-only | | |
 | Admin Columns Pro | `admin-columns-pro` | | acf-stage | | |
 | Admin Columns Pro | `admin-columns-pro` | | acf-verify | | |
 | Admin Columns Pro | `admin-columns-pro` | | long-term-bridge | | |
 | Admin Columns Pro | `admin-columns-pro` | | bridge-standalone | | |
-| Admin Columns Pro | `admin-columns-pro` | | nf-only | | |
+| Admin Columns Pro | `admin-columns-pro` | | nfields-only | | |
 | Elementor Pro | `elementor-pro` | | acf-stage | | |
 | Elementor Pro | `elementor-pro` | | acf-verify | | |
 | Elementor Pro | `elementor-pro` | | long-term-bridge | | |
 | Elementor Pro | `elementor-pro` | | bridge-standalone | | |
-| Elementor Pro | `elementor-pro` | | nf-only | | |
+| Elementor Pro | `elementor-pro` | | nfields-only | | |
 | Bricks | `bricks` | | acf-stage | | |
 | Bricks | `bricks` | | acf-verify | | |
 | Bricks | `bricks` | | long-term-bridge | | |
 | Bricks | `bricks` | | bridge-standalone | | |
-| Bricks | `bricks` | | nf-only | | |
+| Bricks | `bricks` | | nfields-only | | |
 | GenerateBlocks Pro | `generateblocks-pro` | | acf-stage | | |
 | GenerateBlocks Pro | `generateblocks-pro` | | acf-verify | | |
 | GenerateBlocks Pro | `generateblocks-pro` | | long-term-bridge | | |
 | GenerateBlocks Pro | `generateblocks-pro` | | bridge-standalone | | |
-| GenerateBlocks Pro | `generateblocks-pro` | | nf-only | | |
+| GenerateBlocks Pro | `generateblocks-pro` | | nfields-only | | |
 | WP Rocket | `wp-rocket` | | acf-stage | | |
 | WP Rocket | `wp-rocket` | | acf-verify | | |
 | WP Rocket | `wp-rocket` | | long-term-bridge | | |
 | WP Rocket | `wp-rocket` | | bridge-standalone | | |
-| WP Rocket | `wp-rocket` | | nf-only | | |
+| WP Rocket | `wp-rocket` | | nfields-only | | |

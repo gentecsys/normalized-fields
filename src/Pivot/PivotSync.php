@@ -7,18 +7,18 @@
 
 declare(strict_types=1);
 
-namespace NF\Pivot;
+namespace NFields\Pivot;
 
-use NF\Install\Upgrader;
-use NF\Storage\ObjectType;
+use NFields\Install\Upgrader;
+use NFields\Storage\ObjectType;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Keeps nf_pivot (and nf_row_pivot) in step with the typed tables and core. An object is marked when the store
- * changes it (`nf/store/changed`: interceptor, bridge, standalone API, REST) or when core saves it (post, term,
+ * Keeps nfields_pivot (and nfields_row_pivot) in step with the typed tables and core. An object is marked when the store
+ * changes it (`nfields/store/changed`: interceptor, bridge, standalone API, REST) or when core saves it (post, term,
  * user: new objects, title, status, author, dates, order). Each marked object is synced once, before NF answers
- * its next query in the request (`nf/query/before`) and at shutdown.
+ * its next query in the request (`nfields/query/before`) and at shutdown.
  *
  * Never writes on an anonymous GET or HEAD (D-18) or while the schema is behind. Past MAX_OBJECTS in one request
  * (a bulk import) the remaining sets get a `pivot_rebuild` job instead of row-by-row syncs.
@@ -74,18 +74,18 @@ final class PivotSync {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/store/changed', array( $this, 'onStoreChanged' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_action( 'save_post', array( $this, 'onPostSaved' ), 20, 1 );
 		add_action( 'created_term', array( $this, 'onTermSaved' ), 20, 1 );
 		add_action( 'edited_term', array( $this, 'onTermSaved' ), 20, 1 );
 		add_action( 'user_register', array( $this, 'onUserSaved' ), 20, 1 );
 		add_action( 'profile_update', array( $this, 'onUserSaved' ), 20, 1 );
-		add_action( 'nf/query/before', array( $this, 'flush' ), 10, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/query/before', array( $this, 'flush' ), 10, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_action( 'shutdown', array( $this, 'onShutdown' ), 1, 0 );
 		add_action( 'import_start', array( $this, 'beginBulk' ), 10, 0 );
 		add_action( 'import_end', array( $this, 'endBulk' ), 20, 0 ); // After the reference remap (priority 10) so its writes are included.
-		add_action( 'nf/post_types/posts_moved', array( $this, 'onPostsMoved' ), 10, 3 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		add_action( 'nf/upgraded', array( $this, 'onUpgraded' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/post_types/posts_moved', array( $this, 'onPostsMoved' ), 10, 3 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/upgraded', array( $this, 'onUpgraded' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
@@ -258,7 +258,7 @@ final class PivotSync {
 				} catch ( \Throwable $e ) {
 					// A failed sync costs a rebuild, never data: the typed tables stay the source of truth.
 					$rebuild[ $set ] = true;
-					do_action( 'nf/pivot/sync_error', $e, $type->value, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+					do_action( 'nfields/pivot/sync_error', $e, $type->value, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				}
 				++$done;
 			}
@@ -316,7 +316,7 @@ final class PivotSync {
 			( $this->rebuild )( $pivotId );
 			return;
 		}
-		\NF\Plugin::jobs()->start( 'pivot_rebuild', array( 'pivot_id' => $pivotId ) );
+		\NFields\Plugin::jobs()->start( 'pivot_rebuild', array( 'pivot_id' => $pivotId ) );
 	}
 
 	/**

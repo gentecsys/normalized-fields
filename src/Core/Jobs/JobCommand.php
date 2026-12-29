@@ -1,15 +1,15 @@
 <?php
 /**
- * WP-CLI: wp nf job.
+ * WP-CLI: wp nfields job.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Core\Jobs;
+namespace NFields\Core\Jobs;
 
-use NF\Plugin;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -41,7 +41,7 @@ final class JobCommand {
 		$runner = Plugin::jobs();
 		$id     = $runner->start( sanitize_key( $args[0] ?? '' ), $decoded );
 		if ( '' === $id ) {
-			\WP_CLI::error( 'Unknown job type, or the NF schema is behind (run wp nf upgrade).' );
+			\WP_CLI::error( 'Unknown job type, or the NF schema is behind (run wp nfields upgrade).' );
 		}
 		$status = 'queued';
 		while ( 'queued' === $status ) {

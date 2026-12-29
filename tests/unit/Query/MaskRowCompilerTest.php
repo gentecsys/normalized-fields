@@ -9,27 +9,27 @@ declare(strict_types=1);
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
 
-use NF\Backend\BackendInterface;
-use NF\Backend\DialectInterface;
-use NF\Backend\MysqlDialect;
-use NF\Pivot\Dictionary;
-use NF\Query\Compiler;
-use NF\Query\Condition;
-use NF\Query\MaskCondition;
-use NF\Query\QuerySpec;
-use NF\Query\RowCondition;
-use NF\Query\UnsupportedQueryException;
-use NF\Storage\DataTable;
-use NF\Storage\FieldDef;
-use NF\Storage\ObjectType;
+use NFields\Backend\BackendInterface;
+use NFields\Backend\DialectInterface;
+use NFields\Backend\MysqlDialect;
+use NFields\Pivot\Dictionary;
+use NFields\Query\Compiler;
+use NFields\Query\Condition;
+use NFields\Query\MaskCondition;
+use NFields\Query\QuerySpec;
+use NFields\Query\RowCondition;
+use NFields\Query\UnsupportedQueryException;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldDef;
+use NFields\Storage\ObjectType;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Bitmask slots, probe fallback and nf_row_pivot EXISTS.
+ * Bitmask slots, probe fallback and nfields_row_pivot EXISTS.
  *
- * @covers \NF\Query\Compiler
- * @covers \NF\Query\MaskCondition
- * @covers \NF\Query\RowCondition
+ * @covers \NFields\Query\Compiler
+ * @covers \NFields\Query\MaskCondition
+ * @covers \NFields\Query\RowCondition
  */
 final class MaskRowCompilerTest extends TestCase {
 
@@ -184,7 +184,7 @@ final class MaskRowCompilerTest extends TestCase {
 		);
 		$c      = $this->compiler();
 		$q      = $c->compile( $this->spec( array( new MaskCondition( 'venue', 'any', array( 1, 2 ) ) ) ), 7, self::SLOTS, $fields );
-		$this->assertStringContainsString( '`object_id` IN (SELECT `object_id` FROM wp_nf_int WHERE `object_type` = ? AND `field_id` = ? AND `value` IN (?, ?))', $q->sql );
+		$this->assertStringContainsString( '`object_id` IN (SELECT `object_id` FROM wp_nfields_int WHERE `object_type` = ? AND `field_id` = ? AND `value` IN (?, ?))', $q->sql );
 		$this->assertSame( 'pivot+probe', $q->plan['mode'] );
 		$q = $c->compile( $this->spec( array( new MaskCondition( 'venue', 'all', array( 1, 2 ) ) ) ), 7, self::SLOTS, $fields );
 		$this->assertSame( 2, substr_count( $q->sql, 'IN (SELECT' ) );
@@ -196,7 +196,7 @@ final class MaskRowCompilerTest extends TestCase {
 	}
 
 	/**
-	 * Same-row conditions are one correlated EXISTS on nf_row_pivot; strings go through the dictionary.
+	 * Same-row conditions are one correlated EXISTS on nfields_row_pivot; strings go through the dictionary.
 	 */
 	public function test_where_row(): void {
 		$row = new RowCondition(
@@ -205,7 +205,7 @@ final class MaskRowCompilerTest extends TestCase {
 		);
 		$q   = $this->compiler()->compile( $this->spec( array(), array( $row ) ), 7, self::SLOTS, array(), $this->rowSlots() );
 		$this->assertStringContainsString(
-			'AND EXISTS (SELECT 1 FROM wp_nf_row_pivot WHERE `pivot_id` = ? AND `field_id` = ? AND `object_id` = wp_nf_pivot.`object_id` AND `t1` >= ? AND `t1` < ? AND `s1` IN (?) AND `i1` > ?) ORDER BY',
+			'AND EXISTS (SELECT 1 FROM wp_nfields_row_pivot WHERE `pivot_id` = ? AND `field_id` = ? AND `object_id` = wp_nfields_pivot.`object_id` AND `t1` >= ? AND `t1` < ? AND `s1` IN (?) AND `i1` > ?) ORDER BY',
 			$q->sql
 		);
 		$this->assertSame( array( 7, 1, 7, 9, '2026-11-03 18:00:00', '2026-11-04 00:00:00', 4, 0 ), $q->params );

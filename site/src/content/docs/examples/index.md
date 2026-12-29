@@ -13,7 +13,7 @@ All examples use the same small site: **events** with a date, a price, categorie
 | [Register fields](/examples/register-fields/) | Post types, a collection with a Series, an options page |
 | [Templates](/examples/templates/) | Read and write values, loop over a Series, relations without extra queries |
 | [Query builder](/examples/queries/) | Filters, ranges, sorting, facets, paging |
-| [WP_Query and Timber](/examples/wp-query/) | Existing queries, the `nf` argument, Twig |
+| [WP_Query and Timber](/examples/wp-query/) | Existing queries, the `nfields` argument, Twig |
 | [Sort a Series](/examples/sort-a-series/) | Sort rules, custom sorters |
 | [REST API](/examples/rest-api/) | Read, write, filter and count over HTTP |
 | [Hooks](/examples/hooks/) | Caches, logging, limits |

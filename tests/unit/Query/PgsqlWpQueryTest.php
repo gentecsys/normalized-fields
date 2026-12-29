@@ -7,21 +7,21 @@
 
 // phpcs:disable Generic.Commenting,Squiz.Commenting.FunctionComment,Universal.Files.SeparateFunctionsFromOO,Generic.Files.OneObjectStructurePerFile,Universal.NamingConventions.NoReservedKeywordParameterNames,WordPress.DB.SlowDBQuery -- a one-file test double.
 
-use NF\Backend\BackendInterface;
-use NF\Backend\DialectInterface;
-use NF\Pivot\Pivot;
-use NF\Query\QueryContext;
-use NF\Query\QuerySpec;
-use NF\Query\UnsupportedQueryException;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Backend\BackendInterface;
+use NFields\Backend\DialectInterface;
+use NFields\Pivot\Pivot;
+use NFields\Query\QueryContext;
+use NFields\Query\QuerySpec;
+use NFields\Query\UnsupportedQueryException;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Delegates to the MySQL backend but reports itself as PostgreSQL, so the code paths that branch on the backend name run.
  */
-class NF_Test_Pgsql_Named_Backend implements BackendInterface {
+class NFIELDS_Test_Pgsql_Named_Backend implements BackendInterface {
 
 	/**
 	 * Constructor.
@@ -80,7 +80,7 @@ class NF_Test_Pgsql_Named_Backend implements BackendInterface {
  */
 class PgsqlWpQueryTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_pgwq_event';
+	private const TYPE = 'nfields_pgwq_event';
 
 	/**
 	 * Store.
@@ -124,11 +124,11 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t55c%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t55c%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t55c_price', 'pgwqprice', DataTable::Int );
@@ -137,24 +137,24 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 		$this->pivot_id = $this->pivot->setId( ObjectType::Post, self::TYPE );
 		$this->pivot->assignSlot( $this->pivot_id, 'field_t55c_price', 'i1' );
 		// Slot DDL commits implicitly, so an earlier test's rows can outlive its rollback: start from an empty set.
-		foreach ( array( 'nf_pivot', 'nf_row_pivot' ) as $t ) {
+		foreach ( array( 'nfields_pivot', 'nfields_row_pivot' ) as $t ) {
 			$db->execute( 'DELETE FROM ' . $db->table( $t ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		}
-		wp_cache_delete( 'titles_alike', 'nf_query' );
-		$this->context = new QueryContext( new NF_Test_Pgsql_Named_Backend( $db ), $this->pivot, $this->pivot->dictionary() );
+		wp_cache_delete( 'titles_alike', 'nfields_query' );
+		$this->context = new QueryContext( new NFIELDS_Test_Pgsql_Named_Backend( $db ), $this->pivot, $this->pivot->dictionary() );
 	}
 
 	/**
 	 * Remove test data.
 	 */
 	public function tear_down() {
-		wp_cache_delete( 'titles_alike', 'nf_query' );
+		wp_cache_delete( 'titles_alike', 'nfields_query' );
 		foreach ( $this->ids as $id ) {
 			$this->store->deleteObject( ObjectType::Post, $id );
 			wp_delete_post( $id, true );
 		}
-		$db = nf_db();
-		foreach ( array( 'nf_pivot', 'nf_row_pivot', 'nf_pivot_slots' ) as $t ) {
+		$db = nfields_db();
+		foreach ( array( 'nfields_pivot', 'nfields_row_pivot', 'nfields_pivot_slots' ) as $t ) {
 			$db->execute( 'DELETE FROM ' . $db->table( $t ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		}
 		parent::tear_down();
@@ -203,8 +203,8 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 	public function test_no_sort_join_into_core_sql(): void {
 		$this->make( 10, 'A' );
 		$spec = $this->spec( array( array( 'pgwqprice', 'ASC' ) ) );
-		$mine = new QueryContext( nf_db(), $this->pivot, $this->pivot->dictionary() );
-		$this->assertStringContainsString( 'nf_sort', (string) ( $mine->clauses( $spec )['join'] ?? '' ), 'MySQL control' );
+		$mine = new QueryContext( nfields_db(), $this->pivot, $this->pivot->dictionary() );
+		$this->assertStringContainsString( 'nfields_sort', (string) ( $mine->clauses( $spec )['join'] ?? '' ), 'MySQL control' );
 		$this->assertNull( $this->context->clauses( $spec ) );
 	}
 
@@ -249,7 +249,7 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 		$a    = $this->make( 30, 'A' );
 		$b    = $this->make( 10, 'B' );
 		$c    = $this->make( 20, 'C' );
-		$hook = new NF\Query\PreQuery( $this->context );
+		$hook = new NFields\Query\PreQuery( $this->context );
 		$hook->register();
 		$seen = array();
 		$spy  = static function ( $sql ) use ( &$seen ) {
@@ -270,10 +270,10 @@ class PgsqlWpQueryTest extends WP_UnitTestCase {
 		remove_filter( 'found_posts_query', array( $hook, 'foundPostsQuery' ), 10 );
 		remove_filter( 'found_posts', array( $hook, 'foundPosts' ), 1 );
 		$this->assertSame( array( $b, $c, $a ), wp_list_pluck( $q->posts, 'ID' ) );
-		$this->assertSame( 'short-circuit', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'short-circuit', $q->get( 'nfields_mode' ) );
 		global $wpdb;
 		foreach ( $seen as $sql ) {
-			$this->assertFalse( str_contains( $sql, $wpdb->posts ) && str_contains( $sql, nf_db()->table( 'nf_pivot' ) ), 'No statement joins core and NF tables.' );
+			$this->assertFalse( str_contains( $sql, $wpdb->posts ) && str_contains( $sql, nfields_db()->table( 'nfields_pivot' ) ), 'No statement joins core and NF tables.' );
 		}
 	}
 }

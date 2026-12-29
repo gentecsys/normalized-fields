@@ -8,7 +8,9 @@ describe( 'date display format', () => {
 		assert.equal( displayFormat( { type: 'text' } ), '' );
 		assert.equal( displayFormat( { type: 'date_picker' } ), 'd/m/Y' );
 		globalThis.window = {
-			nfAdmin: { site: { dateFormats: { date: { display: 'Y-m-d' } } } },
+			nfieldsAdmin: {
+				site: { dateFormats: { date: { display: 'Y-m-d' } } },
+			},
 		};
 		try {
 			assert.equal( displayFormat( { type: 'date_picker' } ), 'Y-m-d' );

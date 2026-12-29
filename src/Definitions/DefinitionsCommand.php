@@ -1,15 +1,15 @@
 <?php
 /**
- * WP-CLI: wp nf post-type and wp nf taxonomy, export and import (WP 4.21e).
+ * WP-CLI: wp nfields post-type and wp nfields taxonomy, export and import (WP 4.21e).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Definitions;
+namespace NFields\Definitions;
 
-use NF\Install\Upgrader;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -46,12 +46,12 @@ final class DefinitionsCommand {
 	 * : Text domain for the translated strings of the PHP output. Default: the active theme's.
 	 *
 	 * [--function=<name>]
-	 * : Name of the function the PHP output hooks on init. Default: nf_registrations.
+	 * : Name of the function the PHP output hooks on init. Default: nfields_registrations.
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf post-type export --file=post-types.json
-	 *     wp nf taxonomy export genre --format=php --text-domain=my-theme
+	 *     wp nfields post-type export --file=post-types.json
+	 *     wp nfields taxonomy export genre --format=php --text-domain=my-theme
 	 *
 	 * @param string[]             $args  Keys.
 	 * @param array<string,string> $assoc Flags.
@@ -73,7 +73,7 @@ final class DefinitionsCommand {
 		}
 		if ( 'php' === $format ) {
 			$domain = PhpExporter::clean( (string) ( $assoc['text-domain'] ?? '' ), PhpExporter::clean( (string) get_stylesheet(), 'default' ) );
-			$name   = PhpExporter::clean( (string) ( $assoc['function'] ?? '' ), 'nf_registrations' );
+			$name   = PhpExporter::clean( (string) ( $assoc['function'] ?? '' ), 'nfields_registrations' );
 			$out    = ( new PhpExporter() )->emit( $bundle, $domain, $name );
 		} else {
 			$out = (string) wp_json_encode( $bundle, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "\n";
@@ -98,7 +98,7 @@ final class DefinitionsCommand {
 	 * ## OPTIONS
 	 *
 	 * <file>
-	 * : JSON file written by wp nf post-type export or wp nf taxonomy export.
+	 * : JSON file written by wp nfields post-type export or wp nfields taxonomy export.
 	 *
 	 * [--on-conflict=<action>]
 	 * : skip (default) or replace, for items whose key is already stored.
@@ -108,8 +108,8 @@ final class DefinitionsCommand {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf post-type import post-types.json --dry-run
-	 *     wp nf taxonomy import taxonomies.json --on-conflict=replace
+	 *     wp nfields post-type import post-types.json --dry-run
+	 *     wp nfields taxonomy import taxonomies.json --on-conflict=replace
 	 *
 	 * @param string[]             $args  File.
 	 * @param array<string,string> $assoc Flags.
@@ -126,15 +126,15 @@ final class DefinitionsCommand {
 			\WP_CLI::error( 'Give a readable JSON file.' );
 		}
 		if ( ! $dry && ! Upgrader::isCurrent() ) {
-			\WP_CLI::error( 'The NF database is behind. Run wp nf upgrade first.' );
+			\WP_CLI::error( 'The NF database is behind. Run wp nfields upgrade first.' );
 		}
 		$decoded = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		if ( ! is_array( $decoded ) ) {
 			\WP_CLI::error( 'The file is not valid JSON.' );
 		}
 		$bundle = array(
-			'nf_schema_version' => $decoded['nf_schema_version'] ?? null,
-			$this->kind         => $decoded[ $this->kind ] ?? array(),
+			'nfields_schema_version' => $decoded['nfields_schema_version'] ?? null,
+			$this->kind              => $decoded[ $this->kind ] ?? array(),
 		);
 		$other  = 0;
 		foreach ( array_keys( Bundle::KINDS ) as $kind ) {

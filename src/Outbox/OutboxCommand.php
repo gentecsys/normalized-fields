@@ -1,16 +1,16 @@
 <?php
 /**
- * WP-CLI: wp nf outbox.
+ * WP-CLI: wp nfields outbox.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Outbox;
+namespace NFields\Outbox;
 
-use NF\Install\Upgrader;
-use NF\Plugin;
+use NFields\Install\Upgrader;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -76,11 +76,11 @@ final class OutboxCommand {
 	 * @return void
 	 */
 	private function guard(): void {
-		if ( ! \NF\Backend\BackendFactory::isPgsql() ) {
+		if ( ! \NFields\Backend\BackendFactory::isPgsql() ) {
 			\WP_CLI::error( 'NF data is not on PostgreSQL; there is no outbox to replay.' );
 		}
 		if ( ! Upgrader::isCurrent() ) {
-			\WP_CLI::error( 'The NF schema is behind; run wp nf upgrade first.' );
+			\WP_CLI::error( 'The NF schema is behind; run wp nfields upgrade first.' );
 		}
 	}
 }

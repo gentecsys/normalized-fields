@@ -22,7 +22,10 @@ export const MODES = [
 
 /** Export formats. */
 export const FORMATS = [
-	{ value: 'nf', label: __( 'Normalized Fields JSON', 'normalized-fields' ) },
+	{
+		value: 'nfields',
+		label: __( 'Normalized Fields JSON', 'normalized-fields' ),
+	},
 	{ value: 'acf', label: __( 'ACF JSON', 'normalized-fields' ) },
 	{ value: 'php', label: __( 'PHP file', 'normalized-fields' ) },
 ];

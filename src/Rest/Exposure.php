@@ -1,13 +1,13 @@
 <?php
 /**
- * Field exposure rules for the nf/v1 REST API (contracts/rest.md, "Conventions").
+ * Field exposure rules for the nfields/v1 REST API (contracts/rest.md, "Conventions").
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * A field appears in a response only with `show_in_rest`, and in a filter, sort or facet only with
@@ -35,7 +35,7 @@ final class Exposure {
 		if ( ! $this->isExposed( $field ) ) {
 			return false;
 		}
-		$nf = $field['nf'] ?? null;
+		$nf = $field['nfields'] ?? null;
 		return is_array( $nf ) && ! empty( $nf['rest_filterable'] );
 	}
 

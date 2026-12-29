@@ -63,17 +63,17 @@ export function promptOk( prompt ) {
 }
 
 /**
- * What the screen says for an AI route error, by code. Server messages are used for nf_ codes.
+ * What the screen says for an AI route error, by code. Server messages are used for nfields_ codes.
  *
  * @param {Object} err Error from api-fetch.
  * @return {{code:string,message:string}} Code and the text to show; the text is empty for codes the screen words itself.
  */
 export function describeError( err ) {
 	const code = String( err?.code ?? '' );
-	if ( code === 'nf_ai_off' || code === 'nf_ai_unavailable' ) {
+	if ( code === 'nfields_ai_off' || code === 'nfields_ai_unavailable' ) {
 		return { code, message: '' };
 	}
-	if ( code.startsWith( 'nf_' ) && err?.message ) {
+	if ( code.startsWith( 'nfields_' ) && err?.message ) {
 		return { code, message: String( err.message ) };
 	}
 	return { code, message: '' };

@@ -7,12 +7,12 @@
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, NormalizedArrays, Universal.WhiteSpace.PrecisionAlignment, PEAR.Functions.FunctionCallSignature, Generic.Formatting.MultipleStatementAlignment
 
-use NF\Ai\AiSettings;
-use NF\Ai\CallLog;
-use NF\Ai\CollectionGenerator;
-use NF\Ai\ModelInterface;
-use NF\Collections\CollectionRepository;
-use NF\Rest\AdminAiController;
+use NFields\Ai\AiSettings;
+use NFields\Ai\CallLog;
+use NFields\Ai\CollectionGenerator;
+use NFields\Ai\ModelInterface;
+use NFields\Collections\CollectionRepository;
+use NFields\Rest\AdminAiController;
 
 /**
  * Prompt to collection JSON, with a mock model.
@@ -43,7 +43,7 @@ class CollectionGeneratorTest extends WP_UnitTestCase {
 		parent::set_up();
 		$this->reset_definitions();
 		delete_option( CallLog::OPTION );
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION );
 		( new AiSettings() )->update( array( 'enabled' => '1' ) );
 		$this->model = new class() implements ModelInterface {
 			/**
@@ -134,7 +134,7 @@ class CollectionGeneratorTest extends WP_UnitTestCase {
 	 * @return WP_REST_Response
 	 */
 	private function call( array $body ): WP_REST_Response {
-		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/ai/collection' );
+		$request = new WP_REST_Request( 'POST', '/nfields/v1/admin/ai/collection' );
 		$request->set_header( 'Content-Type', 'application/json' );
 		$request->set_body( (string) wp_json_encode( $body ) );
 		if ( ! $this->controller->canManage() ) {
@@ -148,7 +148,7 @@ class CollectionGeneratorTest extends WP_UnitTestCase {
 	 * A valid answer becomes ACF JSON that the importer accepts, and nothing is saved.
 	 */
 	public function test_generates_and_saves_nothing(): void {
-		if ( ! \NF\Plugin::standalone() ) {
+		if ( ! \NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is active.' );
 		}
 		$this->model->text = $this->answer();
@@ -212,7 +212,7 @@ class CollectionGeneratorTest extends WP_UnitTestCase {
 			$this->model->text = $text;
 			$res               = $this->call( array( 'prompt' => 'anything' ) );
 			$this->assertSame( 422, $res->get_status(), $case );
-			$this->assertSame( 'nf_ai_invalid_output', $res->as_error()->get_error_code(), $case );
+			$this->assertSame( 'nfields_ai_invalid_output', $res->as_error()->get_error_code(), $case );
 		}
 		$this->assertSame( array(), ( new CollectionRepository() )->all() );
 	}
@@ -253,7 +253,7 @@ class CollectionGeneratorTest extends WP_UnitTestCase {
 	 * A follow-up keeps what the model was not shown: defaults, custom choice values, other location rules.
 	 */
 	public function test_follow_up_keeps_unseen_settings(): void {
-		if ( ! \NF\Plugin::standalone() ) {
+		if ( ! \NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is active.' );
 		}
 		$current = array(
@@ -294,7 +294,7 @@ class CollectionGeneratorTest extends WP_UnitTestCase {
 	 * post-type rules of its location: other rule groups and AND conditions stay.
 	 */
 	public function test_follow_up_keeps_collection_settings_and_location_rules(): void {
-		if ( ! \NF\Plugin::standalone() ) {
+		if ( ! \NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is active.' );
 		}
 		$post_rule = array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ), array( 'param' => 'post_format', 'operator' => '==', 'value' => 'standard' ) );

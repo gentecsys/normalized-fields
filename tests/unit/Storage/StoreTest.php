@@ -5,10 +5,10 @@
  * @package NF
  */
 
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Write, read, update, delete against the real database.
@@ -35,11 +35,11 @@ class StoreTest extends WP_UnitTestCase {
 	public function set_up() {
 		parent::set_up();
 		$this->remove_temporary_table_filters();
-		NF\Install\Schema::install();
-		$db           = nf_db();
+		NFields\Install\Schema::install();
+		$db           = nfields_db();
 		$this->fields = new FieldMap( $db );
 		$this->store  = new Store( $db, $this->fields );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t11%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t11%' ) );
 		$this->fields->flush();
 		$this->fields->register( 'field_t11_title', 'title', DataTable::Str );
 		$this->fields->register( 'field_t11_price', 'price', DataTable::Dec );
@@ -69,7 +69,7 @@ class StoreTest extends WP_UnitTestCase {
 	 * @return Store
 	 */
 	private function storeWithOnly( array $keys ): Store {
-		$db     = clone nf_db();
+		$db     = clone nfields_db();
 		$fields = new FieldMap( $db ); // First: a new map drops the shared rows.
 		$rows   = array_filter( FieldMap::rows( $db ), static fn( array $row ): bool => in_array( $row['field_key'], $keys, true ) );
 		$shared = new ReflectionProperty( FieldMap::class, 'shared' );
@@ -78,7 +78,7 @@ class StoreTest extends WP_UnitTestCase {
 		foreach ( $rows as $row ) {
 			$top[ $row['field_name'] ][] = $row;
 		}
-		$map[ $db ] = array( $db->table( 'nf_fields' ) => array( FieldMap::generation(), $rows, $top ) );
+		$map[ $db ] = array( $db->table( 'nfields_fields' ) => array( FieldMap::generation(), $rows, $top ) );
 		return new Store( $db, $fields );
 	}
 
@@ -91,7 +91,7 @@ class StoreTest extends WP_UnitTestCase {
 	private function primedTables( Store $store ): array {
 		$out = array();
 		$log = static function ( $query ) use ( &$out ) {
-			if ( preg_match_all( '/FROM \S*?(nf_(?:int|dec|date|str|text|json|rows))\b/', $query, $m ) ) {
+			if ( preg_match_all( '/FROM \S*?(nfields_(?:int|dec|date|str|text|json|rows))\b/', $query, $m ) ) {
 				$out[] = $m[1];
 			}
 			return $query;
@@ -114,22 +114,22 @@ class StoreTest extends WP_UnitTestCase {
 		$this->store->set( ObjectType::Post, 101, 'field_t11_rel', array( 9, 4, 7 ) );
 
 		$store = $this->storeWithOnly( $keys );
-		$this->assertSame( array( array( 'nf_int', 'nf_str' ) ), $this->primedTables( $store ) );
+		$this->assertSame( array( array( 'nfields_int', 'nfields_str' ) ), $this->primedTables( $store ) );
 		$this->assertSame( 'Short', $store->getMany( ObjectType::Post, array( 101 ), 'field_t11_title' )[101] );
 		$this->assertSame( array( 9, 4, 7 ), $store->getMany( ObjectType::Post, array( 101 ), 'field_t11_rel' )[101] );
 		$this->assertNull( $store->getMany( ObjectType::Post, array( 101 ), 'field_t11_cap' )[101] );
 
-		// A string too long for its table is completed from nf_text.
+		// A string too long for its table is completed from nfields_text.
 		$this->store->set( ObjectType::Post, 101, 'field_t11_title', $long );
 		$store = $this->storeWithOnly( $keys );
-		$this->assertSame( array( array( 'nf_int', 'nf_str' ), array( 'nf_text' ) ), $this->primedTables( $store ) );
+		$this->assertSame( array( array( 'nfields_int', 'nfields_str' ), array( 'nfields_text' ) ), $this->primedTables( $store ) );
 		$this->assertSame( $long, $store->getMany( ObjectType::Post, array( 101 ), 'field_t11_title' )[101] );
 		$this->assertSame( $long, $store->get( ObjectType::Post, 101, 'field_t11_title' ) );
 
-		// A value kept outside its table brings nf_json back.
+		// A value kept outside its table brings nfields_json back.
 		$this->store->set( ObjectType::Post, 101, 'field_t11_title', array( 'off' => 'type' ) );
 		$store = $this->storeWithOnly( $keys );
-		$this->assertSame( array( array( 'nf_int', 'nf_str', 'nf_json' ) ), $this->primedTables( $store ) );
+		$this->assertSame( array( array( 'nfields_int', 'nfields_str', 'nfields_json' ) ), $this->primedTables( $store ) );
 		$this->assertSame( array( 'off' => 'type' ), $store->getMany( ObjectType::Post, array( 101 ), 'field_t11_title' )[101] );
 
 		// A site without fields reads nothing.
@@ -174,7 +174,7 @@ class StoreTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * An array in a scalar field (an importer writing arrays into an ACF text field) is kept as is in nf_json,
+	 * An array in a scalar field (an importer writing arrays into an ACF text field) is kept as is in nfields_json,
 	 * read back unchanged, replaced by a scalar again, and deleted with its Series row.
 	 */
 	public function test_off_type_values_round_trip() {
@@ -193,11 +193,11 @@ class StoreTest extends WP_UnitTestCase {
 		$title = $this->fields->byKey( 'field_t11_title' );
 		$this->assertContains( $title->id, array_map( 'intval', (array) get_option( Store::OFF_TYPE_OPTION ) ) );
 
-		// Back to a scalar: the nf_json value goes.
+		// Back to a scalar: the nfields_json value goes.
 		$this->store->set( ObjectType::Post, 101, 'field_t11_title', 'Plain' );
 		$this->assertSame( 'Plain', $this->store->get( ObjectType::Post, 101, 'field_t11_title' ) );
-		$db = nf_db();
-		$this->assertSame( array(), $db->select( 'SELECT value FROM ' . $db->table( 'nf_json' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ?', array( ObjectType::Post->value, 101, $title->id ) ) );
+		$db = nfields_db();
+		$this->assertSame( array(), $db->select( 'SELECT value FROM ' . $db->table( 'nfields_json' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ?', array( ObjectType::Post->value, 101, $title->id ) ) );
 
 		// A new Store (another request) still finds the value; delete removes it.
 		$fresh = new Store( $db, $this->fields );
@@ -220,7 +220,7 @@ class StoreTest extends WP_UnitTestCase {
 		$rows = $this->store->getRows( ObjectType::Post, 102, 'field_t11_sessions' );
 		$this->assertSame( array( 'en' => 'Talk' ), $rows[0]['name'] );
 		$this->store->delete( ObjectType::Post, 102, 'field_t11_sessions' );
-		$this->assertSame( array(), $db->select( 'SELECT value FROM ' . $db->table( 'nf_json' ) . ' WHERE object_type = ? AND object_id = ?', array( ObjectType::Post->value, 102 ) ) );
+		$this->assertSame( array(), $db->select( 'SELECT value FROM ' . $db->table( 'nfields_json' ) . ' WHERE object_type = ? AND object_id = ?', array( ObjectType::Post->value, 102 ) ) );
 	}
 
 	/**
@@ -279,10 +279,10 @@ class StoreTest extends WP_UnitTestCase {
 		$this->assertSame( 'Break', $got[0]['name'] );
 		$this->assertCount( 3, $got );
 
-		$db = nf_db();
+		$db = nfields_db();
 		$this->store->delete( ObjectType::Post, 101, 'field_t11_sessions' );
 		$this->assertSame( array(), $this->store->getRows( ObjectType::Post, 101, 'field_t11_sessions' ) );
-		foreach ( array( 'nf_rows', 'nf_str', 'nf_int' ) as $t ) {
+		foreach ( array( 'nfields_rows', 'nfields_str', 'nfields_int' ) as $t ) {
 			$n = $db->select( 'SELECT COUNT(*) AS n FROM ' . $db->table( $t ) . ' WHERE object_type = ? AND object_id = ?', array( 1, 101 ) );
 			$this->assertSame( '0', (string) $n[0]['n'], $t );
 		}
@@ -323,14 +323,14 @@ class StoreTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A value over 191 chars keeps a prefix in nf_str and the full value in nf_text; update and delete clean both.
+	 * A value over 191 chars keeps a prefix in nfields_str and the full value in nfields_text; update and delete clean both.
 	 */
 	public function test_long_string_spills_to_text() {
-		$db   = nf_db();
+		$db   = nfields_db();
 		$long = str_repeat( 'é', 300 );
 		$this->store->set( ObjectType::Post, 101, 'field_t11_title', $long );
 		$this->assertSame( $long, $this->store->get( ObjectType::Post, 101, 'field_t11_title' ) );
-		$prefix = $db->select( 'SELECT value FROM ' . $db->table( 'nf_str' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ?', array( ObjectType::Post->value, 101, $this->fields->byKey( 'field_t11_title' )->id ) );
+		$prefix = $db->select( 'SELECT value FROM ' . $db->table( 'nfields_str' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ?', array( ObjectType::Post->value, 101, $this->fields->byKey( 'field_t11_title' )->id ) );
 		$this->assertSame( str_repeat( 'é', 191 ), $prefix[0]['value'] );
 
 		$exact = str_repeat( 'x', 191 );
@@ -371,14 +371,14 @@ class StoreTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Count nf_text rows of a post.
+	 * Count nfields_text rows of a post.
 	 *
 	 * @param int $id Post ID.
 	 * @return int
 	 */
 	private function textRows( int $id ): int {
-		$db  = nf_db();
-		$row = $db->select( 'SELECT COUNT(*) AS c FROM ' . $db->table( 'nf_text' ) . ' WHERE object_type = ? AND object_id = ?', array( ObjectType::Post->value, $id ) );
+		$db  = nfields_db();
+		$row = $db->select( 'SELECT COUNT(*) AS c FROM ' . $db->table( 'nfields_text' ) . ' WHERE object_type = ? AND object_id = ?', array( ObjectType::Post->value, $id ) );
 		return (int) $row[0]['c'];
 	}
 
@@ -394,9 +394,9 @@ class StoreTest extends WP_UnitTestCase {
 	 * Dialect output is explicit.
 	 */
 	public function test_dialect() {
-		$d = nf_db()->dialect();
+		$d = nfields_db()->dialect();
 		$this->assertSame( 'LIMIT 10 OFFSET 20', $d->limit( 10, 20 ) );
-		$this->assertStringContainsString( 'ON DUPLICATE KEY UPDATE', $d->upsert( 'wp_nf_int', array( 'object_id' ), array( 'value' ) ) );
+		$this->assertStringContainsString( 'ON DUPLICATE KEY UPDATE', $d->upsert( 'wp_nfields_int', array( 'object_id' ), array( 'value' ) ) );
 		$this->assertSame( '`c` DESC', $d->nullsOrder( 'c', 'DESC', 'LAST' ), 'Where the database puts them anyway: an index can give the order.' );
 		$this->assertSame( '`c` ASC', $d->nullsOrder( 'c', 'ASC', 'FIRST' ) );
 		$this->assertSame( '`c` IS NULL DESC, `c` DESC', $d->nullsOrder( 'c', 'DESC', 'FIRST' ) );
@@ -497,7 +497,7 @@ class StoreTest extends WP_UnitTestCase {
 					$write( $key, $first );
 					$this->store->primeMany( ObjectType::Post, array( 101 ) );
 					$write( $key, $second );
-					$fresh = new Store( nf_db(), $this->fields );
+					$fresh = new Store( nfields_db(), $this->fields );
 					$label = "{$key}: {$from} then {$to}";
 					$this->assertSame( $fresh->get( ObjectType::Post, 101, $key ), $this->store->get( ObjectType::Post, 101, $key ), $label );
 					$this->assertSame( $fresh->isSavedEmpty( ObjectType::Post, 101, $key ), $this->store->isSavedEmpty( ObjectType::Post, 101, $key ), $label );
@@ -513,7 +513,7 @@ class StoreTest extends WP_UnitTestCase {
 		$this->store->primeMany( ObjectType::Post, array( 101 ) );
 		$sql = array();
 		$log = static function ( $query ) use ( &$sql ) {
-			if ( str_contains( $query, '_nf_' ) || 1 === preg_match( '/^(START|COMMIT)/', $query ) ) {
+			if ( str_contains( $query, '_nfields_' ) || 1 === preg_match( '/^(START|COMMIT)/', $query ) ) {
 				$sql[] = $query;
 			}
 			return $query;
@@ -566,11 +566,11 @@ class StoreTest extends WP_UnitTestCase {
 				$this->store->setRows( ObjectType::Post, 101, 'field_t11_sessions', $first );
 				$this->store->primeMany( ObjectType::Post, array( 101 ) );
 				$this->store->setRows( ObjectType::Post, 101, 'field_t11_sessions', $second );
-				$this->assertEquals( $read( new Store( nf_db(), $this->fields ) ), $read( $this->store ), "{$from} then {$to}" );
+				$this->assertEquals( $read( new Store( nfields_db(), $this->fields ) ), $read( $this->store ), "{$from} then {$to}" );
 				$this->assertSame( 7, $this->store->get( ObjectType::Post, 101, 'field_t11_cap' ) );
 			}
 		}
-		$ids = static fn(): array => array_column( nf_db()->select( 'SELECT row_id FROM ' . nf_db()->table( 'nf_rows' ) . ' WHERE object_type = 1 AND object_id = ? ORDER BY row_id', array( 101 ) ), 'row_id' );
+		$ids = static fn(): array => array_column( nfields_db()->select( 'SELECT row_id FROM ' . nfields_db()->table( 'nfields_rows' ) . ' WHERE object_type = 1 AND object_id = ? ORDER BY row_id', array( 101 ) ), 'row_id' );
 		foreach ( $lists as $n => $list ) {
 			$this->store->setRows( ObjectType::Post, 101, 'field_t11_sessions', $list );
 			$this->store->primeMany( ObjectType::Post, array( 101 ) );
@@ -601,9 +601,9 @@ class StoreTest extends WP_UnitTestCase {
 	 * A flush by another FieldMap instance (fields deleted and registered again) drops this instance's cache too.
 	 */
 	public function test_field_map_sees_other_instances_flush(): void {
-		$db  = nf_db();
+		$db  = nfields_db();
 		$old = $this->fields->byKey( 'field_t11_cap' );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key = ?', array( 'field_t11_cap' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key = ?', array( 'field_t11_cap' ) );
 		$other = new FieldMap( $db );
 		$other->flush();
 		$new = $other->register( 'field_t11_cap', 'cap', DataTable::Int );
@@ -620,7 +620,7 @@ class StoreTest extends WP_UnitTestCase {
 	private function changesDuring( \Closure $work ): array {
 		$out = array();
 		$log = static function ( $query ) use ( &$out ) {
-			if ( preg_match( '/^\s*(INSERT|UPDATE|DELETE)\b.*nf_(int|dec|date|str|text|json|rows)\b/is', $query ) ) {
+			if ( preg_match( '/^\s*(INSERT|UPDATE|DELETE)\b.*nfields_(int|dec|date|str|text|json|rows)\b/is', $query ) ) {
 				$out[] = $query;
 			}
 			return $query;
@@ -642,7 +642,7 @@ class StoreTest extends WP_UnitTestCase {
 	 * @return mixed
 	 */
 	private function inDatabase( string $key, int $id = 101 ): mixed {
-		return ( new Store( nf_db(), $this->fields ) )->get( ObjectType::Post, $id, $key );
+		return ( new Store( nfields_db(), $this->fields ) )->get( ObjectType::Post, $id, $key );
 	}
 
 	/**
@@ -686,7 +686,7 @@ class StoreTest extends WP_UnitTestCase {
 			101,
 			function (): void {
 				$this->store->set( ObjectType::Post, 101, 'field_t11_cap', 1 );
-				do_action( 'nf/query/before', null ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				do_action( 'nfields/query/before', null ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				$this->assertSame( 1, $this->inDatabase( 'field_t11_cap' ) );
 				$this->store->set( ObjectType::Post, 101, 'field_t11_cap', 2 );
 				$this->store->deleteObject( ObjectType::Post, 101 );
@@ -734,7 +734,7 @@ class StoreTest extends WP_UnitTestCase {
 			}
 		);
 		$this->assertCount( 1, $sent );
-		$this->assertStringContainsString( $prefix . 'nf_int', $sent[0] );
+		$this->assertStringContainsString( $prefix . 'nfields_int', $sent[0] );
 		$this->assertStringNotContainsString( $prefix . '9_', $sent[0] );
 		$this->assertSame( 5, $this->inDatabase( 'field_t11_cap' ) );
 	}
@@ -765,8 +765,8 @@ class StoreTest extends WP_UnitTestCase {
 		$note   = static function ( $error, $name ) use ( &$errors ): void {
 			$errors[] = $name;
 		};
-		$refuse = static fn( $query ) => preg_match( '/^INSERT.*nf_str/s', $query ) ? 'INSERT INTO nf_no_such_table VALUES (1)' : $query;
-		add_action( 'nf/meta/error', $note, 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$refuse = static fn( $query ) => preg_match( '/^INSERT.*nfields_str/s', $query ) ? 'INSERT INTO nfields_no_such_table VALUES (1)' : $query;
+		add_action( 'nfields/meta/error', $note, 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_filter( 'query', $refuse, 200 );
 		$shown = $wpdb->suppress_errors( true );
 		try {
@@ -780,7 +780,7 @@ class StoreTest extends WP_UnitTestCase {
 			);
 		} finally {
 			remove_filter( 'query', $refuse, 200 );
-			remove_action( 'nf/meta/error', $note );
+			remove_action( 'nfields/meta/error', $note );
 			$wpdb->suppress_errors( $shown );
 		}
 		$this->assertSame( array( 'title' ), $errors );

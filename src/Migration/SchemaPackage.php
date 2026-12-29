@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\SchemaIO\SchemaReader;
+use NFields\SchemaIO\SchemaReader;
 
 defined( 'ABSPATH' ) || exit;
 

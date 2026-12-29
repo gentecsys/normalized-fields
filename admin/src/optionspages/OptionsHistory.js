@@ -3,7 +3,7 @@ import { Button, Modal, Notice } from '@wordpress/components';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
 
-const RESTORED = 'nf-options-restored';
+const RESTORED = 'nfields-options-restored';
 
 const who = ( entry ) =>
 	entry.user || __( 'Unknown user', 'normalized-fields' );
@@ -27,7 +27,7 @@ function justRestored( id ) {
 function Value( { text } ) {
 	return (
 		text || (
-			<span className="nf-history__empty">
+			<span className="nfields-history__empty">
 				{ __( 'Empty', 'normalized-fields' ) }
 			</span>
 		)
@@ -102,7 +102,7 @@ function RestoreModal( { entry, path, id, onClose } ) {
 					{ error }
 				</Notice>
 			) }
-			<div className="nf-history__confirm">
+			<div className="nfields-history__confirm">
 				<Button
 					variant="tertiary"
 					onClick={ onClose }
@@ -133,12 +133,12 @@ function Entry( { entry, onRestore } ) {
 		entry.date
 	);
 	return (
-		<li className="nf-history__entry">
-			<div className="nf-history__head">
-				<p className="nf-history__meta">
+		<li className="nfields-history__entry">
+			<div className="nfields-history__head">
+				<p className="nfields-history__meta">
 					<strong>{ who( entry ) }</strong>
 					<time dateTime={ entry.created }>{ entry.date }</time>
-					<span className="nf-series__count">
+					<span className="nfields-series__count">
 						{ sprintf(
 							/* translators: %d: number of fields. */
 							_n(
@@ -170,7 +170,7 @@ function Entry( { entry, onRestore } ) {
 					</Button>
 				) }
 			</div>
-			<table className="nf-history__table">
+			<table className="nfields-history__table">
 				<caption className="screen-reader-text">{ title }</caption>
 				<thead>
 					<tr>
@@ -210,7 +210,7 @@ function Entry( { entry, onRestore } ) {
  * @param {string} props.id Options page ID (`option` for the default page).
  */
 export default function OptionsHistory( { id } ) {
-	const path = `/nf/v1/admin/objects/options/${ id }/history`;
+	const path = `/nfields/v1/admin/objects/options/${ id }/history`;
 	const [ entries, setEntries ] = useState( null );
 	const [ more, setMore ] = useState( false );
 	const [ busy, setBusy ] = useState( false );
@@ -252,12 +252,12 @@ export default function OptionsHistory( { id } ) {
 
 	return (
 		<section
-			className="nf-options-card nf-history"
-			aria-labelledby="nf-options-history-title"
+			className="nfields-options-card nfields-history"
+			aria-labelledby="nfields-options-history-title"
 		>
 			<h2
-				id="nf-options-history-title"
-				className="nf-options-card__title"
+				id="nfields-options-history-title"
+				className="nfields-options-card__title"
 			>
 				{ __( 'History', 'normalized-fields' ) }
 			</h2>
@@ -272,12 +272,12 @@ export default function OptionsHistory( { id } ) {
 				</div>
 			) }
 			{ entries === null && ! failed && (
-				<p className="nf-history__note">
+				<p className="nfields-history__note">
 					{ __( 'Loading…', 'normalized-fields' ) }
 				</p>
 			) }
 			{ entries?.length === 0 && (
-				<p className="nf-history__note">
+				<p className="nfields-history__note">
 					{ __(
 						'No changes recorded yet. The next save that changes a value appears here.',
 						'normalized-fields'
@@ -285,7 +285,7 @@ export default function OptionsHistory( { id } ) {
 				</p>
 			) }
 			{ entries?.length > 0 && (
-				<ul className="nf-history__list">
+				<ul className="nfields-history__list">
 					{ entries.map( ( entry ) => (
 						<Entry
 							key={ entry.id }
@@ -296,7 +296,7 @@ export default function OptionsHistory( { id } ) {
 				</ul>
 			) }
 			{ failed && (
-				<p className="nf-history__note" role="alert">
+				<p className="nfields-history__note" role="alert">
 					{ __(
 						'The history could not be loaded.',
 						'normalized-fields'
@@ -304,7 +304,7 @@ export default function OptionsHistory( { id } ) {
 				</p>
 			) }
 			{ more && ! failed && (
-				<p className="nf-history__note">
+				<p className="nfields-history__note">
 					<Button
 						variant="tertiary"
 						onClick={ loadMore }

@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Pivot\Pivot;
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
+use NFields\Pivot\Pivot;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -48,9 +48,9 @@ final class ArgsTranslator {
 		'fields',
 		'suppress_filters',
 		'ignore_sticky_posts',
-		'nf_with',
-		'nf_count',
-		'nf',
+		'nfields_with',
+		'nfields_count',
+		'nfields',
 		'order',
 		'orderby',
 		'meta_key',
@@ -83,7 +83,7 @@ final class ArgsTranslator {
 	 *                                                              scalar field; null for an unmanaged, multi-valued or serialized one.
 	 * @param bool                                  $loggedIn       Whether a user is logged in; core then adds their own `private` posts to a
 	 *                                                              query without `post_status`, which the translator does not answer.
-	 * @param bool|null                             $exactDecimals  Compare decimal fields by stored value; null reads the `nf/query/exact_decimals` filter.
+	 * @param bool|null                             $exactDecimals  Compare decimal fields by stored value; null reads the `nfields/query/exact_decimals` filter.
 	 * @param \Closure|null                         $mayBeEmpty     Whether a field (name, post type) may be saved empty: ACF then keeps a `''` meta row the typed tables
 	 *                                                              do not show; null when no field is.
 	 * @param \Closure|null                         $matchesEmpty   For such a field, whether `''` matches a clause (name, post type, clause), null when that cannot be told. Without it
@@ -141,7 +141,7 @@ final class ArgsTranslator {
 	 * @return bool
 	 */
 	private function exact(): bool {
-		$this->exactDecimals ??= (bool) apply_filters( 'nf/query/exact_decimals', false ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$this->exactDecimals ??= (bool) apply_filters( 'nfields/query/exact_decimals', false ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return $this->exactDecimals;
 	}
 
@@ -257,8 +257,8 @@ final class ArgsTranslator {
 		}
 
 		$rows = array();
-		if ( array_key_exists( 'nf', $args ) && null !== $args['nf'] && array() !== $args['nf'] ) {
-			if ( ! is_array( $args['nf'] ) || ! $this->nfArgument( $args['nf'], $type, $masks, $rows, $orders ) ) {
+		if ( array_key_exists( 'nfields', $args ) && null !== $args['nfields'] && array() !== $args['nfields'] ) {
+			if ( ! is_array( $args['nfields'] ) || ! $this->nfieldsArgument( $args['nfields'], $type, $masks, $rows, $orders ) ) {
 				return null;
 			}
 		}
@@ -617,7 +617,7 @@ final class ArgsTranslator {
 	 * @param array<int,array{0:string,1:string}> $orders Replaced when `orderby` is given.
 	 * @return bool False when any part is not understood.
 	 */
-	private function nfArgument( array $nf, string $type, array &$masks, array &$rows, array &$orders ): bool {
+	private function nfieldsArgument( array $nf, string $type, array &$masks, array &$rows, array &$orders ): bool {
 		if ( array() !== array_diff( array_keys( $nf ), array( 'row', 'related', 'orderby', 'count' ) ) ) {
 			return false;
 		}

@@ -7,21 +7,21 @@
 
 declare(strict_types=1);
 
-namespace NF\Definitions;
+namespace NFields\Definitions;
 
 use Closure;
-use NF\Backend\BackendInterface;
-use NF\Install\Upgrader;
+use NFields\Backend\BackendInterface;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * One row per (kind, key) in `nf_definitions`, reached only through the backend adapter. The settings array is stored
+ * One row per (kind, key) in `nfields_definitions`, reached only through the backend adapter. The settings array is stored
  * as JSON text and read back as the same array, including integer keys and nested maps.
  *
  * Every write replaces a version token, kept as the row (`meta`, `version`) of the same table, in the same transaction, so a cache can key on `version()`. While the
  * schema is behind nothing is read or written: reads are empty, writes return false and fire
- * `nf/definitions/write_skipped`.
+ * `nfields/definitions/write_skipped`.
  */
 class DefinitionStore {
 
@@ -54,7 +54,7 @@ class DefinitionStore {
 			return array();
 		}
 		$rows = $this->db->select(
-			'SELECT def_key, active, settings, updated, updated_by FROM ' . $this->db->table( 'nf_definitions' ) . ' WHERE kind = ? ORDER BY def_key',
+			'SELECT def_key, active, settings, updated, updated_by FROM ' . $this->db->table( 'nfields_definitions' ) . ' WHERE kind = ? ORDER BY def_key',
 			array( $kind->value )
 		);
 		$out  = array();
@@ -78,7 +78,7 @@ class DefinitionStore {
 			return $out;
 		}
 		$rows = $this->db->select(
-			'SELECT kind, def_key, active, settings, updated, updated_by FROM ' . $this->db->table( 'nf_definitions' ) . ' WHERE active = 1 ORDER BY kind, def_key'
+			'SELECT kind, def_key, active, settings, updated, updated_by FROM ' . $this->db->table( 'nfields_definitions' ) . ' WHERE active = 1 ORDER BY kind, def_key'
 		);
 		foreach ( $rows as $row ) {
 			$kind = (string) $row['kind'];
@@ -101,7 +101,7 @@ class DefinitionStore {
 			return null;
 		}
 		$rows = $this->db->select(
-			'SELECT def_key, active, settings, updated, updated_by FROM ' . $this->db->table( 'nf_definitions' ) . ' WHERE kind = ? AND def_key = ?',
+			'SELECT def_key, active, settings, updated, updated_by FROM ' . $this->db->table( 'nfields_definitions' ) . ' WHERE kind = ? AND def_key = ?',
 			array( $kind->value, $key )
 		);
 		return isset( $rows[0] ) ? $this->shape( $rows[0] ) : null;
@@ -122,7 +122,7 @@ class DefinitionStore {
 			return false;
 		}
 		if ( ! $this->isCurrent() ) {
-			do_action( 'nf/definitions/write_skipped', $kind->value, $key ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/definitions/write_skipped', $kind->value, $key ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
 		$json = wp_json_encode( $settings );
@@ -134,7 +134,7 @@ class DefinitionStore {
 			$this->db->transaction(
 				function () use ( $kind, $key, $json, $active, $by ): void {
 					$this->db->execute(
-						$this->db->dialect()->upsert( $this->db->table( 'nf_definitions' ), array( 'kind', 'def_key' ), array( 'active', 'settings', 'updated', 'updated_by' ) ),
+						$this->db->dialect()->upsert( $this->db->table( 'nfields_definitions' ), array( 'kind', 'def_key' ), array( 'active', 'settings', 'updated', 'updated_by' ) ),
 						array( $kind->value, $key, $active ? 1 : 0, $json, gmdate( 'Y-m-d H:i:s' ), $by )
 					);
 					$this->bump();
@@ -155,14 +155,14 @@ class DefinitionStore {
 	 */
 	public function delete( DefinitionKind $kind, string $key ): bool {
 		if ( ! $this->isCurrent() ) {
-			do_action( 'nf/definitions/write_skipped', $kind->value, $key ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/definitions/write_skipped', $kind->value, $key ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
 		try {
 			return (bool) $this->db->transaction(
 				function () use ( $kind, $key ): bool {
 					$n = $this->db->execute(
-						'DELETE FROM ' . $this->db->table( 'nf_definitions' ) . ' WHERE kind = ? AND def_key = ?',
+						'DELETE FROM ' . $this->db->table( 'nfields_definitions' ) . ' WHERE kind = ? AND def_key = ?',
 						array( $kind->value, $key )
 					);
 					if ( $n > 0 ) {
@@ -187,7 +187,7 @@ class DefinitionStore {
 			return '';
 		}
 		$rows  = $this->db->select(
-			'SELECT settings FROM ' . $this->db->table( 'nf_definitions' ) . ' WHERE kind = ? AND def_key = ?',
+			'SELECT settings FROM ' . $this->db->table( 'nfields_definitions' ) . ' WHERE kind = ? AND def_key = ?',
 			array( self::VERSION_KIND, self::VERSION_KEY )
 		);
 		$token = isset( $rows[0]['settings'] ) ? json_decode( (string) $rows[0]['settings'], true ) : '';
@@ -202,7 +202,7 @@ class DefinitionStore {
 	 */
 	private function bump(): void {
 		$this->db->execute(
-			$this->db->dialect()->upsert( $this->db->table( 'nf_definitions' ), array( 'kind', 'def_key' ), array( 'active', 'settings', 'updated', 'updated_by' ) ),
+			$this->db->dialect()->upsert( $this->db->table( 'nfields_definitions' ), array( 'kind', 'def_key' ), array( 'active', 'settings', 'updated', 'updated_by' ) ),
 			array( self::VERSION_KIND, self::VERSION_KEY, 0, '"' . bin2hex( random_bytes( 8 ) ) . '"', gmdate( 'Y-m-d H:i:s' ), 0 )
 		);
 	}

@@ -57,7 +57,7 @@ export function createAcfCompat() {
 		);
 
 	const acf = {
-		compat: 'nf',
+		compat: 'nfields',
 		getFields: ( args = {} ) =>
 			all().filter(
 				( f ) =>
@@ -178,14 +178,14 @@ export function createAcfCompat() {
  * @return {Object|null} The controller, or null when ACF's object is in place.
  */
 export function installAcfCompat( win ) {
-	if ( win.acf && win.acf.compat !== 'nf' ) {
+	if ( win.acf && win.acf.compat !== 'nfields' ) {
 		return null;
 	}
-	if ( win.acf?.compat === 'nf' ) {
-		return win.nfAcfCompat ?? null;
+	if ( win.acf?.compat === 'nfields' ) {
+		return win.nfieldsAcfCompat ?? null;
 	}
 	const { acf, controller } = createAcfCompat();
 	win.acf = acf;
-	win.nfAcfCompat = controller;
+	win.nfieldsAcfCompat = controller;
 	return controller;
 }

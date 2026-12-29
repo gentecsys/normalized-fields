@@ -5,7 +5,7 @@ const { login } = require( '../login' );
  * Tools screen. The test site has no ACF, so the port itself is answered here; the PHP tests run it against a real ACF.
  */
 
-const TOOLS = '/wp-admin/admin.php?page=nf&tab=tools';
+const TOOLS = '/wp-admin/admin.php?page=nfields&tab=tools';
 
 const collection = ( key, title, rest = {} ) => ( {
 	key,
@@ -108,7 +108,7 @@ const integrations = ( plugins, approved ) => {
 async function answer( page, state ) {
 	await page.route(
 		( url ) =>
-			decodeURIComponent( url.href ).includes( '/nf/v1/admin/tools/' ),
+			decodeURIComponent( url.href ).includes( '/nfields/v1/admin/tools/' ),
 		( route ) => {
 			const url = decodeURIComponent( route.request().url() );
 			if ( url.includes( '/tools/scan' ) ) {
@@ -189,9 +189,9 @@ test( 'scan, port, reload while it runs, verify', async ( { page } ) => {
 	await page.goto( TOOLS );
 	const port = page.getByRole( 'button', { name: 'Port', exact: true } );
 	const verify = page.getByRole( 'button', { name: 'Verify', exact: true } );
-	const panel = page.locator( '.nf-tools__job' );
+	const panel = page.locator( '.nfields-tools__job' );
 
-	const cards = page.locator( '.nf-tools__card' );
+	const cards = page.locator( '.nfields-tools__card' );
 	await expect( cards ).toHaveCount( 3 );
 	await expect( cards.nth( 0 ) ).toContainText( '12 fields · 2 Series' );
 	await expect( cards.nth( 1 ) ).toContainText( 'sections' );
@@ -271,7 +271,7 @@ test( 'scan, port, reload while it runs, verify', async ( { page } ) => {
 	await expect( panel ).toContainText( 'The status could not be read.', {
 		timeout: 25000,
 	} );
-	await expect( page.locator( '.nf-toast__text' ) ).toHaveCount( 0 );
+	await expect( page.locator( '.nfields-toast__text' ) ).toHaveCount( 0 );
 	expect( state.started ).toEqual( [
 		'port group_a',
 		'verify group_a',
@@ -290,7 +290,7 @@ test( 'the switch panel shows blockers and stores a decision', async ( {
 	await expect(
 		page.getByRole( 'heading', { name: 'Before going standalone' } )
 	).toBeVisible();
-	const cards = page.locator( '.nf-switch__list > li' );
+	const cards = page.locator( '.nfields-switch__list > li' );
 	await expect( cards ).toHaveCount( 2 );
 	await expect( cards.nth( 0 ) ).toContainText(
 		'1 field still needs a decision.'
@@ -313,7 +313,7 @@ test( 'the switch panel shows blockers and stores a decision', async ( {
 		/Decided by Admin on (?!2026-12-20T)/
 	);
 	await expect( cards.nth( 0 ) ).toContainText(
-		'wp nf stage group_a standalone'
+		'wp nfields stage group_a standalone'
 	);
 	await expect( decision ).toBeFocused();
 	expect( state.decided ).toEqual( {
@@ -324,7 +324,7 @@ test( 'the switch panel shows blockers and stores a decision', async ( {
 	// A failed save goes back to the stored decision and says so.
 	state.refuse = true;
 	await decision.selectOption( 'adapter' );
-	await expect( page.locator( '.nf-toast__text' ) ).toHaveText(
+	await expect( page.locator( '.nfields-toast__text' ) ).toHaveText(
 		'The decision could not be saved.'
 	);
 	await expect( decision ).toHaveValue( 'unsupported' );
@@ -368,7 +368,7 @@ test( 'the plugin panel lists known plugins and switches adapters on', async ( {
 	const panel = page.getByRole( 'region', {
 		name: 'Other plugins on this site',
 	} );
-	const cards = panel.locator( '.nf-integrations__card' );
+	const cards = panel.locator( '.nfields-integrations__card' );
 	await expect( cards ).toHaveCount( 3 );
 	// SEO comes before search, whatever the order of the answer.
 	await expect( cards.nth( 0 ) ).toContainText( 'Yoast SEO' );

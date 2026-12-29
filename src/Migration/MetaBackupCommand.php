@@ -1,13 +1,13 @@
 <?php
 /**
- * WP-CLI: wp nf meta-backup (WP 4.4c3).
+ * WP-CLI: wp nfields meta-backup (WP 4.4c3).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -36,9 +36,9 @@ final class MetaBackupCommand {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf meta-backup
-	 *     wp nf meta-backup restore group_5f1a2b
-	 *     wp nf meta-backup delete group_5f1a2b
+	 *     wp nfields meta-backup
+	 *     wp nfields meta-backup restore group_5f1a2b
+	 *     wp nfields meta-backup delete group_5f1a2b
 	 *
 	 * @param string[]                  $args  Positional arguments.
 	 * @param array<string,string|bool> $assoc Options.
@@ -55,7 +55,7 @@ final class MetaBackupCommand {
 			return;
 		}
 		if ( ! in_array( $action, array( 'restore', 'delete' ), true ) || '' === $collection ) {
-			\WP_CLI::error( 'Usage: wp nf meta-backup [list] | restore <collection> | delete <collection>.' );
+			\WP_CLI::error( 'Usage: wp nfields meta-backup [list] | restore <collection> | delete <collection>.' );
 		}
 		if ( 'delete' === $action ) {
 			\WP_CLI::success( sprintf( 'Deleted %d backed-up row(s).', $this->backup->purge( $collection ) ) );
@@ -63,7 +63,7 @@ final class MetaBackupCommand {
 		}
 		$report = $this->backup->restore( $collection );
 		if ( null === $report ) {
-			\WP_CLI::error( 'The NF schema is behind. Run wp nf upgrade first.' );
+			\WP_CLI::error( 'The NF schema is behind. Run wp nfields upgrade first.' );
 		}
 		foreach ( $report['skipped'] as $row ) {
 			\WP_CLI::warning( sprintf( 'Skipped %s of object %d (type %d): %s.', $row['meta_key'], $row['object_id'], $row['object_type'], 'has_value' === $row['reason'] ? 'the key has a value again' : $row['reason'] ) );

@@ -1,6 +1,6 @@
 <?php
 /**
- * Early anonymous guard for the nf/v1 query routes (contracts/rest.md, "Anonymous access and load control").
+ * Early anonymous guard for the nfields/v1 query routes (contracts/rest.md, "Anonymous access and load control").
  *
  * This file is loaded before Composer's autoloader, so it has no dependencies and uses no WordPress function
  * until a response is sent.
@@ -10,7 +10,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * Refuses unknown, dangerous and over-long requests and redirects non-canonical URLs.
@@ -102,8 +102,8 @@ final class Guard {
 		$query   = (string) parse_url( $uri, PHP_URL_QUERY ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
 		parse_str( $query, $params );
 
-		$routed = isset( $params['rest_route'] ) && is_string( $params['rest_route'] ) && 1 === preg_match( '#^[/\\\\]*nf/v1/(query|facets)([/\\\\]|$)#i', rawurldecode( $params['rest_route'] ) );
-		if ( ! $routed && 1 !== preg_match( '#(^|/)nf/v1/(query|facets)/[^/]+/*$#', $decoded ) ) {
+		$routed = isset( $params['rest_route'] ) && is_string( $params['rest_route'] ) && 1 === preg_match( '#^[/\\\\]*nfields/v1/(query|facets)([/\\\\]|$)#i', rawurldecode( $params['rest_route'] ) );
+		if ( ! $routed && 1 !== preg_match( '#(^|/)nfields/v1/(query|facets)/[^/]+/*$#', $decoded ) ) {
 			return null;
 		}
 		if ( 'off' === $mode ) {
@@ -126,7 +126,7 @@ final class Guard {
 			$location = $path . ( '' === $canonical ? '' : '?' . $canonical );
 			return array(
 				'status'   => 308,
-				'code'     => 'nf_rest_canonical',
+				'code'     => 'nfields_rest_canonical',
 				'message'  => 'Redirecting to the canonical URL.',
 				'location' => $location,
 			);
@@ -195,7 +195,7 @@ final class Guard {
 	private static function refuse( string $message ): array {
 		return array(
 			'status'   => 400,
-			'code'     => 'nf_rest_query_not_allowed',
+			'code'     => 'nfields_rest_query_not_allowed',
 			'message'  => $message,
 			'location' => null,
 		);
@@ -207,7 +207,7 @@ final class Guard {
 	 * @return string
 	 */
 	public static function mode(): string {
-		$mode = defined( 'NF_REST_ANONYMOUS_MODE' ) ? NF_REST_ANONYMOUS_MODE : ( function_exists( 'get_option' ) ? get_option( 'nf_rest_anonymous_mode', 'profiles' ) : 'profiles' );
+		$mode = defined( 'NFIELDS_REST_ANONYMOUS_MODE' ) ? NFIELDS_REST_ANONYMOUS_MODE : ( function_exists( 'get_option' ) ? get_option( 'nfields_rest_anonymous_mode', 'profiles' ) : 'profiles' );
 		return in_array( $mode, array( 'profiles', 'open', 'off' ), true ) ? $mode : 'profiles';
 	}
 
@@ -217,7 +217,7 @@ final class Guard {
 	 * @return int
 	 */
 	private static function maxUrl(): int {
-		return defined( 'NF_REST_MAX_URL_LENGTH' ) ? max( 100, (int) NF_REST_MAX_URL_LENGTH ) : self::MAX_URL;
+		return defined( 'NFIELDS_REST_MAX_URL_LENGTH' ) ? max( 100, (int) NFIELDS_REST_MAX_URL_LENGTH ) : self::MAX_URL;
 	}
 
 	/**

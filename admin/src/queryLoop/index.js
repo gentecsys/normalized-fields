@@ -24,10 +24,10 @@ import './query-loop.css';
 
 /*
  * Query Loop (core/query) for NF: one variation per post type that has filterable fields, and an inspector panel that
- * saves its settings as `query.nf`. The server maps the attribute on the front end and in the editor preview, so both
+ * saves its settings as `query.nfields`. The server maps the attribute on the front end and in the editor preview, so both
  * return the same posts in the same order. Per-page and the pager stay core's own controls.
  */
-const postTypes = window.nfQueryLoop?.postTypes ?? [];
+const postTypes = window.nfieldsQueryLoop?.postTypes ?? [];
 
 const OPERATOR_LABELS = {
 	eq: __( 'is', 'normalized-fields' ),
@@ -90,7 +90,7 @@ for ( const type of postTypes ) {
  * @return {Element} Panel.
  */
 function NfPanel( { type, query, setAttributes } ) {
-	const saved = parseNf( query?.nf );
+	const saved = parseNf( query?.nfields );
 	// Rows still without a value live only here; they are saved once complete.
 	const [ conditions, setConditions ] = useState( saved.conditions );
 	const state = { ...saved, conditions };
@@ -104,7 +104,7 @@ function NfPanel( { type, query, setAttributes } ) {
 		setAttributes( {
 			query: {
 				...query,
-				nf: buildNf( next, orderby, order ),
+				nfields: buildNf( next, orderby, order ),
 			},
 		} );
 	};
@@ -137,7 +137,7 @@ function NfPanel( { type, query, setAttributes } ) {
 				return (
 					<fieldset
 						key={ index }
-						className="nf-query-loop__condition"
+						className="nfields-query-loop__condition"
 					>
 						<legend className="screen-reader-text">
 							{ sprintf(
@@ -229,7 +229,7 @@ function NfPanel( { type, query, setAttributes } ) {
 			>
 				{ __( 'Add filter', 'normalized-fields' ) }
 			</Button>
-			<div className="nf-query-loop__sort">
+			<div className="nfields-query-loop__sort">
 				<SelectControl
 					__nextHasNoMarginBottom
 					label={ __( 'Sort by', 'normalized-fields' ) }
@@ -281,7 +281,7 @@ function NfQueryLoopControls( { attributes, setAttributes } ) {
 			return;
 		}
 		previous.current = postType;
-		if ( attributes?.query?.nf ) {
+		if ( attributes?.query?.nfields ) {
 			setAttributes( { query: withoutNf( attributes.query ) } );
 		}
 	}, [ postType, attributes?.query, setAttributes ] );
@@ -319,4 +319,4 @@ const withNfPanel = createHigherOrderComponent(
 	'withNfQueryLoopPanel'
 );
 
-addFilter( 'editor.BlockEdit', 'nf/query-loop-panel', withNfPanel );
+addFilter( 'editor.BlockEdit', 'nfields/query-loop-panel', withNfPanel );

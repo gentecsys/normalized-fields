@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Loading;
+namespace NFields\Loading;
 
 defined( 'ABSPATH' ) || exit;
 

@@ -47,7 +47,9 @@ const initialView = () =>
 
 function Badge( { tone, children } ) {
 	return (
-		<span className={ `nf-badge nf-badge--${ tone }` }>{ children }</span>
+		<span className={ `nfields-badge nfields-badge--${ tone }` }>
+			{ children }
+		</span>
 	);
 }
 
@@ -77,8 +79,8 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 		}
 	};
 	return (
-		<div className="nf-confirm">
-			<p className="nf-confirm__text">
+		<div className="nfields-confirm">
+			<p className="nfields-confirm__text">
 				{ sprintf(
 					/* translators: %s: options page title. */
 					__(
@@ -89,7 +91,7 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 				) }
 			</p>
 			{ item.collections.length > 0 && (
-				<p className="nf-confirm__text">
+				<p className="nfields-confirm__text">
 					{ sprintf(
 						/* translators: %s: collection titles. */
 						__(
@@ -105,7 +107,7 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 					{ error }
 				</Notice>
 			) }
-			<div className="nf-confirm__actions">
+			<div className="nfields-confirm__actions">
 				<Button
 					variant="tertiary"
 					onClick={ closeModal }
@@ -131,12 +133,12 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 
 function TitleLink( { item, onOpen } ) {
 	if ( item.read_only ) {
-		return <span className="nf-collection-title">{ item.title }</span>;
+		return <span className="nfields-collection-title">{ item.title }</span>;
 	}
 	return (
 		<a
-			className="nf-collection-title"
-			href={ `?page=nf&tab=options-pages&options_page=${ encodeURIComponent(
+			className="nfields-collection-title"
+			href={ `?page=nfields&tab=options-pages&options_page=${ encodeURIComponent(
 				item.slug
 			) }` }
 			onClick={ ( event ) => {
@@ -311,7 +313,9 @@ export default function OptionsPagesScreen( { onOpen } ) {
 				enableGlobalSearch: true,
 				enableSorting: false,
 				render: ( { item } ) => (
-					<code className="nf-collection-key">{ item.slug }</code>
+					<code className="nfields-collection-key">
+						{ item.slug }
+					</code>
 				),
 			},
 			{
@@ -320,7 +324,7 @@ export default function OptionsPagesScreen( { onOpen } ) {
 				label: __( 'Parent', 'normalized-fields' ),
 				render: ( { item } ) =>
 					item.parent_label || (
-						<span className="nf-muted">
+						<span className="nfields-muted">
 							{ __( 'Top level', 'normalized-fields' ) }
 						</span>
 					),
@@ -372,7 +376,7 @@ export default function OptionsPagesScreen( { onOpen } ) {
 
 	if ( state.status === 'error' ) {
 		return (
-			<section className="nf-admin__panel">
+			<section className="nfields-admin__panel">
 				<Notice
 					status="error"
 					isDismissible={ false }
@@ -396,8 +400,8 @@ export default function OptionsPagesScreen( { onOpen } ) {
 	const modified = JSON.stringify( view ) !== JSON.stringify( start );
 
 	return (
-		<section className="nf-admin__panel">
-			<div className="nf-list-bar">
+		<section className="nfields-admin__panel">
+			<div className="nfields-list-bar">
 				{ locked ? (
 					<LockedNotice />
 				) : (
@@ -411,7 +415,7 @@ export default function OptionsPagesScreen( { onOpen } ) {
 					</>
 				) }
 			</div>
-			<div className="nf-card">
+			<div className="nfields-card">
 				<DataViews
 					data={ data }
 					fields={ fields }
@@ -433,8 +437,8 @@ export default function OptionsPagesScreen( { onOpen } ) {
 					onReset={ modified ? () => setView( start ) : false }
 					empty={
 						state.items.length > 0 ? (
-							<div className="nf-empty">
-								<p className="nf-empty__title">
+							<div className="nfields-empty">
+								<p className="nfields-empty__title">
 									{ __(
 										'No options pages match',
 										'normalized-fields'
@@ -451,14 +455,14 @@ export default function OptionsPagesScreen( { onOpen } ) {
 								</Button>
 							</div>
 						) : (
-							<div className="nf-empty">
-								<p className="nf-empty__title">
+							<div className="nfields-empty">
+								<p className="nfields-empty__title">
 									{ __(
 										'No options pages yet',
 										'normalized-fields'
 									) }
 								</p>
-								<p className="nf-empty__text">
+								<p className="nfields-empty__text">
 									{ __(
 										'Add a page to keep site-wide values, then show a collection on it with an options page rule.',
 										'normalized-fields'

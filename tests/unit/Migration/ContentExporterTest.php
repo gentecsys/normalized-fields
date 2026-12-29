@@ -5,12 +5,12 @@
  * @package NF
  */
 
-use NF\Migration\ContentExporter;
-use NF\Migration\ContentObjects;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Migration\ContentExporter;
+use NFields\Migration\ContentObjects;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Values by field name, identity manifest, Series rows and the zip.
@@ -36,10 +36,10 @@ class ContentExporterTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		NF\Install\Schema::install();
-		$db     = nf_db();
+		NFields\Install\Schema::install();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t46d%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t46d%' ) );
 		$fields->flush();
 		$fields->register( 'field_t46d_title', 'subtitle', DataTable::Str );
 		$fields->register( 'field_t46d_hero', 'hero', DataTable::Int );
@@ -99,7 +99,7 @@ class ContentExporterTest extends WP_UnitTestCase {
 		$this->store->set( ObjectType::Post, $a, 'field_t46d_title', 'Hello' );
 		$this->store->set( ObjectType::Post, $a, 'field_t46d_hero', 77 );
 		$this->store->setRows( ObjectType::Post, $a, 'field_t46d_rows', array( array( 'text' => 'one' ), array( 'text' => 'two' ) ) );
-		$dir = get_temp_dir() . 'nf-t46d-' . wp_generate_password( 8, false );
+		$dir = get_temp_dir() . 'nfields-t46d-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$only   = array( $a, $b );
 		$lister = static fn( string $t, int $after, int $limit ): array => 'post' === $t ? array_values( array_filter( ContentObjects::list( 'post', $after, max( $limit, 500 ) ), static fn( array $o ): bool => in_array( $o['id'], $only, true ) ) ) : array();
@@ -118,7 +118,7 @@ class ContentExporterTest extends WP_UnitTestCase {
 		$this->assertSame( 't46d-a', $man[0]['slug'] );
 		$this->assertSame( get_post( $a )->guid, $man[0]['guid'] );
 		$meta = json_decode( (string) file_get_contents( $dir . '/manifest.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$this->assertSame( ContentExporter::VERSION, $meta['nf_content_version'] );
+		$this->assertSame( ContentExporter::VERSION, $meta['nfields_content_version'] );
 		$this->assertContains( 'hero', array_column( $meta['fields'], 'name' ) );
 		$this->assertNotContains( 'values-terms.ndjson', $meta['files'] );
 
@@ -136,7 +136,7 @@ class ContentExporterTest extends WP_UnitTestCase {
 	 * Batches: more objects than one batch are all written once, in ID order.
 	 */
 	public function test_batches_cover_every_object(): void {
-		$dir = get_temp_dir() . 'nf-t46d-' . wp_generate_password( 8, false );
+		$dir = get_temp_dir() . 'nfields-t46d-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $dir );
 		$all    = range( 1, 450 );
 		$lister = static function ( string $t, int $after, int $limit ) use ( $all ): array {
@@ -165,7 +165,7 @@ class ContentExporterTest extends WP_UnitTestCase {
 	 * @return array{report:array<string,mixed>,values:array<int,array<string,mixed>>}
 	 */
 	private function exportPosts( array $posts, array $defs ): array {
-		$dir    = get_temp_dir() . 'nf-t46d-' . wp_generate_password( 8, false );
+		$dir    = get_temp_dir() . 'nfields-t46d-' . wp_generate_password( 8, false );
 		$lister = static fn( string $t, int $after, int $limit ): array => 'post' === $t ? array_values( array_filter( ContentObjects::list( 'post', $after, max( $limit, 500 ) ), static fn( array $o ): bool => in_array( $o['id'], $posts, true ) ) ) : array();
 		wp_mkdir_p( $dir );
 		$report = ( new ContentExporter( $this->store, static fn(): array => $defs, $lister ) )->export( $dir, array( 'post' ) );

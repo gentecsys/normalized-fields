@@ -5,8 +5,8 @@
  * @package NF
  */
 
-use NF\Admin\ContentDownload;
-use NF\Migration\ContentPackage;
+use NFields\Admin\ContentDownload;
+use NFields\Migration\ContentPackage;
 
 /**
  * Who may download, the link, the file name and the package written.
@@ -18,8 +18,8 @@ class ContentDownloadTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 	}
 
 	/**
@@ -39,7 +39,7 @@ class ContentDownloadTest extends WP_UnitTestCase {
 	 */
 	public function test_filename(): void {
 		update_option( 'blogname', 'My Site' );
-		$this->assertSame( 'my-site-nf-content-' . gmdate( 'Y-m-d' ) . '.zip', ContentDownload::filename() );
+		$this->assertSame( 'my-site-nfields-content-' . gmdate( 'Y-m-d' ) . '.zip', ContentDownload::filename() );
 	}
 
 	/**
@@ -111,7 +111,7 @@ class ContentDownloadTest extends WP_UnitTestCase {
 		$archive->close();
 		wp_delete_file( $zip );
 
-		$again  = get_temp_dir() . 'nf-t46f-' . wp_generate_password( 8, false ) . '.zip';
+		$again  = get_temp_dir() . 'nfields-t46f-' . wp_generate_password( 8, false ) . '.zip';
 		$report = ContentPackage::build( $again, array( 'post' ) );
 		$this->assertFileExists( $again );
 		$this->assertSame( array( 'post' ), array_keys( $report['counts'] ) );

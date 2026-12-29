@@ -50,8 +50,8 @@ test( 'only full releases are stable', () => {
 } );
 
 test( 'names used by code blocks', () => {
-	const [ php, bash ] = lib.blocks( "```php\n<?php\nadd_filter( 'nf/jobs/budget', fn() => 8 );\nnf_query( 'event' )->whereAny( 'a', [] );\n```\n\n```bash title=\"x\"\nwp nf upgrade\n```" );
-	assert.deepEqual( lib.names( php ), [ [ 'function', 'nf_query' ], [ 'hook', 'nf/jobs/budget' ], [ 'method', 'whereAny' ] ] );
+	const [ php, bash ] = lib.blocks( "```php\n<?php\nadd_filter( 'nfields/jobs/budget', fn() => 8 );\nnfields_query( 'event' )->whereAny( 'a', [] );\n```\n\n```bash title=\"x\"\nwp nfields upgrade\n```" );
+	assert.deepEqual( lib.names( php ), [ [ 'function', 'nfields_query' ], [ 'hook', 'nfields/jobs/budget' ], [ 'method', 'whereAny' ] ] );
 	assert.deepEqual( lib.names( bash ), [ [ 'command', 'upgrade' ] ] );
 	assert.equal( bash.line, 7 );
 } );

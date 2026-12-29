@@ -1,16 +1,16 @@
 <?php
 /**
- * WP-CLI: wp nf ai (WP 4.16b).
+ * WP-CLI: wp nfields ai (WP 4.16b).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
-use NF\Core\Jobs\JobRunner;
-use NF\Plugin;
+use NFields\Core\Jobs\JobRunner;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -59,8 +59,8 @@ final class BulkFillCommand {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf ai fill book --fields=summary --template="Summarise: {post_content}"
-	 *     wp nf ai fill book --fields=summary --template="Summarise: {post_content}" --apply --limit=50
+	 *     wp nfields ai fill book --fields=summary --template="Summarise: {post_content}"
+	 *     wp nfields ai fill book --fields=summary --template="Summarise: {post_content}" --apply --limit=50
 	 *
 	 * @param string[]            $args  Positional arguments.
 	 * @param array<string,mixed> $assoc Flags.
@@ -194,31 +194,31 @@ final class BulkFillCommand {
 			}
 		}
 		if ( in_array( $status, array( 'blocked', 'missing' ), true ) ) {
-			\WP_CLI::error( 'The job cannot run. Update the NF database first (wp nf upgrade).' );
+			\WP_CLI::error( 'The job cannot run. Update the NF database first (wp nfields upgrade).' );
 		}
 		if ( ! in_array( $status, array( 'done', 'failed' ), true ) ) {
-			\WP_CLI::warning( 'The run has not finished. Use wp nf ai resume ' . $id . ' to carry on.' );
+			\WP_CLI::warning( 'The run has not finished. Use wp nfields ai resume ' . $id . ' to carry on.' );
 		}
 		$progress = $this->bulk->status( $id );
 		if ( is_array( $progress ) ) {
 			\WP_CLI::line( $this->summary( $progress ) );
 		}
 		if ( 'failed' === $status ) {
-			\WP_CLI::error( 'The job failed. See wp nf job status ' . $id . '.' );
+			\WP_CLI::error( 'The job failed. See wp nfields job status ' . $id . '.' );
 		}
 		$stopped = is_array( $progress ) ? (string) ( $progress['stopped'] ?? '' ) : '';
 		if ( in_array( $stopped, BulkFillJob::STOPPING, true ) ) {
-			\WP_CLI::error( 'The run stopped: AI cannot be used (' . $stopped . '). Nothing more was sent. Fix it, then run wp nf ai resume ' . $id . '.' );
+			\WP_CLI::error( 'The run stopped: AI cannot be used (' . $stopped . '). Nothing more was sent. Fix it, then run wp nfields ai resume ' . $id . '.' );
 		}
 		if ( 'paused' === $stopped ) {
-			\WP_CLI::success( 'Paused. Run wp nf ai resume ' . $id . ' to carry on.' );
+			\WP_CLI::success( 'Paused. Run wp nfields ai resume ' . $id . ' to carry on.' );
 			return;
 		}
 		if ( is_array( $progress ) && (int) ( $progress['filled'] ?? 0 ) < 1 ) {
 			\WP_CLI::success( 'Run ended. No post was filled, so there is nothing to undo.' );
 			return;
 		}
-		\WP_CLI::success( 'Run ended. Undo with wp nf ai undo ' . $id . '.' );
+		\WP_CLI::success( 'Run ended. Undo with wp nfields ai undo ' . $id . '.' );
 	}
 
 	/**

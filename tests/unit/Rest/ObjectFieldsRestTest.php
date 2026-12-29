@@ -1,17 +1,17 @@
 <?php
 /**
- * Object fields routes for nf/v1 (WP 3.9b).
+ * Object fields routes for nfields/v1 (WP 3.9b).
  *
  * @package NF
  */
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Acf\LocalRegistry;
-use NF\Rest\CollectionsController;
-use NF\Rest\Exposure;
-use NF\Rest\Headers;
-use NF\Rest\ObjectFieldsController;
+use NFields\Acf\LocalRegistry;
+use NFields\Rest\CollectionsController;
+use NFields\Rest\Exposure;
+use NFields\Rest\Headers;
+use NFields\Rest\ObjectFieldsController;
 
 /**
  * GET and PATCH /{type}/{id}/fields with an in-memory value store.
@@ -87,7 +87,7 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 			)
 		);
 		$this->values = array();
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION );
 
 		$read = fn( string $key, mixed $id ): mixed => $this->values[ $id . '|' . $key ] ?? null;
 
@@ -98,10 +98,10 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 
 		$exposure = new Exposure();
 		$this->dropPluginRoutes();
-		( new \NF\Rest\Server(
+		( new \NFields\Rest\Server(
 			new CollectionsController( $r, $exposure ),
 			new ObjectFieldsController( $r, $exposure, new Headers(), $read, $write ),
-			new \NF\Rest\QueryController( $r, $exposure, new Headers() )
+			new \NFields\Rest\QueryController( $r, $exposure, new Headers() )
 		) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		rest_get_server();
@@ -118,7 +118,7 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		foreach ( $wp_filter['rest_api_init']->callbacks as $priority => $callbacks ) {
 			foreach ( $callbacks as $callback ) {
 				$fn = $callback['function'];
-				if ( is_array( $fn ) && $fn[0] instanceof \NF\Rest\Server ) {
+				if ( is_array( $fn ) && $fn[0] instanceof \NFields\Rest\Server ) {
 					remove_action( 'rest_api_init', $fn, $priority );
 				}
 			}
@@ -164,14 +164,14 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$this->put( $id, 'field_a', 'x' );
 		$this->put( $id, 'field_h', 'secret' );
 		$this->put( $id, 'field_rows', array( array( 's1' => 'one', 's2' => 'two' ) ) );
-		$res = $this->call( 'GET', "/nf/v1/post/$id/fields" );
+		$res = $this->call( 'GET', "/nfields/v1/post/$id/fields" );
 		$this->assertSame( 200, $res->get_status() );
 		$data = json_decode( (string) wp_json_encode( $res->get_data() ), true );
 		$this->assertSame( 'x', $data['fields']['a'] );
 		$this->assertArrayNotHasKey( 'h', $data['fields'] );
 		$this->assertSame( array( array( 's1' => 'one' ) ), $data['fields']['rows'] );
 		$this->assertStringContainsString( 'public', (string) $res->get_headers()['Cache-Control'] );
-		$this->assertStringContainsString( "nf-obj-$id", (string) $res->get_headers()['Surrogate-Key'] );
+		$this->assertStringContainsString( "nfields-obj-$id", (string) $res->get_headers()['Surrogate-Key'] );
 	}
 
 	/**
@@ -181,12 +181,12 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$this->boot();
 		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
 		$this->put( $id, 'field_a', 'x' );
-		$data = json_decode( (string) wp_json_encode( $this->call( 'GET', "/nf/v1/post/$id/fields", array( 'fields' => 'a' ) )->get_data() ), true );
+		$data = json_decode( (string) wp_json_encode( $this->call( 'GET', "/nfields/v1/post/$id/fields", array( 'fields' => 'a' ) )->get_data() ), true );
 		$this->assertSame( array( 'a' ), array_keys( $data['fields'] ) );
 		foreach ( array( 'h', 'nope', 'rows.s2' ) as $bad ) {
-			$res = $this->call( 'GET', "/nf/v1/post/$id/fields", array( 'fields' => $bad ) );
+			$res = $this->call( 'GET', "/nfields/v1/post/$id/fields", array( 'fields' => $bad ) );
 			$this->assertSame( 400, $res->get_status(), $bad );
-			$this->assertSame( 'nf_rest_field_not_exposed', $res->get_data()['code'] );
+			$this->assertSame( 'nfields_rest_field_not_exposed', $res->get_data()['code'] );
 		}
 	}
 
@@ -196,21 +196,21 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 	public function test_visibility(): void {
 		$this->boot();
 		$draft = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'draft' ) );
-		$this->assertSame( 401, $this->call( 'GET', "/nf/v1/post/$draft/fields" )->get_status() );
+		$this->assertSame( 401, $this->call( 'GET', "/nfields/v1/post/$draft/fields" )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$res = $this->call( 'GET', "/nf/v1/post/$draft/fields" );
+		$res = $this->call( 'GET', "/nfields/v1/post/$draft/fields" );
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertStringContainsString( 'no-store', (string) $res->get_headers()['Cache-Control'] );
 		wp_set_current_user( 0 );
 
 		$locked = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'pw' ) );
 		$this->put( $locked, 'field_a', 'x' );
-		$data = json_decode( (string) wp_json_encode( $this->call( 'GET', "/nf/v1/post/$locked/fields" )->get_data() ), true );
+		$data = json_decode( (string) wp_json_encode( $this->call( 'GET', "/nfields/v1/post/$locked/fields" )->get_data() ), true );
 		$this->assertSame( array(), $data['fields'] );
 
-		$res = $this->call( 'GET', '/nf/v1/post/99999999/fields' );
+		$res = $this->call( 'GET', '/nfields/v1/post/99999999/fields' );
 		$this->assertSame( 404, $res->get_status() );
-		$this->assertSame( 'nf_rest_object_not_found', $res->get_data()['code'] );
+		$this->assertSame( 'nfields_rest_object_not_found', $res->get_data()['code'] );
 	}
 
 	/**
@@ -220,15 +220,15 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$this->boot();
 		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
 
-		$res = $this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'a' => 'y', 'req' => 'r' ) ) );
+		$res = $this->call( 'PATCH', "/nfields/v1/post/$id/fields", array( 'fields' => array( 'a' => 'y', 'req' => 'r' ) ) );
 		$this->assertSame( 401, $res->get_status() );
 		$this->assertSame( array(), $this->values );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
-		$this->assertSame( 403, $this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'a' => 'y' ) ) )->get_status() );
+		$this->assertSame( 403, $this->call( 'PATCH', "/nfields/v1/post/$id/fields", array( 'fields' => array( 'a' => 'y' ) ) )->get_status() );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$res = $this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'a' => 'y', 'req' => 'r' ) ) );
+		$res = $this->call( 'PATCH', "/nfields/v1/post/$id/fields", array( 'fields' => array( 'a' => 'y', 'req' => 'r' ) ) );
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertSame( 'y', $this->values[ $id . '|field_a' ] );
 		$data = json_decode( (string) wp_json_encode( $res->get_data() ), true );
@@ -247,18 +247,18 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		get_userdata( $editor )->add_cap( 'unfiltered_html', false );
 		wp_set_current_user( $editor );
 		$this->assertFalse( current_user_can( 'unfiltered_html' ) );
-		$res = $this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'a' => $html, 'req' => 'r' ) ) );
+		$res = $this->call( 'PATCH', "/nfields/v1/post/$id/fields", array( 'fields' => array( 'a' => $html, 'req' => 'r' ) ) );
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertStringStartsWith( '<b>x</b>', $this->values[ $id . '|field_a' ] );
 		$this->assertStringNotContainsString( '<script', $this->values[ $id . '|field_a' ] );
 
-		$this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'rows' => array( array( 's1' => $html ) ), 'req' => 'r' ) ) );
+		$this->call( 'PATCH', "/nfields/v1/post/$id/fields", array( 'fields' => array( 'rows' => array( array( 's1' => $html ) ), 'req' => 'r' ) ) );
 		$row = $this->values[ $id . '|field_rows' ][0];
 		$this->assertStringNotContainsString( '<script', (string) ( $row['s1'] ?? $row['field_s1'] ?? '<script' ) );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->assertTrue( current_user_can( 'unfiltered_html' ) );
-		$this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'a' => $html, 'req' => 'r' ) ) );
+		$this->call( 'PATCH', "/nfields/v1/post/$id/fields", array( 'fields' => array( 'a' => $html, 'req' => 'r' ) ) );
 		$this->assertSame( $html, $this->values[ $id . '|field_a' ] );
 	}
 
@@ -276,17 +276,17 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
-		$res = $this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'a' => 'bad', 'req' => '' ) ) );
+		$res = $this->call( 'PATCH', "/nfields/v1/post/$id/fields", array( 'fields' => array( 'a' => 'bad', 'req' => '' ) ) );
 		$this->assertSame( 422, $res->get_status() );
-		$this->assertSame( 'nf_rest_validation_failed', $res->get_data()['code'] );
+		$this->assertSame( 'nfields_rest_validation_failed', $res->get_data()['code'] );
 		$this->assertSame( 'Nope', $res->get_data()['data']['errors']['a'] );
 		$this->assertArrayHasKey( 'req', $res->get_data()['data']['errors'] );
 		$this->assertSame( array(), $this->values );
 
-		$res = $this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'h' => 'x' ) ) );
+		$res = $this->call( 'PATCH', "/nfields/v1/post/$id/fields", array( 'fields' => array( 'h' => 'x' ) ) );
 		$this->assertSame( 400, $res->get_status() );
-		$this->assertSame( 'nf_rest_field_not_exposed', $res->get_data()['code'] );
-		$this->assertSame( 400, $this->call( 'PATCH', "/nf/v1/post/$id/fields", array() )->get_status() );
+		$this->assertSame( 'nfields_rest_field_not_exposed', $res->get_data()['code'] );
+		$this->assertSame( 400, $this->call( 'PATCH', "/nfields/v1/post/$id/fields", array() )->get_status() );
 	}
 
 	/**
@@ -294,10 +294,10 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_options_route(): void {
 		$this->boot();
-		$this->assertSame( 200, $this->call( 'GET', '/nf/v1/options/option/fields' )->get_status() );
-		$this->assertSame( 401, $this->call( 'PATCH', '/nf/v1/options/option/fields', array( 'fields' => array( 'o' => '1' ) ) )->get_status() );
+		$this->assertSame( 200, $this->call( 'GET', '/nfields/v1/options/option/fields' )->get_status() );
+		$this->assertSame( 401, $this->call( 'PATCH', '/nfields/v1/options/option/fields', array( 'fields' => array( 'o' => '1' ) ) )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 200, $this->call( 'PATCH', '/nf/v1/options/option/fields', array( 'fields' => array( 'o' => '1' ) ) )->get_status() );
+		$this->assertSame( 200, $this->call( 'PATCH', '/nfields/v1/options/option/fields', array( 'fields' => array( 'o' => '1' ) ) )->get_status() );
 		$this->assertSame( '1', $this->values['option|field_o'] );
 	}
 
@@ -311,7 +311,7 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 			'onpost' => '55',
 		);
 		foreach ( $pages as $slug => $post_id ) {
-			\NF\Plugin::optionsPageRegistry()->save(
+			\NFields\Plugin::optionsPageRegistry()->save(
 				array(
 					'title'      => $slug,
 					'slug'       => $slug,
@@ -320,9 +320,9 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 				)
 			);
 		}
-		$method = new ReflectionMethod( \NF\Rest\ObjectFieldsController::class, 'resolveOptions' );
-		$allow  = new ReflectionMethod( \NF\Rest\ObjectFieldsController::class, 'optionsAllowed' );
-		$rest   = ( new ReflectionClass( \NF\Rest\ObjectFieldsController::class ) )->newInstanceWithoutConstructor();
+		$method = new ReflectionMethod( \NFields\Rest\ObjectFieldsController::class, 'resolveOptions' );
+		$allow  = new ReflectionMethod( \NFields\Rest\ObjectFieldsController::class, 'optionsAllowed' );
+		$rest   = ( new ReflectionClass( \NFields\Rest\ObjectFieldsController::class ) )->newInstanceWithoutConstructor();
 		$own    = $method->invoke( $rest, 'own' );
 		$onpost = $method->invoke( $rest, 'onpost' );
 		$this->assertSame( 'theme_store', $own['acf_id'] );
@@ -344,10 +344,10 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$this->boot();
 		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$res = $this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'rows' => array( array( 's1' => 'a', 's2' => 'b' ) ) ) ) );
+		$res = $this->call( 'PATCH', "/nfields/v1/post/$id/fields", array( 'fields' => array( 'rows' => array( array( 's1' => 'a', 's2' => 'b' ) ) ) ) );
 		$this->assertSame( 400, $res->get_status() );
 		$this->assertSame( array(), $this->values );
-		$res = $this->call( 'PATCH', "/nf/v1/post/$id/fields", array( 'fields' => array( 'rows' => array( array( 's1' => 'a' ) ) ) ) );
+		$res = $this->call( 'PATCH', "/nfields/v1/post/$id/fields", array( 'fields' => array( 'rows' => array( array( 's1' => 'a' ) ) ) ) );
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertSame( array( array( 's1' => 'a' ) ), $this->values[ $id . '|field_rows' ] );
 	}
@@ -359,7 +359,7 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$this->boot();
 		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_password' => 'pw' ) );
 
-		$res = $this->call( 'GET', "/nf/v1/post/$id/fields" );
+		$res = $this->call( 'GET', "/nfields/v1/post/$id/fields" );
 		$this->assertStringContainsString( 'no-store', (string) $res->get_headers()['Cache-Control'] );
 	}
 
@@ -372,14 +372,14 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$normal = self::factory()->comment->create( array( 'comment_post_ID' => $page, 'comment_approved' => '1' ) );
 		$note   = self::factory()->comment->create( array( 'comment_post_ID' => $page, 'comment_approved' => '1', 'comment_type' => 'note' ) );
 
-		$this->assertSame( 200, $this->call( 'GET', "/nf/v1/comment/$normal/fields" )->get_status() );
-		$this->assertSame( 401, $this->call( 'GET', "/nf/v1/comment/$note/fields" )->get_status() );
+		$this->assertSame( 200, $this->call( 'GET', "/nfields/v1/comment/$normal/fields" )->get_status() );
+		$this->assertSame( 401, $this->call( 'GET', "/nfields/v1/comment/$note/fields" )->get_status() );
 
-		register_post_type( 'nf_private_pt', array( 'public' => false ) );
-		$hidden = self::factory()->post->create( array( 'post_type' => 'nf_private_pt', 'post_status' => 'publish' ) );
+		register_post_type( 'nfields_private_pt', array( 'public' => false ) );
+		$hidden = self::factory()->post->create( array( 'post_type' => 'nfields_private_pt', 'post_status' => 'publish' ) );
 		$onhid  = self::factory()->comment->create( array( 'comment_post_ID' => $hidden, 'comment_approved' => '1' ) );
-		$this->assertSame( 401, $this->call( 'GET', "/nf/v1/comment/$onhid/fields" )->get_status() );
-		unregister_post_type( 'nf_private_pt' );
+		$this->assertSame( 401, $this->call( 'GET', "/nfields/v1/comment/$onhid/fields" )->get_status() );
+		unregister_post_type( 'nfields_private_pt' );
 	}
 
 	/**
@@ -387,9 +387,9 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 	 */
 	public function test_patch_refused_while_schema_is_behind(): void {
 		$this->boot();
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION - 1 );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$res = $this->call( 'PATCH', '/nf/v1/options/option/fields', array( 'fields' => array( 'o' => '1' ) ) );
+		$res = $this->call( 'PATCH', '/nfields/v1/options/option/fields', array( 'fields' => array( 'o' => '1' ) ) );
 		$this->assertSame( 503, $res->get_status() );
 		$this->assertSame( array(), $this->values );
 	}
@@ -401,7 +401,7 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$this->boot();
 		$menu                                 = (int) wp_create_nav_menu( 'Main' );
 		$this->values[ "term_$menu|field_m" ] = 'x';
-		$url                                  = "/nf/v1/term/$menu/fields";
+		$url                                  = "/nfields/v1/term/$menu/fields";
 		$this->assertContains( $this->call( 'GET', $url )->get_status(), array( 401, 403, 404 ) );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
@@ -418,7 +418,7 @@ class ObjectFieldsRestTest extends WP_UnitTestCase {
 		$menu = (int) wp_create_nav_menu( 'Main' );
 		$item = (int) wp_update_nav_menu_item( $menu, 0, array( 'menu-item-title' => 'A', 'menu-item-url' => 'https://example.com/', 'menu-item-status' => 'publish' ) );
 		$this->put( $item, 'field_mi', 'x' );
-		$url = "/nf/v1/post/$item/fields";
+		$url = "/nfields/v1/post/$item/fields";
 		$this->assertContains( $this->call( 'GET', $url )->get_status(), array( 401, 403, 404 ) );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );

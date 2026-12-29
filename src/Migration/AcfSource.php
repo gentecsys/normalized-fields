@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -40,7 +40,7 @@ class AcfSource {
 			if ( ! is_array( $group ) ) {
 				continue;
 			}
-			$group['fields'] = array_values( array_filter( \NF\Plugin::registeredFields( $group ), 'is_array' ) );
+			$group['fields'] = array_values( array_filter( \NFields\Plugin::registeredFields( $group ), 'is_array' ) );
 			$out[]           = $group;
 		}
 		return $out;

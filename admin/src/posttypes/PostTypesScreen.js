@@ -24,7 +24,7 @@ import {
 } from './postTypeHelpers';
 import ListTitle from '../ListTitle';
 
-const BASE = '/nf/v1/admin/post-types';
+const BASE = '/nfields/v1/admin/post-types';
 
 const STATUSES = [
 	{ value: 'active', label: __( 'Active', 'normalized-fields' ) },
@@ -32,12 +32,12 @@ const STATUSES = [
 ];
 
 const SOURCES = [
-	{ value: 'nf', label: __( 'Normalized Fields', 'normalized-fields' ) },
+	{ value: 'nfields', label: __( 'Normalized Fields', 'normalized-fields' ) },
 	{ value: 'code', label: __( 'Registered in code', 'normalized-fields' ) },
 ];
 
 const STATES = [
-	{ value: 'nf', label: __( 'Registered by NF', 'normalized-fields' ) },
+	{ value: 'nfields', label: __( 'Registered by NF', 'normalized-fields' ) },
 	{ value: 'code', label: __( 'Overridden by code', 'normalized-fields' ) },
 	{
 		value: 'code-only',
@@ -72,7 +72,9 @@ const initialView = () =>
 
 function Badge( { tone, children } ) {
 	return (
-		<span className={ `nf-badge nf-badge--${ tone }` }>{ children }</span>
+		<span className={ `nfields-badge nfields-badge--${ tone }` }>
+			{ children }
+		</span>
 	);
 }
 
@@ -141,7 +143,7 @@ function AddModal( { onClose, onCreated, templates, choices } ) {
 			onRequestClose={ onClose }
 			size="medium"
 		>
-			<form onSubmit={ submit } className="nf-post-type-form">
+			<form onSubmit={ submit } className="nfields-post-type-form">
 				<TextControl
 					__nextHasNoMarginBottom
 					__next40pxDefaultSize
@@ -190,7 +192,7 @@ function AddModal( { onClose, onCreated, templates, choices } ) {
 						{ error }
 					</Notice>
 				) }
-				<div className="nf-confirm__actions">
+				<div className="nfields-confirm__actions">
 					<Button
 						variant="tertiary"
 						onClick={ onClose }
@@ -265,8 +267,8 @@ function DeleteModal( { items, closeModal, onDeleted, moveTo } ) {
 	];
 
 	return (
-		<div className="nf-confirm">
-			<p className="nf-confirm__text">
+		<div className="nfields-confirm">
+			<p className="nfields-confirm__text">
 				{ sprintf(
 					/* translators: 1: post type label, 2: post count. */
 					__(
@@ -306,7 +308,7 @@ function DeleteModal( { items, closeModal, onDeleted, moveTo } ) {
 					{ error }
 				</Notice>
 			) }
-			<div className="nf-confirm__actions">
+			<div className="nfields-confirm__actions">
 				<Button
 					variant="tertiary"
 					onClick={ closeModal }
@@ -343,12 +345,14 @@ function DeleteModal( { items, closeModal, onDeleted, moveTo } ) {
  */
 function TitleLink( { item, onOpen } ) {
 	if ( item.source === 'code' ) {
-		return <span className="nf-collection-title">{ item.plural }</span>;
+		return (
+			<span className="nfields-collection-title">{ item.plural }</span>
+		);
 	}
 	return (
 		<a
-			className="nf-collection-title"
-			href={ `?page=nf&tab=post-types&nf_post_type=${ encodeURIComponent(
+			className="nfields-collection-title"
+			href={ `?page=nfields&tab=post-types&nfields_post_type=${ encodeURIComponent(
 				item.key
 			) }` }
 			onClick={ ( event ) => {
@@ -553,7 +557,7 @@ export default function PostTypesScreen( { onOpen } ) {
 				enableGlobalSearch: true,
 				enableSorting: false,
 				render: ( { item } ) => (
-					<code className="nf-collection-key">{ item.key }</code>
+					<code className="nfields-collection-key">{ item.key }</code>
 				),
 			},
 			{
@@ -563,7 +567,9 @@ export default function PostTypesScreen( { onOpen } ) {
 				elements: SOURCES,
 				filterBy: { operators: [ 'isAny' ] },
 				render: ( { item } ) => (
-					<Badge tone={ item.source === 'code' ? 'neutral' : 'nf' }>
+					<Badge
+						tone={ item.source === 'code' ? 'neutral' : 'nfields' }
+					>
 						{
 							SOURCES.find( ( s ) => s.value === item.source )
 								?.label
@@ -588,7 +594,7 @@ export default function PostTypesScreen( { onOpen } ) {
 						<span>
 							<Badge
 								tone={
-									value === 'nf' || value === 'code-only'
+									value === 'nfields' || value === 'code-only'
 										? 'success'
 										: 'warning'
 								}
@@ -596,7 +602,7 @@ export default function PostTypesScreen( { onOpen } ) {
 								{ label }
 							</Badge>
 							{ cause && (
-								<span className="nf-muted nf-post-type-cause">
+								<span className="nfields-muted nfields-post-type-cause">
 									{ cause }
 								</span>
 							) }
@@ -636,7 +642,7 @@ export default function PostTypesScreen( { onOpen } ) {
 
 	if ( state.status === 'error' ) {
 		return (
-			<section className="nf-admin__panel">
+			<section className="nfields-admin__panel">
 				<Notice
 					status="error"
 					isDismissible={ false }
@@ -660,8 +666,8 @@ export default function PostTypesScreen( { onOpen } ) {
 	const modified = JSON.stringify( view ) !== JSON.stringify( start );
 
 	return (
-		<section className="nf-admin__panel">
-			<div className="nf-list-bar">
+		<section className="nfields-admin__panel">
+			<div className="nfields-list-bar">
 				{ locked ? (
 					<LockedNotice />
 				) : (
@@ -675,7 +681,7 @@ export default function PostTypesScreen( { onOpen } ) {
 					</>
 				) }
 			</div>
-			<div className="nf-card">
+			<div className="nfields-card">
 				<DataViews
 					data={ data }
 					fields={ fields }
@@ -697,8 +703,8 @@ export default function PostTypesScreen( { onOpen } ) {
 					onReset={ modified ? () => setView( start ) : false }
 					empty={
 						state.items.length > 0 ? (
-							<div className="nf-empty">
-								<p className="nf-empty__title">
+							<div className="nfields-empty">
+								<p className="nfields-empty__title">
 									{ __(
 										'No post types match',
 										'normalized-fields'
@@ -715,14 +721,14 @@ export default function PostTypesScreen( { onOpen } ) {
 								</Button>
 							</div>
 						) : (
-							<div className="nf-empty">
-								<p className="nf-empty__title">
+							<div className="nfields-empty">
+								<p className="nfields-empty__title">
 									{ __(
 										'No post types yet',
 										'normalized-fields'
 									) }
 								</p>
-								<p className="nf-empty__text">
+								<p className="nfields-empty__text">
 									{ __(
 										'Add a post type for content that is not a post or a page, such as events or team members.',
 										'normalized-fields'

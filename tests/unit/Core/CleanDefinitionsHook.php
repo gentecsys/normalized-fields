@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionReader;
-use NF\Install\Schema;
-use NF\Install\Upgrader;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionReader;
+use NFields\Install\Schema;
+use NFields\Install\Upgrader;
 use PHPUnit\Runner\BeforeTestHook;
 
 /**
@@ -48,7 +48,7 @@ final class CleanDefinitionsHook implements BeforeTestHook {
 	 */
 	private static function count(): int {
 		global $wpdb;
-		return count( (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'nf_' ) . '%' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		return count( (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'nfields_' ) . '%' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
 	/**
@@ -59,7 +59,7 @@ final class CleanDefinitionsHook implements BeforeTestHook {
 	 */
 	public function executeBeforeTest( string $test ): void {
 		global $wpdb;
-		if ( ! function_exists( 'get_option' ) || ! isset( $wpdb ) || ! function_exists( 'nf_db' ) || ! class_exists( DefinitionReader::class ) ) {
+		if ( ! function_exists( 'get_option' ) || ! isset( $wpdb ) || ! function_exists( 'nfields_db' ) || ! class_exists( DefinitionReader::class ) ) {
 			return;
 		}
 		$suppress = $wpdb->suppress_errors( true );
@@ -72,13 +72,13 @@ final class CleanDefinitionsHook implements BeforeTestHook {
 				self::$ready  = true;
 				self::$tables = self::count();
 			}
-			$db = nf_db();
+			$db = nfields_db();
 			foreach ( array( DefinitionKind::Collection, DefinitionKind::OptionsPage ) as $kind ) {
-				$db->execute( 'DELETE FROM ' . $db->table( 'nf_definitions' ) . ' WHERE kind = ' . "'" . $kind->value . "'" );
+				$db->execute( 'DELETE FROM ' . $db->table( 'nfields_definitions' ) . ' WHERE kind = ' . "'" . $kind->value . "'" );
 			}
 			DefinitionReader::forget();
 			// The test before was rolled back: what the field map holds in memory may describe rows that are gone.
-			\NF\Plugin::fields()->flush();
+			\NFields\Plugin::fields()->flush();
 		} catch ( \Throwable $e ) {
 			unset( $e ); // The table does not exist yet.
 		}

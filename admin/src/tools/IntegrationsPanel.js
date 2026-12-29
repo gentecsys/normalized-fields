@@ -12,7 +12,7 @@ import {
 	pluginText,
 } from './integrationHelpers';
 
-const PATH = '/nf/v1/admin/tools/integrations';
+const PATH = '/nfields/v1/admin/tools/integrations';
 
 /**
  * Whether an answer has the scanner report's shape (anything else is shown as a load error, never rendered).
@@ -28,14 +28,14 @@ const isReport = ( data ) =>
 function Plugin( { plugin } ) {
 	const [ tone, label ] = STATUS[ pluginStatus( plugin ) ];
 	return (
-		<li className="nf-card nf-integrations__card">
-			<div className="nf-tools__head">
-				<h4 className="nf-tools__subtitle">{ plugin.label }</h4>
-				<span className={ `nf-badge nf-badge--${ tone }` }>
+		<li className="nfields-card nfields-integrations__card">
+			<div className="nfields-tools__head">
+				<h4 className="nfields-tools__subtitle">{ plugin.label }</h4>
+				<span className={ `nfields-badge nfields-badge--${ tone }` }>
 					{ label }
 				</span>
 			</div>
-			<p className="nf-muted">{ pluginText( plugin ) }</p>
+			<p className="nfields-muted">{ pluginText( plugin ) }</p>
 		</li>
 	);
 }
@@ -47,7 +47,7 @@ function Suggestions( { suggested, busy, onApprove } ) {
 		return null;
 	}
 	return (
-		<div className="nf-tools__row nf-integrations__suggest">
+		<div className="nfields-tools__row nfields-integrations__suggest">
 			{ enable.length > 0 && (
 				<>
 					<p>
@@ -75,7 +75,7 @@ function Suggestions( { suggested, busy, onApprove } ) {
 				</>
 			) }
 			{ mirror.length > 0 && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ sprintf(
 						/* translators: %d: number of fields. */
 						_n(
@@ -110,7 +110,7 @@ export default function IntegrationsPanel() {
 		try {
 			const next = await apiFetch( { path: PATH, method: 'POST' } );
 			if ( ! isReport( next ) ) {
-				throw new Error( 'nf_bad_report' );
+				throw new Error( 'nfields_bad_report' );
 			}
 			setReport( next );
 			const message = __( 'The adapters are on.', 'normalized-fields' );
@@ -132,7 +132,7 @@ export default function IntegrationsPanel() {
 	let body;
 	if ( failed ) {
 		body = (
-			<p className="nf-muted" role="alert">
+			<p className="nfields-muted" role="alert">
 				{ __(
 					'The plugin check could not be loaded. Reload the page to try again.',
 					'normalized-fields'
@@ -143,7 +143,7 @@ export default function IntegrationsPanel() {
 		body = <Spinner />;
 	} else if ( report.plugins.length === 0 ) {
 		body = (
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'None of the plugins NF has compatibility support for is active on this site.',
 					'normalized-fields'
@@ -161,13 +161,13 @@ export default function IntegrationsPanel() {
 				{ byArea( report.plugins ).map( ( [ area, plugins ] ) => (
 					<section
 						key={ area }
-						className="nf-integrations__group"
+						className="nfields-integrations__group"
 						aria-label={ AREAS[ area ] ?? area }
 					>
-						<h3 className="nf-tools__subtitle">
+						<h3 className="nfields-tools__subtitle">
 							{ AREAS[ area ] ?? area }
 						</h3>
-						<ul className="nf-tools__cards">
+						<ul className="nfields-tools__cards">
 							{ plugins.map( ( plugin ) => (
 								<Plugin key={ plugin.key } plugin={ plugin } />
 							) ) }
@@ -180,14 +180,17 @@ export default function IntegrationsPanel() {
 
 	return (
 		<section
-			className="nf-card nf-tools__panel"
-			aria-labelledby="nf-tools-integrations"
+			className="nfields-card nfields-tools__panel"
+			aria-labelledby="nfields-tools-integrations"
 			aria-busy={ ! report && ! failed }
 		>
-			<h2 id="nf-tools-integrations" className="nf-settings__title">
+			<h2
+				id="nfields-tools-integrations"
+				className="nfields-settings__title"
+			>
 				{ __( 'Other plugins on this site', 'normalized-fields' ) }
 			</h2>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'Active plugins NF knows about, and how each one gets field values from NF.',
 					'normalized-fields'

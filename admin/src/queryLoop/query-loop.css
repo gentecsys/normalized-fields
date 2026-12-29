@@ -1,5 +1,5 @@
 /* Query Loop inspector: NF filters and sort. */
-.nf-query-loop__condition {
+.nfields-query-loop__condition {
 	display: grid;
 	gap: 12px;
 	margin: 0 0 16px;
@@ -8,11 +8,11 @@
 	border-bottom: 1px solid #e0e0e0;
 }
 
-.nf-query-loop__condition .components-button.is-link {
+.nfields-query-loop__condition .components-button.is-link {
 	justify-self: start;
 }
 
-.nf-query-loop__sort {
+.nfields-query-loop__sort {
 	display: grid;
 	gap: 12px;
 	margin-top: 20px;

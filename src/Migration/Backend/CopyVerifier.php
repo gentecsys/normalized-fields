@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration\Backend;
+namespace NFields\Migration\Backend;
 
-use NF\Backend\BackendInterface;
+use NFields\Backend\BackendInterface;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -213,7 +213,7 @@ final class CopyVerifier {
 			if ( $fromSrc && in_array( $column, $spec->unsigned, true ) ) {
 				$text = SlotValue::convert( $text, $this->source->name(), $this->target->name() );
 			}
-			if ( 'nf_dec' === $spec->table && 1 === preg_match( '/^-?\d+\.\d+$/', $text ) ) {
+			if ( 'nfields_dec' === $spec->table && 1 === preg_match( '/^-?\d+\.\d+$/', $text ) ) {
 				$text = rtrim( rtrim( $text, '0' ), '.' );
 			}
 			$out[ $column ] = $text;

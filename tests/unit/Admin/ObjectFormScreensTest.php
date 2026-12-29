@@ -7,8 +7,8 @@
 
 declare(strict_types=1);
 
-use NF\Acf\LocalRegistry;
-use NF\Admin\ObjectFormScreens;
+use NFields\Acf\LocalRegistry;
+use NFields\Admin\ObjectFormScreens;
 
 /**
  * Term and user edit screen tests.
@@ -229,7 +229,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'data-type="term"', $html );
 		$this->assertStringContainsString( 'data-id="' . $menu_id . '"', $html );
 		$this->assertStringContainsString( 'data-collection="group_menu"', $html );
-		$this->assertStringContainsString( 'id="nf-menu-fields"', $html );
+		$this->assertStringContainsString( 'id="nfields-menu-fields"', $html );
 
 		$locations_screen = true;
 		ob_start();
@@ -290,8 +290,8 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		$this->assertNotFalse( has_action( 'add_meta_boxes_comment', array( $screens, 'addCommentBoxes' ) ) );
 		global $wp_meta_boxes;
 		$screens->addCommentBoxes( $comment );
-		$this->assertArrayHasKey( 'nf-comment-group_comment', $wp_meta_boxes['comment']['normal']['default'] );
-		$this->assertArrayNotHasKey( 'nf-comment-group_cat', $wp_meta_boxes['comment']['normal']['default'] );
+		$this->assertArrayHasKey( 'nfields-comment-group_comment', $wp_meta_boxes['comment']['normal']['default'] );
+		$this->assertArrayNotHasKey( 'nfields-comment-group_cat', $wp_meta_boxes['comment']['normal']['default'] );
 		ob_start();
 		$screens->renderCommentBox( $comment, array( 'args' => array( 'collection' => 'group_comment' ) ) );
 		$html = (string) ob_get_clean();
@@ -302,7 +302,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 	/**
 	 * Registry and controller with an Add New User collection; writes land in `$this->written`.
 	 *
-	 * @return array{0:ObjectFormScreens,1:\NF\Rest\AdminObjectFormController}
+	 * @return array{0:ObjectFormScreens,1:\NFields\Rest\AdminObjectFormController}
 	 */
 	private function newUserScreens(): array {
 		$r = $this->registry();
@@ -334,7 +334,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 			$this->written[ $id . '|' . $key ] = $value;
 			return true;
 		};
-		$controller    = new \NF\Rest\AdminObjectFormController( $r, new \NF\Rest\Headers(), null, $write );
+		$controller    = new \NFields\Rest\AdminObjectFormController( $r, new \NFields\Rest\Headers(), null, $write );
 		return array( new ObjectFormScreens( $r, $controller ), $controller );
 	}
 
@@ -375,7 +375,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 	 * @return array<string,mixed>
 	 */
 	private function refusedState( string $html ): array {
-		$this->assertSame( 1, preg_match( '/id="nf-refused-values" data-state="([^"]*)"/', $html, $m ) );
+		$this->assertSame( 1, preg_match( '/id="nfields-refused-values" data-state="([^"]*)"/', $html, $m ) );
 		return json_decode( html_entity_decode( $m[1], ENT_QUOTES ), true );
 	}
 
@@ -462,7 +462,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 			$this->written[ $id . '|' . $key ] = $value;
 			return true;
 		};
-		$controller    = new \NF\Rest\AdminObjectFormController( $r, new \NF\Rest\Headers(), null, $write );
+		$controller    = new \NFields\Rest\AdminObjectFormController( $r, new \NFields\Rest\Headers(), null, $write );
 		return new ObjectFormScreens( $r, $controller );
 	}
 
@@ -498,8 +498,8 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 			'objects'  => array( '12' ),
 			'overflow' => false,
 		);
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION - 1 );
-		update_option( \NF\Install\Upgrader::NEEDS_RESYNC, $waiting, false );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION - 1 );
+		update_option( \NFields\Install\Upgrader::NEEDS_RESYNC, $waiting, false );
 		set_current_screen( 'edit-tags' );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$_POST['action'] = 'add-tag';
@@ -508,7 +508,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		$screens->saveNewTerm( 57, 57, 'post_tag' );
 		unset( $_POST['action'], $_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] );
 		$this->assertSame( array( 'term_57|field_tt' => 'hello' ), $this->written );
-		$this->assertSame( $waiting, get_option( \NF\Install\Upgrader::NEEDS_RESYNC ) );
+		$this->assertSame( $waiting, get_option( \NFields\Install\Upgrader::NEEDS_RESYNC ) );
 	}
 
 	/**
@@ -529,7 +529,7 @@ class ObjectFormScreensTest extends WP_UnitTestCase {
 		$_POST[ ObjectFormScreens::NEW_VALUES_FIELD ] = wp_json_encode( array( 'field_tt' => '' ) );
 		$refused                                      = $screens->checkNewTerm( 'Name', 'post_tag' );
 		$this->assertInstanceOf( WP_Error::class, $refused );
-		$this->assertSame( 'nf_field_invalid', $refused->get_error_code() );
+		$this->assertSame( 'nfields_field_invalid', $refused->get_error_code() );
 		$this->assertStringContainsString( 'Normalized Fields', $refused->get_error_message() );
 
 		// Not the Add New form: nothing is checked or written.

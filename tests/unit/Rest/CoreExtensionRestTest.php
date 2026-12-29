@@ -1,18 +1,18 @@
 <?php
 /**
- * Core /wp/v2 `nf` field and `nf` query parameter (WP 3.9f).
+ * Core /wp/v2 `nfields` field and `nfields` query parameter (WP 3.9f).
  *
  * @package NF
  */
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Generic.Formatting.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Acf\LocalRegistry;
-use NF\Rest\CoreExtension;
-use NF\Rest\Exposure;
-use NF\Rest\Headers;
-use NF\Rest\ObjectFieldsController;
-use NF\Rest\QueryController;
+use NFields\Acf\LocalRegistry;
+use NFields\Rest\CoreExtension;
+use NFields\Rest\Exposure;
+use NFields\Rest\Headers;
+use NFields\Rest\ObjectFieldsController;
+use NFields\Rest\QueryController;
 
 /**
  * The extension reads and writes through the same controller as /fields.
@@ -38,7 +38,7 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		wp_set_current_user( 0 );
-		delete_option( 'nf_rest_anonymous_mode' );
+		delete_option( 'nfields_rest_anonymous_mode' );
 		$GLOBALS['wp_rest_server'] = null;
 		parent::tear_down();
 	}
@@ -54,7 +54,7 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 				'title'    => 'Page',
 				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'page' ) ) ),
 				'fields'   => array(
-					array( 'key' => 'field_a', 'name' => 'a', 'type' => 'text', 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => 1 ) ),
+					array( 'key' => 'field_a', 'name' => 'a', 'type' => 'text', 'show_in_rest' => 1, 'nfields' => array( 'rest_filterable' => 1 ) ),
 					array( 'key' => 'field_h', 'name' => 'h', 'type' => 'text' ),
 				),
 			)
@@ -67,8 +67,8 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 				'fields'   => array( array( 'key' => 'field_c', 'name' => 'c', 'type' => 'text', 'show_in_rest' => 1 ) ),
 			)
 		);
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
-		update_option( 'nf_rest_anonymous_mode', 'open' );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION );
+		update_option( 'nfields_rest_anonymous_mode', 'open' );
 		$this->values = array();
 		$read         = fn( string $key, mixed $id ): mixed => $this->values[ $id . '|' . $key ] ?? null;
 		$write        = function ( string $key, mixed $value, mixed $id ): bool {
@@ -96,7 +96,7 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 			foreach ( $wp_filter[ $hook ]->callbacks ?? array() as $priority => $callbacks ) {
 				foreach ( $callbacks as $callback ) {
 					$fn = $callback['function'];
-					if ( is_array( $fn ) && ( $fn[0] instanceof CoreExtension || $fn[0] instanceof \NF\Rest\Server ) ) {
+					if ( is_array( $fn ) && ( $fn[0] instanceof CoreExtension || $fn[0] instanceof \NFields\Rest\Server ) ) {
 						remove_filter( $hook, $fn, $priority );
 					}
 				}
@@ -113,7 +113,7 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 		$this->values[ $id . '|field_a' ] = 'x';
 		$this->values[ $id . '|field_h' ] = 'secret';
 		$response                   = rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/pages/' . $id ) );
-		$this->assertSame( array( 'a' => 'x' ), (array) $response->get_data()['nf'] );
+		$this->assertSame( array( 'a' => 'x' ), (array) $response->get_data()['nfields'] );
 	}
 
 	/**
@@ -124,13 +124,13 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
 
 		$anon = new WP_REST_Request( 'POST', '/wp/v2/pages/' . $id );
-		$anon->set_body_params( array( 'nf' => array( 'a' => 'anon' ) ) );
+		$anon->set_body_params( array( 'nfields' => array( 'a' => 'anon' ) ) );
 		rest_do_request( $anon );
 		$this->assertArrayNotHasKey( $id . '|field_a', $this->values );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$edit = new WP_REST_Request( 'POST', '/wp/v2/pages/' . $id );
-		$edit->set_body_params( array( 'nf' => array( 'a' => 'saved' ) ) );
+		$edit->set_body_params( array( 'nfields' => array( 'a' => 'saved' ) ) );
 		$response = rest_do_request( $edit );
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( 'saved', $this->values[ $id . '|field_a' ] );
@@ -144,14 +144,14 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 		$id = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$edit = new WP_REST_Request( 'POST', '/wp/v2/pages/' . $id );
-		$edit->set_body_params( array( 'nf' => array( 'h' => 'no' ) ) );
+		$edit->set_body_params( array( 'nfields' => array( 'h' => 'no' ) ) );
 		$response = rest_do_request( $edit );
 		$this->assertTrue( $response->is_error() );
 		$this->assertArrayNotHasKey( $id . '|field_h', $this->values );
 	}
 
 	/**
-	 * An anonymous comment through /wp/v2/comments stores no `nf` value.
+	 * An anonymous comment through /wp/v2/comments stores no `nfields` value.
 	 */
 	public function test_anonymous_comment_saves_no_values(): void {
 		$this->boot();
@@ -164,7 +164,7 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 				'content'      => 'Hi',
 				'author_name'  => 'A',
 				'author_email' => 'a@example.org',
-				'nf'           => array( 'c' => 'anon' ),
+				'nfields'           => array( 'c' => 'anon' ),
 			)
 		);
 		$response = rest_do_request( $req );
@@ -174,15 +174,15 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The `nf` query parameter narrows the collection to the matched IDs.
+	 * The `nfields` query parameter narrows the collection to the matched IDs.
 	 */
-	public function test_nf_param_narrows_collection(): void {
+	public function test_nfields_param_narrows_collection(): void {
 		$this->boot();
 		$a = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
 		$b = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
 		$this->matches = array( $b );
 		$req           = new WP_REST_Request( 'GET', '/wp/v2/pages' );
-		$req->set_query_params( array( 'nf' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) );
+		$req->set_query_params( array( 'nfields' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) );
 		$ids = wp_list_pluck( rest_do_request( $req )->get_data(), 'id' );
 		$this->assertSame( array( $b ), $ids );
 		$this->assertNotContains( $a, $ids );
@@ -191,16 +191,16 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 	/**
 	 * No match gives an empty list; a hidden field is refused.
 	 */
-	public function test_nf_param_empty_and_refused(): void {
+	public function test_nfields_param_empty_and_refused(): void {
 		$this->boot();
 		self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
 		$this->matches = array();
 		$req           = new WP_REST_Request( 'GET', '/wp/v2/pages' );
-		$req->set_query_params( array( 'nf' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) );
+		$req->set_query_params( array( 'nfields' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) );
 		$this->assertSame( array(), rest_do_request( $req )->get_data() );
 
 		$bad = new WP_REST_Request( 'GET', '/wp/v2/pages' );
-		$bad->set_query_params( array( 'nf' => array( 'where' => array( 'h' => array( 'eq' => 'x' ) ) ) ) );
+		$bad->set_query_params( array( 'nfields' => array( 'where' => array( 'h' => array( 'eq' => 'x' ) ) ) ) );
 		$this->assertTrue( rest_do_request( $bad )->is_error() );
 	}
 
@@ -224,9 +224,9 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 	 */
 	public function test_anonymous_off_refuses(): void {
 		$this->boot();
-		update_option( 'nf_rest_anonymous_mode', 'off' );
+		update_option( 'nfields_rest_anonymous_mode', 'off' );
 		$req = new WP_REST_Request( 'GET', '/wp/v2/pages' );
-		$req->set_query_params( array( 'nf' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) );
+		$req->set_query_params( array( 'nfields' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) );
 		$this->assertTrue( rest_do_request( $req )->is_error() );
 	}
 
@@ -235,11 +235,11 @@ class CoreExtensionRestTest extends WP_UnitTestCase {
 	 */
 	public function test_match_cap(): void {
 		$this->boot();
-		add_filter( 'nf/rest/core_nf_max_ids', static fn() => 2 );
+		add_filter( 'nfields/rest/core_nfields_max_ids', static fn() => 2 );
 		$this->matches = array( 1, 2, 3 );
 		$req           = new WP_REST_Request( 'GET', '/wp/v2/pages' );
-		$req->set_query_params( array( 'nf' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) );
+		$req->set_query_params( array( 'nfields' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) );
 		$this->assertTrue( rest_do_request( $req )->is_error() );
-		remove_all_filters( 'nf/rest/core_nf_max_ids' );
+		remove_all_filters( 'nfields/rest/core_nfields_max_ids' );
 	}
 }

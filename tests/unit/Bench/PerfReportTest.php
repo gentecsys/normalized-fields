@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 require_once dirname( __DIR__, 3 ) . '/bench/src/PerfReport.php';
 
-use NF\Bench\PerfReport;
+use NFields\Bench\PerfReport;
 
 /**
  * Speed-ups, differing results, and floors.

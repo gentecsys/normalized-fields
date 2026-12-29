@@ -5,16 +5,16 @@
  * @package NF
  */
 
-use NF\Backend\BackendInterface;
-use NF\Backend\DialectInterface;
-use NF\Backend\MysqlBackend;
+use NFields\Backend\BackendInterface;
+use NFields\Backend\DialectInterface;
+use NFields\Backend\MysqlBackend;
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing -- Test double.
 
 /**
  * The same MySQL, with every NF table named with a different prefix: a second backend for the copy.
  */
-final class NF_Test_Copy_Target implements BackendInterface {
+final class NFIELDS_Test_Copy_Target implements BackendInterface {
 
 	public function __construct( private MysqlBackend $inner ) {}
 

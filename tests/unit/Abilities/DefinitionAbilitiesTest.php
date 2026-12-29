@@ -9,15 +9,15 @@ declare(strict_types=1);
 
 require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
 
-use NF\Abilities\DefinitionAbilities;
-use NF\Collections\CollectionRepository;
-use NF\Core\PluginSettings;
-use NF\Definitions\Bundle;
-use NF\PostTypes\PostTypeRegistry;
-use NF\Rest\AdminDefinitionsController;
-use NF\Rest\AdminPostTypesController;
-use NF\Rest\AdminTaxonomiesController;
-use NF\Taxonomies\TaxonomyRegistry;
+use NFields\Abilities\DefinitionAbilities;
+use NFields\Collections\CollectionRepository;
+use NFields\Core\PluginSettings;
+use NFields\Definitions\Bundle;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\Rest\AdminDefinitionsController;
+use NFields\Rest\AdminPostTypesController;
+use NFields\Rest\AdminTaxonomiesController;
+use NFields\Taxonomies\TaxonomyRegistry;
 
 /**
  * Reads match the admin routes, writes need an administrator and the setting, and a dry run changes nothing.
@@ -43,7 +43,7 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 			static function (): void {
 				( new AdminPostTypesController( new PostTypeRegistry() ) )->registerRoutes();
 				( new AdminTaxonomiesController( new TaxonomyRegistry() ) )->registerRoutes();
-				( new AdminDefinitionsController( new Bundle( new PostTypeRegistry(), new TaxonomyRegistry(), NF\Plugin::optionsPageRegistry() ) ) )->registerRoutes();
+				( new AdminDefinitionsController( new Bundle( new PostTypeRegistry(), new TaxonomyRegistry(), NFields\Plugin::optionsPageRegistry() ) ) )->registerRoutes();
 			}
 		);
 		do_action( 'rest_api_init', $wp_rest_server );
@@ -120,13 +120,13 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 			'post-type',
 			array(
 				'settings' => array(
-					'key'      => 'nf_show',
+					'key'      => 'nfields_show',
 					'singular' => 'Show',
 				),
 			)
 		);
 		$this->assertWPError( $out );
-		$this->assertSame( 'nf_abilities_forbidden', $out->get_error_code() );
+		$this->assertSame( 'nfields_abilities_forbidden', $out->get_error_code() );
 		$this->assertWPError( $this->abilities()->call( 'list', 'taxonomy', array() ) );
 		$this->assertSame( $before, $this->state() );
 	}
@@ -141,15 +141,15 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 				$action,
 				'taxonomy',
 				array(
-					'key'      => 'nf_genre',
+					'key'      => 'nfields_genre',
 					'settings' => array(
-						'key'      => 'nf_genre',
+						'key'      => 'nfields_genre',
 						'singular' => 'Genre',
 					),
 				)
 			);
 			$this->assertWPError( $out );
-			$this->assertSame( 'nf_abilities_schema_writes_off', $out->get_error_code() );
+			$this->assertSame( 'nfields_abilities_schema_writes_off', $out->get_error_code() );
 		}
 		$this->assertSame( $before, $this->state() );
 	}
@@ -163,7 +163,7 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 		$users    = array();
 		$payloads = array();
 		add_action(
-			'nf/abilities/write',
+			'nfields/abilities/write',
 			static function ( $user, $type, $key, $data ) use ( &$fired, &$users, &$payloads ): void {
 				$fired[]    = array( $type, $key );
 				$users[]    = array( $user );
@@ -178,34 +178,34 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 			'post-type',
 			array(
 				'settings' => array(
-					'key'      => 'nf_show',
+					'key'      => 'nfields_show',
 					'singular' => 'Show',
 					'plural'   => 'Shows',
 				),
 			)
 		);
 		$this->assertIsArray( $out );
-		$this->assertSame( 'nf_show', $out['key'] );
-		$this->assertSame( $out['singular'], $a->call( 'get', 'post-type', array( 'key' => 'nf_show' ) )['singular'] );
+		$this->assertSame( 'nfields_show', $out['key'] );
+		$this->assertSame( $out['singular'], $a->call( 'get', 'post-type', array( 'key' => 'nfields_show' ) )['singular'] );
 		$list = $a->call( 'list', 'post-type', array() );
-		$this->assertContains( 'nf', array_column( $list['items'], 'source' ) );
+		$this->assertContains( 'nfields', array_column( $list['items'], 'source' ) );
 		$upd = $a->call(
 			'update',
 			'post-type',
 			array(
-				'key'      => 'nf_show',
+				'key'      => 'nfields_show',
 				'settings' => array( 'plural' => 'Many shows' ),
 			)
 		);
 		$this->assertSame( 'Many shows', $upd['plural'] );
-		( new NF\PostTypes\PostTypeRegistrar() )->registerTypes();
-		$post = self::factory()->post->create( array( 'post_type' => 'nf_show' ) );
-		$del  = $a->call( 'delete', 'post-type', array( 'key' => 'nf_show' ) );
-		$this->assertSame( 'nf_show', $del['deleted'] );
+		( new NFields\PostTypes\PostTypeRegistrar() )->registerTypes();
+		$post = self::factory()->post->create( array( 'post_type' => 'nfields_show' ) );
+		$del  = $a->call( 'delete', 'post-type', array( 'key' => 'nfields_show' ) );
+		$this->assertSame( 'nfields_show', $del['deleted'] );
 		$this->assertSame( array( 'publish' => 1 ), $del['kept'] );
-		$this->assertNull( ( new PostTypeRegistry() )->find( 'nf_show' ) );
+		$this->assertNull( ( new PostTypeRegistry() )->find( 'nfields_show' ) );
 		$this->assertNotNull( get_post( $post ) );
-		$this->assertSame( array( 'post_type', 'nf_show' ), $fired[0] );
+		$this->assertSame( array( 'post_type', 'nfields_show' ), $fired[0] );
 		$this->assertCount( 3, $fired );
 		$this->assertSame( array( get_current_user_id() ), array_unique( array_column( $users, 0 ) ) );
 		$this->assertSame( array( 'plural' => 'Many shows' ), $payloads[1] );
@@ -214,12 +214,12 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 			'update',
 			'post-type',
 			array(
-				'key'      => 'nf_show',
+				'key'      => 'nfields_show',
 				'settings' => array( 'plural' => 'x' ),
 			)
 		);
 		$this->assertCount( 3, $fired, 'A refused write fires nothing.' );
-		unregister_post_type( 'nf_show' );
+		unregister_post_type( 'nfields_show' );
 	}
 
 	/**
@@ -233,26 +233,26 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 			'taxonomy',
 			array(
 				'settings' => array(
-					'key'      => 'nf_genre',
+					'key'      => 'nfields_genre',
 					'singular' => 'Genre',
 					'plural'   => 'Genres',
 				),
 			)
 		);
-		$this->assertSame( 'nf_genre', $out['key'] );
-		$this->assertSame( 'Genres', $a->call( 'get', 'taxonomy', array( 'key' => 'nf_genre' ) )['plural'] );
+		$this->assertSame( 'nfields_genre', $out['key'] );
+		$this->assertSame( 'Genres', $a->call( 'get', 'taxonomy', array( 'key' => 'nfields_genre' ) )['plural'] );
 		$upd = $a->call(
 			'update',
 			'taxonomy',
 			array(
-				'key'      => 'nf_genre',
+				'key'      => 'nfields_genre',
 				'settings' => array( 'plural' => 'All genres' ),
 			)
 		);
 		$this->assertSame( 'All genres', $upd['plural'] );
-		$del = $a->call( 'delete', 'taxonomy', array( 'key' => 'nf_genre' ) );
-		$this->assertSame( 'nf_genre', $del['deleted'] );
-		$this->assertNull( ( new TaxonomyRegistry() )->find( 'nf_genre' ) );
+		$del = $a->call( 'delete', 'taxonomy', array( 'key' => 'nfields_genre' ) );
+		$this->assertSame( 'nfields_genre', $del['deleted'] );
+		$this->assertNull( ( new TaxonomyRegistry() )->find( 'nfields_genre' ) );
 	}
 
 	/**
@@ -268,37 +268,37 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 			'taxonomy',
 			array(
 				'settings' => array(
-					'key'        => 'nf_genre',
+					'key'        => 'nfields_genre',
 					'singular'   => 'Genre',
 					'post_types' => array( 'post' ),
 				),
 			)
 		);
 		$this->assertWPError( $bad );
-		$this->assertSame( 'nf_rest_invalid_param', $bad->get_error_code() );
+		$this->assertSame( 'nfields_rest_invalid_param', $bad->get_error_code() );
 		$this->assertSame( array( 'post_types' ), $bad->get_error_data()['unknown'] );
 		$this->assertStringContainsString( 'object_types', $bad->get_error_message() );
 		$this->assertSame( $before, $this->state() );
 
 		( new PostTypeRegistry() )->save(
 			array(
-				'key'      => 'nf_show',
+				'key'      => 'nfields_show',
 				'singular' => 'Show',
 				'plural'   => 'Shows',
 			)
 		);
-		$got           = $a->call( 'get', 'post-type', array( 'key' => 'nf_show' ) );
+		$got           = $a->call( 'get', 'post-type', array( 'key' => 'nfields_show' ) );
 		$got['plural'] = 'Programmes';
 		$upd           = $a->call(
 			'update',
 			'post-type',
 			array(
-				'key'      => 'nf_show',
+				'key'      => 'nfields_show',
 				'settings' => $got,
 			)
 		);
 		$this->assertIsArray( $upd );
-		$this->assertSame( 'Programmes', ( new PostTypeRegistry() )->find( 'nf_show' )['plural'] );
+		$this->assertSame( 'Programmes', ( new PostTypeRegistry() )->find( 'nfields_show' )['plural'] );
 	}
 
 	/**
@@ -308,21 +308,21 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 		$this->allow();
 		$a      = $this->abilities();
 		$before = $this->state();
-		$count  = did_action( 'nf/abilities/write' );
+		$count  = did_action( 'nfields/abilities/write' );
 		$new    = $a->call(
 			'create',
 			'post-type',
 			array(
 				'dry_run'  => true,
 				'settings' => array(
-					'key'      => 'nf_show',
+					'key'      => 'nfields_show',
 					'singular' => 'Show',
 				),
 			)
 		);
 		$this->assertTrue( $new['dry_run'] );
 		$this->assertSame( 'create', $new['action'] );
-		$this->assertSame( 'nf_show', $new['definition']['key'] );
+		$this->assertSame( 'nfields_show', $new['definition']['key'] );
 		$bad = $a->call(
 			'create',
 			'taxonomy',
@@ -338,7 +338,7 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 		$this->assertSame( $before, $this->state() );
 		( new PostTypeRegistry() )->save(
 			array(
-				'key'      => 'nf_show',
+				'key'      => 'nfields_show',
 				'singular' => 'Show',
 				'plural'   => 'Shows',
 			)
@@ -347,25 +347,25 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 			'update',
 			'post-type',
 			array(
-				'key'      => 'nf_show',
+				'key'      => 'nfields_show',
 				'dry_run'  => true,
 				'settings' => array( 'plural' => 'Others' ),
 			)
 		);
 		$this->assertSame( 'update', $upd['action'] );
 		$this->assertContains( 'plural', $upd['changed'] );
-		$this->assertSame( 'Shows', ( new PostTypeRegistry() )->find( 'nf_show' )['plural'] );
+		$this->assertSame( 'Shows', ( new PostTypeRegistry() )->find( 'nfields_show' )['plural'] );
 		$del = $a->call(
 			'delete',
 			'post-type',
 			array(
-				'key'     => 'nf_show',
+				'key'     => 'nfields_show',
 				'dry_run' => true,
 			)
 		);
 		$this->assertTrue( $del['dry_run'] );
-		$this->assertNotNull( ( new PostTypeRegistry() )->find( 'nf_show' ) );
-		$this->assertSame( $count, did_action( 'nf/abilities/write' ) );
+		$this->assertNotNull( ( new PostTypeRegistry() )->find( 'nfields_show' ) );
+		$this->assertSame( $count, did_action( 'nfields/abilities/write' ) );
 	}
 
 	/**
@@ -375,7 +375,7 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 		$this->allow();
 		$a = $this->abilities();
 		$this->assertSame(
-			'nf_definition_read_only',
+			'nfields_definition_read_only',
 			$a->call(
 				'update',
 				'post-type',
@@ -385,8 +385,8 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 				)
 			)->get_error_code()
 		);
-		$this->assertSame( 'nf_definition_read_only', $a->call( 'delete', 'taxonomy', array( 'key' => 'category' ) )->get_error_code() );
-		$this->assertSame( 'nf_definition_not_found', $a->call( 'delete', 'taxonomy', array( 'key' => 'nf_nothing' ) )->get_error_code() );
+		$this->assertSame( 'nfields_definition_read_only', $a->call( 'delete', 'taxonomy', array( 'key' => 'category' ) )->get_error_code() );
+		$this->assertSame( 'nfields_definition_not_found', $a->call( 'delete', 'taxonomy', array( 'key' => 'nfields_nothing' ) )->get_error_code() );
 	}
 
 	/**
@@ -396,14 +396,14 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 		$this->allow();
 		$a = $this->abilities();
 		register_post_type(
-			'nf_codetype',
+			'nfields_codetype',
 			array(
 				'public'  => true,
 				'show_ui' => true,
 			)
 		);
-		$this->assertSame( 'code', $a->call( 'get', 'post-type', array( 'key' => 'nf_codetype' ) )['source'] );
-		unregister_post_type( 'nf_codetype' );
+		$this->assertSame( 'code', $a->call( 'get', 'post-type', array( 'key' => 'nfields_codetype' ) )['source'] );
+		unregister_post_type( 'nfields_codetype' );
 		$this->assertWPError(
 			$a->call(
 				'create',
@@ -419,29 +419,29 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 		);
 		( new PostTypeRegistry() )->save(
 			array(
-				'key'      => 'nf_show',
+				'key'      => 'nfields_show',
 				'singular' => 'Show',
 			)
 		);
-		$this->assertSame( 'nf', $a->call( 'get', 'post-type', array( 'key' => 'nf_show' ) )['source'] );
+		$this->assertSame( 'nfields', $a->call( 'get', 'post-type', array( 'key' => 'nfields_show' ) )['source'] );
 	}
 
 	/**
 	 * The abilities are registered with the Abilities API and refuse a visitor through their permission callback.
 	 */
 	public function test_registered_abilities_use_permission_callbacks(): void {
-		if ( ! function_exists( 'wp_get_ability' ) || null === wp_get_ability( 'nf/list-post-types' ) ) {
+		if ( ! function_exists( 'wp_get_ability' ) || null === wp_get_ability( 'nfields/list-post-types' ) ) {
 			$this->markTestSkipped( 'The abilities are not registered in this run.' );
 		}
 		$this->allow();
-		foreach ( array( 'nf/list-post-types', 'nf/get-taxonomy', 'nf/export-registrations', 'nf/create-post-type', 'nf/delete-taxonomy' ) as $name ) {
+		foreach ( array( 'nfields/list-post-types', 'nfields/get-taxonomy', 'nfields/export-registrations', 'nfields/create-post-type', 'nfields/delete-taxonomy' ) as $name ) {
 			$ability = wp_get_ability( $name );
 			$this->assertNotNull( $ability, $name );
 			wp_set_current_user( 0 );
 			$this->assertNotTrue( $ability->check_permissions( array() ), $name );
 		}
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertArrayHasKey( 'items', wp_get_ability( 'nf/list-post-types' )->execute() );
+		$this->assertArrayHasKey( 'items', wp_get_ability( 'nfields/list-post-types' )->execute() );
 	}
 
 	/**
@@ -450,19 +450,19 @@ class DefinitionAbilitiesTest extends WP_UnitTestCase {
 	public function test_reads_match_admin_routes_and_export(): void {
 		( new PostTypeRegistry() )->save(
 			array(
-				'key'      => 'nf_show',
+				'key'      => 'nfields_show',
 				'singular' => 'Show',
 				'plural'   => 'Shows',
 			)
 		);
 		$a     = $this->abilities();
-		$route = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/admin/post-types/nf_show' ) )->get_data();
-		$this->assertSame( $route, $a->call( 'get', 'post-type', array( 'key' => 'nf_show' ) ) );
-		$json = $a->export( array( 'post_types' => array( 'nf_show' ) ) );
-		$this->assertSame( 'nf_show', $json['post_types'][0]['key'] );
+		$route = rest_do_request( new WP_REST_Request( 'GET', '/nfields/v1/admin/post-types/nfields_show' ) )->get_data();
+		$this->assertSame( $route, $a->call( 'get', 'post-type', array( 'key' => 'nfields_show' ) ) );
+		$json = $a->export( array( 'post_types' => array( 'nfields_show' ) ) );
+		$this->assertSame( 'nfields_show', $json['post_types'][0]['key'] );
 		$this->assertArrayNotHasKey( 'options_pages', $json );
 		$php = $a->export( array( 'format' => 'php' ) );
-		$this->assertStringContainsString( 'nf_show', $php['code'] );
+		$this->assertStringContainsString( 'nfields_show', $php['code'] );
 		wp_set_current_user( 0 );
 		$this->assertWPError( $a->export( array() ) );
 	}

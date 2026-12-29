@@ -5,16 +5,16 @@
  * @package NF
  */
 
-use NF\Backend\MysqlBackend;
-use NF\Install\Upgrader;
-use NF\Outbox\OutboxStore;
-use NF\Outbox\ReconcileJob;
-use NF\Pivot\Pivot;
-use NF\Storage\Archive;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Backend\MysqlBackend;
+use NFields\Install\Upgrader;
+use NFields\Outbox\OutboxStore;
+use NFields\Outbox\ReconcileJob;
+use NFields\Pivot\Pivot;
+use NFields\Storage\Archive;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 require_once dirname( __DIR__ ) . '/Storage/FlakyPgsqlBackend.php';
 
@@ -65,12 +65,12 @@ class ReconcileJobTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		$mysql = new MysqlBackend();
-		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nf_outbox' ) );
-		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t56d%' ) );
-		foreach ( array( 'nf_int', 'nf_dec', 'nf_date', 'nf_str', 'nf_text', 'nf_json', 'nf_rows', 'nf_pivot', 'nf_archive' ) as $table ) {
+		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nfields_outbox' ) );
+		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t56d%' ) );
+		foreach ( array( 'nfields_int', 'nfields_dec', 'nfields_date', 'nfields_str', 'nfields_text', 'nfields_json', 'nfields_rows', 'nfields_pivot', 'nfields_archive' ) as $table ) {
 			$mysql->execute( 'DELETE FROM ' . $mysql->table( $table ) );
 		}
 		$this->db     = new FlakyPgsqlBackend( $mysql );
@@ -113,7 +113,7 @@ class ReconcileJobTest extends WP_UnitTestCase {
 		$fresh = new Store( $this->db, new FieldMap( $this->db ) );
 		$this->assertSame( 'kept', $fresh->get( ObjectType::Post, $live, 'field_t56d_title' ) );
 		$this->assertNull( $fresh->get( ObjectType::Post, 9990001, 'field_t56d_title' ) );
-		$this->assertSame( array(), $this->db->select( 'SELECT object_id FROM ' . $this->db->table( 'nf_int' ) . ' WHERE object_id = ?', array( 9990001 ) ) );
+		$this->assertSame( array(), $this->db->select( 'SELECT object_id FROM ' . $this->db->table( 'nfields_int' ) . ' WHERE object_id = ?', array( 9990001 ) ) );
 		$result = get_option( ReconcileJob::RESULT_OPTION );
 		$this->assertSame( 1, $result['orphans'] );
 		$this->assertSame( 0, $result['failed'] );
@@ -164,7 +164,7 @@ class ReconcileJobTest extends WP_UnitTestCase {
 		$this->pivot->sync( $set, 9990004, $core );
 		$state = $this->runAll();
 		$this->assertSame( 1, $state['removed'] );
-		$left = array_map( 'intval', array_column( $this->db->select( 'SELECT object_id FROM ' . $this->db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $set ) ), 'object_id' ) );
+		$left = array_map( 'intval', array_column( $this->db->select( 'SELECT object_id FROM ' . $this->db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $set ) ), 'object_id' ) );
 		$this->assertSame( array( $live ), $left );
 	}
 
@@ -174,7 +174,7 @@ class ReconcileJobTest extends WP_UnitTestCase {
 	public function test_more_than_one_batch(): void {
 		$count = ReconcileJob::BATCH + 20;
 		for ( $i = 0; $i < $count; $i++ ) {
-			$this->db->execute( 'INSERT INTO ' . $this->db->table( 'nf_int' ) . ' (object_type, object_id, field_id, row_id, position, value) SELECT ?, ?, field_id, 0, 0, 1 FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_key = ?', array( ObjectType::Post->value, 9991000 + $i, 'field_t56d_n' ) );
+			$this->db->execute( 'INSERT INTO ' . $this->db->table( 'nfields_int' ) . ' (object_type, object_id, field_id, row_id, position, value) SELECT ?, ?, field_id, 0, 0, 1 FROM ' . $this->db->table( 'nfields_fields' ) . ' WHERE field_key = ?', array( ObjectType::Post->value, 9991000 + $i, 'field_t56d_n' ) );
 		}
 		$state = $this->runAll();
 		$this->assertSame( $count, $state['removed'] );

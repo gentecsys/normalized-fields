@@ -7,17 +7,17 @@
 
 // phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Formatting,WordPress.Arrays,WordPress.NamingConventions.ValidVariableName,WordPress.PHP.DevelopmentFunctions,WordPress.DB.RestrictedClasses,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL,Universal.Files.SeparateFunctionsFromOO,Universal.NamingConventions.NoReservedKeywordParameterNames,WordPress.WP.AlternativeFunctions,WordPress.NamingConventions.PrefixAllGlobals,WordPress.WP.PostsPerPage,WordPress.PHP.NoSilencedErrors,Generic.CodeAnalysis.AssignmentInCondition -- these tests talk to a PostgreSQL server directly, outside WordPress.
 
-use NF\Backend\Pgsql\ArrayBreakerStore;
-use NF\Backend\Pgsql\CircuitBreaker;
-use NF\Backend\Pgsql\PgsqlConfig;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Backend\PgsqlBackend;
-use NF\Install\Pgsql\PgsqlMigrator;
-use NF\Query\Compiler;
-use NF\Query\Condition;
-use NF\Query\QuerySpec;
-use NF\Storage\DataTable;
-use NF\Storage\ObjectType;
+use NFields\Backend\Pgsql\ArrayBreakerStore;
+use NFields\Backend\Pgsql\CircuitBreaker;
+use NFields\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Backend\PgsqlBackend;
+use NFields\Install\Pgsql\PgsqlMigrator;
+use NFields\Query\Compiler;
+use NFields\Query\Condition;
+use NFields\Query\QuerySpec;
+use NFields\Storage\DataTable;
+use NFields\Storage\ObjectType;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,11 +25,11 @@ use PHPUnit\Framework\TestCase;
  * compiler (plain pages, deferred-join pages, counts). Every answer is compared with an independent evaluator
  * written in PHP that follows the contract's semantics (NULL never matches a comparison, NULLs first when
  * ascending and last when descending, ties on the object ID in the sort's direction), which is the answer
- * MySQL gives for the same statements. Needs NF_PGSQL_DSN, NF_PGSQL_USER and NF_PGSQL_PASSWORD.
+ * MySQL gives for the same statements. Needs NFIELDS_PGSQL_DSN, NFIELDS_PGSQL_USER and NFIELDS_PGSQL_PASSWORD.
  */
 class PgsqlDifferentialTest extends TestCase {
 
-	private const SCHEMA = 'nf_test_differential';
+	private const SCHEMA = 'nfields_test_differential';
 
 	private const PIVOT = 11;
 
@@ -62,15 +62,15 @@ class PgsqlDifferentialTest extends TestCase {
 	private array $rows = array();
 
 	protected function setUp(): void {
-		$dsn = getenv( 'NF_PGSQL_DSN' );
+		$dsn = getenv( 'NFIELDS_PGSQL_DSN' );
 		if ( ! $dsn || ! extension_loaded( 'pdo_pgsql' ) ) {
-			$this->markTestSkipped( 'No PostgreSQL server configured (NF_PGSQL_DSN).' );
+			$this->markTestSkipped( 'No PostgreSQL server configured (NFIELDS_PGSQL_DSN).' );
 		}
 		preg_match( '/host=([^;]+)/', $dsn, $h );
 		preg_match( '/port=(\d+)/', $dsn, $p );
 		preg_match( '/dbname=([^;]+)/', $dsn, $d );
-		$user      = (string) getenv( 'NF_PGSQL_USER' );
-		$password  = (string) getenv( 'NF_PGSQL_PASSWORD' );
+		$user      = (string) getenv( 'NFIELDS_PGSQL_USER' );
+		$password  = (string) getenv( 'NFIELDS_PGSQL_PASSWORD' );
 		$this->pdo = new PDO( $dsn, $user, $password, array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
 		$this->pdo->exec( 'DROP SCHEMA IF EXISTS ' . self::SCHEMA . ' CASCADE' );
 		( new PgsqlMigrator( $this->pdo, self::SCHEMA ) )->run();
@@ -80,7 +80,7 @@ class PgsqlDifferentialTest extends TestCase {
 		$this->rows = $this->dataset();
 		foreach ( $this->rows as $id => $r ) {
 			$this->db->execute(
-				'INSERT INTO ' . $this->db->table( 'nf_pivot' ) . ' (pivot_id, object_id, status, published, i1, n1, t1) VALUES (?, ?, ?, ?, ?, ?, ?)',
+				'INSERT INTO ' . $this->db->table( 'nfields_pivot' ) . ' (pivot_id, object_id, status, published, i1, n1, t1) VALUES (?, ?, ?, ?, ?, ?, ?)',
 				array( self::PIVOT, $id, $r['status'], $r['published'], $r['i1'], $r['n1'], $r['t1'] )
 			);
 		}

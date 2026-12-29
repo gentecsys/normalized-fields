@@ -5,12 +5,12 @@
  * @package NF
  */
 
-use NF\Migration\AcfCopier;
+use NFields\Migration\AcfCopier;
 
 /**
  * Copier double: records calls.
  */
-class NF_Test_Port_Copier extends AcfCopier {
+class NFIELDS_Test_Port_Copier extends AcfCopier {
 
 	/**
 	 * Calls made.

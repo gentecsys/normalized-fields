@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
 defined( 'ABSPATH' ) || exit;
 

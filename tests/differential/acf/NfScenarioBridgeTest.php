@@ -9,13 +9,13 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Acf\MetaInterceptor;
-use NF\Core\Ownership;
-use NF\Core\Stage;
-use NF\Plugin;
-use NF\Storage\ObjectType;
+use NFields\Acf\MetaInterceptor;
+use NFields\Core\Ownership;
+use NFields\Core\Stage;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
 use PHPUnit\Framework\TestCase;
 
 final class NfScenarioBridgeTest extends TestCase {
@@ -47,7 +47,7 @@ final class NfScenarioBridgeTest extends TestCase {
 						array(
 							'param'    => 'post_type',
 							'operator' => '==',
-							'value'    => \NF\Bench\Dataset::POST_TYPE,
+							'value'    => \NFields\Bench\Dataset::POST_TYPE,
 						),
 					),
 				),
@@ -57,7 +57,7 @@ final class NfScenarioBridgeTest extends TestCase {
 			$id          = (int) wp_insert_post(
 				array(
 					'post_title'  => "Bridge {$n}",
-					'post_type'   => \NF\Bench\Dataset::POST_TYPE,
+					'post_type'   => \NFields\Bench\Dataset::POST_TYPE,
 					'post_status' => 'publish',
 				)
 			);
@@ -77,8 +77,8 @@ final class NfScenarioBridgeTest extends TestCase {
 			Plugin::store()->deleteObject( ObjectType::Post, $id );
 			wp_delete_post( $id, true );
 		}
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfbench\\_%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfbench\\_%' ) );
 		Plugin::fields()->flush();
 		wp_cache_flush();
 	}
@@ -108,7 +108,7 @@ final class NfScenarioBridgeTest extends TestCase {
 		wp_cache_flush();
 	}
 
-	public function test_nf_query_corpus_and_bulk_meta_loads(): void {
+	public function test_nfields_query_corpus_and_bulk_meta_loads(): void {
 		$this->delete_owned_rows();
 		$this->assertEquals( ScenarioCorpus::expected_query_results( self::$ids ), ScenarioCorpus::query_results( self::$ids ) );
 		$this->assertSame( array(), ScenarioCorpus::bulk_loaded_keys( self::$ids ), 'A bulk meta cache load brings in no NF-owned key.' );

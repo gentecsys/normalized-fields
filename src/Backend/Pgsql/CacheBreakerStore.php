@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Backend\Pgsql;
+namespace NFields\Backend\Pgsql;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,7 +21,7 @@ final class CacheBreakerStore implements BreakerStoreInterface {
 	/**
 	 * Cache group.
 	 */
-	public const GROUP = 'nf_backend';
+	public const GROUP = 'nfields_backend';
 
 	/**
 	 * Cache key.

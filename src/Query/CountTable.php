@@ -7,22 +7,22 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Backend\BackendInterface;
-use NF\Install\Upgrader;
+use NFields\Backend\BackendInterface;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * `nf_count_cache`, used only when the site has no persistent object cache. One row per filter: a hit only when its
+ * `nfields_count_cache`, used only when the site has no persistent object cache. One row per filter: a hit only when its
  * version equals the pivot set's current write_version and it has not expired, else the last known total. Anonymous
  * requests read but never write, and nothing is read or written while the schema is behind.
  */
 final class CountTable {
 
 	/**
-	 * Seconds a row lives (filter `nf/count_cache/ttl`).
+	 * Seconds a row lives (filter `nfields/count_cache/ttl`).
 	 */
 	private const TTL = 86400;
 
@@ -34,7 +34,7 @@ final class CountTable {
 	/**
 	 * Option holding the time the cleanup was last queued.
 	 */
-	public const CLEANUP_OPTION = 'nf_count_cleanup_at';
+	public const CLEANUP_OPTION = 'nfields_count_cleanup_at';
 
 	/**
 	 * Constructor.
@@ -65,7 +65,7 @@ final class CountTable {
 			return null;
 		}
 		$rows = $this->db->select(
-			'SELECT n FROM ' . $this->db->table( 'nf_count_cache' ) . ' WHERE cache_key = ? AND pivot_id = ? AND version = ? AND expires > ?',
+			'SELECT n FROM ' . $this->db->table( 'nfields_count_cache' ) . ' WHERE cache_key = ? AND pivot_id = ? AND version = ? AND expires > ?',
 			array( sha1( $key ), $pivotId, $version, gmdate( 'Y-m-d H:i:s' ) )
 		);
 		return isset( $rows[0]['n'] ) ? (int) $rows[0]['n'] : null;
@@ -83,7 +83,7 @@ final class CountTable {
 			return null;
 		}
 		$rows = $this->db->select(
-			'SELECT n FROM ' . $this->db->table( 'nf_count_cache' ) . ' WHERE cache_key = ? AND pivot_id = ? AND expires > ?',
+			'SELECT n FROM ' . $this->db->table( 'nfields_count_cache' ) . ' WHERE cache_key = ? AND pivot_id = ? AND expires > ?',
 			array( sha1( $key ), $pivotId, gmdate( 'Y-m-d H:i:s' ) )
 		);
 		return isset( $rows[0]['n'] ) ? (int) $rows[0]['n'] : null;
@@ -104,8 +104,8 @@ final class CountTable {
 		if ( ! $this->enabled() || ! ( $warm || $cli || is_user_logged_in() ) ) {
 			return;
 		}
-		$ttl = max( 60, (int) apply_filters( 'nf/count_cache/ttl', self::TTL ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		$t   = $this->db->table( 'nf_count_cache' );
+		$ttl = max( 60, (int) apply_filters( 'nfields/count_cache/ttl', self::TTL ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$t   = $this->db->table( 'nfields_count_cache' );
 		try {
 			$this->db->execute(
 				$this->db->dialect()->upsert( $t, array( 'cache_key' ), array( 'pivot_id', 'version', 'n', 'expires' ) ),
@@ -117,7 +117,7 @@ final class CountTable {
 		// Queue the cleanup at most once a day, from this writing request (never from an anonymous one).
 		if ( (int) get_option( self::CLEANUP_OPTION, 0 ) < time() - DAY_IN_SECONDS ) {
 			update_option( self::CLEANUP_OPTION, time(), false );
-			\NF\Plugin::jobs()->start( self::CLEANUP );
+			\NFields\Plugin::jobs()->start( self::CLEANUP );
 		}
 	}
 }

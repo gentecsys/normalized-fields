@@ -95,7 +95,7 @@ test( 'formFromPage hides a menu title that repeats the title', () => {
 test( 'parent label and choices', () => {
 	const parents = [
 		{ value: 'options-general.php', label: 'Settings', kind: 'core' },
-		{ value: 'site', label: 'Site', kind: 'nf' },
+		{ value: 'site', label: 'Site', kind: 'nfields' },
 	];
 	assert.equal( parentLabel( '', parents ), '' );
 	assert.equal( parentLabel( 'options-general.php', parents ), 'Settings' );
@@ -107,7 +107,7 @@ test( 'parent label and choices', () => {
 } );
 
 test( 'a saved parent that is gone stays in the choices', () => {
-	const parents = [ { value: 'site', label: 'Site', kind: 'nf' } ];
+	const parents = [ { value: 'site', label: 'Site', kind: 'nfields' } ];
 	assert.deepEqual( parentChoices( parents, 'a', 'gone' )[ 1 ], {
 		value: 'gone',
 		label: 'gone',
@@ -119,7 +119,7 @@ test( 'a saved parent that is gone stays in the choices', () => {
 test( 'admin menus replace the core menus and keep the options pages', () => {
 	const parents = [
 		{ value: 'options-general.php', label: 'Settings', kind: 'core' },
-		{ value: 'site', label: 'Site', kind: 'nf' },
+		{ value: 'site', label: 'Site', kind: 'nfields' },
 	];
 	assert.equal( withAdminMenus( parents, undefined ), parents );
 	assert.deepEqual(

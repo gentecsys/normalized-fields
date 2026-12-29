@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Core\Jobs;
+namespace NFields\Core\Jobs;
 
-use NF\Pivot\Pivot;
+use NFields\Pivot\Pivot;
 
 defined( 'ABSPATH' ) || exit;
 

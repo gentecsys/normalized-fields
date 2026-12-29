@@ -5,18 +5,18 @@
  * @package NF
  */
 
-use NF\Pivot\Pivot;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Term and user sets are rebuilt from core plus the typed tables, reading values with the set's object type.
  */
 class TermUserSetTest extends WP_UnitTestCase {
 
-	private const TAX = 'nf_t30h_tax';
+	private const TAX = 'nfields_t30h_tax';
 
 	/**
 	 * Store.
@@ -39,10 +39,10 @@ class TermUserSetTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		register_taxonomy( self::TAX, 'post', array( 'hierarchical' => true ) );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t30h%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t30h%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t30h_rank', 'rank', DataTable::Int );
@@ -66,8 +66,8 @@ class TermUserSetTest extends WP_UnitTestCase {
 		$this->pivot->assignSlot( $set, 'field_t30h_rank', 'i1' );
 		$this->assertSame( ObjectType::Term, $this->pivot->setType( $set ) );
 		$this->pivot->rebuildFromCore( $set );
-		$db   = nf_db();
-		$rows = $db->select( 'SELECT object_id, parent_id, status, i1 FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id', array( $set ) );
+		$db   = nfields_db();
+		$rows = $db->select( 'SELECT object_id, parent_id, status, i1 FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id', array( $set ) );
 		$by   = array_column( $rows, null, 'object_id' );
 		$this->assertSame( $parent, (int) $by[ $child ]['parent_id'] );
 		$this->assertSame( 7, (int) $by[ $child ]['i1'] );
@@ -84,8 +84,8 @@ class TermUserSetTest extends WP_UnitTestCase {
 		$set = $this->pivot->setId( ObjectType::User, 'user' );
 		$this->pivot->assignSlot( $set, 'field_t30h_rank', 'i1' );
 		$this->pivot->rebuildFromCore( $set );
-		$db  = nf_db();
-		$row = $db->select( 'SELECT i1, published FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $set, $uid ) );
+		$db  = nfields_db();
+		$row = $db->select( 'SELECT i1, published FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $set, $uid ) );
 		$this->assertSame( 3, (int) $row[0]['i1'] );
 		$this->assertNotNull( $row[0]['published'] );
 	}

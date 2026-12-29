@@ -9,8 +9,8 @@ declare(strict_types=1);
 
 require_once dirname( __DIR__, 3 ) . '/bench/src/RegressionGate.php';
 
-use NF\Bench\RegressionGate;
-use NF\Bench\SpikeBenchmark;
+use NFields\Bench\RegressionGate;
+use NFields\Bench\SpikeBenchmark;
 
 /**
  * The gate trips on a speed-up drop over 20%, a result mismatch or a missing query.

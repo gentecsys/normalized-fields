@@ -44,7 +44,7 @@ const DATE_KINDS = {
 
 /**
  * The format a date, date-time or time picker uses while it has none of its own: the global setting, else ACF's
- * default. The server sends the global formats in `window.nfAdmin.site.dateFormats`.
+ * default. The server sends the global formats in `window.nfieldsAdmin.site.dateFormats`.
  *
  * @param {string} type    Field type.
  * @param {string} purpose `display` or `return`.
@@ -57,7 +57,7 @@ export function inheritedDateFormat( type, purpose ) {
 	}
 	const global =
 		( typeof window !== 'undefined' &&
-			window.nfAdmin?.site?.dateFormats?.[ kind ]?.[ purpose ] ) ||
+			window.nfieldsAdmin?.site?.dateFormats?.[ kind ]?.[ purpose ] ) ||
 		'';
 	return global || DATE_DEFAULTS[ type ][ `${ purpose }_format` ];
 }

@@ -5,10 +5,10 @@
  * @package NF
  */
 
-use NF\Core\Jobs\JobInterface;
-use NF\Core\Jobs\JobRunner;
-use NF\Core\Jobs\Scheduler;
-use NF\Install\Upgrader;
+use NFields\Core\Jobs\JobInterface;
+use NFields\Core\Jobs\JobRunner;
+use NFields\Core\Jobs\Scheduler;
+use NFields\Install\Upgrader;
 
 require_once __DIR__ . '/JobRunnerTestJob.php';
 require_once __DIR__ . '/JobRunnerTestFailingJob.php';
@@ -158,7 +158,7 @@ class JobRunnerTest extends WP_UnitTestCase {
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION - 1 );
 		$seen = 0;
 		add_action(
-			'nf/jobs/blocked',
+			'nfields/jobs/blocked',
 			static function () use ( &$seen ): void {
 				++$seen;
 			}
@@ -191,7 +191,7 @@ class JobRunnerTest extends WP_UnitTestCase {
 		$runner = $this->runner_for( $job );
 		$fired  = array();
 		add_action(
-			'nf/jobs/failed',
+			'nfields/jobs/failed',
 			function ( $id, $error ) use ( &$fired ) {
 				$fired[] = array( $id, $error );
 			},

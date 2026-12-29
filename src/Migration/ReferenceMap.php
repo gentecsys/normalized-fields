@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Acf\TypeMap;
+use NFields\Acf\TypeMap;
 
 /**
  * Walks a value by its ACF field definition and maps every reference through the old-to-new ID tables: post

@@ -7,17 +7,17 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
-use NF\Backend\BackendInterface;
-use NF\Core\Ownership;
-use NF\Install\Upgrader;
-use NF\Loading\FieldLoader;
-use NF\Pivot\FieldScope;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Backend\BackendInterface;
+use NFields\Core\Ownership;
+use NFields\Install\Upgrader;
+use NFields\Loading\FieldLoader;
+use NFields\Pivot\FieldScope;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -78,7 +78,7 @@ final class MetaInterceptor {
 	private array $overlays = array();
 
 	/**
-	 * Top-level group-like field names by table prefix (nf_fields table => name => true).
+	 * Top-level group-like field names by table prefix (nfields_fields table => name => true).
 	 *
 	 * @var array<string,array<string,bool>>
 	 */
@@ -177,7 +177,7 @@ final class MetaInterceptor {
 		if ( null !== $this->typeOf ) {
 			return (string) ( $this->typeOf )( $key );
 		}
-		$f                      = \NF\Plugin::registeredField( $key );
+		$f                      = \NFields\Plugin::registeredField( $key );
 		$type                   = is_array( $f ) ? (string) ( $f['type'] ?? '' ) : '';
 		$this->acfTypes[ $key ] = $type;
 		return $type;
@@ -233,8 +233,8 @@ final class MetaInterceptor {
 			add_filter( "update_{$type}_metadata", array( $this, 'update' ), 10, 5 );
 			add_filter( "delete_{$type}_metadata", array( $this, 'delete' ), 10, 5 );
 		}
-		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		add_action( 'nf/ownership/changed', array( $this, 'onOwnershipChanged' ), 10, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/store/changed', array( $this, 'onStoreChanged' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/ownership/changed', array( $this, 'onOwnershipChanged' ), 10, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
@@ -344,7 +344,7 @@ final class MetaInterceptor {
 			$term    = get_term( $id ); // Only a name several fields share needs the taxonomy.
 			$subtype = $term instanceof \WP_Term ? $term->taxonomy : '';
 		}
-		$memo = $this->db->table( 'nf_fields' ) . '|' . $type->value . '|' . $name . '|' . $subtype;
+		$memo = $this->db->table( 'nfields_fields' ) . '|' . $type->value . '|' . $name . '|' . $subtype;
 		if ( FieldMap::generation() !== $this->generation ) {
 			// Fields were registered or flushed since the caches were filled.
 			$this->names      = array();
@@ -520,7 +520,7 @@ final class MetaInterceptor {
 	 * @return array<string,bool>
 	 */
 	private function groupNames(): array {
-		$table = $this->db->table( 'nf_fields' );
+		$table = $this->db->table( 'nfields_fields' );
 		if ( ! isset( $this->groupNames[ $table ] ) ) {
 			$this->groupNames[ $table ] = array();
 			foreach ( FieldMap::topRows( $this->db ) as $name => $rows ) {
@@ -653,7 +653,7 @@ final class MetaInterceptor {
 			$whole  = self::setPath( $whole, $leaf['path'], ( null === $normal || array() === $normal ) ? null : $normal );
 			$this->store->set( $type, $id, $top['key'], $whole );
 		} catch ( \Throwable $e ) {
-			do_action( 'nf/meta/error', $e, $key, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/meta/error', $e, $key, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
 		return $both ? $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev, true ) : true;
@@ -887,7 +887,7 @@ final class MetaInterceptor {
 	 * @return array{key:string,name:string,table:DataTable,multi:bool}|null
 	 */
 	private function subField( string $seriesKey, string $name ): ?array {
-		$memo = 'sub|' . $this->db->table( 'nf_fields' ) . '|' . $seriesKey . '|' . $name;
+		$memo = 'sub|' . $this->db->table( 'nfields_fields' ) . '|' . $seriesKey . '|' . $name;
 		if ( ! array_key_exists( $memo, $this->names ) ) {
 			$rows   = array();
 			$parent = null;
@@ -968,7 +968,7 @@ final class MetaInterceptor {
 	 * @return array<string,array<int,mixed>>
 	 */
 	private function overlay( ObjectType $type, int $id ): array {
-		$fields = $this->db->table( 'nf_fields' );
+		$fields = $this->db->table( 'nfields_fields' );
 		$memo   = $fields . '|' . $type->value . '|' . $id;
 		if ( isset( $this->overlays[ $memo ] ) ) {
 			return $this->overlays[ $memo ];
@@ -1045,7 +1045,7 @@ final class MetaInterceptor {
 	 * @return void
 	 */
 	public function onStoreChanged( mixed $object_type, mixed $object_id ): void {
-		unset( $this->overlays[ $this->db->table( 'nf_fields' ) . '|' . (int) $object_type . '|' . (int) $object_id ] );
+		unset( $this->overlays[ $this->db->table( 'nfields_fields' ) . '|' . (int) $object_type . '|' . (int) $object_id ] );
 	}
 
 	/**
@@ -1119,7 +1119,7 @@ final class MetaInterceptor {
 		}
 		[ $def, $ref ] = $hit;
 		if ( $ref ) {
-			// Field keys live in nf_fields; copied reference rows are discarded, unless ACF's rows are kept current.
+			// Field keys live in nfields_fields; copied reference rows are discarded, unless ACF's rows are kept current.
 			return $this->writesBoth( $def['key'] ) ? $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev ) : true;
 		}
 		$current = $this->store->get( $type, $id, $def['key'] );
@@ -1139,7 +1139,7 @@ final class MetaInterceptor {
 			}
 			$this->store->dropSameName( $type, $id, $def['key'] );
 		} catch ( \Throwable $e ) {
-			do_action( 'nf/meta/error', $e, $key, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/meta/error', $e, $key, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
 		return $this->writesBoth( $def['key'] ) ? $this->alsoCore( $op, $id, $key, $value, $isAdd ? $unique : $prev ) : true;
@@ -1185,14 +1185,14 @@ final class MetaInterceptor {
 	}
 
 	/**
-	 * Refuse a Series write above the ceiling (filter nf/meta/series_row_ceiling); reported on nf/meta/error by the caller.
+	 * Refuse a Series write above the ceiling (filter nfields/meta/series_row_ceiling); reported on nfields/meta/error by the caller.
 	 *
 	 * @param int    $rows      Rows the write would create.
 	 * @param string $seriesKey Series field key.
 	 * @throws \RuntimeException When over the ceiling.
 	 */
 	private function assertWithinCeiling( int $rows, string $seriesKey ): void {
-		$ceiling = max( 1, (int) apply_filters( 'nf/meta/series_row_ceiling', self::SERIES_ROW_CEILING, $seriesKey ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$ceiling = max( 1, (int) apply_filters( 'nfields/meta/series_row_ceiling', self::SERIES_ROW_CEILING, $seriesKey ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		if ( $rows > $ceiling ) {
 			throw new \RuntimeException( esc_html( sprintf( 'Series write of %d rows is over the ceiling of %d.', $rows, $ceiling ) ) );
 		}
@@ -1200,7 +1200,7 @@ final class MetaInterceptor {
 
 	/**
 	 * Raw write of a top-level Series key: the row count (`name`), a scalar sub-field (`name_0_sub`) or one of
-	 * their `_` reference rows (discarded; field keys live in nf_fields). Writes go to NF rows only.
+	 * their `_` reference rows (discarded; field keys live in nfields_fields). Writes go to NF rows only.
 	 *
 	 * @param string     $key    Meta key.
 	 * @param ObjectType $type   Object type.
@@ -1272,7 +1272,7 @@ final class MetaInterceptor {
 				return true;
 			}
 		} catch ( \Throwable $e ) {
-			do_action( 'nf/meta/error', $e, $key, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/meta/error', $e, $key, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
 		return null;
@@ -1280,8 +1280,8 @@ final class MetaInterceptor {
 
 	/**
 	 * Schema behind: refuse a write or delete of an NF-managed name (or its `_name` reference row) until the
-	 * upgrade runs. Uses only nf_fields columns present since schema 1. With no schema installed NF manages
-	 * nothing, and a lookup error lets the write through (reported on nf/meta/error) rather than block all meta.
+	 * upgrade runs. Uses only nfields_fields columns present since schema 1. With no schema installed NF manages
+	 * nothing, and a lookup error lets the write through (reported on nfields/meta/error) rather than block all meta.
 	 *
 	 * @param mixed  $check Short-circuit value.
 	 * @param string $key   Meta key.
@@ -1299,15 +1299,15 @@ final class MetaInterceptor {
 				$names[] = substr( $name, 0, (int) $hit[1] );
 			}
 		}
-		$memo = 'behind|' . $this->db->table( 'nf_fields' ) . '|' . $name;
+		$memo = 'behind|' . $this->db->table( 'nfields_fields' ) . '|' . $name;
 		if ( ! array_key_exists( $memo, $this->managed ) ) {
 			try {
 				$this->managed[ $memo ] = array() !== $this->db->select(
-					'SELECT field_id FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_name IN (' . implode( ',', array_fill( 0, count( $names ), '?' ) ) . ') AND parent_id = 0 LIMIT 1',
+					'SELECT field_id FROM ' . $this->db->table( 'nfields_fields' ) . ' WHERE field_name IN (' . implode( ',', array_fill( 0, count( $names ), '?' ) ) . ') AND parent_id = 0 LIMIT 1',
 					$names
 				);
 			} catch ( \Throwable $e ) {
-				do_action( 'nf/meta/error', $e, $key, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				do_action( 'nfields/meta/error', $e, $key, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				return $check;
 			}
 		}
