@@ -7,13 +7,13 @@
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing
 
-use NF\Compat\SeoAnalysisAdapter;
+use NFields\Compat\SeoAnalysisAdapter;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Detection of Yoast and Rank Math and the settings handed to the editor script.
  *
- * @covers \NF\Compat\SeoAnalysisAdapter
+ * @covers \NFields\Compat\SeoAnalysisAdapter
  */
 class SeoAnalysisAdapterTest extends TestCase {
 

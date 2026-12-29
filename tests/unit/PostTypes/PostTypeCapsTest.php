@@ -9,9 +9,9 @@ declare(strict_types=1);
 
 require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
 
-use NF\PostTypes\PostTypeCaps;
-use NF\PostTypes\PostTypeRegistry;
-use NF\PostTypes\PostTypeValidator;
+use NFields\PostTypes\PostTypeCaps;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\PostTypes\PostTypeValidator;
 
 /**
  * Post type capability grants.
@@ -176,17 +176,17 @@ class PostTypeCapsTest extends WP_UnitTestCase {
 		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 			define( 'WP_UNINSTALL_PLUGIN', 'normalized-fields/normalized-fields.php' );
 		}
-		$gone = array( 'nf_ai_log', 'nf_job_x', 'nf_ai_undo_x_b0', 'nf_ai_bulk_x' );
-		foreach ( array_merge( $gone, array( 'nf_mirror_fields' ) ) as $name ) {
+		$gone = array( 'nfields_ai_log', 'nfields_job_x', 'nfields_ai_undo_x_b0', 'nfields_ai_bulk_x' );
+		foreach ( array_merge( $gone, array( 'nfields_mirror_fields' ) ) as $name ) {
 			update_option( $name, array( 'x' ), false );
 		}
-		wp_schedule_single_event( time() + 60, 'nf_run_job', array( 'x' ) );
+		wp_schedule_single_event( time() + 60, 'nfields_run_job', array( 'x' ) );
 		include dirname( __DIR__, 3 ) . '/uninstall.php';
 		foreach ( $gone as $name ) {
 			$this->assertFalse( get_option( $name ), $name );
 		}
-		$this->assertFalse( wp_next_scheduled( 'nf_run_job', array( 'x' ) ) );
-		$this->assertSame( array( 'x' ), get_option( 'nf_mirror_fields' ), 'Settings that belong to the data stay.' );
+		$this->assertFalse( wp_next_scheduled( 'nfields_run_job', array( 'x' ) ) );
+		$this->assertSame( array( 'x' ), get_option( 'nfields_mirror_fields' ), 'Settings that belong to the data stay.' );
 		$this->assertFalse( get_role( 'editor' )->has_cap( 'edit_nfun_books' ) );
 		$this->assertFalse( get_option( PostTypeCaps::OPTION ) );
 	}
@@ -198,7 +198,7 @@ class PostTypeCapsTest extends WP_UnitTestCase {
 	 */
 	public function test_own_capabilities_over_rest(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/post-types' );
+		$request = new WP_REST_Request( 'POST', '/nfields/v1/admin/post-types' );
 		$request->set_header( 'content-type', 'application/json' );
 		$request->set_body(
 			wp_json_encode(

@@ -29,10 +29,10 @@
 	},
 	"autoload": {
 		"psr-4": {
-			"NF\\": "src/"
+			"NFields\\": "src/"
 		},
 		"files": [
-			"src/functions/nf.php",
+			"src/functions/nfields.php",
 			"src/functions/bindings.php"
 		]
 	},

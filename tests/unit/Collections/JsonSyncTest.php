@@ -5,8 +5,8 @@
  * @package NF
  */
 
-use NF\Collections\CollectionRepository;
-use NF\Collections\JsonSync;
+use NFields\Collections\CollectionRepository;
+use NFields\Collections\JsonSync;
 
 /**
  * Files are written when the sync is on, read back when changed, and never touched when it is off.
@@ -28,8 +28,8 @@ class JsonSyncTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		$this->reset_definitions();
-		$this->dir = get_temp_dir() . 'nf-json-' . wp_generate_password( 8, false );
-		add_filter( 'nf/collections/json_dir', fn() => $this->dir );
+		$this->dir = get_temp_dir() . 'nfields-json-' . wp_generate_password( 8, false );
+		add_filter( 'nfields/collections/json_dir', fn() => $this->dir );
 	}
 
 	/**
@@ -47,8 +47,8 @@ class JsonSyncTest extends WP_UnitTestCase {
 		$this->reset_definitions();
 		delete_option( JsonSync::OPTION );
 		delete_option( JsonSync::HASHES );
-		remove_all_actions( 'nf/collections/saved' );
-		remove_all_actions( 'nf/collections/deleted' );
+		remove_all_actions( 'nfields/collections/saved' );
+		remove_all_actions( 'nfields/collections/deleted' );
 		parent::tear_down();
 	}
 
@@ -60,8 +60,8 @@ class JsonSyncTest extends WP_UnitTestCase {
 	private function sync(): array {
 		$repo = new CollectionRepository();
 		$sync = new JsonSync( $repo );
-		add_action( 'nf/collections/saved', array( $sync, 'onSaved' ) );
-		add_action( 'nf/collections/deleted', array( $sync, 'onDeleted' ) );
+		add_action( 'nfields/collections/saved', array( $sync, 'onSaved' ) );
+		add_action( 'nfields/collections/deleted', array( $sync, 'onDeleted' ) );
 		return array( $sync, $repo );
 	}
 
@@ -106,7 +106,7 @@ class JsonSyncTest extends WP_UnitTestCase {
 		$file = $this->dir . '/group_events.json';
 		$this->assertFileExists( $file );
 		$doc = json_decode( (string) file_get_contents( $file ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$this->assertSame( JsonSync::SCHEMA_VERSION, $doc['nf_schema_version'] );
+		$this->assertSame( JsonSync::SCHEMA_VERSION, $doc['nfields_schema_version'] );
 		$this->assertSame( 'group_events', $doc['collections'][0]['key'] );
 		$repo->delete( 'group_events' );
 		$this->assertFileDoesNotExist( $file );
@@ -193,7 +193,7 @@ class JsonSyncTest extends WP_UnitTestCase {
 		$file = $this->dir . '/group_events.json';
 
 		// The database moves on but the file write fails (simulated by dropping the save hook).
-		remove_all_actions( 'nf/collections/saved' );
+		remove_all_actions( 'nfields/collections/saved' );
 		$repo->save( $this->group( 'Two' ) );
 		$this->assertSame( array(), $sync->import()['imported'] );
 		$this->assertSame( 'Two', $repo->get( 'group_events' )['title'] );
@@ -216,7 +216,7 @@ class JsonSyncTest extends WP_UnitTestCase {
 		list( $sync ) = $this->sync();
 		$fired        = 0;
 		add_action(
-			'nf/collections/saved',
+			'nfields/collections/saved',
 			function () use ( &$fired ) {
 				++$fired;
 			}
@@ -318,10 +318,10 @@ class JsonSyncTest extends WP_UnitTestCase {
 		update_option( JsonSync::OPTION, '1' );
 		list( $sync, $repo ) = $this->sync();
 		$repo->save( $this->priced() );
-		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
-		$def  = \NF\Plugin::fields()->byKey( 'field_syncprice' );
+		( new \NFields\Acf\FieldRegistrar( \NFields\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
+		$def  = \NFields\Plugin::fields()->byKey( 'field_syncprice' );
 		$post = self::factory()->post->create();
-		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '3' ) );
+		nfields_db()->execute( 'INSERT INTO ' . nfields_db()->table( 'nfields_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NFields\Storage\ObjectType::Post->value, $post, $def->id, '3' ) );
 
 		$this->edit_file( 'group_prices', array( 'type' => 'text' ) );
 		$res = $sync->import();
@@ -330,13 +330,13 @@ class JsonSyncTest extends WP_UnitTestCase {
 		$held = $sync->pending()['group_prices'];
 		$this->assertSame( 'type', $held['reason'] );
 		$this->assertSame( 1, $held['fields'][0]['values'] );
-		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $def ), 'Values are still there.' );
+		$this->assertSame( 1, \NFields\Plugin::retype()->valueCount( $def ), 'Values are still there.' );
 		$this->assertSame( array( 'group_prices' ), $sync->import()['pending'], 'Held again on the next read.' );
 
 		$this->assertTrue( $sync->resolve( 'group_prices', true ) );
 		$this->assertSame( 'text', $repo->get( 'group_prices' )['fields'][0]['type'] );
-		$this->assertSame( \NF\Storage\DataTable::Str, \NF\Plugin::fields()->byKey( 'field_syncprice' )->table );
-		$this->assertSame( 0, (int) nf_db()->select( 'SELECT COUNT(*) AS n FROM ' . nf_db()->table( 'nf_dec' ) . ' WHERE field_id = ?', array( $def->id ) )[0]['n'] );
+		$this->assertSame( \NFields\Storage\DataTable::Str, \NFields\Plugin::fields()->byKey( 'field_syncprice' )->table );
+		$this->assertSame( 0, (int) nfields_db()->select( 'SELECT COUNT(*) AS n FROM ' . nfields_db()->table( 'nfields_dec' ) . ' WHERE field_id = ?', array( $def->id ) )[0]['n'] );
 		$this->assertSame( array(), $sync->pending() );
 	}
 
@@ -347,16 +347,16 @@ class JsonSyncTest extends WP_UnitTestCase {
 		update_option( JsonSync::OPTION, '1' );
 		list( $sync, $repo ) = $this->sync();
 		$repo->save( $this->priced() );
-		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
-		$def  = \NF\Plugin::fields()->byKey( 'field_syncprice' );
+		( new \NFields\Acf\FieldRegistrar( \NFields\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
+		$def  = \NFields\Plugin::fields()->byKey( 'field_syncprice' );
 		$post = self::factory()->post->create();
-		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '3' ) );
+		nfields_db()->execute( 'INSERT INTO ' . nfields_db()->table( 'nfields_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NFields\Storage\ObjectType::Post->value, $post, $def->id, '3' ) );
 		$this->edit_file( 'group_prices', array( 'type' => 'text' ) );
 		$sync->import();
 		$this->assertTrue( $sync->resolve( 'group_prices', false ) );
 		$this->assertSame( array(), $sync->import()['pending'] );
 		$this->assertSame( 'number', $repo->get( 'group_prices' )['fields'][0]['type'] );
-		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $def ) );
+		$this->assertSame( 1, \NFields\Plugin::retype()->valueCount( $def ) );
 	}
 
 	/**
@@ -366,10 +366,10 @@ class JsonSyncTest extends WP_UnitTestCase {
 		update_option( JsonSync::OPTION, '1' );
 		list( $sync, $repo ) = $this->sync();
 		$repo->save( $this->priced() );
-		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
+		( new \NFields\Acf\FieldRegistrar( \NFields\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
 		$this->edit_file( 'group_prices', array( 'type' => 'text' ) );
 		$this->assertSame( array( 'group_prices' ), $sync->import()['imported'] );
-		$this->assertSame( \NF\Storage\DataTable::Str, \NF\Plugin::fields()->byKey( 'field_syncprice' )->table );
+		$this->assertSame( \NFields\Storage\DataTable::Str, \NFields\Plugin::fields()->byKey( 'field_syncprice' )->table );
 	}
 
 	/**
@@ -379,20 +379,20 @@ class JsonSyncTest extends WP_UnitTestCase {
 		update_option( JsonSync::OPTION, '1' );
 		list( $sync, $repo ) = $this->sync();
 		$repo->save( $this->priced() );
-		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
-		$def    = \NF\Plugin::fields()->byKey( 'field_syncprice' );
-		$failed = new class( nf_db() ) extends \NF\Definitions\DefinitionStore {
+		( new \NFields\Acf\FieldRegistrar( \NFields\Plugin::fields() ) )->ensure( $this->priced()['fields'][0] );
+		$def    = \NFields\Plugin::fields()->byKey( 'field_syncprice' );
+		$failed = new class( nfields_db() ) extends \NFields\Definitions\DefinitionStore {
 			/**
 			 * Refuse every write.
 			 *
-			 * @param \NF\Definitions\DefinitionKind $kind      Kind.
-			 * @param string                         $key       Key.
-			 * @param array<mixed>                   $settings  Settings.
-			 * @param bool                           $active    Active.
-			 * @param int|null                       $updated_by User id.
+			 * @param \NFields\Definitions\DefinitionKind $kind      Kind.
+			 * @param string                              $key       Key.
+			 * @param array<mixed>                        $settings  Settings.
+			 * @param bool                                $active    Active.
+			 * @param int|null                            $updated_by User id.
 			 * @return bool
 			 */
-			public function put( \NF\Definitions\DefinitionKind $kind, string $key, array $settings, bool $active = true, ?int $updated_by = null ): bool {
+			public function put( \NFields\Definitions\DefinitionKind $kind, string $key, array $settings, bool $active = true, ?int $updated_by = null ): bool {
 				unset( $kind, $key, $settings, $active, $updated_by );
 				return false;
 			}
@@ -400,22 +400,22 @@ class JsonSyncTest extends WP_UnitTestCase {
 
 		$this->edit_file( 'group_prices', array( 'type' => 'text' ) );
 		$file = (string) file_get_contents( $this->dir . '/group_prices.json' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		\NF\Definitions\DefinitionReader::useStore( $failed );
+		\NFields\Definitions\DefinitionReader::useStore( $failed );
 		$res = $sync->import();
 		$this->assertSame( array(), $res['imported'] );
 		$this->assertSame( array( 'group_prices.json' ), $res['errors'] );
 		$this->assertStringEqualsFile( $this->dir . '/group_prices.json', $file );
-		$this->assertSame( $def->table, \NF\Plugin::fields()->byKey( 'field_syncprice' )->table );
+		$this->assertSame( $def->table, \NFields\Plugin::fields()->byKey( 'field_syncprice' )->table );
 
-		\NF\Definitions\DefinitionReader::useStore( null );
+		\NFields\Definitions\DefinitionReader::useStore( null );
 		$post = self::factory()->post->create();
-		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '3' ) );
+		nfields_db()->execute( 'INSERT INTO ' . nfields_db()->table( 'nfields_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NFields\Storage\ObjectType::Post->value, $post, $def->id, '3' ) );
 		$this->assertSame( array( 'group_prices' ), $sync->import()['pending'] );
-		\NF\Definitions\DefinitionReader::useStore( $failed );
+		\NFields\Definitions\DefinitionReader::useStore( $failed );
 		$this->assertFalse( $sync->resolve( 'group_prices', true ) );
-		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $def ) );
+		$this->assertSame( 1, \NFields\Plugin::retype()->valueCount( $def ) );
 		$this->assertArrayHasKey( 'group_prices', $sync->pending() );
-		\NF\Definitions\DefinitionReader::useStore( null );
+		\NFields\Definitions\DefinitionReader::useStore( null );
 	}
 
 	/**

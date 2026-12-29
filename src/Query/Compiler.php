@@ -7,19 +7,19 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Backend\BackendInterface;
-use NF\Install\Upgrader;
-use NF\Pivot\Dictionary;
-use NF\Storage\DataTable;
-use NF\Storage\FieldDef;
-use NF\Storage\ObjectType;
+use NFields\Backend\BackendInterface;
+use NFields\Install\Upgrader;
+use NFields\Pivot\Dictionary;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldDef;
+use NFields\Storage\ObjectType;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Compiles a QuerySpec to one statement on nf_pivot. Handles conditions and sorting on slotted single-valued
+ * Compiles a QuerySpec to one statement on nfields_pivot. Handles conditions and sorting on slotted single-valued
  * fields and the mirrored core columns. Anything else throws UnsupportedQueryException (typed-table probes
  * are WP 3.1b, rows and bitmasks 3.1c). SQL comes only from the dialect; values are always bound.
  */
@@ -81,7 +81,7 @@ final class Compiler {
 	 * @param array<string,array{name:string,table:DataTable,id?:int}>                                  $slots    Pivot::slots() of that set (`id` is needed for bitmask slots).
 	 * @param array<string,FieldDef>                                                                    $fields   Top-level fields by name, for conditions the pivot cannot answer (typed-table probes).
 	 * @param array<string,array{id:int,slots:array<string,array{name:string,table:DataTable,id:int}>}> $rowSlots Row-pivot slots per Series name (series field id and its slots).
-	 * @param array<string,array{rows:int,distinct:int}>                                                $stats    Field statistics by field name (nf_fields row_count, distinct_count); `*` holds the pivot set's object count.
+	 * @param array<string,array{rows:int,distinct:int}>                                                $stats    Field statistics by field name (nfields_fields row_count, distinct_count); `*` holds the pivot set's object count.
 	 * @return CompiledQuery
 	 * @throws UnsupportedQueryException When the pivot cannot answer the query alone.
 	 */
@@ -98,7 +98,7 @@ final class Compiler {
 			}
 		}
 
-		$statuses = array() === $spec->statuses ? array( \NF\Storage\Status::Publish ) : $spec->statuses;
+		$statuses = array() === $spec->statuses ? array( \NFields\Storage\Status::Publish ) : $spec->statuses;
 		$base     = $d->quoteIdentifier( 'pivot_id' ) . ' = ? AND ' . $d->quoteIdentifier( 'status' ) . ' IN (' . implode( ', ', array_fill( 0, count( $statuses ), '?' ) ) . ')';
 		$baseP    = array( $pivotId );
 		foreach ( $statuses as $st ) {
@@ -122,7 +122,7 @@ final class Compiler {
 			'stats'  => $stats,
 			'type'   => $spec->type,
 		);
-		$from       = $this->db->table( 'nf_pivot' );
+		$from       = $this->db->table( 'nfields_pivot' );
 		foreach ( array_merge( $spec->conditions, $spec->masks, $spec->groups ) as $part ) {
 			$names      = $part instanceof ConditionGroup ? $part->fields() : array( $part->field );
 			$conditions = array_merge( $conditions, $names );
@@ -392,10 +392,10 @@ final class Compiler {
 		}
 		$d      = $this->db->dialect();
 		$dir    = 'DESC' === strtoupper( $spec->orders[0][1] ) ? 'DESC' : 'ASC';
-		$pivot  = $this->db->table( 'nf_pivot' );
+		$pivot  = $this->db->table( 'nfields_pivot' );
 		$oid    = $d->quoteIdentifier( 'object_id' );
 		$value  = $d->quoteIdentifier( 'value' );
-		$from   = $this->db->table( 'nf_str' ) . ' AS s ' . $d->indexHint( 's', 'by_value' );
+		$from   = $this->db->table( 'nfields_str' ) . ' AS s ' . $d->indexHint( 's', 'by_value' );
 		$where  = 's.field_id = ? AND s.object_type = ? AND s.row_id = 0 AND s.position = 0';
 		$params = array( $f->id, $spec->type->value );
 		$whole  = array( $where, $params );
@@ -552,7 +552,7 @@ final class Compiler {
 	}
 
 	/**
-	 * Whether an object holds a field saved empty: a marker in nf_json.
+	 * Whether an object holds a field saved empty: a marker in nfields_json.
 	 *
 	 * @param Condition              $c      Condition.
 	 * @param array<string,FieldDef> $fields Fields by name.
@@ -568,7 +568,7 @@ final class Compiler {
 		$params = array_merge( $params, array( $type->value, $fields[ $c->field ]->id ) );
 		$d      = $this->db->dialect();
 		$oid    = $d->quoteIdentifier( 'object_id' );
-		return $oid . ( 'empty' === $c->op ? ' IN' : ' NOT IN' ) . " (SELECT {$oid} FROM " . $this->db->table( 'nf_json' ) . ' WHERE ' . $d->quoteIdentifier( 'object_type' ) . ' = ? AND ' . $d->quoteIdentifier( 'field_id' ) . ' = ? AND ' . $d->quoteIdentifier( 'row_id' ) . ' = 0)';
+		return $oid . ( 'empty' === $c->op ? ' IN' : ' NOT IN' ) . " (SELECT {$oid} FROM " . $this->db->table( 'nfields_json' ) . ' WHERE ' . $d->quoteIdentifier( 'object_type' ) . ' = ? AND ' . $d->quoteIdentifier( 'field_id' ) . ' = ? AND ' . $d->quoteIdentifier( 'row_id' ) . ' = 0)';
 	}
 
 	/**
@@ -665,7 +665,7 @@ final class Compiler {
 	}
 
 	/**
-	 * `EXISTS` on nf_row_pivot for one Series: every condition holds on the same row.
+	 * `EXISTS` on nfields_row_pivot for one Series: every condition holds on the same row.
 	 *
 	 * @param RowCondition                                                                              $r        Condition.
 	 * @param array<string,array{id:int,slots:array<string,array{name:string,table:DataTable,id:int}>}> $rowSlots Row slots per Series name.
@@ -707,7 +707,7 @@ final class Compiler {
 			}
 		}
 		$params = array_merge( $params, $inner );
-		return 'EXISTS (SELECT 1 FROM ' . $this->db->table( 'nf_row_pivot' ) . ' WHERE ' . implode( ' AND ', $parts ) . ')';
+		return 'EXISTS (SELECT 1 FROM ' . $this->db->table( 'nfields_row_pivot' ) . ' WHERE ' . implode( ' AND ', $parts ) . ')';
 	}
 
 	/**
@@ -855,7 +855,7 @@ final class Compiler {
 		$oid  = $d->quoteIdentifier( 'object_id' );
 		$val  = $d->quoteIdentifier( 'value' );
 		$base = $d->quoteIdentifier( 'object_type' ) . ' = ? AND ' . $d->quoteIdentifier( 'field_id' ) . ' = ?';
-		$tbl  = $this->db->table( 'nf_' . $f->table->value );
+		$tbl  = $this->db->table( 'nfields_' . $f->table->value );
 
 		$negate = false;
 		if ( 'null' === $c->op || 'not_null' === $c->op ) {

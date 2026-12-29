@@ -5,13 +5,13 @@
  * @package NF
  */
 
-use NF\Ai\AiService;
-use NF\Ai\AiSettings;
-use NF\Ai\CallLog;
-use NF\Ai\FieldGuard;
-use NF\Ai\ModelInterface;
-use NF\Ai\ResponseValidator;
-use NF\Ai\SchemaBuilder;
+use NFields\Ai\AiService;
+use NFields\Ai\AiSettings;
+use NFields\Ai\CallLog;
+use NFields\Ai\FieldGuard;
+use NFields\Ai\ModelInterface;
+use NFields\Ai\ResponseValidator;
+use NFields\Ai\SchemaBuilder;
 
 /**
  * The AI helpers.
@@ -43,9 +43,9 @@ class AiFoundationTest extends WP_UnitTestCase {
 				'type' => 'user',
 			),
 			array(
-				'name'          => 'notes',
-				'type'          => 'textarea',
-				'nf_ai_exclude' => 1,
+				'name'               => 'notes',
+				'type'               => 'textarea',
+				'nfields_ai_exclude' => 1,
 			),
 			array(
 				'name'    => 'kind',
@@ -203,7 +203,7 @@ class AiFoundationTest extends WP_UnitTestCase {
 		list( $service, $model ) = $this->service( '{}' );
 		$result                  = $service->fill( 'test', 'post', 'post:1', 'p', $this->fields() );
 		$this->assertWPError( $result );
-		$this->assertSame( 'nf_ai_off', $result->get_error_code() );
+		$this->assertSame( 'nfields_ai_off', $result->get_error_code() );
 		$this->assertSame( 0, $model->calls );
 		$this->assertSame( array(), ( new CallLog() )->entries() );
 	}
@@ -221,11 +221,11 @@ class AiFoundationTest extends WP_UnitTestCase {
 		);
 		set_current_screen( 'dashboard' );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 'nf_ai_post_type', $service->fill( 't', 'page', 'page:1', 'p', $this->fields() )->get_error_code() );
+		$this->assertSame( 'nfields_ai_post_type', $service->fill( 't', 'page', 'page:1', 'p', $this->fields() )->get_error_code() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertSame( 'nf_ai_forbidden', $service->fill( 't', 'post', 'post:1', 'p', $this->fields() )->get_error_code() );
+		$this->assertSame( 'nfields_ai_forbidden', $service->fill( 't', 'post', 'post:1', 'p', $this->fields() )->get_error_code() );
 		wp_set_current_user( 0 );
-		$this->assertSame( 'nf_ai_forbidden', $service->fill( 't', 'post', 'post:1', 'p', $this->fields() )->get_error_code() );
+		$this->assertSame( 'nfields_ai_forbidden', $service->fill( 't', 'post', 'post:1', 'p', $this->fields() )->get_error_code() );
 		$this->assertSame( 0, $model->calls );
 	}
 
@@ -242,7 +242,7 @@ class AiFoundationTest extends WP_UnitTestCase {
 		);
 		set_current_screen( 'front' );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 'nf_ai_context', $service->fill( 't', 'post', 'post:1', 'p', $this->fields() )->get_error_code() );
+		$this->assertSame( 'nfields_ai_context', $service->fill( 't', 'post', 'post:1', 'p', $this->fields() )->get_error_code() );
 		$this->assertSame( 0, $model->calls );
 		$this->assertIsArray( $service->fill( 't', 'post', 'post:1', 'p', $this->fields(), true ) );
 	}
@@ -305,7 +305,7 @@ class AiFoundationTest extends WP_UnitTestCase {
 		set_current_screen( 'dashboard' );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->assertWPError( $service->fill( 'fill', 'post', 'post:1', 'p', $this->fields() ) );
-		$this->assertSame( 'nf_ai_invalid_output', ( new CallLog() )->entries()[0]['status'] );
+		$this->assertSame( 'nfields_ai_invalid_output', ( new CallLog() )->entries()[0]['status'] );
 	}
 
 	/**
@@ -367,7 +367,7 @@ class AiFoundationTest extends WP_UnitTestCase {
 		list( $service ) = $this->service( wp_json_encode( array( 'headline' => 'Hi <script>alert(1)</script>' ) ) );
 		$error           = $service->fill( 'fill', 'post', 'post:1', 'p', $fields );
 		$this->assertWPError( $error );
-		$this->assertSame( 'nf_ai_invalid_output', $error->get_error_code() );
+		$this->assertSame( 'nfields_ai_invalid_output', $error->get_error_code() );
 	}
 
 	/**

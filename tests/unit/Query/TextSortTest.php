@@ -9,24 +9,24 @@ declare(strict_types=1);
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing,WordPress.DB.SlowDBQuery,Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,Generic.Commenting.DocComment.MissingShort
 
-use NF\Pivot\Pivot;
-use NF\Query\Hybrid;
-use NF\Query\PreQuery;
-use NF\Query\QueryContext;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Query\Hybrid;
+use NFields\Query\PreQuery;
+use NFields\Query\QueryContext;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Same texts in `wp_postmeta` (key `txcore`, core's answer) and in NF (field `txvenue`); null: saved empty; false: never saved.
  *
- * @covers \NF\Query\Compiler
- * @covers \NF\Query\QueryContext
+ * @covers \NFields\Query\Compiler
+ * @covers \NFields\Query\QueryContext
  */
 final class TextSortTest extends WP_UnitTestCase {
 
-	private const TYPE   = 'nf_tx_item';
+	private const TYPE   = 'nfields_tx_item';
 	private const VALUES = array( 'Zürich', 'apple', null, 'Banana', 'éclair', false, '10', '9', 'zebra', null, 'Ångström', 'mango 2', 'Mango 1', false, 'under_score', '-dash', 'ñandu', 'Über' );
 
 	/** @var Store */
@@ -40,11 +40,11 @@ final class TextSortTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t323j%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t323j%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t323j_venue', 'txvenue', DataTable::Str );
@@ -52,7 +52,7 @@ final class TextSortTest extends WP_UnitTestCase {
 		$this->store = new Store( $db, $fields );
 		$pivot       = new Pivot( $db, $fields, $this->store );
 		$pid         = $pivot->setId( ObjectType::Post, self::TYPE );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
 		foreach ( self::VALUES as $i => $v ) {
 			$id              = self::factory()->post->create( array( 'post_type' => self::TYPE, 'post_title' => (string) $v . ' ' . ( 99 - $i ) ) );
 			$this->ids[ $i ] = $id;
@@ -95,7 +95,7 @@ final class TextSortTest extends WP_UnitTestCase {
 	private function values( array $args, string $mode = '' ): array {
 		$q = new WP_Query( $args + array( 'post_type' => self::TYPE, 'fields' => 'ids', 'ignore_sticky_posts' => true ) );
 		if ( '' !== $mode ) {
-			$this->assertSame( $mode, $q->get( 'nf_mode' ), (string) wp_json_encode( $args ) );
+			$this->assertSame( $mode, $q->get( 'nfields_mode' ), (string) wp_json_encode( $args ) );
 		}
 		return array( array_map( fn( $id ): string => (string) self::VALUES[ (int) array_search( (int) $id, $this->ids, true ) ], $q->posts ), $q->found_posts );
 	}
@@ -146,15 +146,15 @@ final class TextSortTest extends WP_UnitTestCase {
 		QueryContext::$few = $few;
 		foreach ( array( 5000, 4 ) as $cap ) {
 			$caps = static fn(): int => $cap;
-			add_filter( 'nf/hybrid/id_cap', $caps );
-			add_filter( 'nf/hybrid/chunk', $caps );
+			add_filter( 'nfields/hybrid/id_cap', $caps );
+			add_filter( 'nfields/hybrid/chunk', $caps );
 			$hook = new Hybrid( $this->context, new PreQuery( $this->context ) );
 			$hook->register();
 			$this->assertSame( $core[0], $this->values( $args + array( 'meta_key' => 'txvenue' ), 'hybrid' ) );
 			$this->assertSame( $core[1], $this->values( $args + array( 'meta_key' => 'txvenue', 'paged' => 3 ), 'hybrid' ) );
 			remove_action( 'pre_get_posts', array( $hook, 'apply' ), 9999 );
-			remove_filter( 'nf/hybrid/id_cap', $caps );
-			remove_filter( 'nf/hybrid/chunk', $caps );
+			remove_filter( 'nfields/hybrid/id_cap', $caps );
+			remove_filter( 'nfields/hybrid/chunk', $caps );
 		}
 	}
 
@@ -185,17 +185,17 @@ final class TextSortTest extends WP_UnitTestCase {
 			$this->assertSame( $core[ $i ], $this->values( $a, 'short-circuit' ) );
 		}
 		// A title longer than the pivot's copy.
-		$db = nf_db();
-		$db->execute( 'UPDATE ' . $db->table( 'nf_pivot' ) . ' SET title = ? WHERE object_id = ?', array( '!' . str_repeat( 'x', 190 ), $this->ids[3] ) );
+		$db = nfields_db();
+		$db->execute( 'UPDATE ' . $db->table( 'nfields_pivot' ) . ' SET title = ? WHERE object_id = ?', array( '!' . str_repeat( 'x', 190 ), $this->ids[3] ) );
 		$this->assertSame( $core[1], $this->values( $runs[1] ) );
-		$this->assertSame( '', ( new WP_Query( array( 'post_type' => self::TYPE ) + $runs[1] ) )->get( 'nf_mode' ) );
+		$this->assertSame( '', ( new WP_Query( array( 'post_type' => self::TYPE ) + $runs[1] ) )->get( 'nfields_mode' ) );
 		// A post with a password.
-		$db->execute( 'UPDATE ' . $db->table( 'nf_pivot' ) . ' SET title = NULL WHERE object_id = ?', array( $this->ids[3] ) );
+		$db->execute( 'UPDATE ' . $db->table( 'nfields_pivot' ) . ' SET title = NULL WHERE object_id = ?', array( $this->ids[3] ) );
 		$this->assertSame( $core[1], $this->values( $runs[1] ) );
 	}
 
 	public function test_a_list_that_may_miss_the_field_is_not_sorted_by_it(): void {
-		$this->expectException( NF\Query\UnsupportedQueryException::class );
-		$this->context->idsStrict( new NF\Query\QuerySpec( ObjectType::Post, self::TYPE, array(), array(), array( array( 'txvenue', 'ASC' ) ), 5 ) );
+		$this->expectException( NFields\Query\UnsupportedQueryException::class );
+		$this->context->idsStrict( new NFields\Query\QuerySpec( ObjectType::Post, self::TYPE, array(), array(), array( array( 'txvenue', 'ASC' ) ), 5 ) );
 	}
 }

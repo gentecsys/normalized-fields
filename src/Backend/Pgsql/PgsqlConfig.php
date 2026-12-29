@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace NF\Backend\Pgsql;
+namespace NFields\Backend\Pgsql;
 
 use InvalidArgumentException;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Validated settings. Read from `NF_PGSQL_*` constants in wp-config.php or the environment (never from the database or the admin,
+ * Validated settings. Read from `NFIELDS_PGSQL_*` constants in wp-config.php or the environment (never from the database or the admin,
  * so a connection string cannot leak through an export). The password is kept apart from the DSN and is hidden from dumps.
  */
 final class PgsqlConfig {
@@ -88,42 +88,51 @@ final class PgsqlConfig {
 	}
 
 	/**
-	 * Build from the `NF_PGSQL_*` constants, then the environment.
+	 * Build from the `NFIELDS_PGSQL_*` constants, then the environment.
 	 *
 	 * Each setting is the constant when it is defined, otherwise the environment variable of the same name (Docker,
-	 * Kubernetes, host secret stores), otherwise the part of `NF_PGSQL_URL` that carries it, otherwise the default.
-	 * Required: host, database name, user and password, from single settings or from the URL. Optional: NF_PGSQL_PORT,
-	 * NF_PGSQL_SSLMODE, NF_PGSQL_SSLROOTCERT, NF_PGSQL_CONNECT_TIMEOUT, NF_PGSQL_STATEMENT_TIMEOUT_MS,
-	 * NF_PGSQL_PERSISTENT, NF_PGSQL_SCHEMA, NF_PGSQL_CONNECT_ATTEMPTS.
+	 * Kubernetes, host secret stores), otherwise the part of `NFIELDS_PGSQL_URL` that carries it, otherwise the default.
+	 * Required: host, database name, user and password, from single settings or from the URL. Optional: NFIELDS_PGSQL_PORT,
+	 * NFIELDS_PGSQL_SSLMODE, NFIELDS_PGSQL_SSLROOTCERT, NFIELDS_PGSQL_CONNECT_TIMEOUT, NFIELDS_PGSQL_STATEMENT_TIMEOUT_MS,
+	 * NFIELDS_PGSQL_PERSISTENT, NFIELDS_PGSQL_SCHEMA, NFIELDS_PGSQL_CONNECT_ATTEMPTS.
 	 *
 	 * @return self|null Null when the backend is not configured.
 	 * @throws InvalidArgumentException On an unsafe or unusable value.
 	 */
 	public static function fromConstants(): ?self {
 		return self::fromLookup(
-			static function ( string $name ): ?string {
-				if ( defined( $name ) ) {
-					$value = constant( $name );
-					return is_bool( $value ) ? ( $value ? '1' : '0' ) : ( is_scalar( $value ) ? (string) $value : null );
-				}
-				$value = getenv( $name );
-				return ( false === $value || '' === $value ) ? null : $value;
-			}
+			// The names of the release candidates still work, so an update never leaves a site without its database.
+			static fn( string $name ): ?string => self::setting( $name ) ?? self::setting( 'NF_' . substr( $name, strlen( 'NFIELDS_' ) ) )
 		);
+	}
+
+	/**
+	 * A setting from a constant or the environment.
+	 *
+	 * @param string $name Name.
+	 * @return string|null Null when unset.
+	 */
+	private static function setting( string $name ): ?string {
+		if ( defined( $name ) ) {
+			$value = constant( $name );
+			return is_bool( $value ) ? ( $value ? '1' : '0' ) : ( is_scalar( $value ) ? (string) $value : null );
+		}
+		$value = getenv( $name );
+		return ( false === $value || '' === $value ) ? null : $value;
 	}
 
 	/**
 	 * Build from any source of settings.
 	 *
-	 * @param callable $lookup Receives a setting name such as `NF_PGSQL_HOST` and returns its value, or null when unset.
+	 * @param callable $lookup Receives a setting name such as `NFIELDS_PGSQL_HOST` and returns its value, or null when unset.
 	 * @return self|null Null when neither a host nor a URL is set.
 	 * @throws InvalidArgumentException On an unsafe or unusable value.
 	 */
 	public static function fromLookup( callable $lookup ): ?self {
-		$url   = $lookup( 'NF_PGSQL_URL' );
+		$url   = $lookup( 'NFIELDS_PGSQL_URL' );
 		$parts = null === $url || '' === $url ? array() : self::parseUrl( $url );
 		$get   = static function ( string $name, string $key = '' ) use ( $lookup, $parts ): ?string {
-			$value = $lookup( 'NF_PGSQL_' . $name );
+			$value = $lookup( 'NFIELDS_PGSQL_' . $name );
 			if ( null !== $value ) {
 				return $value;
 			}
@@ -169,11 +178,11 @@ final class PgsqlConfig {
 	 */
 	private static function parseUrl( #[\SensitiveParameter] string $url ): array {
 		if ( 1 !== preg_match( '#^postgres(?:ql)?://#i', $url ) ) {
-			throw new InvalidArgumentException( 'NF_PGSQL_URL must start with postgresql://.' );
+			throw new InvalidArgumentException( 'NFIELDS_PGSQL_URL must start with postgresql://.' );
 		}
 		$parsed = parse_url( $url ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- runs before WordPress is needed; the result is validated below.
 		if ( ! is_array( $parsed ) || empty( $parsed['host'] ) ) {
-			throw new InvalidArgumentException( 'NF_PGSQL_URL is not a valid connection string.' );
+			throw new InvalidArgumentException( 'NFIELDS_PGSQL_URL is not a valid connection string.' );
 		}
 		$out = array( 'host' => trim( (string) $parsed['host'], '[]' ) );
 		if ( isset( $parsed['port'] ) ) {

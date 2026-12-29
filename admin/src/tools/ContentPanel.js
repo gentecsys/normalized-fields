@@ -13,35 +13,39 @@ import {
 import { chosenKeys, downloadLabel, exportKeys } from './schemaHelpers';
 import CollectionPicker, { useExportCollections } from './CollectionPicker';
 
-const PATH = '/nf/v1/admin/tools/content/import';
+const PATH = '/nfields/v1/admin/tools/content/import';
 
 function Report( { report } ) {
 	return (
-		<div className="nf-tools__report">
-			<div className="nf-stats nf-tools__stats">
+		<div className="nfields-tools__report">
+			<div className="nfields-stats nfields-tools__stats">
 				{ [
 					...definitionTiles( report ),
 					...summaryTiles( report ),
 				].map( ( tile ) => (
-					<div className="nf-stat" key={ tile.key }>
-						<span className="nf-stat__value">{ tile.value }</span>
-						<span className="nf-stat__label">{ tile.label }</span>
+					<div className="nfields-stat" key={ tile.key }>
+						<span className="nfields-stat__value">
+							{ tile.value }
+						</span>
+						<span className="nfields-stat__label">
+							{ tile.label }
+						</span>
 					</div>
 				) ) }
 			</div>
 			<p>{ summaryText( report ) }</p>
 			{ report.skipped_fields.length > 0 && (
-				<div className="nf-tools__block">
-					<h3 className="nf-tools__subtitle">
+				<div className="nfields-tools__block">
+					<h3 className="nfields-tools__subtitle">
 						{ __( 'Fields skipped', 'normalized-fields' ) }
 					</h3>
-					<p className="nf-muted">
+					<p className="nfields-muted">
 						{ __(
 							'This site does not have these fields, or several fields here share the name.',
 							'normalized-fields'
 						) }
 					</p>
-					<ul className="nf-tools__chips">
+					<ul className="nfields-tools__chips">
 						{ report.skipped_fields.map( ( name ) => (
 							<li key={ name }>
 								<code>{ name }</code>
@@ -51,20 +55,20 @@ function Report( { report } ) {
 				</div>
 			) }
 			{ report.unresolved.length > 0 && (
-				<div className="nf-tools__block">
-					<h3 className="nf-tools__subtitle">
+				<div className="nfields-tools__block">
+					<h3 className="nfields-tools__subtitle">
 						{ __(
 							'References without a match',
 							'normalized-fields'
 						) }
 					</h3>
-					<p className="nf-muted">
+					<p className="nfields-muted">
 						{ __(
 							'These values point to an image, file, post, user or term the package has no match for here. They are kept as they are.',
 							'normalized-fields'
 						) }
 					</p>
-					<ul className="nf-tools__refs">
+					<ul className="nfields-tools__refs">
 						{ report.unresolved.map( ( u, i ) => (
 							<li key={ i }>
 								{ sprintf(
@@ -82,7 +86,7 @@ function Report( { report } ) {
 						) ) }
 					</ul>
 					{ report.unresolved_total > report.unresolved.length && (
-						<p className="nf-muted">
+						<p className="nfields-muted">
 							{ __(
 								'Only the first references are listed.',
 								'normalized-fields'
@@ -100,14 +104,15 @@ function Report( { report } ) {
  */
 export default function ContentPanel() {
 	const exportUrl =
-		( typeof window !== 'undefined' && window.nfAdmin?.contentExportUrl ) ||
+		( typeof window !== 'undefined' &&
+			window.nfieldsAdmin?.contentExportUrl ) ||
 		'';
 	const [ unticked, setUnticked ] = useState( {} );
 	const { collections } = useExportCollections();
 	const keys = exportKeys( collections, unticked );
 	const exportAll =
 		( typeof window !== 'undefined' &&
-			window.nfAdmin?.contentExportAll ) !== false;
+			window.nfieldsAdmin?.contentExportAll ) !== false;
 	// Without the right to export everything, the download needs a chosen subset.
 	const needsSubset = ! exportAll && keys.length === 0;
 	const none =
@@ -125,7 +130,7 @@ export default function ContentPanel() {
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( '' );
 	const canFull =
-		( typeof window !== 'undefined' && window.nfAdmin?.contentFull ) ||
+		( typeof window !== 'undefined' && window.nfieldsAdmin?.contentFull ) ||
 		false;
 	const [ full, setFull ] = useState( false );
 
@@ -170,21 +175,21 @@ export default function ContentPanel() {
 	};
 
 	return (
-		<section aria-labelledby="nf-tools-content">
-			<h2 id="nf-tools-content" className="nf-settings__title">
+		<section aria-labelledby="nfields-tools-content">
+			<h2 id="nfields-tools-content" className="nfields-settings__title">
 				{ __(
 					'Import and export content packages',
 					'normalized-fields'
 				) }
 			</h2>
 			{ exportUrl && (
-				<div className="nf-card nf-tools__panel">
-					<h3 className="nf-tools__subtitle">
+				<div className="nfields-card nfields-tools__panel">
+					<h3 className="nfields-tools__subtitle">
 						{ __( 'Export', 'normalized-fields' ) }
 					</h3>
-					<p className="nf-muted">
+					<p className="nfields-muted">
 						{ __(
-							'A content package holds the saved field values of posts, terms, users, comments and options pages, with what identifies each of them on the other site (GUID, slug or login), plus the collections those values belong to. To copy only the structure (collections, fields and settings), use Import and export collections above. On very large sites, wp nf content export is faster.',
+							'A content package holds the saved field values of posts, terms, users, comments and options pages, with what identifies each of them on the other site (GUID, slug or login), plus the collections those values belong to. To copy only the structure (collections, fields and settings), use Import and export collections above. On very large sites, wp nfields content export is faster.',
 							'normalized-fields'
 						) }
 					</p>
@@ -194,14 +199,14 @@ export default function ContentPanel() {
 						onChange={ setUnticked }
 					/>
 					{ needsSubset && (
-						<p className="nf-muted">
+						<p className="nfields-muted">
 							{ __(
 								'Only a network administrator can export everything. Untick at least one collection to enable the download.',
 								'normalized-fields'
 							) }
 						</p>
 					) }
-					<div className="nf-tools__row">
+					<div className="nfields-tools__row">
 						{ none ? (
 							<Button
 								variant="secondary"
@@ -231,24 +236,24 @@ export default function ContentPanel() {
 					</div>
 				</div>
 			) }
-			<div className="nf-card nf-tools__panel">
-				<h3 className="nf-tools__subtitle">
+			<div className="nfields-card nfields-tools__panel">
+				<h3 className="nfields-tools__subtitle">
 					{ __( 'Import', 'normalized-fields' ) }
 				</h3>
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
-						'A content package is the zip file that Normalized Fields exports on the other site (Export on its Tools screen, or wp nf content export). It holds that site’s saved field values, not its posts. It is not a collections file (structure only) and not the XML file from Tools › Export.',
+						'A content package is the zip file that Normalized Fields exports on the other site (Export on its Tools screen, or wp nfields content export). It holds that site’s saved field values, not its posts. It is not a collections file (structure only) and not the XML file from Tools › Export.',
 						'normalized-fields'
 					) }
 				</p>
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
 						'Import the posts, terms and users first (for example with the WordPress importer). The values are then matched to them and stored here. Without the full-file option nothing is created or deleted, and choosing a file only checks it.',
 						'normalized-fields'
 					) }
 				</p>
 				{ canFull && (
-					<div className="nf-tools__full">
+					<div className="nfields-tools__full">
 						<CheckboxControl
 							__nextHasNoMarginBottom
 							label={ __(
@@ -271,15 +276,15 @@ export default function ContentPanel() {
 						/>
 					</div>
 				) }
-				<div className="nf-tools__row">
-					<div className="nf-tools__file">
-						<span id={ labelId } className="nf-tools__label">
+				<div className="nfields-tools__row">
+					<div className="nfields-tools__file">
+						<span id={ labelId } className="nfields-tools__label">
 							{ __(
 								'Content package from Normalized Fields (.zip)',
 								'normalized-fields'
 							) }
 						</span>
-						<div className="nf-tools__file-row">
+						<div className="nfields-tools__file-row">
 							<Button
 								variant="secondary"
 								__next40pxDefaultSize
@@ -298,7 +303,7 @@ export default function ContentPanel() {
 											'normalized-fields'
 										) }
 							</Button>
-							<span id={ nameId } className="nf-muted">
+							<span id={ nameId } className="nfields-muted">
 								{ file?.name ||
 									__(
 										'No file chosen',
@@ -319,13 +324,13 @@ export default function ContentPanel() {
 					</div>
 				</div>
 				{ error && (
-					<p className="nf-muted" role="alert">
+					<p className="nfields-muted" role="alert">
 						{ error }
 					</p>
 				) }
 				{ report && <Report report={ report } /> }
 				{ canRunImport( report ) && (
-					<div className="nf-tools__actions">
+					<div className="nfields-tools__actions">
 						<Button
 							variant="primary"
 							__next40pxDefaultSize

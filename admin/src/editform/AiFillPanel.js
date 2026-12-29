@@ -21,7 +21,7 @@ import {
  * marked, and nothing is saved until the editor saves the post.
  *
  * @param {Object}                   props          Props.
- * @param {string}                   props.base     Route base of the object (`/nf/v1/admin/objects/post/<id>`).
+ * @param {string}                   props.base     Route base of the object (`/nfields/v1/admin/objects/post/<id>`).
  * @param {(result: Object) => void} props.onResult Gets the route response.
  * @return {Element} The panel.
  */
@@ -50,7 +50,7 @@ export default function AiFillPanel( { base, onResult } ) {
 
 	// The edit screen says whether this user may fill this post type with AI (AI on, post type allowed, provider
 	// connected, administrator); without that word the panel stays hidden.
-	if ( true !== window.nfAdmin?.aiFill ) {
+	if ( true !== window.nfieldsAdmin?.aiFill ) {
 		return null;
 	}
 
@@ -141,12 +141,12 @@ export default function AiFillPanel( { base, onResult } ) {
 
 	let errorText = '';
 	if ( error ) {
-		if ( 'nf_ai_off' === error.code ) {
+		if ( 'nfields_ai_off' === error.code ) {
 			errorText = __(
 				'AI features are off. An administrator can turn them on in the plugin settings.',
 				'normalized-fields'
 			);
-		} else if ( 'nf_ai_unavailable' === error.code ) {
+		} else if ( 'nfields_ai_unavailable' === error.code ) {
 			errorText = __(
 				'No AI provider is connected. Connect one under Settings, Connectors in WordPress.',
 				'normalized-fields'
@@ -162,11 +162,11 @@ export default function AiFillPanel( { base, onResult } ) {
 	}
 
 	return (
-		<details className="nf-ai-fill">
+		<details className="nfields-ai-fill">
 			<summary>
 				{ __( 'Fill fields with AI', 'normalized-fields' ) }
 			</summary>
-			<div className="nf-ai__form">
+			<div className="nfields-ai__form">
 				<TextareaControl
 					__nextHasNoMarginBottom
 					label={ __( 'Text to read', 'normalized-fields' ) }
@@ -181,10 +181,10 @@ export default function AiFillPanel( { base, onResult } ) {
 					aria-describedby={ error ? errorId : undefined }
 					disabled={ !! pdf }
 				/>
-				<div className="nf-ai__actions">
+				<div className="nfields-ai__actions">
 					{ pdf ? (
 						<>
-							<span className="nf-ai-fill__file">
+							<span className="nfields-ai-fill__file">
 								{ sprintf(
 									/* translators: %s: PDF file name. */
 									__( 'PDF: %s', 'normalized-fields' ),
@@ -240,12 +240,12 @@ export default function AiFillPanel( { base, onResult } ) {
 				<Notice
 					status="error"
 					isDismissible={ false }
-					className="nf-ai-fill__notice"
+					className="nfields-ai-fill__notice"
 				>
 					<span id={ errorId }>{ errorText }</span>
 				</Notice>
 			) }
-			{ notice && <p className="nf-ai__note">{ notice }</p> }
+			{ notice && <p className="nfields-ai__note">{ notice }</p> }
 			{ dropped.length > 0 && (
 				<Notice status="warning" isDismissible={ false }>
 					{ sprintf(

@@ -23,7 +23,7 @@ import {
 } from './taxonomyHelpers';
 import ListTitle from '../ListTitle';
 
-const BASE = '/nf/v1/admin/taxonomies';
+const BASE = '/nfields/v1/admin/taxonomies';
 
 const STATUSES = [
 	{ value: 'active', label: __( 'Active', 'normalized-fields' ) },
@@ -31,12 +31,12 @@ const STATUSES = [
 ];
 
 const SOURCES = [
-	{ value: 'nf', label: __( 'Normalized Fields', 'normalized-fields' ) },
+	{ value: 'nfields', label: __( 'Normalized Fields', 'normalized-fields' ) },
 	{ value: 'code', label: __( 'Registered in code', 'normalized-fields' ) },
 ];
 
 const STATES = [
-	{ value: 'nf', label: __( 'Registered by NF', 'normalized-fields' ) },
+	{ value: 'nfields', label: __( 'Registered by NF', 'normalized-fields' ) },
 	{
 		value: 'code-only',
 		label: __( 'Registered in code', 'normalized-fields' ),
@@ -70,7 +70,9 @@ const initialView = () =>
 
 function Badge( { tone, children } ) {
 	return (
-		<span className={ `nf-badge nf-badge--${ tone }` }>{ children }</span>
+		<span className={ `nfields-badge nfields-badge--${ tone }` }>
+			{ children }
+		</span>
 	);
 }
 
@@ -86,7 +88,7 @@ function termCount( n ) {
 export function TypeChoices( { choices, value, onChange, invalid } ) {
 	return (
 		<fieldset
-			className="nf-post-type-supports"
+			className="nfields-post-type-supports"
 			aria-invalid={ invalid ? 'true' : undefined }
 		>
 			<legend>{ __( 'Post types', 'normalized-fields' ) }</legend>
@@ -155,7 +157,7 @@ function AddModal( { onClose, onCreated, choices } ) {
 			onRequestClose={ onClose }
 			size="medium"
 		>
-			<form onSubmit={ submit } className="nf-post-type-form">
+			<form onSubmit={ submit } className="nfields-post-type-form">
 				<TextControl
 					__nextHasNoMarginBottom
 					__next40pxDefaultSize
@@ -203,7 +205,7 @@ function AddModal( { onClose, onCreated, choices } ) {
 						{ error }
 					</Notice>
 				) }
-				<div className="nf-confirm__actions">
+				<div className="nfields-confirm__actions">
 					<Button
 						variant="tertiary"
 						onClick={ onClose }
@@ -262,8 +264,8 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 	};
 
 	return (
-		<div className="nf-confirm">
-			<p className="nf-confirm__text">
+		<div className="nfields-confirm">
+			<p className="nfields-confirm__text">
 				{ sprintf(
 					/* translators: 1: taxonomy label, 2: term count. */
 					__(
@@ -279,7 +281,7 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 					{ error }
 				</Notice>
 			) }
-			<div className="nf-confirm__actions">
+			<div className="nfields-confirm__actions">
 				<Button
 					variant="tertiary"
 					onClick={ closeModal }
@@ -305,12 +307,14 @@ function DeleteModal( { items, closeModal, onDeleted } ) {
 
 function TitleLink( { item, onOpen } ) {
 	if ( item.source === 'code' ) {
-		return <span className="nf-collection-title">{ item.plural }</span>;
+		return (
+			<span className="nfields-collection-title">{ item.plural }</span>
+		);
 	}
 	return (
 		<a
-			className="nf-collection-title"
-			href={ `?page=nf&tab=taxonomies&nf_taxonomy=${ encodeURIComponent(
+			className="nfields-collection-title"
+			href={ `?page=nfields&tab=taxonomies&nfields_taxonomy=${ encodeURIComponent(
 				item.key
 			) }` }
 			onClick={ ( event ) => {
@@ -500,7 +504,7 @@ export default function TaxonomiesScreen( { onOpen } ) {
 				enableGlobalSearch: true,
 				enableSorting: false,
 				render: ( { item } ) => (
-					<code className="nf-collection-key">{ item.key }</code>
+					<code className="nfields-collection-key">{ item.key }</code>
 				),
 			},
 			{
@@ -510,7 +514,9 @@ export default function TaxonomiesScreen( { onOpen } ) {
 				elements: SOURCES,
 				filterBy: { operators: [ 'isAny' ] },
 				render: ( { item } ) => (
-					<Badge tone={ item.source === 'code' ? 'neutral' : 'nf' }>
+					<Badge
+						tone={ item.source === 'code' ? 'neutral' : 'nfields' }
+					>
 						{
 							SOURCES.find( ( s ) => s.value === item.source )
 								?.label
@@ -538,7 +544,7 @@ export default function TaxonomiesScreen( { onOpen } ) {
 					return (
 						<Badge
 							tone={
-								value === 'nf' || value === 'code-only'
+								value === 'nfields' || value === 'code-only'
 									? 'success'
 									: 'warning'
 							}
@@ -581,7 +587,7 @@ export default function TaxonomiesScreen( { onOpen } ) {
 
 	if ( state.status === 'error' ) {
 		return (
-			<section className="nf-admin__panel">
+			<section className="nfields-admin__panel">
 				<Notice
 					status="error"
 					isDismissible={ false }
@@ -605,8 +611,8 @@ export default function TaxonomiesScreen( { onOpen } ) {
 	const modified = JSON.stringify( view ) !== JSON.stringify( start );
 
 	return (
-		<section className="nf-admin__panel">
-			<div className="nf-list-bar">
+		<section className="nfields-admin__panel">
+			<div className="nfields-list-bar">
 				{ locked ? (
 					<LockedNotice />
 				) : (
@@ -620,7 +626,7 @@ export default function TaxonomiesScreen( { onOpen } ) {
 					</>
 				) }
 			</div>
-			<div className="nf-card">
+			<div className="nfields-card">
 				<DataViews
 					data={ data }
 					fields={ fields }
@@ -642,8 +648,8 @@ export default function TaxonomiesScreen( { onOpen } ) {
 					onReset={ modified ? () => setView( start ) : false }
 					empty={
 						state.items.length > 0 ? (
-							<div className="nf-empty">
-								<p className="nf-empty__title">
+							<div className="nfields-empty">
+								<p className="nfields-empty__title">
 									{ __(
 										'No taxonomies match',
 										'normalized-fields'
@@ -660,14 +666,14 @@ export default function TaxonomiesScreen( { onOpen } ) {
 								</Button>
 							</div>
 						) : (
-							<div className="nf-empty">
-								<p className="nf-empty__title">
+							<div className="nfields-empty">
+								<p className="nfields-empty__title">
 									{ __(
 										'No taxonomies yet',
 										'normalized-fields'
 									) }
 								</p>
-								<p className="nf-empty__text">
+								<p className="nfields-empty__text">
 									{ __(
 										'Add a taxonomy to group posts, such as genres or topics.',
 										'normalized-fields'

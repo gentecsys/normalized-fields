@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Definitions;
+namespace NFields\Definitions;
 
-use NF\Backend\BackendFactory;
+use NFields\Backend\BackendFactory;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -24,7 +24,7 @@ final class DefinitionSnapshot {
 	/**
 	 * Option holding the copy: by kind, then key, the settings.
 	 */
-	public const OPTION = 'nf_definitions_snapshot';
+	public const OPTION = 'nfields_definitions_snapshot';
 
 	/**
 	 * Whether this site keeps a copy.
@@ -42,7 +42,7 @@ final class DefinitionSnapshot {
 		 *
 		 * @param bool $keep True when the backend is PostgreSQL.
 		 */
-		return (bool) apply_filters( 'nf/definitions/keep_snapshot', $pgsql ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return (bool) apply_filters( 'nfields/definitions/keep_snapshot', $pgsql ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**

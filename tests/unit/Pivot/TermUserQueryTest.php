@@ -5,21 +5,21 @@
  * @package NF
  */
 
-use NF\Pivot\FieldScope;
-use NF\Pivot\Pivot;
-use NF\Pivot\SlotAssigner;
-use NF\Pivot\SlotSync;
-use NF\Plugin;
-use NF\Storage\ObjectType;
+use NFields\Pivot\FieldScope;
+use NFields\Pivot\Pivot;
+use NFields\Pivot\SlotAssigner;
+use NFields\Pivot\SlotSync;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
 
 /**
- * Collections on a taxonomy or on users get their sets, and nf_query() finds and sorts terms and users.
+ * Collections on a taxonomy or on users get their sets, and nfields_query() finds and sorts terms and users.
  */
 class TermUserQueryTest extends WP_UnitTestCase {
 
-	private const TAX = 'nf_tuq_tax';
+	private const TAX = 'nfields_tuq_tax';
 
-	private const TYPE = 'nf_tuq_type';
+	private const TYPE = 'nfields_tuq_type';
 
 	/**
 	 * Collections: `rank` exists on posts, terms and users under three keys.
@@ -35,8 +35,8 @@ class TermUserQueryTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		$this->clean();
 		register_post_type( self::TYPE );
 		register_taxonomy( self::TAX, self::TYPE );
@@ -68,7 +68,7 @@ class TermUserQueryTest extends WP_UnitTestCase {
 		}
 		$groups = $this->groups;
 		FieldScope::useSource(
-			new class( $groups ) extends NF\Migration\AcfSource {
+			new class( $groups ) extends NFields\Migration\AcfSource {
 				/**
 				 * Constructor.
 				 *
@@ -102,17 +102,17 @@ class TermUserQueryTest extends WP_UnitTestCase {
 	 * Remove what a test left.
 	 */
 	private function clean(): void {
-		$db = nf_db();
+		$db = nfields_db();
 		foreach ( array( array( ObjectType::Post, self::TYPE ), array( ObjectType::Term, self::TAX ), array( ObjectType::User, '' ) ) as [ $type, $subtype ] ) {
 			$id = $this->pivot()->findSetId( $type, $subtype );
 			if ( null !== $id ) {
 				$this->pivot()->clearPending( $id );
-				foreach ( array( 'nf_pivot', 'nf_pivot_slots', 'nf_pivot_sets' ) as $table ) {
+				foreach ( array( 'nfields_pivot', 'nfields_pivot_slots', 'nfields_pivot_sets' ) as $table ) {
 					$db->execute( 'DELETE FROM ' . $db->table( $table ) . ' WHERE pivot_id = ?', array( $id ) );
 				}
 			}
 		}
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_tuq%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_tuq%' ) );
 		Plugin::fields()->flush();
 		Pivot::definitionsChanged();
 	}
@@ -123,7 +123,7 @@ class TermUserQueryTest extends WP_UnitTestCase {
 	 * @return Pivot
 	 */
 	private function pivot(): Pivot {
-		return new Pivot( nf_db(), Plugin::fields(), Plugin::store() );
+		return new Pivot( nfields_db(), Plugin::fields(), Plugin::store() );
 	}
 
 	/**
@@ -182,13 +182,13 @@ class TermUserQueryTest extends WP_UnitTestCase {
 		}
 		$this->fill( ObjectType::Term, self::TAX );
 		$names = static fn( $query ): array => wp_list_pluck( $query->terms(), 'name' );
-		$this->assertSame( array( 'Bass', 'Alto' ), $names( nf_query( 'term:' . self::TAX )->where( 'tuq_rank', '>', 4 )->orderBy( 'tuq_rank' ) ) );
-		$this->assertSame( array( 'Alto', 'Bass', 'Cello' ), $names( nf_query( 'term:' . self::TAX )->orderBy( 'title' ) ) );
+		$this->assertSame( array( 'Bass', 'Alto' ), $names( nfields_query( 'term:' . self::TAX )->where( 'tuq_rank', '>', 4 )->orderBy( 'tuq_rank' ) ) );
+		$this->assertSame( array( 'Alto', 'Bass', 'Cello' ), $names( nfields_query( 'term:' . self::TAX )->orderBy( 'title' ) ) );
 
 		Plugin::store()->set( ObjectType::Term, $ids['Cello'], 'field_tuq_rank_term', 20 );
 		wp_delete_term( $ids['Alto'], self::TAX );
 		$this->pivot()->syncObject( (int) $this->pivot()->findSetId( ObjectType::Term, self::TAX ), $ids['Cello'] );
-		$this->assertSame( array( 'Cello', 'Bass' ), $names( nf_query( 'term:' . self::TAX )->where( 'tuq_rank', '>', 4 )->orderBy( 'tuq_rank', 'DESC' ) ) );
+		$this->assertSame( array( 'Cello', 'Bass' ), $names( nfields_query( 'term:' . self::TAX )->where( 'tuq_rank', '>', 4 )->orderBy( 'tuq_rank', 'DESC' ) ) );
 	}
 
 	/**
@@ -200,15 +200,15 @@ class TermUserQueryTest extends WP_UnitTestCase {
 		Plugin::store()->set( ObjectType::User, $low, 'field_tuq_rank_user', 1 );
 		Plugin::store()->set( ObjectType::User, $high, 'field_tuq_rank_user', 8 );
 		$this->fill( ObjectType::User, '' );
-		$this->assertSame( array( $high ), wp_list_pluck( nf_query( 'user' )->where( 'tuq_rank', '>=', 5 )->users(), 'ID' ) );
-		$this->assertSame( array( $high, $low ), wp_list_pluck( nf_query( 'user' )->where( 'tuq_rank', '>', 0 )->orderBy( 'title' )->users(), 'ID' ) );
+		$this->assertSame( array( $high ), wp_list_pluck( nfields_query( 'user' )->where( 'tuq_rank', '>=', 5 )->users(), 'ID' ) );
+		$this->assertSame( array( $high, $low ), wp_list_pluck( nfields_query( 'user' )->where( 'tuq_rank', '>', 0 )->orderBy( 'title' )->users(), 'ID' ) );
 	}
 
 	/**
 	 * A name shared by posts, terms and users resolves to the field of the object it is saved on.
 	 */
 	public function test_shared_name_resolves_per_object(): void {
-		$names = new NF\Acf\FieldNames( nf_db(), Plugin::fields() );
+		$names = new NFields\Acf\FieldNames( nfields_db(), Plugin::fields() );
 		$term  = self::factory()->term->create( array( 'taxonomy' => self::TAX ) );
 		$post  = self::factory()->post->create( array( 'post_type' => self::TYPE ) );
 		$this->assertSame( 'field_tuq_rank_term', $names->byName( 'tuq_rank', ObjectType::Term, $term )['key'] );
@@ -220,14 +220,14 @@ class TermUserQueryTest extends WP_UnitTestCase {
 	 * A first save by name goes to the field attached to the object, whichever field was registered last.
 	 */
 	public function test_save_by_name_uses_attached_field(): void {
-		$registry = new NF\Acf\LocalRegistry( static fn(): array => array() );
+		$registry = new NFields\Acf\LocalRegistry( static fn(): array => array() );
 		foreach ( $this->groups as $group ) {
 			$registry->addGroup( $group );
 		}
-		$db     = nf_db();
+		$db     = nfields_db();
 		$holds  = static fn( ObjectType $type, int $id, array $row ): bool => null !== Plugin::store()->get( $type, $id, (string) $row['field_key'] );
-		$names  = new NF\Acf\FieldNames( $db, Plugin::fields(), null, $holds );
-		$reader = new NF\Acf\Reader( Plugin::store(), Plugin::loader(), $names, static fn( string $key ): array|false => $registry->field( $key ) );
+		$names  = new NFields\Acf\FieldNames( $db, Plugin::fields(), null, $holds );
+		$reader = new NFields\Acf\Reader( Plugin::store(), Plugin::loader(), $names, static fn( string $key ): array|false => $registry->field( $key ) );
 		$term   = self::factory()->term->create( array( 'taxonomy' => self::TAX ) );
 		$post   = self::factory()->post->create( array( 'post_type' => self::TYPE ) );
 		$user   = self::factory()->user->create();

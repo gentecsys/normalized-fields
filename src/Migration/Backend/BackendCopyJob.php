@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration\Backend;
+namespace NFields\Migration\Backend;
 
-use NF\Backend\BackendInterface;
-use NF\Core\Jobs\JobInterface;
+use NFields\Backend\BackendInterface;
+use NFields\Core\Jobs\JobInterface;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -122,7 +122,7 @@ final class BackendCopyJob implements JobInterface {
 			$state['cursor']                 = $res['cursor'];
 			if ( $res['done'] ) {
 				( new TableCopier( $source, $target ) )->finish( $spec );
-				\NF\Storage\ValueCache::reset( $target );
+				\NFields\Storage\ValueCache::reset( $target );
 				$state = $this->advance( $state, count( $names ), 'verify' );
 			}
 			return $state;

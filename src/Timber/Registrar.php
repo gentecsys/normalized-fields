@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Timber;
+namespace NFields\Timber;
 
 /**
  * Hooks `timber/integrations`. Timber may load after NF (from a theme), so the interface is checked when Timber

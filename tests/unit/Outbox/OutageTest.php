@@ -5,17 +5,17 @@
  * @package NF
  */
 
-use NF\Backend\MysqlBackend;
-use NF\Install\Upgrader;
-use NF\Outbox\OutboxReplayer;
-use NF\Outbox\OutboxStore;
-use NF\Outbox\ReconcileJob;
-use NF\Pivot\Pivot;
-use NF\Storage\Archive;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Backend\MysqlBackend;
+use NFields\Install\Upgrader;
+use NFields\Outbox\OutboxReplayer;
+use NFields\Outbox\OutboxStore;
+use NFields\Outbox\ReconcileJob;
+use NFields\Pivot\Pivot;
+use NFields\Storage\Archive;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 require_once dirname( __DIR__ ) . '/Storage/FlakyPgsqlBackend.php';
 
@@ -66,12 +66,12 @@ class OutageTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		$mysql = new MysqlBackend();
-		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nf_outbox' ) );
-		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t56e%' ) );
-		foreach ( array( 'nf_int', 'nf_dec', 'nf_date', 'nf_str', 'nf_text', 'nf_json', 'nf_rows', 'nf_pivot', 'nf_archive' ) as $table ) {
+		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nfields_outbox' ) );
+		$mysql->execute( 'DELETE FROM ' . $mysql->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t56e%' ) );
+		foreach ( array( 'nfields_int', 'nfields_dec', 'nfields_date', 'nfields_str', 'nfields_text', 'nfields_json', 'nfields_rows', 'nfields_pivot', 'nfields_archive' ) as $table ) {
 			$mysql->execute( 'DELETE FROM ' . $mysql->table( $table ) );
 		}
 		$this->db       = new FlakyPgsqlBackend( $mysql );
@@ -125,7 +125,7 @@ class OutageTest extends WP_UnitTestCase {
 		};
 		$queued = 0;
 		add_action(
-			'nf/outbox/queued',
+			'nfields/outbox/queued',
 			static function () use ( &$queued ): void {
 				++$queued;
 			}

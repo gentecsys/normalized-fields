@@ -5,14 +5,14 @@
  * @package NF
  */
 
-use NF\Abilities\Registrar;
-use NF\Acf\LocalRegistry;
-use NF\Rest\AdminHealthController;
-use NF\Rest\CollectionsController;
-use NF\Rest\Exposure;
+use NFields\Abilities\Registrar;
+use NFields\Acf\LocalRegistry;
+use NFields\Rest\AdminHealthController;
+use NFields\Rest\CollectionsController;
+use NFields\Rest\Exposure;
 
 /**
- * The `nf` abilities report what the REST routes report and refuse visitors.
+ * The `nfields` abilities report what the REST routes report and refuse visitors.
  */
 class AbilitiesRegistrarTest extends WP_UnitTestCase {
 
@@ -81,12 +81,12 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'No Abilities API.' );
 		}
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		foreach ( array( 'nf/describe-schema', 'nf/health' ) as $name ) {
+		foreach ( array( 'nfields/describe-schema', 'nfields/health' ) as $name ) {
 			$response = rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/' . $name . '/run' ) );
 			$this->assertSame( 200, $response->get_status(), $name );
 		}
 		wp_set_current_user( 0 );
-		$response = rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/nf/describe-schema/run' ) );
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/nfields/describe-schema/run' ) );
 		$this->assertNotSame( 200, $response->get_status() );
 	}
 
@@ -109,7 +109,7 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		add_filter(
 			'rest_pre_dispatch',
 			static function ( $result, $server, $request ) use ( &$seen ) {
-				if ( 0 !== strpos( $request->get_route(), '/nf/v1/query/' ) ) {
+				if ( 0 !== strpos( $request->get_route(), '/nfields/v1/query/' ) ) {
 					return $result;
 				}
 				$seen = array(
@@ -149,7 +149,7 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( array( array( 'id' => 7 ) ), $got['items'] );
-		$this->assertSame( '/nf/v1/query/post', $seen['route'] );
+		$this->assertSame( '/nfields/v1/query/post', $seen['route'] );
 		$this->assertSame( '2', (string) $seen['params']['per_page'] );
 		$this->assertSame( array( 'price' => array( 'lt' => '50' ) ), $seen['params']['where'] );
 		$this->assertArrayNotHasKey( 'sql', $seen['params'] );
@@ -191,7 +191,7 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 	 */
 	public function test_limited_user_query_and_count(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
-		$this->assertTrue( NF\Rest\LimitScope::limited() );
+		$this->assertTrue( NFields\Rest\LimitScope::limited() );
 		$seen = array();
 		$this->stubQueryRoute( $seen );
 		$count = $this->registrar()->count( array( 'post_type' => 'post' ) );
@@ -223,7 +223,7 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$id    = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 		$draft = self::factory()->post->create( array( 'post_status' => 'draft' ) );
-		$route = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/post/' . $id . '/fields' ) )->get_data();
+		$route = rest_do_request( new WP_REST_Request( 'GET', '/nfields/v1/post/' . $id . '/fields' ) )->get_data();
 		$this->assertEquals(
 			$route,
 			$this->registrar()->getFields(
@@ -234,7 +234,7 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 			)
 		);
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
-		$this->assertTrue( rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/post/' . $draft . '/fields' ) )->is_error() );
+		$this->assertTrue( rest_do_request( new WP_REST_Request( 'GET', '/nfields/v1/post/' . $draft . '/fields' ) )->is_error() );
 		$this->assertWPError(
 			$this->registrar()->getFields(
 				array(
@@ -292,14 +292,14 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$seen = array();
 		$this->stubQueryRoute( $seen );
-		foreach ( array( 'nf/get-fields', 'nf/query', 'nf/count' ) as $name ) {
+		foreach ( array( 'nfields/get-fields', 'nfields/query', 'nfields/count' ) as $name ) {
 			$this->assertNotNull( wp_get_ability( $name ), $name );
 		}
-		$count = wp_get_ability( 'nf/count' )->execute( array( 'post_type' => 'post' ) );
+		$count = wp_get_ability( 'nfields/count' )->execute( array( 'post_type' => 'post' ) );
 		$this->assertIsArray( $count );
 		$this->assertSame( 3, $count['total'] );
 		$this->assertWPError(
-			wp_get_ability( 'nf/query' )->execute(
+			wp_get_ability( 'nfields/query' )->execute(
 				array(
 					'post_type' => 'post',
 					'limit'     => 5000,
@@ -307,7 +307,7 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 			)
 		);
 		wp_set_current_user( 0 );
-		foreach ( array( 'nf/query', 'nf/count' ) as $name ) {
+		foreach ( array( 'nfields/query', 'nfields/count' ) as $name ) {
 			$request = new WP_REST_Request( 'GET', '/wp-abilities/v1/abilities/' . $name . '/run' );
 			$request->set_query_params( array( 'input' => array( 'post_type' => 'post' ) ) );
 			$response = rest_do_request( $request );
@@ -320,11 +320,11 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 	 */
 	public function test_write_permission_needs_setting_and_login(): void {
 		wp_set_current_user( 0 );
-		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
+		( new NFields\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
 		$this->assertFalse( $this->registrar()->canWrite() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->assertTrue( $this->registrar()->canWrite() );
-		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '0' ) );
+		( new NFields\Core\PluginSettings() )->update( array( 'ai_writes' => '0' ) );
 		$this->assertFalse( $this->registrar()->canWrite() );
 		$in  = array(
 			'type'   => 'post',
@@ -333,8 +333,8 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		);
 		$off = $this->registrar()->updateFields( $in );
 		$this->assertWPError( $off );
-		$this->assertSame( 'nf_abilities_writes_off', $off->get_error_code() );
-		delete_option( NF\Core\PluginSettings::OPTION );
+		$this->assertSame( 'nfields_abilities_writes_off', $off->get_error_code() );
+		delete_option( NFields\Core\PluginSettings::OPTION );
 	}
 
 	/**
@@ -342,10 +342,10 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 	 */
 	public function test_update_fields_patches_route_and_fires_action(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
+		( new NFields\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
 		$seen = array();
 		$stub = static function ( $result, $server, $request ) use ( &$seen ) {
-			if ( 0 === strpos( $request->get_route(), '/nf/v1/post/' ) ) {
+			if ( 0 === strpos( $request->get_route(), '/nfields/v1/post/' ) ) {
 				$seen = array(
 					'method' => $request->get_method(),
 					'route'  => $request->get_route(),
@@ -358,7 +358,7 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		add_filter( 'rest_pre_dispatch', $stub, 10, 3 );
 		$fired = array();
 		add_action(
-			'nf/abilities/write',
+			'nfields/abilities/write',
 			static function ( $user, $type, $id, $fields ) use ( &$fired ) {
 				$fired = array( $user, $type, $id, $fields );
 			},
@@ -395,10 +395,10 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		remove_filter( 'rest_pre_dispatch', $stub, 10 );
 		$this->assertSame( array( 'id' => 7 ), $out );
 		$this->assertSame( 'PATCH', $seen['method'] );
-		$this->assertSame( '/nf/v1/post/7/fields', $seen['route'] );
+		$this->assertSame( '/nfields/v1/post/7/fields', $seen['route'] );
 		$this->assertSame( array( 'fields' => array( 'title2' => 'x' ) ), $seen['body'] );
 		$this->assertSame( array( get_current_user_id(), 'post', '7', array( 'title2' => 'x' ) ), $fired );
-		delete_option( NF\Core\PluginSettings::OPTION );
+		delete_option( NFields\Core\PluginSettings::OPTION );
 	}
 
 	/**
@@ -406,12 +406,12 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 	 */
 	public function test_route_error_does_not_fire_action(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
-		$stub  = static fn( $result, $server, $request ) => 0 === strpos( $request->get_route(), '/nf/v1/post/' )
-			? new WP_Error( 'nf_rest_validation_failed', 'no', array( 'status' => 422 ) )
+		( new NFields\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
+		$stub  = static fn( $result, $server, $request ) => 0 === strpos( $request->get_route(), '/nfields/v1/post/' )
+			? new WP_Error( 'nfields_rest_validation_failed', 'no', array( 'status' => 422 ) )
 			: $result;
 		add_filter( 'rest_pre_dispatch', $stub, 10, 3 );
-		$count = did_action( 'nf/abilities/write' );
+		$count = did_action( 'nfields/abilities/write' );
 		$in    = array(
 			'type'   => 'post',
 			'id'     => '7',
@@ -420,8 +420,8 @@ class AbilitiesRegistrarTest extends WP_UnitTestCase {
 		$out   = $this->registrar()->updateFields( $in );
 		remove_filter( 'rest_pre_dispatch', $stub, 10 );
 		$this->assertWPError( $out );
-		$this->assertSame( 'nf_rest_validation_failed', $out->get_error_code() );
-		$this->assertSame( $count, did_action( 'nf/abilities/write' ) );
-		delete_option( NF\Core\PluginSettings::OPTION );
+		$this->assertSame( 'nfields_rest_validation_failed', $out->get_error_code() );
+		$this->assertSame( $count, did_action( 'nfields/abilities/write' ) );
+		delete_option( NFields\Core\PluginSettings::OPTION );
 	}
 }

@@ -8,11 +8,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Bench\AcfMeta;
-use NF\Plugin;
-use NF\Storage\ObjectType;
+use NFields\Bench\AcfMeta;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
 
 final class NfProbe {
 
@@ -22,7 +22,7 @@ final class NfProbe {
 	/**
 	 * Delete, write each value in turn (so a second value is an overwrite), read, delete, read again.
 	 *
-	 * @param string  $source  'acf' or 'nf': where the reads come from.
+	 * @param string  $source  'acf' or 'nfields': where the reads come from.
 	 * @param string  $field   Field name.
 	 * @param int     $post_id Post ID.
 	 * @param mixed[] $values  Values to write in order.
@@ -45,7 +45,7 @@ final class NfProbe {
 	/**
 	 * Read a field from one source in canonical form.
 	 *
-	 * @param string $source  'acf' or 'nf'.
+	 * @param string $source  'acf' or 'nfields'.
 	 * @param string $field   Field name.
 	 * @param int    $post_id Post ID.
 	 * @return mixed
@@ -53,9 +53,9 @@ final class NfProbe {
 	public static function read( string $source, string $field, int $post_id ): mixed {
 		wp_cache_flush();
 		if ( 'sessions' === $field ) {
-			return self::canonical( 'nf' === $source ? self::nf_rows( $post_id ) : self::acf_rows( $post_id ) );
+			return self::canonical( 'nfields' === $source ? self::nfields_rows( $post_id ) : self::acf_rows( $post_id ) );
 		}
-		if ( 'nf' === $source ) {
+		if ( 'nfields' === $source ) {
 			$def = Plugin::fields()->byKey( AcfMeta::key( $field ) );
 			return self::canonical( null === $def ? null : Plugin::store()->get( ObjectType::Post, $post_id, $def->key ) );
 		}
@@ -87,7 +87,7 @@ final class NfProbe {
 	 * @param int $post_id Post ID.
 	 * @return array<int,array<string,mixed>>
 	 */
-	private static function nf_rows( int $post_id ): array {
+	private static function nfields_rows( int $post_id ): array {
 		$def = Plugin::fields()->byKey( AcfMeta::key( 'sessions' ) );
 		if ( null === $def ) {
 			return array();

@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
 /**
  * Sends one prompt and returns the raw JSON text and the token count when known.

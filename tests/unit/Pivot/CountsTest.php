@@ -1,22 +1,22 @@
 <?php
 /**
- * Count rollup (nf_count): write-through equals a rebuild and a live COUNT(*) (WP 3.4).
+ * Count rollup (nfields_count): write-through equals a rebuild and a live COUNT(*) (WP 3.4).
  *
  * @package NF
  */
 
-use NF\Pivot\Pivot;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * The rollup stays exact through inserts, status changes, value changes and deletes.
  */
 class CountsTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_counts_evt';
+	private const TYPE = 'nfields_counts_evt';
 
 	/**
 	 * Store.
@@ -53,11 +53,11 @@ class CountsTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		register_post_type( self::TYPE );
-		add_filter( 'nf/count/int_dimensions', fn() => array( 'i1' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t34%' ) );
+		add_filter( 'nfields/count/int_dimensions', fn() => array( 'i1' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t34%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t34_city', 'city', DataTable::Str );
@@ -88,8 +88,8 @@ class CountsTest extends WP_UnitTestCase {
 	 * Delete pivot and count data of the test set.
 	 */
 	private function clean(): void {
-		$db = nf_db();
-		foreach ( array( 'nf_pivot', 'nf_row_pivot', 'nf_pivot_slots', 'nf_count' ) as $t ) {
+		$db = nfields_db();
+		foreach ( array( 'nfields_pivot', 'nfields_row_pivot', 'nfields_pivot_slots', 'nfields_count' ) as $t ) {
 			$db->execute( 'DELETE FROM ' . $db->table( $t ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		}
 	}
@@ -140,8 +140,8 @@ class CountsTest extends WP_UnitTestCase {
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function cells(): array {
-		$db = nf_db();
-		return $db->select( 'SELECT status, dim, val, day, n FROM ' . $db->table( 'nf_count' ) . ' WHERE pivot_id = ? ORDER BY status, dim, val, day', array( $this->pivot_id ) );
+		$db = nfields_db();
+		return $db->select( 'SELECT status, dim, val, day, n FROM ' . $db->table( 'nfields_count' ) . ' WHERE pivot_id = ? ORDER BY status, dim, val, day', array( $this->pivot_id ) );
 	}
 
 	/**
@@ -151,8 +151,8 @@ class CountsTest extends WP_UnitTestCase {
 	 * @return int
 	 */
 	private function live( string $where = '1=1' ): int {
-		$db   = nf_db();
-		$rows = $db->select( 'SELECT COUNT(*) AS c FROM ' . $db->table( 'nf_pivot' ) . " WHERE pivot_id = ? AND {$where}", array( $this->pivot_id ) );
+		$db   = nfields_db();
+		$rows = $db->select( 'SELECT COUNT(*) AS c FROM ' . $db->table( 'nfields_pivot' ) . " WHERE pivot_id = ? AND {$where}", array( $this->pivot_id ) );
 		return (int) $rows[0]['c'];
 	}
 
@@ -192,8 +192,8 @@ class CountsTest extends WP_UnitTestCase {
 	public function test_bit_cells_and_no_zero_rows(): void {
 		$a = $this->make( 'Oslo', array( 'music', 'art' ), 0 );
 		$this->make( 'Oslo', array( 'art' ), 0 );
-		$db   = nf_db();
-		$rows = $db->select( 'SELECT m1 FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $a ) );
+		$db   = nfields_db();
+		$rows = $db->select( 'SELECT m1 FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $a ) );
 		$mask = (int) $rows[0]['m1'];
 		$bits = array_values( array_filter( range( 0, 63 ), fn( $b ) => 0 !== ( $mask & ( 1 << $b ) ) ) );
 		$this->assertCount( 2, $bits );
@@ -248,7 +248,7 @@ class CountsTest extends WP_UnitTestCase {
 		$a      = $this->make( 'Oslo', array( 'art' ), 1 );
 		$before = $this->cells();
 		try {
-			nf_db()->transaction(
+			nfields_db()->transaction(
 				function () use ( $a ): void {
 					$this->pivot->sync( $this->pivot_id, $a, $this->core( 6 ) );
 					throw new RuntimeException( 'abort' );

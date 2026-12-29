@@ -5,12 +5,12 @@
  * @package NF
  */
 
-use NF\Backend\MysqlBackend;
-use NF\Migration\Backend\BackendCopyJob;
-use NF\Migration\Backend\CopyGuard;
-use NF\Migration\Backend\CopyVerifier;
-use NF\Outbox\OutboxStore;
-use NF\Migration\Backend\TableSpec;
+use NFields\Backend\MysqlBackend;
+use NFields\Migration\Backend\BackendCopyJob;
+use NFields\Migration\Backend\CopyGuard;
+use NFields\Migration\Backend\CopyVerifier;
+use NFields\Outbox\OutboxStore;
+use NFields\Migration\Backend\TableSpec;
 
 require_once __DIR__ . '/CopyTargetBackend.php';
 
@@ -31,9 +31,9 @@ class BackendCopyJobTest extends WP_UnitTestCase {
 	/**
 	 * Target backend.
 	 *
-	 * @var NF_Test_Copy_Target
+	 * @var NFIELDS_Test_Copy_Target
 	 */
-	private NF_Test_Copy_Target $target;
+	private NFIELDS_Test_Copy_Target $target;
 
 	/**
 	 * Set up: empty copies of every table and some rows.
@@ -42,19 +42,19 @@ class BackendCopyJobTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		$this->source = new MysqlBackend();
-		$this->target = new NF_Test_Copy_Target( $this->source );
+		$this->target = new NFIELDS_Test_Copy_Target( $this->source );
 		foreach ( BackendCopyJob::tables() as $table ) {
 			$this->source->execute( 'DROP TABLE IF EXISTS `' . $this->target->table( $table ) . '`' );
 			$this->source->execute( 'CREATE TABLE `' . $this->target->table( $table ) . '` LIKE `' . $this->source->table( $table ) . '`' );
 			$this->source->execute( 'DELETE FROM `' . $this->source->table( $table ) . '`' );
 		}
-		$this->source->execute( 'INSERT INTO `' . $this->source->table( 'nf_fields' ) . '` (field_id, field_key, field_name, parent_id, data_table) VALUES (7, ?, ?, 0, ?), (12, ?, ?, 0, ?)', array( 'field_a', 'a', 'str', 'field_b', 'b', 'int' ) );
-		$this->source->execute( 'INSERT INTO `' . $this->source->table( 'nf_pivot_sets' ) . '` (pivot_id, object_type, subtype) VALUES (3, 1, ?)', array( 'post' ) );
-		$this->source->execute( 'INSERT INTO `' . $this->source->table( 'nf_pivot' ) . '` (pivot_id, object_id, status, m1, m2) VALUES (3, 40, 1, 18446744073709551615, 5), (3, 41, 1, 0, 0)' );
+		$this->source->execute( 'INSERT INTO `' . $this->source->table( 'nfields_fields' ) . '` (field_id, field_key, field_name, parent_id, data_table) VALUES (7, ?, ?, 0, ?), (12, ?, ?, 0, ?)', array( 'field_a', 'a', 'str', 'field_b', 'b', 'int' ) );
+		$this->source->execute( 'INSERT INTO `' . $this->source->table( 'nfields_pivot_sets' ) . '` (pivot_id, object_type, subtype) VALUES (3, 1, ?)', array( 'post' ) );
+		$this->source->execute( 'INSERT INTO `' . $this->source->table( 'nfields_pivot' ) . '` (pivot_id, object_id, status, m1, m2) VALUES (3, 40, 1, 18446744073709551615, 5), (3, 41, 1, 0, 0)' );
 		for ( $i = 1; $i <= 5; $i++ ) {
-			$this->source->execute( 'INSERT INTO `' . $this->source->table( 'nf_int' ) . '` (object_type, object_id, field_id, row_id, position, value) VALUES (1, ?, 12, 0, 0, ?)', array( 40 + $i, $i * 10 ) );
+			$this->source->execute( 'INSERT INTO `' . $this->source->table( 'nfields_int' ) . '` (object_type, object_id, field_id, row_id, position, value) VALUES (1, ?, 12, 0, 0, ?)', array( 40 + $i, $i * 10 ) );
 		}
 	}
 
@@ -90,9 +90,9 @@ class BackendCopyJobTest extends WP_UnitTestCase {
 		$job   = new BackendCopyJob( fn(): array => array( $this->source, $this->target ) );
 		$state = $this->run_job( $job );
 		$this->assertSame( 0, $state['mismatches'], implode( '; ', $state['list'] ) );
-		$this->assertSame( 5, $state['copied']['nf_int'] );
-		$this->assertSame( 5, $state['verified']['nf_int'] );
-		$this->assertSame( 2, $state['copied']['nf_pivot'] );
+		$this->assertSame( 5, $state['copied']['nfields_int'] );
+		$this->assertSame( 5, $state['verified']['nfields_int'] );
+		$this->assertSame( 2, $state['copied']['nfields_pivot'] );
 	}
 
 	/**
@@ -104,7 +104,7 @@ class BackendCopyJobTest extends WP_UnitTestCase {
 		while ( 'copy' === $state['phase'] ) {
 			$state = $job->step( $state );
 		}
-		$int = '`' . $this->target->table( 'nf_int' ) . '`';
+		$int = '`' . $this->target->table( 'nfields_int' ) . '`';
 		$this->source->execute( "UPDATE {$int} SET value = 999 WHERE object_id = 41" );
 		$this->source->execute( "DELETE FROM {$int} WHERE object_id = 43" );
 		$this->source->execute( "INSERT INTO {$int} (object_type, object_id, field_id, row_id, position, value) VALUES (1, 99, 12, 0, 0, 1)" );
@@ -133,8 +133,8 @@ class BackendCopyJobTest extends WP_UnitTestCase {
 	 */
 	public function test_verifier_count(): void {
 		$verifier = new CopyVerifier( $this->source, $this->target );
-		$this->assertSame( 5, $verifier->count( $this->source, TableSpec::find( 'nf_int' ) ) );
-		$this->assertSame( 0, $verifier->count( $this->target, TableSpec::find( 'nf_int' ) ) );
+		$this->assertSame( 5, $verifier->count( $this->source, TableSpec::find( 'nfields_int' ) ) );
+		$this->assertSame( 0, $verifier->count( $this->target, TableSpec::find( 'nfields_int' ) ) );
 	}
 
 	/**
@@ -146,7 +146,7 @@ class BackendCopyJobTest extends WP_UnitTestCase {
 		$state = $job->step( $job->init( array() ) );
 		$this->assertTrue( $state['done'] );
 		$this->assertSame( CopyGuard::NOT_PAUSED, $state['error'] );
-		$this->assertSame( 0, ( new CopyVerifier( $this->source, $this->target ) )->count( $this->target, TableSpec::find( 'nf_int' ) ) );
+		$this->assertSame( 0, ( new CopyVerifier( $this->source, $this->target ) )->count( $this->target, TableSpec::find( 'nfields_int' ) ) );
 	}
 
 	/**
@@ -159,7 +159,7 @@ class BackendCopyJobTest extends WP_UnitTestCase {
 		$job   = new BackendCopyJob( fn(): array => array( $this->source, $this->target ), $guard );
 		$this->assertSame( CopyGuard::OUTBOX_FILLED, $job->step( $job->init( array() ) )['error'] );
 
-		$this->source->execute( 'DELETE FROM `' . $this->source->table( 'nf_outbox' ) . '`' );
+		$this->source->execute( 'DELETE FROM `' . $this->source->table( 'nfields_outbox' ) . '`' );
 		$state = $this->run_job( $job );
 		$this->assertSame( '', $state['error'] );
 		$this->assertSame( 0, $state['mismatches'], implode( '; ', $state['list'] ) );
@@ -169,7 +169,7 @@ class BackendCopyJobTest extends WP_UnitTestCase {
 	 * A target that already has rows is refused, not merged into.
 	 */
 	public function test_guard_refuses_a_target_with_rows(): void {
-		$this->source->execute( 'INSERT INTO `' . $this->target->table( 'nf_int' ) . '` (object_type, object_id, field_id, row_id, position, value) VALUES (1, 77, 12, 0, 0, 1)' );
+		$this->source->execute( 'INSERT INTO `' . $this->target->table( 'nfields_int' ) . '` (object_type, object_id, field_id, row_id, position, value) VALUES (1, 77, 12, 0, 0, 1)' );
 		$guard = new CopyGuard( new OutboxStore(), fn(): bool => true );
 		$job   = new BackendCopyJob( fn(): array => array( $this->source, $this->target ), $guard );
 		$this->assertSame( CopyGuard::TARGET_FILLED, $job->step( $job->init( array() ) )['error'] );

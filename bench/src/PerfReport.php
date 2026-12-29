@@ -2,12 +2,12 @@
 /**
  * Compares the PerfBenchmark runs of ACF and NF.
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
 /**
  * Turns two result files into a Markdown table, and lists where NF differs from ACF or is too slow.

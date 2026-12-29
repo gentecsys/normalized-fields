@@ -9,8 +9,8 @@
 
 declare(strict_types=1);
 
-use NF\Rest\Guard;
-use NF\Rest\Profile;
+use NFields\Rest\Guard;
+use NFields\Rest\Profile;
 use PHPUnit\Framework\TestCase;
 
 require_once dirname( __DIR__, 3 ) . '/src/Rest/Guard.php';
@@ -19,12 +19,12 @@ require_once dirname( __DIR__, 3 ) . '/src/Rest/Profile.php';
 /**
  * Guard decisions, canonical URLs and profile checks.
  *
- * @covers \NF\Rest\Guard
- * @covers \NF\Rest\Profile
+ * @covers \NFields\Rest\Guard
+ * @covers \NFields\Rest\Profile
  */
 class GuardProfileTest extends TestCase {
 
-	private const BASE = '/wp-json/nf/v1/query/event';
+	private const BASE = '/wp-json/nfields/v1/query/event';
 
 	public function test_other_routes_and_methods_pass(): void {
 		$this->assertNull( Guard::inspect( 'GET', '/wp-json/wp/v2/posts?x=1' ) );
@@ -35,24 +35,24 @@ class GuardProfileTest extends TestCase {
 		foreach ( array( 'foo=1', '_method=PUT', '_envelope=1', '_jsonp=x', 'callback=x' ) as $qs ) {
 			$r = Guard::inspect( 'GET', self::BASE . '?' . $qs );
 			$this->assertSame( 400, $r['status'], $qs );
-			$this->assertSame( 'nf_rest_query_not_allowed', $r['code'] );
+			$this->assertSame( 'nfields_rest_query_not_allowed', $r['code'] );
 		}
 	}
 
 	public function test_rest_route_form_is_refused(): void {
-		$r = Guard::inspect( 'GET', '/?rest_route=/nf/v1/facets/event&facets=a' );
+		$r = Guard::inspect( 'GET', '/?rest_route=/nfields/v1/facets/event&facets=a' );
 		$this->assertSame( 400, $r['status'] );
 	}
 
 	public function test_case_and_encoding_variants_do_not_bypass(): void {
-		foreach ( array( '/wp-json/NF/v1/Query/event?x=1', '/wp-json/nf/v1/%71uery/event?x=1', '/wp-json//nf/v1/query/event?x=1' ) as $uri ) {
+		foreach ( array( '/wp-json/NFIELDS/v1/Query/event?x=1', '/wp-json/nfields/v1/%71uery/event?x=1', '/wp-json//nfields/v1/query/event?x=1' ) as $uri ) {
 			$this->assertSame( 400, Guard::inspect( 'GET', $uri )['status'], $uri );
 		}
-		$this->assertSame( 400, Guard::inspect( 'GET', '/?rest_route=/NF/v1/query/event' )['status'] );
+		$this->assertSame( 400, Guard::inspect( 'GET', '/?rest_route=/NFIELDS/v1/query/event' )['status'] );
 	}
 
 	public function test_redirect_never_leaves_the_site(): void {
-		foreach ( array( '//evil.example/wp-json/nf/v1/query/x?per_page=10', '/\\evil.example/wp-json/nf/v1/query/x?page=1' ) as $uri ) {
+		foreach ( array( '//evil.example/wp-json/nfields/v1/query/x?per_page=10', '/\\evil.example/wp-json/nfields/v1/query/x?page=1' ) as $uri ) {
 			$r = Guard::inspect( 'GET', $uri );
 			$this->assertSame( 308, $r['status'] );
 			$this->assertStringStartsWith( '/', $r['location'] );

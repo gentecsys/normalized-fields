@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -76,7 +76,7 @@ final class ColdWork {
 		if ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) {
 			return false;
 		}
-		return function_exists( 'is_user_logged_in' ) && \NF\Rest\LimitScope::limited();
+		return function_exists( 'is_user_logged_in' ) && \NFields\Rest\LimitScope::limited();
 	}
 
 	/**
@@ -88,7 +88,7 @@ final class ColdWork {
 		if ( ! self::held() && ! self::anonymousWeb() ) {
 			return 0;
 		}
-		return max( 0, (int) apply_filters( 'nf/rest/statement_timeout_ms', self::TIMEOUT_MS ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return max( 0, (int) apply_filters( 'nfields/rest/statement_timeout_ms', self::TIMEOUT_MS ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**

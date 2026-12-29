@@ -9,26 +9,26 @@ declare(strict_types=1);
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing,WordPress.DB.SlowDBQuery,Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid,Generic.Commenting.DocComment.MissingShort,WordPress.WP.AlternativeFunctions.rand_mt_rand,WordPress.WP.AlternativeFunctions.rand_seeding_mt_srand
 
-use NF\Acf\MetaInterceptor;
-use NF\Pivot\Pivot;
-use NF\Query\Hybrid;
-use NF\Query\PreQuery;
-use NF\Query\QueryContext;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\MetaInterceptor;
+use NFields\Pivot\Pivot;
+use NFields\Query\Hybrid;
+use NFields\Query\PreQuery;
+use NFields\Query\QueryContext;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * The same values live in `wp_postmeta` under `<name>core` (core's answer) and in NF under `<name>`. One post type has
  * a pivot set, the other has none.
  *
- * @covers \NF\Query\MetaSet
- * @covers \NF\Query\Hybrid
+ * @covers \NFields\Query\MetaSet
+ * @covers \NFields\Query\Hybrid
  */
 final class MetaSetTest extends WP_UnitTestCase {
 
-	private const TYPES = array( 'nf_ms_a', 'nf_ms_b' );
+	private const TYPES = array( 'nfields_ms_a', 'nfields_ms_b' );
 
 	private const FIELDS = array(
 		'mstext' => array( DataTable::Str, 'text' ),
@@ -75,11 +75,11 @@ final class MetaSetTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		array_map( 'register_post_type', self::TYPES );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t324%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t324%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$types = array();
@@ -91,7 +91,7 @@ final class MetaSetTest extends WP_UnitTestCase {
 		$this->store = new Store( $db, $fields );
 		$pivot       = new Pivot( $db, $fields, $this->store );
 		$pid         = $pivot->setId( ObjectType::Post, self::TYPES[0] );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
 		$pivot->assignSlot( $pid, 'field_t324_msdt', 't1' );
 		$pivot->assignSlot( $pid, 'field_t324_msflag', 'i1' );
 		$pivot->assignSlot( $pid, 'field_t324_msint', 'i2' );
@@ -149,7 +149,7 @@ final class MetaSetTest extends WP_UnitTestCase {
 		delete_option( Store::OFF_TYPE_OPTION );
 		delete_option( Store::ARRAYS_OPTION );
 		delete_option( Pivot::BORROWED_OPTION );
-		remove_all_filters( 'nf/hybrid/id_cap' );
+		remove_all_filters( 'nfields/hybrid/id_cap' );
 		parent::tear_down();
 	}
 
@@ -161,7 +161,7 @@ final class MetaSetTest extends WP_UnitTestCase {
 	private function answer( array $args, string $suffix ): array {
 		$args = json_decode( preg_replace( '/@(\w+)/', '$1' . $suffix, wp_json_encode( $args ) ), true );
 		$q    = new WP_Query( $args + array( 'post_type' => self::TYPES[0], 'posts_per_page' => -1, 'fields' => 'ids', 'orderby' => 'ID', 'order' => 'ASC' ) );
-		return array( array_map( 'intval', $q->posts ), (int) $q->found_posts, (string) $q->get( 'nf_mode' ) );
+		return array( array_map( 'intval', $q->posts ), (int) $q->found_posts, (string) $q->get( 'nfields_mode' ) );
 	}
 
 	private function assert_same_answer( array $args ): void {
@@ -268,7 +268,7 @@ final class MetaSetTest extends WP_UnitTestCase {
 		);
 		foreach ( $shapes as $args ) {
 			$q = new WP_Query( $args + array( 'post_type' => self::TYPES[0], 'fields' => 'ids', 'no_found_rows' => true ) );
-			$this->assertSame( 'short-circuit', $q->get( 'nf_mode' ), wp_json_encode( $args ) );
+			$this->assertSame( 'short-circuit', $q->get( 'nfields_mode' ), wp_json_encode( $args ) );
 			$this->assertNotEmpty( $q->posts );
 		}
 	}
@@ -300,7 +300,7 @@ final class MetaSetTest extends WP_UnitTestCase {
 	}
 
 	public function test_sets_over_the_id_cap_match_core(): void {
-		add_filter( 'nf/hybrid/id_cap', static fn() => 2 );
+		add_filter( 'nfields/hybrid/id_cap', static fn() => 2 );
 		$or = array( 'relation' => 'OR', array( 'key' => '@msflag', 'value' => '1' ), array( 'key' => '@mstext', 'value' => 'a', 'compare' => 'LIKE' ) );
 		$this->assert_same_answer( array( 'meta_query' => $or ) );
 		$this->assert_same_answer( array( 'meta_query' => $or, 'posts_per_page' => 3, 'paged' => 2 ) );
@@ -312,7 +312,7 @@ final class MetaSetTest extends WP_UnitTestCase {
 		$args = array( 'post_type' => self::TYPES[0], 'fields' => 'ids', 'meta_query' => array( array( 'key' => array( 'msint', 'msdec' ), 'value' => '2' ), array( 'key' => 'msflag', 'value' => '1', 'compare_key' => 'LIKE' ) ) );
 		$seen = array();
 		add_action(
-			'nf/hybrid/failed',
+			'nfields/hybrid/failed',
 			static function () use ( &$seen ) {
 				$seen[] = true;
 			}
@@ -325,13 +325,13 @@ final class MetaSetTest extends WP_UnitTestCase {
 		$flag->setValue( $this->hybrid, static fn(): bool => true );
 		$q = new WP_Query( $args );
 		$this->assertCount( 1, $seen );
-		$this->assertSame( '', (string) $q->get( 'nf_mode' ) );
+		$this->assertSame( '', (string) $q->get( 'nfields_mode' ) );
 		$this->assertSame( $args['meta_query'], $q->get( 'meta_query' ) );
-		remove_all_actions( 'nf/hybrid/failed' );
+		remove_all_actions( 'nfields/hybrid/failed' );
 	}
 
 	public function test_values_held_by_another_field_of_the_name_match_core(): void {
-		$db  = nf_db();
+		$db  = nfields_db();
 		$map = new FieldMap( $db );
 		$map->register( 'field_t324_other', 'msflag', DataTable::Int );
 		$pivot = new Pivot( $db, $map, $this->store );

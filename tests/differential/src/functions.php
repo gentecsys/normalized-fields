@@ -11,7 +11,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
 /**
  * Delete, write, then read a field back; finally delete it and read again.
@@ -22,12 +22,12 @@ namespace NF\Tests\Differential;
  * @return array<string,mixed>
  */
 function write_read_delete( string $field, int $post_id, mixed $value ): array {
-	delete_field( \NF\Bench\AcfMeta::key( $field ), $post_id );
+	delete_field( \NFields\Bench\AcfMeta::key( $field ), $post_id );
 	$result                = array();
-	$result['updated']     = (bool) update_field( \NF\Bench\AcfMeta::key( $field ), $value, $post_id );
+	$result['updated']     = (bool) update_field( \NFields\Bench\AcfMeta::key( $field ), $value, $post_id );
 	$result['formatted']   = get_field( $field, $post_id );
 	$result['raw']         = get_field( $field, $post_id, false );
-	$result['deleted']     = (bool) delete_field( \NF\Bench\AcfMeta::key( $field ), $post_id );
+	$result['deleted']     = (bool) delete_field( \NFields\Bench\AcfMeta::key( $field ), $post_id );
 	$result['after_empty'] = get_field( $field, $post_id );
 	return $result;
 }
@@ -117,10 +117,10 @@ function add_update_row_by_name_read_delete( string $field, mixed $post_id, arra
  * @return array<string,mixed>
  */
 function group_write_read_delete( string $field, mixed $post_id, mixed $post, mixed $term ): array {
-	delete_field( \NF\Bench\AcfMeta::key( $field ), $post_id );
+	delete_field( \NFields\Bench\AcfMeta::key( $field ), $post_id );
 	$result              = array();
 	$result['updated']   = (bool) update_field(
-		\NF\Bench\AcfMeta::key( $field ),
+		\NFields\Bench\AcfMeta::key( $field ),
 		array(
 			'rid_gpost' => $post,
 			'rid_gterm' => $term,
@@ -137,7 +137,7 @@ function group_write_read_delete( string $field, mixed $post_id, mixed $post, mi
 			'term' => get_sub_field( 'rid_gterm', false ),
 		);
 	}
-	$result['deleted']     = (bool) delete_field( \NF\Bench\AcfMeta::key( $field ), $post_id );
+	$result['deleted']     = (bool) delete_field( \NFields\Bench\AcfMeta::key( $field ), $post_id );
 	$result['after_empty'] = get_field( $field, $post_id );
 	return $result;
 }
@@ -151,12 +151,12 @@ function group_write_read_delete( string $field, mixed $post_id, mixed $post, mi
  * @return array<string,mixed>
  */
 function save_form_read_delete( string $field, mixed $post_id, mixed $value ): array {
-	delete_field( \NF\Bench\AcfMeta::key( $field ), $post_id );
-	acf_update_values( array( \NF\Bench\AcfMeta::key( $field ) => $value ), $post_id );
+	delete_field( \NFields\Bench\AcfMeta::key( $field ), $post_id );
+	acf_update_values( array( \NFields\Bench\AcfMeta::key( $field ) => $value ), $post_id );
 	$result              = array();
 	$result['formatted'] = get_field( $field, $post_id );
 	$result['raw']       = get_field( $field, $post_id, false );
-	delete_field( \NF\Bench\AcfMeta::key( $field ), $post_id );
+	delete_field( \NFields\Bench\AcfMeta::key( $field ), $post_id );
 	return $result;
 }
 
@@ -170,11 +170,11 @@ function save_form_read_delete( string $field, mixed $post_id, mixed $value ): a
  * @return array<string,mixed>
  */
 function overwrite_read( string $field, int $post_id, mixed $first, mixed $second ): array {
-	delete_field( \NF\Bench\AcfMeta::key( $field ), $post_id );
-	update_field( \NF\Bench\AcfMeta::key( $field ), $first, $post_id );
+	delete_field( \NFields\Bench\AcfMeta::key( $field ), $post_id );
+	update_field( \NFields\Bench\AcfMeta::key( $field ), $first, $post_id );
 	$result              = array();
-	$result['updated']   = (bool) update_field( \NF\Bench\AcfMeta::key( $field ), $second, $post_id );
-	$result['unchanged'] = (bool) update_field( \NF\Bench\AcfMeta::key( $field ), $second, $post_id );
+	$result['updated']   = (bool) update_field( \NFields\Bench\AcfMeta::key( $field ), $second, $post_id );
+	$result['unchanged'] = (bool) update_field( \NFields\Bench\AcfMeta::key( $field ), $second, $post_id );
 	$result['formatted'] = get_field( $field, $post_id );
 	$result['raw']       = get_field( $field, $post_id, false );
 	return $result;
@@ -246,12 +246,12 @@ function render_theme_view( string $theme_dir, string $view, int $post_id ): str
 }
 
 /**
- * Theme directories to render, from NF_THEME_DIRS (path-separated list).
+ * Theme directories to render, from NFIELDS_THEME_DIRS (path-separated list).
  *
  * @return string[]
  */
 function theme_dirs(): array {
-	$raw  = (string) getenv( 'NF_THEME_DIRS' );
+	$raw  = (string) getenv( 'NFIELDS_THEME_DIRS' );
 	$dirs = array();
 	foreach ( explode( PATH_SEPARATOR, $raw ) as $dir ) {
 		$dir = trim( $dir );

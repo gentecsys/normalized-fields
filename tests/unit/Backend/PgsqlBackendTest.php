@@ -7,48 +7,48 @@
 
 // phpcs:disable Squiz.Commenting,Generic.Commenting,Generic.Formatting,WordPress.Arrays,WordPress.NamingConventions.ValidVariableName,WordPress.PHP.DevelopmentFunctions,WordPress.DB.RestrictedClasses,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL -- these tests talk to a PostgreSQL server directly.
 
-use NF\Backend\Pgsql\ArrayBreakerStore;
-use NF\Backend\Pgsql\CircuitBreaker;
-use NF\Backend\Pgsql\PgsqlConfig;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Backend\PgsqlBackend;
-use NF\Backend\PgsqlDialect;
+use NFields\Backend\Pgsql\ArrayBreakerStore;
+use NFields\Backend\Pgsql\CircuitBreaker;
+use NFields\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Backend\PgsqlBackend;
+use NFields\Backend\PgsqlDialect;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Dialect tests always run; the backend tests need NF_PGSQL_DSN, NF_PGSQL_USER and NF_PGSQL_PASSWORD.
+ * Dialect tests always run; the backend tests need NFIELDS_PGSQL_DSN, NFIELDS_PGSQL_USER and NFIELDS_PGSQL_PASSWORD.
  */
 class PgsqlBackendTest extends TestCase {
 
 	private function backend(): PgsqlBackend {
-		$dsn = getenv( 'NF_PGSQL_DSN' );
+		$dsn = getenv( 'NFIELDS_PGSQL_DSN' );
 		if ( ! $dsn || ! extension_loaded( 'pdo_pgsql' ) ) {
-			$this->markTestSkipped( 'No PostgreSQL server configured (NF_PGSQL_DSN).' );
+			$this->markTestSkipped( 'No PostgreSQL server configured (NFIELDS_PGSQL_DSN).' );
 		}
 		preg_match( '/host=([^;]+)/', $dsn, $h );
 		preg_match( '/port=(\d+)/', $dsn, $p );
 		preg_match( '/dbname=([^;]+)/', $dsn, $d );
-		$config = new PgsqlConfig( $h[1] ?? '127.0.0.1', $d[1] ?? 'nftest', (string) getenv( 'NF_PGSQL_USER' ), (string) getenv( 'NF_PGSQL_PASSWORD' ), (int) ( $p[1] ?? 5432 ), 'disable', '', 1, 5000, false, 'nf_probe', 1 );
+		$config = new PgsqlConfig( $h[1] ?? '127.0.0.1', $d[1] ?? 'nftest', (string) getenv( 'NFIELDS_PGSQL_USER' ), (string) getenv( 'NFIELDS_PGSQL_PASSWORD' ), (int) ( $p[1] ?? 5432 ), 'disable', '', 1, 5000, false, 'nfields_probe', 1 );
 		$conn   = new PgsqlConnection( $config, new CircuitBreaker( new ArrayBreakerStore(), 3, 30, 10 ) );
 		$db     = new PgsqlBackend( $conn, fn(): int => 7 );
-		$pdo    = new PDO( 'pgsql:host=' . ( $h[1] ?? '127.0.0.1' ) . ';port=' . ( $p[1] ?? 5432 ) . ';dbname=' . ( $d[1] ?? 'nftest' ), (string) getenv( 'NF_PGSQL_USER' ), (string) getenv( 'NF_PGSQL_PASSWORD' ) );
-		$pdo->exec( 'CREATE SCHEMA IF NOT EXISTS nf_probe' ); // A schema of its own: the table borrows the name of a real one to get its identity column.
-		$db->execute( 'DROP TABLE IF EXISTS nf_fields' );
-		$db->execute( 'CREATE TABLE nf_fields (field_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, site_id integer NOT NULL, k varchar(20) NOT NULL, v text, n bigint, UNIQUE (site_id, k))' );
+		$pdo    = new PDO( 'pgsql:host=' . ( $h[1] ?? '127.0.0.1' ) . ';port=' . ( $p[1] ?? 5432 ) . ';dbname=' . ( $d[1] ?? 'nftest' ), (string) getenv( 'NFIELDS_PGSQL_USER' ), (string) getenv( 'NFIELDS_PGSQL_PASSWORD' ) );
+		$pdo->exec( 'CREATE SCHEMA IF NOT EXISTS nfields_probe' ); // A schema of its own: the table borrows the name of a real one to get its identity column.
+		$db->execute( 'DROP TABLE IF EXISTS nfields_fields' );
+		$db->execute( 'CREATE TABLE nfields_fields (field_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, site_id integer NOT NULL, k varchar(20) NOT NULL, v text, n bigint, UNIQUE (site_id, k))' );
 		return $db;
 	}
 
 	public function test_delete_limited_removes_at_most_the_limit_on_postgresql(): void {
 		$db = $this->backend();
 		for ( $i = 1; $i <= 12; $i++ ) {
-			$db->execute( 'INSERT INTO nf_fields (site_id, k, n) VALUES (?, ?, ?)', array( 7, 'k' . $i, $i % 3 ) );
+			$db->execute( 'INSERT INTO nfields_fields (site_id, k, n) VALUES (?, ?, ?)', array( 7, 'k' . $i, $i % 3 ) );
 		}
-		$sql = $db->dialect()->deleteLimited( 'nf_fields', 'n IN (?, ?)', 3 );
+		$sql = $db->dialect()->deleteLimited( 'nfields_fields', 'n IN (?, ?)', 3 );
 		$this->assertSame( 3, $db->execute( $sql, array( 1, 2 ) ) );
 		$this->assertSame( 3, $db->execute( $sql, array( 1, 2 ) ) );
 		$this->assertSame( 2, $db->execute( $sql, array( 1, 2 ) ) ); // 8 rows matched: 3 + 3 + 2.
 		$this->assertSame( 0, $db->execute( $sql, array( 1, 2 ) ) );
-		$this->assertSame( '4', (string) $db->select( 'SELECT COUNT(*) AS c FROM nf_fields' )[0]['c'] );
+		$this->assertSame( '4', (string) $db->select( 'SELECT COUNT(*) AS c FROM nfields_fields' )[0]['c'] );
 	}
 
 	public function test_upsert_uses_on_conflict(): void {
@@ -87,16 +87,16 @@ class PgsqlBackendTest extends TestCase {
 		$db = $this->backend();
 		$this->assertSame( 'pgsql', $db->name() );
 		$this->assertSame( 7, $db->siteId() );
-		$this->assertSame( 1, $db->execute( 'INSERT INTO nf_fields (site_id, k, v, n) VALUES (?, ?, ?, ?)', array( 7, 'a', 'x', 5 ) ) );
+		$this->assertSame( 1, $db->execute( 'INSERT INTO nfields_fields (site_id, k, v, n) VALUES (?, ?, ?, ?)', array( 7, 'a', 'x', 5 ) ) );
 		$first = $db->insertId();
 		$this->assertGreaterThan( 0, $first );
-		$db->execute( 'INSERT INTO nf_fields (site_id, k, v, n) VALUES (?, ?, ?, ?), (?, ?, ?, ?)', array( 7, 'b', null, 1, 7, 'c', 'z', 2 ) );
+		$db->execute( 'INSERT INTO nfields_fields (site_id, k, v, n) VALUES (?, ?, ?, ?), (?, ?, ?, ?)', array( 7, 'b', null, 1, 7, 'c', 'z', 2 ) );
 		$this->assertSame( $first + 1, $db->insertId(), 'first ID of a multi-row insert, like MySQL' );
-		$rows = $db->select( 'SELECT k, v, n FROM nf_fields WHERE site_id = ? ORDER BY ' . $db->dialect()->nullsOrder( 'v', 'ASC', 'FIRST' ) . ', k', array( 7 ) );
+		$rows = $db->select( 'SELECT k, v, n FROM nfields_fields WHERE site_id = ? ORDER BY ' . $db->dialect()->nullsOrder( 'v', 'ASC', 'FIRST' ) . ', k', array( 7 ) );
 		$this->assertSame( array( 'b', 'a', 'c' ), array_column( $rows, 'k' ) );
 		$this->assertNull( $rows[0]['v'] );
-		$this->assertSame( 1, $db->execute( 'UPDATE nf_fields SET v = ? WHERE k = ?', array( 'new', 'a' ) ) );
-		$this->assertSame( 1, $db->execute( 'DELETE FROM nf_fields WHERE k = ?', array( 'a' ) ) );
+		$this->assertSame( 1, $db->execute( 'UPDATE nfields_fields SET v = ? WHERE k = ?', array( 'new', 'a' ) ) );
+		$this->assertSame( 1, $db->execute( 'DELETE FROM nfields_fields WHERE k = ?', array( 'a' ) ) );
 	}
 
 	/**
@@ -124,35 +124,35 @@ class PgsqlBackendTest extends TestCase {
 	public function test_upsert_round_trip(): void {
 		$db = $this->backend();
 		$d  = $db->dialect();
-		$db->execute( $d->upsert( 'nf_fields', array( 'site_id', 'k' ), array( 'v' ) ), array( 7, 'u', 'one' ) );
-		$db->execute( $d->upsert( 'nf_fields', array( 'site_id', 'k' ), array( 'v' ) ), array( 7, 'u', 'two' ) );
-		$this->assertSame( array( array( 'v' => 'two' ) ), $db->select( 'SELECT v FROM nf_fields WHERE k = ?', array( 'u' ) ) );
+		$db->execute( $d->upsert( 'nfields_fields', array( 'site_id', 'k' ), array( 'v' ) ), array( 7, 'u', 'one' ) );
+		$db->execute( $d->upsert( 'nfields_fields', array( 'site_id', 'k' ), array( 'v' ) ), array( 7, 'u', 'two' ) );
+		$this->assertSame( array( array( 'v' => 'two' ) ), $db->select( 'SELECT v FROM nfields_fields WHERE k = ?', array( 'u' ) ) );
 	}
 
 	public function test_bit_63_and_masks(): void {
 		$db = $this->backend();
-		$db->execute( 'INSERT INTO nf_fields (site_id, k, n) VALUES (?, ?, ?)', array( 7, 'm', PHP_INT_MIN | 4 ) );
+		$db->execute( 'INSERT INTO nfields_fields (site_id, k, n) VALUES (?, ?, ?)', array( 7, 'm', PHP_INT_MIN | 4 ) );
 		$d = $db->dialect();
-		$this->assertCount( 1, $db->select( 'SELECT k FROM nf_fields WHERE ' . $d->bit( 'n', 63 ) ) );
-		$this->assertCount( 1, $db->select( 'SELECT k FROM nf_fields WHERE ' . $d->bit( 'n', 2 ) ) );
-		$this->assertCount( 0, $db->select( 'SELECT k FROM nf_fields WHERE ' . $d->bit( 'n', 1 ) ) );
-		$this->assertCount( 1, $db->select( 'SELECT k FROM nf_fields WHERE ' . $d->mask( 'n', 5, 'any' ) ) );
-		$this->assertCount( 0, $db->select( 'SELECT k FROM nf_fields WHERE ' . $d->mask( 'n', 5, 'all' ) ) );
+		$this->assertCount( 1, $db->select( 'SELECT k FROM nfields_fields WHERE ' . $d->bit( 'n', 63 ) ) );
+		$this->assertCount( 1, $db->select( 'SELECT k FROM nfields_fields WHERE ' . $d->bit( 'n', 2 ) ) );
+		$this->assertCount( 0, $db->select( 'SELECT k FROM nfields_fields WHERE ' . $d->bit( 'n', 1 ) ) );
+		$this->assertCount( 1, $db->select( 'SELECT k FROM nfields_fields WHERE ' . $d->mask( 'n', 5, 'any' ) ) );
+		$this->assertCount( 0, $db->select( 'SELECT k FROM nfields_fields WHERE ' . $d->mask( 'n', 5, 'all' ) ) );
 	}
 
 	public function test_transaction_commits_rolls_back_and_nests(): void {
 		$db = $this->backend();
 		$db->transaction(
 			function () use ( $db ): void {
-				$db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'tx' ) );
-				$db->transaction( fn() => $db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'inner' ) ) );
+				$db->execute( 'INSERT INTO nfields_fields (site_id, k) VALUES (?, ?)', array( 7, 'tx' ) );
+				$db->transaction( fn() => $db->execute( 'INSERT INTO nfields_fields (site_id, k) VALUES (?, ?)', array( 7, 'inner' ) ) );
 			}
 		);
-		$this->assertCount( 2, $db->select( 'SELECT 1 FROM nf_fields WHERE k IN (?, ?)', array( 'tx', 'inner' ) ) );
+		$this->assertCount( 2, $db->select( 'SELECT 1 FROM nfields_fields WHERE k IN (?, ?)', array( 'tx', 'inner' ) ) );
 		try {
 			$db->transaction(
 				function () use ( $db ): void {
-					$db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'gone' ) );
+					$db->execute( 'INSERT INTO nfields_fields (site_id, k) VALUES (?, ?)', array( 7, 'gone' ) );
 					throw new LogicException( 'boom' );
 				}
 			);
@@ -160,25 +160,25 @@ class PgsqlBackendTest extends TestCase {
 		} catch ( LogicException $e ) {
 			$this->assertSame( 'boom', $e->getMessage() );
 		}
-		$this->assertCount( 0, $db->select( 'SELECT 1 FROM nf_fields WHERE k = ?', array( 'gone' ) ) );
+		$this->assertCount( 0, $db->select( 'SELECT 1 FROM nfields_fields WHERE k = ?', array( 'gone' ) ) );
 	}
 
 	public function test_sql_error_hides_server_text_and_keeps_working(): void {
 		$db = $this->backend();
-		$db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'dup' ) );
+		$db->execute( 'INSERT INTO nfields_fields (site_id, k) VALUES (?, ?)', array( 7, 'dup' ) );
 		try {
-			$db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'dup' ) );
+			$db->execute( 'INSERT INTO nfields_fields (site_id, k) VALUES (?, ?)', array( 7, 'dup' ) );
 			$this->fail( 'Expected an error.' );
 		} catch ( RuntimeException $e ) {
 			$this->assertSame( 'NF database error.', $e->getMessage() );
 		}
 		$this->assertTrue( $db->ping() );
-		$this->assertCount( 1, $db->select( 'SELECT 1 FROM nf_fields WHERE k = ?', array( 'dup' ) ) );
+		$this->assertCount( 1, $db->select( 'SELECT 1 FROM nfields_fields WHERE k = ?', array( 'dup' ) ) );
 	}
 
 	public function test_statement_timeout_is_reported_as_timeout(): void {
 		$db = $this->backend();
-		$this->expectException( NF\Backend\Pgsql\PgsqlUnavailableException::class );
+		$this->expectException( NFields\Backend\Pgsql\PgsqlUnavailableException::class );
 		$db->select( 'SELECT pg_sleep(10)' );
 	}
 
@@ -188,12 +188,12 @@ class PgsqlBackendTest extends TestCase {
 		$db->unlock( 'slot' );
 		$this->assertTrue( $db->tryLock( 'slot' ) );
 		$db->unlock( 'slot' );
-		$this->assertSame( 'nf_fields', $db->table( 'nf_fields' ) );
+		$this->assertSame( 'nfields_fields', $db->table( 'nfields_fields' ) );
 	}
 
 	public function test_collation_statement_runs(): void {
 		$db   = $this->backend();
-		$rows = $db->select( $db->dialect()->columnCollationSql( 'nf_fields', 'k' ) );
+		$rows = $db->select( $db->dialect()->columnCollationSql( 'nfields_fields', 'k' ) );
 		$this->assertCount( 1, $rows );
 		$this->assertArrayHasKey( 'Collation', $rows[0] );
 	}
@@ -202,21 +202,21 @@ class PgsqlBackendTest extends TestCase {
 		$db = $this->backend();
 		$db->transaction(
 			function () use ( $db ): void {
-				$db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'd' ) );
+				$db->execute( 'INSERT INTO nfields_fields (site_id, k) VALUES (?, ?)', array( 7, 'd' ) );
 				try {
-					$db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'd' ) );
+					$db->execute( 'INSERT INTO nfields_fields (site_id, k) VALUES (?, ?)', array( 7, 'd' ) );
 				} catch ( RuntimeException $e ) {
 					$this->assertSame( 'NF database error.', $e->getMessage() );
 				}
 				try {
-					$db->transaction( fn() => $db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'd' ) ) );
+					$db->transaction( fn() => $db->execute( 'INSERT INTO nfields_fields (site_id, k) VALUES (?, ?)', array( 7, 'd' ) ) );
 				} catch ( RuntimeException $e ) {
 					$this->assertSame( 'NF database error.', $e->getMessage() );
 				}
-				$db->transaction( fn() => $db->execute( 'INSERT INTO nf_fields (site_id, k) VALUES (?, ?)', array( 7, 'e' ) ) );
+				$db->transaction( fn() => $db->execute( 'INSERT INTO nfields_fields (site_id, k) VALUES (?, ?)', array( 7, 'e' ) ) );
 			}
 		);
-		$this->assertCount( 2, $db->select( 'SELECT 1 FROM nf_fields WHERE k IN (?, ?)', array( 'd', 'e' ) ) );
+		$this->assertCount( 2, $db->select( 'SELECT 1 FROM nfields_fields WHERE k IN (?, ?)', array( 'd', 'e' ) ) );
 	}
 
 	public function test_timeout_inside_transaction_is_an_outage_and_backend_recovers(): void {
@@ -224,7 +224,7 @@ class PgsqlBackendTest extends TestCase {
 		try {
 			$db->transaction( fn() => $db->select( 'SELECT pg_sleep(10)' ) );
 			$this->fail( 'Expected an outage.' );
-		} catch ( NF\Backend\Pgsql\PgsqlUnavailableException $e ) {
+		} catch ( NFields\Backend\Pgsql\PgsqlUnavailableException $e ) {
 			$this->assertStringContainsString( 'not available', $e->getMessage() );
 		}
 		$this->assertCount( 1, $db->select( 'SELECT 1 AS x' ) );
@@ -241,7 +241,7 @@ class PgsqlBackendTest extends TestCase {
 				}
 			);
 			$this->fail( 'Expected an outage.' );
-		} catch ( NF\Backend\Pgsql\PgsqlUnavailableException $e ) {
+		} catch ( NFields\Backend\Pgsql\PgsqlUnavailableException $e ) {
 			$this->assertStringContainsString( 'not available', $e->getMessage() );
 		}
 		$this->assertTrue( $db->ping() );

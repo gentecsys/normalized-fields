@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Migration\ReferenceMap;
+use NFields\Migration\ReferenceMap;
 
 /**
  * Posts, users and terms, internal links, Groups (nested) and Series rows.

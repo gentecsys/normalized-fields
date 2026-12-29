@@ -21,7 +21,7 @@ if ( ! class_exists( 'ACF', false ) ) {
 		/**
 		 * Marks this class as NF's shim, so NF stays standalone when the shim is loaded before plugins.
 		 */
-		public const NF_SHIM = true;
+		public const NFIELDS_SHIM = true;
 
 		/**
 		 * Version of the ACF API NF implements.
@@ -40,7 +40,7 @@ if ( ! class_exists( 'ACF', false ) ) {
 		/**
 		 * Field type registry.
 		 *
-		 * @var \NF\Acf\FieldTypes
+		 * @var \NFields\Acf\FieldTypes
 		 */
 		public $fields;
 
@@ -48,8 +48,8 @@ if ( ! class_exists( 'ACF', false ) ) {
 		 * Wire the shim to NF's services.
 		 */
 		public function __construct() {
-			$this->version = (string) \NF\Plugin::settings()->get( 'version' );
-			$this->fields  = \NF\Plugin::fieldTypes();
+			$this->version = (string) \NFields\Plugin::settings()->get( 'version' );
+			$this->fields  = \NFields\Plugin::fieldTypes();
 		}
 
 		/**
@@ -60,7 +60,7 @@ if ( ! class_exists( 'ACF', false ) ) {
 		 * @return mixed
 		 */
 		public function get_setting( $name, $value = null ) {
-			return \NF\Plugin::settings()->get( (string) $name, $value );
+			return \NFields\Plugin::settings()->get( (string) $name, $value );
 		}
 
 		/**
@@ -70,7 +70,7 @@ if ( ! class_exists( 'ACF', false ) ) {
 		 * @return bool
 		 */
 		public function has_setting( $name ) {
-			return \NF\Plugin::settings()->has( (string) $name );
+			return \NFields\Plugin::settings()->has( (string) $name );
 		}
 
 		/**
@@ -81,7 +81,7 @@ if ( ! class_exists( 'ACF', false ) ) {
 		 * @return bool
 		 */
 		public function update_setting( $name, $value ) {
-			return \NF\Plugin::settings()->update( (string) $name, $value );
+			return \NFields\Plugin::settings()->update( (string) $name, $value );
 		}
 	}
 }

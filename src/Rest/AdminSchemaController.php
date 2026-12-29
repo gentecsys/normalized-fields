@@ -1,24 +1,24 @@
 <?php
 /**
- * `nf/v1/admin/tools/schema/*`: export and import collections from the admin.
+ * `nfields/v1/admin/tools/schema/*`: export and import collections from the admin.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Acf\LocalRegistry;
-use NF\Collections\CollectionRepository;
-use NF\Plugin;
-use NF\SchemaIO\SchemaApplier;
-use NF\SchemaIO\SchemaExporter;
-use NF\SchemaIO\SchemaReader;
-use NF\SchemaIO\StoredValueCounter;
+use NFields\Acf\LocalRegistry;
+use NFields\Collections\CollectionRepository;
+use NFields\Plugin;
+use NFields\SchemaIO\SchemaApplier;
+use NFields\SchemaIO\SchemaExporter;
+use NFields\SchemaIO\SchemaReader;
+use NFields\SchemaIO\StoredValueCounter;
 
 /**
- * The same reader, diff, applier and exporter as `wp nf schema`. Administrators only.
+ * The same reader, diff, applier and exporter as `wp nfields schema`. Administrators only.
  */
 final class AdminSchemaController {
 
@@ -26,9 +26,9 @@ final class AdminSchemaController {
 	 * Export formats: media type and file extension.
 	 */
 	private const FORMATS = array(
-		'nf'  => array( 'application/json', 'json' ),
-		'acf' => array( 'application/json', 'json' ),
-		'php' => array( 'text/x-php', 'php' ),
+		'nfields' => array( 'application/json', 'json' ),
+		'acf'     => array( 'application/json', 'json' ),
+		'php'     => array( 'text/x-php', 'php' ),
 	);
 
 	/**
@@ -122,13 +122,13 @@ final class AdminSchemaController {
 	/**
 	 * A file with the site's collections.
 	 *
-	 * @param \WP_REST_Request $request Request: format (nf, acf, php), collections (comma separated keys).
+	 * @param \WP_REST_Request $request Request: format (nfields, acf, php), collections (comma separated keys).
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function export( \WP_REST_Request $request ) {
-		$format = sanitize_key( (string) ( $request['format'] ?? 'nf' ) );
+		$format = sanitize_key( (string) ( $request['format'] ?? 'nfields' ) );
 		if ( ! isset( self::FORMATS[ $format ] ) ) {
-			return new \WP_Error( 'nf_bad_format', __( 'The format must be nf, acf or php.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_bad_format', __( 'The format must be nfields, acf or php.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$only   = array_values( array_filter( array_map( 'trim', explode( ',', (string) ( $request['collections'] ?? '' ) ) ) ) );
 		$groups = Plugin::standalone() ? SchemaExporter::fromRegistry( $this->registry, $only ) : SchemaExporter::fromAcf( $only );
@@ -137,14 +137,14 @@ final class AdminSchemaController {
 		} elseif ( 'acf' === $format ) {
 			$text = SchemaExporter::encode( SchemaExporter::acf( $groups )['groups'] );
 		} else {
-			$text = SchemaExporter::encode( SchemaExporter::nf( $groups ) );
+			$text = SchemaExporter::encode( SchemaExporter::nfields( $groups ) );
 		}
 		return $this->respond(
 			array(
 				'format'   => $format,
 				'count'    => count( $groups ),
 				'mime'     => self::FORMATS[ $format ][0],
-				'filename' => sprintf( 'nf-collections-%1$s.%2$s', $format, self::FORMATS[ $format ][1] ),
+				'filename' => sprintf( 'nfields-collections-%1$s.%2$s', $format, self::FORMATS[ $format ][1] ),
 				'content'  => $text,
 			)
 		);
@@ -162,7 +162,7 @@ final class AdminSchemaController {
 			return $read;
 		}
 		$repository = new CollectionRepository();
-		$counter    = new StoredValueCounter( nf_db(), Plugin::fields() );
+		$counter    = new StoredValueCounter( nfields_db(), Plugin::fields() );
 		$plan       = ( new SchemaApplier( $repository, $counter ) )->apply( $read['collections'], array(), $this->mode( $request ), true );
 		if ( $plan instanceof \WP_Error ) {
 			return $plan;
@@ -198,7 +198,7 @@ final class AdminSchemaController {
 			return $read;
 		}
 		if ( array() !== $read['errors'] ) {
-			return new \WP_Error( 'nf_schema_invalid', __( 'The file has problems. Fix them first.', 'normalized-fields' ), array( 'status' => 422 ) );
+			return new \WP_Error( 'nfields_schema_invalid', __( 'The file has problems. Fix them first.', 'normalized-fields' ), array( 'status' => 422 ) );
 		}
 		$collections = $read['collections'];
 		$body        = $request->get_json_params();
@@ -208,7 +208,7 @@ final class AdminSchemaController {
 			$collections = array_values( array_filter( $collections, static fn( array $g ): bool => in_array( (string) $g['key'], $only, true ) ) );
 		}
 		if ( array() === $collections ) {
-			return new \WP_Error( 'nf_schema_empty', __( 'Nothing to import.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_schema_empty', __( 'Nothing to import.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$modes = array();
 		if ( isset( $body['modes'] ) && is_array( $body['modes'] ) ) {
@@ -218,7 +218,7 @@ final class AdminSchemaController {
 				}
 			}
 		}
-		$result = ( new SchemaApplier( new CollectionRepository(), new StoredValueCounter( nf_db(), Plugin::fields() ) ) )
+		$result = ( new SchemaApplier( new CollectionRepository(), new StoredValueCounter( nfields_db(), Plugin::fields() ) ) )
 			->apply( $collections, $modes, $this->mode( $request ), false, ! empty( $body['allow_data_changes'] ) );
 		if ( $result instanceof \WP_Error ) {
 			return $result;
@@ -241,7 +241,7 @@ final class AdminSchemaController {
 		$body = $request->get_json_params();
 		$json = is_array( $body ) && is_string( $body['json'] ?? null ) ? $body['json'] : ''; // JSON text: not sanitised as text, only decoded.
 		if ( '' === $json ) {
-			return new \WP_Error( 'nf_schema_no_file', __( 'Choose a JSON file first.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_schema_no_file', __( 'Choose a JSON file first.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		return ( new SchemaReader() )->read( $json );
 	}

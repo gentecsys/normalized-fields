@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
-use NF\Core\Jobs\JobInterface;
+use NFields\Core\Jobs\JobInterface;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  * Fills the target fields of every post of one type, a few posts per step, as the capable user who queued the job.
  * Each value goes through the edit form's validation before it is written; the value it replaces is kept for undo.
  * The run stops at the post limit or the token budget, and can be paused and resumed: progress lives in the
- * option `nf_ai_bulk_<id>`, so a restarted job carries on after the last post it finished.
+ * option `nfields_ai_bulk_<id>`, so a restarted job carries on after the last post it finished.
  */
 final class BulkFillJob implements JobInterface {
 
@@ -31,7 +31,7 @@ final class BulkFillJob implements JobInterface {
 	/**
 	 * Error code for a post whose target fields all hold values already (not counted as a failure).
 	 */
-	public const NOT_EMPTY = 'nf_ai_bulk_not_empty';
+	public const NOT_EMPTY = 'nfields_ai_bulk_not_empty';
 
 	/**
 	 * Post IDs per option of replaced values.
@@ -42,7 +42,7 @@ final class BulkFillJob implements JobInterface {
 	 * Errors that would fail every post the same way (AI off, no provider, not allowed). The run stops at the first
 	 * one, keeps that post for a resume, and records the code as the reason it stopped.
 	 */
-	public const STOPPING = array( 'nf_ai_off', 'nf_ai_forbidden', 'nf_ai_post_type', 'nf_ai_context', 'nf_ai_unavailable' );
+	public const STOPPING = array( 'nfields_ai_off', 'nfields_ai_forbidden', 'nfields_ai_post_type', 'nfields_ai_context', 'nfields_ai_unavailable' );
 
 	/**
 	 * Characters per token, for the budget when the provider reports no usage.
@@ -78,7 +78,7 @@ final class BulkFillJob implements JobInterface {
 	 * @return string
 	 */
 	public static function progressOption( string $id ): string {
-		return 'nf_ai_bulk_' . sanitize_key( $id );
+		return 'nfields_ai_bulk_' . sanitize_key( $id );
 	}
 
 	/**
@@ -89,7 +89,7 @@ final class BulkFillJob implements JobInterface {
 	 * @return string
 	 */
 	public static function undoOption( string $id, int $post_id ): string {
-		return 'nf_ai_undo_' . sanitize_key( $id ) . '_b' . intdiv( $post_id, self::UNDO_RANGE );
+		return 'nfields_ai_undo_' . sanitize_key( $id ) . '_b' . intdiv( $post_id, self::UNDO_RANGE );
 	}
 
 	/**
@@ -100,7 +100,7 @@ final class BulkFillJob implements JobInterface {
 	 */
 	public static function undoOptions( string $id ): array {
 		global $wpdb;
-		$like = $wpdb->esc_like( 'nf_ai_undo_' . sanitize_key( $id ) . '_b' ) . '%';
+		$like = $wpdb->esc_like( 'nfields_ai_undo_' . sanitize_key( $id ) . '_b' ) . '%';
 		return array_map( 'strval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id", $like ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 	}
 
@@ -111,7 +111,7 @@ final class BulkFillJob implements JobInterface {
 	 * @return array<string,mixed>
 	 */
 	public function init( array $args ): array {
-		$id    = \NF\Core\Jobs\JobRunner::idFor( self::KEY, $args );
+		$id    = \NFields\Core\Jobs\JobRunner::idFor( self::KEY, $args );
 		$saved = get_option( self::progressOption( $id ), null );
 		$state = array(
 			'id'           => $id,
@@ -171,7 +171,7 @@ final class BulkFillJob implements JobInterface {
 	 * @return string
 	 */
 	public static function pauseOption( string $id ): string {
-		return 'nf_ai_bulk_pause_' . sanitize_key( $id );
+		return 'nfields_ai_bulk_pause_' . sanitize_key( $id );
 	}
 
 	/**
@@ -244,7 +244,7 @@ final class BulkFillJob implements JobInterface {
 				'ok'      => false,
 				'tokens'  => $used,
 				'skipped' => false,
-				'error'   => 'nf_ai_bulk_undo',
+				'error'   => 'nfields_ai_bulk_undo',
 			);
 		}
 		$this->source->write( $post_id, $values );
@@ -256,7 +256,7 @@ final class BulkFillJob implements JobInterface {
 		 * @param int                 $user    User who queued the run.
 		 * @param string              $job     Job id.
 		 */
-		do_action( 'nf/ai/write', $post_id, $values, (int) $state['user'], (string) $state['id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/ai/write', $post_id, $values, (int) $state['user'], (string) $state['id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return array(
 			'ok'      => true,
 			'tokens'  => $used,
@@ -317,7 +317,7 @@ final class BulkFillJob implements JobInterface {
 			return array(
 				'values'  => null,
 				'tokens'  => 0,
-				'error'   => 'nf_ai_bulk_nothing',
+				'error'   => 'nfields_ai_bulk_nothing',
 				'skipped' => $skipped,
 			);
 		}
@@ -345,7 +345,7 @@ final class BulkFillJob implements JobInterface {
 		return array(
 			'values'  => array() === $values ? null : $values,
 			'tokens'  => $used,
-			'error'   => array() === $values ? 'nf_ai_bulk_nothing' : '',
+			'error'   => array() === $values ? 'nfields_ai_bulk_nothing' : '',
 			'skipped' => $skipped,
 		);
 	}

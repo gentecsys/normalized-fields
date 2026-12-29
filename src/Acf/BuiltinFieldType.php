@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
 /**
  * Name, label and category of a built-in type. Rendering is not part of NF's standalone mode.

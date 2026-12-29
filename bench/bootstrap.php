@@ -1,10 +1,10 @@
 <?php
 /**
- * Registers `wp nf-bench`. Use: wp --require=bench/bootstrap.php nf-bench generate --posts=10000
+ * Registers `wp nfields-bench`. Use: wp --require=bench/bootstrap.php nfields-bench generate --posts=10000
  *
  * Never loaded by the plugin itself.
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
@@ -22,7 +22,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once __DIR__ . '/src/PostTypeBenchmark.php';
 	require_once __DIR__ . '/src/PerfReport.php';
 	require_once __DIR__ . '/src/DatasetCommand.php';
-	WP_CLI::add_command( 'nf-bench', NF\Bench\DatasetCommand::class );
+	WP_CLI::add_command( 'nfields-bench', NFields\Bench\DatasetCommand::class );
 
 	// WP-CLI queues these into $wp_filter before WordPress loads, so they are in place
 	// before `init` and before ACF reads Local JSON on `acf/init`.
@@ -30,7 +30,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		'init',
 		static function (): void {
 			register_post_type(
-				NF\Bench\Dataset::POST_TYPE,
+				NFields\Bench\Dataset::POST_TYPE,
 				array(
 					'label'  => 'NF Bench Events',
 					'public' => true,
@@ -43,7 +43,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		'init',
 		static function (): void {
 			if ( ! defined( 'ACF_VERSION' ) && function_exists( 'acf_add_local_field_group' ) ) {
-				acf_add_local_field_group( NF\Bench\AcfSchema::group() );
+				acf_add_local_field_group( NFields\Bench\AcfSchema::group() );
 			}
 		}
 	);

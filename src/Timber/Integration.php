@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Timber;
+namespace NFields\Timber;
 
 use Timber\Integration\IntegrationInterface;
 
@@ -29,7 +29,7 @@ final class Integration implements IntegrationInterface {
 	 * @return bool
 	 */
 	public function should_init(): bool {
-		return \NF\Plugin::standalone();
+		return \NFields\Plugin::standalone();
 	}
 
 	/**

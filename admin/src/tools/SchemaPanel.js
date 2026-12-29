@@ -25,7 +25,7 @@ import {
 } from './schemaHelpers';
 import CollectionPicker, { useExportCollections } from './CollectionPicker';
 
-const PATH = '/nf/v1/admin/tools/schema';
+const PATH = '/nfields/v1/admin/tools/schema';
 
 function download( { content, filename, mime } ) {
 	const url = URL.createObjectURL( new Blob( [ content ], { type: mime } ) );
@@ -44,7 +44,7 @@ function Problems( { items, label, role } ) {
 	}
 	return (
 		<div role={ role }>
-			<h4 className="nf-tools__subtitle">{ label }</h4>
+			<h4 className="nfields-tools__subtitle">{ label }</h4>
 			<ul>
 				{ items.map( ( item, i ) => (
 					<li key={ i }>{ problemText( item ) }</li>
@@ -55,7 +55,7 @@ function Problems( { items, label, role } ) {
 }
 
 function ExportBox() {
-	const [ format, setFormat ] = useState( 'nf' );
+	const [ format, setFormat ] = useState( 'nfields' );
 	const [ busy, setBusy ] = useState( false );
 	const [ unticked, setUnticked ] = useState( {} );
 	const { collections } = useExportCollections();
@@ -96,7 +96,7 @@ function ExportBox() {
 	};
 	return (
 		<>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'A collections file holds structure only: the collections, their fields and settings. It holds no saved values. To move values to another site, use a content package (below).',
 					'normalized-fields'
@@ -107,7 +107,7 @@ function ExportBox() {
 				unticked={ unticked }
 				onChange={ setUnticked }
 			/>
-			<div className="nf-tools__row">
+			<div className="nfields-tools__row">
 				<SelectControl
 					__nextHasNoMarginBottom
 					__next40pxDefaultSize
@@ -137,7 +137,7 @@ function Plan( { preview, unticked, onToggle, results } ) {
 		( preview.diff?.collections ?? [] ).map( ( c ) => [ c.key, c ] )
 	);
 	return (
-		<ul className="nf-tools__cards">
+		<ul className="nfields-tools__cards">
 			{ preview.collections
 				.filter( ( item ) => ! results || planFor( rows, item.key ) )
 				.map( ( item ) => {
@@ -147,11 +147,11 @@ function Plan( { preview, unticked, onToggle, results } ) {
 					return (
 						<li
 							key={ item.key }
-							className="nf-card nf-tools__panel"
+							className="nfields-card nfields-tools__panel"
 						>
-							<div className="nf-tools__head">
+							<div className="nfields-tools__head">
 								{ results ? (
-									<h4 className="nf-tools__subtitle">
+									<h4 className="nfields-tools__subtitle">
 										{ item.title || item.key }
 									</h4>
 								) : (
@@ -163,12 +163,12 @@ function Plan( { preview, unticked, onToggle, results } ) {
 									/>
 								) }
 								<span
-									className={ `nf-badge nf-badge--${ tone }` }
+									className={ `nfields-badge nfields-badge--${ tone }` }
 								>
 									{ label }
 								</span>
 							</div>
-							<p className="nf-muted">
+							<p className="nfields-muted">
 								<code>{ item.key }</code>
 								{ changeSummary( diff ).map( ( part ) => (
 									<span key={ part }>{ ' · ' + part }</span>
@@ -289,12 +289,12 @@ function ImportBox() {
 
 	return (
 		<div>
-			<div className="nf-tools__row">
-				<div className="nf-tools__file">
-					<span id={ labelId } className="nf-tools__label">
+			<div className="nfields-tools__row">
+				<div className="nfields-tools__file">
+					<span id={ labelId } className="nfields-tools__label">
 						{ __( 'Collections file', 'normalized-fields' ) }
 					</span>
-					<div className="nf-tools__file-row">
+					<div className="nfields-tools__file-row">
 						<Button
 							variant="secondary"
 							__next40pxDefaultSize
@@ -311,7 +311,7 @@ function ImportBox() {
 										'normalized-fields'
 									) }
 						</Button>
-						<span id={ nameId } className="nf-muted">
+						<span id={ nameId } className="nfields-muted">
 							{ name ||
 								__( 'No file chosen', 'normalized-fields' ) }
 						</span>
@@ -342,7 +342,7 @@ function ImportBox() {
 			</div>
 			{ busy && <Spinner /> }
 			{ error && (
-				<p className="nf-muted" role="alert">
+				<p className="nfields-muted" role="alert">
 					{ error }
 				</p>
 			) }
@@ -371,7 +371,7 @@ function ImportBox() {
 							} ) )
 						}
 					/>
-					<div className="nf-tools__actions">
+					<div className="nfields-tools__actions">
 						{ ! results && movesData( preview ) && (
 							<CheckboxControl
 								__nextHasNoMarginBottom
@@ -419,24 +419,27 @@ function ImportBox() {
  */
 export default function SchemaPanel( { canImportHere = true } ) {
 	return (
-		<section aria-labelledby="nf-tools-schema" className="nf-tools__schema">
-			<h2 id="nf-tools-schema" className="nf-settings__title">
+		<section
+			aria-labelledby="nfields-tools-schema"
+			className="nfields-tools__schema"
+		>
+			<h2 id="nfields-tools-schema" className="nfields-settings__title">
 				{ __( 'Import and export collections', 'normalized-fields' ) }
 			</h2>
-			<div className="nf-card nf-tools__panel">
-				<h3 className="nf-tools__subtitle">
+			<div className="nfields-card nfields-tools__panel">
+				<h3 className="nfields-tools__subtitle">
 					{ __( 'Export', 'normalized-fields' ) }
 				</h3>
 				<ExportBox />
 			</div>
-			<div className="nf-card nf-tools__panel">
-				<h3 className="nf-tools__subtitle">
+			<div className="nfields-card nfields-tools__panel">
+				<h3 className="nfields-tools__subtitle">
 					{ __( 'Import', 'normalized-fields' ) }
 				</h3>
 				{ canImportHere ? (
 					<ImportBox />
 				) : (
-					<p className="nf-muted">
+					<p className="nfields-muted">
 						{ __(
 							'ACF holds the collections on this site. Import works when ACF is not active.',
 							'normalized-fields'

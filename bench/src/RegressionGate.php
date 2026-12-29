@@ -11,7 +11,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
 /**
  * Pure comparison of benchmark rows against a baseline.

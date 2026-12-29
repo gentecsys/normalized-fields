@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace NF\Definitions;
+namespace NFields\Definitions;
 
-use NF\Backend\Pgsql\PgsqlUnavailableException;
-use NF\Install\Upgrader;
+use NFields\Backend\Pgsql\PgsqlUnavailableException;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Reads and writes the definition kinds that moved from `wp_options` to `nf_definitions`.
+ * Reads and writes the definition kinds that moved from `wp_options` to `nfields_definitions`.
  *
  * A request reads every active definition with one query (`DefinitionStore::allActive()`). With a persistent object cache
  * that result is kept under the store's version token, so an idle site pays no definitions query; every write clears the
@@ -27,17 +27,17 @@ final class DefinitionReader {
 	/**
 	 * Object cache group.
 	 */
-	public const GROUP = 'nf_definitions';
+	public const GROUP = 'nfields_definitions';
 
 	/**
 	 * Options of earlier versions, by kind: the stored definitions and the autoloaded compiled copy.
 	 */
 	private const LEGACY = array(
-		'post_type'    => array( 'nf_post_types', 'nf_post_types_compiled' ),
-		'taxonomy'     => array( 'nf_taxonomies', 'nf_taxonomies_compiled' ),
+		'post_type'    => array( 'nfields_post_types', 'nfields_post_types_compiled' ),
+		'taxonomy'     => array( 'nfields_taxonomies', 'nfields_taxonomies_compiled' ),
 		// These two never had an autoloaded compiled copy: the stored option itself is the signal.
-		'collection'   => array( 'nf_collections', '' ),
-		'options_page' => array( 'nf_options_pages', '' ),
+		'collection'   => array( 'nfields_collections', '' ),
+		'options_page' => array( 'nfields_options_pages', '' ),
 	);
 
 	/**
@@ -300,7 +300,7 @@ final class DefinitionReader {
 
 	/**
 	 * Whether PostgreSQL is configured but its tables have not been created. Reads then touch no table: there are no
-	 * definitions yet, and the upgrade (activation, the admin button or `wp nf upgrade`) is what creates them. The state
+	 * definitions yet, and the upgrade (activation, the admin button or `wp nfields upgrade`) is what creates them. The state
 	 * stays `ok` so the legacy options of an earlier version are still read.
 	 *
 	 * @return bool
@@ -315,7 +315,7 @@ final class DefinitionReader {
 	 * @return DefinitionStore
 	 */
 	private static function store(): DefinitionStore {
-		return self::$store ?? new DefinitionStore( nf_db() );
+		return self::$store ?? new DefinitionStore( nfields_db() );
 	}
 
 	/**

@@ -8,8 +8,8 @@ import { installAcfCompat } from '../acfCompat/acfCompat';
 // Install the compatibility object now, so this script can subscribe before the edit form mounts. ACF's own object
 // stays in charge when it is there (its fields reach the SEO plugins through ACF's own integration).
 installAcfCompat( window );
-const own = window.acf?.compat === 'nf';
-const config = own ? window.nfSeoAnalysis || {} : {};
+const own = window.acf?.compat === 'nfields';
+const config = own ? window.nfieldsSeoAnalysis || {} : {};
 const fields = () => ( own ? window.acf.getFields() : [] );
 
 if ( config.yoast ) {
@@ -18,17 +18,17 @@ if ( config.yoast ) {
 		if ( ! yoast?.app?.registerPlugin ) {
 			return false;
 		}
-		yoast.app.registerPlugin( 'nfSeoAnalysis', { status: 'ready' } );
+		yoast.app.registerPlugin( 'nfieldsSeoAnalysis', { status: 'ready' } );
 		yoast.app.registerModification(
 			'content',
 			( content ) => withFieldContent( content, fields() ),
-			'nfSeoAnalysis',
+			'nfieldsSeoAnalysis',
 			10
 		);
 		return true;
 	};
 	const refresh = () =>
-		window.YoastSEO?.app?.pluginReloaded?.( 'nfSeoAnalysis' );
+		window.YoastSEO?.app?.pluginReloaded?.( 'nfieldsSeoAnalysis' );
 	let started = false;
 	const start = () => {
 		if ( started ) {
@@ -50,7 +50,7 @@ if ( config.yoast ) {
 if ( config.rankMath ) {
 	window.wp?.hooks?.addFilter?.(
 		'rank_math_content',
-		'nf/seo-analysis',
+		'nfields/seo-analysis',
 		( content ) => withFieldContent( content, fields() )
 	);
 	window.acf?.addAction?.( 'change', () =>

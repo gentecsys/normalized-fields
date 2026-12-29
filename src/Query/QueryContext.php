@@ -7,22 +7,22 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Acf\TypeMap;
-use NF\Backend\BackendInterface;
-use NF\Pivot\Dictionary;
-use NF\Pivot\FieldScope;
-use NF\Pivot\Pivot;
-use NF\Pivot\RowPivot;
-use NF\Pivot\SlotAssigner;
-use NF\Rest\ColdSlots;
-use NF\Storage\DataTable;
-use NF\Storage\FieldDef;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
-use NF\Storage\Store;
+use NFields\Acf\TypeMap;
+use NFields\Backend\BackendInterface;
+use NFields\Pivot\Dictionary;
+use NFields\Pivot\FieldScope;
+use NFields\Pivot\Pivot;
+use NFields\Pivot\RowPivot;
+use NFields\Pivot\SlotAssigner;
+use NFields\Rest\ColdSlots;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldDef;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -35,7 +35,7 @@ defined( 'ABSPATH' ) || exit;
 final class QueryContext {
 
 	/**
-	 * Length at which an nf_str value is a prefix of the full text in nf_text (mirrors Store).
+	 * Length at which an nfields_str value is a prefix of the full text in nfields_text (mirrors Store).
 	 */
 	private const STR_MAX = 191;
 
@@ -77,7 +77,7 @@ final class QueryContext {
 	private array $acfTypes = array();
 
 	/**
-	 * Top-level nf_fields rows of a name, read once per request until field definitions change or the blog switches.
+	 * Top-level nfields_fields rows of a name, read once per request until field definitions change or the blog switches.
 	 *
 	 * @param string $name Field name.
 	 * @return array<int,array<string,mixed>>
@@ -109,7 +109,7 @@ final class QueryContext {
 			if ( null !== $this->typeOf ) {
 				$type = (string) ( $this->typeOf )( $key );
 			} else {
-				$f    = \NF\Plugin::registeredField( $key );
+				$f    = \NFields\Plugin::registeredField( $key );
 				$type = is_array( $f ) ? (string) ( $f['type'] ?? '' ) : '';
 			}
 			$this->acfTypes[ $key ] = $type;
@@ -130,7 +130,7 @@ final class QueryContext {
 		 *
 		 * @param QuerySpec $spec Query.
 		 */
-		do_action( 'nf/query/before', $spec ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/query/before', $spec ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$in = $this->resolve( $spec );
 		if ( null === $in ) {
 			return null;
@@ -159,16 +159,16 @@ final class QueryContext {
 			throw new UnsupportedQueryException( 'A sort by a text field.' );
 		}
 		$d     = $this->db->dialect();
-		$pivot = $this->db->table( 'nf_pivot' );
+		$pivot = $this->db->table( 'nfields_pivot' );
 		$rows  = $this->db->prepare( self::countedRows( $c->count_sql ), $c->count_params );
 		$sort  = array();
 		foreach ( $c->sort as list( $column, $dir ) ) {
-			$sort[] = 'nf_sort.' . $d->quoteIdentifier( $column ) . ' ' . $dir;
+			$sort[] = 'nfields_sort.' . $d->quoteIdentifier( $column ) . ' ' . $dir;
 		}
 		return array(
-			'join'    => " INNER JOIN {$pivot} AS nf_sort ON nf_sort.pivot_id = {$pivotId} AND nf_sort.object_id = {$wpdb->posts}.ID",
+			'join'    => " INNER JOIN {$pivot} AS nfields_sort ON nfields_sort.pivot_id = {$pivotId} AND nfields_sort.object_id = {$wpdb->posts}.ID",
 			// Core caches a query's result by its SQL, which must therefore change when values do.
-			'where'   => " AND {$wpdb->posts}.ID IN ({$rows}) /* nf {$pivotId}:" . $this->pivot->writeVersion( $pivotId ) . ' */',
+			'where'   => " AND {$wpdb->posts}.ID IN ({$rows}) /* nfields {$pivotId}:" . $this->pivot->writeVersion( $pivotId ) . ' */',
 			'orderby' => implode( ', ', $sort ),
 		);
 	}
@@ -193,7 +193,7 @@ final class QueryContext {
 			 * @param QuerySpec $spec Query.
 			 * @param string    $kind `list` or `count`.
 			 */
-			do_action( 'nf/query/timeout', $spec, 'list' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/query/timeout', $spec, 'list' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return array();
 		}
 	}
@@ -266,7 +266,7 @@ final class QueryContext {
 	 * @throws UnsupportedQueryException When core may sort them otherwise.
 	 */
 	private function byTitle( QuerySpec $spec, CompiledQuery $c, bool $wait ): array {
-		$pivot    = $this->db->table( 'nf_pivot' );
+		$pivot    = $this->db->table( 'nfields_pivot' );
 		$set      = (int) $this->setId( $spec );
 		$statuses = array_map( static fn( Status $s ): int => $s->value, array() === $spec->statuses ? array( Status::Publish ) : $spec->statuses );
 		$hidden   = $this->db->select( "SELECT 1 AS x FROM {$pivot} WHERE pivot_id = ? AND status IN (" . implode( ', ', array_fill( 0, count( $statuses ), '?' ) ) . ') AND title IS NULL LIMIT 1', array_merge( array( $set ), $statuses ) );
@@ -288,10 +288,10 @@ final class QueryContext {
 	 * @return bool
 	 */
 	private function titlesCollateAlike(): bool {
-		$alike = wp_cache_get( 'titles_alike', 'nf_query' );
+		$alike = wp_cache_get( 'titles_alike', 'nfields_query' );
 		if ( false === $alike ) {
 			$alike = 'mysql' === $this->db->name() && $this->coreTitleCollation() === $this->pivotTitleCollation() ? 1 : 0;
-			wp_cache_set( 'titles_alike', $alike, 'nf_query', DAY_IN_SECONDS );
+			wp_cache_set( 'titles_alike', $alike, 'nfields_query', DAY_IN_SECONDS );
 		}
 		return 1 === (int) $alike;
 	}
@@ -313,7 +313,7 @@ final class QueryContext {
 	 * @return string
 	 */
 	private function pivotTitleCollation(): string {
-		$sql = $this->db->dialect()->columnCollationSql( $this->db->table( 'nf_pivot' ), 'title' );
+		$sql = $this->db->dialect()->columnCollationSql( $this->db->table( 'nfields_pivot' ), 'title' );
 		if ( '' === $sql ) {
 			return '';
 		}
@@ -335,7 +335,7 @@ final class QueryContext {
 		$type = $spec->type->value;
 		$asc  = 'DESC' !== strtoupper( $spec->orders[0][1] );
 		$dir  = $asc ? 'ASC' : 'DESC';
-		$str  = $this->db->table( 'nf_str' );
+		$str  = $this->db->table( 'nfields_str' );
 		$ids  = $narrowed ? $this->idsStrict( self::again( $spec, array( array( 'ID', $dir ) ), self::$few + 1, 0 ), $wait ) : null;
 		if ( array() === $ids ) {
 			return array();
@@ -356,9 +356,9 @@ final class QueryContext {
 			$page = $this->pageByText( $spec, $f, $asc, $wait );
 		}
 		foreach ( array_chunk( $page, self::NAMED ) as $some ) {
-			// nf_str holds the first 191 characters: texts that only differ later are not in order.
+			// nfields_str holds the first 191 characters: texts that only differ later are not in order.
 			$long = $this->db->select(
-				'SELECT 1 AS x FROM ' . $this->db->table( 'nf_text' ) . ' AS t WHERE t.object_type = ? AND t.object_id IN (' . implode( ', ', array_fill( 0, count( $some ), '?' ) ) . ") AND t.field_id = ? AND t.row_id = 0 AND t.position = 0
+				'SELECT 1 AS x FROM ' . $this->db->table( 'nfields_text' ) . ' AS t WHERE t.object_type = ? AND t.object_id IN (' . implode( ', ', array_fill( 0, count( $some ), '?' ) ) . ") AND t.field_id = ? AND t.row_id = 0 AND t.position = 0
 				AND (SELECT COUNT(*) FROM {$str} AS s WHERE s.field_id = t.field_id AND s.object_type = t.object_type AND s.row_id = 0 AND s.value = LEFT(t.value, 191)) > 1 LIMIT 1",
 				array_merge( array( $type ), $some, array( $f->id ) )
 			);
@@ -461,14 +461,14 @@ final class QueryContext {
 		}
 		$text = $this->compile( $spec )?->text;
 		if ( null !== $text ) {
-			$rows = self::hasUntyped( $text->id ) ? array() : $this->db->select( 'SELECT value FROM ' . $this->db->table( 'nf_str' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = 0 AND position = 0', array( $spec->type->value, $id, $text->id ) );
+			$rows = self::hasUntyped( $text->id ) ? array() : $this->db->select( 'SELECT value FROM ' . $this->db->table( 'nfields_str' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = 0 AND position = 0', array( $spec->type->value, $id, $text->id ) );
 			return array() === $rows ? null : array( (string) $rows[0]['value'], $id );
 		}
 		$kinds = ( new Compiler( $this->db, $this->dictionary ) )->cursorKinds( $spec, $in['slots'] );
 		$cols  = array_keys( $kinds );
 		$d     = $this->db->dialect();
 		$list  = implode( ', ', array_map( static fn( string $c ): string => $d->quoteIdentifier( $c ), $cols ) );
-		$rows  = $this->db->select( 'SELECT ' . $list . ' FROM ' . $this->db->table( 'nf_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $in['pivot'], $id ) );
+		$rows  = $this->db->select( 'SELECT ' . $list . ' FROM ' . $this->db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $in['pivot'], $id ) );
 		if ( array() === $rows ) {
 			return null;
 		}
@@ -517,7 +517,7 @@ final class QueryContext {
 		}
 		$most = max( PreQuery::cap(), $spec->offset + $spec->limit + 1 );
 		try {
-			$rows = $this->cold( 'SELECT COUNT(*) AS c FROM (' . self::countedRows( $live['sql'] ) . ' LIMIT ' . $most . ') AS nf_counted', $live['params'] );
+			$rows = $this->cold( 'SELECT COUNT(*) AS c FROM (' . self::countedRows( $live['sql'] ) . ' LIMIT ' . $most . ') AS nfields_counted', $live['params'] );
 			return max( $least, (int) ( $rows[0]['c'] ?? 0 ) );
 		} catch ( QueryTimeoutException $e ) {
 			return $shown > 0 && $shown >= $spec->limit ? $least + 1 : $least; // A full page: assume there is a next one.
@@ -583,7 +583,7 @@ final class QueryContext {
 				 *
 				 * @param QuerySpec $spec Query.
 				 */
-				do_action( 'nf/query/count_degraded', $spec ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				do_action( 'nfields/query/count_degraded', $spec ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				return null;
 			}
 		}
@@ -593,7 +593,7 @@ final class QueryContext {
 			if ( ColdWork::held() ) {
 				throw $e;
 			}
-			do_action( 'nf/query/timeout', $spec, 'count' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/query/timeout', $spec, 'count' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return null;
 		} finally {
 			if ( null !== $slot ) {
@@ -688,7 +688,7 @@ final class QueryContext {
 	/**
 	 * Facet counts for dictionary (`select`-like) and bitmask (multi-valued) fields over the matching objects.
 	 *
-	 * An unfiltered query reads the `nf_count` rollup; any filter groups the matching pivot rows live. Same counts either way.
+	 * An unfiltered query reads the `nfields_count` rollup; any filter groups the matching pivot rows live. Same counts either way.
 	 *
 	 * @param QuerySpec $spec   Query (limit, offset and cursor are ignored).
 	 * @param string[]  $fields Field names.
@@ -748,7 +748,7 @@ final class QueryContext {
 		$plan = $c->plan;
 		if ( isset( $plan['share'] ) ) {
 			// Counted for explain() alone: a query must not count its whole set to describe itself.
-			$count                  = $this->db->select( 'SELECT COUNT(*) AS c FROM ' . $this->db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( (int) $this->setId( $spec ) ) );
+			$count                  = $this->db->select( 'SELECT COUNT(*) AS c FROM ' . $this->db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( (int) $this->setId( $spec ) ) );
 			$plan['estimated_rows'] = (int) round( (int) ( $count[0]['c'] ?? 0 ) * (float) $plan['share'] );
 		}
 		return array(
@@ -817,9 +817,9 @@ final class QueryContext {
 	}
 
 	/**
-	 * Replace 191-char prefixes with the full text from nf_text, as Store does for single reads.
+	 * Replace 191-char prefixes with the full text from nfields_text, as Store does for single reads.
 	 *
-	 * @param array<int,array<string,mixed>> $rows Rows of nf_str.
+	 * @param array<int,array<string,mixed>> $rows Rows of nfields_str.
 	 * @param int                            $field_id Field id.
 	 * @param int                            $type     Object type value.
 	 * @param int[]                          $ids      Object ids.
@@ -838,7 +838,7 @@ final class QueryContext {
 			return $rows;
 		}
 		$full = $this->db->select(
-			'SELECT object_id, position, value FROM ' . $this->db->table( 'nf_text' ) . ' WHERE object_type = ? AND field_id = ? AND row_id = 0 AND object_id IN (' . $marks . ')',
+			'SELECT object_id, position, value FROM ' . $this->db->table( 'nfields_text' ) . ' WHERE object_type = ? AND field_id = ? AND row_id = 0 AND object_id IN (' . $marks . ')',
 			array_merge( array( $type, $field_id ), $ids )
 		);
 		$by   = array();

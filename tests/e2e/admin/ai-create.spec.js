@@ -1,7 +1,7 @@
 const { test, expect } = require( '@playwright/test' );
 const { login } = require( '../login' );
 
-const ADMIN = '/wp-admin/admin.php?page=nf';
+const ADMIN = '/wp-admin/admin.php?page=nfields';
 
 // A model answer, stubbed at the REST route: no provider is needed.
 const collection = ( extra = [] ) => ( {
@@ -26,10 +26,10 @@ const ai = ( enabled ) => ( {
 } );
 
 async function setAi( page, value ) {
-	// The page script assigns window.nfAdmin; add the AI state to whatever it assigns.
+	// The page script assigns window.nfieldsAdmin; add the AI state to whatever it assigns.
 	await page.addInitScript( ( state ) => {
 		let held;
-		Object.defineProperty( window, 'nfAdmin', {
+		Object.defineProperty( window, 'nfieldsAdmin', {
 			configurable: true,
 			get: () => held,
 			set: ( v ) => {
@@ -50,14 +50,14 @@ test( 'a generated collection opens unsaved in the builder, and a follow-up chan
 	const writes = [];
 	page.on( 'request', ( r ) => {
 		if (
-			/nf\/v1\/admin\/collections/.test( r.url() ) &&
+			/nfields\/v1\/admin\/collections/.test( r.url() ) &&
 			r.method() !== 'GET'
 		) {
 			writes.push( r.method() );
 		}
 	} );
 	const prompts = [];
-	await page.route( /nf\/v1\/admin\/ai\/collection/, async ( route ) => {
+	await page.route( /nfields\/v1\/admin\/ai\/collection/, async ( route ) => {
 		const body = route.request().postDataJSON();
 		prompts.push( body );
 		const followUp = Boolean( body.current );
@@ -111,7 +111,7 @@ test( 'with AI off the box explains how to turn it on and sends nothing', async 
 } ) => {
 	await setAi( page, ai( false ) );
 	let sent = 0;
-	await page.route( /nf\/v1\/admin\/ai\/collection/, ( route ) => {
+	await page.route( /nfields\/v1\/admin\/ai\/collection/, ( route ) => {
 		sent++;
 		return route.abort();
 	} );
@@ -127,11 +127,11 @@ test( 'a refused answer shows the message and leaves the list as it was', async 
 	page,
 } ) => {
 	await setAi( page, ai( true ) );
-	await page.route( /nf\/v1\/admin\/ai\/collection/, ( route ) =>
+	await page.route( /nfields\/v1\/admin\/ai\/collection/, ( route ) =>
 		route.fulfill( {
 			status: 422,
 			json: {
-				code: 'nf_ai_invalid_output',
+				code: 'nfields_ai_invalid_output',
 				message: 'The answer used a field type that is not supported.',
 			},
 		} )

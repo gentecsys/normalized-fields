@@ -5,8 +5,8 @@
  * @package NF
  */
 
-use NF\Core\Jobs\CountCacheCleanupJob;
-use NF\Query\CountTable;
+use NFields\Core\Jobs\CountCacheCleanupJob;
+use NFields\Query\CountTable;
 
 /**
  * The table tier is version-checked, never written by anonymous requests, and cleaned by the job.
@@ -27,11 +27,11 @@ class CountTableTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		delete_option( CountTable::CLEANUP_OPTION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_count_cache' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_count_cache' ) );
 		$this->table = new CountTable( $db );
 	}
 
@@ -41,8 +41,8 @@ class CountTableTest extends WP_UnitTestCase {
 	 * @return int
 	 */
 	private function rows(): int {
-		$db   = nf_db();
-		$rows = $db->select( 'SELECT COUNT(*) AS c FROM ' . $db->table( 'nf_count_cache' ) );
+		$db   = nfields_db();
+		$rows = $db->select( 'SELECT COUNT(*) AS c FROM ' . $db->table( 'nfields_count_cache' ) );
 		return (int) $rows[0]['c'];
 	}
 
@@ -84,7 +84,7 @@ class CountTableTest extends WP_UnitTestCase {
 	 */
 	public function test_schema_behind_skips(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION - 1 );
 		$this->table->put( '9:3:abc', 9, 3, 42 );
 		$this->assertSame( 0, $this->rows() );
 		$this->assertNull( $this->table->get( '9:3:abc', 9, 3 ) );
@@ -94,10 +94,10 @@ class CountTableTest extends WP_UnitTestCase {
 	 * The cleanup job removes expired rows, and keeps the last known totals.
 	 */
 	public function test_cleanup_job_deletes_stale_rows(): void {
-		$db = nf_db();
-		$t  = $db->table( 'nf_count_cache' );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( 901 ) );
-		$db->execute( 'INSERT INTO ' . $db->table( 'nf_pivot_sets' ) . ' (pivot_id, object_type, subtype, write_version) VALUES (?, ?, ?, ?)', array( 901, 1, 'nf_ct', 5 ) );
+		$db = nfields_db();
+		$t  = $db->table( 'nfields_count_cache' );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE pivot_id = ?', array( 901 ) );
+		$db->execute( 'INSERT INTO ' . $db->table( 'nfields_pivot_sets' ) . ' (pivot_id, object_type, subtype, write_version) VALUES (?, ?, ?, ?)', array( 901, 1, 'nfields_ct', 5 ) );
 		$ok  = gmdate( 'Y-m-d H:i:s', time() + 3600 );
 		$old = gmdate( 'Y-m-d H:i:s', time() - 3600 );
 		$ins = "INSERT INTO {$t} (cache_key, pivot_id, version, n, expires) VALUES (?, ?, ?, ?, ?)";
@@ -108,6 +108,6 @@ class CountTableTest extends WP_UnitTestCase {
 		$state = $job->step( $job->init( array() ) );
 		$this->assertTrue( $state['done'] );
 		$this->assertSame( 2, $this->rows() );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( 901 ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE pivot_id = ?', array( 901 ) );
 	}
 }

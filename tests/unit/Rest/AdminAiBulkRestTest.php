@@ -5,19 +5,19 @@
  * @package NF
  */
 
-use NF\Ai\AiService;
-use NF\Ai\AiSettings;
-use NF\Ai\BulkFill;
-use NF\Ai\BulkFillJob;
-use NF\Ai\BulkFillSource;
-use NF\Ai\CallLog;
-use NF\Ai\FieldGuard;
-use NF\Ai\FillService;
-use NF\Ai\ModelInterface;
-use NF\Ai\ResponseValidator;
-use NF\Ai\SchemaBuilder;
-use NF\Core\Jobs\JobRunner;
-use NF\Rest\AdminAiBulkController;
+use NFields\Ai\AiService;
+use NFields\Ai\AiSettings;
+use NFields\Ai\BulkFill;
+use NFields\Ai\BulkFillJob;
+use NFields\Ai\BulkFillSource;
+use NFields\Ai\CallLog;
+use NFields\Ai\FieldGuard;
+use NFields\Ai\FillService;
+use NFields\Ai\ModelInterface;
+use NFields\Ai\ResponseValidator;
+use NFields\Ai\SchemaBuilder;
+use NFields\Core\Jobs\JobRunner;
+use NFields\Rest\AdminAiBulkController;
 
 /**
  * Calls the routes through the REST server with a mock model and an in-memory source.
@@ -50,7 +50,7 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		set_current_screen( 'edit-post' );
 		$settings = new AiSettings();
@@ -133,10 +133,10 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 						'type' => 'repeater',
 					),
 					'field_x' => array(
-						'key'           => 'field_x',
-						'name'          => 'secret',
-						'type'          => 'text',
-						'nf_ai_exclude' => 1,
+						'key'                => 'field_x',
+						'name'               => 'secret',
+						'type'               => 'text',
+						'nfields_ai_exclude' => 1,
 					),
 				);
 			}
@@ -214,7 +214,7 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 	 * @return WP_REST_Response
 	 */
 	private function call( string $method, string $path, array $body = array() ): WP_REST_Response {
-		$request = new WP_REST_Request( $method, '/nf/v1/admin/tools/ai-bulk' . $path );
+		$request = new WP_REST_Request( $method, '/nfields/v1/admin/tools/ai-bulk' . $path );
 		if ( 'GET' === $method ) {
 			$request->set_query_params( $body );
 		} elseif ( array() !== $body ) {
@@ -277,10 +277,10 @@ class AdminAiBulkRestTest extends WP_UnitTestCase {
 	 * With no provider every post would fail alike: the preview is one 503 with plain words, not five failed rows.
 	 */
 	public function test_dry_run_without_provider_is_one_error(): void {
-		$this->model->fail = new WP_Error( 'nf_ai_unavailable', 'No provider.' );
+		$this->model->fail = new WP_Error( 'nfields_ai_unavailable', 'No provider.' );
 		$response          = $this->call( 'POST', '/dry-run', $this->body() );
 		$this->assertSame( 503, $response->get_status() );
-		$this->assertSame( 'nf_ai_unavailable', $response->get_data()['code'] );
+		$this->assertSame( 'nfields_ai_unavailable', $response->get_data()['code'] );
 		$this->assertStringContainsString( 'preview again', $response->get_data()['message'] );
 		$this->assertSame( 0, $this->source->writes );
 	}

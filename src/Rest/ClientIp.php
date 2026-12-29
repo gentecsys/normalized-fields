@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * `REMOTE_ADDR`, or a configured header when the request comes from a trusted proxy. Never `X-Forwarded-For` by default.

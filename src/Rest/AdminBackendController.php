@@ -1,22 +1,22 @@
 <?php
 /**
- * `nf/v1/admin/backend`: read-only backend status, provider presets, wp-config snippet and a connection test.
+ * `nfields/v1/admin/backend`: read-only backend status, provider presets, wp-config snippet and a connection test.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 use InvalidArgumentException;
-use NF\Backend\BackendStatus;
-use NF\Backend\ProviderPresets;
-use NF\Core\Jobs\JobRunner;
-use NF\Migration\Backend\BackendCopyJob;
-use NF\Migration\Backend\CopyGuard;
-use NF\Outbox\OutboxStore;
-use NF\Plugin;
+use NFields\Backend\BackendStatus;
+use NFields\Backend\ProviderPresets;
+use NFields\Core\Jobs\JobRunner;
+use NFields\Migration\Backend\BackendCopyJob;
+use NFields\Migration\Backend\CopyGuard;
+use NFields\Outbox\OutboxStore;
+use NFields\Plugin;
 
 /**
  * Nothing here writes: settings live in wp-config.php or the environment, never in the database. No response holds the
@@ -177,7 +177,7 @@ final class AdminBackendController {
 		try {
 			$snippet = ProviderPresets::snippet( sanitize_key( (string) $request->get_param( 'provider' ) ), $values );
 		} catch ( InvalidArgumentException ) {
-			return new \WP_Error( 'nf_invalid_backend_setting', __( 'A value is not allowed in the snippet: no spaces, quotes, semicolons, backslashes or $ signs, and the port must be 1 to 65535.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_invalid_backend_setting', __( 'A value is not allowed in the snippet: no spaces, quotes, semicolons, backslashes or $ signs, and the port must be 1 to 65535.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		return $this->respond( array( 'snippet' => $snippet ) );
 	}
@@ -212,7 +212,7 @@ final class AdminBackendController {
 	}
 
 	/**
-	 * Start a copy of this site's NF tables (the same job as `wp nf backend copy`).
+	 * Start a copy of this site's NF tables (the same job as `wp nfields backend copy`).
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
@@ -220,17 +220,17 @@ final class AdminBackendController {
 	public function copyStart( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$direction = BackendCopyJob::TO_MYSQL === $request->get_param( 'direction' ) ? BackendCopyJob::TO_MYSQL : BackendCopyJob::FROM_MYSQL;
 		if ( null === Plugin::copyBackends( $direction ) ) {
-			return new \WP_Error( 'nf_copy_refused', CopyGuard::message( 'pgsql_not_configured' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_copy_refused', CopyGuard::message( 'pgsql_not_configured' ), array( 'status' => 409 ) );
 		}
 		if ( ! CopyGuard::writesPaused() ) {
-			return new \WP_Error( 'nf_copy_refused', __( 'Writes are not paused. Stop traffic at the web server and define NF_WRITES_PAUSED as true in wp-config.php. Maintenance mode also stops this screen and WP-Cron.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_copy_refused', __( 'Writes are not paused. Stop traffic at the web server and define NFIELDS_WRITES_PAUSED as true in wp-config.php. Maintenance mode also stops this screen and WP-Cron.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		if ( ( $this->outbox ?? new OutboxStore() )->count() > 0 ) {
-			return new \WP_Error( 'nf_copy_refused', CopyGuard::message( CopyGuard::OUTBOX_FILLED ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_copy_refused', CopyGuard::message( CopyGuard::OUTBOX_FILLED ), array( 'status' => 409 ) );
 		}
 		$id = $this->runner()->start( 'backend_copy', $this->args( $direction ) );
 		if ( '' === $id ) {
-			return new \WP_Error( 'nf_copy_refused', __( 'The NF schema is behind. Update the NF database first.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_copy_refused', __( 'The NF schema is behind. Update the NF database first.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		return $this->respond( $this->describe( $direction ) );
 	}
@@ -302,7 +302,7 @@ final class AdminBackendController {
 			'rows'       => $rows,
 			'mismatches' => $mismatches,
 			'list'       => array_map( 'sanitize_text_field', array_map( 'strval', array_slice( (array) ( $state['list'] ?? array() ), 0, BackendCopyJob::MAX_LIST ) ) ),
-			'error'      => '' === $error ? '' : ( CopyGuard::NOT_PAUSED === $error ? __( 'Writes are not paused. Stop traffic at the web server and define NF_WRITES_PAUSED as true in wp-config.php.', 'normalized-fields' ) : CopyGuard::message( $error ) ),
+			'error'      => '' === $error ? '' : ( CopyGuard::NOT_PAUSED === $error ? __( 'Writes are not paused. Stop traffic at the web server and define NFIELDS_WRITES_PAUSED as true in wp-config.php.', 'normalized-fields' ) : CopyGuard::message( $error ) ),
 			'ok'         => $done && '' === $error && 0 === $mismatches,
 			'started'    => $record['started'],
 			'updated'    => $record['updated'],

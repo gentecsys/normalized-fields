@@ -30,9 +30,11 @@ test( 'series sort helpers', async ( t ) => {
 
 	await t.test( 'setting defaults and validation', () => {
 		assert.equal( sortSetting( {} ), null );
-		assert.equal( sortSetting( { nf_sort: { by: '' } } ), null );
+		assert.equal( sortSetting( { nfields_sort: { by: '' } } ), null );
 		assert.deepEqual(
-			sortSetting( { nf_sort: { by: 'sub_field:title', order: 'x' } } ),
+			sortSetting( {
+				nfields_sort: { by: 'sub_field:title', order: 'x' },
+			} ),
 			{
 				mode: 'manual',
 				by: 'sub_field:title',
@@ -45,28 +47,28 @@ test( 'series sort helpers', async ( t ) => {
 
 	await t.test( 'choosing a key starts on save; clearing removes it', () => {
 		const set = applySort( {}, { by: 'sub_field:title' } );
-		assert.equal( set.nf_sort.mode, 'on_save' );
-		assert.equal( set.nf_sort.by, 'sub_field:title' );
-		const field = { nf_sort: set.nf_sort };
+		assert.equal( set.nfields_sort.mode, 'on_save' );
+		assert.equal( set.nfields_sort.by, 'sub_field:title' );
+		const field = { nfields_sort: set.nfields_sort };
 		assert.equal(
-			applySort( field, { order: 'desc' } ).nf_sort.order,
+			applySort( field, { order: 'desc' } ).nfields_sort.order,
 			'desc'
 		);
 		assert.deepEqual( applySort( field, { by: '' } ), {
-			nf_sort: undefined,
+			nfields_sort: undefined,
 		} );
 	} );
 
 	await t.test( 'a renamed sub-field is reported missing', () => {
 		const field = {
 			sub_fields: subs,
-			nf_sort: { by: 'sub_field:gone' },
+			nfields_sort: { by: 'sub_field:gone' },
 		};
 		assert.equal( sortKeyMissing( field ), true );
 		assert.equal(
 			sortKeyMissing( {
 				sub_fields: subs,
-				nf_sort: { by: 'sub_field:title' },
+				nfields_sort: { by: 'sub_field:title' },
 			} ),
 			false
 		);
@@ -77,19 +79,19 @@ test( 'series sort helpers', async ( t ) => {
 		const prev = [
 			{
 				key: 's',
-				nf_sort: { by: 'sub_field:field', order: 'asc' },
+				nfields_sort: { by: 'sub_field:field', order: 'asc' },
 				sub_fields: [ { key: 'a', name: 'field' } ],
 			},
 		];
 		const next = [
 			{
 				key: 's',
-				nf_sort: { by: 'sub_field:field', order: 'asc' },
+				nfields_sort: { by: 'sub_field:field', order: 'asc' },
 				sub_fields: [ { key: 'a', name: 'first' } ],
 			},
 		];
 		assert.equal(
-			followRenames( prev, next )[ 0 ].nf_sort.by,
+			followRenames( prev, next )[ 0 ].nfields_sort.by,
 			'sub_field:first'
 		);
 		assert.equal( followRenames( next, next ), next );

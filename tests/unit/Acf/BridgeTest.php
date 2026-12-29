@@ -7,12 +7,12 @@
  * @package NF
  */
 
-use NF\Acf\Bridge;
-use NF\Acf\TypeMap;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\Bridge;
+use NFields\Acf\TypeMap;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Bridge and type map.
@@ -42,10 +42,10 @@ class BridgeTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t12%' ) );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t12%' ) );
 		$fields       = new FieldMap( $db );
 		$this->store  = new Store( $db, $fields );
 		$this->bridge = new Bridge( $this->store, $fields );
@@ -188,7 +188,7 @@ class BridgeTest extends WP_UnitTestCase {
 		$this->bridge->beforeSeries( $rows, 8, $inner );
 		$this->bridge->afterSeries( 1 );
 		$this->bridge->afterSeries( 1 );
-		$this->assertNull( ( new FieldMap( nf_db() ) )->byKey( 'field_t12_inner' ) );
+		$this->assertNull( ( new FieldMap( nfields_db() ) )->byKey( 'field_t12_inner' ) );
 		remove_filter( 'acf/update_value/type=repeater', $handler, 10 );
 	}
 
@@ -213,7 +213,7 @@ class BridgeTest extends WP_UnitTestCase {
 			)
 		);
 		$this->bridge->afterSeries( 1 );
-		$fields = new FieldMap( nf_db() );
+		$fields = new FieldMap( nfields_db() );
 
 		// Known sub-field (registered with its Series), saved alone.
 		$known = array(
@@ -255,7 +255,7 @@ class BridgeTest extends WP_UnitTestCase {
 		$count = static function () use ( &$seen ): void {
 			++$seen;
 		};
-		add_action( 'nf/bridge/error', $count );
+		add_action( 'nfields/bridge/error', $count );
 		$bad = array(
 			'key'  => 'field_t12_bad',
 			'name' => 'bad',
@@ -272,7 +272,7 @@ class BridgeTest extends WP_UnitTestCase {
 	 * @return array<string,mixed> Series field.
 	 */
 	private function resync_fixture( array &$meta ): array {
-		$fields       = new FieldMap( nf_db() );
+		$fields       = new FieldMap( nfields_db() );
 		$this->bridge = new Bridge(
 			$this->store,
 			$fields,
@@ -352,7 +352,7 @@ class BridgeTest extends WP_UnitTestCase {
 	public function test_resync_failure_is_reported(): void {
 		$seen = 0;
 		add_action(
-			'nf/bridge/error',
+			'nfields/bridge/error',
 			static function () use ( &$seen ): void {
 				++$seen;
 			}
@@ -361,7 +361,7 @@ class BridgeTest extends WP_UnitTestCase {
 		$this->resync_fixture( $meta );
 		$bridge = new Bridge(
 			$this->store,
-			new FieldMap( nf_db() ),
+			new FieldMap( nfields_db() ),
 			static function (): never {
 				throw new \RuntimeException( 'boom' );
 			}
@@ -414,7 +414,7 @@ class BridgeTest extends WP_UnitTestCase {
 
 		$seen = 0;
 		add_action(
-			'nf/bridge/error',
+			'nfields/bridge/error',
 			static function () use ( &$seen ): void {
 				++$seen;
 			}
@@ -482,7 +482,7 @@ class BridgeTest extends WP_UnitTestCase {
 		$_SERVER['REQUEST_METHOD'] = 'GET';
 		$seen                      = 0;
 		add_action(
-			'nf/bridge/skipped_anonymous',
+			'nfields/bridge/skipped_anonymous',
 			static function () use ( &$seen ): void {
 				++$seen;
 			}
@@ -494,7 +494,7 @@ class BridgeTest extends WP_UnitTestCase {
 		$this->bridge->flush();
 		$this->assertSame( 3, $seen );
 		$this->assertSame( 3, $this->bridge->skippedAnonymousCount() );
-		$rows = nf_db()->select( 'SELECT COUNT(*) AS c FROM ' . nf_db()->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t12_anon%' ) );
+		$rows = nfields_db()->select( 'SELECT COUNT(*) AS c FROM ' . nfields_db()->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t12_anon%' ) );
 		$this->assertSame( 0, (int) $rows[0]['c'] );
 		$this->assertSame( $options, md5( serialize( wp_load_alloptions( true ) ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
 
@@ -555,12 +555,12 @@ class BridgeTest extends WP_UnitTestCase {
 			'rs_1_room' => 'Room B',
 		);
 		$this->resync_fixture( $meta );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION - 1 );
 		$skipped = 0;
 		$count   = static function () use ( &$skipped ): void {
 			++$skipped;
 		};
-		add_action( 'nf/bridge/schema_behind', $count ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/bridge/schema_behind', $count ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$meta['rs_1_room'] = 'Room C';
 		$this->bridge->onUpdate(
 			'Room C',
@@ -573,10 +573,10 @@ class BridgeTest extends WP_UnitTestCase {
 			)
 		);
 		$this->bridge->flush();
-		remove_action( 'nf/bridge/schema_behind', $count ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		remove_action( 'nfields/bridge/schema_behind', $count ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->assertSame( 1, $skipped );
 		$this->assertSame( 'Room A', $this->store->getRows( ObjectType::Post, 7, 'field_t12_rs' )[1]['room'] );
-		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ), 'A skipped write is recorded for a re-sync' );
+		$this->assertNotFalse( get_option( NFields\Install\Upgrader::NEEDS_RESYNC ), 'A skipped write is recorded for a re-sync' );
 
 		// A top-level value is not written either.
 		$this->bridge->onUpdate(
@@ -588,14 +588,14 @@ class BridgeTest extends WP_UnitTestCase {
 				'type' => 'text',
 			)
 		);
-		$this->assertNull( NF\Plugin::fields()->byKey( 'field_t12_behind' ), 'No field registered while behind' );
-		$this->assertSame( array( '7' ), get_option( NF\Install\Upgrader::NEEDS_RESYNC )['objects'], 'The object is listed for a re-sync' );
+		$this->assertNull( NFields\Plugin::fields()->byKey( 'field_t12_behind' ), 'No field registered while behind' );
+		$this->assertSame( array( '7' ), get_option( NFields\Install\Upgrader::NEEDS_RESYNC )['objects'], 'The object is listed for a re-sync' );
 
 		// Without ACF (a site that moved to NF) there is nothing to copy from: the flag is dropped.
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		if ( ! function_exists( 'acf_get_field_groups' ) ) {
 			$this->assertSame( 0, $this->bridge->resync( 0 ) );
-			$this->assertFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
+			$this->assertFalse( get_option( NFields\Install\Upgrader::NEEDS_RESYNC ) );
 		}
 	}
 }

@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Bench\AcfStore;
-use NF\Bench\Dataset;
+use NFields\Bench\AcfStore;
+use NFields\Bench\Dataset;
 use PHPUnit\Framework\TestCase;
 
 final class AcfWriteBaselineTest extends TestCase {
@@ -77,7 +77,7 @@ final class AcfWriteBaselineTest extends TestCase {
 			)
 		);
 		$this->assertCount( 1, $rows['formatted'], 'Series write must come back as one row.' );
-		update_field( \NF\Bench\AcfMeta::key( 'sessions' ), $rows['raw'], $id );
+		update_field( \NFields\Bench\AcfMeta::key( 'sessions' ), $rows['raw'], $id );
 		$this->assertSame( 'field_nfbench_sessions', get_post_meta( $id, '_sessions', true ), 'Write must store the field reference (typed).' );
 		$this->assertSame( 'A', get_post_meta( $id, 'sessions_0_room', true ), 'Series must be stored as row meta, not serialized.' );
 		$this->assertSame( 'A', $rows['formatted'][0]['room'] );

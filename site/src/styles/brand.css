@@ -1,6 +1,6 @@
 /* Brand colours: ink page, warm stone text, signal orange. Unlayered, so it wins over the theme's layer. */
 :root {
-	--nf-orange: #f77036;
+	--nfields-orange: #f77036;
 	--sl-color-black: #15171b;
 	--sl-color-gray-7: #1b1e23;
 	--sl-color-gray-6: #22252b;

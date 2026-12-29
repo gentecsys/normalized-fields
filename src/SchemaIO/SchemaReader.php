@@ -7,16 +7,16 @@
 
 declare(strict_types=1);
 
-namespace NF\SchemaIO;
+namespace NFields\SchemaIO;
 
-use NF\Collections\CollectionSanitizer;
-use NF\Migration\Scanner;
+use NFields\Collections\CollectionSanitizer;
+use NFields\Migration\Scanner;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Turns NF JSON, an ACF or SCF Tools export, a single group object or an `acf-json` file into one normalised
- * bundle, and validates it against the rules in `contracts/nf-json.schema.json`. Nothing is written and no PHP is
+ * bundle, and validates it against the rules in `contracts/nfields-json.schema.json`. Nothing is written and no PHP is
  * ever evaluated or unserialized. Unknown field types are listed with their `json` fallback; a collection with
  * flexible content is skipped. Messages hold text from the file: escape them on output.
  */
@@ -47,14 +47,14 @@ final class SchemaReader {
 	);
 
 	/**
-	 * On/off settings in an `nf` block.
+	 * On/off settings in an `nfields` block.
 	 */
-	private const NF_FLAGS = array( 'filterable', 'rest_filterable', 'count', 'count_date' );
+	private const NFIELDS_FLAGS = array( 'filterable', 'rest_filterable', 'count', 'count_date' );
 
 	/**
-	 * Values of the settings in `nf.sort`; `by` is free text.
+	 * Values of the settings in `nfields.sort`; `by` is free text.
 	 */
-	private const NF_SORT = array(
+	private const NFIELDS_SORT = array(
 		'mode'    => array( 'manual', 'on_save', 'on_read' ),
 		'order'   => array( 'asc', 'desc' ),
 		'compare' => array( 'locale', 'natural', 'binary' ),
@@ -131,7 +131,7 @@ final class SchemaReader {
 			if ( ! is_array( $data['collections'] ) ) {
 				return self::failed( __( '"collections" must be a list.', 'normalized-fields' ) );
 			}
-			if ( 1 !== ( $data['nf_schema_version'] ?? 1 ) ) {
+			if ( 1 !== ( $data['nfields_schema_version'] ?? 1 ) ) {
 				return self::failed( __( 'The file was written by a newer version of Normalized Fields.', 'normalized-fields' ) );
 			}
 			$items = array_values( $data['collections'] );
@@ -276,8 +276,8 @@ final class SchemaReader {
 				}
 			}
 		}
-		if ( isset( $item['nf_hash'] ) && ( ! is_string( $item['nf_hash'] ) || ! str_starts_with( $item['nf_hash'], 'sha256:' ) ) ) {
-			$this->fail( $key, __( '"nf_hash" is not a SHA-256 hash.', 'normalized-fields' ) );
+		if ( isset( $item['nfields_hash'] ) && ( ! is_string( $item['nfields_hash'] ) || ! str_starts_with( $item['nfields_hash'], 'sha256:' ) ) ) {
+			$this->fail( $key, __( '"nfields_hash" is not a SHA-256 hash.', 'normalized-fields' ) );
 		}
 		$item['fields'] = $this->fields( $item['fields'] ?? null, $key, $key, 1 );
 
@@ -432,8 +432,8 @@ final class SchemaReader {
 		if ( isset( $field['choices'] ) && ! is_array( $field['choices'] ) ) {
 			$this->fail( $path, __( 'The choices must be a list.', 'normalized-fields' ) );
 		}
-		if ( isset( $field['nf'] ) ) {
-			$field['nf'] = $this->settings( $field['nf'], $path );
+		if ( isset( $field['nfields'] ) ) {
+			$field['nfields'] = $this->settings( $field['nfields'], $path );
 		}
 		if ( isset( $field['sub_fields'] ) ) {
 			$field['sub_fields'] = $this->fields( $field['sub_fields'], $path, $group, $depth + 1 );
@@ -448,12 +448,12 @@ final class SchemaReader {
 	 */
 	private static function types(): array {
 		/** This filter is documented in src/Collections/CollectionSanitizer.php */
-		$types = (array) apply_filters( 'nf/collections/field_types', CollectionSanitizer::TYPES ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$types = (array) apply_filters( 'nfields/collections/field_types', CollectionSanitizer::TYPES ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return array_merge( Scanner::KNOWN_TYPES, $types );
 	}
 
 	/**
-	 * Check a field's `nf` block.
+	 * Check a field's `nfields` block.
 	 *
 	 * @param mixed  $nf   Block.
 	 * @param string $path Field path.
@@ -461,12 +461,12 @@ final class SchemaReader {
 	 */
 	private function settings( mixed $nf, string $path ): array {
 		if ( ! is_array( $nf ) ) {
-			$this->fail( $path, __( '"nf" must be an object.', 'normalized-fields' ) );
+			$this->fail( $path, __( '"nfields" must be an object.', 'normalized-fields' ) );
 			return array();
 		}
 		foreach ( $nf as $prop => $value ) {
 			$ok = match ( true ) {
-				in_array( $prop, self::NF_FLAGS, true ) => in_array( $value, array( true, false, 1, 0, '1', '0' ), true ),
+				in_array( $prop, self::NFIELDS_FLAGS, true ) => in_array( $value, array( true, false, 1, 0, '1', '0' ), true ),
 				'slot' === $prop => is_string( $value ) && 1 === preg_match( '/^(i[1-8]|n[1-4]|t[1-6]|s[1-8]|m[1-4])$/D', $value ),
 				'storage' === $prop => in_array( $value, array( 'normalized', 'acf' ), true ),
 				'sort' === $prop => self::validSort( $value ),
@@ -474,9 +474,9 @@ final class SchemaReader {
 				default => false,
 			};
 			if ( ! $ok ) {
-				/* translators: %s: name of a setting, such as "nf.slot". */
-				$this->fail( $path, sprintf( __( 'The setting "%s" is unknown or has a value that is not valid.', 'normalized-fields' ), 'nf.' . $prop ) );
-			} elseif ( in_array( $prop, self::NF_FLAGS, true ) ) {
+				/* translators: %s: name of a setting, such as "nfields.slot". */
+				$this->fail( $path, sprintf( __( 'The setting "%s" is unknown or has a value that is not valid.', 'normalized-fields' ), 'nfields.' . $prop ) );
+			} elseif ( in_array( $prop, self::NFIELDS_FLAGS, true ) ) {
 				$nf[ $prop ] = (bool) $value;
 			}
 		}
@@ -484,14 +484,14 @@ final class SchemaReader {
 	}
 
 	/**
-	 * Whether `nf.sort` is valid.
+	 * Whether `nfields.sort` is valid.
 	 *
 	 * @param mixed $sort Value.
 	 * @return bool
 	 */
 	private static function validSort( mixed $sort ): bool {
 		foreach ( is_array( $sort ) ? $sort : array( '' => $sort ) as $prop => $value ) {
-			if ( 'by' === $prop ? ! is_string( $value ) : ! in_array( $value, self::NF_SORT[ $prop ] ?? array(), true ) ) {
+			if ( 'by' === $prop ? ! is_string( $value ) : ! in_array( $value, self::NFIELDS_SORT[ $prop ] ?? array(), true ) ) {
 				return false;
 			}
 		}
@@ -499,7 +499,7 @@ final class SchemaReader {
 	}
 
 	/**
-	 * Whether `nf.rollups` is valid: a list like `min:session_date`.
+	 * Whether `nfields.rollups` is valid: a list like `min:session_date`.
 	 *
 	 * @param mixed $rollups Value.
 	 * @return bool

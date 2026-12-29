@@ -2,20 +2,20 @@
 /**
  * Writes the dataset into the NF typed tables (WP 0.3b).
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
 // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Core wp_posts only; values come from prepare() and integer ID lists.
 
-use NF\Backend\BackendInterface;
-use NF\Storage\DataTable;
-use NF\Storage\FieldDef;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
+use NFields\Backend\BackendInterface;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldDef;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
 
 /**
  * Posts go to `wp_posts` (core table, `$wpdb`); every field value goes to the NF
@@ -68,7 +68,7 @@ final class NfStore implements StoreWriter {
 	public function clear( Dataset $dataset ): void {
 		$low  = $dataset->start_id;
 		$high = $dataset->start_id + $dataset->posts - 1;
-		foreach ( array( 'nf_int', 'nf_dec', 'nf_date', 'nf_str', 'nf_text', 'nf_json', 'nf_rows' ) as $table ) {
+		foreach ( array( 'nfields_int', 'nfields_dec', 'nfields_date', 'nfields_str', 'nfields_text', 'nfields_json', 'nfields_rows' ) as $table ) {
 			$this->db->execute(
 				'DELETE FROM ' . $this->db->table( $table ) . ' WHERE object_type = ? AND object_id BETWEEN ? AND ?',
 				array( ObjectType::Post->value, $low, $high )
@@ -174,7 +174,7 @@ final class NfStore implements StoreWriter {
 						array_push( $params, $type, $t[0], $t[1], $t[2], $t[3], $t[4] );
 					}
 					$this->db->execute(
-						'INSERT INTO ' . $this->db->table( 'nf_' . $table ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES ' . implode( ', ', array_fill( 0, count( $tuples ), '(?, ?, ?, ?, ?, ?)' ) ),
+						'INSERT INTO ' . $this->db->table( 'nfields_' . $table ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES ' . implode( ', ', array_fill( 0, count( $tuples ), '(?, ?, ?, ?, ?, ?)' ) ),
 						$params
 					);
 				}
@@ -241,7 +241,7 @@ final class NfStore implements StoreWriter {
 			return array();
 		}
 		$this->db->execute(
-			'INSERT INTO ' . $this->db->table( 'nf_rows' ) . ' (object_type, object_id, field_id, parent_row_id, row_order) VALUES ' . implode( ', ', $marks ),
+			'INSERT INTO ' . $this->db->table( 'nfields_rows' ) . ' (object_type, object_id, field_id, parent_row_id, row_order) VALUES ' . implode( ', ', $marks ),
 			$params
 		);
 		return $this->read_row_ids( $ids );
@@ -256,7 +256,7 @@ final class NfStore implements StoreWriter {
 	private function read_row_ids( array $ids ): array {
 		$out = array();
 		$sel = $this->db->select(
-			'SELECT object_id, row_order, row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND field_id = ? AND object_id IN (' . implode( ', ', array_fill( 0, count( $ids ), '?' ) ) . ')',
+			'SELECT object_id, row_order, row_id FROM ' . $this->db->table( 'nfields_rows' ) . ' WHERE object_type = ? AND field_id = ? AND object_id IN (' . implode( ', ', array_fill( 0, count( $ids ), '?' ) ) . ')',
 			array_merge( array( ObjectType::Post->value, $this->defs['sessions']->id ), $ids )
 		);
 		foreach ( $sel as $r ) {
@@ -297,7 +297,7 @@ final class NfStore implements StoreWriter {
 		}
 		foreach ( array_keys( $tables ) as $table ) {
 			$rows = $this->db->select(
-				'SELECT object_id, field_id, row_id, position, value FROM ' . $this->db->table( 'nf_' . $table ) . " WHERE object_type = ? AND object_id IN ({$marks}) ORDER BY object_id, field_id, row_id, position",
+				'SELECT object_id, field_id, row_id, position, value FROM ' . $this->db->table( 'nfields_' . $table ) . " WHERE object_type = ? AND object_id IN ({$marks}) ORDER BY object_id, field_id, row_id, position",
 				array_merge( array( $type ), $ids )
 			);
 			foreach ( $rows as $r ) {

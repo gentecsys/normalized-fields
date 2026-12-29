@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
 /**
  * Core's before and after events do not fire on WordPress 7.0, so every call is recorded here. The log keeps the
@@ -18,7 +18,7 @@ final class CallLog {
 	/**
 	 * Option key.
 	 */
-	public const OPTION = 'nf_ai_log';
+	public const OPTION = 'nfields_ai_log';
 
 	/**
 	 * Most entries kept.

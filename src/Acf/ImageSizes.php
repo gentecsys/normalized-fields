@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
 /**
  * Registered image sizes keyed by name, labelled for a select.

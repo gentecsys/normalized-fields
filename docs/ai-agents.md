@@ -4,7 +4,7 @@ Normalized Fields (NF) is a WordPress plugin that stores custom field data in ty
 
 ## Rules
 
-- Call `nf/describe-schema` before anything else, and never guess collection names, field names or field keys.
+- Call `nfields/describe-schema` before anything else, and never guess collection names, field names or field keys.
 - Abilities that save data are marked **write**. They work only when an administrator has turned on AI writes in the NF settings; otherwise they return an error.
 - Every call is checked against the capabilities of the user you authenticate as. A refused call returns an error; do not retry it with other credentials.
 - Queries are JSON filters on exposed fields, never SQL.
@@ -13,17 +13,17 @@ Normalized Fields (NF) is a WordPress plugin that stores custom field data in ty
 
 Use core's Abilities REST routes under `/wp-json/wp-abilities/v1/`. Authenticate with an application password of a user who has the needed capability (HTTP Basic auth).
 
-- List the abilities: `GET /wp-json/wp-abilities/v1/abilities?category=nf`
+- List the abilities: `GET /wp-json/wp-abilities/v1/abilities?category=nfields`
 - Run a read ability: `GET /wp-json/wp-abilities/v1/abilities/<name>/run?input[<key>]=<value>`
 - Run any other ability: `POST` on the same route with a JSON body `{"input": { ... }}`; abilities that delete use `DELETE` with the same body. Each ability below names its method.
 
 ## Abilities
 
-### `nf/count`
+### `nfields/count`
 
 **Count posts by field values** (read)
 
-Counts the posts that match the same JSON filters as nf/query.
+Counts the posts that match the same JSON filters as nfields/query.
 
 Method: `GET`
 
@@ -80,7 +80,7 @@ Example input:
 }
 ```
 
-### `nf/create-post-type`
+### `nfields/create-post-type`
 
 **Create post type** (write)
 
@@ -128,7 +128,7 @@ Example input:
 }
 ```
 
-### `nf/create-taxonomy`
+### `nfields/create-taxonomy`
 
 **Create taxonomy** (write)
 
@@ -176,7 +176,7 @@ Example input:
 }
 ```
 
-### `nf/delete-post-type`
+### `nfields/delete-post-type`
 
 **Delete post type** (write, destructive)
 
@@ -223,7 +223,7 @@ Example input:
 }
 ```
 
-### `nf/delete-taxonomy`
+### `nfields/delete-taxonomy`
 
 **Delete taxonomy** (write, destructive)
 
@@ -270,7 +270,7 @@ Example input:
 }
 ```
 
-### `nf/describe-schema`
+### `nfields/describe-schema`
 
 **Describe the field schema** (read)
 
@@ -316,7 +316,7 @@ Example input:
 {}
 ```
 
-### `nf/export-registrations`
+### `nfields/export-registrations`
 
 **Export post type and taxonomy registrations** (read)
 
@@ -371,7 +371,7 @@ Example input:
 {}
 ```
 
-### `nf/get-fields`
+### `nfields/get-fields`
 
 **Read the fields of one object** (read)
 
@@ -454,7 +454,7 @@ Example input:
 }
 ```
 
-### `nf/get-post-type`
+### `nfields/get-post-type`
 
 **Get post type** (read)
 
@@ -497,7 +497,7 @@ Example input:
 }
 ```
 
-### `nf/get-taxonomy`
+### `nfields/get-taxonomy`
 
 **Get taxonomy** (read)
 
@@ -540,7 +540,7 @@ Example input:
 }
 ```
 
-### `nf/health`
+### `nfields/health`
 
 **Report NF health** (read)
 
@@ -586,7 +586,7 @@ Example input:
 {}
 ```
 
-### `nf/list-post-types`
+### `nfields/list-post-types`
 
 **Post types** (read)
 
@@ -621,7 +621,7 @@ Example input:
 {}
 ```
 
-### `nf/list-taxonomies`
+### `nfields/list-taxonomies`
 
 **Taxonomies** (read)
 
@@ -656,7 +656,7 @@ Example input:
 {}
 ```
 
-### `nf/query`
+### `nfields/query`
 
 **Query posts by field values** (read)
 
@@ -744,7 +744,7 @@ Example input:
 }
 ```
 
-### `nf/update-fields`
+### `nfields/update-fields`
 
 **Save field values of one object** (write)
 
@@ -826,7 +826,7 @@ Example input:
 }
 ```
 
-### `nf/update-post-type`
+### `nfields/update-post-type`
 
 **Update post type** (write)
 
@@ -879,7 +879,7 @@ Example input:
 }
 ```
 
-### `nf/update-taxonomy`
+### `nfields/update-taxonomy`
 
 **Update taxonomy** (write)
 

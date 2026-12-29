@@ -5,8 +5,8 @@
  * @package NF
  */
 
-use NF\Install\Upgrader;
-use NF\Outbox\OutboxStore;
+use NFields\Install\Upgrader;
+use NFields\Outbox\OutboxStore;
 
 /**
  * Enqueue, order, per-object check, failure count, delete and the schema-behind guard.
@@ -27,10 +27,10 @@ class OutboxStoreTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
-		$db = new \NF\Backend\MysqlBackend();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_outbox' ) );
+		$db = new \NFields\Backend\MysqlBackend();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_outbox' ) );
 		$this->store = new OutboxStore( $db );
 	}
 
@@ -112,8 +112,8 @@ class OutboxStoreTest extends WP_UnitTestCase {
 		$cb    = static function () use ( &$fired ): void {
 			++$fired;
 		};
-		add_action( 'nf/outbox/write_skipped', $cb );
-		$behind = new OutboxStore( new \NF\Backend\MysqlBackend(), static fn(): bool => false );
+		add_action( 'nfields/outbox/write_skipped', $cb );
+		$behind = new OutboxStore( new \NFields\Backend\MysqlBackend(), static fn(): bool => false );
 		$this->assertSame( 0, $behind->enqueue( array( 'kind' => 'put' ), 1, 12 ) );
 		$this->assertSame( 1, $fired );
 		$this->assertNotEmpty( get_option( Upgrader::NEEDS_RESYNC ) );
@@ -123,6 +123,6 @@ class OutboxStoreTest extends WP_UnitTestCase {
 		$this->assertFalse( $behind->delete( $on ) );
 		$this->assertFalse( $behind->recordFailure( $on, 'x' ) );
 		$this->assertSame( 1, $this->store->count() ); // Nothing was touched.
-		remove_action( 'nf/outbox/write_skipped', $cb );
+		remove_action( 'nfields/outbox/write_skipped', $cb );
 	}
 }

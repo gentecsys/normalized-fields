@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace NF\Outbox;
+namespace NFields\Outbox;
 
-use NF\Install\Upgrader;
-use NF\Plugin;
+use NFields\Install\Upgrader;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The single event `nf_outbox_replay`. A queued write schedules it; each run replays what it can and schedules the
+ * The single event `nfields_outbox_replay`. A queued write schedules it; each run replays what it can and schedules the
  * next run while entries remain (backoff in OutboxReplayer). WP-Cron only. It runs no DDL: while the schema is behind
  * it does nothing and tries again later.
  */
@@ -24,7 +24,7 @@ final class OutboxCron {
 	/**
 	 * Event hook.
 	 */
-	public const HOOK = 'nf_outbox_replay';
+	public const HOOK = 'nfields_outbox_replay';
 
 	/**
 	 * Wait while the schema is behind, in seconds.
@@ -39,7 +39,7 @@ final class OutboxCron {
 	public function register(): void {
 		add_action( self::HOOK, array( $this, 'run' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
-			\WP_CLI::add_command( 'nf outbox', OutboxCommand::class );
+			\WP_CLI::add_command( 'nfields outbox', OutboxCommand::class );
 		}
 	}
 
@@ -56,7 +56,7 @@ final class OutboxCron {
 	}
 
 	/**
-	 * Replay the outbox for a slice of time (filter `nf/jobs/budget`, as for jobs).
+	 * Replay the outbox for a slice of time (filter `nfields/jobs/budget`, as for jobs).
 	 *
 	 * @return void
 	 */
@@ -65,7 +65,7 @@ final class OutboxCron {
 			self::schedule( self::BEHIND_WAIT );
 			return;
 		}
-		$budget = max( 1, (int) apply_filters( 'nf/jobs/budget', 15 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$budget = max( 1, (int) apply_filters( 'nfields/jobs/budget', 15 ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$wait   = 60;
 		try {
 			$result = ( new OutboxReplayer( Plugin::db(), new OutboxStore() ) )->run( $budget );

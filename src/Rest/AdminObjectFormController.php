@@ -1,25 +1,25 @@
 <?php
 /**
- * `GET /nf/v1/admin/objects/{type}/{id}/form` and `PUT .../values`: the data behind the React edit form.
+ * `GET /nfields/v1/admin/objects/{type}/{id}/form` and `PUT .../values`: the data behind the React edit form.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Collections\CollectionSanitizer;
-use NF\Acf\FieldHooks;
-use NF\Acf\LinkValue;
-use NF\Acf\LocalRegistry;
-use NF\Admin\HistoryText;
-use NF\Admin\ObjectFormScreens;
-use NF\Admin\OptionsHistory;
-use NF\Admin\OptionsPageRegistry;
-use NF\Admin\OptionsPages;
-use NF\Core\PluginSettings;
-use NF\Install\Upgrader;
+use NFields\Collections\CollectionSanitizer;
+use NFields\Acf\FieldHooks;
+use NFields\Acf\LinkValue;
+use NFields\Acf\LocalRegistry;
+use NFields\Admin\HistoryText;
+use NFields\Admin\ObjectFormScreens;
+use NFields\Admin\OptionsHistory;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\Admin\OptionsPages;
+use NFields\Core\PluginSettings;
+use NFields\Install\Upgrader;
 
 /**
  * Serves the collections that apply to one object, with their field definitions and raw values, and saves
@@ -158,7 +158,7 @@ final class AdminObjectFormController {
 		}
 		$target = $this->resolve( (string) $request['type'], (string) $request['id'], absint( $request['menu'] ?? 0 ) );
 		if ( null === $target ) {
-			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$ok = match ( $target['type'] ) {
 			'post'    => current_user_can( 'edit_post', $target['id'] ),
@@ -183,7 +183,7 @@ final class AdminObjectFormController {
 	public function form( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$target = $this->resolve( (string) $request['type'], (string) $request['id'], absint( $request['menu'] ?? 0 ) );
 		if ( null === $target ) {
-			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$collections = array();
 		$values      = array();
@@ -232,7 +232,7 @@ final class AdminObjectFormController {
 	public function save( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$target = $this->resolve( (string) $request['type'], (string) $request['id'], absint( $request['menu'] ?? 0 ) );
 		if ( null === $target ) {
-			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		if ( 0 === $target['id'] ) {
 			return new \WP_Error( 'rest_invalid_param', __( 'The object does not exist yet.', 'normalized-fields' ), array( 'status' => 400 ) );
@@ -243,7 +243,7 @@ final class AdminObjectFormController {
 			return new \WP_Error( 'rest_invalid_param', __( 'Send a non-empty "values" object.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( ! Upgrader::isCurrent() ) {
-			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'nfields_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		$checked = $this->check( $target, $in );
 		if ( $checked instanceof \WP_Error ) {
@@ -276,7 +276,7 @@ final class AdminObjectFormController {
 			}
 		}
 		$saved = array();
-		\NF\Plugin::writer()->together(
+		\NFields\Plugin::writer()->together(
 			$target['acf_id'],
 			function () use ( $in, $target, &$saved ): void {
 				foreach ( $in as $key => $value ) {
@@ -372,10 +372,10 @@ final class AdminObjectFormController {
 		$target = $this->resolve( 'options', (string) $request['id'] );
 		$entry  = null === $this->history ? null : $this->history->find( absint( $request['entry'] ) );
 		if ( null === $target || null === $entry || OptionsHistory::page( (string) $target['id'] ) !== $entry['page'] ) {
-			return new \WP_Error( 'nf_rest_history_not_found', __( 'This save is not in the history.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_rest_history_not_found', __( 'This save is not in the history.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		if ( ! Upgrader::isCurrent() ) {
-			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'nfields_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		$known = $this->knownFields( $target );
 		$in    = array();
@@ -431,7 +431,7 @@ final class AdminObjectFormController {
 		$errors = array();
 		foreach ( $in as $key => $value ) {
 			if ( ! isset( $known[ (string) $key ] ) ) {
-				return new \WP_Error( 'nf_rest_field_not_exposed', __( 'Unknown field.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nfields_rest_field_not_exposed', __( 'Unknown field.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			$in[ $key ] = $this->filterHtml( $value );
 		}
@@ -440,7 +440,7 @@ final class AdminObjectFormController {
 		}
 		if ( array() !== $errors ) {
 			return new \WP_Error(
-				'nf_rest_validation_failed',
+				'nfields_rest_validation_failed',
 				__( 'Validation failed.', 'normalized-fields' ),
 				array(
 					'status' => 422,
@@ -459,7 +459,7 @@ final class AdminObjectFormController {
 	 * @return void
 	 */
 	public function write( array $in, mixed $acf_id ): void {
-		\NF\Plugin::writer()->together(
+		\NFields\Plugin::writer()->together(
 			$acf_id,
 			function () use ( $in, $acf_id ): void {
 				foreach ( $in as $key => $value ) {
@@ -594,7 +594,7 @@ final class AdminObjectFormController {
 		if ( null !== $media ) {
 			return $media;
 		}
-		$input = 'nf[' . (string) $field['key'] . ']';
+		$input = 'nfields[' . (string) $field['key'] . ']';
 		$valid = true;
 		foreach ( array( 'acf/validate_value', 'acf/validate_value/type=' . (string) $field['type'], 'acf/validate_value/key=' . (string) $field['key'], 'acf/validate_value/name=' . (string) $field['name'] ) as $hook ) {
 			$valid = apply_filters( $hook, $valid, $value, $field, $input ); // phpcs:ignore WordPress.NamingConventions.ValidHookName

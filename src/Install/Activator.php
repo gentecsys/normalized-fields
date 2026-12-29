@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Install;
+namespace NFields\Install;
 
 defined( 'ABSPATH' ) || exit;
 

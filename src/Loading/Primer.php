@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Loading;
+namespace NFields\Loading;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -168,7 +168,7 @@ final class Primer {
 		$ids = $this->fresh( $terms ? 'post' : 'post-meta', $ids );
 		if ( array() !== $ids ) {
 			_prime_post_caches( $ids, $terms, false );
-			do_action( 'nf/loading/register', $ids ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/loading/register', $ids ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$group                  = array_key_last( $this->groups );
 			$group                  = null === $group ? 0 : $group + 1;
 			$this->groups[ $group ] = $ids;

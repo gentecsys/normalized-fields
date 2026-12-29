@@ -1,13 +1,13 @@
 <?php
 /**
- * Post status codes used by nf_pivot.status.
+ * Post status codes used by nfields_pivot.status.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Storage;
+namespace NFields\Storage;
 
 defined( 'ABSPATH' ) || exit;
 

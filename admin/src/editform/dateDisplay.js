@@ -15,7 +15,7 @@ const ACF_DEFAULTS = {
 
 /**
  * The display format of a date, date-time or time picker: the field's own, else the global one (sent by the
- * server in `window.nfAdmin.site.dateFormats`), else ACF's default.
+ * server in `window.nfieldsAdmin.site.dateFormats`), else ACF's default.
  *
  * @param {Object} field Field definition.
  * @return {string} PHP date format, or '' for another type.
@@ -27,7 +27,7 @@ export function displayFormat( field ) {
 	}
 	const global =
 		( typeof window !== 'undefined' &&
-			window.nfAdmin?.site?.dateFormats?.[ kind ]?.display ) ||
+			window.nfieldsAdmin?.site?.dateFormats?.[ kind ]?.display ) ||
 		'';
 	return field.display_format || global || ACF_DEFAULTS[ kind ];
 }

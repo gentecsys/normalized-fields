@@ -7,18 +7,18 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Backend\BackendInterface;
-use NF\Pivot\Pivot;
-use NF\Storage\DataTable;
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
+use NFields\Backend\BackendInterface;
+use NFields\Pivot\Pivot;
+use NFields\Storage\DataTable;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Translates a WP_Query argument array to SQL on nf_pivot (WP 1.3). It understands exactly:
+ * Translates a WP_Query argument array to SQL on nfields_pivot (WP 1.3). It understands exactly:
  *
  * - `meta_query` clauses (AND only) on slotted single-valued fields: `=`, `!=`, `>`, `>=`, `<`, `<=`;
  * - a `LIKE '"123"'` clause on a multi-valued int field (ACF relationship), i.e. the reverse relationship;
@@ -110,7 +110,7 @@ final class SpikeQuery {
 			$byName[ $f['name'] ] = array( $slot, $f['table'] );
 		}
 
-		$pivotTable = $this->db->table( 'nf_pivot' );
+		$pivotTable = $this->db->table( 'nfields_pivot' );
 		$where      = array( 'p.pivot_id = ?', 'p.status IN (' . implode( ', ', array_fill( 0, count( $statuses ), '?' ) ) . ')' );
 		$params     = array_merge( array( $pivotId ), $statuses );
 		$driver     = null;
@@ -189,7 +189,7 @@ final class SpikeQuery {
 
 		$dialect = $this->db->dialect();
 		if ( null !== $driver ) {
-			// Semi-join: one index seek on nf_int.by_value (field_id, value), then pivot rows by primary key.
+			// Semi-join: one index seek on nfields_int.by_value (field_id, value), then pivot rows by primary key.
 			[ $def, $target ] = $driver;
 			$where[]          = 'p.object_id IN (SELECT m.object_id FROM ' . $this->db->table( $def['table']->table() ) . ' m WHERE m.field_id = ? AND m.value = ? AND m.object_type = ?)';
 			$params[]         = $def['id'];
@@ -250,7 +250,7 @@ final class SpikeQuery {
 	 */
 	private function multiIntField( string $name ): ?array {
 		$rows = $this->db->select(
-			'SELECT field_id FROM ' . $this->db->table( 'nf_fields' ) . " WHERE field_name = ? AND parent_id = 0 AND data_table = 'int' AND multi = 1 ORDER BY field_id LIMIT 2",
+			'SELECT field_id FROM ' . $this->db->table( 'nfields_fields' ) . " WHERE field_name = ? AND parent_id = 0 AND data_table = 'int' AND multi = 1 ORDER BY field_id LIMIT 2",
 			array( $name )
 		);
 		return 1 === count( $rows ) ? array(

@@ -1,13 +1,13 @@
 <?php
 /**
- * WP-CLI: wp nf sync, push definitions from this site to other sites of a network (WP 4.23b).
+ * WP-CLI: wp nfields sync, push definitions from this site to other sites of a network (WP 4.23b).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Definitions;
+namespace NFields\Definitions;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -53,8 +53,8 @@ final class SyncCommand {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf sync --sites=2,3 --post-types=book --dry-run --user=admin
-	 *     wp nf sync --sites=all --post-types --taxonomies --on-conflict=replace --user=admin
+	 *     wp nfields sync --sites=2,3 --post-types=book --dry-run --user=admin
+	 *     wp nfields sync --sites=all --post-types --taxonomies --on-conflict=replace --user=admin
 	 *
 	 * @param string[]             $args  Unused.
 	 * @param array<string,string> $assoc Flags.

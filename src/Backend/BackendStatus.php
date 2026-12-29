@@ -7,13 +7,13 @@
 
 declare(strict_types=1);
 
-namespace NF\Backend;
+namespace NFields\Backend;
 
 use Closure;
 use InvalidArgumentException;
-use NF\Backend\Pgsql\PgsqlConfig;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Definitions\DefinitionReader;
+use NFields\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Definitions\DefinitionReader;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -175,7 +175,7 @@ final class BackendStatus {
 	 * @return array<string,array{source:string,value:string|null}>
 	 */
 	private function sources( ?PgsqlConfig $config ): array {
-		$url   = $this->lookup( 'NF_PGSQL_URL' );
+		$url   = $this->lookup( 'NFIELDS_PGSQL_URL' );
 		$keys  = null === $url ? array() : PgsqlConfig::urlKeys( $url );
 		$shown = null === $config ? array() : array(
 			'HOST'            => $config->host,
@@ -191,9 +191,9 @@ final class BackendStatus {
 		$out   = array();
 		foreach ( self::SETTINGS as $name => $urlKey ) {
 			$source = 'default';
-			if ( null !== ( $this->constant )( 'NF_PGSQL_' . $name ) ) {
+			if ( null !== ( $this->constant )( 'NFIELDS_PGSQL_' . $name ) ) {
 				$source = 'constant';
-			} elseif ( null !== ( $this->env )( 'NF_PGSQL_' . $name ) ) {
+			} elseif ( null !== ( $this->env )( 'NFIELDS_PGSQL_' . $name ) ) {
 				$source = 'environment';
 			} elseif ( '' !== $urlKey && in_array( $urlKey, $keys, true ) ) {
 				$source = 'url';
@@ -204,7 +204,7 @@ final class BackendStatus {
 			);
 		}
 		$out['url'] = array(
-			'source' => null === ( $this->constant )( 'NF_PGSQL_URL' ) ? ( null === ( $this->env )( 'NF_PGSQL_URL' ) ? 'default' : 'environment' ) : 'constant',
+			'source' => null === ( $this->constant )( 'NFIELDS_PGSQL_URL' ) ? ( null === ( $this->env )( 'NFIELDS_PGSQL_URL' ) ? 'default' : 'environment' ) : 'constant',
 			'value'  => null,
 		);
 		return $out;

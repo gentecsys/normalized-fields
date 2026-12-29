@@ -7,8 +7,8 @@
 
 declare(strict_types=1);
 
-use NF\Collections\CollectionSanitizer;
-use NF\Collections\Presentation;
+use NFields\Collections\CollectionSanitizer;
+use NFields\Collections\Presentation;
 
 /**
  * Presentation tests.

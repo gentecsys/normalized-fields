@@ -1,13 +1,13 @@
 <?php
 /**
- * WP-CLI: wp nf-bench ...
+ * WP-CLI: wp nfields-bench ...
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
 /**
  * Generate, verify and fingerprint the benchmark dataset.
@@ -38,16 +38,16 @@ final class DatasetCommand {
 	 * ---
 	 *
 	 * [--store=<store>]
-	 * : Target store (`acf` = wp_postmeta in ACF format, `nf` = NF typed tables).
+	 * : Target store (`acf` = wp_postmeta in ACF format, `nfields` = NF typed tables).
 	 * ---
 	 * default: acf
 	 * options:
 	 *   - acf
-	 *   - nf
+	 *   - nfields
 	 * ---
 	 *
 	 * [--posts-exist]
-	 * : With `--store=nf`: the wp_posts rows were already written by the acf store; write only NF values.
+	 * : With `--store=nfields`: the wp_posts rows were already written by the acf store; write only NF values.
 	 *
 	 * [--force]
 	 * : Replace data already in the ID range.
@@ -112,7 +112,7 @@ final class DatasetCommand {
 		unset( $args );
 		global $wpdb;
 		$dataset = self::dataset( $assoc );
-		$bench   = new SpikeBenchmark( $wpdb, \NF\Plugin::db() );
+		$bench   = new SpikeBenchmark( $wpdb, \NFields\Plugin::db() );
 		$rows    = $bench->run( $bench->prepare( $dataset ) );
 		\WP_CLI::line( SpikeBenchmark::markdown( $rows ) );
 		foreach ( $rows as $row ) {
@@ -142,7 +142,7 @@ final class DatasetCommand {
 	}
 
 	/**
-	 * Build NF's query table for the dataset (after `generate --store=nf`).
+	 * Build NF's query table for the dataset (after `generate --store=nfields`).
 	 *
 	 * @subcommand build-pivot
 	 *
@@ -151,8 +151,8 @@ final class DatasetCommand {
 	 */
 	public function build_pivot( array $args, array $assoc ): void {
 		unset( $args, $assoc );
-		$pivot = new \NF\Pivot\Pivot( \NF\Plugin::db(), \NF\Plugin::fields(), \NF\Plugin::store() );
-		$set   = $pivot->findSetId( \NF\Storage\ObjectType::Post, Dataset::POST_TYPE );
+		$pivot = new \NFields\Pivot\Pivot( \NFields\Plugin::db(), \NFields\Plugin::fields(), \NFields\Plugin::store() );
+		$set   = $pivot->findSetId( \NFields\Storage\ObjectType::Post, Dataset::POST_TYPE );
 		if ( null === $set ) {
 			\WP_CLI::error( 'NF has no pivot set for the dataset: is the collection registered, and ACF off?' );
 		}
@@ -194,7 +194,7 @@ final class DatasetCommand {
 		$bench   = new PerfBenchmark( $wpdb, $dataset, max( 1, absint( $assoc['runs'] ?? PerfBenchmark::RUNS ) ) );
 		$result  = array(
 			'posts'   => $dataset->posts,
-			'side'    => defined( 'ACF_VERSION' ) ? 'acf' : 'nf',
+			'side'    => defined( 'ACF_VERSION' ) ? 'acf' : 'nfields',
 			'results' => $bench->run( static fn( string $label ) => \WP_CLI::log( $label ), isset( $assoc['only'] ) ? explode( '|', (string) $assoc['only'] ) : null ),
 		);
 		file_put_contents( $assoc['out'], wp_json_encode( $result, JSON_PRETTY_PRINT ) . "\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
@@ -242,7 +242,7 @@ final class DatasetCommand {
 	 * <acf>
 	 * : ACF results.
 	 *
-	 * <nf>
+	 * <nfields>
 	 * : NF results.
 	 *
 	 * [--least=<file>]
@@ -275,7 +275,7 @@ final class DatasetCommand {
 	 * <acf>
 	 * : ACF results.
 	 *
-	 * <nf>
+	 * <nfields>
 	 * : NF results.
 	 *
 	 * --least=<file>
@@ -361,8 +361,8 @@ final class DatasetCommand {
 	private static function store( array $assoc ): StoreWriter {
 		global $wpdb;
 		$name = (string) ( $assoc['store'] ?? 'acf' );
-		if ( 'nf' === $name ) {
-			return new NfStore( $wpdb, \NF\Plugin::db(), empty( $assoc['posts-exist'] ) );
+		if ( 'nfields' === $name ) {
+			return new NfStore( $wpdb, \NFields\Plugin::db(), empty( $assoc['posts-exist'] ) );
 		}
 		if ( 'acf' !== $name ) {
 			\WP_CLI::error( "Unknown store '{$name}'." );

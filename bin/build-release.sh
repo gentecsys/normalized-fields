@@ -57,12 +57,24 @@ rsync -a --exclude-from=- "$ROOT/" "$STAGE/" <<'LIST'
 /vendor
 LIST
 cp -R "$JS/admin/build" "$STAGE/admin/build"
+# Only this plugin loads the zip's autoloader, always inside WordPress, so its two autoloaded files can refuse direct
+# access. In the Composer package they can't: a site's own autoloader loads them before WordPress starts.
+for f in nfields bindings; do
+	perl -0pi -e 's{// No ABSPATH guard:.*?\n\n}{defined( '"'ABSPATH'"' ) || exit;\n\n}s' "$STAGE/src/functions/$f.php"
+	grep -q "^defined( 'ABSPATH' ) || exit;" "$STAGE/src/functions/$f.php" || { echo "No guard in $f.php." >&2; exit 1; }
+done
+# WordPress.org asks for the same guard in every file. Class files get theirs after the namespace line.
+grep -rLE "ABSPATH" "$STAGE/src" --include='*.php' | while read -r f; do
+	perl -0pi -e 's{^(namespace [^;]+;\n)}{$1\ndefined( '"'ABSPATH'"' ) || exit;\n}m' "$f"
+	grep -q "ABSPATH" "$f" || { echo "No guard in $f." >&2; exit 1; }
+	php -l "$f" >/dev/null || exit 1
+done
 ( cd "$STAGE" && composer install --no-dev --no-interaction --optimize-autoloader --classmap-authoritative )
 VERSION="$(sed -n 's/^ \* Version: *//p' "$ROOT/normalized-fields.php")"
 README="$(sed -n 's/^Stable tag: *//p' "$ROOT/readme.txt")"
-CONST="$(sed -n "s/^define( 'NF_VERSION', '\(.*\)' );/\1/p" "$ROOT/normalized-fields.php")"
+CONST="$(sed -n "s/^define( 'NFIELDS_VERSION', '\(.*\)' );/\1/p" "$ROOT/normalized-fields.php")"
 if [ "$VERSION" != "$README" ] || [ "$VERSION" != "$CONST" ]; then
-	echo "Versions differ: header $VERSION, NF_VERSION $CONST, readme.txt $README." >&2
+	echo "Versions differ: header $VERSION, NFIELDS_VERSION $CONST, readme.txt $README." >&2
 	exit 1
 fi
 rm -f "$OUT/normalized-fields-$VERSION.zip"

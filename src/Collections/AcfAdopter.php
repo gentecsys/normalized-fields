@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Collections;
+namespace NFields\Collections;
 
-use NF\Migration\StoredDefinitions;
+use NFields\Migration\StoredDefinitions;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -35,14 +35,14 @@ final class AcfAdopter {
 	 */
 	public function adopt( string $key ): array|\WP_Error {
 		if ( null !== $this->repository->get( $key ) ) {
-			return new \WP_Error( 'nf_collection_exists', __( 'A collection with that key already exists.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_collection_exists', __( 'A collection with that key already exists.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$ids = $this->postIds( $key );
 		if ( array() === $ids ) {
-			return new \WP_Error( 'nf_collection_not_adoptable', __( 'Only field groups ACF keeps in the database can be moved.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_collection_not_adoptable', __( 'Only field groups ACF keeps in the database can be moved.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		if ( defined( 'EMPTY_TRASH_DAYS' ) && ! EMPTY_TRASH_DAYS ) {
-			return new \WP_Error( 'nf_adopt_no_trash', __( 'The trash is switched off on this site, so the ACF field group could not be kept. Nothing was changed.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_adopt_no_trash', __( 'The trash is switched off on this site, so the ACF field group could not be kept. Nothing was changed.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$source = null;
 		foreach ( ( new StoredDefinitions() )->groups() as $group ) {
@@ -52,12 +52,12 @@ final class AcfAdopter {
 			}
 		}
 		if ( null === $source ) {
-			return new \WP_Error( 'nf_collection_not_adoptable', __( 'This field group cannot be moved: it holds unsupported fields.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_collection_not_adoptable', __( 'This field group cannot be moved: it holds unsupported fields.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$changed = self::unsafeFields( (array) ( $source['fields'] ?? array() ) );
 		if ( array() !== $changed ) {
 			return new \WP_Error(
-				'nf_adopt_names',
+				'nfields_adopt_names',
 				sprintf(
 					/* translators: %s: comma separated field names or keys. */
 					__( 'This field group cannot be moved without renaming fields (names must be unaccented letters, digits, underscores and hyphens; keys start with field_ and are used once): %s. Nothing was changed.', 'normalized-fields' ),
@@ -72,11 +72,11 @@ final class AcfAdopter {
 		}
 		foreach ( $this->repository->all() as $other_key => $other ) {
 			if ( $other_key !== $key && array() !== array_intersect( CollectionSanitizer::fieldKeys( $group ), CollectionSanitizer::fieldKeys( $other ) ) ) {
-				return new \WP_Error( 'nf_field_key_taken', __( 'A field key is already used by another collection.', 'normalized-fields' ), array( 'status' => 409 ) );
+				return new \WP_Error( 'nfields_field_key_taken', __( 'A field key is already used by another collection.', 'normalized-fields' ), array( 'status' => 409 ) );
 			}
 		}
 		if ( ! $this->repository->save( $group ) ) {
-			return new \WP_Error( 'nf_adopt_save_failed', __( 'The collection could not be saved. Nothing was changed.', 'normalized-fields' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'nfields_adopt_save_failed', __( 'The collection could not be saved. Nothing was changed.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		$trashed = array();
 		foreach ( $ids as $id ) {
@@ -92,7 +92,7 @@ final class AcfAdopter {
 					); // Untrash restores to draft; put the original status back.
 				}
 				$this->repository->delete( $key );
-				return new \WP_Error( 'nf_adopt_failed', __( 'The field group could not be moved. Nothing was changed.', 'normalized-fields' ), array( 'status' => 500 ) );
+				return new \WP_Error( 'nfields_adopt_failed', __( 'The field group could not be moved. Nothing was changed.', 'normalized-fields' ), array( 'status' => 500 ) );
 			}
 			$trashed[ $id ] = $status;
 		}

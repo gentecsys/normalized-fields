@@ -7,14 +7,14 @@
 
 // phpcs:disable WordPress.DB.RestrictedClasses -- these tests talk to a PostgreSQL server directly.
 
-use NF\Install\Pgsql\PgsqlMigrationInterface;
-use NF\Install\Pgsql\PgsqlMigrator;
-use NF\Install\Pgsql\PgsqlSchema;
+use NFields\Install\Pgsql\PgsqlMigrationInterface;
+use NFields\Install\Pgsql\PgsqlMigrator;
+use NFields\Install\Pgsql\PgsqlSchema;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The generated DDL always runs; the install and upgrade tests need a PostgreSQL server in NF_PGSQL_DSN
- * (for example `pgsql:host=127.0.0.1;dbname=nftest`, with NF_PGSQL_USER and NF_PGSQL_PASSWORD) and are skipped without one.
+ * The generated DDL always runs; the install and upgrade tests need a PostgreSQL server in NFIELDS_PGSQL_DSN
+ * (for example `pgsql:host=127.0.0.1;dbname=nftest`, with NFIELDS_PGSQL_USER and NFIELDS_PGSQL_PASSWORD) and are skipped without one.
  */
 class PgsqlMigratorTest extends TestCase {
 
@@ -30,15 +30,15 @@ class PgsqlMigratorTest extends TestCase {
 	 *
 	 * @var string
 	 */
-	private string $schema = 'nf_test_mig';
+	private string $schema = 'nfields_test_mig';
 
 	/**
 	 * Connect, and start from an empty schema.
 	 */
 	protected function setUp(): void {
-		$dsn = getenv( 'NF_PGSQL_DSN' );
+		$dsn = getenv( 'NFIELDS_PGSQL_DSN' );
 		if ( $dsn && extension_loaded( 'pdo_pgsql' ) ) {
-			$this->pdo = new PDO( $dsn, (string) getenv( 'NF_PGSQL_USER' ), (string) getenv( 'NF_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
+			$this->pdo = new PDO( $dsn, (string) getenv( 'NFIELDS_PGSQL_USER' ), (string) getenv( 'NFIELDS_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
 			$this->pdo->exec( "DROP SCHEMA IF EXISTS {$this->schema} CASCADE" );
 		}
 	}
@@ -55,7 +55,7 @@ class PgsqlMigratorTest extends TestCase {
 	 */
 	private function needServer(): PDO {
 		if ( null === $this->pdo ) {
-			$this->markTestSkipped( 'NF_PGSQL_DSN is not set.' );
+			$this->markTestSkipped( 'NFIELDS_PGSQL_DSN is not set.' );
 		}
 		return $this->pdo;
 	}
@@ -70,7 +70,7 @@ class PgsqlMigratorTest extends TestCase {
 			foreach ( $m[1] as $cols ) {
 				$this->assertStringStartsWith( 'site_id', trim( $cols ), $sql );
 			}
-			if ( str_contains( $sql, ' ON nf_pivot (' ) ) {
+			if ( str_contains( $sql, ' ON nfields_pivot (' ) ) {
 				++$pivot_indexes;
 			}
 		}
@@ -79,14 +79,68 @@ class PgsqlMigratorTest extends TestCase {
 	}
 
 	/**
-	 * The tables the contract lists for PostgreSQL are there, and nf_outbox (MySQL-side) is not.
+	 * The tables the contract lists for PostgreSQL are there, and nfields_outbox (MySQL-side) is not.
 	 */
 	public function test_table_list(): void {
 		$tables = PgsqlSchema::tables();
-		foreach ( array( 'nf_meta', 'nf_fields', 'nf_rows', 'nf_int', 'nf_dec', 'nf_date', 'nf_str', 'nf_text', 'nf_json', 'nf_pivot_sets', 'nf_pivot_slots', 'nf_pivot', 'nf_row_pivot', 'nf_count', 'nf_count_cache', 'nf_dict', 'nf_archive', 'nf_options_history', 'nf_terms' ) as $t ) {
+		foreach ( array( 'nfields_meta', 'nfields_fields', 'nfields_rows', 'nfields_int', 'nfields_dec', 'nfields_date', 'nfields_str', 'nfields_text', 'nfields_json', 'nfields_pivot_sets', 'nfields_pivot_slots', 'nfields_pivot', 'nfields_row_pivot', 'nfields_count', 'nfields_count_cache', 'nfields_dict', 'nfields_archive', 'nfields_options_history', 'nfields_terms' ) as $t ) {
 			$this->assertContains( $t, $tables );
 		}
-		$this->assertNotContains( 'nf_outbox', $tables );
+		$this->assertNotContains( 'nfields_outbox', $tables );
+	}
+
+	/**
+	 * A release candidate's tables, with everything that belongs to them, get their current names and keep their rows.
+	 */
+	public function test_old_names_are_renamed(): void {
+		$pdo = $this->needServer();
+		$old = array_map(
+			static fn( PgsqlMigrationInterface $m ): PgsqlMigrationInterface => new class( $m ) implements PgsqlMigrationInterface {
+				/**
+				 * Wrap a migration.
+				 *
+				 * @param PgsqlMigrationInterface $inner Migration.
+				 */
+				public function __construct( private PgsqlMigrationInterface $inner ) {}
+
+				/**
+				 * Version.
+				 */
+				public function version(): int {
+					return $this->inner->version();
+				}
+
+				/**
+				 * The statements with the old names.
+				 *
+				 * @return string[]
+				 */
+				public function statements(): array {
+					$sql = str_replace( array( 'nfields_', 'nfields.' ), array( 'nf_', 'nf.' ), $this->inner->statements() );
+					return 1 === $this->version() ? array_merge( $sql, array( 'CREATE TABLE nfields_meta (site_id integer, meta_key text, meta_value text, PRIMARY KEY (site_id, meta_key))' ) ) : $sql;
+				}
+			},
+			PgsqlMigrator::defaults()
+		);
+		( new PgsqlMigrator( $pdo, $this->schema, $old ) )->run();
+		$names = "SELECT c.relname FROM pg_class c WHERE c.relnamespace = '{$this->schema}'::regnamespace
+			UNION SELECT polname FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid WHERE c.relnamespace = '{$this->schema}'::regnamespace
+			UNION SELECT conname FROM pg_constraint WHERE connamespace = '{$this->schema}'::regnamespace AND contype <> 'n'
+			UNION SELECT collname FROM pg_collation WHERE collnamespace = '{$this->schema}'::regnamespace
+			UNION SELECT proname FROM pg_proc WHERE pronamespace = '{$this->schema}'::regnamespace ORDER BY 1";
+		$pdo->exec( "SET search_path TO {$this->schema}; DROP TABLE nfields_meta; INSERT INTO nf_meta (site_id, meta_key, meta_value) VALUES (0, 'schema_version', '5'), (0, 'kept', 'yes')" );
+		$this->assertNotEmpty( preg_grep( '/^nf_/', $pdo->query( $names )->fetchAll( PDO::FETCH_COLUMN ) ) );
+
+		$migrator = new PgsqlMigrator( $pdo, $this->schema );
+		$this->assertSame( 0, $migrator->run(), 'Only the names change.' );
+		$this->assertSame( 5, $migrator->installed() );
+		$moved = $pdo->query( $names )->fetchAll( PDO::FETCH_COLUMN );
+		$this->assertSame( array(), array_values( preg_grep( '/^nf_/', $moved ) ) );
+		$this->assertSame( 'yes', $pdo->query( "SELECT meta_value FROM nfields_meta WHERE meta_key = 'kept'" )->fetchColumn() );
+
+		$pdo->exec( "DROP SCHEMA {$this->schema} CASCADE" );
+		$migrator->run();
+		$this->assertSame( $pdo->query( $names )->fetchAll( PDO::FETCH_COLUMN ), $moved, 'The same names as a new install.' );
 	}
 
 	/**
@@ -113,7 +167,7 @@ class PgsqlMigratorTest extends TestCase {
 	public function test_pivot_has_31_indexes(): void {
 		$pdo = $this->needServer();
 		( new PgsqlMigrator( $pdo, $this->schema ) )->run();
-		$n = $pdo->query( "SELECT count(*) FROM pg_indexes WHERE schemaname = '{$this->schema}' AND tablename = 'nf_pivot'" )->fetchColumn();
+		$n = $pdo->query( "SELECT count(*) FROM pg_indexes WHERE schemaname = '{$this->schema}' AND tablename = 'nfields_pivot'" )->fetchColumn();
 		$this->assertSame( 31, (int) $n );
 	}
 
@@ -124,12 +178,12 @@ class PgsqlMigratorTest extends TestCase {
 		$pdo = $this->needServer();
 		( new PgsqlMigrator( $pdo, $this->schema ) )->run();
 		$pdo->exec( "SET search_path TO {$this->schema}" );
-		$pdo->exec( "INSERT INTO nf_str (site_id, object_type, object_id, field_id, value) VALUES (1,1,1,1,'Éclair'), (1,1,2,1,'eclair'), (1,1,3,1,'Zebra')" );
-		$this->assertSame( 2, (int) $pdo->query( "SELECT count(*) FROM nf_str WHERE field_id = 1 AND value = 'ECLAIR'" )->fetchColumn() );
-		$this->assertSame( array( 'Éclair', 'eclair', 'Zebra' ), $pdo->query( 'SELECT value FROM nf_str ORDER BY value, object_id' )->fetchAll( PDO::FETCH_COLUMN ) );
-		$pdo->exec( "INSERT INTO nf_dict (site_id, field_id, value) VALUES (1, 1, 'Red')" );
+		$pdo->exec( "INSERT INTO nfields_str (site_id, object_type, object_id, field_id, value) VALUES (1,1,1,1,'Éclair'), (1,1,2,1,'eclair'), (1,1,3,1,'Zebra')" );
+		$this->assertSame( 2, (int) $pdo->query( "SELECT count(*) FROM nfields_str WHERE field_id = 1 AND value = 'ECLAIR'" )->fetchColumn() );
+		$this->assertSame( array( 'Éclair', 'eclair', 'Zebra' ), $pdo->query( 'SELECT value FROM nfields_str ORDER BY value, object_id' )->fetchAll( PDO::FETCH_COLUMN ) );
+		$pdo->exec( "INSERT INTO nfields_dict (site_id, field_id, value) VALUES (1, 1, 'Red')" );
 		$this->expectException( PDOException::class );
-		$pdo->exec( "INSERT INTO nf_dict (site_id, field_id, value) VALUES (1, 1, 'red')" );
+		$pdo->exec( "INSERT INTO nfields_dict (site_id, field_id, value) VALUES (1, 1, 'red')" );
 	}
 
 	/**
@@ -140,9 +194,9 @@ class PgsqlMigratorTest extends TestCase {
 		( new PgsqlMigrator( $pdo, $this->schema ) )->run();
 		$pdo->exec( "SET search_path TO {$this->schema}" );
 		$bad = array(
-			"INSERT INTO nf_str (site_id, object_type, object_id, field_id, value) VALUES (1,1,1,1,'" . str_repeat( 'a', 192 ) . "')",
-			'INSERT INTO nf_int (site_id, object_type, object_id, field_id, value) VALUES (1,1,-1,1,5)',
-			"INSERT INTO nf_fields (site_id, field_key, field_name, data_table) VALUES (1,'field_x','x','nope')",
+			"INSERT INTO nfields_str (site_id, object_type, object_id, field_id, value) VALUES (1,1,1,1,'" . str_repeat( 'a', 192 ) . "')",
+			'INSERT INTO nfields_int (site_id, object_type, object_id, field_id, value) VALUES (1,1,-1,1,5)',
+			"INSERT INTO nfields_fields (site_id, field_key, field_name, data_table) VALUES (1,'field_x','x','nope')",
 		);
 		foreach ( $bad as $sql ) {
 			try {
@@ -152,7 +206,7 @@ class PgsqlMigratorTest extends TestCase {
 				$this->assertSame( '23514', $e->getCode(), $sql );
 			}
 		}
-		$pdo->exec( 'INSERT INTO nf_int (site_id, object_type, object_id, field_id, value) VALUES (0,3,7,1,-5)' );
+		$pdo->exec( 'INSERT INTO nfields_int (site_id, object_type, object_id, field_id, value) VALUES (0,3,7,1,-5)' );
 		$this->assertTrue( true );
 	}
 
@@ -162,8 +216,8 @@ class PgsqlMigratorTest extends TestCase {
 	public function test_upgrade_steps_and_rollback(): void {
 		$pdo = $this->needServer();
 		( new PgsqlMigrator( $pdo, $this->schema ) )->run();
-		$step2 = $this->migration( 6, array( 'ALTER TABLE nf_fields ADD COLUMN note text NULL' ) );
-		$bad3  = $this->migration( 7, array( 'ALTER TABLE nf_fields ADD COLUMN other text NULL', 'ALTER TABLE nf_missing ADD COLUMN x int' ) );
+		$step2 = $this->migration( 6, array( 'ALTER TABLE nfields_fields ADD COLUMN note text NULL' ) );
+		$bad3  = $this->migration( 7, array( 'ALTER TABLE nfields_fields ADD COLUMN other text NULL', 'ALTER TABLE nfields_missing ADD COLUMN x int' ) );
 		$base  = PgsqlMigrator::defaults();
 
 		$migrator = new PgsqlMigrator( $pdo, $this->schema, array_merge( $base, array( $step2 ) ) );
@@ -179,7 +233,7 @@ class PgsqlMigratorTest extends TestCase {
 			$this->assertStringContainsString( 'migration 7 failed', $e->getMessage() );
 		}
 		$this->assertSame( 6, $failing->installed(), 'Version stays at 6.' );
-		$cols = $pdo->query( "SELECT column_name FROM information_schema.columns WHERE table_schema = '{$this->schema}' AND table_name = 'nf_fields'" )->fetchAll( PDO::FETCH_COLUMN );
+		$cols = $pdo->query( "SELECT column_name FROM information_schema.columns WHERE table_schema = '{$this->schema}' AND table_name = 'nfields_fields'" )->fetchAll( PDO::FETCH_COLUMN );
 		$this->assertContains( 'note', $cols );
 		$this->assertNotContains( 'other', $cols, 'The failed step left nothing behind.' );
 	}
@@ -189,7 +243,7 @@ class PgsqlMigratorTest extends TestCase {
 	 */
 	public function test_lock_is_exclusive(): void {
 		$pdo   = $this->needServer();
-		$other = new PDO( (string) getenv( 'NF_PGSQL_DSN' ), (string) getenv( 'NF_PGSQL_USER' ), (string) getenv( 'NF_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
+		$other = new PDO( (string) getenv( 'NFIELDS_PGSQL_DSN' ), (string) getenv( 'NFIELDS_PGSQL_USER' ), (string) getenv( 'NFIELDS_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
 		$other->query( 'SELECT pg_advisory_lock(1313097799)' );
 		try {
 			( new PgsqlMigrator( $pdo, $this->schema ) )->run();
@@ -254,7 +308,7 @@ class PgsqlMigratorTest extends TestCase {
 	 */
 	public function test_prepares_on_the_client_side(): void {
 		$this->needServer();
-		$pdo      = new class( (string) getenv( 'NF_PGSQL_DSN' ), (string) getenv( 'NF_PGSQL_USER' ), (string) getenv( 'NF_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) ) extends PDO {
+		$pdo      = new class( (string) getenv( 'NFIELDS_PGSQL_DSN' ), (string) getenv( 'NFIELDS_PGSQL_USER' ), (string) getenv( 'NFIELDS_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) ) extends PDO {
 			/**
 			 * Whether each prepare() asked for emulation.
 			 *
@@ -290,21 +344,21 @@ class PgsqlMigratorTest extends TestCase {
 		$all = PgsqlMigrator::defaults();
 		( new PgsqlMigrator( $pdo, $this->schema, array_slice( $all, 0, 2 ) ) )->run();
 		$s = $this->schema;
-		$pdo->exec( "INSERT INTO {$s}.nf_pivot_slots (site_id, pivot_id, repeater_id, slot, field_id) VALUES (1, 1, 0, 'i1', 7)" );
-		$pdo->exec( "INSERT INTO {$s}.nf_json (site_id, object_type, object_id, field_id, value) VALUES (1, 1, 5, 7, '{\"b\": 1, \"a\": [2, 3]}')" );
-		$this->assertSame( 'i1 ', $pdo->query( "SELECT slot FROM {$s}.nf_pivot_slots" )->fetchColumn(), 'char(3) pads at version 2.' );
+		$pdo->exec( "INSERT INTO {$s}.nfields_pivot_slots (site_id, pivot_id, repeater_id, slot, field_id) VALUES (1, 1, 0, 'i1', 7)" );
+		$pdo->exec( "INSERT INTO {$s}.nfields_json (site_id, object_type, object_id, field_id, value) VALUES (1, 1, 5, 7, '{\"b\": 1, \"a\": [2, 3]}')" );
+		$this->assertSame( 'i1 ', $pdo->query( "SELECT slot FROM {$s}.nfields_pivot_slots" )->fetchColumn(), 'char(3) pads at version 2.' );
 
 		$this->assertSame( 3, ( new PgsqlMigrator( $pdo, $s ) )->run() );
-		$this->assertSame( 'i1', $pdo->query( "SELECT slot FROM {$s}.nf_pivot_slots" )->fetchColumn() );
+		$this->assertSame( 'i1', $pdo->query( "SELECT slot FROM {$s}.nfields_pivot_slots" )->fetchColumn() );
 		$this->assertSame(
 			array(
 				'a' => array( 2, 3 ),
 				'b' => 1,
 			),
-			json_decode( (string) $pdo->query( "SELECT value FROM {$s}.nf_json" )->fetchColumn(), true )
+			json_decode( (string) $pdo->query( "SELECT value FROM {$s}.nfields_json" )->fetchColumn(), true )
 		);
-		$this->assertSame( 'json', $pdo->query( "SELECT data_type FROM information_schema.columns WHERE table_schema = '{$s}' AND table_name = 'nf_json' AND column_name = 'value'" )->fetchColumn() );
-		$pdo->exec( "INSERT INTO {$s}.nf_json (site_id, object_type, object_id, field_id, value) VALUES (1, 1, 6, 7, '{\"b\":1,\"a\":2}')" );
-		$this->assertSame( '{"b":1,"a":2}', $pdo->query( "SELECT value FROM {$s}.nf_json WHERE object_id = 6" )->fetchColumn() );
+		$this->assertSame( 'json', $pdo->query( "SELECT data_type FROM information_schema.columns WHERE table_schema = '{$s}' AND table_name = 'nfields_json' AND column_name = 'value'" )->fetchColumn() );
+		$pdo->exec( "INSERT INTO {$s}.nfields_json (site_id, object_type, object_id, field_id, value) VALUES (1, 1, 6, 7, '{\"b\":1,\"a\":2}')" );
+		$this->assertSame( '{"b":1,"a":2}', $pdo->query( "SELECT value FROM {$s}.nfields_json WHERE object_id = 6" )->fetchColumn() );
 	}
 }

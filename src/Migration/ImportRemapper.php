@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Install\Upgrader;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Install\Upgrader;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,8 +21,8 @@ defined( 'ABSPATH' ) || exit;
  * post IDs and, when the import ends, rewrites those values on the imported posts, one batch per field.
  *
  * The values themselves land in NF through the core meta API (the meta interceptor), so nothing here reads wp_postmeta.
- * A reference whose target was not imported stays as it is and is listed (capped) in the `nf_import_unresolved` option
- * and in the `nf/import/remapped` action. A reference to a post the importer skipped because it already exists points
+ * A reference whose target was not imported stays as it is and is listed (capped) in the `nfields_import_unresolved` option
+ * and in the `nfields/import/remapped` action. A reference to a post the importer skipped because it already exists points
  * at that post; values of skipped posts are left alone. Term and user references go through the importer's own
  * `processed_terms` and `processed_authors` tables, read from the running importer at the end of the import; a user
  * or term ID the importer did not map is listed as unresolved, never kept silently. Runs only inside an import
@@ -30,7 +30,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class ImportRemapper {
 
-	public const UNRESOLVED_OPTION = 'nf_import_unresolved';
+	public const UNRESOLVED_OPTION = 'nfields_import_unresolved';
 	public const LIST_MAX          = 200;
 
 	/**
@@ -322,7 +322,7 @@ final class ImportRemapper {
 				$flag['overflow'] = true;
 				update_option( Upgrader::NEEDS_RESYNC, $flag, false );
 			}
-			do_action( 'nf/import/schema_behind', $created ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/import/schema_behind', $created ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
 		$report = $this->remap( $map, $created, $extra );
@@ -332,7 +332,7 @@ final class ImportRemapper {
 		 *
 		 * @param array<string,mixed> $report `remapped` count, `unresolved_total` and `unresolved` (capped list of post, field, old ID).
 		 */
-		do_action( 'nf/import/remapped', $report ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/import/remapped', $report ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**

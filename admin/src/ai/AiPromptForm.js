@@ -13,13 +13,13 @@ import { MAX_PROMPT, describeError, promptOk } from './aiHelpers';
  * What a user sees when AI is off, or core has no AI Client.
  *
  * @param {Object} props      Props.
- * @param {string} props.code Error code, `nf_ai_off` or `nf_ai_unavailable`.
+ * @param {string} props.code Error code, `nfields_ai_off` or `nfields_ai_unavailable`.
  * @return {Element} Explanation.
  */
 function Unavailable( { code } ) {
-	const off = code === 'nf_ai_off';
+	const off = code === 'nfields_ai_off';
 	return (
-		<p className="nf-ai__note">
+		<p className="nfields-ai__note">
 			{ off
 				? __(
 						'AI features are off. An administrator can turn them on in the plugin settings, and an AI provider must be connected under Settings, Connectors in WordPress.',
@@ -68,7 +68,7 @@ export default function AiPromptForm( {
 		setError( null );
 		try {
 			const result = await apiFetch( {
-				path: '/nf/v1/admin/ai/collection',
+				path: '/nfields/v1/admin/ai/collection',
 				method: 'POST',
 				data: buildBody( prompt.trim() ),
 			} );
@@ -79,7 +79,7 @@ export default function AiPromptForm( {
 					)
 					.filter( Boolean );
 				setError( {
-					code: 'nf_ai_invalid_output',
+					code: 'nfields_ai_invalid_output',
 					message:
 						errors.join( ' ' ) ||
 						__(
@@ -101,19 +101,20 @@ export default function AiPromptForm( {
 	};
 
 	// Known before anything is sent: AI is off in Settings, or core has no AI Client.
-	const known = window.nfAdmin?.ai;
+	const known = window.nfieldsAdmin?.ai;
 	if ( known && ! known.enabled ) {
-		return <Unavailable code="nf_ai_off" />;
+		return <Unavailable code="nfields_ai_off" />;
 	}
 	if ( known && ! known.client ) {
-		return <Unavailable code="nf_ai_unavailable" />;
+		return <Unavailable code="nfields_ai_unavailable" />;
 	}
 
 	const unavailable =
-		error && [ 'nf_ai_off', 'nf_ai_unavailable' ].includes( error.code );
+		error &&
+		[ 'nfields_ai_off', 'nfields_ai_unavailable' ].includes( error.code );
 
 	return (
-		<form className="nf-ai__form" onSubmit={ send } noValidate>
+		<form className="nfields-ai__form" onSubmit={ send } noValidate>
 			<TextareaControl
 				ref={ field }
 				__nextHasNoMarginBottom
@@ -125,7 +126,7 @@ export default function AiPromptForm( {
 				onChange={ setPrompt }
 				aria-describedby={ error ? errorId : undefined }
 			/>
-			<div className="nf-ai__actions">
+			<div className="nfields-ai__actions">
 				<Button
 					type="submit"
 					variant="primary"
@@ -135,7 +136,7 @@ export default function AiPromptForm( {
 					{ busy ? <Spinner /> : null }
 					{ busy ? __( 'Working…', 'normalized-fields' ) : button }
 				</Button>
-				<span className="nf-ai__count">
+				<span className="nfields-ai__count">
 					{ sprintf(
 						/* translators: 1: characters typed, 2: the limit. */
 						__( '%1$d of %2$d characters', 'normalized-fields' ),

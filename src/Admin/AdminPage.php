@@ -7,20 +7,20 @@
 
 declare(strict_types=1);
 
-namespace NF\Admin;
+namespace NFields\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Adds the admin menu page and loads the built script on that page only.
  *
- * The page does no database work on load: the screens fetch their data through nf/v1.
+ * The page does no database work on load: the screens fetch their data through nfields/v1.
  */
 final class AdminPage {
 
-	public const SLUG       = 'nf';
+	public const SLUG       = 'nfields';
 	public const CAPABILITY = 'manage_options';
-	public const HANDLE     = 'nf-admin';
+	public const HANDLE     = 'nfields-admin';
 
 	/**
 	 * Menu icon: `admin/menu-icon.svg` (the repository logo drawn for the menu), base64-encoded so
@@ -31,10 +31,10 @@ final class AdminPage {
 	/**
 	 * Constructor.
 	 *
-	 * @param \Closure|null              $editable Returns whether collections can be created and edited here; null means they cannot.
-	 * @param \NF\Acf\LocalRegistry|null $registry Collection registry, for the options pages the rules name; null lists none.
+	 * @param \Closure|null                   $editable Returns whether collections can be created and edited here; null means they cannot.
+	 * @param \NFields\Acf\LocalRegistry|null $registry Collection registry, for the options pages the rules name; null lists none.
 	 */
-	public function __construct( private readonly ?\Closure $editable = null, private readonly ?\NF\Acf\LocalRegistry $registry = null ) {}
+	public function __construct( private readonly ?\Closure $editable = null, private readonly ?\NFields\Acf\LocalRegistry $registry = null ) {}
 
 	/**
 	 * Bridge mode: ACF or Secure Custom Fields is loaded, so NF runs beside it to port its fields
@@ -85,16 +85,16 @@ final class AdminPage {
 		}
 		$logo  = plugins_url( 'admin/logo.svg', dirname( __DIR__, 2 ) . '/normalized-fields.php' );
 		$badge = $this->bridge()
-			? ' <span class="nf-mode-badge">' . esc_html__( 'Bridge mode', 'normalized-fields' ) . '</span>'
+			? ' <span class="nfields-mode-badge">' . esc_html__( 'Bridge mode', 'normalized-fields' ) . '</span>'
 			: '';
-		// One header bar: logo and title, then the section nav the script mounts in #nf-admin-nav.
+		// One header bar: logo and title, then the section nav the script mounts in #nfields-admin-nav.
 		// WordPress places admin notices after .wp-header-end, so they show below the bar.
-		echo '<div class="wrap nf-wrap"><div class="nf-header"><h1 class="nf-admin-heading">'
-			. '<img class="nf-admin-heading__logo" src="' . esc_url( $logo ) . '" width="32" height="32" alt="" />'
+		echo '<div class="wrap nfields-wrap"><div class="nfields-header"><h1 class="nfields-admin-heading">'
+			. '<img class="nfields-admin-heading__logo" src="' . esc_url( $logo ) . '" width="32" height="32" alt="" />'
 			. esc_html__( 'Normalized Fields', 'normalized-fields' )
 			. $badge // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
-			. '</h1><div id="nf-admin-nav" class="nf-header__nav"></div></div>'
-			. '<hr class="wp-header-end" /><div id="nf-admin-root"></div></div>';
+			. '</h1><div id="nfields-admin-nav" class="nfields-header__nav"></div></div>'
+			. '<hr class="wp-header-end" /><div id="nfields-admin-root"></div></div>';
 	}
 
 	/**
@@ -118,20 +118,20 @@ final class AdminPage {
 		wp_enqueue_script( self::HANDLE, $url . 'index.js', $asset['dependencies'], (string) $asset['version'], true );
 		wp_add_inline_script(
 			self::HANDLE,
-			'window.nfAdmin = ' . wp_json_encode(
+			'window.nfieldsAdmin = ' . wp_json_encode(
 				array(
 					'collectionsEditable' => null !== $this->editable && (bool) ( $this->editable )(),
 					'bridge'              => $this->bridge(),
-					'definitionsLocked'   => ( new \NF\Definitions\ProductionLock() )->locked(),
+					'definitionsLocked'   => ( new \NFields\Definitions\ProductionLock() )->locked(),
 					'site'                => $this->siteChoices(),
 					'adminMenus'          => self::adminMenus(),
-					'ai'                  => current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) ? array(
-						'enabled' => ( new \NF\Ai\AiSettings() )->enabled(),
-						'client'  => \NF\Ai\CoreModel::connected(),
+					'ai'                  => current_user_can( \NFields\Rest\AdminCollectionsController::CAPABILITY ) ? array(
+						'enabled' => ( new \NFields\Ai\AiSettings() )->enabled(),
+						'client'  => \NFields\Ai\CoreModel::connected(),
 					) : null,
-					'contentFull'         => \NF\Plugin::standalone() && current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) && ( ! is_multisite() || current_user_can( 'manage_network_options' ) ),
+					'contentFull'         => \NFields\Plugin::standalone() && current_user_can( \NFields\Rest\AdminCollectionsController::CAPABILITY ) && ( ! is_multisite() || current_user_can( 'manage_network_options' ) ),
 					'contentExportAll'    => ! is_multisite() || current_user_can( 'manage_network_options' ),
-					'contentExportUrl'    => current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) ? ContentDownload::url() : '',
+					'contentExportUrl'    => current_user_can( \NFields\Rest\AdminCollectionsController::CAPABILITY ) ? ContentDownload::url() : '',
 				)
 			) . ';',
 			'before'
@@ -204,7 +204,7 @@ final class AdminPage {
 				),
 			),
 			'menus'        => array(),
-			'optionsPages' => OptionsPages::ruleChoices( $this->registry ?? new \NF\Acf\LocalRegistry() ),
+			'optionsPages' => OptionsPages::ruleChoices( $this->registry ?? new \NFields\Acf\LocalRegistry() ),
 		);
 		foreach ( wp_get_nav_menus() as $menu ) {
 			$out['menus'][] = array(
@@ -252,8 +252,8 @@ final class AdminPage {
 				'label' => translate_user_role( (string) $name ),
 			);
 		}
-		$out['sorters']     = \NF\Plugin::sorter()->sorters();
-		$out['dateFormats'] = ( new \NF\Core\PluginSettings() )->effective();
+		$out['sorters']     = \NFields\Plugin::sorter()->sorters();
+		$out['dateFormats'] = ( new \NFields\Core\PluginSettings() )->effective();
 		return $out;
 	}
 

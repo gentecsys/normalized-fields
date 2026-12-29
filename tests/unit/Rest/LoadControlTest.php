@@ -7,9 +7,9 @@
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing, PEAR.Functions.FunctionCallSignature, Generic.Formatting.MultipleStatementAlignment, WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Rest\ColdSlots;
-use NF\Rest\LoadControl;
-use NF\Rest\RateLimiter;
+use NFields\Rest\ColdSlots;
+use NFields\Rest\LoadControl;
+use NFields\Rest\RateLimiter;
 
 /**
  * Slot exhaustion, budgets and the response shapes; locks and counters are stubbed.
@@ -58,7 +58,7 @@ class LoadControlTest extends WP_UnitTestCase {
 		$slots = $this->slots();
 		$this->assertSame( 2, $slots->size( ColdSlots::COUNT ) );
 		$this->assertSame( 4, $slots->size( ColdSlots::LIST ) );
-		add_filter( 'nf/rest/cold_slots', static fn(): array => array( 'count' => 1 ) );
+		add_filter( 'nfields/rest/cold_slots', static fn(): array => array( 'count' => 1 ) );
 		$this->assertSame( 1, $slots->size( ColdSlots::COUNT ) );
 		$this->assertSame( 4, $slots->size( ColdSlots::LIST ) );
 	}
@@ -71,7 +71,7 @@ class LoadControlTest extends WP_UnitTestCase {
 		$this->assertNull( $slots->take( ColdSlots::LIST, '203.0.113.9' ), 'the third request of one client is refused' );
 		$this->assertCount( 2, $this->held );
 		$this->assertNotNull( $slots->take( ColdSlots::LIST ), 'a caller without a client key tries every slot' );
-		add_filter( 'nf/rest/slot_share', static fn(): int => 4 );
+		add_filter( 'nfields/rest/slot_share', static fn(): int => 4 );
 		$this->held = array();
 		for ( $i = 0; $i < 4; $i++ ) {
 			$this->assertNotNull( $slots->take( ColdSlots::LIST, '203.0.113.9' ) );
@@ -110,7 +110,7 @@ class LoadControlTest extends WP_UnitTestCase {
 	}
 
 	public function test_budget_refuses_with_429_and_groups_by_prefix(): void {
-		add_filter( 'nf/rest/cost_budget', static fn(): array => array( 'tight' => 3, 'loose' => 100, 'window' => 60 ) );
+		add_filter( 'nfields/rest/cost_budget', static fn(): array => array( 'tight' => 3, 'loose' => 100, 'window' => 60 ) );
 		$ip   = '203.0.113.9';
 		$load = new LoadControl( $this->slots(), $this->limiter(), function () use ( &$ip ): string {
 			return $ip;
@@ -119,14 +119,14 @@ class LoadControlTest extends WP_UnitTestCase {
 		$over = $load->admit( 2 );
 		$this->assertInstanceOf( WP_REST_Response::class, $over );
 		$this->assertSame( 429, $over->get_status() );
-		$this->assertSame( 'nf_rest_rate_limited', $over->get_data()['code'] );
+		$this->assertSame( 'nfields_rest_rate_limited', $over->get_data()['code'] );
 		$this->assertSame( 'private, no-store', $over->get_headers()['Cache-Control'] );
 		$ip = '203.0.113.77'; // Same /24, other /32: tight budget is separate.
 		$this->assertNull( $load->admit( 2 ) );
 	}
 
 	public function test_loose_prefix_budget_covers_the_neighbourhood(): void {
-		add_filter( 'nf/rest/cost_budget', static fn(): array => array( 'tight' => 100, 'loose' => 3, 'window' => 60 ) );
+		add_filter( 'nfields/rest/cost_budget', static fn(): array => array( 'tight' => 100, 'loose' => 3, 'window' => 60 ) );
 		$ip   = '203.0.113.9';
 		$load = new LoadControl( $this->slots(), $this->limiter(), function () use ( &$ip ): string {
 			return $ip;
@@ -146,7 +146,7 @@ class LoadControlTest extends WP_UnitTestCase {
 	public function test_busy_response_shape(): void {
 		$busy = LoadControl::busy();
 		$this->assertSame( 503, $busy->get_status() );
-		$this->assertSame( 'nf_rest_busy', $busy->get_data()['code'] );
+		$this->assertSame( 'nfields_rest_busy', $busy->get_data()['code'] );
 		$this->assertSame( 'private, no-store', $busy->get_headers()['Cache-Control'] );
 		$this->assertArrayHasKey( 'Retry-After', $busy->get_headers() );
 	}

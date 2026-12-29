@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
-use NF\Storage\DataTable;
+use NFields\Storage\DataTable;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -67,10 +67,10 @@ final class TypeMap {
 			case 'radio':
 			case 'button_group':
 			case 'color_picker':
-				// Values over 191 chars spill to nf_text inside the Store; the field stays in nf_str.
+				// Values over 191 chars spill to nfields_text inside the Store; the field stays in nfields_str.
 				return array( DataTable::Str, false );
 			case 'select':
-				// Multi-select: one nf_str row per chosen value, position = order.
+				// Multi-select: one nfields_str row per chosen value, position = order.
 				return array( DataTable::Str, $multiple );
 			case 'checkbox':
 				return array( DataTable::Str, true );
@@ -298,7 +298,7 @@ final class TypeMap {
 			return 0;
 		}
 		if ( DataTable::Int === $table && is_array( $value ) ) {
-			// An image/post array becomes its ID; any other array is kept as is (the Store keeps it in nf_json).
+			// An image/post array becomes its ID; any other array is kept as is (the Store keeps it in nfields_json).
 			$id = $value['ID'] ?? $value['term_id'] ?? null;
 			return is_numeric( $id ) ? (int) $id : $value;
 		}
@@ -414,8 +414,8 @@ final class TypeMap {
 	 * Normalise raw Series rows (keyed by sub-field key or name) for the store: rows keyed by sub-field name.
 	 * The bridge writes with this, and the port verifier compares with it.
 	 *
-	 * @param array<int,\NF\Storage\FieldDef> $subs  Sub-field definitions of the Series.
-	 * @param array<mixed>                    $value Raw rows.
+	 * @param array<int,\NFields\Storage\FieldDef> $subs  Sub-field definitions of the Series.
+	 * @param array<mixed>                         $value Raw rows.
 	 * @return array<int,array<string,mixed>>
 	 */
 	public static function normalizeRows( array $subs, array $value ): array {

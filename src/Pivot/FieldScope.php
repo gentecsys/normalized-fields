@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Pivot;
+namespace NFields\Pivot;
 
-use NF\Migration\AcfSource;
-use NF\Storage\ObjectType;
+use NFields\Migration\AcfSource;
+use NFields\Storage\ObjectType;
 
 defined( 'ABSPATH' ) || exit;
 

@@ -5,10 +5,10 @@
  * @package NF
  */
 
-use NF\Collections\CollectionRepository;
-use NF\Collections\JsonSync;
-use NF\PostTypes\PostTypeRegistry;
-use NF\PostTypes\PostTypesJsonSync;
+use NFields\Collections\CollectionRepository;
+use NFields\Collections\JsonSync;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\PostTypes\PostTypesJsonSync;
 
 require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
 
@@ -45,8 +45,8 @@ class PostTypesJsonSyncTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		$this->dir = get_temp_dir() . 'nf-pt-json-' . wp_generate_password( 8, false );
-		add_filter( 'nf/collections/json_dir', fn() => $this->dir );
+		$this->dir = get_temp_dir() . 'nfields-pt-json-' . wp_generate_password( 8, false );
+		add_filter( 'nfields/collections/json_dir', fn() => $this->dir );
 		$this->reset_definitions();
 		update_option( JsonSync::OPTION, '1' );
 		$this->registry = new PostTypeRegistry();
@@ -71,7 +71,7 @@ class PostTypesJsonSyncTest extends WP_UnitTestCase {
 		delete_option( PostTypeRegistry::FLUSH );
 		delete_option( PostTypesJsonSync::HASH );
 		delete_option( JsonSync::OPTION );
-		remove_all_actions( 'nf/post_types/saved' );
+		remove_all_actions( 'nfields/post_types/saved' );
 		parent::tear_down();
 	}
 
@@ -145,7 +145,7 @@ class PostTypesJsonSyncTest extends WP_UnitTestCase {
 			'singular' => 'Event',
 		);
 		$this->registry->save( $base );
-		remove_all_actions( 'nf/post_types/saved' );
+		remove_all_actions( 'nfields/post_types/saved' );
 		$this->registry->save( array( 'plural' => 'Changed in database' ) + $base, 'nfevent' );
 		file_put_contents( $this->sync->file(), wp_json_encode( array( 'post_types' => array( array( 'key' => 'nffile' ) ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$this->assertSame( 'conflict', $this->sync->import() );

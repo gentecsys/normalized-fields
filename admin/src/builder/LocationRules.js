@@ -13,7 +13,7 @@ import {
 } from './locationHelpers';
 
 const site = () =>
-	( typeof window !== 'undefined' && window.nfAdmin?.site ) || {};
+	( typeof window !== 'undefined' && window.nfieldsAdmin?.site ) || {};
 
 const PARAM_LABELS = {
 	post_type: __( 'Post type', 'normalized-fields' ),
@@ -57,22 +57,23 @@ export default function LocationRules( { groups, onChange } ) {
 		focusNext.current = selector;
 		onChange( next );
 	};
-	const ruleSelector = ( g, r ) => `[data-nf-rule="${ g }-${ r }"] select`;
+	const ruleSelector = ( g, r ) =>
+		`[data-nfields-rule="${ g }-${ r }"] select`;
 	const afterRemove = ( g, r ) => {
 		if ( groups[ g ].length > 1 ) {
 			return ruleSelector( g, Math.min( r, groups[ g ].length - 2 ) );
 		}
 		return groups.length > 1
 			? ruleSelector( Math.min( g, groups.length - 2 ), 0 )
-			: '.nf-location__addgroup';
+			: '.nfields-location__addgroup';
 	};
 	const position = ( text ) => (
 		<span className="screen-reader-text"> ({ text })</span>
 	);
 	return (
-		<div className="nf-location" ref={ root }>
+		<div className="nfields-location" ref={ root }>
 			{ groups.length === 0 && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
 						'No location rules. The collection is not shown on any edit screen.',
 						'normalized-fields'
@@ -80,8 +81,8 @@ export default function LocationRules( { groups, onChange } ) {
 				</p>
 			) }
 			{ groups.map( ( group, g ) => (
-				<fieldset className="nf-location__group" key={ g }>
-					<legend className="nf-location__legend">
+				<fieldset className="nfields-location__group" key={ g }>
+					<legend className="nfields-location__legend">
 						{ g === 0
 							? __(
 									'Show this collection if',
@@ -146,9 +147,9 @@ export default function LocationRules( { groups, onChange } ) {
 						);
 						return (
 							<div
-								className="nf-location__rule"
+								className="nfields-location__rule"
 								key={ r }
-								data-nf-rule={ `${ g }-${ r }` }
+								data-nfields-rule={ `${ g }-${ r }` }
 							>
 								<SelectControl
 									__nextHasNoMarginBottom
@@ -236,7 +237,7 @@ export default function LocationRules( { groups, onChange } ) {
 									size="compact"
 									icon="trash"
 									isDestructive
-									className="nf-location__remove"
+									className="nfields-location__remove"
 									label={ sprintf(
 										/* translators: %s: rule position. */
 										__(
@@ -259,7 +260,7 @@ export default function LocationRules( { groups, onChange } ) {
 						variant="secondary"
 						size="compact"
 						icon={ plus }
-						className="nf-location__add"
+						className="nfields-location__add"
 						onClick={ () =>
 							change(
 								addRule( groups, g ),
@@ -279,7 +280,7 @@ export default function LocationRules( { groups, onChange } ) {
 				</fieldset>
 			) ) }
 			{ problems.length > 0 && (
-				<p className="nf-location__problem" role="status">
+				<p className="nfields-location__problem" role="status">
 					{ __(
 						'Some rules have no value and are left out when you save.',
 						'normalized-fields'
@@ -290,7 +291,7 @@ export default function LocationRules( { groups, onChange } ) {
 				variant="secondary"
 				size="compact"
 				icon={ plus }
-				className="nf-location__add nf-location__addgroup"
+				className="nfields-location__add nfields-location__addgroup"
 				onClick={ () =>
 					change(
 						addGroup( groups ),

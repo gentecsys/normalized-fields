@@ -14,7 +14,7 @@ const KEY = `group_e2e_options_pages_${ RUN }`;
 const RULE_ONLY = `e2e-rule-only-${ RUN }`;
 const RULE_KEY = `group_e2e_rule_only_${ RUN }`;
 const VALUE = `Value ${ RUN }`;
-const SCREEN = '/wp-admin/admin.php?page=nf&tab=options-pages';
+const SCREEN = '/wp-admin/admin.php?page=nfields&tab=options-pages';
 
 /**
  * Call a REST route from the logged-in admin page, with the cookie nonce.
@@ -42,7 +42,7 @@ function rest( page, path, method, data ) {
  * @param {string}                          slug  Options page slug.
  */
 function createCollection( page, key, title, slug ) {
-	return rest( page, '/nf/v1/admin/collections', 'POST', {
+	return rest( page, '/nfields/v1/admin/collections', 'POST', {
 		key,
 		title,
 		fields: [
@@ -94,7 +94,7 @@ async function pickAction( page, slug, action ) {
  */
 async function savePage( page, button = 'Save page' ) {
 	await page.getByRole( 'button', { name: button } ).first().click();
-	await expect( page.locator( '.nf-toast__text' ).last() ).toHaveText(
+	await expect( page.locator( '.nfields-toast__text' ).last() ).toHaveText(
 		/^(Added|Saved) “/
 	);
 }
@@ -109,11 +109,11 @@ test.describe( 'options pages', () => {
 	test.afterAll( async ( { browser } ) => {
 		const page = await browser.newPage();
 		await login( page );
-		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
 		for ( const key of [ KEY, RULE_KEY ] ) {
 			await rest(
 				page,
-				`/nf/v1/admin/collections/${ key }`,
+				`/nfields/v1/admin/collections/${ key }`,
 				'DELETE',
 				{}
 			).catch( () => {} );
@@ -126,7 +126,7 @@ test.describe( 'options pages', () => {
 		] ) {
 			await rest(
 				page,
-				`/nf/v1/admin/options-pages/${ slug }`,
+				`/nfields/v1/admin/options-pages/${ slug }`,
 				'DELETE',
 				{}
 			).catch( () => {} );
@@ -150,7 +150,7 @@ test.describe( 'options pages', () => {
 			.first()
 			.click();
 		// The edit page is a page of the plugin: the header with its nav stays.
-		await expect( page.locator( '.nf-nav' ) ).toBeVisible();
+		await expect( page.locator( '.nfields-nav' ) ).toBeVisible();
 		await page.getByLabel( 'Page title' ).fill( TITLE );
 		await expect( page.getByLabel( 'Menu slug' ) ).toHaveValue( SLUG );
 		await savePage( page, 'Add page' );
@@ -168,10 +168,10 @@ test.describe( 'options pages', () => {
 
 		// A collection targets the new page by its slug.
 		await createCollection( page, KEY, 'E2E page values', SLUG );
-		const url = `/wp-admin/admin.php?page=nf-options-${ SLUG }`;
+		const url = `/wp-admin/admin.php?page=nfields-options-${ SLUG }`;
 		await page.goto( url );
 		const note = page
-			.locator( '.nf-options-card .nf-edit-form' )
+			.locator( '.nfields-options-card .nfields-edit-form' )
 			.first()
 			.getByLabel( 'Page note', { exact: true } );
 		await note.fill( VALUE );
@@ -179,11 +179,11 @@ test.describe( 'options pages', () => {
 		const loaded = page.waitForEvent( 'load' );
 		await page.getByRole( 'button', { name: 'Save changes' } ).click();
 		await loaded;
-		await expect( page.locator( '#nf-options-saved' ) ).toBeVisible();
+		await expect( page.locator( '#nfields-options-saved' ) ).toBeVisible();
 		await page.goto( url );
 		await expect(
 			page
-				.locator( '.nf-options-card .nf-edit-form' )
+				.locator( '.nfields-options-card .nfields-edit-form' )
 				.first()
 				.getByLabel( 'Page note', { exact: true } )
 		).toHaveValue( VALUE );
@@ -191,16 +191,16 @@ test.describe( 'options pages', () => {
 		// Rename: the slug changes, the rule follows, the value stays.
 		await page.goto( SCREEN );
 		await row( page, SLUG ).getByRole( 'link', { name: TITLE } ).click();
-		await expect( page.locator( '.nf-nav' ) ).toBeVisible();
+		await expect( page.locator( '.nfields-nav' ) ).toBeVisible();
 		await page.getByLabel( 'Menu slug' ).fill( RENAMED );
 		await savePage( page );
 		await expect( page ).toHaveURL(
 			new RegExp( `options_page=${ RENAMED }$` )
 		);
-		await page.goto( `/wp-admin/admin.php?page=nf-options-${ RENAMED }` );
+		await page.goto( `/wp-admin/admin.php?page=nfields-options-${ RENAMED }` );
 		await expect(
 			page
-				.locator( '.nf-options-card .nf-edit-form' )
+				.locator( '.nfields-options-card .nfields-edit-form' )
 				.first()
 				.getByLabel( 'Page note', { exact: true } )
 		).toHaveValue( VALUE );
@@ -218,7 +218,7 @@ test.describe( 'options pages', () => {
 		await page.getByLabel( 'Page title' ).fill( TITLE );
 		await page.getByRole( 'link', { name: 'Open page' } ).click();
 		await expect( page ).toHaveURL(
-			new RegExp( `page=nf-options-${ RENAMED }` )
+			new RegExp( `page=nfields-options-${ RENAMED }` )
 		);
 		expect( errors ).toEqual( [] );
 	} );
@@ -235,11 +235,11 @@ test.describe( 'options pages', () => {
 		await savePage( page );
 		await page.goto( SCREEN );
 		await expect( row( page, RENAMED ) ).toContainText( 'N Fields' );
-		await page.goto( `/wp-admin/admin.php?page=nf-options-${ RENAMED }` );
-		await expect( page.locator( '.nf-options-card' ) ).toBeVisible();
+		await page.goto( `/wp-admin/admin.php?page=nfields-options-${ RENAMED }` );
+		await expect( page.locator( '.nfields-options-card' ) ).toBeVisible();
 
 		// Two pages cannot be each other's parent.
-		await rest( page, '/nf/v1/admin/options-pages', 'POST', {
+		await rest( page, '/nfields/v1/admin/options-pages', 'POST', {
 			title: `${ TITLE } child`,
 			slug: `${ RENAMED }-child`,
 			parent: RENAMED,
@@ -255,7 +255,7 @@ test.describe( 'options pages', () => {
 		await expect( parent ).toBeFocused();
 		await rest(
 			page,
-			`/nf/v1/admin/options-pages/${ RENAMED }-child`,
+			`/nfields/v1/admin/options-pages/${ RENAMED }-child`,
 			'DELETE',
 			{}
 		);
@@ -271,7 +271,7 @@ test.describe( 'options pages', () => {
 			'Named by a rule'
 		);
 		await pickAction( page, RULE_ONLY, 'Add as page' );
-		await expect( page.locator( '.nf-toast__text' ) ).toHaveText(
+		await expect( page.locator( '.nfields-toast__text' ) ).toHaveText(
 			'Added as an options page.'
 		);
 		await expect( row( page, RULE_ONLY ) ).toContainText( 'Admin' );
@@ -311,14 +311,14 @@ test( 'the collections list fits its card when titles are long', async ( {
 	const base = {
 		active: true,
 		source: 'database',
-		owner: 'nf',
+		owner: 'nfields',
 		field_count: 12,
 		location: [
 			'post_type == page && page_template != template-landing-regional.php',
 			'options_page == site-settings',
 		],
 	};
-	await page.route( /nf(\/|%2F)v1(\/|%2F)admin(\/|%2F)collections/, ( r ) =>
+	await page.route( /nfields(\/|%2F)v1(\/|%2F)admin(\/|%2F)collections/, ( r ) =>
 		r.fulfill( {
 			json: {
 				collections: [
@@ -339,8 +339,8 @@ test( 'the collections list fits its card when titles are long', async ( {
 	await login( page );
 	for ( const width of [ 1100, 1280, 1440, 1920 ] ) {
 		await page.setViewportSize( { width, height: 800 } );
-		await page.goto( '/wp-admin/admin.php?page=nf' );
-		await expect( page.locator( '.nf-collection-title' ) ).toHaveCount( 2 );
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
+		await expect( page.locator( '.nfields-collection-title' ) ).toHaveCount( 2 );
 		const extra = await page
 			.locator( '.dataviews-layout__container' )
 			.evaluate( ( el ) => el.scrollWidth - el.clientWidth );

@@ -5,11 +5,11 @@
  * @package NF
  */
 
-use NF\Acf\FieldRegistrar;
-use NF\Plugin;
-use NF\Storage\DataTable;
-use NF\Storage\FieldRetype;
-use NF\Storage\ObjectType;
+use NFields\Acf\FieldRegistrar;
+use NFields\Plugin;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldRetype;
+use NFields\Storage\ObjectType;
 
 /**
  * A field moved to other storage loses what it held in the old one: values, Series rows, sub-field values,
@@ -24,7 +24,7 @@ class FieldRetypeTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		$this->clear();
 	}
 
@@ -42,13 +42,13 @@ class FieldRetypeTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	private function clear(): void {
-		$db  = nf_db();
-		$ids = array_map( 'intval', array_column( $db->select( 'SELECT field_id FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t42f6%' ) ), 'field_id' ) );
+		$db  = nfields_db();
+		$ids = array_map( 'intval', array_column( $db->select( 'SELECT field_id FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t42f6%' ) ), 'field_id' ) );
 		if ( array() !== $ids ) {
 			( new FieldRetype( $db, Plugin::fields() ) )->purgeChunk( $ids );
 			$in = implode( ',', $ids );
-			$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_slots' ) . ' WHERE field_id IN (' . $in . ')' );
-			$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_id IN (' . $in . ')' );
+			$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_slots' ) . ' WHERE field_id IN (' . $in . ')' );
+			$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_id IN (' . $in . ')' );
 		}
 		Plugin::fields()->flush();
 	}
@@ -61,7 +61,7 @@ class FieldRetypeTest extends WP_UnitTestCase {
 	 * @return int
 	 */
 	private function rowsOf( string $table, array $ids ): int {
-		$db = nf_db();
+		$db = nfields_db();
 		return (int) $db->select( 'SELECT COUNT(*) AS n FROM ' . $db->table( $table ) . ' WHERE field_id IN (' . implode( ',', $ids ) . ')' )[0]['n'];
 	}
 
@@ -89,7 +89,7 @@ class FieldRetypeTest extends WP_UnitTestCase {
 		$family = $retype->family( $def );
 		$this->assertCount( 2, $family );
 		$this->assertSame( 2, $retype->valueCount( $def ) );
-		$this->assertSame( 2, $this->rowsOf( 'nf_rows', array( $def->id ) ) );
+		$this->assertSame( 2, $this->rowsOf( 'nfields_rows', array( $def->id ) ) );
 
 		$after = $registrar->ensure(
 			array(
@@ -99,10 +99,10 @@ class FieldRetypeTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertNotSame( $def->id, $after->id, 'A retyped field gets a new id; the old one is only purged.' );
-		$this->assertSame( 0, $this->rowsOf( 'nf_fields', array( $def->id ) ), 'The old row is gone once its values are.' );
+		$this->assertSame( 0, $this->rowsOf( 'nfields_fields', array( $def->id ) ), 'The old row is gone once its values are.' );
 		$this->assertSame( DataTable::Str, $after->table );
-		$this->assertSame( 0, $this->rowsOf( 'nf_rows', array( $def->id ) ) );
-		$this->assertSame( 0, $this->rowsOf( 'nf_str', $family ) );
+		$this->assertSame( 0, $this->rowsOf( 'nfields_rows', array( $def->id ) ) );
+		$this->assertSame( 0, $this->rowsOf( 'nfields_str', $family ) );
 		$this->assertSame( 0, $retype->valueCount( $after ) );
 
 		Plugin::store()->set( ObjectType::Post, $post, $series['key'], 'now text' );
@@ -115,15 +115,15 @@ class FieldRetypeTest extends WP_UnitTestCase {
 	 */
 	public function test_slot_is_released(): void {
 		$def   = Plugin::fields()->register( 'field_t42f6_price', 't42f6_price', DataTable::Int );
-		$pivot = new NF\Pivot\Pivot( nf_db(), Plugin::fields(), Plugin::store() );
+		$pivot = new NFields\Pivot\Pivot( nfields_db(), Plugin::fields(), Plugin::store() );
 		$pid   = $pivot->setId( ObjectType::Post, 'post' );
-		$taken = array_column( nf_db()->select( 'SELECT slot FROM ' . nf_db()->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $pid ) ), 'slot' );
+		$taken = array_column( nfields_db()->select( 'SELECT slot FROM ' . nfields_db()->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ?', array( $pid ) ), 'slot' );
 		$slot  = current( array_diff( array( 'i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8' ), $taken ) );
 		$pivot->assignSlot( $pid, $def->key, $slot );
-		$this->assertSame( 1, $this->rowsOf( 'nf_pivot_slots', array( $def->id ) ) );
+		$this->assertSame( 1, $this->rowsOf( 'nfields_pivot_slots', array( $def->id ) ) );
 
 		Plugin::retype()->retype( $def, DataTable::Str, false );
-		$this->assertSame( 0, $this->rowsOf( 'nf_pivot_slots', array( $def->id ) ) );
+		$this->assertSame( 0, $this->rowsOf( 'nfields_pivot_slots', array( $def->id ) ) );
 		$this->assertSame( DataTable::Str, Plugin::fields()->byKey( $def->key )->table );
 	}
 
@@ -154,7 +154,7 @@ class FieldRetypeTest extends WP_UnitTestCase {
 			'key'    => 'group_t42f6',
 			'fields' => array( array( 'multiple' => 1 ) + $select ),
 		);
-		$this->assertSame( array(), ( new NF\Collections\ChangeCheck( new NF\Collections\CollectionRepository() ) )->lossy( $edited, $stored ) );
+		$this->assertSame( array(), ( new NFields\Collections\ChangeCheck( new NFields\Collections\CollectionRepository() ) )->lossy( $edited, $stored ) );
 		$multi = $reg->ensure( array( 'multiple' => 1 ) + $select );
 		$this->assertSame( $def->id, $multi->id, 'The field keeps its id.' );
 		$this->assertTrue( $multi->multi );
@@ -178,10 +178,10 @@ class FieldRetypeTest extends WP_UnitTestCase {
 		$def  = Plugin::fields()->register( 'field_t42f6_long', 't42f6_long', DataTable::Str, true );
 		$post = self::factory()->post->create();
 		Plugin::store()->set( ObjectType::Post, $post, $def->key, array( str_repeat( 'a', 300 ), str_repeat( 'b', 300 ) ) );
-		$this->assertSame( 2, $this->rowsOf( 'nf_text', array( $def->id ) ) );
+		$this->assertSame( 2, $this->rowsOf( 'nfields_text', array( $def->id ) ) );
 		Plugin::retype()->retype( $def, DataTable::Str, false );
-		$this->assertSame( 1, $this->rowsOf( 'nf_str', array( $def->id ) ) );
-		$this->assertSame( 1, $this->rowsOf( 'nf_text', array( $def->id ) ) );
+		$this->assertSame( 1, $this->rowsOf( 'nfields_str', array( $def->id ) ) );
+		$this->assertSame( 1, $this->rowsOf( 'nfields_text', array( $def->id ) ) );
 		Plugin::store()->refresh( ObjectType::Post, $post );
 		$this->assertSame( str_repeat( 'a', 300 ), Plugin::store()->get( ObjectType::Post, $post, $def->key ) );
 	}
@@ -214,7 +214,7 @@ class FieldRetypeTest extends WP_UnitTestCase {
 		$reg->ensure( $series );
 		$def = Plugin::fields()->byKey( $sub['key'] );
 		$this->assertFalse( $def->multi );
-		$left = nf_db()->select( 'SELECT value FROM ' . nf_db()->table( 'nf_str' ) . ' WHERE field_id = ? ORDER BY row_id', array( $def->id ) );
+		$left = nfields_db()->select( 'SELECT value FROM ' . nfields_db()->table( 'nfields_str' ) . ' WHERE field_id = ? ORDER BY row_id', array( $def->id ) );
 		$this->assertSame( array( 'a', 'b' ), array_column( $left, 'value' ) );
 	}
 
@@ -223,17 +223,17 @@ class FieldRetypeTest extends WP_UnitTestCase {
 	 */
 	public function test_query_finds_values_after_multi_change(): void {
 		$def   = Plugin::fields()->register( 'field_t42f6_find', 't42f6_find', DataTable::Str );
-		$pivot = new NF\Pivot\Pivot( nf_db(), Plugin::fields(), Plugin::store() );
+		$pivot = new NFields\Pivot\Pivot( nfields_db(), Plugin::fields(), Plugin::store() );
 		$pid   = $pivot->setId( ObjectType::Post, 'post' );
-		$taken = array_column( nf_db()->select( 'SELECT slot FROM ' . nf_db()->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $pid ) ), 'slot' );
+		$taken = array_column( nfields_db()->select( 'SELECT slot FROM ' . nfields_db()->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ?', array( $pid ) ), 'slot' );
 		$pivot->assignSlot( $pid, $def->key, current( array_diff( array( 's1', 's2', 's3', 's4' ), $taken ) ) );
 		$post = self::factory()->post->create();
 		Plugin::store()->set( ObjectType::Post, $post, $def->key, 'a' );
 		$pivot->syncObject( $pid, $post );
 		foreach ( array( true, false ) as $multi ) {
 			$def = Plugin::retype()->retype( $def, DataTable::Str, $multi );
-			$this->assertSame( 0, $this->rowsOf( 'nf_pivot_slots', array( $def->id ) ) );
-			$this->assertSame( array( $post ), array_map( 'intval', nf_query( 'post' )->where( 't42f6_find', 'in', array( 'a' ) )->ids() ), $multi ? 'list' : 'single' );
+			$this->assertSame( 0, $this->rowsOf( 'nfields_pivot_slots', array( $def->id ) ) );
+			$this->assertSame( array( $post ), array_map( 'intval', nfields_query( 'post' )->where( 't42f6_find', 'in', array( 'a' ) )->ids() ), $multi ? 'list' : 'single' );
 		}
 	}
 
@@ -245,7 +245,7 @@ class FieldRetypeTest extends WP_UnitTestCase {
 		$post = self::factory()->post->create();
 		Plugin::store()->set( ObjectType::Post, $post, $def->key, 'kept' );
 		Plugin::retype()->retype( $def, DataTable::Str, false );
-		$this->assertSame( 1, $this->rowsOf( 'nf_str', array( $def->id ) ) );
+		$this->assertSame( 1, $this->rowsOf( 'nfields_str', array( $def->id ) ) );
 	}
 
 	/**
@@ -265,7 +265,7 @@ class FieldRetypeTest extends WP_UnitTestCase {
 		$retype->purgeChunk( $ids ); // What the queued job does after the change.
 		Plugin::store()->refresh( ObjectType::Post, $post );
 		$this->assertSame( 'saved after the change', Plugin::store()->get( ObjectType::Post, $post, $new->key ) );
-		$this->assertSame( 1, $this->rowsOf( 'nf_str', array( $new->id ) ) );
+		$this->assertSame( 1, $this->rowsOf( 'nfields_str', array( $new->id ) ) );
 	}
 
 	/**
@@ -295,6 +295,6 @@ class FieldRetypeTest extends WP_UnitTestCase {
 		$this->assertNotSame( $col->id, $new->id );
 		$this->assertSame( $parent->id, $new->parentId ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 		$this->assertContains( $new->id, array_map( static fn( $d ) => $d->id, Plugin::fields()->children( $parent->id ) ) );
-		$this->assertSame( 0, $this->rowsOf( 'nf_fields', $old ) );
+		$this->assertSame( 0, $this->rowsOf( 'nfields_fields', $old ) );
 	}
 }

@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
 final class NfBridgeScenario implements ScenarioInterface {
 
 	/** Step function name; the targets map it to NfProbe::run() with their own source. */
-	public const PROBE = 'nf_probe';
+	public const PROBE = 'nfields_probe';
 
 	/**
 	 * @param int[] $post_ids   Posts to write to.
@@ -24,7 +24,7 @@ final class NfBridgeScenario implements ScenarioInterface {
 	) {}
 
 	public function name(): string {
-		return 'nf-bridge-round-trip';
+		return 'nfields-bridge-round-trip';
 	}
 
 	public function steps(): array {
@@ -53,10 +53,10 @@ final class NfBridgeScenario implements ScenarioInterface {
 		foreach ( $this->post_ids as $post_id ) {
 			foreach ( $cases as $field => $variants ) {
 				foreach ( $variants as $n => $values ) {
-					$steps[] = new Step( self::PROBE, array( $field, $post_id, $values ), "nf:{$field}:{$n}:{$post_id}" );
+					$steps[] = new Step( self::PROBE, array( $field, $post_id, $values ), "nfields:{$field}:{$n}:{$post_id}" );
 				}
 			}
-			$steps[] = new Step( self::PROBE, array( 'artists', $post_id, array( array() ) ), "nf:artists-empty:{$post_id}" );
+			$steps[] = new Step( self::PROBE, array( 'artists', $post_id, array( array() ) ), "nfields:artists-empty:{$post_id}" );
 		}
 		return $steps;
 	}

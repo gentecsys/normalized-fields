@@ -7,17 +7,17 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
-use NF\Storage\DataTable;
-use NF\Storage\FieldDef;
-use NF\Storage\FieldMap;
-use NF\Storage\FieldRetype;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldDef;
+use NFields\Storage\FieldMap;
+use NFields\Storage\FieldRetype;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Writes a field, a Series' sub-fields and a group's children into `nf_fields`. Used by the bridge (ACF active) and
+ * Writes a field, a Series' sub-fields and a group's children into `nfields_fields`. Used by the bridge (ACF active) and
  * by the standalone writer (fields registered locally).
  */
 final class FieldRegistrar {
@@ -48,7 +48,7 @@ final class FieldRegistrar {
 	private function put( string $key, string $name, DataTable $table, bool $multi, int $parentId = 0 ): FieldDef {
 		$existing = $this->fields->byKey( $key );
 		if ( null !== $existing && ( $existing->table !== $table || $existing->multi !== $multi ) ) {
-			$this->retype ??= \NF\Plugin::retype();
+			$this->retype ??= \NFields\Plugin::retype();
 			$this->retype->retype( $existing, $table, $multi );
 		}
 		if ( null !== $existing && '' !== $name && $existing->name !== $name ) {

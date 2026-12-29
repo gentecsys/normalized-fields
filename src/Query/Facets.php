@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Backend\BackendInterface;
+use NFields\Backend\BackendInterface;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Unfiltered facets read the `nf_count` rollup (one grouped read); filtered ones group the matching pivot rows live.
- * Both give the same counts. Values are decoded through `nf_dict`; nothing here writes to a table.
+ * Unfiltered facets read the `nfields_count` rollup (one grouped read); filtered ones group the matching pivot rows live.
+ * Both give the same counts. Values are decoded through `nfields_dict`; nothing here writes to a table.
  */
 final class Facets {
 
@@ -45,7 +45,7 @@ final class Facets {
 		}
 		$in   = implode( ', ', array_fill( 0, count( $statuses ), '?' ) );
 		$rows = $this->db->select(
-			'SELECT val, SUM(n) AS c FROM ' . $this->db->table( 'nf_count' ) . " WHERE pivot_id = ? AND status IN ({$in}) AND dim = ? GROUP BY val",
+			'SELECT val, SUM(n) AS c FROM ' . $this->db->table( 'nfields_count' ) . " WHERE pivot_id = ? AND status IN ({$in}) AND dim = ? GROUP BY val",
 			array_merge( array( $pivotId ), array_map( 'intval', $statuses ), array( $slot ) )
 		);
 		$out  = array();
@@ -71,7 +71,7 @@ final class Facets {
 		foreach ( array_chunk( $ids, self::CHUNK ) as $chunk ) {
 			$in   = implode( ', ', array_fill( 0, count( $chunk ), '?' ) );
 			$rows = $this->db->select(
-				"SELECT {$col} AS v, COUNT(*) AS c FROM " . $this->db->table( 'nf_pivot' ) . " WHERE pivot_id = ? AND object_id IN ({$in}) AND {$col} IS NOT NULL GROUP BY {$col}",
+				"SELECT {$col} AS v, COUNT(*) AS c FROM " . $this->db->table( 'nfields_pivot' ) . " WHERE pivot_id = ? AND object_id IN ({$in}) AND {$col} IS NOT NULL GROUP BY {$col}",
 				array_merge( array( $pivotId ), $chunk )
 			);
 			foreach ( $rows as $r ) {
@@ -99,7 +99,7 @@ final class Facets {
 		if ( array() === $counts ) {
 			return array();
 		}
-		$t   = $this->db->table( 'nf_dict' );
+		$t   = $this->db->table( 'nfields_dict' );
 		$in  = implode( ', ', array_fill( 0, count( $counts ), '?' ) );
 		$col = 'm' === $slot[0] ? 'bit' : 'dict_id';
 		$map = array();

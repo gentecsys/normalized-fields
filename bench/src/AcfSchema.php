@@ -2,12 +2,12 @@
 /**
  * ACF field group definition for the benchmark dataset.
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
 /**
  * Builds the ACF field group (keys `field_nfbench_*`) matching Dataset::FIELDS.

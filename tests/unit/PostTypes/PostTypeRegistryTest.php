@@ -9,10 +9,10 @@ declare(strict_types=1);
 
 require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
 
-use NF\PostTypes\PostTypeRegistrar;
-use NF\PostTypes\PostTypeRegistry;
-use NF\PostTypes\PostTypeValidator;
-use NF\Rest\AdminPostTypesController;
+use NFields\PostTypes\PostTypeRegistrar;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\PostTypes\PostTypeValidator;
+use NFields\Rest\AdminPostTypesController;
 
 /**
  * Post type registry tests.
@@ -37,8 +37,8 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		$this->tear_down_definitions();
-		unregister_post_type( 'nf_event' );
-		unregister_post_type( 'nf_code_type' );
+		unregister_post_type( 'nfields_event' );
+		unregister_post_type( 'nfields_code_type' );
 		set_current_screen( 'front' );
 		parent::tear_down();
 	}
@@ -49,7 +49,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 	public function test_label_overrides(): void {
 		$def = PostTypeValidator::validate(
 			array(
-				'key'      => 'nf_event',
+				'key'      => 'nfields_event',
 				'singular' => 'Event',
 				'plural'   => 'Events',
 				'labels'   => array(
@@ -68,7 +68,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$this->assertSame( 'No Events found in the trash', $labels['not_found_in_trash'] );
 		$plain = PostTypeValidator::validate(
 			array(
-				'key'      => 'nf_event',
+				'key'      => 'nfields_event',
 				'singular' => 'Event',
 			)
 		);
@@ -80,7 +80,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 	 */
 	public function test_key_validation(): void {
 		$base = array( 'singular' => 'Event' );
-		$this->assertSame( 'nf_post_type_invalid', PostTypeValidator::validate( array( 'key' => 'Bad Key' ) + $base )->get_error_code() );
+		$this->assertSame( 'nfields_post_type_invalid', PostTypeValidator::validate( array( 'key' => 'Bad Key' ) + $base )->get_error_code() );
 		$long = PostTypeValidator::validate( array( 'key' => str_repeat( 'a', 21 ) ) + $base );
 		$this->assertArrayHasKey( 'key', $long->get_error_data()['errors'] );
 		$this->assertArrayHasKey( 'key', PostTypeValidator::validate( array( 'key' => 'attachmnt' ) + $base, array(), array( 'exists' => static fn(): bool => true ) )->get_error_data()['errors'] );
@@ -103,16 +103,16 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$registry = new PostTypeRegistry();
 
 		$args2  = array(
-			'key'          => 'nf_event',
+			'key'          => 'nfields_event',
 			'singular'     => 'Event',
 			'rewrite_slug' => 'events',
 		);
 		$result = $registry->save( $args2 );
-		$this->assertSame( 'nf_post_type_invalid', $result->get_error_code() );
+		$this->assertSame( 'nfields_post_type_invalid', $result->get_error_code() );
 		$this->assertArrayHasKey( 'rewrite_slug', $result->get_error_data()['errors'] );
 
 		$args3 = array(
-			'key'          => 'nf_event',
+			'key'          => 'nfields_event',
 			'singular'     => 'Event',
 			'rewrite_slug' => 'category',
 		);
@@ -120,7 +120,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'rewrite_slug', $other->get_error_data()['errors'] );
 
 		$args4 = array(
-			'key'          => 'nf_event',
+			'key'          => 'nfields_event',
 			'singular'     => 'Event',
 			'rewrite_slug' => 'happenings',
 		);
@@ -134,7 +134,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$registry = new PostTypeRegistry();
 		$registry->save(
 			array(
-				'key'          => 'nf_event',
+				'key'          => 'nfields_event',
 				'singular'     => 'Event',
 				'plural'       => 'Events',
 				'has_archive'  => true,
@@ -143,7 +143,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 				'rest_base'    => 'happenings',
 			)
 		);
-		$args = PostTypeRegistry::compiled()['nf_event'];
+		$args = PostTypeRegistry::compiled()['nfields_event'];
 		$this->assertSame( 'Events', $args['labels']['name'] );
 		$this->assertSame( 'Add new Event', $args['labels']['add_new_item'] );
 		$this->assertSame( 'happenings', $args['rewrite']['slug'] );
@@ -151,8 +151,8 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'title', 'excerpt' ), $args['supports'] );
 		$this->assertSame( 'happenings', $args['rest_base'] );
 		( new PostTypeRegistrar() )->registerTypes();
-		$this->assertTrue( post_type_exists( 'nf_event' ) );
-		$this->assertSame( 'Events', get_post_type_object( 'nf_event' )->label );
+		$this->assertTrue( post_type_exists( 'nfields_event' ) );
+		$this->assertSame( 'Events', get_post_type_object( 'nfields_event' )->label );
 	}
 
 	/**
@@ -162,21 +162,21 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$registry = new PostTypeRegistry();
 
 		$args5 = array(
-			'key'      => 'nf_event',
+			'key'      => 'nfields_event',
 			'singular' => 'Event',
 			'active'   => false,
 		);
 		$registry->save( $args5 );
-		$this->assertArrayHasKey( 'nf_event', $registry->all() );
+		$this->assertArrayHasKey( 'nfields_event', $registry->all() );
 		$this->assertSame( array(), PostTypeRegistry::compiled() );
 
 		$args6 = array(
-			'key'    => 'nf_event',
+			'key'    => 'nfields_event',
 			'public' => false,
 			'active' => true,
 		);
-		$registry->save( $args6, 'nf_event' );
-		$this->assertFalse( PostTypeRegistry::compiled()['nf_event']['rewrite'] );
+		$registry->save( $args6, 'nfields_event' );
+		$this->assertFalse( PostTypeRegistry::compiled()['nfields_event']['rewrite'] );
 	}
 
 	/**
@@ -186,7 +186,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 	public function test_flush_on_a_front_end_request(): void {
 		( new PostTypeRegistry() )->save(
 			array(
-				'key'      => 'nf_venue',
+				'key'      => 'nfields_venue',
 				'singular' => 'Venue',
 			)
 		);
@@ -203,7 +203,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$registry = new PostTypeRegistry();
 
 		$args7 = array(
-			'key'      => 'nf_event',
+			'key'      => 'nfields_event',
 			'singular' => 'Event',
 		);
 		$registry->save( $args7 );
@@ -214,9 +214,9 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 			'singular'  => 'Happening',
 			'menu_icon' => 'dashicons-calendar',
 		);
-		$registry->save( $args8, 'nf_event' );
+		$registry->save( $args8, 'nfields_event' );
 		$this->assertFalse( get_option( PostTypeRegistry::FLUSH ) );
-		$registry->save( array( 'rewrite_slug' => 'happenings' ), 'nf_event' );
+		$registry->save( array( 'rewrite_slug' => 'happenings' ), 'nfields_event' );
 		$this->assertSame( 1, (int) get_option( PostTypeRegistry::FLUSH ) );
 		set_current_screen( 'dashboard' );
 		( new PostTypeRegistrar() )->flushOnce();
@@ -230,18 +230,18 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$registry = new PostTypeRegistry();
 
 		$args9 = array(
-			'key'      => 'nf_event',
+			'key'      => 'nfields_event',
 			'singular' => 'Event',
 		);
 		$registry->save( $args9 );
-		$this->assertSame( 'nf_post_type_key_locked', $registry->save( array( 'key' => 'other' ), 'nf_event' )->get_error_code(), 'save() keeps the key; rekey() renames.' );
-		$copy = $registry->duplicate( 'nf_event' );
-		$this->assertSame( 'nf_event_2', $copy['key'] );
+		$this->assertSame( 'nfields_post_type_key_locked', $registry->save( array( 'key' => 'other' ), 'nfields_event' )->get_error_code(), 'save() keeps the key; rekey() renames.' );
+		$copy = $registry->duplicate( 'nfields_event' );
+		$this->assertSame( 'nfields_event_2', $copy['key'] );
 		$this->assertFalse( $copy['active'] );
 		$this->assertSame( 'Event (copy)', $copy['singular'] );
-		$this->assertSame( $registry->find( 'nf_event' )['plural'] . ' (copy)', $copy['plural'], 'The list shows the plural, so the copy is told apart there too.' );
-		$this->assertTrue( $registry->delete( 'nf_event_2' ) );
-		$this->assertFalse( $registry->delete( 'nf_event_2' ) );
+		$this->assertSame( $registry->find( 'nfields_event' )['plural'] . ' (copy)', $copy['plural'], 'The list shows the plural, so the copy is told apart there too.' );
+		$this->assertTrue( $registry->delete( 'nfields_event_2' ) );
+		$this->assertFalse( $registry->delete( 'nfields_event_2' ) );
 	}
 
 	/**
@@ -256,11 +256,11 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->assertTrue( $controller->canManage() );
 
-		$create = new WP_REST_Request( 'POST', '/nf/v1/admin/post-types' );
+		$create = new WP_REST_Request( 'POST', '/nfields/v1/admin/post-types' );
 		$create->set_header( 'content-type', 'application/json' );
 
 		$args10 = array(
-			'key'      => 'nf_event',
+			'key'      => 'nfields_event',
 			'singular' => 'Event',
 		);
 		$create->set_body( wp_json_encode( $args10 ) );
@@ -268,15 +268,15 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$this->assertSame( 201, $response->get_status() );
 		$this->assertSame( 'private, no-store', $response->get_headers()['Cache-Control'] );
 		( new PostTypeRegistrar() )->registerTypes();
-		self::factory()->post->create_many( 2, array( 'post_type' => 'nf_event' ) );
+		self::factory()->post->create_many( 2, array( 'post_type' => 'nfields_event' ) );
 
 		$args11 = array(
-			'post_type'   => 'nf_event',
+			'post_type'   => 'nfields_event',
 			'post_status' => 'draft',
 		);
 		self::factory()->post->create( $args11 );
-		$delete = new WP_REST_Request( 'DELETE', '/nf/v1/admin/post-types/nf_event' );
-		$delete->set_param( 'key', 'nf_event' );
+		$delete = new WP_REST_Request( 'DELETE', '/nfields/v1/admin/post-types/nfields_event' );
+		$delete->set_param( 'key', 'nfields_event' );
 		$data = $controller->delete( $delete )->get_data();
 
 		$args12 = array(
@@ -285,7 +285,7 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( $args12, $data['kept'] );
 		$this->assertSame( array(), ( new PostTypeRegistry() )->all() );
-		$this->assertSame( 'nf_post_type_not_found', $controller->delete( $delete )->get_error_code() );
+		$this->assertSame( 'nfields_post_type_not_found', $controller->delete( $delete )->get_error_code() );
 	}
 
 	/**
@@ -295,21 +295,21 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$registry = new PostTypeRegistry();
 		$registry->save(
 			array(
-				'key'      => 'nf_event',
+				'key'      => 'nfields_event',
 				'singular' => 'Event',
 				'plural'   => 'Events',
 			)
 		);
 		$registry->save(
 			array(
-				'key'      => 'nf_off',
+				'key'      => 'nfields_off',
 				'singular' => 'Off',
 				'plural'   => 'Offs',
 				'active'   => false,
 			)
 		);
 		register_post_type(
-			'nf_code_type',
+			'nfields_code_type',
 			array(
 				'label'   => 'Code types',
 				'show_ui' => true,
@@ -318,17 +318,17 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$controller = new AdminPostTypesController( $registry );
 		$data       = $controller->index()->get_data();
 		$by_key     = array_column( $data['post_types'], null, 'key' );
-		$this->assertSame( 'none', $by_key['nf_off']['runtime']['state'] );
-		$this->assertNotSame( '', $by_key['nf_off']['runtime']['cause'] );
-		$this->assertContains( 'nf_code_type', array_column( $data['code_types'], 'key' ) );
-		$this->assertNotContains( 'nf_event', array_column( $data['code_types'], 'key' ) );
+		$this->assertSame( 'none', $by_key['nfields_off']['runtime']['state'] );
+		$this->assertNotSame( '', $by_key['nfields_off']['runtime']['cause'] );
+		$this->assertContains( 'nfields_code_type', array_column( $data['code_types'], 'key' ) );
+		$this->assertNotContains( 'nfields_event', array_column( $data['code_types'], 'key' ) );
 		$this->assertContains( 'page', array_column( $data['move_to'], 'key' ) );
 
 		// Registered by NF, then the same key registered again by code.
 		( new PostTypeRegistrar() )->registerTypes();
-		$this->assertSame( 'nf', PostTypeRegistrar::state( $registry->find( 'nf_event' ) )['state'] );
-		register_post_type( 'nf_event', array( 'label' => 'Something else' ) );
-		$state = PostTypeRegistrar::state( $registry->find( 'nf_event' ) );
+		$this->assertSame( 'nfields', PostTypeRegistrar::state( $registry->find( 'nfields_event' ) )['state'] );
+		register_post_type( 'nfields_event', array( 'label' => 'Something else' ) );
+		$state = PostTypeRegistrar::state( $registry->find( 'nfields_event' ) );
 		$this->assertSame( 'code', $state['state'] );
 		$this->assertNotSame( '', $state['cause'] );
 	}
@@ -340,14 +340,14 @@ class PostTypeRegistryTest extends WP_UnitTestCase {
 		$registry = new PostTypeRegistry();
 		$registry->save(
 			array(
-				'key'      => 'nf_code_type',
+				'key'      => 'nfields_code_type',
 				'singular' => 'Thing',
 				'plural'   => 'Things',
 			)
 		);
-		register_post_type( 'nf_code_type', array( 'label' => 'Mine' ) );
+		register_post_type( 'nfields_code_type', array( 'label' => 'Mine' ) );
 		( new PostTypeRegistrar() )->registerTypes();
-		$this->assertSame( 'code', PostTypeRegistrar::state( $registry->find( 'nf_code_type' ) )['state'] );
+		$this->assertSame( 'code', PostTypeRegistrar::state( $registry->find( 'nfields_code_type' ) )['state'] );
 	}
 
 	/**

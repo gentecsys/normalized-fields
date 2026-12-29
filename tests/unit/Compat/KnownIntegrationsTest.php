@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-use NF\Compat\KnownIntegrations;
+use NFields\Compat\KnownIntegrations;
 use PHPUnit\Framework\TestCase;
 
 require_once dirname( __DIR__, 3 ) . '/src/Compat/KnownIntegrations.php';
@@ -17,7 +17,7 @@ require_once dirname( __DIR__, 3 ) . '/src/Compat/KnownIntegrations.php';
 /**
  * Detection by plugin folder.
  *
- * @covers \NF\Compat\KnownIntegrations
+ * @covers \NFields\Compat\KnownIntegrations
  */
 class KnownIntegrationsTest extends TestCase {
 

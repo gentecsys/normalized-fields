@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * A small fixed number of named non-blocking locks per kind of cold work. No table, option or transient is written.
@@ -38,14 +38,14 @@ final class ColdSlots {
 	 * @param \Closure|null $unlock fn( string $name ): void; defaults to the backend unlock.
 	 */
 	public function __construct( ?\Closure $lock = null, ?\Closure $unlock = null ) {
-		$this->lock   = $lock ?? static fn( string $name ): bool => nf_db()->tryLock( $name );
+		$this->lock   = $lock ?? static fn( string $name ): bool => nfields_db()->tryLock( $name );
 		$this->unlock = $unlock ?? static function ( string $name ): void {
-			nf_db()->unlock( $name );
+			nfields_db()->unlock( $name );
 		};
 	}
 
 	/**
-	 * Number of slots for a kind (filter `nf/rest/cold_slots`: 2 count, 4 list).
+	 * Number of slots for a kind (filter `nfields/rest/cold_slots`: 2 count, 4 list).
 	 *
 	 * @param string $kind Slot kind.
 	 * @return int
@@ -55,20 +55,20 @@ final class ColdSlots {
 			self::COUNT => 2,
 			self::LIST  => 4,
 		);
-		$slots   = apply_filters( 'nf/rest/cold_slots', $default ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$slots   = apply_filters( 'nfields/rest/cold_slots', $default ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$value   = is_array( $slots ) && isset( $slots[ $kind ] ) ? (int) $slots[ $kind ] : $default[ $kind ];
 		return max( 0, $value );
 	}
 
 	/**
-	 * How many slots one client may use (filter `nf/rest/slot_share`): half of them, at least one.
+	 * How many slots one client may use (filter `nfields/rest/slot_share`): half of them, at least one.
 	 *
 	 * @param string $kind Slot kind.
 	 * @return int
 	 */
 	public function share( string $kind ): int {
 		$size  = $this->size( $kind );
-		$share = (int) apply_filters( 'nf/rest/slot_share', max( 1, intdiv( $size, 2 ) ), $kind ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$share = (int) apply_filters( 'nfields/rest/slot_share', max( 1, intdiv( $size, 2 ) ), $kind ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return min( $size, max( 1, $share ) );
 	}
 

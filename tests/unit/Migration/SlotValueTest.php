@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Migration\Backend\SlotValue;
+use NFields\Migration\Backend\SlotValue;
 
 /**
  * Unsigned and signed 64-bit text keep the same bits.

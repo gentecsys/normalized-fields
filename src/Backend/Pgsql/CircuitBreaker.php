@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Backend\Pgsql;
+namespace NFields\Backend\Pgsql;
 
 use Closure;
 

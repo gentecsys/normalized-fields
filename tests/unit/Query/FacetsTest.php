@@ -5,24 +5,24 @@
  * @package NF
  */
 
-use NF\Pivot\Pivot;
-use NF\Query\Builder;
-use NF\Query\QueryContext;
-use NF\Query\UnsupportedQueryException;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Query\Builder;
+use NFields\Query\QueryContext;
+use NFields\Query\UnsupportedQueryException;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Rollup facets equal live facets, and both equal a count taken per value.
  *
- * @covers \NF\Query\Facets
- * @covers \NF\Query\QueryContext
+ * @covers \NFields\Query\Facets
+ * @covers \NFields\Query\QueryContext
  */
 final class FacetsTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_fc_item';
+	private const TYPE = 'nfields_fc_item';
 
 	/**
 	 * Fixture.
@@ -62,11 +62,11 @@ final class FacetsTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t34e%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t34e%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t34e_colour', 'fccolour', DataTable::Str );
@@ -74,7 +74,7 @@ final class FacetsTest extends WP_UnitTestCase {
 		$this->store = new Store( $db, $fields );
 		$this->pivot = new Pivot( $db, $fields, $this->store );
 		$this->pid   = $this->pivot->setId( ObjectType::Post, self::TYPE );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $this->pid ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $this->pid ) );
 		$this->pivot->assignSlot( $this->pid, 'field_t34e_colour', 's1' );
 		$this->pivot->assignSlot( $this->pid, 'field_t34e_flag', 'i1' );
 		$colours = array( 'red', 'green', 'blue' );
@@ -97,7 +97,7 @@ final class FacetsTest extends WP_UnitTestCase {
 			$this->store->deleteObject( ObjectType::Post, $id );
 			wp_delete_post( $id, true );
 		}
-		delete_option( 'nf_counts_ready_' . $this->pid );
+		delete_option( 'nfields_counts_ready_' . $this->pid );
 		parent::tear_down();
 	}
 

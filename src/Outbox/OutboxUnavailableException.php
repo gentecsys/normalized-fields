@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Outbox;
+namespace NFields\Outbox;
 
 defined( 'ABSPATH' ) || exit;
 

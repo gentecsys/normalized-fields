@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Taxonomies;
+namespace NFields\Taxonomies;
 
-use NF\Definitions\CodeRegistrations;
+use NFields\Definitions\CodeRegistrations;
 
 defined( 'ABSPATH' ) || exit;
 

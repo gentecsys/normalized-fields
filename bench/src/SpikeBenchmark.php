@@ -2,20 +2,20 @@
 /**
  * Spike benchmark (WP 1.5): WP_Query on wp_postmeta vs the NF pivot translation.
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
-use NF\Backend\BackendInterface;
-use NF\Pivot\Pivot;
-use NF\Query\SpikeQuery;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
-use NF\Storage\Store;
+use NFields\Backend\BackendInterface;
+use NFields\Pivot\Pivot;
+use NFields\Query\SpikeQuery;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
+use NFields\Storage\Store;
 
 /**
  * Runs the spike queries on the same dataset in both stores and compares IDs, found_posts and max_num_pages.
@@ -25,7 +25,7 @@ final class SpikeBenchmark {
 	/**
 	 * Most SQL statements one NF query may run (IDs, total, and one spare).
 	 */
-	public const MAX_NF_STATEMENTS = 5;
+	public const MAX_NFIELDS_STATEMENTS = 5;
 
 	/**
 	 * Default timed runs per query and store; the median is used.
@@ -197,7 +197,7 @@ final class SpikeBenchmark {
 	 * Run every query in both stores.
 	 *
 	 * @param Pivot $pivot Prepared pivot.
-	 * @return array<int,array{query:string,acf_ms:float,nf_ms:float,speedup:float,same:bool,found:int,nf_sql:int,detail:string}>
+	 * @return array<int,array{query:string,acf_ms:float,nfields_ms:float,speedup:float,same:bool,found:int,nfields_sql:int,detail:string}>
 	 */
 	public function run( Pivot $pivot ): array {
 		$spike = new SpikeQuery( $this->db, $pivot );
@@ -225,17 +225,17 @@ final class SpikeBenchmark {
 			}
 			sort( $a );
 			sort( $n );
-			$acf_ms = $a[ intdiv( $this->runs, 2 ) ];
-			$nf_ms  = $n[ intdiv( $this->runs, 2 ) ];
-			$out[]  = array(
-				'query'   => $label,
-				'acf_ms'  => $acf_ms,
-				'nf_ms'   => $nf_ms,
-				'speedup' => $nf_ms > 0 ? $acf_ms / $nf_ms : 0.0,
-				'same'    => null !== $nf && self::equivalent( $acf, $nf, isset( $args['meta_key'] ) ? 'meta' : 'date' ),
-				'found'   => $acf['found_posts'],
-				'nf_sql'  => $stmts,
-				'detail'  => $nf === $acf ? '' : ( null !== $nf && self::equivalent( $acf, $nf, isset( $args['meta_key'] ) ? 'meta' : 'date' ) ? 'tie order differs (tolerated). ' : '' ) . 'ACF ' . wp_json_encode( $acf ) . ' NF ' . wp_json_encode( $nf ),
+			$acf_ms     = $a[ intdiv( $this->runs, 2 ) ];
+			$nfields_ms = $n[ intdiv( $this->runs, 2 ) ];
+			$out[]      = array(
+				'query'       => $label,
+				'acf_ms'      => $acf_ms,
+				'nfields_ms'  => $nfields_ms,
+				'speedup'     => $nfields_ms > 0 ? $acf_ms / $nfields_ms : 0.0,
+				'same'        => null !== $nf && self::equivalent( $acf, $nf, isset( $args['meta_key'] ) ? 'meta' : 'date' ),
+				'found'       => $acf['found_posts'],
+				'nfields_sql' => $stmts,
+				'detail'      => $nf === $acf ? '' : ( null !== $nf && self::equivalent( $acf, $nf, isset( $args['meta_key'] ) ? 'meta' : 'date' ) ? 'tie order differs (tolerated). ' : '' ) . 'ACF ' . wp_json_encode( $acf ) . ' NF ' . wp_json_encode( $nf ),
 			);
 		}
 		return $out;
@@ -282,12 +282,12 @@ final class SpikeBenchmark {
 	/**
 	 * Markdown table of results.
 	 *
-	 * @param array<int,array{query:string,acf_ms:float,nf_ms:float,speedup:float,same:bool,found:int,nf_sql:int,detail:string}> $rows Results.
+	 * @param array<int,array{query:string,acf_ms:float,nfields_ms:float,speedup:float,same:bool,found:int,nfields_sql:int,detail:string}> $rows Results.
 	 */
 	public static function markdown( array $rows ): string {
 		$md = "| Query | Matches | ACF (stock) ms | NF ms | Speed-up | NF SQL | Same result |\n| --- | --- | --- | --- | --- | --- | --- |\n";
 		foreach ( $rows as $r ) {
-			$md .= sprintf( "| %s | %d | %.2f | %.2f | %.1fx | %d | %s |\n", $r['query'], $r['found'], $r['acf_ms'], $r['nf_ms'], $r['speedup'], $r['nf_sql'], $r['same'] ? 'yes' : '**NO**' );
+			$md .= sprintf( "| %s | %d | %.2f | %.2f | %.1fx | %d | %s |\n", $r['query'], $r['found'], $r['acf_ms'], $r['nfields_ms'], $r['speedup'], $r['nfields_sql'], $r['same'] ? 'yes' : '**NO**' );
 		}
 		return $md;
 	}

@@ -24,10 +24,10 @@ import {
 	valueText,
 } from './aiBulkHelpers';
 
-const PATH = '/nf/v1/admin/tools/ai-bulk';
+const PATH = '/nfields/v1/admin/tools/ai-bulk';
 
 /** The last run, so that a reload finds it again. */
-const REMEMBER = 'nf-ai-bulk-run';
+const REMEMBER = 'nfields-ai-bulk-run';
 
 const remembered = () => {
 	try {
@@ -58,15 +58,15 @@ const EMPTY = {
 
 function DryRun( { rows } ) {
 	return (
-		<div className="nf-tools__job">
-			<p className="nf-tools__status">
+		<div className="nfields-tools__job">
+			<p className="nfields-tools__status">
 				{ __(
 					'Preview: nothing has been saved.',
 					'normalized-fields'
 				) }
 			</p>
 			{ rows.length === 0 && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
 						'There are no posts of this type.',
 						'normalized-fields'
@@ -85,7 +85,7 @@ function DryRun( { rows } ) {
 								) }
 						</strong>
 						{ row.error ? (
-							<p className="nf-muted">{ row.error }</p>
+							<p className="nfields-muted">{ row.error }</p>
 						) : (
 							<dl>
 								{ Object.entries( row.values ?? {} ).map(
@@ -101,7 +101,7 @@ function DryRun( { rows } ) {
 							</dl>
 						) }
 						{ row.skipped?.length > 0 && ! row.error && (
-							<p className="nf-muted">
+							<p className="nfields-muted">
 								{ sprintf(
 									/* translators: %s: field names. */
 									__(
@@ -122,17 +122,17 @@ function DryRun( { rows } ) {
 function Run( { view, busy, onAct } ) {
 	const actions = actionsFor( view );
 	let tone = 'success';
-	if ( view.message && view.stopped.startsWith( 'nf_ai_' ) ) {
+	if ( view.message && view.stopped.startsWith( 'nfields_ai_' ) ) {
 		tone = 'warning';
 	}
 	return (
-		<div className={ `nf-tools__job nf-tools__job--${ tone }` }>
-			<p className="nf-tools__status">
+		<div className={ `nfields-tools__job nfields-tools__job--${ tone }` }>
+			<p className="nfields-tools__status">
 				{ isWorking( view ) && <Spinner /> }
 				{ progressText( view.progress ) }
 			</p>
 			{ view.message && <p role="status">{ view.message }</p> }
-			<div className="nf-tools__row">
+			<div className="nfields-tools__row">
 				{ actions.pause && (
 					<Button
 						variant="secondary"
@@ -313,7 +313,7 @@ export default function AiBulkPanel() {
 	let body;
 	if ( failed ) {
 		body = (
-			<p className="nf-muted" role="alert">
+			<p className="nfields-muted" role="alert">
 				{ __(
 					'AI bulk fill could not be loaded. Reload the page to try again.',
 					'normalized-fields'
@@ -324,7 +324,7 @@ export default function AiBulkPanel() {
 		body = <Spinner />;
 	} else if ( types.length === 0 ) {
 		body = (
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'Turn on AI features and allow a post type in the AI settings first.',
 					'normalized-fields'
@@ -354,12 +354,12 @@ export default function AiBulkPanel() {
 					onChange={ ( postType ) => set( { postType, fields: [] } ) }
 				/>
 				{ form.postType && (
-					<fieldset className="nf-tools__fieldset">
+					<fieldset className="nfields-tools__fieldset">
 						<legend>
 							{ __( 'Fields to fill', 'normalized-fields' ) }
 						</legend>
 						{ available.length === 0 && (
-							<p className="nf-muted">
+							<p className="nfields-muted">
 								{ __(
 									'No fields can be filled for this post type (it needs a post with fields).',
 									'normalized-fields'
@@ -396,7 +396,7 @@ export default function AiBulkPanel() {
 					onChange={ ( template ) => set( { template } ) }
 				/>
 				{ available.length > 0 && (
-					<div className="nf-tools__row">
+					<div className="nfields-tools__row">
 						{ available.map( ( field ) => (
 							<Button
 								key={ field.name }
@@ -420,7 +420,7 @@ export default function AiBulkPanel() {
 						) ) }
 					</div>
 				) }
-				<div className="nf-tools__row">
+				<div className="nfields-tools__row">
 					<TextControl
 						__next40pxDefaultSize
 						type="number"
@@ -456,7 +456,7 @@ export default function AiBulkPanel() {
 					checked={ form.overwrite }
 					onChange={ ( overwrite ) => set( { overwrite } ) }
 				/>
-				<div className="nf-tools__row">
+				<div className="nfields-tools__row">
 					<Button
 						variant="secondary"
 						isBusy={ busy }
@@ -477,7 +477,7 @@ export default function AiBulkPanel() {
 						{ __( 'Start the run', 'normalized-fields' ) }
 					</Button>
 				</div>
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
 						'A run sends post text to your AI provider and works in the background, so it moves as often as WordPress cron runs.',
 						'normalized-fields'
@@ -491,13 +491,13 @@ export default function AiBulkPanel() {
 
 	return (
 		<section
-			className="nf-card nf-tools__panel"
-			aria-labelledby="nf-tools-ai-bulk"
+			className="nfields-card nfields-tools__panel"
+			aria-labelledby="nfields-tools-ai-bulk"
 		>
-			<h2 id="nf-tools-ai-bulk" className="nf-settings__title">
+			<h2 id="nfields-tools-ai-bulk" className="nfields-settings__title">
 				{ __( 'Fill fields with AI', 'normalized-fields' ) }
 			</h2>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'Fill chosen fields on many posts from a template. Preview five posts first; nothing is saved until you start the run.',
 					'normalized-fields'

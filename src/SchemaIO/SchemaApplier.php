@@ -7,13 +7,13 @@
 
 declare(strict_types=1);
 
-namespace NF\SchemaIO;
+namespace NFields\SchemaIO;
 
-use NF\Collections\CollectionRepository;
-use NF\Acf\FieldRegistrar;
-use NF\Collections\CollectionSanitizer;
-use NF\Install\Upgrader;
-use NF\Plugin;
+use NFields\Collections\CollectionRepository;
+use NFields\Acf\FieldRegistrar;
+use NFields\Collections\CollectionSanitizer;
+use NFields\Install\Upgrader;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -57,13 +57,13 @@ final class SchemaApplier {
 	 */
 	public function apply( array $incoming, array $modes = array(), string $fallback = 'update', bool $dryRun = false, bool $allowDataChanges = false ): array|\WP_Error {
 		if ( ! in_array( $fallback, self::MODES, true ) ) {
-			return new \WP_Error( 'nf_schema_mode', __( 'The mode must be create, update, replace or skip.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_schema_mode', __( 'The mode must be create, update, replace or skip.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( ! Plugin::standalone() ) {
-			return new \WP_Error( 'nf_schema_acf', __( 'ACF holds the collections on this site. Import works when ACF is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_schema_acf', __( 'ACF holds the collections on this site. Import works when ACF is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		if ( ! $dryRun && ! Upgrader::isCurrent() ) {
-			return new \WP_Error( 'nf_schema_behind', __( 'The database needs an update first. Update the NF database, then import again.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_schema_behind', __( 'The database needs an update first. Update the NF database, then import again.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$site  = $this->repository->all();
 		$diff  = SchemaDiff::compare( $incoming, $site, $this->counter );
@@ -124,7 +124,7 @@ final class SchemaApplier {
 				throw new \RuntimeException( 'The collections could not be stored.' );
 			}
 			try {
-				nf_db()->transaction(
+				nfields_db()->transaction(
 					function () use ( $write, $byKey ): bool {
 						foreach ( $write as $key => $clean ) {
 							self::retype( $clean, (array) ( $byKey[ $key ]['type_changes'] ?? array() ) );
@@ -133,7 +133,7 @@ final class SchemaApplier {
 						return true;
 					}
 				);
-				\NF\Storage\ValueCache::reset( nf_db() ); // Once more, now that the changes are committed.
+				\NFields\Storage\ValueCache::reset( nfields_db() ); // Once more, now that the changes are committed.
 			} catch ( \Throwable $e ) {
 				// The data step rolled back: put the old definitions back, so they still match the stored values.
 				$this->repository->replaceAll( $before );
@@ -141,7 +141,7 @@ final class SchemaApplier {
 			}
 			foreach ( $write as $clean ) {
 				/** This action is documented in src/Collections/CollectionRepository.php. */
-				do_action( 'nf/collections/saved', $clean ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				do_action( 'nfields/collections/saved', $clean ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			}
 		}
 		return array(
@@ -186,22 +186,22 @@ final class SchemaApplier {
 	public static function merge( array $file, array $site ): array {
 		$fields = self::mergeFields( (array) ( $file['fields'] ?? array() ), (array) ( $site['fields'] ?? array() ) );
 		$moved  = array_flip( self::keys( (array) ( $file['fields'] ?? array() ) ) );
-		$nf     = self::nf( $site, $file );
-		return array_merge( $site, $file, null === $nf ? array() : array( 'nf' => $nf ), array( 'fields' => self::dropMoved( $fields, $moved, (array) ( $file['fields'] ?? array() ) ) ) );
+		$nf     = self::nfields( $site, $file );
+		return array_merge( $site, $file, null === $nf ? array() : array( 'nfields' => $nf ), array( 'fields' => self::dropMoved( $fields, $moved, (array) ( $file['fields'] ?? array() ) ) ) );
 	}
 
 	/**
-	 * The `nf` settings of a field or collection: the file's, over the site's.
+	 * The `nfields` settings of a field or collection: the file's, over the site's.
 	 *
 	 * @param array<string,mixed> $site Site.
 	 * @param array<string,mixed> $file File.
 	 * @return array<string,mixed>|null Null when neither holds any.
 	 */
-	private static function nf( array $site, array $file ): ?array {
-		if ( ! is_array( $site['nf'] ?? null ) || ! is_array( $file['nf'] ?? null ) ) {
+	private static function nfields( array $site, array $file ): ?array {
+		if ( ! is_array( $site['nfields'] ?? null ) || ! is_array( $file['nfields'] ?? null ) ) {
 			return null; // One side alone: the plain merge gives the right result.
 		}
-		return array_merge( $site['nf'], $file['nf'] );
+		return array_merge( $site['nfields'], $file['nfields'] );
 	}
 
 	/**
@@ -229,10 +229,10 @@ final class SchemaApplier {
 				$before = $have[ $key ];
 				$subs   = self::mergeFields( (array) ( $field['sub_fields'] ?? array() ), (array) ( $before['sub_fields'] ?? array() ) );
 				unset( $before['sub_fields'], $field['sub_fields'] );
-				$nf    = self::nf( $before, $field );
+				$nf    = self::nfields( $before, $field );
 				$field = array_merge( $before, $field );
 				if ( null !== $nf ) {
-					$field['nf'] = $nf;
+					$field['nfields'] = $nf;
 				}
 				if ( array() !== $subs ) {
 					$field['sub_fields'] = $subs;
@@ -306,7 +306,7 @@ final class SchemaApplier {
 		}
 		$clean['key'] = $key;
 		if ( ! self::restore( (array) $clean['fields'], (array) ( $group['fields'] ?? array() ), $restored ) ) {
-			return new \WP_Error( 'nf_schema_fields', __( 'The fields could not be read.', 'normalized-fields' ) );
+			return new \WP_Error( 'nfields_schema_fields', __( 'The fields could not be read.', 'normalized-fields' ) );
 		}
 		$clean['fields'] = $restored;
 		return $clean;

@@ -37,7 +37,7 @@ const TAXONOMY_FORMAT_LABELS = {
 };
 
 export const site = () =>
-	( typeof window !== 'undefined' && window.nfAdmin?.site ) || {};
+	( typeof window !== 'undefined' && window.nfieldsAdmin?.site ) || {};
 
 // Token field over a list of site choices (post types, roles). Tokens show labels; the stored value is the slug.
 export function SlugTokens( { label, help, choices, value, onChange } ) {
@@ -106,7 +106,7 @@ export function MediaRestrictions( { field, onChange } ) {
 	const number = ( key, label, extra = {} ) =>
 		numberInput( field, onChange, key, label, extra );
 	return (
-		<div className="nf-settings__grid">
+		<div className="nfields-settings__grid">
 			{ field.type !== 'file' && (
 				<>
 					{ number(

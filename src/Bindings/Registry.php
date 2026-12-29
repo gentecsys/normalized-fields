@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Bindings;
+namespace NFields\Bindings;
 
 /**
  * Adds attributes to core's supported-attributes filter for a block type. Core's filter name is used only here.
@@ -27,7 +27,7 @@ final class Registry {
 	private array $added = array();
 
 	/**
-	 * Hook the `nf.bindable` key of block.json.
+	 * Hook the `nfields.bindable` key of block.json.
 	 *
 	 * @return void
 	 */
@@ -36,13 +36,13 @@ final class Registry {
 	}
 
 	/**
-	 * Read `nf.bindable` from block.json metadata when a block type is registered.
+	 * Read `nfields.bindable` from block.json metadata when a block type is registered.
 	 *
 	 * @param array<string,mixed> $metadata Parsed block.json.
 	 * @return array<string,mixed>
 	 */
 	public function fromMetadata( array $metadata ): array {
-		$nf   = $metadata['nf'] ?? null;
+		$nf   = $metadata['nfields'] ?? null;
 		$name = $metadata['name'] ?? null;
 		if ( is_array( $nf ) && is_array( $nf['bindable'] ?? null ) && is_string( $name ) && '' !== $name ) {
 			$declared = is_array( $metadata['attributes'] ?? null ) ? array_keys( $metadata['attributes'] ) : array();
@@ -68,7 +68,7 @@ final class Registry {
 	}
 
 	/**
-	 * Attributes of a block that suit one field, after the `nf/bindings/attributes` filter.
+	 * Attributes of a block that suit one field, after the `nfields/bindings/attributes` filter.
 	 *
 	 * @param string              $block_type Block name.
 	 * @param array<string,mixed> $field      Field definition.
@@ -86,7 +86,7 @@ final class Registry {
 		 * @param string   $block_type Block name.
 		 * @param array    $field      Field definition.
 		 */
-		$filtered = apply_filters( 'nf/bindings/attributes', $attributes, $block_type, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$filtered = apply_filters( 'nfields/bindings/attributes', $attributes, $block_type, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return is_array( $filtered ) ? array_values( array_map( 'strval', $filtered ) ) : $attributes;
 	}
 
@@ -126,7 +126,7 @@ final class Registry {
 	 */
 	private function misuse( string $message ): void {
 		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-			_doing_it_wrong( 'nf_register_bindable_attributes', esc_html( $message ), '1.0.0' );
+			_doing_it_wrong( 'nfields_register_bindable_attributes', esc_html( $message ), '1.0.0' );
 		}
 	}
 }

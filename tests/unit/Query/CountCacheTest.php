@@ -5,21 +5,21 @@
  * @package NF
  */
 
-use NF\Pivot\Pivot;
-use NF\Query\Builder;
-use NF\Query\CountCache;
-use NF\Query\QueryContext;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Query\Builder;
+use NFields\Query\CountCache;
+use NFields\Query\QueryContext;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Totals stay exact across writes whether served from the cache or the rollup.
  */
 class CountCacheTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_cc_event';
+	private const TYPE = 'nfields_cc_event';
 
 	/**
 	 * Store.
@@ -63,11 +63,11 @@ class CountCacheTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t34b%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t34b%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t34b_price', 'ccprice', DataTable::Int );
@@ -75,7 +75,7 @@ class CountCacheTest extends WP_UnitTestCase {
 		$this->pivot    = new Pivot( $db, $fields, $this->store );
 		$this->pivot_id = $this->pivot->setId( ObjectType::Post, self::TYPE );
 		$this->clean();
-		delete_option( 'nf_counts_ready_' . $this->pivot_id );
+		delete_option( 'nfields_counts_ready_' . $this->pivot_id );
 		$this->pivot->assignSlot( $this->pivot_id, 'field_t34b_price', 'i1' );
 		$this->context = new QueryContext( $db, $this->pivot, $this->pivot->dictionary() );
 	}
@@ -96,8 +96,8 @@ class CountCacheTest extends WP_UnitTestCase {
 	 * Delete pivot data of the test set.
 	 */
 	private function clean(): void {
-		$db = nf_db();
-		foreach ( array( 'nf_pivot', 'nf_pivot_slots', 'nf_count' ) as $t ) {
+		$db = nfields_db();
+		foreach ( array( 'nfields_pivot', 'nfields_pivot_slots', 'nfields_count' ) as $t ) {
 			$db->execute( 'DELETE FROM ' . $db->table( $t ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		}
 	}
@@ -152,8 +152,8 @@ class CountCacheTest extends WP_UnitTestCase {
 		$this->pivot->rebuildCounts( $this->pivot_id );
 		$this->assertTrue( $this->pivot->countsReady( $this->pivot_id ) );
 		$this->assertSame( 2, $this->q()->count() );
-		$db = nf_db();
-		$db->execute( 'UPDATE ' . $db->table( 'nf_count' ) . " SET n = n + 10 WHERE pivot_id = ? AND dim = '*'", array( $this->pivot_id ) );
+		$db = nfields_db();
+		$db->execute( 'UPDATE ' . $db->table( 'nfields_count' ) . " SET n = n + 10 WHERE pivot_id = ? AND dim = '*'", array( $this->pivot_id ) );
 		$this->assertGreaterThan( 2, $this->q()->count(), 'the rollup answers, not the live statement' );
 		$this->pivot->rebuildCounts( $this->pivot_id );
 		$this->make( 3 );
@@ -178,11 +178,11 @@ class CountCacheTest extends WP_UnitTestCase {
 		$this->make( 1 );
 		$this->pivot->rebuildCounts( $this->pivot_id );
 		wp_set_current_user( 0 );
-		$db     = nf_db();
+		$db     = nfields_db();
 		$snap   = fn() => array(
-			$db->select( 'SELECT COALESCE(SUM(n),0) AS c FROM ' . $db->table( 'nf_count' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) ),
-			$db->select( 'SELECT write_version FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) ),
-			$db->select( 'SELECT COUNT(*) AS c FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) ),
+			$db->select( 'SELECT COALESCE(SUM(n),0) AS c FROM ' . $db->table( 'nfields_count' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) ),
+			$db->select( 'SELECT write_version FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) ),
+			$db->select( 'SELECT COUNT(*) AS c FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) ),
 		);
 		$before = $snap();
 		$this->q()->count();

@@ -1,6 +1,6 @@
 /**
- * Pure helpers of the Query Loop inspector. The block saves the settings as `query.nf`, in the grammar of
- * `nf/v1/query`: `where[field][op]=value`, `orderby` and `order`.
+ * Pure helpers of the Query Loop inspector. The block saves the settings as `query.nfields`, in the grammar of
+ * `nfields/v1/query`: `where[field][op]=value`, `orderby` and `order`.
  */
 
 /** Comparison operators the inspector offers (grammar of `where`). */
@@ -20,13 +20,13 @@ export function newCondition( field = '' ) {
 }
 
 /**
- * Turn the inspector's conditions and sort into the `nf` attribute. Incomplete conditions (no field or no value)
+ * Turn the inspector's conditions and sort into the `nfields` attribute. Incomplete conditions (no field or no value)
  * are skipped, and an empty result is `undefined` so the attribute is not saved at all.
  *
  * @param {Array}  conditions Conditions: `{ field, op, value }`.
  * @param {string} orderby    Sort field, or empty for the block's own sort.
  * @param {string} order      `asc` or `desc`.
- * @return {?Object} The `nf` attribute, or undefined.
+ * @return {?Object} The `nfields` attribute, or undefined.
  */
 export function buildNf( conditions, orderby = '', order = 'asc' ) {
 	const where = {};
@@ -47,27 +47,29 @@ export function buildNf( conditions, orderby = '', order = 'asc' ) {
 		}
 		where[ c.field ] = { ...( where[ c.field ] ?? {} ), [ op ]: saved };
 	}
-	const nf = {};
+	const nfields = {};
 	if ( Object.keys( where ).length ) {
-		nf.where = where;
+		nfields.where = where;
 	}
 	if ( orderby ) {
-		nf.orderby = orderby;
-		nf.order = order === 'desc' ? 'desc' : 'asc';
+		nfields.orderby = orderby;
+		nfields.order = order === 'desc' ? 'desc' : 'asc';
 	}
-	return Object.keys( nf ).length ? nf : undefined;
+	return Object.keys( nfields ).length ? nfields : undefined;
 }
 
 /**
- * Read the `nf` attribute back into inspector state.
+ * Read the `nfields` attribute back into inspector state.
  *
- * @param {?Object} nf The saved attribute.
+ * @param {?Object} nfields The saved attribute.
  * @return {{conditions: Array, orderby: string, order: string}} State.
  */
-export function parseNf( nf ) {
+export function parseNf( nfields ) {
 	const conditions = [];
 	const where =
-		nf && typeof nf.where === 'object' && nf.where ? nf.where : {};
+		nfields && typeof nfields.where === 'object' && nfields.where
+			? nfields.where
+			: {};
 	for ( const [ field, ops ] of Object.entries( where ) ) {
 		for ( const [ op, value ] of Object.entries( ops ?? {} ) ) {
 			const text = String( value );
@@ -80,15 +82,15 @@ export function parseNf( nf ) {
 	}
 	return {
 		conditions,
-		orderby: typeof nf?.orderby === 'string' ? nf.orderby : '',
-		order: nf?.order === 'desc' ? 'desc' : 'asc',
+		orderby: typeof nfields?.orderby === 'string' ? nfields.orderby : '',
+		order: nfields?.order === 'desc' ? 'desc' : 'asc',
 	};
 }
 
 /**
  * The post type entry of the data the server hands the editor.
  *
- * @param {Array}  postTypes `window.nfQueryLoop.postTypes`.
+ * @param {Array}  postTypes `window.nfieldsQueryLoop.postTypes`.
  * @param {string} name      Post type name.
  * @return {?Object} Entry or null.
  */
@@ -104,8 +106,8 @@ export function typeEntry( postTypes, name ) {
  */
 export function variationFor( type ) {
 	return {
-		name: `nf-query-${ type.name }`,
-		namespace: `nf/query-${ type.name }`,
+		name: `nfields-query-${ type.name }`,
+		namespace: `nfields/query-${ type.name }`,
 		query: {
 			perPage: 3,
 			pages: 0,
@@ -118,7 +120,7 @@ export function variationFor( type ) {
 			exclude: [],
 			sticky: '',
 			inherit: false,
-			nf: {},
+			nfields: {},
 		},
 	};
 }
@@ -128,9 +130,9 @@ export function variationFor( type ) {
  * them (they would otherwise empty the loop and, without filterable fields, leave no panel to remove them).
  *
  * @param {Object} query The block's `query` attribute.
- * @return {Object} The query without `nf`.
+ * @return {Object} The query without `nfields`.
  */
 export function withoutNf( query ) {
-	const { nf, ...rest } = query ?? {};
+	const { nfields, ...rest } = query ?? {};
 	return rest;
 }

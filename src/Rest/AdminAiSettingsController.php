@@ -1,21 +1,21 @@
 <?php
 /**
- * `GET|PUT /nf/v1/admin/ai/settings`: the AI settings and the call log, for the Settings screen.
+ * `GET|PUT /nfields/v1/admin/ai/settings`: the AI settings and the call log, for the Settings screen.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Ai\AiSettings;
-use NF\Ai\CallLog;
-use NF\Ai\CoreModel;
-use NF\Core\PluginSettings;
+use NFields\Ai\AiSettings;
+use NFields\Ai\CallLog;
+use NFields\Ai\CoreModel;
+use NFields\Core\PluginSettings;
 
 /**
- * Administrators only. Reads and saves the `nf_ai_settings` option and the AI agents' write switch, and lists the latest
+ * Administrators only. Reads and saves the `nfields_ai_settings` option and the AI agents' write switch, and lists the latest
  * call-log entries. The log holds no prompts or values.
  */
 final class AdminAiSettingsController {

@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Bench\AcfMeta;
-use NF\Plugin;
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
+use NFields\Bench\AcfMeta;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
 
 final class ScenarioCorpus {
 
@@ -109,22 +109,22 @@ final class ScenarioCorpus {
 	}
 
 	/**
-	 * Run the corpus queries through nf_query() and return IDs, order and totals, restricted to the corpus posts.
+	 * Run the corpus queries through nfields_query() and return IDs, order and totals, restricted to the corpus posts.
 	 *
 	 * @param int[] $ids Corpus post IDs, in post-number order.
 	 * @return array<string,mixed>
 	 */
 	public static function query_results( array $ids ): array {
 		self::prepare_pivot( $ids );
-		$post_type = \NF\Bench\Dataset::POST_TYPE;
+		$post_type = \NFields\Bench\Dataset::POST_TYPE;
 		$keep      = static fn( array $found ): array => array_values( array_map( 'intval', array_intersect( $found, $ids ) ) );
 		return array(
-			'order_desc' => $keep( nf_query( $post_type )->orderBy( 'capacity', 'DESC' )->limit( 100000 )->ids() ),
-			'order_asc'  => $keep( nf_query( $post_type )->orderBy( 'capacity', 'ASC' )->limit( 100000 )->ids() ),
-			'between'    => $keep( nf_query( $post_type )->whereBetween( 'capacity', array( 301, 302 ) )->orderBy( 'capacity', 'ASC' )->ids() ),
-			'equals'     => $keep( nf_query( $post_type )->where( 'capacity', '=', 300 )->ids() ),
-			'venue'      => $keep( nf_query( $post_type )->where( 'venue', '=', 'Venue 1 Cafe' )->ids() ),
-			'total'      => nf_query( $post_type )->whereBetween( 'capacity', array( 300, 302 ) )->count() >= count( $ids ),
+			'order_desc' => $keep( nfields_query( $post_type )->orderBy( 'capacity', 'DESC' )->limit( 100000 )->ids() ),
+			'order_asc'  => $keep( nfields_query( $post_type )->orderBy( 'capacity', 'ASC' )->limit( 100000 )->ids() ),
+			'between'    => $keep( nfields_query( $post_type )->whereBetween( 'capacity', array( 301, 302 ) )->orderBy( 'capacity', 'ASC' )->ids() ),
+			'equals'     => $keep( nfields_query( $post_type )->where( 'capacity', '=', 300 )->ids() ),
+			'venue'      => $keep( nfields_query( $post_type )->where( 'venue', '=', 'Venue 1 Cafe' )->ids() ),
+			'total'      => nfields_query( $post_type )->whereBetween( 'capacity', array( 300, 302 ) )->count() >= count( $ids ),
 		);
 	}
 
@@ -135,8 +135,8 @@ final class ScenarioCorpus {
 	 * @return void
 	 */
 	private static function prepare_pivot( array $ids ): void {
-		$pivot = new \NF\Pivot\Pivot( Plugin::db(), Plugin::fields(), Plugin::store() );
-		$set   = $pivot->setId( ObjectType::Post, \NF\Bench\Dataset::POST_TYPE );
+		$pivot = new \NFields\Pivot\Pivot( Plugin::db(), Plugin::fields(), Plugin::store() );
+		$set   = $pivot->setId( ObjectType::Post, \NFields\Bench\Dataset::POST_TYPE );
 		$pivot->assignSlot( $set, AcfMeta::key( 'capacity' ), 'n1' );
 		$pivot->assignSlot( $set, AcfMeta::key( 'venue' ), 's1' );
 		foreach ( $ids as $id ) {
@@ -163,7 +163,7 @@ final class ScenarioCorpus {
 	}
 
 	/**
-	 * What nf_query() must return for the corpus posts, given their IDs in post-number order.
+	 * What nfields_query() must return for the corpus posts, given their IDs in post-number order.
 	 *
 	 * @param int[] $ids Corpus post IDs.
 	 * @return array<string,mixed>

@@ -101,7 +101,7 @@ acf_add_local_field( [
 	'label'        => 'Seats',
 	'type'         => 'number',
 	'show_in_rest' => 1,
-	'nf'           => [ 'rest_filterable' => 1 ],
+	'nfields'           => [ 'rest_filterable' => 1 ],
 ] );
 ```
 

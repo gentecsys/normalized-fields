@@ -9,25 +9,25 @@ declare(strict_types=1);
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing,WordPress.DB.SlowDBQuery,Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid,Generic.Commenting.DocComment.MissingShort
 
-use NF\Pivot\Pivot;
-use NF\Query\DecimalCast;
-use NF\Query\PreQuery;
-use NF\Query\QueryContext;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Query\DecimalCast;
+use NFields\Query\PreQuery;
+use NFields\Query\QueryContext;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Same values in `wp_postmeta` (key `dccore`, core's answer) and in NF (field `dcprice`).
  *
- * @covers \NF\Query\ArgsTranslator
- * @covers \NF\Query\DecimalCast
- * @covers \NF\Query\QueryContext
+ * @covers \NFields\Query\ArgsTranslator
+ * @covers \NFields\Query\DecimalCast
+ * @covers \NFields\Query\QueryContext
  */
 final class DecimalParityTest extends WP_UnitTestCase {
 
-	private const TYPE   = 'nf_dc_item';
+	private const TYPE   = 'nfields_dc_item';
 	private const VALUES = array( '-2.675', '-1.5', '-0.5', '-0.4', '0', '0.4', '0.5', '1', '1.5', '2', '2.675', '3.99', '250' );
 
 	/** @var Store */
@@ -41,18 +41,18 @@ final class DecimalParityTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t33a2%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t33a2%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t33a2_price', 'dcprice', DataTable::Dec );
 		$this->store = new Store( $db, $fields );
 		$pivot       = new Pivot( $db, $fields, $this->store );
 		$pid         = $pivot->setId( ObjectType::Post, self::TYPE );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
 		foreach ( self::VALUES as $i => $v ) {
 			$id              = self::factory()->post->create( array( 'post_type' => self::TYPE ) );
 			$this->ids[ $i ] = $id;
@@ -68,7 +68,7 @@ final class DecimalParityTest extends WP_UnitTestCase {
 		remove_filter( 'posts_pre_query', array( $this->hook, 'answer' ), 10 );
 		remove_filter( 'found_posts_query', array( $this->hook, 'foundPostsQuery' ), 10 );
 		remove_filter( 'found_posts', array( $this->hook, 'foundPosts' ), 1 );
-		remove_all_filters( 'nf/query/exact_decimals' );
+		remove_all_filters( 'nfields/query/exact_decimals' );
 		foreach ( $this->ids as $id ) {
 			$this->store->deleteObject( ObjectType::Post, $id );
 			wp_delete_post( $id, true );
@@ -115,7 +115,7 @@ final class DecimalParityTest extends WP_UnitTestCase {
 	}
 
 	public function test_exact_filter_compares_stored_values(): void {
-		add_filter( 'nf/query/exact_decimals', '__return_true' );
+		add_filter( 'nfields/query/exact_decimals', '__return_true' );
 		$got  = $this->run_query( 'dcprice', array( 'value' => '2.5', 'compare' => '>=', 'type' => 'NUMERIC' ) );
 		$want = array();
 		foreach ( self::VALUES as $i => $v ) {

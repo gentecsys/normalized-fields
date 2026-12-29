@@ -7,13 +7,13 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
-use NF\Install\Upgrader;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Install\Upgrader;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  * Listens to ACF's value hooks and writes the same data to the NF store (write-both).
  *
  * ACF keeps writing wp_postmeta, so nothing visible changes. A failure here never breaks an ACF save;
- * it is reported through the `nf/bridge/error` action.
+ * it is reported through the `nfields/bridge/error` action.
  */
 final class Bridge {
 
@@ -85,11 +85,11 @@ final class Bridge {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/upgraded', array( $this, 'resyncAfterUpgrade' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/upgraded', array( $this, 'resyncAfterUpgrade' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
-			\WP_CLI::add_command( 'nf resync', array( $this, 'cliResync' ) );
+			\WP_CLI::add_command( 'nfields resync', array( $this, 'cliResync' ) );
 		}
-		if ( ! \NF\Plugin::standalone() ) {
+		if ( ! \NFields\Plugin::standalone() ) {
 			$this->mirror();
 		}
 	}
@@ -242,7 +242,7 @@ final class Bridge {
 			$this->store->setRows( $target[0], $target[1], (string) $field['key'], $rows );
 			$this->store->dropSameName( $target[0], $target[1], (string) $field['key'] );
 		} catch ( \Throwable $e ) {
-			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		return $value;
 	}
@@ -279,7 +279,7 @@ final class Bridge {
 			$this->store->set( $target[0], $target[1], $def->key, TypeMap::normalizeComposite( $field, $value ) );
 			$this->store->dropSameName( $target[0], $target[1], $def->key );
 		} catch ( \Throwable $e ) {
-			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		return $value;
 	}
@@ -337,7 +337,7 @@ final class Bridge {
 			}
 			$this->store->dropSameName( $target[0], $target[1], $def->key );
 		} catch ( \Throwable $e ) {
-			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		return $value;
 	}
@@ -373,7 +373,7 @@ final class Bridge {
 				$this->store->dropSameName( $target[0], $target[1], $def->key );
 			}
 		} catch ( \Throwable $e ) {
-			do_action( 'nf/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/bridge/error', $e, $field, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 	}
 
@@ -383,7 +383,7 @@ final class Bridge {
 	 * A logged-out GET or HEAD never writes (D-18); WP-CLI and WP-Cron are server-side and do.
 	 *
 	 * @return void
-	 * @throws \RuntimeException Caught per item and reported through `nf/bridge/error`; never escapes.
+	 * @throws \RuntimeException Caught per item and reported through `nfields/bridge/error`; never escapes.
 	 */
 	public function flush(): void {
 		// Cleared first: a failed or skipped re-sync is not retried within the request.
@@ -395,12 +395,12 @@ final class Bridge {
 		if ( $this->isAnonymousRead() ) {
 			return;
 		}
-		// Tables may be missing until the upgrade runs (admin button or wp nf upgrade); never create them here.
+		// Tables may be missing until the upgrade runs (admin button or wp nfields upgrade); never create them here.
 		if ( ! Upgrader::isCurrent() ) {
 			foreach ( $queue as [ $post_id ] ) {
 				$this->markResync( $post_id );
 			}
-			do_action( 'nf/bridge/schema_behind', $queue ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/bridge/schema_behind', $queue ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return;
 		}
 		foreach ( $queue as [ $post_id, $series ] ) {
@@ -426,14 +426,14 @@ final class Bridge {
 				$rows = $this->readRows( $post_id, $name, $def );
 				$this->store->setRows( $target[0], $target[1], $def->key, $rows );
 			} catch ( \Throwable $e ) {
-				do_action( 'nf/bridge/error', $e, $series, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				do_action( 'nfields/bridge/error', $e, $series, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			}
 		}
 	}
 
 	/**
 	 * Whether NF's schema is behind this code. Then the write is skipped (no DDL, no NF table write),
-	 * a re-sync is recorded and `nf/bridge/schema_behind` fires.
+	 * a re-sync is recorded and `nfields/bridge/schema_behind` fires.
 	 *
 	 * @param mixed               $post_id ACF post ID.
 	 * @param array<string,mixed> $field   Field.
@@ -444,7 +444,7 @@ final class Bridge {
 			return false;
 		}
 		$this->markResync( $post_id );
-		do_action( 'nf/bridge/schema_behind', array( array( $post_id, $field ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/bridge/schema_behind', array( array( $post_id, $field ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return true;
 	}
 
@@ -454,7 +454,7 @@ final class Bridge {
 	public const RESYNC_LIST_MAX = 5000;
 
 	/**
-	 * Objects re-synced per call when the upgrade ran from wp-admin; `wp nf resync` does the rest.
+	 * Objects re-synced per call when the upgrade ran from wp-admin; `wp nfields resync` does the rest.
 	 */
 	public const RESYNC_ADMIN_BATCH = 200;
 
@@ -493,11 +493,11 @@ final class Bridge {
 	}
 
 	/**
-	 * Action `nf/upgraded`: re-copy, from ACF, the objects whose writes were skipped while the schema was behind.
+	 * Action `nfields/upgraded`: re-copy, from ACF, the objects whose writes were skipped while the schema was behind.
 	 *
 	 * Only while ACF is active: a site that has moved to NF no longer writes through ACF, so there is nothing to
 	 * copy, and the flag is dropped. From wp-admin a batch of RESYNC_ADMIN_BATCH objects runs; the notice asks
-	 * for `wp nf resync` when more remain.
+	 * for `wp nfields resync` when more remain.
 	 *
 	 * @return void
 	 */
@@ -515,7 +515,7 @@ final class Bridge {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf resync
+	 *     wp nfields resync
 	 *
 	 * @param string[]             $args       Positional arguments.
 	 * @param array<string,string> $assoc_args Options.
@@ -524,7 +524,7 @@ final class Bridge {
 	public function cliResync( array $args = array(), array $assoc_args = array() ): void {
 		unset( $args );
 		if ( ! Upgrader::isCurrent() ) {
-			\WP_CLI::error( 'The NF schema is behind; run wp nf upgrade first.' );
+			\WP_CLI::error( 'The NF schema is behind; run wp nfields upgrade first.' );
 		}
 		if ( ! empty( $assoc_args['all'] ) ) {
 			$this->listAllPosts();
@@ -556,7 +556,7 @@ final class Bridge {
 		$kept    = array();
 		foreach ( $batch as $id ) {
 			if ( ! $this->resyncObject( ctype_digit( (string) $id ) ? (int) $id : (string) $id, $fields, $covered ) ) {
-				// Some of its values belong to fields this request doesn't load; keep it for wp nf resync.
+				// Some of its values belong to fields this request doesn't load; keep it for wp nfields resync.
 				$kept[] = $id;
 			}
 		}
@@ -600,7 +600,7 @@ final class Bridge {
 	}
 
 	/**
-	 * List every post with ACF values for a re-sync (`wp nf resync --all`), and clear the overflow mark.
+	 * List every post with ACF values for a re-sync (`wp nfields resync --all`), and clear the overflow mark.
 	 *
 	 * @return void
 	 */
@@ -657,7 +657,7 @@ final class Bridge {
 					try {
 						$this->store->delete( $target[0], $target[1], $known->key );
 					} catch ( \Throwable $e ) {
-						do_action( 'nf/bridge/error', $e, $field, $acf_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+						do_action( 'nfields/bridge/error', $e, $field, $acf_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 					}
 				}
 				continue;
@@ -705,7 +705,7 @@ final class Bridge {
 	/**
 	 * Count and announce a skipped write when this is a logged-out GET or HEAD (D-18).
 	 *
-	 * Nothing is queued or stored: NF catches up on the next trusted save or `wp nf resync`.
+	 * Nothing is queued or stored: NF catches up on the next trusted save or `wp nfields resync`.
 	 *
 	 * @param mixed               $post_id ACF post ID.
 	 * @param array<string,mixed> $field   Field.
@@ -716,7 +716,7 @@ final class Bridge {
 			return false;
 		}
 		++$this->skippedAnonymous;
-		do_action( 'nf/bridge/skipped_anonymous', $post_id, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/bridge/skipped_anonymous', $post_id, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return true;
 	}
 
@@ -829,13 +829,13 @@ final class Bridge {
 	/**
 	 * Read a Series' raw rows from ACF's meta.
 	 *
-	 * @param mixed                $post_id ACF post ID.
-	 * @param string               $name    Series name.
-	 * @param \NF\Storage\FieldDef $def     Series definition.
+	 * @param mixed                     $post_id ACF post ID.
+	 * @param string                    $name    Series name.
+	 * @param \NFields\Storage\FieldDef $def     Series definition.
 	 * @return array<int,array<string,mixed>>
 	 * @throws \RuntimeException When ACF holds no row count.
 	 */
-	private function readRows( mixed $post_id, string $name, \NF\Storage\FieldDef $def ): array {
+	private function readRows( mixed $post_id, string $name, \NFields\Storage\FieldDef $def ): array {
 		$read = $this->reader ?? static fn( $id, string $meta ) => function_exists( 'acf_get_metadata' ) ? acf_get_metadata( $id, $meta ) : null;
 		$raw  = $read( $post_id, $name );
 		if ( ! is_numeric( $raw ) ) {
@@ -858,11 +858,11 @@ final class Bridge {
 	/**
 	 * Normalise raw Series rows (keyed by sub-field key or name) for the store.
 	 *
-	 * @param \NF\Storage\FieldDef $def  Series definition.
-	 * @param array<mixed>         $value Raw rows.
+	 * @param \NFields\Storage\FieldDef $def  Series definition.
+	 * @param array<mixed>              $value Raw rows.
 	 * @return array<int,array<string,mixed>>
 	 */
-	private function normalizeRows( \NF\Storage\FieldDef $def, array $value ): array {
+	private function normalizeRows( \NFields\Storage\FieldDef $def, array $value ): array {
 		return TypeMap::normalizeRows( $this->fields->children( $def->id ), $value );
 	}
 

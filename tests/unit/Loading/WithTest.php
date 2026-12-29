@@ -5,14 +5,14 @@
  * @package NF
  */
 
-use NF\Loading\FieldLoader;
-use NF\Loading\Primer;
-use NF\Loading\ResultSetRegistry;
-use NF\Loading\With;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Loading\FieldLoader;
+use NFields\Loading\Primer;
+use NFields\Loading\ResultSetRegistry;
+use NFields\Loading\With;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * With::run() walks relation paths and fills the loader before output.
@@ -33,16 +33,16 @@ class WithTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		$db     = nf_db();
+		NFields\Install\Schema::install();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t35w%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t35w%' ) );
 		$fields->flush();
 		$fields->register( 'field_t35w_venue', 'venue', DataTable::Int );
 		$fields->register( 'field_t35w_city', 'city', DataTable::Str );
 		$this->store = new Store( $db, $fields );
 		add_filter(
-			'nf/loading/describe_field',
+			'nfields/loading/describe_field',
 			static function ( $field, array $q ) {
 				$map = array(
 					'venue' => array(
@@ -65,7 +65,7 @@ class WithTest extends WP_UnitTestCase {
 	 * Remove this test's rows.
 	 */
 	public function tear_down() {
-		remove_all_filters( 'nf/loading/describe_field' );
+		remove_all_filters( 'nfields/loading/describe_field' );
 		foreach ( array( 9201, 9202, 9301, 9302 ) as $id ) {
 			$this->store->deleteObject( ObjectType::Post, $id );
 		}
@@ -93,11 +93,11 @@ class WithTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The `nf_with` query var of a WP_Query runs the paths on its results.
+	 * The `nfields_with` query var of a WP_Query runs the paths on its results.
 	 *
 	 * @return void
 	 */
-	public function test_nf_with_query_var(): void {
+	public function test_nfields_with_query_var(): void {
 		$ids = self::factory()->post->create_many( 2 );
 		$this->store->set( ObjectType::Post, $ids[0], 'field_t35w_city', 'Oslo' );
 		$loader = new FieldLoader( $this->store, new ResultSetRegistry() );
@@ -105,8 +105,8 @@ class WithTest extends WP_UnitTestCase {
 		$with->register();
 		new WP_Query(
 			array(
-				'post__in' => $ids,
-				'nf_with'  => array( 'city' ),
+				'post__in'     => $ids,
+				'nfields_with' => array( 'city' ),
 			)
 		);
 		remove_filter( 'the_posts', array( $with, 'onPosts' ), 10 );
@@ -121,7 +121,7 @@ class WithTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_nf_with_on_get_posts(): void {
+	public function test_nfields_with_on_get_posts(): void {
 		$ids = self::factory()->post->create_many( 2 );
 		$this->store->set( ObjectType::Post, $ids[0], 'field_t35w_city', 'Oslo' );
 		$loader = new FieldLoader( $this->store, new ResultSetRegistry() );
@@ -130,18 +130,18 @@ class WithTest extends WP_UnitTestCase {
 		$loader->register();
 		get_posts(
 			array(
-				'post__in' => $ids,
-				'nf_with'  => array( 'city' ),
+				'post__in'     => $ids,
+				'nfields_with' => array( 'city' ),
 			)
 		);
 		$loader->get( $ids[1], 'field_t35w_venue' );
 		$this->assertTrue( $loader->has( $ids[0], 'field_t35w_city' ) );
 		remove_filter( 'the_posts', array( $with, 'onPosts' ), 10 );
 		remove_filter( 'posts_pre_query', array( $with, 'onPreQuery' ), PHP_INT_MAX );
-		remove_action( 'nf/loading/before_read', array( $with, 'runPending' ) );
-		remove_action( 'nf/store/changed', array( $loader, 'onStoreChanged' ), 10 );
+		remove_action( 'nfields/loading/before_read', array( $with, 'runPending' ) );
+		remove_action( 'nfields/store/changed', array( $loader, 'onStoreChanged' ), 10 );
 		remove_action( 'switch_blog', array( $loader, 'onSwitchBlog' ) );
-		remove_action( 'nf/loading/flush', array( $loader, 'flush' ) );
+		remove_action( 'nfields/loading/flush', array( $loader, 'flush' ) );
 		foreach ( $ids as $id ) {
 			$this->store->deleteObject( ObjectType::Post, $id );
 		}
@@ -153,7 +153,7 @@ class WithTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_path_through_series(): void {
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
 		$series = $fields->register( 'field_t35w_rows', 'rows', DataTable::Rows );
 		$fields->register( 'field_t35w_rows_pic', 'pic', DataTable::Int, false, $series->id );
@@ -161,7 +161,7 @@ class WithTest extends WP_UnitTestCase {
 		$store->setRows( ObjectType::Post, 9201, 'field_t35w_rows', array( array( 'pic' => 9301 ) ) );
 		$store->setRows( ObjectType::Post, 9202, 'field_t35w_rows', array( array( 'pic' => 9302 ) ) );
 		add_filter(
-			'nf/loading/describe_field',
+			'nfields/loading/describe_field',
 			static function ( $field, array $q ) {
 				if ( 'rows' === $q['name'] ) {
 					return array(

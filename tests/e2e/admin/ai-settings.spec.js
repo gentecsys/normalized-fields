@@ -5,12 +5,12 @@ const { login } = require( '../login' );
  * AI settings card: turn the features on, allow a post type, keep a field name out, save and reload.
  */
 
-const SETTINGS = '/wp-admin/admin.php?page=nf&tab=settings';
+const SETTINGS = '/wp-admin/admin.php?page=nfields&tab=settings';
 
 test( 'AI settings save and load again', async ( { page } ) => {
 	await login( page );
 	await page.goto( SETTINGS );
-	const card = page.locator( '#nf-ai-settings' );
+	const card = page.locator( '#nfields-ai-settings' );
 	await expect(
 		card.getByRole( 'heading', { name: 'AI', exact: true } )
 	).toBeVisible();
@@ -19,7 +19,7 @@ test( 'AI settings save and load again', async ( { page } ) => {
 	await card.getByLabel( 'Posts', { exact: true } ).check();
 	await card.getByLabel( 'Field names kept from AI' ).fill( 'salary' );
 	await card.getByRole( 'button', { name: 'Save AI settings' } ).click();
-	await expect( page.locator( '.nf-toast__text' ).last() ).toHaveText(
+	await expect( page.locator( '.nfields-toast__text' ).last() ).toHaveText(
 		'AI settings saved.'
 	);
 
@@ -35,7 +35,7 @@ test( 'AI settings save and load again', async ( { page } ) => {
 	await card.getByLabel( 'Posts', { exact: true } ).uncheck();
 	await card.getByLabel( 'Field names kept from AI' ).fill( '' );
 	await card.getByRole( 'button', { name: 'Save AI settings' } ).click();
-	await expect( page.locator( '.nf-toast__text' ).last() ).toHaveText(
+	await expect( page.locator( '.nfields-toast__text' ).last() ).toHaveText(
 		'AI settings saved.'
 	);
 } );

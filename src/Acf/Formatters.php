@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
-use NF\Core\PluginSettings;
+use NFields\Core\PluginSettings;
 
 defined( 'ABSPATH' ) || exit;
 

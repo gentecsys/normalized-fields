@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Compat;
+namespace NFields\Tests\Compat;
 
 /**
  * Checks a list of SQL statements for reads that should have gone to NF tables.

@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Definitions;
+namespace NFields\Definitions;
 
-use NF\PostTypes\PostTypeRegistry;
-use NF\PostTypes\PostTypeValidator;
-use NF\Taxonomies\TaxonomyRegistry;
-use NF\Taxonomies\TaxonomyValidator;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\PostTypes\PostTypeValidator;
+use NFields\Taxonomies\TaxonomyRegistry;
+use NFields\Taxonomies\TaxonomyValidator;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -55,8 +55,8 @@ final class TakeOver {
 	 */
 	public function candidates( array $only = array() ): array {
 		$bundle = array(
-			'nf_schema_version' => Bundle::VERSION,
-			'exported'          => gmdate( 'c' ),
+			'nfields_schema_version' => Bundle::VERSION,
+			'exported'               => gmdate( 'c' ),
 		);
 		$items  = array();
 		$kinds  = array(

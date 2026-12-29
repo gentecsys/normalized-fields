@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Definitions;
+namespace NFields\Definitions;
 
-use NF\Admin\OptionsPageRegistry;
+use NFields\Admin\OptionsPageRegistry;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -23,12 +23,12 @@ final class CodeRegistrations {
 	/**
 	 * Option holding the records.
 	 */
-	public const OPTION = 'nf_code_registered';
+	public const OPTION = 'nfields_code_registered';
 
 	/**
 	 * Option holding the exported snapshots (not autoloaded; only the report reads it).
 	 */
-	public const SNAPSHOTS = 'nf_code_snapshots';
+	public const SNAPSHOTS = 'nfields_code_snapshots';
 
 	/**
 	 * Records read in this request.

@@ -9,24 +9,24 @@ declare(strict_types=1);
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing,WordPress.DB.SlowDBQuery,Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid,Generic.Commenting.DocComment.MissingShort
 
-use NF\Pivot\Pivot;
-use NF\Query\Builder;
-use NF\Query\PreQuery;
-use NF\Query\QueryContext;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Query\Builder;
+use NFields\Query\PreQuery;
+use NFields\Query\QueryContext;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Same flag in `wp_postmeta` (key `pgcore`, core's answer) and in NF (field `pgflag`).
  *
- * @covers \NF\Query\PreQuery
- * @covers \NF\Query\ArgsTranslator
+ * @covers \NFields\Query\PreQuery
+ * @covers \NFields\Query\ArgsTranslator
  */
 final class PaginationParityTest extends WP_UnitTestCase {
 
-	private const TYPE  = 'nf_pg_item';
+	private const TYPE  = 'nfields_pg_item';
 	private const TOTAL = 26;
 
 	/** @var Store */
@@ -44,18 +44,18 @@ final class PaginationParityTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t33d%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t33d%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t33d_flag', 'pgflag', DataTable::Int );
 		$this->store = new Store( $db, $fields );
 		$pivot       = new Pivot( $db, $fields, $this->store );
 		$pid         = $pivot->setId( ObjectType::Post, self::TYPE );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
 		$pivot->assignSlot( $pid, 'field_t33d_flag', 'i1' );
 		for ( $i = 0; $i < self::TOTAL; $i++ ) {
 			$id = self::factory()->post->create( array( 'post_type' => self::TYPE ) );
@@ -78,7 +78,7 @@ final class PaginationParityTest extends WP_UnitTestCase {
 		remove_filter( 'posts_pre_query', array( $this->hook, 'answer' ), 10 );
 		remove_filter( 'found_posts_query', array( $this->hook, 'foundPostsQuery' ), 10 );
 		remove_filter( 'found_posts', array( $this->hook, 'foundPosts' ), 1 );
-		remove_all_filters( 'nf/count/cap' );
+		remove_all_filters( 'nfields/count/cap' );
 		delete_option( 'sticky_posts' );
 		foreach ( $this->ids as $id ) {
 			$this->store->deleteObject( ObjectType::Post, $id );
@@ -111,7 +111,7 @@ final class PaginationParityTest extends WP_UnitTestCase {
 			'ids'   => array_map( 'intval', $q->posts ),
 			'found' => (int) $q->found_posts,
 			'pages' => (int) $q->max_num_pages,
-			'mode'  => $q->get( 'nf_mode' ),
+			'mode'  => $q->get( 'nfields_mode' ),
 		);
 	}
 
@@ -171,31 +171,31 @@ final class PaginationParityTest extends WP_UnitTestCase {
 		// A bare post_type query parses as the home query, so core adds sticky posts after NF's IDs: NF must hand back.
 		$q = new WP_Query( array_merge( $this->base( 'pgflag' ), array( 'posts_per_page' => 5 ) ) );
 		$this->assertTrue( $q->is_home() );
-		$this->assertNotSame( 'short-circuit', $q->get( 'nf_mode' ) );
+		$this->assertNotSame( 'short-circuit', $q->get( 'nfields_mode' ) );
 		$q = new WP_Query( array_merge( $this->base( 'pgflag' ), array( 'posts_per_page' => 5, 'ignore_sticky_posts' => true ) ) );
-		$this->assertSame( 'short-circuit', $q->get( 'nf_mode' ) );
+		$this->assertSame( 'short-circuit', $q->get( 'nfields_mode' ) );
 	}
 
 	public function test_capped_count_below_at_and_above_the_cap(): void {
-		$args = array( 'posts_per_page' => 5, 'paged' => 1, 'nf_count' => 'capped' );
+		$args = array( 'posts_per_page' => 5, 'paged' => 1, 'nfields_count' => 'capped' );
 		// Below the cap: the exact total.
-		add_filter( 'nf/count/cap', static fn() => 1000 );
+		add_filter( 'nfields/count/cap', static fn() => 1000 );
 		$q = new WP_Query( array_merge( $this->base( 'pgflag' ), $args ) );
 		$this->assertSame( $this->matching, (int) $q->found_posts );
-		$this->assertEmpty( $q->get( 'nf_count_capped' ) );
+		$this->assertEmpty( $q->get( 'nfields_count_capped' ) );
 		// At the cap: still exact.
-		remove_all_filters( 'nf/count/cap' );
+		remove_all_filters( 'nfields/count/cap' );
 		$at = $this->matching;
-		add_filter( 'nf/count/cap', static fn() => $at );
+		add_filter( 'nfields/count/cap', static fn() => $at );
 		$q = new WP_Query( array_merge( $this->base( 'pgflag' ), $args ) );
 		$this->assertSame( $this->matching, (int) $q->found_posts );
-		$this->assertEmpty( $q->get( 'nf_count_capped' ) );
+		$this->assertEmpty( $q->get( 'nfields_count_capped' ) );
 		// Above the cap: cap plus one, and the flag.
-		remove_all_filters( 'nf/count/cap' );
-		add_filter( 'nf/count/cap', static fn() => 10 );
+		remove_all_filters( 'nfields/count/cap' );
+		add_filter( 'nfields/count/cap', static fn() => 10 );
 		$q = new WP_Query( array_merge( $this->base( 'pgflag' ), $args ) );
 		$this->assertSame( 11, (int) $q->found_posts );
-		$this->assertTrue( (bool) $q->get( 'nf_count_capped' ) );
+		$this->assertTrue( (bool) $q->get( 'nfields_count_capped' ) );
 		$this->assertSame( 3, (int) $q->max_num_pages );
 		// A deep link past the cap gets the exact count, so no false 404.
 		$q = new WP_Query( array_merge( $this->base( 'pgflag' ), $args, array( 'paged' => 4 ) ) );

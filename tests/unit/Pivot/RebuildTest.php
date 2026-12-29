@@ -7,18 +7,18 @@
 
 // phpcs:disable WordPress.WP.AlternativeFunctions -- the seeded fuzz must be deterministic.
 
-use NF\Pivot\Pivot;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Rebuild equals write-through byte for byte; rollups equal a live COUNT(*); pruning keeps referenced entries.
  */
 class RebuildTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_rebuild_evt';
+	private const TYPE = 'nfields_rebuild_evt';
 
 	/**
 	 * Store.
@@ -62,10 +62,10 @@ class RebuildTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t22d%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t22d%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$city           = $fields->register( 'field_t22d_city', 'city', DataTable::Str );
@@ -108,12 +108,12 @@ class RebuildTest extends WP_UnitTestCase {
 	 * Delete pivot data of the test set and its dictionary entries.
 	 */
 	private function clean(): void {
-		$db = nf_db();
-		foreach ( array( 'nf_pivot', 'nf_row_pivot', 'nf_pivot_slots' ) as $t ) {
+		$db = nfields_db();
+		foreach ( array( 'nfields_pivot', 'nfields_row_pivot', 'nfields_pivot_slots' ) as $t ) {
 			$db->execute( 'DELETE FROM ' . $db->table( $t ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		}
 		if ( $this->fid ) {
-			$db->execute( 'DELETE FROM ' . $db->table( 'nf_dict' ) . ' WHERE field_id IN (?, ?)', array( $this->fid['city'], $this->fid['venue'] ) );
+			$db->execute( 'DELETE FROM ' . $db->table( 'nfields_dict' ) . ' WHERE field_id IN (?, ?)', array( $this->fid['city'], $this->fid['venue'] ) );
 		}
 	}
 
@@ -145,10 +145,10 @@ class RebuildTest extends WP_UnitTestCase {
 	 * @return array<string,array<int,array<string,mixed>>>
 	 */
 	private function snapshot(): array {
-		$db = nf_db();
+		$db = nfields_db();
 		return array(
-			'pivot' => $db->select( 'SELECT * FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id', array( $this->pivot_id ) ),
-			'rows'  => $db->select( 'SELECT * FROM ' . $db->table( 'nf_row_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id, row_id', array( $this->pivot_id ) ),
+			'pivot' => $db->select( 'SELECT * FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id', array( $this->pivot_id ) ),
+			'rows'  => $db->select( 'SELECT * FROM ' . $db->table( 'nfields_row_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id, row_id', array( $this->pivot_id ) ),
 		);
 	}
 
@@ -203,8 +203,8 @@ class RebuildTest extends WP_UnitTestCase {
 		$this->ids[] = $b;
 		$this->ids[] = $c;
 		$other       = self::factory()->post->create( array( 'post_type' => 'post' ) );
-		$db          = nf_db();
-		$t           = $db->table( 'nf_pivot' );
+		$db          = nfields_db();
+		$t           = $db->table( 'nfields_pivot' );
 		$db->execute( "INSERT INTO {$t} (pivot_id, object_id, status) VALUES (?, ?, 1)", array( $this->pivot_id, $other ) );
 		$db->execute( "INSERT INTO {$t} (pivot_id, object_id, status) VALUES (?, ?, 1)", array( $this->pivot_id, 99999999 ) );
 		$db->execute( "INSERT INTO {$t} (pivot_id, object_id, status) VALUES (?, ?, 1)", array( $this->pivot_id, $gone ) );
@@ -259,25 +259,25 @@ class RebuildTest extends WP_UnitTestCase {
 			}
 		}
 		$before = $this->snapshot();
-		$db     = nf_db();
+		$db     = nfields_db();
 		// Corrupt the derived tables, then rebuild in small chunks: the result must equal the write-through state.
-		$db->execute( 'UPDATE ' . $db->table( 'nf_pivot' ) . ' SET i1 = 12345, i2 = 777, i3 = 888 WHERE pivot_id = ?', array( $this->pivot_id ) );
-		$db->execute( 'UPDATE ' . $db->table( 'nf_pivot' ) . ' SET s1 = NULL WHERE pivot_id = ? AND object_id % 2 = 0', array( $this->pivot_id ) );
-		$db->execute( 'UPDATE ' . $db->table( 'nf_row_pivot' ) . ' SET i1 = 4242, s1 = NULL WHERE pivot_id = ?', array( $this->pivot_id ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_row_pivot' ) . ' WHERE pivot_id = ? AND row_id % 3 = 0', array( $this->pivot_id ) );
+		$db->execute( 'UPDATE ' . $db->table( 'nfields_pivot' ) . ' SET i1 = 12345, i2 = 777, i3 = 888 WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db->execute( 'UPDATE ' . $db->table( 'nfields_pivot' ) . ' SET s1 = NULL WHERE pivot_id = ? AND object_id % 2 = 0', array( $this->pivot_id ) );
+		$db->execute( 'UPDATE ' . $db->table( 'nfields_row_pivot' ) . ' SET i1 = 4242, s1 = NULL WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_row_pivot' ) . ' WHERE pivot_id = ? AND row_id % 3 = 0', array( $this->pivot_id ) );
 		$this->assertNotSame( $before, $this->snapshot() );
 		$this->pivot->rebuild( $this->pivot_id, 7 );
 		$this->assertSame( $before, $this->snapshot() );
 		foreach ( $before['pivot'] as $p ) {
 			$max = $db->select(
-				'SELECT MAX(value) AS m FROM ' . $db->table( 'nf_int' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id <> 0',
+				'SELECT MAX(value) AS m FROM ' . $db->table( 'nfields_int' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id <> 0',
 				array( ObjectType::Post->value, (int) $p['object_id'], $this->fid['cap'] )
 			);
 			$this->assertSame( null === $max[0]['m'] ? null : (string) $max[0]['m'], null === $p['i3'] ? null : (string) $p['i3'], 'max rollup for object ' . $p['object_id'] );
 		}
 		foreach ( $before['pivot'] as $p ) {
 			$live = $db->select(
-				'SELECT COUNT(*) AS n FROM ' . $db->table( 'nf_int' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id <> 0',
+				'SELECT COUNT(*) AS n FROM ' . $db->table( 'nfields_int' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id <> 0',
 				array( ObjectType::Post->value, (int) $p['object_id'], $this->fid['cap'] )
 			);
 			$this->assertSame( (string) $live[0]['n'], (string) ( $p['i2'] ?? '0' ), 'count rollup for object ' . $p['object_id'] );
@@ -296,7 +296,7 @@ class RebuildTest extends WP_UnitTestCase {
 		);
 		$this->make( 'Oslo', 1, $rows );
 		$this->assertCount( 1, $this->snapshot()['rows'] );
-		nf_db()->execute( 'DELETE FROM ' . nf_db()->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ? AND repeater_id > 0', array( $this->pivot_id ) );
+		nfields_db()->execute( 'DELETE FROM ' . nfields_db()->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ? AND repeater_id > 0', array( $this->pivot_id ) );
 		$this->pivot->rebuild( $this->pivot_id );
 		$this->assertCount( 0, $this->snapshot()['rows'] );
 	}
@@ -331,14 +331,14 @@ class RebuildTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Documented behaviour: lookups follow the nf_dict.value column collation. On a case-insensitive collation
+	 * Documented behaviour: lookups follow the nfields_dict.value column collation. On a case-insensitive collation
 	 * (the WordPress default) "Oslo" and "oslo" are one entry, as for a "=" match on wp_postmeta.
 	 */
 	public function test_dictionary_follows_column_collation(): void {
-		$db  = nf_db();
+		$db  = nfields_db();
 		$col = $db->select(
 			'SELECT COLLATION_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
-			array( $db->table( 'nf_dict' ), 'value' )
+			array( $db->table( 'nfields_dict' ), 'value' )
 		);
 		$ci  = str_ends_with( strtolower( (string) $col[0]['c'] ), '_ci' );
 		$dic = $this->pivot->dictionary();

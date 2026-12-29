@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Backend\BackendInterface;
-use NF\Storage\DataTable;
-use NF\Storage\ObjectType;
+use NFields\Backend\BackendInterface;
+use NFields\Storage\DataTable;
+use NFields\Storage\ObjectType;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -31,7 +31,7 @@ final class MetaSet {
 	private const CHUNK = 1000;
 
 	/**
-	 * Length at which an nf_str value is a prefix of the full text in nf_text (mirrors Store).
+	 * Length at which an nfields_str value is a prefix of the full text in nfields_text (mirrors Store).
 	 */
 	private const STR_MAX = 191;
 
@@ -293,12 +293,12 @@ final class MetaSet {
 		}
 		list( $cond, $params ) = self::condition( $expr, $c );
 		$table                 = (string) $field['data_table'];
-		$out                   = $this->idsWhere( 'nf_' . $table, $field, $cond, $params );
+		$out                   = $this->idsWhere( 'nfields_' . $table, $field, $cond, $params );
 		if ( 'str' === $table ) {
-			// Long text: nf_str holds a prefix, so nf_text decides.
-			$long = $this->idsWhere( 'nf_text', $field );
+			// Long text: nfields_str holds a prefix, so nfields_text decides.
+			$long = $this->idsWhere( 'nfields_text', $field );
 			if ( array() !== $long ) {
-				$out = array_diff_key( $out, $long ) + $this->idsWhere( 'nf_text', $field, $cond, $params );
+				$out = array_diff_key( $out, $long ) + $this->idsWhere( 'nfields_text', $field, $cond, $params );
 			}
 		}
 		foreach ( $this->untyped( $field ) as $id => $v ) {
@@ -367,7 +367,7 @@ final class MetaSet {
 	 */
 	private function idsWhere( string $table, array $field, string $cond = '', array $params = array() ): array {
 		$sql  = 'SELECT DISTINCT object_id FROM ' . $this->db->table( $table ) . ' WHERE object_type = ? AND field_id = ?';
-		$sql .= 'nf_rows' === $table ? ' AND parent_row_id = 0' : ' AND row_id = 0';
+		$sql .= 'nfields_rows' === $table ? ' AND parent_row_id = 0' : ' AND row_id = 0';
 		if ( '' !== $cond ) {
 			$sql .= ' AND ' . $cond;
 		}
@@ -388,7 +388,7 @@ final class MetaSet {
 			throw new UnsupportedQueryException( 'A group field has no value of its own.' );
 		}
 		$out = $this->idsWhere( $table->table(), $field );
-		return DataTable::Json === $table ? $out : $out + $this->idsWhere( 'nf_json', $field );
+		return DataTable::Json === $table ? $out : $out + $this->idsWhere( 'nfields_json', $field );
 	}
 
 	/**
@@ -403,7 +403,7 @@ final class MetaSet {
 		}
 		$out  = array();
 		$rows = $this->context->read(
-			'SELECT object_id, value FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND field_id = ? AND row_id = 0 AND position = 0',
+			'SELECT object_id, value FROM ' . $this->db->table( 'nfields_json' ) . ' WHERE object_type = ? AND field_id = ? AND row_id = 0 AND position = 0',
 			array( ObjectType::Post->value, (int) $field['field_id'] )
 		);
 		foreach ( $rows as $r ) {
@@ -445,13 +445,13 @@ final class MetaSet {
 			$params = array( ObjectType::Post->value, (int) $field['field_id'] );
 			$where  = ' WHERE object_type = ? AND field_id = ? AND row_id = 0 AND position = 0';
 			$long   = false;
-			foreach ( $this->context->read( 'SELECT object_id, ' . $expr . ' AS v FROM ' . $this->db->table( 'nf_' . $field['data_table'] ) . $where . ' ORDER BY v, object_id', $params ) as $r ) {
+			foreach ( $this->context->read( 'SELECT object_id, ' . $expr . ' AS v FROM ' . $this->db->table( 'nfields_' . $field['data_table'] ) . $where . ' ORDER BY v, object_id', $params ) as $r ) {
 				$out[ (int) $r['object_id'] ] = (string) $r['v'];
 				$long                         = $long || ( 'str' === $field['data_table'] && mb_strlen( (string) $r['v'] ) >= self::STR_MAX );
 			}
 			if ( $long ) {
 				$prefix = $out;
-				foreach ( $this->context->read( 'SELECT object_id, value AS v FROM ' . $this->db->table( 'nf_text' ) . $where, $params ) as $r ) {
+				foreach ( $this->context->read( 'SELECT object_id, value AS v FROM ' . $this->db->table( 'nfields_text' ) . $where, $params ) as $r ) {
 					if ( isset( $out[ (int) $r['object_id'] ] ) ) {
 						$out[ (int) $r['object_id'] ] = (string) $r['v'];
 					}
@@ -560,7 +560,7 @@ final class MetaSet {
 				'no_found_rows'          => true,
 				'ignore_sticky_posts'    => true,
 				'suppress_filters'       => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- NF's own lookup inside a query: filters of the outer query must not change it.
-				'nf_mode'                => 'core-side',
+				'nfields_mode'           => 'core-side',
 				'update_post_meta_cache' => false,
 				'update_post_term_cache' => false,
 			)

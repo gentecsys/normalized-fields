@@ -7,20 +7,20 @@
 
 declare(strict_types=1);
 
-namespace NF\Outbox;
+namespace NFields\Outbox;
 
 use Closure;
-use NF\Backend\BackendInterface;
-use NF\Backend\MysqlBackend;
-use NF\Install\Upgrader;
+use NFields\Backend\BackendInterface;
+use NFields\Backend\MysqlBackend;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The `nf_outbox` table (contracts/backend.md, "Writes across two databases"). It lives in the WordPress MySQL
+ * The `nfields_outbox` table (contracts/backend.md, "Writes across two databases"). It lives in the WordPress MySQL
  * database even when NF data is on PostgreSQL, so it is always reached through a MySQL backend and never through
- * nf_db(). Entries replay in id order. While the schema is behind nothing is read or written: reads are empty,
- * enqueue() returns 0, sets Upgrader::NEEDS_RESYNC and fires `nf/outbox/write_skipped`.
+ * nfields_db(). Entries replay in id order. While the schema is behind nothing is read or written: reads are empty,
+ * enqueue() returns 0, sets Upgrader::NEEDS_RESYNC and fires `nfields/outbox/write_skipped`.
  */
 final class OutboxStore {
 
@@ -32,7 +32,7 @@ final class OutboxStore {
 	/**
 	 * Option set when a write was queued after a PostgreSQL failure; the admin notice reads it.
 	 */
-	public const QUEUED_OPTION = 'nf_outbox_queued';
+	public const QUEUED_OPTION = 'nfields_outbox_queued';
 
 	/**
 	 * Backend on the MySQL side.
@@ -62,7 +62,7 @@ final class OutboxStore {
 	public function enqueue( array $op, int $objectType, int $objectId ): int {
 		if ( ! $this->isCurrent() ) {
 			update_option( Upgrader::NEEDS_RESYNC, 1, false );
-			do_action( 'nf/outbox/write_skipped', $objectType, $objectId ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/outbox/write_skipped', $objectType, $objectId ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return 0;
 		}
 		$json = wp_json_encode( $op );
@@ -71,7 +71,7 @@ final class OutboxStore {
 		}
 		try {
 			$done = $this->db->execute(
-				'INSERT INTO ' . $this->db->table( 'nf_outbox' ) . ' (op, object_type, object_id, created, attempts, last_error) VALUES (?, ?, ?, ?, 0, \'\')',
+				'INSERT INTO ' . $this->db->table( 'nfields_outbox' ) . ' (op, object_type, object_id, created, attempts, last_error) VALUES (?, ?, ?, ?, 0, \'\')',
 				array( $json, $objectType, $objectId, gmdate( 'Y-m-d H:i:s' ) )
 			);
 		} catch ( \Throwable $e ) {
@@ -91,7 +91,7 @@ final class OutboxStore {
 			return array();
 		}
 		$rows = $this->db->select(
-			'SELECT outbox_id, op, object_type, object_id, created, attempts, last_error FROM ' . $this->db->table( 'nf_outbox' ) . ' ORDER BY outbox_id ASC LIMIT ' . max( 1, $limit )
+			'SELECT outbox_id, op, object_type, object_id, created, attempts, last_error FROM ' . $this->db->table( 'nfields_outbox' ) . ' ORDER BY outbox_id ASC LIMIT ' . max( 1, $limit )
 		);
 		$out  = array();
 		foreach ( $rows as $row ) {
@@ -121,7 +121,7 @@ final class OutboxStore {
 			return false;
 		}
 		$rows = $this->db->select(
-			'SELECT outbox_id FROM ' . $this->db->table( 'nf_outbox' ) . ' WHERE object_type = ? AND object_id = ? LIMIT 1',
+			'SELECT outbox_id FROM ' . $this->db->table( 'nfields_outbox' ) . ' WHERE object_type = ? AND object_id = ? LIMIT 1',
 			array( $objectType, $objectId )
 		);
 		return array() !== $rows;
@@ -136,7 +136,7 @@ final class OutboxStore {
 		if ( ! $this->isCurrent() ) {
 			return 0;
 		}
-		return (int) ( $this->db->select( 'SELECT COUNT(*) AS n FROM ' . $this->db->table( 'nf_outbox' ) )[0]['n'] ?? 0 );
+		return (int) ( $this->db->select( 'SELECT COUNT(*) AS n FROM ' . $this->db->table( 'nfields_outbox' ) )[0]['n'] ?? 0 );
 	}
 
 	/**
@@ -151,7 +151,7 @@ final class OutboxStore {
 			return false;
 		}
 		return $this->db->execute(
-			'UPDATE ' . $this->db->table( 'nf_outbox' ) . ' SET attempts = attempts + 1, last_error = ? WHERE outbox_id = ?',
+			'UPDATE ' . $this->db->table( 'nfields_outbox' ) . ' SET attempts = attempts + 1, last_error = ? WHERE outbox_id = ?',
 			array( mb_strcut( $error, 0, self::ERROR_MAX, 'UTF-8' ), $id )
 		) > 0;
 	}
@@ -166,7 +166,7 @@ final class OutboxStore {
 		if ( ! $this->isCurrent() ) {
 			return false;
 		}
-		return $this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_outbox' ) . ' WHERE outbox_id = ?', array( $id ) ) > 0;
+		return $this->db->execute( 'DELETE FROM ' . $this->db->table( 'nfields_outbox' ) . ' WHERE outbox_id = ?', array( $id ) ) > 0;
 	}
 
 	/**

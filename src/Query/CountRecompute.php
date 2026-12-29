@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Core\Jobs\CountRecomputeJob;
-use NF\Core\Jobs\JobRunner;
-use NF\Install\Upgrader;
+use NFields\Core\Jobs\CountRecomputeJob;
+use NFields\Core\Jobs\JobRunner;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -36,7 +36,7 @@ final class CountRecompute {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/pivot/changed', array( $this, 'onChanged' ) );
+		add_action( 'nfields/pivot/changed', array( $this, 'onChanged' ) );
 	}
 
 	/**

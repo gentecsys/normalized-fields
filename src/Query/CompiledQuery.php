@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
-use NF\Storage\FieldDef;
+use NFields\Storage\FieldDef;
 
 defined( 'ABSPATH' ) || exit;
 

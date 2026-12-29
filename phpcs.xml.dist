@@ -22,10 +22,14 @@
 		</properties>
 	</rule>
 	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
-		<!-- "nf" is the project prefix mandated by CLAUDE.md. -->
-		<exclude name="WordPress.NamingConventions.PrefixAllGlobals.ShortPrefixPassed"/>
+		<!-- NF runs ACF's own hooks and declares ACF's own functions for themes; those keep ACF's names. -->
+		<exclude name="WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound"/>
+		<exclude name="WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound"/>
+		<exclude-pattern>src/functions/acf*</exclude-pattern>
+		<exclude-pattern>tests/*</exclude-pattern>
+		<exclude-pattern>bench/*</exclude-pattern>
 		<properties>
-			<property name="prefixes" type="array"><element value="nf"/><element value="NF"/></property>
+			<property name="prefixes" type="array"><element value="nfields"/></property>
 		</properties>
 	</rule>
 	<!-- The differential harness is test tooling: no per-method doc blocks, camelCase API, a `function` property. -->

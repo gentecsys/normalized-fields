@@ -1,24 +1,24 @@
 <?php
 /**
- * `nf/v1/admin/tools/switch` and the standalone guard of `wp nf stage`.
+ * `nfields/v1/admin/tools/switch` and the standalone guard of `wp nfields stage`.
  *
  * @package NF
  */
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, WordPress.WP.AlternativeFunctions
 
-use NF\Core\Jobs\JobRunner;
-use NF\Core\Ownership;
-use NF\Core\Stage;
-use NF\Core\StageCommand;
-use NF\Install\Upgrader;
-use NF\Migration\AcfSource;
-use NF\Migration\PostmetaReaders;
-use NF\Migration\ScanReport;
-use NF\Migration\SwitchDecisions;
-use NF\Migration\SwitchReport;
-use NF\Pivot\SlotSync;
-use NF\Rest\AdminToolsController;
+use NFields\Core\Jobs\JobRunner;
+use NFields\Core\Ownership;
+use NFields\Core\Stage;
+use NFields\Core\StageCommand;
+use NFields\Install\Upgrader;
+use NFields\Migration\AcfSource;
+use NFields\Migration\PostmetaReaders;
+use NFields\Migration\ScanReport;
+use NFields\Migration\SwitchDecisions;
+use NFields\Migration\SwitchReport;
+use NFields\Pivot\SlotSync;
+use NFields\Rest\AdminToolsController;
 
 require_once dirname( __DIR__ ) . '/Core/JobCommandTestCli.php';
 
@@ -39,7 +39,7 @@ class AdminToolsSwitchRestTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		$this->dir = get_temp_dir() . 'nf-switch-' . wp_generate_password( 6, false );
+		$this->dir = get_temp_dir() . 'nfields-switch-' . wp_generate_password( 6, false );
 		mkdir( $this->dir );
 		$this->code( 'report.php', "<?php\n// price_note is only named in a comment.\n\$wpdb->get_col( \"SELECT meta_value FROM {\$wpdb->postmeta}\n\tWHERE meta_key = 'Price' OR meta_key LIKE 'hours\\_%'\" );\n" );
 		$this->code( 'any.php', "<?php\n\$wpdb->query( \"DELETE FROM {\$wpdb->postmeta} WHERE post_id = 1\" );\n" );
@@ -145,7 +145,7 @@ class AdminToolsSwitchRestTest extends WP_UnitTestCase {
 	 * @return WP_REST_Response
 	 */
 	private function send( string $method, array $body = array(), bool $fresh = false ): WP_REST_Response {
-		$request = new WP_REST_Request( $method, '/nf/v1/admin/tools/switch' );
+		$request = new WP_REST_Request( $method, '/nfields/v1/admin/tools/switch' );
 		if ( 'POST' === $method ) {
 			$request->set_header( 'Content-Type', 'application/json' );
 			$request->set_body( (string) wp_json_encode( $body ) );
@@ -156,7 +156,7 @@ class AdminToolsSwitchRestTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Run `wp nf stage`.
+	 * Run `wp nfields stage`.
 	 *
 	 * @param string $collection Collection key.
 	 * @return string[] Lines.
@@ -243,7 +243,7 @@ class AdminToolsSwitchRestTest extends WP_UnitTestCase {
 		foreach ( array( 'field_Price' => 'mirror', 'field_hours' => 'unsupported', 'field_cal' => 'adapter' ) as $key => $decision ) {
 			$this->assertTrue( $report->decide( $key, $decision, 1 ) );
 		}
-		$this->assertStringContainsString( 'nf_write_both owned', $this->standalone( 'group_a' )[0] );
+		$this->assertStringContainsString( 'nfields_write_both owned', $this->standalone( 'group_a' )[0] );
 		$this->assertSame( Stage::Shadow, ( new Ownership() )->stage( 'group_a' ) );
 		update_option( Ownership::WRITE_BOTH_OPTION, Ownership::WRITE_BOTH_OWNED );
 		$this->assertContains( 'group_a: shadow -> standalone.', $this->standalone( 'group_a' ) );

@@ -5,18 +5,18 @@
  * @package NF
  */
 
-use NF\Pivot\Pivot;
-use NF\Pivot\SlotAssigner;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Pivot\SlotAssigner;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Eligibility, slot order, idempotence, dry run and pivot set creation.
  */
 class SlotAssignerTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_slot_event';
+	private const TYPE = 'nfields_slot_event';
 
 	/**
 	 * Pivot.
@@ -39,11 +39,11 @@ class SlotAssignerTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t30d%' ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE subtype = ?', array( self::TYPE ) );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t30d%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE subtype = ?', array( self::TYPE ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$this->pivot    = new Pivot( $db, $fields, new Store( $db, $fields ) );
@@ -54,7 +54,7 @@ class SlotAssignerTest extends WP_UnitTestCase {
 	 * Remove the set.
 	 */
 	public function tear_down() {
-		$this->clearSet( 'nf_slot_other' );
+		$this->clearSet( 'nfields_slot_other' );
 		$this->clearSet( self::TYPE );
 		parent::tear_down();
 	}
@@ -67,11 +67,11 @@ class SlotAssignerTest extends WP_UnitTestCase {
 	private function clearSet( string $type ): void {
 		$id = $this->pivot->findSetId( ObjectType::Post, $type );
 		if ( null !== $id ) {
-			$db = nf_db();
-			$db->execute( 'DELETE FROM ' . $db->table( 'nf_row_pivot' ) . ' WHERE pivot_id = ?', array( $id ) );
+			$db = nfields_db();
+			$db->execute( 'DELETE FROM ' . $db->table( 'nfields_row_pivot' ) . ' WHERE pivot_id = ?', array( $id ) );
 			$this->pivot->clearPending( $id );
-			$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $id ) );
-			$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $id ) );
+			$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ?', array( $id ) );
+			$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE pivot_id = ?', array( $id ) );
 		}
 	}
 
@@ -211,7 +211,7 @@ class SlotAssignerTest extends WP_UnitTestCase {
 	 * While the schema is behind nothing is written and a resync is flagged.
 	 */
 	public function test_schema_behind_skips(): void {
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION - 1 );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION - 1 );
 		$res = $this->assigner->assign( self::TYPE, array( $this->field( 'price', 'number' ) ) );
 		$this->assertSame( array(), $res['assigned'] );
 		$this->assertNull( $this->pivot->findSetId( ObjectType::Post, self::TYPE ) );
@@ -259,7 +259,7 @@ class SlotAssignerTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->assigner->assign( self::TYPE, array( $this->series() ) )['rows'] );
 
 		// The Series stays with the first post type; the second still gets its own fields' slots.
-		$other = $this->assigner->assign( 'nf_slot_other', array( $this->series(), $this->field( 'price', 'number' ) ) );
+		$other = $this->assigner->assign( 'nfields_slot_other', array( $this->series(), $this->field( 'price', 'number' ) ) );
 		$this->assertSame( array( 'field_t30d_price' => 'n1' ), $other['assigned'] );
 		$this->assertSame( array(), $other['rows'] );
 	}
@@ -282,7 +282,7 @@ class SlotAssignerTest extends WP_UnitTestCase {
 		$across = self::factory()->post->create( array( 'post_type' => self::TYPE ) );
 		$store->setRows( ObjectType::Post, $both, 'field_t30d_sessions', $rows( array( array( '2027-01-15', 'main' ), array( '2027-01-16', 'cellar' ) ) ) );
 		$store->setRows( ObjectType::Post, $across, 'field_t30d_sessions', $rows( array( array( '2027-01-15', 'cellar' ), array( '2027-01-16', 'main' ) ) ) );
-		$find = static fn(): array => nf_query( self::TYPE )->whereRow(
+		$find = static fn(): array => nfields_query( self::TYPE )->whereRow(
 			'sessions',
 			static fn( $row ) => $row->where( 'sessions_day', '2027-01-15' )->where( 'sessions_room', 'main' )
 		)->ids();
@@ -290,7 +290,7 @@ class SlotAssignerTest extends WP_UnitTestCase {
 		try {
 			$find();
 			$this->fail( 'Slots that are not filled yet must not answer.' );
-		} catch ( NF\Query\UnsupportedQueryException $e ) {
+		} catch ( NFields\Query\UnsupportedQueryException $e ) {
 			$this->assertStringContainsString( 'sessions', $e->getMessage() );
 		}
 		$this->pivot->rebuildFromCore( $res['pivot_id'] );
@@ -303,8 +303,8 @@ class SlotAssignerTest extends WP_UnitTestCase {
 		$store->setRows( ObjectType::Post, $across, 'field_t30d_sessions', $rows( $many ) );
 		$this->pivot->syncObject( $res['pivot_id'], $across );
 		$this->assertEqualsCanonicalizing( array( $both, $across ), $find() );
-		$db = nf_db();
-		$n  = $db->select( 'SELECT COUNT(*) AS n FROM ' . $db->table( 'nf_row_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $res['pivot_id'], $across ) );
+		$db = nfields_db();
+		$n  = $db->select( 'SELECT COUNT(*) AS n FROM ' . $db->table( 'nfields_row_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $res['pivot_id'], $across ) );
 		$this->assertSame( 231, (int) $n[0]['n'] );
 		foreach ( array( $both, $across ) as $id ) {
 			$store->deleteObject( ObjectType::Post, $id );

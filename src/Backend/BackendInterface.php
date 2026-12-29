@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Backend;
+namespace NFields\Backend;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -31,7 +31,7 @@ interface BackendInterface {
 	public function dialect(): DialectInterface;
 
 	/**
-	 * Resolve a logical table name ('nf_int') to the physical one for the current site.
+	 * Resolve a logical table name ('nfields_int') to the physical one for the current site.
 	 *
 	 * @param string $logical Logical table name.
 	 * @return string

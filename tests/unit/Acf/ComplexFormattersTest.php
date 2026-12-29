@@ -5,11 +5,11 @@
  * @package NF
  */
 
-use NF\Acf\ComplexFormatters;
-use NF\Acf\FieldDescriber;
-use NF\Acf\LocalRegistry;
-use NF\Loading\Primer;
-use NF\Loading\ResultSetRegistry;
+use NFields\Acf\ComplexFormatters;
+use NFields\Acf\FieldDescriber;
+use NFields\Acf\LocalRegistry;
+use NFields\Loading\Primer;
+use NFields\Loading\ResultSetRegistry;
 
 /**
  * Formatters and the describe_field provider.
@@ -101,7 +101,7 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 				'filesize' => 1234,
 			)
 		);
-		$this->assertSame( 1234, NF\Acf\ComplexFormatters::attachment( $img )['filesize'], 'no file on disk: the recorded size' );
+		$this->assertSame( 1234, NFields\Acf\ComplexFormatters::attachment( $img )['filesize'], 'no file on disk: the recorded size' );
 
 		$video = self::factory()->attachment->create( array( 'post_mime_type' => 'video/mp4' ) );
 		wp_update_attachment_metadata(
@@ -111,7 +111,7 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 				'height' => 786,
 			)
 		);
-		$array = NF\Acf\ComplexFormatters::attachment( $video );
+		$array = NFields\Acf\ComplexFormatters::attachment( $video );
 		$this->assertSame( array( 1920, 786 ), array( $array['width'], $array['height'] ) );
 
 		$filter = static function ( array $response ): array {
@@ -119,7 +119,7 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 			return $response;
 		};
 		add_filter( 'acf/load_attachment', $filter );
-		$this->assertSame( 'x', NF\Acf\ComplexFormatters::attachment( $video )['extra'] );
+		$this->assertSame( 'x', NFields\Acf\ComplexFormatters::attachment( $video )['extra'] );
 		remove_filter( 'acf/load_attachment', $filter );
 	}
 
@@ -246,7 +246,7 @@ class ComplexFormattersTest extends WP_UnitTestCase {
 		}
 		// Hooked after the setup writes: update_post_meta() reads the old value through get_post_metadata.
 		$describer->register();
-		$this->assertNotFalse( has_filter( 'nf/loading/describe_field' ) );
+		$this->assertNotFalse( has_filter( 'nfields/loading/describe_field' ) );
 		$this->assertNotFalse( has_filter( 'get_post_metadata' ) );
 		wp_cache_flush();
 		$this->assertNull( $describer->thumbnail( null, $posts[0], '_thumbnail_id' ) );

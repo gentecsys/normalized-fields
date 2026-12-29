@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Acf\Bridge;
+use NFields\Acf\Bridge;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -68,7 +68,7 @@ class AcfCopier {
 			return false;
 		}
 		// The values are the ones the site shows already: no page cache has to go.
-		\NF\Plugin::changeSignal()->muted(
+		\NFields\Plugin::changeSignal()->muted(
 			static function () use ( $bridge, $kind, $value, $post_id, $field ): void {
 				if ( 'series' === $kind ) {
 					$bridge->beforeSeries( $value, $post_id, $field );
@@ -89,6 +89,6 @@ class AcfCopier {
 	 * @return void
 	 */
 	public function flush(): void {
-		\NF\Plugin::changeSignal()->muted( fn() => $this->bridge?->flush() );
+		\NFields\Plugin::changeSignal()->muted( fn() => $this->bridge?->flush() );
 	}
 }

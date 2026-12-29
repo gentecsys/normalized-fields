@@ -1,16 +1,16 @@
 <?php
 /**
- * `nf/v1/admin/taxonomies`: list, read, create, update, duplicate and delete taxonomy definitions.
+ * `nfields/v1/admin/taxonomies`: list, read, create, update, duplicate and delete taxonomy definitions.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Taxonomies\TaxonomyRegistry;
-use NF\Taxonomies\TaxonomyValidator;
+use NFields\Taxonomies\TaxonomyRegistry;
+use NFields\Taxonomies\TaxonomyValidator;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -214,7 +214,7 @@ final class AdminTaxonomiesController {
 	 */
 	private function shape( array $def ): array {
 		return $def + array(
-			'source'     => 'nf',
+			'source'     => 'nfields',
 			'registered' => taxonomy_exists( (string) $def['key'] ),
 			'terms'      => $this->termCount( (string) $def['key'] ),
 		);
@@ -266,7 +266,7 @@ final class AdminTaxonomiesController {
 	 * @return \WP_Error
 	 */
 	private function notFound(): \WP_Error {
-		return new \WP_Error( 'nf_taxonomy_not_found', __( 'Taxonomy not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+		return new \WP_Error( 'nfields_taxonomy_not_found', __( 'Taxonomy not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 	}
 
 	/**

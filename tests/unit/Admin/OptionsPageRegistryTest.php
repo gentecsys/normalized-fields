@@ -9,9 +9,9 @@ declare(strict_types=1);
 
 require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
 
-use NF\Acf\LocalRegistry;
-use NF\Admin\OptionsPageRegistry;
-use NF\Admin\OptionsPages;
+use NFields\Acf\LocalRegistry;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\Admin\OptionsPages;
 
 /**
  * Options page registry tests.
@@ -59,7 +59,7 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 	 */
 	public function test_validation(): void {
 		$r = new OptionsPageRegistry();
-		$this->assertSame( 'nf_options_page_invalid', $r->save( array( 'title' => '  ' ) )->get_error_code() );
+		$this->assertSame( 'nfields_options_page_invalid', $r->save( array( 'title' => '  ' ) )->get_error_code() );
 		$r->save(
 			array(
 				'title' => 'Footer',
@@ -67,7 +67,7 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame(
-			'nf_options_page_slug_taken',
+			'nfields_options_page_slug_taken',
 			$r->save(
 				array(
 					'title' => 'Other',
@@ -76,7 +76,7 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 			)->get_error_code()
 		);
 		$this->assertSame(
-			'nf_options_page_slug_clash',
+			'nfields_options_page_slug_clash',
 			$r->save(
 				array(
 					'title' => 'Plugins',
@@ -85,7 +85,7 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 			)->get_error_code()
 		);
 		$this->assertSame(
-			'nf_options_page_invalid',
+			'nfields_options_page_invalid',
 			$r->save(
 				array(
 					'title'  => 'X',
@@ -95,7 +95,7 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 			)->get_error_code()
 		);
 		$this->assertSame(
-			'nf_options_page_invalid',
+			'nfields_options_page_invalid',
 			$r->save(
 				array(
 					'title'   => 'X',
@@ -104,7 +104,7 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 				)
 			)->get_error_code()
 		);
-		$this->assertSame( 'nf_options_page_not_found', $r->save( array( 'title' => 'X' ), 'missing' )->get_error_code() );
+		$this->assertSame( 'nfields_options_page_not_found', $r->save( array( 'title' => 'X' ), 'missing' )->get_error_code() );
 	}
 
 	/**
@@ -204,7 +204,7 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 		$this->assertSame(
 			'slug_taken',
 			str_replace(
-				'nf_options_page_',
+				'nfields_options_page_',
 				'',
 				$r->save(
 					array(
@@ -304,12 +304,12 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 		$submenu = array();
 		( new OptionsPages( new LocalRegistry(), $r ) )->addPages();
 		$tops = array_column( $menu, 2 );
-		$this->assertContains( 'nf-options-top', $tops );
-		$this->assertNotContains( 'nf-options-child', $tops );
-		$this->assertContains( 'nf-options-orphan', $tops );
+		$this->assertContains( 'nfields-options-top', $tops );
+		$this->assertNotContains( 'nfields-options-child', $tops );
+		$this->assertContains( 'nfields-options-orphan', $tops );
 		// A redirecting page has no entry of its own; a third level page sits next to its parent.
-		$this->assertSame( array( 'nf-options-child', 'nf-options-third' ), array_values( array_column( $submenu['nf-options-top'], 2 ) ) );
-		$this->assertContains( 'nf-options-under', array_column( $submenu['options-general.php'], 2 ) );
+		$this->assertSame( array( 'nfields-options-child', 'nfields-options-third' ), array_values( array_column( $submenu['nfields-options-top'], 2 ) ) );
+		$this->assertContains( 'nfields-options-under', array_column( $submenu['options-general.php'], 2 ) );
 		list( $menu, $submenu ) = $old;
 	}
 
@@ -432,8 +432,8 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 		$menu    = array();
 		$submenu = array();
 		( new OptionsPages( $reg, $r ) )->addPages();
-		$this->assertNotContains( 'nf-options-off', array_column( $menu, 2 ) );
-		$this->assertNotFalse( has_action( 'load-toplevel_page_nf-options-top' ) );
+		$this->assertNotContains( 'nfields-options-off', array_column( $menu, 2 ) );
+		$this->assertNotFalse( has_action( 'load-toplevel_page_nfields-options-top' ) );
 	}
 
 	/**
@@ -468,20 +468,20 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 	public function test_page_markup(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$pages       = new OptionsPageRegistry();
-		$collections = new NF\Acf\LocalRegistry();
+		$collections = new NFields\Acf\LocalRegistry();
 		$pages->addCodePage(
 			array(
 				'page_title' => 'Look',
 				'menu_slug'  => 'look',
 			)
 		);
-		$render = new ReflectionMethod( NF\Admin\OptionsPages::class, 'render' );
+		$render = new ReflectionMethod( NFields\Admin\OptionsPages::class, 'render' );
 		$html   = static function () use ( $render, $collections, $pages ): string {
 			ob_start();
-			$render->invoke( new NF\Admin\OptionsPages( $collections, $pages ), 'look' );
+			$render->invoke( new NFields\Admin\OptionsPages( $collections, $pages ), 'look' );
 			return (string) ob_get_clean();
 		};
-		$this->assertStringContainsString( 'nf-options-card--empty', $html() );
+		$this->assertStringContainsString( 'nfields-options-card--empty', $html() );
 		$this->assertStringNotContainsString( '<form', $html() );
 		foreach ( array(
 			'a' => true,
@@ -507,10 +507,10 @@ class OptionsPageRegistryTest extends WP_UnitTestCase {
 			);
 		}
 		$out = $html();
-		$this->assertSame( 2, substr_count( $out, 'class="nf-options-card"' ) );
-		$this->assertSame( 2, substr_count( $out, 'nf-edit-form-mount' ) );
+		$this->assertSame( 2, substr_count( $out, 'class="nfields-options-card"' ) );
+		$this->assertSame( 2, substr_count( $out, 'nfields-edit-form-mount' ) );
 		$this->assertStringNotContainsString( 'Collection c', $out );
-		$this->assertStringNotContainsString( 'nf-options-card--empty', $out );
+		$this->assertStringNotContainsString( 'nfields-options-card--empty', $out );
 		$this->assertStringContainsString( 'type="submit"', $out );
 	}
 }

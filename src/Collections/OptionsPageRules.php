@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Collections;
+namespace NFields\Collections;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -30,7 +30,7 @@ final class OptionsPageRules {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/options_pages/renamed', array( $this, 'onRenamed' ), 10, 2 );
+		add_action( 'nfields/options_pages/renamed', array( $this, 'onRenamed' ), 10, 2 );
 	}
 
 	/**

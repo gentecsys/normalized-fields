@@ -5,10 +5,10 @@
  * @package NF
  */
 
-use NF\Install\Upgrader;
-use NF\Plugin;
-use NF\Storage\DataTable;
-use NF\Storage\ObjectType;
+use NFields\Install\Upgrader;
+use NFields\Plugin;
+use NFields\Storage\DataTable;
+use NFields\Storage\ObjectType;
 
 /**
  * Deleting a post, term, comment or user removes its NF values and Series rows.
@@ -20,7 +20,7 @@ class LifecycleTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		$fields = Plugin::fields();
 		$fields->register( 'field_tlc_title', 'lc_title', DataTable::Str );
@@ -32,8 +32,8 @@ class LifecycleTest extends WP_UnitTestCase {
 	 * Remove the test fields.
 	 */
 	public function tear_down() {
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_tlc%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_tlc%' ) );
 		Plugin::fields()->flush();
 		parent::tear_down();
 	}
@@ -59,9 +59,9 @@ class LifecycleTest extends WP_UnitTestCase {
 	 * @return int
 	 */
 	private function left( ObjectType $type, int $id ): int {
-		$db = nf_db();
+		$db = nfields_db();
 		$n  = 0;
-		foreach ( array( 'nf_str', 'nf_int', 'nf_rows' ) as $t ) {
+		foreach ( array( 'nfields_str', 'nfields_int', 'nfields_rows' ) as $t ) {
 			$n += (int) $db->select( 'SELECT COUNT(*) AS c FROM ' . $db->table( $t ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $id ) )[0]['c'];
 		}
 		return $n;
@@ -70,7 +70,7 @@ class LifecycleTest extends WP_UnitTestCase {
 	/**
 	 * Every object type.
 	 */
-	public function test_deleting_objects_removes_their_nf_data() {
+	public function test_deleting_objects_removes_their_nfields_data() {
 		$post = self::factory()->post->create();
 		$this->seed( ObjectType::Post, $post );
 		wp_delete_post( $post, true );

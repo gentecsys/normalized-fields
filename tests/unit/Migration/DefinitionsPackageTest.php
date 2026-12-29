@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Migration\DefinitionsPackage;
+use NFields\Migration\DefinitionsPackage;
 
 /**
  * File writing and the replace-what-changed choice, with the bundle replaced by closures.
@@ -24,7 +24,7 @@ class DefinitionsPackageTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		$this->dir = trailingslashit( get_temp_dir() ) . 'nf-defpkg-' . wp_generate_password( 8, false );
+		$this->dir = trailingslashit( get_temp_dir() ) . 'nfields-defpkg-' . wp_generate_password( 8, false );
 		wp_mkdir_p( $this->dir );
 	}
 
@@ -86,7 +86,7 @@ class DefinitionsPackageTest extends WP_UnitTestCase {
 	 * Nothing stored: no file.
 	 */
 	public function test_no_definitions_writes_nothing(): void {
-		$p = $this->pkg( array( 'nf_schema_version' => 1 ), array() );
+		$p = $this->pkg( array( 'nfields_schema_version' => 1 ), array() );
 		$this->assertNull( $p->write( $this->dir ) );
 		$this->assertFileDoesNotExist( $this->dir . '/definitions.json' );
 	}
@@ -96,8 +96,8 @@ class DefinitionsPackageTest extends WP_UnitTestCase {
 	 */
 	public function test_import_chooses_replace_for_changed_only(): void {
 		$bundle = array(
-			'nf_schema_version' => 1,
-			'post_types'        => array( array( 'key' => 'book' ) ),
+			'nfields_schema_version' => 1,
+			'post_types'             => array( array( 'key' => 'book' ) ),
 		);
 		$this->assertSame( 'definitions.json', $this->pkg( $bundle, array() )->write( $this->dir ) );
 		$items   = array(
@@ -117,7 +117,7 @@ class DefinitionsPackageTest extends WP_UnitTestCase {
 	 * Dry run writes nothing; an invalid item aborts before any write.
 	 */
 	public function test_dry_run_and_invalid_item(): void {
-		file_put_contents( $this->dir . '/definitions.json', '{"nf_schema_version":1}' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		file_put_contents( $this->dir . '/definitions.json', '{"nfields_schema_version":1}' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$items   = array( self::item( 'post_types', 'a', 'changed' ) );
 		$applied = array( 'untouched' );
 		$report  = $this->pkg( array(), $items, $applied )->import( $this->dir, true );

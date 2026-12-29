@@ -2,22 +2,22 @@
 /**
  * Spike benchmark (WP 1.5): NF returns what WP_Query returns on the bench dataset.
  *
- * Size comes from NF_BENCH_POSTS (default 300) and timed runs per query from NF_BENCH_RUNS (default 5). With
- * NF_BENCH_OUT set, the markdown table is written there and the baseline document next to it (`.json`), before any
- * assertion. With NF_BENCH_BASELINE set, the run must pass the regression gate against that file.
+ * Size comes from NFIELDS_BENCH_POSTS (default 300) and timed runs per query from NFIELDS_BENCH_RUNS (default 5). With
+ * NFIELDS_BENCH_OUT set, the markdown table is written there and the baseline document next to it (`.json`), before any
+ * assertion. With NFIELDS_BENCH_BASELINE set, the run must pass the regression gate against that file.
  *
  * @package NF
  */
 
-foreach ( array( 'Dataset', 'AcfMeta', 'AcfSchema', 'StoreWriter', 'AcfStore', 'NfLayout', 'NfStore', 'SpikeBenchmark', 'RegressionGate' ) as $nf_bench_class ) {
-	require_once dirname( __DIR__, 3 ) . '/bench/src/' . $nf_bench_class . '.php';
+foreach ( array( 'Dataset', 'AcfMeta', 'AcfSchema', 'StoreWriter', 'AcfStore', 'NfLayout', 'NfStore', 'SpikeBenchmark', 'RegressionGate' ) as $nfields_bench_class ) {
+	require_once dirname( __DIR__, 3 ) . '/bench/src/' . $nfields_bench_class . '.php';
 }
 
-use NF\Bench\AcfStore;
-use NF\Bench\Dataset;
-use NF\Bench\NfStore;
-use NF\Bench\RegressionGate;
-use NF\Bench\SpikeBenchmark;
+use NFields\Bench\AcfStore;
+use NFields\Bench\Dataset;
+use NFields\Bench\NfStore;
+use NFields\Bench\RegressionGate;
+use NFields\Bench\SpikeBenchmark;
 
 /**
  * Both stores hold the same dataset; every benchmarked query gives identical results.
@@ -39,12 +39,12 @@ class SpikeBenchmarkTest extends WP_UnitTestCase {
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		global $wpdb;
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		register_post_type( Dataset::POST_TYPE );
-		$posts         = absint( getenv( 'NF_BENCH_POSTS' ) ? getenv( 'NF_BENCH_POSTS' ) : 300 );
+		$posts         = absint( getenv( 'NFIELDS_BENCH_POSTS' ) ? getenv( 'NFIELDS_BENCH_POSTS' ) : 300 );
 		$this->dataset = new Dataset( $posts, 1, 1000000 );
 		$acf           = new AcfStore( $wpdb );
-		$nf            = new NfStore( $wpdb, nf_db(), false );
+		$nf            = new NfStore( $wpdb, nfields_db(), false );
 		$nf->clear( $this->dataset );
 		$acf->clear( $this->dataset );
 		$acf->write( $this->dataset );
@@ -57,18 +57,18 @@ class SpikeBenchmarkTest extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		global $wpdb;
-		$db  = nf_db();
-		$set = $db->select( 'SELECT pivot_id FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE subtype = ?', array( Dataset::POST_TYPE ) );
+		$db  = nfields_db();
+		$set = $db->select( 'SELECT pivot_id FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE subtype = ?', array( Dataset::POST_TYPE ) );
 		foreach ( $set as $row ) {
-			foreach ( array( 'nf_pivot', 'nf_pivot_slots', 'nf_pivot_sets' ) as $table ) {
+			foreach ( array( 'nfields_pivot', 'nfields_pivot_slots', 'nfields_pivot_sets' ) as $table ) {
 				$db->execute( 'DELETE FROM ' . $db->table( $table ) . ' WHERE pivot_id = ?', array( (int) $row['pivot_id'] ) );
 			}
 		}
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_nfbench%' ) );
-		( new NfStore( $wpdb, nf_db(), false ) )->clear( $this->dataset );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_nfbench%' ) );
+		( new NfStore( $wpdb, nfields_db(), false ) )->clear( $this->dataset );
 		( new AcfStore( $wpdb ) )->clear( $this->dataset );
 		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- NfStore commits its writes; make the clean-up permanent too, the suite only rolls back.
-		$left = $db->select( 'SELECT field_id, field_key FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_name = ?', array( 'artists' ) );
+		$left = $db->select( 'SELECT field_id, field_key FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_name = ?', array( 'artists' ) );
 		$this->assertSame( array(), $left, 'Bench fields were not cleaned up.' );
 		parent::tear_down();
 	}
@@ -99,21 +99,21 @@ class SpikeBenchmarkTest extends WP_UnitTestCase {
 	 */
 	public function test_results_identical(): void {
 		global $wpdb;
-		$runs  = absint( getenv( 'NF_BENCH_RUNS' ) ? getenv( 'NF_BENCH_RUNS' ) : SpikeBenchmark::RUNS );
-		$bench = new SpikeBenchmark( $wpdb, nf_db(), $runs );
+		$runs  = absint( getenv( 'NFIELDS_BENCH_RUNS' ) ? getenv( 'NFIELDS_BENCH_RUNS' ) : SpikeBenchmark::RUNS );
+		$bench = new SpikeBenchmark( $wpdb, nfields_db(), $runs );
 		$pivot = $bench->prepare( $this->dataset );
 		$rows  = $bench->run( $pivot );
 		$this->write( $rows );
 		$this->assertCount( 4, $rows );
 		foreach ( $rows as $row ) {
 			$this->assertTrue( $row['same'], $row['query'] . ' ' . $row['detail'] );
-			$this->assertLessThanOrEqual( SpikeBenchmark::MAX_NF_STATEMENTS, $row['nf_sql'], $row['query'] . ': NF ran too many SQL statements.' );
+			$this->assertLessThanOrEqual( SpikeBenchmark::MAX_NFIELDS_STATEMENTS, $row['nfields_sql'], $row['query'] . ': NF ran too many SQL statements.' );
 		}
-		$base = (string) getenv( 'NF_BENCH_BASELINE' );
+		$base = (string) getenv( 'NFIELDS_BENCH_BASELINE' );
 		if ( '' === $base ) {
 			return; // No gate requested (ordinary test runs).
 		}
-		$this->assertFileIsReadable( $base, 'NF_BENCH_BASELINE is set but the file cannot be read.' );
+		$this->assertFileIsReadable( $base, 'NFIELDS_BENCH_BASELINE is set but the file cannot be read.' );
 		try {
 			$baseline = RegressionGate::load( (string) file_get_contents( $base ), $this->dataset->posts ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		} catch ( \InvalidArgumentException $e ) {
@@ -131,13 +131,13 @@ class SpikeBenchmarkTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Write the markdown table to NF_BENCH_OUT and the baseline document to NF_BENCH_OUT.json, when set.
+	 * Write the markdown table to NFIELDS_BENCH_OUT and the baseline document to NFIELDS_BENCH_OUT.json, when set.
 	 *
-	 * @param array<int,array{query:string,acf_ms:float,nf_ms:float,speedup:float,same:bool,found:int,nf_sql:int,detail:string}> $rows Results.
+	 * @param array<int,array{query:string,acf_ms:float,nfields_ms:float,speedup:float,same:bool,found:int,nfields_sql:int,detail:string}> $rows Results.
 	 * @return void
 	 */
 	private function write( array $rows ): void {
-		$out = (string) getenv( 'NF_BENCH_OUT' );
+		$out = (string) getenv( 'NFIELDS_BENCH_OUT' );
 		if ( '' === $out ) {
 			return;
 		}

@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Compat;
+namespace NFields\Compat;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class SeoAnalysisAdapter implements AdapterInterface {
 
-	public const HANDLE = 'nf-seo-analysis';
+	public const HANDLE = 'nfields-seo-analysis';
 
 	/**
 	 * Plugin folders of the Yoast add-on that feeds ACF fields to Yoast through `window.acf`.
@@ -81,7 +81,7 @@ final class SeoAnalysisAdapter implements AdapterInterface {
 	 * @param string $hook Admin page hook suffix.
 	 */
 	public function enqueue( string $hook ): void {
-		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || ! wp_script_is( 'nf-edit-form', 'enqueued' ) ) {
+		if ( ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) || ! wp_script_is( 'nfields-edit-form', 'enqueued' ) ) {
 			return;
 		}
 		$dir  = dirname( __DIR__, 2 ) . '/admin/build/';
@@ -92,7 +92,7 @@ final class SeoAnalysisAdapter implements AdapterInterface {
 		$asset = require $file;
 		$url   = plugins_url( 'admin/build/', dirname( __DIR__, 2 ) . '/normalized-fields.php' );
 		wp_enqueue_script( self::HANDLE, $url . 'seo-analysis.js', $asset['dependencies'], (string) $asset['version'], true );
-		wp_add_inline_script( self::HANDLE, 'window.nfSeoAnalysis = ' . wp_json_encode( $this->settings() ) . ';', 'before' );
+		wp_add_inline_script( self::HANDLE, 'window.nfieldsSeoAnalysis = ' . wp_json_encode( $this->settings() ) . ';', 'before' );
 	}
 
 	/**

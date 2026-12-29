@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Install\Pgsql;
+namespace NFields\Install\Pgsql;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -34,6 +34,6 @@ final class P004JsonAsText implements PgsqlMigrationInterface {
 	 * @return string[]
 	 */
 	public function statements(): array {
-		return array( 'ALTER TABLE nf_json ALTER COLUMN value TYPE json USING value::json' );
+		return array( 'ALTER TABLE nfields_json ALTER COLUMN value TYPE json USING value::json' );
 	}
 }

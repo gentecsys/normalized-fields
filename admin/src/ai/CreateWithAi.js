@@ -11,8 +11,11 @@ import { setPendingDraft } from './aiHelpers';
  */
 export default function CreateWithAi( { onOpen } ) {
 	return (
-		<section className="nf-card nf-ai" aria-labelledby="nf-ai-create-title">
-			<h2 id="nf-ai-create-title" className="nf-ai__title">
+		<section
+			className="nfields-card nfields-ai"
+			aria-labelledby="nfields-ai-create-title"
+		>
+			<h2 id="nfields-ai-create-title" className="nfields-ai__title">
 				{ __( 'Create with AI', 'normalized-fields' ) }
 			</h2>
 			<AiPromptForm

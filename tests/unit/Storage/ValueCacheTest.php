@@ -5,13 +5,13 @@
  * @package NF
  */
 
-use NF\Loading\ChangeSignal;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\FieldRetype;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
-use NF\Storage\ValueCache;
+use NFields\Loading\ChangeSignal;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\FieldRetype;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
+use NFields\Storage\ValueCache;
 
 /**
  * The test suite's object cache stands in for a persistent one; a new store stands for a new request.
@@ -39,12 +39,12 @@ class ValueCacheTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		add_option( Store::OFF_TYPE_OPTION, array(), '', true );
 		add_option( Store::EMPTY_ROWS_OPTION, array(), '', true );
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t710%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t710%' ) );
 		$fields->flush();
 		$fields->register( 'field_t710_title', 't710_title', DataTable::Str );
 		$fields->register( 'field_t710_ids', 't710_ids', DataTable::Int, true );
@@ -62,7 +62,7 @@ class ValueCacheTest extends WP_UnitTestCase {
 	public function tear_down() {
 		$this->request()->deleteObject( ObjectType::Post, $this->post );
 		wp_using_ext_object_cache( $this->external );
-		remove_all_filters( 'nf/cache/values' );
+		remove_all_filters( 'nfields/cache/values' );
 		$this->clear();
 		parent::tear_down();
 	}
@@ -85,9 +85,9 @@ class ValueCacheTest extends WP_UnitTestCase {
 	private function request(): Store {
 		ValueCache::forget();
 		wp_load_alloptions();
-		$fields = new FieldMap( nf_db() );
+		$fields = new FieldMap( nfields_db() );
 		$fields->flush();
-		return new Store( nf_db(), $fields );
+		return new Store( nfields_db(), $fields );
 	}
 
 	/**
@@ -100,7 +100,7 @@ class ValueCacheTest extends WP_UnitTestCase {
 		$store = $this->request();
 		$sql   = array();
 		$log   = static function ( $query ) use ( &$sql ) {
-			if ( str_contains( $query, '_nf_' ) ) {
+			if ( str_contains( $query, '_nfields_' ) ) {
 				$sql[] = $query;
 			}
 			return $query;
@@ -153,11 +153,11 @@ class ValueCacheTest extends WP_UnitTestCase {
 	 */
 	public function test_off_without_a_persistent_cache(): void {
 		$this->save( 'One' );
-		add_filter( 'nf/cache/values', '__return_false' );
+		add_filter( 'nfields/cache/values', '__return_false' );
 		$this->title();
 		$this->title( $sql );
 		$this->assertNotEmpty( $sql );
-		remove_all_filters( 'nf/cache/values' );
+		remove_all_filters( 'nfields/cache/values' );
 		wp_using_ext_object_cache( false );
 		$this->title();
 		$this->title( $sql );
@@ -193,10 +193,10 @@ class ValueCacheTest extends WP_UnitTestCase {
 	 */
 	public function test_a_slow_reader_does_not_restore_the_old_value(): void {
 		$this->save( 'Old' );
-		$slow = nf_db()->select( 'SELECT field_id, value FROM ' . nf_db()->table( 'nf_str' ) . ' WHERE object_type = 1 AND object_id = ?', array( $this->post ) );
-		$rows = array( 'nf_str' => array( (int) $slow[0]['field_id'] => array( array( 'row_id' => 0, 'position' => 0, 'value' => $slow[0]['value'] ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$slow = nfields_db()->select( 'SELECT field_id, value FROM ' . nfields_db()->table( 'nfields_str' ) . ' WHERE object_type = 1 AND object_id = ?', array( $this->post ) );
+		$rows = array( 'nfields_str' => array( (int) $slow[0]['field_id'] => array( array( 'row_id' => 0, 'position' => 0, 'value' => $slow[0]['value'] ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$this->request()->set( ObjectType::Post, $this->post, 'field_t710_title', 'New' );
-		ValueCache::keepValues( nf_db(), ObjectType::Post, $this->post, $rows );
+		ValueCache::keepValues( nfields_db(), ObjectType::Post, $this->post, $rows );
 		$this->assertSame( 'New', $this->title() );
 	}
 
@@ -206,7 +206,7 @@ class ValueCacheTest extends WP_UnitTestCase {
 	public function test_a_save_does_not_trust_the_cache(): void {
 		$this->save( 'Cached' );
 		$this->title();
-		nf_db()->execute( 'UPDATE ' . nf_db()->table( 'nf_str' ) . ' SET value = ? WHERE object_type = 1 AND object_id = ?', array( 'Behind NF', $this->post ) );
+		nfields_db()->execute( 'UPDATE ' . nfields_db()->table( 'nfields_str' ) . ' SET value = ? WHERE object_type = 1 AND object_id = ?', array( 'Behind NF', $this->post ) );
 		$store = $this->request();
 		$store->primeMany( ObjectType::Post, array( $this->post ) );
 		$store->set( ObjectType::Post, $this->post, 'field_t710_title', 'Cached' );
@@ -220,26 +220,26 @@ class ValueCacheTest extends WP_UnitTestCase {
 	public function test_field_changes_show_in_the_next_request(): void {
 		$this->save( 'One' );
 		$this->title();
-		$fields = new FieldMap( nf_db() );
+		$fields = new FieldMap( nfields_db() );
 		$fields->register( 'field_t710_new', 't710_new', DataTable::Dec );
 		$this->request();
-		$this->assertArrayHasKey( 't710_new', FieldMap::topRows( nf_db() ) );
+		$this->assertArrayHasKey( 't710_new', FieldMap::topRows( nfields_db() ) );
 		$this->clear();
 		$this->title();
 		$fields->rename( 'field_t710_new', 't710_renamed' );
 		$this->request();
-		$this->assertArrayHasKey( 't710_renamed', FieldMap::topRows( nf_db() ) );
+		$this->assertArrayHasKey( 't710_renamed', FieldMap::topRows( nfields_db() ) );
 
 		$this->clear();
 		$this->title();
-		$resets = did_action( 'nf/cache/reset' );
+		$resets = did_action( 'nfields/cache/reset' );
 		$def    = $fields->byKey( 'field_t710_ids' );
 		$store  = $this->request();
 		$store->set( ObjectType::Post, $this->post, 'field_t710_ids', array( 4, 5 ) );
 		$this->clear();
 		$this->title();
-		( new FieldRetype( nf_db(), $fields ) )->retype( $def, DataTable::Int, false );
-		$this->assertGreaterThan( $resets, did_action( 'nf/cache/reset' ) );
+		( new FieldRetype( nfields_db(), $fields ) )->retype( $def, DataTable::Int, false );
+		$this->assertGreaterThan( $resets, did_action( 'nfields/cache/reset' ) );
 		$this->title( $sql );
 		$this->assertNotEmpty( $sql, 'The old entry has another version.' );
 		$store = $this->request();
@@ -253,7 +253,7 @@ class ValueCacheTest extends WP_UnitTestCase {
 	public function test_changes_are_announced_once(): void {
 		$term   = self::factory()->term->create();
 		$user   = self::factory()->user->create();
-		$signal = new ChangeSignal( nf_db() );
+		$signal = new ChangeSignal( nfields_db() );
 		$seen   = array();
 		foreach ( array( 'post', 'term', 'user' ) as $kind ) {
 			add_action(
@@ -264,9 +264,9 @@ class ValueCacheTest extends WP_UnitTestCase {
 			);
 		}
 		add_action(
-			'nf/cache/changed',
+			'nfields/cache/changed',
 			static function ( $type, $id ) use ( &$seen ) {
-				$seen[] = "nf {$type} {$id}";
+				$seen[] = "nfields {$type} {$id}";
 			},
 			10,
 			2
@@ -281,9 +281,9 @@ class ValueCacheTest extends WP_UnitTestCase {
 		$before = wp_cache_get_last_changed( 'posts' );
 		$signal->flush();
 		$signal->flush();
-		$this->assertSame( array( "post {$this->post}", "nf post {$this->post}", "term {$term}", "nf term {$term}", "user {$user}", "nf user {$user}", 'nf option 0' ), $seen );
+		$this->assertSame( array( "post {$this->post}", "nfields post {$this->post}", "term {$term}", "nfields term {$term}", "user {$user}", "nfields user {$user}", 'nfields option 0' ), $seen );
 		$this->assertNotSame( $before, wp_cache_get_last_changed( 'posts' ) );
-		remove_all_actions( 'nf/cache/changed' );
+		remove_all_actions( 'nfields/cache/changed' );
 	}
 
 	/**
@@ -292,7 +292,7 @@ class ValueCacheTest extends WP_UnitTestCase {
 	public function test_core_signal_drops_the_entry(): void {
 		$this->save( 'One' );
 		$this->title();
-		nf_db()->execute( 'UPDATE ' . nf_db()->table( 'nf_str' ) . ' SET value = ? WHERE object_type = 1 AND object_id = ?', array( 'Behind NF', $this->post ) );
+		nfields_db()->execute( 'UPDATE ' . nfields_db()->table( 'nfields_str' ) . ' SET value = ? WHERE object_type = 1 AND object_id = ?', array( 'Behind NF', $this->post ) );
 		$this->assertSame( 'One', $this->title() );
 		clean_post_cache( $this->post );
 		$this->assertSame( 'Behind NF', $this->title() );

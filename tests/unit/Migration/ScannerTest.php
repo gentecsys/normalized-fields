@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Migration\Scanner;
+use NFields\Migration\Scanner;
 
 /**
  * Pure scan tests.

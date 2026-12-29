@@ -7,11 +7,11 @@
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, Generic.CodeAnalysis.UnusedFunctionParameter -- Closure doubles must match the reader signatures.
 
-use NF\Migration\GroupPortJob;
-use NF\Migration\PortVerifier;
+use NFields\Migration\GroupPortJob;
+use NFields\Migration\PortVerifier;
 
-require_once __DIR__ . '/class-nf-test-port-source.php';
-require_once __DIR__ . '/class-nf-test-port-copier.php';
+require_once __DIR__ . '/class-nfields-test-port-source.php';
+require_once __DIR__ . '/class-nfields-test-port-copier.php';
 
 /**
  * The walk over the real core tables, with doubles for ACF.
@@ -21,9 +21,9 @@ class GroupPortJobTest extends WP_UnitTestCase {
 	/**
 	 * Copier double.
 	 *
-	 * @var NF_Test_Port_Copier
+	 * @var NFIELDS_Test_Port_Copier
 	 */
-	private NF_Test_Port_Copier $copier;
+	private NFIELDS_Test_Port_Copier $copier;
 
 	/**
 	 * Run a job to its end.
@@ -34,7 +34,7 @@ class GroupPortJobTest extends WP_UnitTestCase {
 	 * @return array<string,mixed> State.
 	 */
 	private function run_job( string $action, string $group, bool $acf = true ): array {
-		$source         = new NF_Test_Port_Source();
+		$source         = new NFIELDS_Test_Port_Source();
 		$source->loaded = $acf;
 		$field          = static fn( string $key, string $name, string $type = 'text' ): array => array( 'key' => $key, 'name' => $name, 'type' => $type );
 		$source->data   = array(
@@ -42,7 +42,7 @@ class GroupPortJobTest extends WP_UnitTestCase {
 			array( 'key' => 'group_b', 'title' => 'B', 'fields' => array( $field( 'field_2', 'two' ) ) ),
 			array( 'key' => 'group_f', 'title' => 'F', 'fields' => array( $field( 'field_3', 'flex', 'flexible_content' ) ) ),
 		);
-		$this->copier   = new NF_Test_Port_Copier();
+		$this->copier   = new NFIELDS_Test_Port_Copier();
 		$job            = new GroupPortJob( $action, $source, $this->copier, new PortVerifier( null, null, static fn( $id, $f ) => array( true, 'a' ), static fn( $id, $f ) => 'options' === $id ? 'a' : 'b' ) );
 		$state          = $job->init( array( 'group' => $group, 'chunk' => 2 ) );
 		for ( $i = 0; $i < 30 && ! $state['done']; $i++ ) {

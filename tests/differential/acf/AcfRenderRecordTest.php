@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Bench\AcfStore;
-use NF\Bench\Dataset;
+use NFields\Bench\AcfStore;
+use NFields\Bench\Dataset;
 use PHPUnit\Framework\TestCase;
 
 final class AcfRenderRecordTest extends TestCase {
@@ -18,8 +18,8 @@ final class AcfRenderRecordTest extends TestCase {
 	public function test_record_render_trace(): void {
 		global $wpdb;
 		if ( ! class_exists( \Timber\Timber::class ) ) {
-			if ( getenv( 'NF_TIMBER_REQUIRE' ) ) {
-				$this->fail( 'NF_TIMBER_REQUIRE is set but Timber is not loaded (NF_TIMBER_AUTOLOAD).' );
+			if ( getenv( 'NFIELDS_TIMBER_REQUIRE' ) ) {
+				$this->fail( 'NFIELDS_TIMBER_REQUIRE is set but Timber is not loaded (NFIELDS_TIMBER_AUTOLOAD).' );
 			}
 			$this->markTestSkipped( 'Timber is not installed.' );
 		}
@@ -43,7 +43,7 @@ final class AcfRenderRecordTest extends TestCase {
 		}
 		// Point the relationship at the artists created above, so the transformed render has real targets.
 		foreach ( $ids as $id ) {
-			update_field( \NF\Bench\AcfMeta::key( 'artists' ), $artists, $id );
+			update_field( \NFields\Bench\AcfMeta::key( 'artists' ), $artists, $id );
 		}
 		wp_cache_flush();
 
@@ -56,10 +56,10 @@ final class AcfRenderRecordTest extends TestCase {
 		foreach ( $target->results() as $label => $result ) {
 			$this->assertIsString( $result, "Render step {$label} must not throw under ACF." );
 		}
-		if ( getenv( 'NF_THEME_REQUIRE' ) ) {
+		if ( getenv( 'NFIELDS_THEME_REQUIRE' ) ) {
 			$themes = array_filter( array_keys( $target->results() ), static fn( $l ): bool => str_starts_with( (string) $l, 'theme:' ) );
-			$this->assertNotEmpty( $themes, 'NF_THEME_REQUIRE is set but no theme view was rendered (NF_THEME_DIRS).' );
-			foreach ( explode( PATH_SEPARATOR, (string) getenv( 'NF_THEME_DIRS' ) ) as $dir ) {
+			$this->assertNotEmpty( $themes, 'NFIELDS_THEME_REQUIRE is set but no theme view was rendered (NFIELDS_THEME_DIRS).' );
+			foreach ( explode( PATH_SEPARATOR, (string) getenv( 'NFIELDS_THEME_DIRS' ) ) as $dir ) {
 				if ( '' === trim( $dir ) ) {
 					continue;
 				}

@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Collections;
+namespace NFields\Collections;
 
-use NF\Acf\FieldRegistrar;
-use NF\Plugin;
+use NFields\Acf\FieldRegistrar;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 

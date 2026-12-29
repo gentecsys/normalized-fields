@@ -5,19 +5,19 @@
  * @package NF
  */
 
-use NF\Pivot\Pivot;
-use NF\Pivot\PivotSync;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Pivot\PivotSync;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * A value write or a core save updates the object's pivot row with no rebuild, and the row equals a rebuild's.
  */
 class PivotSyncTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_psync_item';
+	private const TYPE = 'nfields_psync_item';
 
 	/**
 	 * Store.
@@ -61,11 +61,11 @@ class PivotSyncTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t320%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t320%' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t320_seats', 'seats', DataTable::Int );
@@ -95,8 +95,8 @@ class PivotSyncTest extends WP_UnitTestCase {
 	 * Delete pivot rows and slots of the test set.
 	 */
 	private function clean(): void {
-		$db = nf_db();
-		foreach ( array( 'nf_pivot', 'nf_row_pivot', 'nf_pivot_slots' ) as $t ) {
+		$db = nfields_db();
+		foreach ( array( 'nfields_pivot', 'nfields_row_pivot', 'nfields_pivot_slots' ) as $t ) {
 			$db->execute( 'DELETE FROM ' . $db->table( $t ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		}
 	}
@@ -127,8 +127,8 @@ class PivotSyncTest extends WP_UnitTestCase {
 	 * @return array<string,mixed>|null
 	 */
 	private function row( int $id ): ?array {
-		$db   = nf_db();
-		$rows = $db->select( 'SELECT status, title, i1, i2, s1 FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $id ) );
+		$db   = nfields_db();
+		$rows = $db->select( 'SELECT status, title, i1, i2, s1 FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $this->pivot_id, $id ) );
 		return $rows ? $rows[0] : null;
 	}
 
@@ -144,7 +144,7 @@ class PivotSyncTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertNull( $this->row( $id ), 'Nothing written before the flush.' );
-		do_action( 'nf/query/before', null ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/query/before', null ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->assertSame( 'First', $this->row( $id )['title'], 'A new post gets its row.' );
 		$this->assertNull( $this->row( $id )['i1'] );
 
@@ -152,7 +152,7 @@ class PivotSyncTest extends WP_UnitTestCase {
 		$this->store->set( ObjectType::Post, $id, 'field_t320_city', 'Paris' );
 		$this->store->setRows( ObjectType::Post, $id, 'field_t320_sessions', array( array( 'cap' => 3 ), array( 'cap' => 9 ) ) );
 		$this->assertSame( 1, $sync->pending(), 'One sync per object.' );
-		do_action( 'nf/query/before', null ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/query/before', null ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$row = $this->row( $id );
 		$this->assertSame( 12, (int) $row['i1'] );
 		$this->assertSame( 9, (int) $row['i2'], 'Series rollup.' );
@@ -219,11 +219,11 @@ class PivotSyncTest extends WP_UnitTestCase {
 		$this->sync();
 		register_post_type( self::TYPE . '_b' );
 		$other = $this->pivot->setId( ObjectType::Post, self::TYPE . '_b' );
-		do_action( 'nf/post_types/posts_moved', array( 1, 2 ), self::TYPE, self::TYPE . '_b' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/post_types/posts_moved', array( 1, 2 ), self::TYPE, self::TYPE . '_b' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->assertSame( array( $this->pivot_id, $other ), $this->rebuilt );
-		do_action( 'nf/post_types/posts_moved', array( 3 ), self::TYPE, 'nf_psync_nosuch' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/post_types/posts_moved', array( 3 ), self::TYPE, 'nfields_psync_nosuch' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->assertSame( array( $this->pivot_id, $other, $this->pivot_id ), $this->rebuilt );
-		nf_db()->execute( 'DELETE FROM ' . nf_db()->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $other ) );
+		nfields_db()->execute( 'DELETE FROM ' . nfields_db()->table( 'nfields_pivot_sets' ) . ' WHERE pivot_id = ?', array( $other ) );
 	}
 
 	/**

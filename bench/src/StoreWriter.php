@@ -2,12 +2,12 @@
 /**
  * A target store for the dataset generator.
  *
- * @package NF\Bench
+ * @package NFields\Bench
  */
 
 declare(strict_types=1);
 
-namespace NF\Bench;
+namespace NFields\Bench;
 
 /**
  * Implemented by the ACF store (WP 0.3a) and the NF store (WP 0.3b, after the

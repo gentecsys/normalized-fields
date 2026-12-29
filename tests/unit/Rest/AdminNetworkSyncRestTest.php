@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-use NF\Admin\OptionsPageRegistry;
-use NF\Definitions\Bundle;
-use NF\Definitions\NetworkSync;
-use NF\PostTypes\PostTypeRegistry;
-use NF\Rest\AdminNetworkSyncController;
-use NF\Taxonomies\TaxonomyRegistry;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\Definitions\Bundle;
+use NFields\Definitions\NetworkSync;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\Rest\AdminNetworkSyncController;
+use NFields\Taxonomies\TaxonomyRegistry;
 
 /**
  * Route tests.
@@ -25,8 +25,8 @@ class AdminNetworkSyncRestTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		// An earlier test may have dropped the NF tables (DDL is not rolled back); the source site needs them.
-		if ( is_multisite() && ! \NF\Install\Upgrader::isCurrent() ) {
-			( new \NF\Install\Upgrader() )->maybe_upgrade();
+		if ( is_multisite() && ! \NFields\Install\Upgrader::isCurrent() ) {
+			( new \NFields\Install\Upgrader() )->maybe_upgrade();
 		}
 		global $wp_rest_server;
 		$wp_rest_server = new WP_REST_Server();
@@ -39,12 +39,12 @@ class AdminNetworkSyncRestTest extends WP_UnitTestCase {
 	 * Dispatch a request.
 	 *
 	 * @param string              $method Method.
-	 * @param string              $route  Route under nf/v1/admin/network-sync.
+	 * @param string              $route  Route under nfields/v1/admin/network-sync.
 	 * @param array<string,mixed> $body   Body.
 	 * @return WP_REST_Response
 	 */
 	private function call( string $method, string $route, array $body = array() ): WP_REST_Response {
-		$request = new WP_REST_Request( $method, '/nf/v1/admin/network-sync' . $route );
+		$request = new WP_REST_Request( $method, '/nfields/v1/admin/network-sync' . $route );
 		$request->set_body_params( $body );
 		return rest_get_server()->dispatch( $request );
 	}
@@ -99,7 +99,7 @@ class AdminNetworkSyncRestTest extends WP_UnitTestCase {
 		$this->become_super_admin();
 		( new PostTypeRegistry() )->save(
 			array(
-				'key'      => 'nf_sync_rest',
+				'key'      => 'nfields_sync_rest',
 				'singular' => 'Rest',
 				'plural'   => 'Rests',
 			)
@@ -110,7 +110,7 @@ class AdminNetworkSyncRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'private, no-store', $data->get_headers()['Cache-Control'] );
 		$body = $data->get_data();
 		$this->assertSame( get_current_blog_id(), $body['source']['id'] );
-		$this->assertContains( 'nf_sync_rest', array_column( $body['items'], 'key' ) );
+		$this->assertContains( 'nfields_sync_rest', array_column( $body['items'], 'key' ) );
 		$ids = array_column( $body['sites'], 'id' );
 		$this->assertContains( $other, $ids );
 		$this->assertNotContains( get_current_blog_id(), $ids );
@@ -133,7 +133,7 @@ class AdminNetworkSyncRestTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( 400, $response->get_status() );
-		$this->assertSame( 'nf_selection_required', $response->as_error()->get_error_code() );
+		$this->assertSame( 'nfields_selection_required', $response->as_error()->get_error_code() );
 	}
 
 	/**
@@ -144,15 +144,15 @@ class AdminNetworkSyncRestTest extends WP_UnitTestCase {
 		$this->become_super_admin();
 		( new PostTypeRegistry() )->save(
 			array(
-				'key'      => 'nf_sync_rest2',
+				'key'      => 'nfields_sync_rest2',
 				'singular' => 'Rest',
 				'plural'   => 'Rests',
 			)
 		);
-		$selection = array( 'post_types' => array( 'nf_sync_rest2' ) );
-		$this->assertSame( 'nf_sync_no_sites', $this->call( 'POST', '/preview', array( 'selection' => $selection ) )->as_error()->get_error_code() );
+		$selection = array( 'post_types' => array( 'nfields_sync_rest2' ) );
+		$this->assertSame( 'nfields_sync_no_sites', $this->call( 'POST', '/preview', array( 'selection' => $selection ) )->as_error()->get_error_code() );
 		$this->assertSame(
-			'nf_sync_bad_conflict',
+			'nfields_sync_bad_conflict',
 			$this->call(
 				'POST',
 				'/push',
@@ -171,38 +171,38 @@ class AdminNetworkSyncRestTest extends WP_UnitTestCase {
 	public function test_preview_then_push_then_replace(): void {
 		$this->need_multisite();
 		$this->become_super_admin();
-		if ( ! \NF\Install\Upgrader::isCurrent() ) {
-			( new \NF\Install\Upgrader() )->maybe_upgrade();
+		if ( ! \NFields\Install\Upgrader::isCurrent() ) {
+			( new \NFields\Install\Upgrader() )->maybe_upgrade();
 		}
 		( new PostTypeRegistry() )->save(
 			array(
-				'key'      => 'nf_sync_rest3',
+				'key'      => 'nfields_sync_rest3',
 				'singular' => 'Rest',
 				'plural'   => 'Rests',
 			)
 		);
 		$other = self::factory()->blog->create();
 		switch_to_blog( $other );
-		( new \NF\Install\Upgrader() )->maybe_upgrade();
+		( new \NFields\Install\Upgrader() )->maybe_upgrade();
 		restore_current_blog();
 		$body = array(
-			'selection' => array( 'post_types' => array( 'nf_sync_rest3' ) ),
+			'selection' => array( 'post_types' => array( 'nfields_sync_rest3' ) ),
 			'sites'     => array( $other ),
 		);
 
 		$preview = $this->call( 'POST', '/preview', $body )->get_data()['reports'][0];
 		$this->assertSame( 'dry_run', $preview['status'] );
 		switch_to_blog( $other );
-		$this->assertNull( ( new PostTypeRegistry() )->find( 'nf_sync_rest3' ) );
+		$this->assertNull( ( new PostTypeRegistry() )->find( 'nfields_sync_rest3' ) );
 		restore_current_blog();
 
 		$push = $this->call( 'POST', '/push', $body )->get_data()['reports'][0];
 		$this->assertSame( 'ok', $push['status'] );
 		switch_to_blog( $other );
-		$this->assertNotNull( ( new PostTypeRegistry() )->find( 'nf_sync_rest3' ) );
+		$this->assertNotNull( ( new PostTypeRegistry() )->find( 'nfields_sync_rest3' ) );
 		( new PostTypeRegistry() )->save(
 			array(
-				'key'      => 'nf_sync_rest3',
+				'key'      => 'nfields_sync_rest3',
 				'singular' => 'Changed',
 				'plural'   => 'Changeds',
 			)
@@ -210,11 +210,11 @@ class AdminNetworkSyncRestTest extends WP_UnitTestCase {
 		restore_current_blog();
 
 		$kept = $this->call( 'POST', '/push', $body )->get_data()['reports'][0];
-		$this->assertSame( array( 'post_types:nf_sync_rest3' ), $kept['result']['skipped'] );
+		$this->assertSame( array( 'post_types:nfields_sync_rest3' ), $kept['result']['skipped'] );
 		$replaced = $this->call( 'POST', '/push', $body + array( 'on_conflict' => 'replace' ) )->get_data()['reports'][0];
 		$this->assertSame( 'ok', $replaced['status'] );
 		switch_to_blog( $other );
-		$this->assertSame( 'Rest', ( new PostTypeRegistry() )->find( 'nf_sync_rest3' )['singular'] );
+		$this->assertSame( 'Rest', ( new PostTypeRegistry() )->find( 'nfields_sync_rest3' )['singular'] );
 		restore_current_blog();
 	}
 }

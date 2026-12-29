@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Install;
+namespace NFields\Install;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -35,7 +35,7 @@ final class Schema {
 		$pkey    = 'PRIMARY KEY  (object_type, object_id, field_id, row_id, position)';
 
 		$sql   = array();
-		$sql[] = "CREATE TABLE {$p}nf_fields (
+		$sql[] = "CREATE TABLE {$p}nfields_fields (
   field_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   field_key VARCHAR(64) NOT NULL,
   field_name VARCHAR(191) NOT NULL,
@@ -48,7 +48,7 @@ final class Schema {
   UNIQUE KEY field_key (field_key),
   KEY by_name (field_name, parent_id)
 ) {$charset};";
-		$sql[] = "CREATE TABLE {$p}nf_rows (
+		$sql[] = "CREATE TABLE {$p}nfields_rows (
   row_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   object_type TINYINT UNSIGNED NOT NULL,
   object_id BIGINT UNSIGNED NOT NULL,
@@ -68,13 +68,13 @@ final class Schema {
 		);
 		foreach ( $typed as $name => list( $col, $indexed ) ) {
 			$key   = $indexed ? ",\n  KEY by_value (field_id, value, object_type, object_id)" : ",\n  KEY by_field (field_id, object_type, object_id)";
-			$sql[] = "CREATE TABLE {$p}nf_{$name} (
+			$sql[] = "CREATE TABLE {$p}nfields_{$name} (
   {$pk}
   value {$col},
   {$pkey}{$key}
 ) {$charset};";
 		}
-		$sql[] = "CREATE TABLE {$p}nf_pivot_sets (
+		$sql[] = "CREATE TABLE {$p}nfields_pivot_sets (
   pivot_id SMALLINT UNSIGNED NOT NULL AUTO_INCREMENT,
   object_type TINYINT UNSIGNED NOT NULL,
   subtype VARCHAR(64) NOT NULL,
@@ -82,7 +82,7 @@ final class Schema {
   PRIMARY KEY  (pivot_id),
   UNIQUE KEY set_key (object_type, subtype)
 ) {$charset};";
-		$sql[] = "CREATE TABLE {$p}nf_pivot_slots (
+		$sql[] = "CREATE TABLE {$p}nfields_pivot_slots (
   pivot_id SMALLINT UNSIGNED NOT NULL,
   repeater_id INT UNSIGNED NOT NULL DEFAULT 0,
   slot CHAR(3) NOT NULL,
@@ -92,7 +92,7 @@ final class Schema {
 ) {$charset};";
 		$sql[] = self::pivotTable( $p, $charset );
 		$sql[] = self::rowPivotTable( $p, $charset );
-		$sql[] = "CREATE TABLE {$p}nf_count (
+		$sql[] = "CREATE TABLE {$p}nfields_count (
   pivot_id SMALLINT UNSIGNED NOT NULL,
   status TINYINT UNSIGNED NOT NULL,
   dim CHAR(3) NOT NULL,
@@ -102,7 +102,7 @@ final class Schema {
   PRIMARY KEY  (pivot_id, status, dim, val, day),
   KEY by_day (pivot_id, status, dim, day, val, n)
 ) {$charset};";
-		$sql[] = "CREATE TABLE {$p}nf_count_cache (
+		$sql[] = "CREATE TABLE {$p}nfields_count_cache (
   cache_key CHAR(40) NOT NULL,
   pivot_id SMALLINT UNSIGNED NOT NULL,
   version BIGINT UNSIGNED NOT NULL,
@@ -112,7 +112,7 @@ final class Schema {
   KEY by_pivot (pivot_id, version),
   KEY by_expires (expires)
 ) {$charset};";
-		$sql[] = "CREATE TABLE {$p}nf_dict (
+		$sql[] = "CREATE TABLE {$p}nfields_dict (
   dict_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   field_id INT UNSIGNED NOT NULL,
   value VARCHAR(191) NOT NULL,
@@ -121,7 +121,7 @@ final class Schema {
   UNIQUE KEY field_value (field_id, value),
   UNIQUE KEY field_bit (field_id, bit)
 ) {$charset};";
-		$sql[] = "CREATE TABLE {$p}nf_archive (
+		$sql[] = "CREATE TABLE {$p}nfields_archive (
   object_type TINYINT UNSIGNED NOT NULL,
   object_id BIGINT UNSIGNED NOT NULL,
   parent_id BIGINT UNSIGNED NOT NULL,
@@ -129,7 +129,7 @@ final class Schema {
   PRIMARY KEY  (object_type, object_id),
   KEY parent (object_type, parent_id)
 ) {$charset};";
-		$sql[] = "CREATE TABLE {$p}nf_options_history (
+		$sql[] = "CREATE TABLE {$p}nfields_options_history (
   history_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   page VARCHAR(191) NOT NULL,
   user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -138,7 +138,7 @@ final class Schema {
   PRIMARY KEY  (history_id),
   KEY by_page (page, history_id)
 ) {$charset};";
-		$sql[] = "CREATE TABLE {$p}nf_definitions (
+		$sql[] = "CREATE TABLE {$p}nfields_definitions (
   kind VARCHAR(20) NOT NULL,
   def_key VARCHAR(191) NOT NULL,
   active TINYINT UNSIGNED NOT NULL DEFAULT 1,
@@ -147,7 +147,7 @@ final class Schema {
   updated_by BIGINT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY  (kind, def_key)
 ) {$charset};";
-		$sql[] = "CREATE TABLE {$p}nf_outbox (
+		$sql[] = "CREATE TABLE {$p}nfields_outbox (
   outbox_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   op LONGTEXT NOT NULL,
   object_type TINYINT UNSIGNED NOT NULL DEFAULT 0,
@@ -158,7 +158,7 @@ final class Schema {
   PRIMARY KEY  (outbox_id),
   KEY by_object (object_type, object_id)
 ) {$charset};";
-		$sql[] = "CREATE TABLE {$p}nf_meta_backup (
+		$sql[] = "CREATE TABLE {$p}nfields_meta_backup (
   backup_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   collection VARCHAR(191) NOT NULL,
   object_type TINYINT UNSIGNED NOT NULL,
@@ -178,7 +178,7 @@ final class Schema {
 	}
 
 	/**
-	 * DDL for nf_row_pivot (contracts/schema.sql section 9): one row per Series row with 4 + 2 + 4 + 4 filter slots and 1 bitmask slot.
+	 * DDL for nfields_row_pivot (contracts/schema.sql section 9): one row per Series row with 4 + 2 + 4 + 4 filter slots and 1 bitmask slot.
 	 *
 	 * @param string $p       Table prefix.
 	 * @param string $charset Charset clause.
@@ -198,7 +198,7 @@ final class Schema {
 				$keys .= ",\n  KEY {$letter}{$i} (field_id, {$letter}{$i}, object_id)";
 			}
 		}
-		return "CREATE TABLE {$p}nf_row_pivot (
+		return "CREATE TABLE {$p}nfields_row_pivot (
   row_id BIGINT UNSIGNED NOT NULL,
   pivot_id SMALLINT UNSIGNED NOT NULL,
   object_id BIGINT UNSIGNED NOT NULL,
@@ -210,7 +210,7 @@ final class Schema {
 	}
 
 	/**
-	 * DDL for nf_pivot (contracts/schema.sql section 9): core columns plus 26 filter slots and 4 bitmask slots.
+	 * DDL for nfields_pivot (contracts/schema.sql section 9): core columns plus 26 filter slots and 4 bitmask slots.
 	 *
 	 * @param string $p       Table prefix.
 	 * @param string $charset Charset clause.
@@ -234,7 +234,7 @@ final class Schema {
 				}
 			}
 		}
-		return "CREATE TABLE {$p}nf_pivot (
+		return "CREATE TABLE {$p}nfields_pivot (
   pivot_id SMALLINT UNSIGNED NOT NULL,
   object_id BIGINT UNSIGNED NOT NULL,
   status TINYINT UNSIGNED NOT NULL,

@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Query;
+namespace NFields\Query;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,10 +18,10 @@ defined( 'ABSPATH' ) || exit;
  */
 final class CountCache {
 
-	public const GROUP = 'nf_counts';
+	public const GROUP = 'nfields_counts';
 
 	/**
-	 * Seconds an entry lives (filter `nf/count/cache_ttl`).
+	 * Seconds an entry lives (filter `nfields/count/cache_ttl`).
 	 */
 	private const TTL = 300;
 
@@ -87,7 +87,7 @@ final class CountCache {
 	 */
 	public static function set( string $key, int $count ): void {
 		// The version in the key is read before the count runs, so a racing write only leaves an unreachable entry.
-		$ttl = (int) apply_filters( 'nf/count/cache_ttl', self::TTL ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$ttl = (int) apply_filters( 'nfields/count/cache_ttl', self::TTL ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		wp_cache_set( $key, $count, self::GROUP, max( 1, $ttl ) );
 	}
 }

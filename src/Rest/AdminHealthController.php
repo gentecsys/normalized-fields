@@ -1,29 +1,29 @@
 <?php
 /**
- * `nf/v1/admin/health`: schema, background jobs, cron, visitor limits and query columns for the Health tab.
+ * `nfields/v1/admin/health`: schema, background jobs, cron, visitor limits and query columns for the Health tab.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Backend\BackendFactory;
-use NF\Compat\PostmetaMirror;
-use NF\Core\Jobs\JobRunner;
-use NF\Core\Jobs\Scheduler;
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionReader;
-use NF\Install\DefinitionsMover;
-use NF\Install\Upgrader;
-use NF\Migration\AcfSource;
-use NF\Pivot\Pivot;
-use NF\Pivot\SlotAssigner;
-use NF\Outbox\OutboxStore;
-use NF\Outbox\ReconcileJob;
-use NF\Plugin;
-use NF\Storage\ObjectType;
+use NFields\Backend\BackendFactory;
+use NFields\Compat\PostmetaMirror;
+use NFields\Core\Jobs\JobRunner;
+use NFields\Core\Jobs\Scheduler;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionReader;
+use NFields\Install\DefinitionsMover;
+use NFields\Install\Upgrader;
+use NFields\Migration\AcfSource;
+use NFields\Pivot\Pivot;
+use NFields\Pivot\SlotAssigner;
+use NFields\Outbox\OutboxStore;
+use NFields\Outbox\ReconcileJob;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
 
 /**
  * Read-only. Reports what the existing services already know; nothing is written.

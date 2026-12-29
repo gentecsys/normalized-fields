@@ -8,7 +8,7 @@
 /**
  * A migration that throws.
  */
-class UpgraderTestFailingMigration implements NF\Install\Migrations\MigrationInterface {
+class UpgraderTestFailingMigration implements NFields\Install\Migrations\MigrationInterface {
 
 	/**
 	 * Version.

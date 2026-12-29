@@ -11,8 +11,8 @@ require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray
 
-use NF\Admin\OptionsPageRegistry;
-use NF\Rest\AdminOptionsPagesController;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\Rest\AdminOptionsPagesController;
 
 /**
  * Options pages REST CRUD.
@@ -31,9 +31,9 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	/**
 	 * Collections under test.
 	 *
-	 * @var NF\Acf\LocalRegistry
+	 * @var NFields\Acf\LocalRegistry
 	 */
-	private NF\Acf\LocalRegistry $collections;
+	private NFields\Acf\LocalRegistry $collections;
 
 	/**
 	 * Clean state.
@@ -42,7 +42,7 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		parent::set_up();
 		$this->reset_definitions();
 		$this->pages       = new OptionsPageRegistry();
-		$this->collections = new NF\Acf\LocalRegistry();
+		$this->collections = new NFields\Acf\LocalRegistry();
 	}
 
 	/**
@@ -54,7 +54,7 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null;
 		$this->reset_definitions();
 		// The ACF function tests fill the plugin's shared registry: start the next test clean.
-		$prop = new ReflectionProperty( NF\Plugin::class, 'optionsPages' );
+		$prop = new ReflectionProperty( NFields\Plugin::class, 'optionsPages' );
 		$prop->setValue( null, null );
 		parent::tear_down();
 	}
@@ -101,10 +101,10 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	public function test_refuses_non_admins(): void {
 		$server = $this->server();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertSame( 403, $this->send( $server, 'GET', '/nf/v1/admin/options-pages' )->get_status() );
-		$this->assertSame( 403, $this->send( $server, 'POST', '/nf/v1/admin/options-pages', array( 'title' => 'X' ) )->get_status() );
+		$this->assertSame( 403, $this->send( $server, 'GET', '/nfields/v1/admin/options-pages' )->get_status() );
+		$this->assertSame( 403, $this->send( $server, 'POST', '/nfields/v1/admin/options-pages', array( 'title' => 'X' ) )->get_status() );
 		wp_set_current_user( 0 );
-		$this->assertContains( $this->send( $server, 'DELETE', '/nf/v1/admin/options-pages/x' )->get_status(), array( 401, 403 ) );
+		$this->assertContains( $this->send( $server, 'DELETE', '/nfields/v1/admin/options-pages/x' )->get_status(), array( 401, 403 ) );
 		$this->assertSame( array(), $this->pages->stored() );
 	}
 
@@ -113,40 +113,40 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	 */
 	public function test_crud(): void {
 		$server = $this->server();
-		$res    = $this->send( $server, 'POST', '/nf/v1/admin/options-pages', array( 'title' => 'Theme <b>Settings</b>' ) );
+		$res    = $this->send( $server, 'POST', '/nfields/v1/admin/options-pages', array( 'title' => 'Theme <b>Settings</b>' ) );
 		$this->assertSame( 201, $res->get_status() );
 		$this->assertSame( 'theme-settings', $res->get_data()['slug'] );
 		$this->assertSame( 'Theme Settings', $res->get_data()['title'] );
 		$this->assertSame( 'manage_options', $res->get_data()['capability'] );
 		$this->assertSame( 'private, no-store', $res->get_headers()['Cache-Control'] );
 
-		$list = $this->send( $server, 'GET', '/nf/v1/admin/options-pages' )->get_data();
+		$list = $this->send( $server, 'GET', '/nfields/v1/admin/options-pages' )->get_data();
 		$this->assertSame( array( 'theme-settings' ), array_column( $list['pages'], 'slug' ) );
 		$this->assertContains( 'options-general.php', array_column( $list['parents'], 'value' ) );
 		$this->assertContains( 'theme-settings', array_column( $list['parents'], 'value' ) );
 
-		$res = $this->send( $server, 'PUT', '/nf/v1/admin/options-pages/theme-settings', array( 'title' => 'Site', 'slug' => 'site', 'post_id' => 'my_store' ) );
+		$res = $this->send( $server, 'PUT', '/nfields/v1/admin/options-pages/theme-settings', array( 'title' => 'Site', 'slug' => 'site', 'post_id' => 'my_store' ) );
 		$this->assertSame( 200, $res->get_status() );
 		$this->assertSame( 'site', $res->get_data()['slug'] );
 		$this->assertSame( 'my_store', $res->get_data()['post_id'] );
 		$this->assertSame( 'manage_options', $res->get_data()['capability'], 'Settings not sent keep their value.' );
 		$this->assertSame( array( 'site' ), array_keys( $this->pages->stored() ) );
 
-		$copy = $this->send( $server, 'POST', '/nf/v1/admin/options-pages/site/duplicate' );
+		$copy = $this->send( $server, 'POST', '/nfields/v1/admin/options-pages/site/duplicate' );
 		$this->assertSame( 201, $copy->get_status() );
 		$this->assertSame( 'site-copy', $copy->get_data()['slug'] );
 		$this->assertFalse( $copy->get_data()['active'] );
 		$this->assertSame( 'my_store', $copy->get_data()['post_id'] );
 
-		$off = $this->send( $server, 'POST', '/nf/v1/admin/options-pages/site/deactivate' );
+		$off = $this->send( $server, 'POST', '/nfields/v1/admin/options-pages/site/deactivate' );
 		$this->assertFalse( $off->get_data()['active'] );
 		$this->assertArrayNotHasKey( 'site', $this->pages->active() );
-		$on = $this->send( $server, 'POST', '/nf/v1/admin/options-pages/site/activate' );
+		$on = $this->send( $server, 'POST', '/nfields/v1/admin/options-pages/site/activate' );
 		$this->assertTrue( $on->get_data()['active'] );
 
-		$this->assertSame( 200, $this->send( $server, 'DELETE', '/nf/v1/admin/options-pages/site' )->get_status() );
+		$this->assertSame( 200, $this->send( $server, 'DELETE', '/nfields/v1/admin/options-pages/site' )->get_status() );
 		$this->assertSame( array( 'site-copy' ), array_keys( $this->pages->stored() ) );
-		$this->assertSame( 404, $this->send( $server, 'DELETE', '/nf/v1/admin/options-pages/site' )->get_status() );
+		$this->assertSame( 404, $this->send( $server, 'DELETE', '/nfields/v1/admin/options-pages/site' )->get_status() );
 	}
 
 	/**
@@ -154,14 +154,14 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	 */
 	public function test_validation_and_clashes(): void {
 		$server = $this->server();
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/options-pages', array( 'title' => '' ) )->get_status() );
-		$this->send( $server, 'POST', '/nf/v1/admin/options-pages', array( 'title' => 'A', 'slug' => 'a' ) );
-		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/options-pages', array( 'title' => 'B', 'slug' => 'a' ) )->get_status() );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nfields/v1/admin/options-pages', array( 'title' => '' ) )->get_status() );
+		$this->send( $server, 'POST', '/nfields/v1/admin/options-pages', array( 'title' => 'A', 'slug' => 'a' ) );
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nfields/v1/admin/options-pages', array( 'title' => 'B', 'slug' => 'a' ) )->get_status() );
 		// The admin menu is not loaded in a REST request: core's pages are still refused.
-		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/options-pages', array( 'title' => 'C', 'slug' => 'plugins' ) )->get_status() );
-		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/options-pages', array( 'title' => 'D', 'slug' => 'tools' ) )->get_status() );
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/options-pages', array( 'title' => 'E', 'post_id' => 'bad id!' ) )->get_status() );
-		$res = $this->send( $server, 'POST', '/nf/v1/admin/options-pages', array( 'title' => 'F', 'source' => 'code', 'active' => false, 'other' => 'x' ) );
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nfields/v1/admin/options-pages', array( 'title' => 'C', 'slug' => 'plugins' ) )->get_status() );
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nfields/v1/admin/options-pages', array( 'title' => 'D', 'slug' => 'tools' ) )->get_status() );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nfields/v1/admin/options-pages', array( 'title' => 'E', 'post_id' => 'bad id!' ) )->get_status() );
+		$res = $this->send( $server, 'POST', '/nfields/v1/admin/options-pages', array( 'title' => 'F', 'source' => 'code', 'active' => false, 'other' => 'x' ) );
 		$this->assertSame( 'db', $res->get_data()['source'] );
 		$this->assertFalse( $res->get_data()['active'], 'A page can be added switched off.' );
 		$this->assertArrayNotHasKey( 'other', $res->get_data() );
@@ -173,13 +173,13 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	public function test_code_pages_are_read_only(): void {
 		$server = $this->server();
 		$this->pages->addCodePage( array( 'page_title' => 'Coded', 'menu_slug' => 'coded' ) );
-		$list = $this->send( $server, 'GET', '/nf/v1/admin/options-pages' )->get_data();
+		$list = $this->send( $server, 'GET', '/nfields/v1/admin/options-pages' )->get_data();
 		$this->assertTrue( $list['pages'][0]['read_only'] );
-		$this->assertSame( 409, $this->send( $server, 'PUT', '/nf/v1/admin/options-pages/coded', array( 'title' => 'X' ) )->get_status() );
-		$this->assertSame( 409, $this->send( $server, 'DELETE', '/nf/v1/admin/options-pages/coded' )->get_status() );
-		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/options-pages/coded/deactivate' )->get_status() );
-		$this->assertSame( 404, $this->send( $server, 'PUT', '/nf/v1/admin/options-pages/none', array( 'title' => 'X' ) )->get_status() );
-		$copy = $this->send( $server, 'POST', '/nf/v1/admin/options-pages/coded/duplicate' );
+		$this->assertSame( 409, $this->send( $server, 'PUT', '/nfields/v1/admin/options-pages/coded', array( 'title' => 'X' ) )->get_status() );
+		$this->assertSame( 409, $this->send( $server, 'DELETE', '/nfields/v1/admin/options-pages/coded' )->get_status() );
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nfields/v1/admin/options-pages/coded/deactivate' )->get_status() );
+		$this->assertSame( 404, $this->send( $server, 'PUT', '/nfields/v1/admin/options-pages/none', array( 'title' => 'X' ) )->get_status() );
+		$copy = $this->send( $server, 'POST', '/nfields/v1/admin/options-pages/coded/duplicate' );
 		$this->assertSame( 201, $copy->get_status() );
 		$this->assertSame( 'db', $copy->get_data()['source'] );
 	}
@@ -188,7 +188,7 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	 * `acf_get_options_page()`, `acf_get_options_pages()` and `acf_update_options_page()` on the plugin's registry.
 	 */
 	public function test_acf_functions(): void {
-		$registry = NF\Plugin::optionsPageRegistry();
+		$registry = NFields\Plugin::optionsPageRegistry();
 		acf_add_options_page(
 			array(
 				'page_title' => 'Site Options',
@@ -226,7 +226,7 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'dashicons-cart', $this->pages->find( 'stored' )['icon'] );
 		$this->assertSame( 'Stored', $this->pages->stored()['stored']['title'] );
 		$this->assertSame( 'Stored', ( new OptionsPageRegistry() )->find( 'stored' )['title'] );
-		$list = $this->send( $this->server(), 'GET', '/nf/v1/admin/options-pages' )->get_data();
+		$list = $this->send( $this->server(), 'GET', '/nfields/v1/admin/options-pages' )->get_data();
 		$this->assertSame( 'Stored', $list['pages'][0]['title'] );
 		$this->pages->save( array( 'title' => 'Again' ), 'stored' );
 		$this->assertSame( 'Again', $this->pages->find( 'stored' )['title'] );
@@ -258,11 +258,11 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		);
 		$this->pages->save( array( 'title' => 'Shop', 'slug' => 'shop' ) );
 		$this->pages->save( array( 'title' => 'Off', 'slug' => 'off', 'active' => false ) );
-		$list  = $this->send( $this->server(), 'GET', '/nf/v1/admin/options-pages' )->get_data();
+		$list  = $this->send( $this->server(), 'GET', '/nfields/v1/admin/options-pages' )->get_data();
 		$pages = array_column( $list['pages'], null, 'slug' );
 		$this->assertSame( array( 'Header' ), $pages['shop']['collections'] );
 		$this->assertSame( array( 'Header' ), $pages['shop']['fixed_rules'], 'Added in code: a new slug does not reach it.' );
-		$this->assertStringEndsWith( 'admin.php?page=nf-options-shop', $pages['shop']['url'] );
+		$this->assertStringEndsWith( 'admin.php?page=nfields-options-shop', $pages['shop']['url'] );
 		$this->assertSame( array(), $pages['off']['collections'] );
 		$this->assertSame( '', $pages['off']['url'] );
 		$this->assertContains( 'moderate_comments', $list['capabilities'] );
@@ -276,7 +276,7 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 	 */
 	public function test_update_sets_active(): void {
 		$this->pages->save( array( 'title' => 'Shop', 'slug' => 'shop' ) );
-		$path = '/nf/v1/admin/options-pages/shop';
+		$path = '/nfields/v1/admin/options-pages/shop';
 		$page = $this->send( $this->server(), 'PUT', $path, array( 'active' => false ) )->get_data();
 		$this->assertFalse( $page['active'] );
 		$this->assertSame( '', $page['url'] );
@@ -296,7 +296,7 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 				'location' => array( array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'from-rule' ) ), array( array( 'param' => 'options_page', 'operator' => '==', 'value' => 'acf-options' ) ) ),
 			)
 		);
-		$list  = $this->send( $this->server(), 'GET', '/nf/v1/admin/options-pages' )->get_data();
+		$list  = $this->send( $this->server(), 'GET', '/nfields/v1/admin/options-pages' )->get_data();
 		$pages = array_column( $list['pages'], null, 'slug' );
 		$this->assertSame( 'rule', $pages['from-rule']['source'] );
 		$this->assertTrue( $pages['from-rule']['read_only'] );
@@ -304,10 +304,10 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'rule', $pages['acf-options']['source'], 'The default page is in the menu too.' );
 		$this->assertSame( 'Options', $pages['acf-options']['title'] );
 		$this->assertNotContains( 'from-rule', array_column( $list['parents'], 'value' ) );
-		$this->assertSame( 404, $this->send( $this->server(), 'PUT', '/nf/v1/admin/options-pages/from-rule', array( 'title' => 'X' ) )->get_status() );
+		$this->assertSame( 404, $this->send( $this->server(), 'PUT', '/nfields/v1/admin/options-pages/from-rule', array( 'title' => 'X' ) )->get_status() );
 		// Adding it as a page makes it a stored page.
 		$this->pages->save( array( 'title' => 'From Rule', 'slug' => 'from-rule' ) );
-		$list = $this->send( $this->server(), 'GET', '/nf/v1/admin/options-pages' )->get_data();
+		$list = $this->send( $this->server(), 'GET', '/nfields/v1/admin/options-pages' )->get_data();
 		$this->assertSame( 'db', array_column( $list['pages'], null, 'slug' )['from-rule']['source'] );
 	}
 
@@ -320,9 +320,9 @@ class AdminOptionsPagesRestTest extends WP_UnitTestCase {
 			4  => array( '', 'read', 'separator1', '', 'wp-menu-separator' ),
 			25 => array( 'Comments <span class="awaiting-mod">3</span>', 'edit_posts', 'edit-comments.php' ),
 			55 => array( 'Shop &amp; more', 'manage_options', 'shop-plugin' ),
-			81 => array( 'Mine', 'manage_options', 'nf-options-mine' ),
+			81 => array( 'Mine', 'manage_options', 'nfields-options-mine' ),
 		);
-		$menus           = NF\Admin\AdminPage::adminMenus();
+		$menus           = NFields\Admin\AdminPage::adminMenus();
 		$GLOBALS['menu'] = $before;
 		$this->assertSame(
 			array(

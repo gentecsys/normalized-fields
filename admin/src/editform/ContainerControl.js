@@ -90,7 +90,7 @@ function labelOf( field ) {
 function SubFields( { field, row, onChange, errors, path, idBase } ) {
 	const layout = LAYOUTS.includes( field.layout ) ? field.layout : 'block';
 	return (
-		<div className={ `nf-subfields nf-subfields--${ layout }` }>
+		<div className={ `nfields-subfields nfields-subfields--${ layout }` }>
 			{ ( field.sub_fields ?? [] ).map( ( sub ) => (
 				<FieldControl
 					key={ sub.key }
@@ -128,8 +128,8 @@ export function GroupControl( {
 } ) {
 	const row = value && typeof value === 'object' ? value : {};
 	return (
-		<fieldset className="nf-group">
-			<legend className="nf-edit-field__label">
+		<fieldset className="nfields-group">
+			<legend className="nfields-edit-field__label">
 				{ labelOf( field ) }
 			</legend>
 			{ field.instructions && (
@@ -342,17 +342,20 @@ export function SeriesControl( {
 	return (
 		<div
 			ref={ root }
-			className={ `nf-series${ compact ? ' is-compact' : '' }` }
+			className={ `nfields-series${ compact ? ' is-compact' : '' }` }
 			role="group"
 			aria-labelledby={ `${ base }-label` }
 		>
-			<div className="nf-series__head">
-				<span id={ `${ base }-label` } className="nf-edit-field__label">
+			<div className="nfields-series__head">
+				<span
+					id={ `${ base }-label` }
+					className="nfields-edit-field__label"
+				>
 					{ labelOf( field ) }
 				</span>
-				<span className="nf-series__count">{ countText }</span>
+				<span className="nfields-series__count">{ countText }</span>
 				{ rows.length > 1 && (
-					<span className="nf-series__bulk">
+					<span className="nfields-series__bulk">
 						<Button variant="link" onClick={ () => setAll( true ) }>
 							{ __( 'Expand all', 'normalized-fields' ) }
 						</Button>
@@ -371,7 +374,7 @@ export function SeriesControl( {
 				</p>
 			) }
 			{ ( ownError || errorRows.length > 0 ) && (
-				<p className="nf-edit-field__error" role="alert">
+				<p className="nfields-edit-field__error" role="alert">
 					{ [
 						ownError,
 						errorRows.length > 0
@@ -387,12 +390,12 @@ export function SeriesControl( {
 				</p>
 			) }
 			{ rows.length === 0 ? (
-				<p className="nf-series__empty">
+				<p className="nfields-series__empty">
 					{ __( 'No rows yet.', 'normalized-fields' ) }
 				</p>
 			) : (
 				// Not ol and li: Appearance > Menus counts every li inside a menu as a menu item.
-				<div className="nf-series__rows" role="list">
+				<div className="nfields-series__rows" role="list">
 					{ rows
 						.slice( bounds.start, bounds.end )
 						.map( ( row, j ) => {
@@ -410,11 +413,11 @@ export function SeriesControl( {
 								<div
 									role="listitem"
 									key={ id }
-									className={ `nf-series__row${
+									className={ `nfields-series__row${
 										isOpen ? ' is-open' : ''
 									}${ errorRows.includes( i ) ? ' has-error' : '' }` }
 								>
-									<div className="nf-series__row-head">
+									<div className="nfields-series__row-head">
 										<Button
 											ref={ ( el ) =>
 												el
@@ -426,7 +429,7 @@ export function SeriesControl( {
 															id
 														)
 											}
-											className="nf-series__toggle"
+											className="nfields-series__toggle"
 											aria-expanded={ isOpen }
 											aria-controls={ `${ base }-${ id }` }
 											onClick={ () =>
@@ -441,10 +444,10 @@ export function SeriesControl( {
 												}
 												size={ 20 }
 											/>
-											<span className="nf-series__num">
+											<span className="nfields-series__num">
 												{ i + 1 }
 											</span>
-											<span className="nf-series__summary">
+											<span className="nfields-series__summary">
 												{ summary || rowLabel }
 											</span>
 											{ summary && (
@@ -455,7 +458,7 @@ export function SeriesControl( {
 										</Button>
 										{ compact ? (
 											<DropdownMenu
-												className="nf-series__row-menu"
+												className="nfields-series__row-menu"
 												icon={ moreVertical }
 												label={ sprintf(
 													/* translators: %d: row number. */
@@ -543,7 +546,7 @@ export function SeriesControl( {
 											</DropdownMenu>
 										) : (
 											<div
-												className="nf-series__row-actions"
+												className="nfields-series__row-actions"
 												role="group"
 												aria-label={ sprintf(
 													/* translators: %d: row number. */
@@ -625,7 +628,7 @@ export function SeriesControl( {
 									{ isOpen && (
 										<div
 											id={ `${ base }-${ id }` }
-											className="nf-series__body"
+											className="nfields-series__body"
 										>
 											<SubFields
 												field={ field }
@@ -653,7 +656,7 @@ export function SeriesControl( {
 			) }
 			{ bounds.pages > 1 && (
 				<nav
-					className="nf-series__pager"
+					className="nfields-series__pager"
 					aria-label={ sprintf(
 						/* translators: %s: field label. */
 						__( '%s pages', 'normalized-fields' ),
@@ -689,7 +692,7 @@ export function SeriesControl( {
 					</Button>
 				</nav>
 			) }
-			<div className="nf-series__foot">
+			<div className="nfields-series__foot">
 				<Button
 					ref={ addButton }
 					variant="secondary"
@@ -702,7 +705,9 @@ export function SeriesControl( {
 					{ field.button_label ||
 						__( 'Add row', 'normalized-fields' ) }
 				</Button>
-				{ hint && <span className="nf-series__hint">{ hint }</span> }
+				{ hint && (
+					<span className="nfields-series__hint">{ hint }</span>
+				) }
 			</div>
 		</div>
 	);

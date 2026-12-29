@@ -21,21 +21,21 @@ export default function NoticeBar( { id, status = 'info', children, action } ) {
 	return (
 		<div
 			id={ id }
-			className={ `nf-notice-bar is-${ status }` }
+			className={ `nfields-notice-bar is-${ status }` }
 			role={ status === 'error' ? 'alert' : undefined }
 		>
 			<Icon
-				className="nf-notice-bar__icon"
+				className="nfields-notice-bar__icon"
 				icon={ ICONS[ status ] ?? info }
 				size={ 20 }
 			/>
-			<p className="nf-notice-bar__text">
+			<p className="nfields-notice-bar__text">
 				{ children }
 				{ action && (
 					<>
 						{ ' ' }
 						<a
-							className="nf-notice-bar__action"
+							className="nfields-notice-bar__action"
 							href={ action.href }
 						>
 							{ action.label }

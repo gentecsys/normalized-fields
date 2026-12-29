@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * Without a persistent object cache or APCu the rate limiter counts nothing (contracts/rest.md); the slots still apply.
@@ -30,7 +30,7 @@ final class CacheHealth {
 	 * @return array<string,mixed>
 	 */
 	public function tests( array $tests ): array {
-		$tests['direct']['nf_rate_limit_store'] = array(
+		$tests['direct']['nfields_rate_limit_store'] = array(
 			'label' => __( 'Normalized Fields rate limit store', 'normalized-fields' ),
 			'test'  => array( $this, 'result' ),
 		);
@@ -69,7 +69,7 @@ final class CacheHealth {
 					: __( 'There is no persistent object cache and no APCu, so the per-visitor request budget for public queries counts nothing. The fixed number of concurrent expensive queries still applies. Install a persistent object cache (Redis or Memcached) or APCu.', 'normalized-fields' )
 			) . '</p>',
 			'actions'     => '',
-			'test'        => 'nf_rate_limit_store',
+			'test'        => 'nfields_rate_limit_store',
 		);
 	}
 }

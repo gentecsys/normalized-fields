@@ -21,4 +21,4 @@ build/
 /contracts/
 /docs/design.md
 /.claude/agents/
-tests/e2e/mu-plugins/nf-compat-probe.php
+tests/e2e/mu-plugins/nfields-compat-probe.php

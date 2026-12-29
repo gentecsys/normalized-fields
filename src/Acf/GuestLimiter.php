@@ -7,9 +7,9 @@
 
 declare( strict_types=1 );
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
-use NF\Rest\ClientIp;
+use NFields\Rest\ClientIp;
 
 /**
  * Counts guest submissions per client address in the object cache or APCu, never in a table or file.
@@ -71,7 +71,7 @@ final class GuestLimiter {
 			return false;
 		}
 		$limits = apply_filters(
-			'nf/acf_form/guest_limit', // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			'nfields/acf_form/guest_limit', // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			array(
 				'max'    => 5,
 				'window' => 600,
@@ -79,7 +79,7 @@ final class GuestLimiter {
 		);
 		$max    = max( 1, (int) ( $limits['max'] ?? 5 ) );
 		$window = max( 1, (int) ( $limits['window'] ?? 600 ) );
-		$total  = $this->increment( 'nf_guest_form_' . md5( $packed ), $window );
+		$total  = $this->increment( 'nfields_guest_form_' . md5( $packed ), $window );
 		return null !== $total && $total <= $max;
 	}
 
@@ -95,8 +95,8 @@ final class GuestLimiter {
 			return ( $this->counter )( $key, $ttl );
 		}
 		if ( function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache() ) {
-			wp_cache_add( $key, 0, 'nf_guest_form', $ttl );
-			$total = wp_cache_incr( $key, 1, 'nf_guest_form' );
+			wp_cache_add( $key, 0, 'nfields_guest_form', $ttl );
+			$total = wp_cache_incr( $key, 1, 'nfields_guest_form' );
 			return is_int( $total ) ? $total : null;
 		}
 		if ( self::apcu() ) {

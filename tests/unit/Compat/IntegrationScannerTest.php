@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-use NF\Compat\IntegrationScanner;
+use NFields\Compat\IntegrationScanner;
 use PHPUnit\Framework\TestCase;
 
 require_once dirname( __DIR__, 3 ) . '/src/Compat/KnownIntegrations.php';

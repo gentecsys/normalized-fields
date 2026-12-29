@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace NF\Abilities;
+namespace NFields\Abilities;
 
-use NF\Core\PluginSettings;
-use NF\PostTypes\PostTypeRegistry;
-use NF\PostTypes\PostTypeValidator;
-use NF\Definitions\Bundle;
-use NF\Rest\AdminCollectionsController;
-use NF\Taxonomies\TaxonomyRegistry;
-use NF\Taxonomies\TaxonomyValidator;
+use NFields\Core\PluginSettings;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\PostTypes\PostTypeValidator;
+use NFields\Definitions\Bundle;
+use NFields\Rest\AdminCollectionsController;
+use NFields\Taxonomies\TaxonomyRegistry;
+use NFields\Taxonomies\TaxonomyValidator;
 
 /**
  * Reads, creates, changes and deletes the post types and taxonomies NF holds, through the admin REST routes, so the
@@ -29,11 +29,11 @@ final class DefinitionAbilities {
 	 */
 	private const KINDS = array(
 		'post-type' => array(
-			'base'   => '/nf/v1/admin/post-types',
+			'base'   => '/nfields/v1/admin/post-types',
 			'bundle' => 'post_types',
 		),
 		'taxonomy'  => array(
-			'base'   => '/nf/v1/admin/taxonomies',
+			'base'   => '/nfields/v1/admin/taxonomies',
 			'bundle' => 'taxonomies',
 		),
 	);
@@ -85,8 +85,8 @@ final class DefinitionAbilities {
 			$plural = 'post-type' === $noun ? 'post-types' : 'taxonomies';
 			$label  = 'post-type' === $noun ? __( 'post type', 'normalized-fields' ) : __( 'taxonomy', 'normalized-fields' );
 			$labels = 'post-type' === $noun ? __( 'post types', 'normalized-fields' ) : __( 'taxonomies', 'normalized-fields' );
-			$this->add( 'nf/list-' . $plural, $labels, __( 'Lists the NF-held and code-registered definitions, each with a source flag.', 'normalized-fields' ), $no_input, 'list', $noun, true );
-			$this->add( 'nf/get-' . $noun, $label, __( 'Reads one definition with its settings.', 'normalized-fields' ), $key_schema(), 'get', $noun, true );
+			$this->add( 'nfields/list-' . $plural, $labels, __( 'Lists the NF-held and code-registered definitions, each with a source flag.', 'normalized-fields' ), $no_input, 'list', $noun, true );
+			$this->add( 'nfields/get-' . $noun, $label, __( 'Reads one definition with its settings.', 'normalized-fields' ), $key_schema(), 'get', $noun, true );
 			$settings = array(
 				'type'        => 'object',
 				'description' => 'Definition settings, as the admin form saves them. The get ability shows the names; unknown names are refused.',
@@ -96,7 +96,7 @@ final class DefinitionAbilities {
 				'description' => 'Validate only: return the resulting definition and change nothing.',
 			);
 			$this->add(
-				'nf/create-' . $noun,
+				'nfields/create-' . $noun,
 				$label,
 				__( 'Creates a definition. Off until an administrator allows AI changes to post types and taxonomies in the NF settings.', 'normalized-fields' ),
 				array(
@@ -113,7 +113,7 @@ final class DefinitionAbilities {
 				false
 			);
 			$this->add(
-				'nf/update-' . $noun,
+				'nfields/update-' . $noun,
 				$label,
 				__( 'Changes the settings of an NF-held definition; settings not sent stay. Off until an administrator allows AI changes to post types and taxonomies in the NF settings.', 'normalized-fields' ),
 				array(
@@ -131,7 +131,7 @@ final class DefinitionAbilities {
 				false
 			);
 			$this->add(
-				'nf/delete-' . $noun,
+				'nfields/delete-' . $noun,
 				$label,
 				__( 'Deletes an NF-held definition. The posts or terms stay in the database; the answer says how many there are. Off until an administrator allows AI changes to post types and taxonomies in the NF settings.', 'normalized-fields' ),
 				array(
@@ -150,7 +150,7 @@ final class DefinitionAbilities {
 			);
 		}
 		wp_register_ability(
-			'nf/export-registrations',
+			'nfields/export-registrations',
 			array(
 				'label'               => __( 'Export post type and taxonomy registrations', 'normalized-fields' ),
 				'description'         => __( 'Exports NF-held post types and taxonomies as JSON or as PHP for a theme or plugin.', 'normalized-fields' ),
@@ -241,10 +241,10 @@ final class DefinitionAbilities {
 	public function call( string $action, string $noun, array $in ): array|\WP_Error {
 		$read = in_array( $action, array( 'list', 'get' ), true );
 		if ( ! $this->canRead() ) {
-			return new \WP_Error( 'nf_abilities_forbidden', __( 'You may not use definitions.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_abilities_forbidden', __( 'You may not use definitions.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		if ( ! $read && ! PluginSettings::aiSchemaWritesAllowed() ) {
-			return new \WP_Error( 'nf_abilities_schema_writes_off', __( 'AI changes to post types and taxonomies are off.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_abilities_schema_writes_off', __( 'AI changes to post types and taxonomies are off.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		$base = self::KINDS[ $noun ]['base'];
 		if ( 'list' === $action ) {
@@ -252,7 +252,7 @@ final class DefinitionAbilities {
 		}
 		$key = isset( $in['key'] ) && is_string( $in['key'] ) ? $in['key'] : '';
 		if ( 'create' !== $action && 1 !== preg_match( '/^[a-z0-9_-]+$/', $key ) ) {
-			return new \WP_Error( 'nf_rest_invalid_param', __( 'key is required.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_rest_invalid_param', __( 'key is required.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( 'get' === $action ) {
 			return $this->get( $noun, $base, $key );
@@ -260,13 +260,13 @@ final class DefinitionAbilities {
 		$settings = $in['settings'] ?? array();
 		$dry      = ! empty( $in['dry_run'] );
 		if ( 'delete' !== $action && ( ! is_array( $settings ) || ( array() !== $settings && array_is_list( $settings ) ) ) ) {
-			return new \WP_Error( 'nf_rest_invalid_param', __( 'settings must be an object.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_rest_invalid_param', __( 'settings must be an object.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( 'delete' !== $action ) {
 			$unknown = array_values( array_diff( array_map( 'strval', array_keys( $settings ) ), self::editable( $noun ), self::READ_ONLY ) );
 			if ( array() !== $unknown ) {
 				return new \WP_Error(
-					'nf_rest_invalid_param',
+					'nfields_rest_invalid_param',
 					sprintf(
 						/* translators: 1: unknown setting names, 2: allowed setting names. */
 						__( 'Unknown settings: %1$s. Allowed settings: %2$s.', 'normalized-fields' ),
@@ -287,7 +287,7 @@ final class DefinitionAbilities {
 			return $this->delete( $noun, $base, $key, $dry );
 		}
 		if ( 'update' === $action && isset( $settings['key'] ) && $settings['key'] !== $key ) {
-			return new \WP_Error( 'nf_rest_invalid_param', __( 'The key of a definition cannot change here.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_rest_invalid_param', __( 'The key of a definition cannot change here.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( $dry ) {
 			return $this->preview( $noun, 'update' === $action ? $key : '', $settings );
@@ -311,7 +311,7 @@ final class DefinitionAbilities {
 	private function get( string $noun, string $base, string $key ): array|\WP_Error {
 		if ( $this->stored( $noun, $key ) ) {
 			$item = $this->dispatch( 'GET', $base . '/' . $key );
-			return $item instanceof \WP_Error ? $item : $item + array( 'source' => 'nf' );
+			return $item instanceof \WP_Error ? $item : $item + array( 'source' => 'nfields' );
 		}
 		$all = $this->list( $noun, $base );
 		if ( $all instanceof \WP_Error ) {
@@ -341,7 +341,7 @@ final class DefinitionAbilities {
 		$code   = $data[ 'post-type' === $noun ? 'code_types' : 'code' ] ?? array();
 		$items  = array();
 		foreach ( is_array( $stored ) ? $stored : array() as $item ) {
-			$items[] = (array) $item + array( 'source' => 'nf' );
+			$items[] = (array) $item + array( 'source' => 'nfields' );
 		}
 		foreach ( is_array( $code ) ? $code : array() as $item ) {
 			$items[] = (array) $item + array( 'source' => 'code' );
@@ -419,7 +419,7 @@ final class DefinitionAbilities {
 	 */
 	public function export( mixed $input = null ): array|\WP_Error {
 		if ( ! $this->canRead() ) {
-			return new \WP_Error( 'nf_abilities_forbidden', __( 'You may not read definitions.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_abilities_forbidden', __( 'You may not read definitions.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		$in        = is_array( $input ) ? $input : array();
 		$selection = array(
@@ -433,7 +433,7 @@ final class DefinitionAbilities {
 				}
 			}
 		}
-		$route = 'php' === ( $in['format'] ?? 'json' ) ? '/nf/v1/admin/definitions/export/php' : '/nf/v1/admin/definitions/export';
+		$route = 'php' === ( $in['format'] ?? 'json' ) ? '/nfields/v1/admin/definitions/export/php' : '/nfields/v1/admin/definitions/export';
 		return $this->dispatch( 'POST', $route, array( 'selection' => $selection ) );
 	}
 
@@ -468,9 +468,9 @@ final class DefinitionAbilities {
 	private function notStored( string $noun, string $key ): \WP_Error {
 		$exists = 'post-type' === $noun ? post_type_exists( $key ) : taxonomy_exists( $key );
 		if ( $exists ) {
-			return new \WP_Error( 'nf_definition_read_only', __( 'This definition is registered in code, so it is read-only here.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_definition_read_only', __( 'This definition is registered in code, so it is read-only here.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
-		return new \WP_Error( 'nf_definition_not_found', __( 'Definition not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+		return new \WP_Error( 'nfields_definition_not_found', __( 'Definition not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 	}
 
 	/**
@@ -482,8 +482,8 @@ final class DefinitionAbilities {
 	 * @return void
 	 */
 	private function fire( string $noun, string $key, array $data ): void {
-		// Same action as `nf/update-fields`: user, object type, object id, submitted values.
-		do_action( 'nf/abilities/write', get_current_user_id(), str_replace( '-', '_', $noun ), $key, $data ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		// Same action as `nfields/update-fields`: user, object type, object id, submitted values.
+		do_action( 'nfields/abilities/write', get_current_user_id(), str_replace( '-', '_', $noun ), $key, $data ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
@@ -519,14 +519,14 @@ final class DefinitionAbilities {
 	 */
 	private static function meta( bool $read, bool $destructive = false ): array {
 		return array(
-			'annotations'   => array(
+			'annotations'        => array(
 				'readonly'    => $read,
 				'destructive' => $destructive,
 				'idempotent'  => $read || $destructive,
 			),
-			'nf_capability' => $read ? 'the NF admin capability (manage_options)' : 'the NF admin capability (manage_options), and AI changes to post types and taxonomies on',
-			'show_in_rest'  => true,
-			'mcp'           => array(
+			'nfields_capability' => $read ? 'the NF admin capability (manage_options)' : 'the NF admin capability (manage_options), and AI changes to post types and taxonomies on',
+			'show_in_rest'       => true,
+			'mcp'                => array(
 				'public' => true,
 				'type'   => 'tool',
 			),

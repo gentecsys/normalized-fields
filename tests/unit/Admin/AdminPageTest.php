@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-use NF\Admin\AdminPage;
+use NFields\Admin\AdminPage;
 
 /**
  * Admin shell tests.
@@ -91,9 +91,9 @@ class AdminPageTest extends WP_UnitTestCase {
 		ob_start();
 		( new AdminPage() )->render();
 		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'id="nf-admin-root"', $html );
-		$this->assertStringContainsString( 'id="nf-admin-nav"', $html );
-		$this->assertMatchesRegularExpression( '#</div><hr class="wp-header-end" /><div id="nf-admin-root">#', $html );
+		$this->assertStringContainsString( 'id="nfields-admin-root"', $html );
+		$this->assertStringContainsString( 'id="nfields-admin-nav"', $html );
+		$this->assertMatchesRegularExpression( '#</div><hr class="wp-header-end" /><div id="nfields-admin-root">#', $html );
 	}
 
 	/**
@@ -106,7 +106,7 @@ class AdminPageTest extends WP_UnitTestCase {
 		ob_start();
 		( new AdminPage() )->render();
 		$html = (string) ob_get_clean();
-		$this->assertMatchesRegularExpression( '#<h1 class="nf-admin-heading"><img [^>]*src="[^"]+/admin/logo\.svg"[^>]* alt="" />Normalized Fields</h1>#', $html );
+		$this->assertMatchesRegularExpression( '#<h1 class="nfields-admin-heading"><img [^>]*src="[^"]+/admin/logo\.svg"[^>]* alt="" />Normalized Fields</h1>#', $html );
 		$root = dirname( __DIR__, 3 );
 		$this->assertFileEquals( $root . '/.github/logo.svg', $root . '/admin/logo.svg' );
 	}
@@ -121,10 +121,10 @@ class AdminPageTest extends WP_UnitTestCase {
 		ob_start();
 		( new AdminPage( static fn(): bool => false ) )->render();
 		$bridge = (string) ob_get_clean();
-		$this->assertMatchesRegularExpression( '#Normalized Fields <span class="nf-mode-badge">Bridge mode</span></h1>#', $bridge );
+		$this->assertMatchesRegularExpression( '#Normalized Fields <span class="nfields-mode-badge">Bridge mode</span></h1>#', $bridge );
 		ob_start();
 		( new AdminPage( static fn(): bool => true ) )->render();
-		$this->assertStringNotContainsString( 'nf-mode-badge', (string) ob_get_clean() );
+		$this->assertStringNotContainsString( 'nfields-mode-badge', (string) ob_get_clean() );
 	}
 
 	/**

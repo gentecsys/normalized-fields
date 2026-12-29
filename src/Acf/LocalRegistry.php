@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -156,7 +156,7 @@ final class LocalRegistry {
 	 * @return void
 	 */
 	public function loadStored(): void {
-		$default = static fn(): array => array_merge( ( new \NF\Collections\CollectionRepository() )->groups(), ( new \NF\Migration\StoredDefinitions() )->groups() );
+		$default = static fn(): array => array_merge( ( new \NFields\Collections\CollectionRepository() )->groups(), ( new \NFields\Migration\StoredDefinitions() )->groups() );
 		foreach ( ( $this->stored ?? $default )() as $group ) {
 			if ( is_array( $group ) && ! empty( $group['active'] ) && ! isset( $this->groups[ (string) ( $group['key'] ?? '' ) ] ) ) {
 				$this->addGroup( $group );

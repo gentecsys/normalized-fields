@@ -5,17 +5,17 @@
  * @package NF
  */
 
-use NF\Acf\FieldNames;
-use NF\Acf\LocalRegistry;
-use NF\Acf\Loop;
-use NF\Acf\Reader;
-use NF\Acf\Writer;
-use NF\Loading\FieldLoader;
-use NF\Loading\ResultSetRegistry;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\FieldNames;
+use NFields\Acf\LocalRegistry;
+use NFields\Acf\Loop;
+use NFields\Acf\Reader;
+use NFields\Acf\Writer;
+use NFields\Loading\FieldLoader;
+use NFields\Loading\ResultSetRegistry;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Writes with update_field, delete_field and the row functions over the Store, and core meta when NF does not own the field.
@@ -64,11 +64,11 @@ class WriterTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db     = nf_db();
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t36d%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t36d%' ) );
 		$fields->flush();
 		$fields->register( 'field_t36d_title', 't36d_title', DataTable::Str );
 		$fields->register( 'field_t36d_tags', 't36d_tags', DataTable::Str, true );
@@ -327,9 +327,9 @@ class WriterTest extends WP_UnitTestCase {
 	 * The plugin's own hooks leave the return value alone: without ACF the bridge must not save the value first.
 	 */
 	public function test_update_field_reports_changes_through_the_plugin(): void {
-		$this->assertTrue( NF\Plugin::standalone() );
+		$this->assertTrue( NFields\Plugin::standalone() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) ); // The bridge skips logged-out page views.
-		NF\Plugin::fields()->flush();
+		NFields\Plugin::fields()->flush();
 		acf_add_local_field_group(
 			array(
 				'key'    => 'group_t36d_plugin',
@@ -423,15 +423,15 @@ class WriterTest extends WP_UnitTestCase {
 	 */
 	public function test_schema_behind_writes_core_meta(): void {
 		$id = $this->post();
-		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
-		update_option( NF\Install\Upgrader::OPTION, 1 );
+		delete_option( NFields\Install\Upgrader::NEEDS_RESYNC );
+		update_option( NFields\Install\Upgrader::OPTION, 1 );
 		$this->assertTrue( $this->writer->updateField( 't36d_title', 'late', $id ) );
 		$this->assertSame( 'late', get_post_meta( $id, 't36d_title', true ) );
-		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
-		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
+		$this->assertNotFalse( get_option( NFields\Install\Upgrader::NEEDS_RESYNC ) );
+		delete_option( NFields\Install\Upgrader::NEEDS_RESYNC );
 		$fired = 0;
 		add_action(
-			'nf/acf/write_deferred',
+			'nfields/acf/write_deferred',
 			function () use ( &$fired ) {
 				++$fired;
 			}
@@ -439,12 +439,12 @@ class WriterTest extends WP_UnitTestCase {
 		$this->assertFalse( $this->writer->addRow( 'field_t36d_series', $this->r( 'A', 1 ), $id ) );
 		$this->assertTrue( $this->writer->deleteValue( $id, array( 'name' => 't36d_title' ) ) );
 		$this->assertSame( 2, $fired );
-		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
-		remove_all_actions( 'nf/acf/write_deferred' );
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		$this->assertNotFalse( get_option( NFields\Install\Upgrader::NEEDS_RESYNC ) );
+		remove_all_actions( 'nfields/acf/write_deferred' );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		$this->assertNull( $this->store->get( ObjectType::Post, $id, 'field_t36d_title' ) );
 		$this->assertSame( array(), $this->store->getRows( ObjectType::Post, $id, 'field_t36d_series' ) );
-		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
+		delete_option( NFields\Install\Upgrader::NEEDS_RESYNC );
 	}
 
 	/**

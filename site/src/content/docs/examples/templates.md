@@ -45,7 +45,7 @@ The artists of all listed events load together, so the loop doesn't run a query 
 <?php
 $events = get_posts( [
 	'post_type' => 'event',
-	'nf_with'   => [ 'artists.city' ],
+	'nfields_with'   => [ 'artists.city' ],
 ] );
 
 foreach ( $events as $event ) {
@@ -55,7 +55,7 @@ foreach ( $events as $event ) {
 }
 ```
 
-For posts you already have, call `nf_with( $post_ids, [ 'artists.city' ] )` before the loop.
+For posts you already have, call `nfields_with( $post_ids, [ 'artists.city' ] )` before the loop.
 
 ## Write values
 

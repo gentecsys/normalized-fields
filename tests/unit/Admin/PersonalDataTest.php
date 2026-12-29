@@ -29,11 +29,11 @@ class PersonalDataTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		if ( ! NF\Plugin::standalone() ) {
+		if ( ! NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is loaded.' );
 		}
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$local = NF\Plugin::localRegistry();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$local = NFields\Plugin::localRegistry();
 		foreach ( array( 'groups', 'fields', 'aliases', 'children' ) as $name ) {
 			$this->registry[ $name ] = ( new ReflectionProperty( $local, $name ) )->getValue( $local );
 		}
@@ -46,7 +46,7 @@ class PersonalDataTest extends WP_UnitTestCase {
 	 * Restore the registry.
 	 */
 	public function tear_down() {
-		$local = NF\Plugin::localRegistry();
+		$local = NFields\Plugin::localRegistry();
 		foreach ( $this->registry as $name => $value ) {
 			( new ReflectionProperty( $local, $name ) )->setValue( $local, $value );
 		}
@@ -151,10 +151,10 @@ class PersonalDataTest extends WP_UnitTestCase {
 			)
 		)[0];
 		// NF's own transactions commit, so rows of an earlier run may still be there.
-		$wpdb->delete( $wpdb->prefix . 'nf_meta_backup', array( 'collection' => 'group_pd_user' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->delete( $wpdb->prefix . 'nfields_meta_backup', array( 'collection' => 'group_pd_user' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		foreach ( array( array( $user, 'pd_phone' ), array( $user, '_pd_phone' ), array( $user, 'pd_phone_other' ), array( $user + 1000, 'pd_phone' ) ) as $row ) {
 			$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-				$wpdb->prefix . 'nf_meta_backup',
+				$wpdb->prefix . 'nfields_meta_backup',
 				array(
 					'collection'  => 'group_pd_user',
 					'object_type' => 3,
@@ -175,7 +175,7 @@ class PersonalDataTest extends WP_UnitTestCase {
 		}
 		$this->assertEmpty( get_field( 'field_pd_city', 'comment_' . $mine, false ) );
 		$this->assertSame( 'Plovdiv', get_field( 'field_pd_city', 'comment_' . $other, false ) );
-		$this->assertSame( array( 'pd_phone_other', 'pd_phone' ), $wpdb->get_col( "SELECT meta_key FROM {$wpdb->prefix}nf_meta_backup WHERE collection = 'group_pd_user' ORDER BY backup_id" ) ); // phpcs:ignore WordPress.DB
+		$this->assertSame( array( 'pd_phone_other', 'pd_phone' ), $wpdb->get_col( "SELECT meta_key FROM {$wpdb->prefix}nfields_meta_backup WHERE collection = 'group_pd_user' ORDER BY backup_id" ) ); // phpcs:ignore WordPress.DB
 		$this->assertSame( 'normalized-fields', array_key_first( apply_filters( 'wp_privacy_personal_data_erasers', array() ) ) );
 		$this->assertFalse( $this->tool( 'erasers' )( $this->email, 1 )['items_removed'] );
 	}
@@ -185,9 +185,9 @@ class PersonalDataTest extends WP_UnitTestCase {
 	 */
 	public function test_erase_keeps_chosen_fields(): void {
 		list( $user, $mine ) = $this->person();
-		add_filter( 'nf/privacy/erase_field', static fn( $erase, $field ) => 'pd_city' === $field['name'] ? false : $erase, 10, 2 );
+		add_filter( 'nfields/privacy/erase_field', static fn( $erase, $field ) => 'pd_city' === $field['name'] ? false : $erase, 10, 2 );
 		$out = $this->tool( 'erasers' )( $this->email, 1 );
-		remove_all_filters( 'nf/privacy/erase_field' );
+		remove_all_filters( 'nfields/privacy/erase_field' );
 		$this->assertTrue( $out['items_removed'] );
 		$this->assertTrue( $out['items_retained'] );
 		$this->assertStringContainsString( 'City', $out['messages'][0] );
@@ -259,7 +259,7 @@ class PersonalDataTest extends WP_UnitTestCase {
 		$out = $this->tool( 'erasers' )( $this->email, 1 );
 		$this->assertTrue( $out['items_removed'] );
 		$this->assertSame( array(), $out['messages'] );
-		$this->assertStringNotContainsString( 'pd_', (string) wp_json_encode( NF\Plugin::reader()->meta( $user ) ) );
+		$this->assertStringNotContainsString( 'pd_', (string) wp_json_encode( NFields\Plugin::reader()->meta( $user ) ) );
 		$this->assertEmpty( get_field( 'field_pd_ser', $user, false ) );
 	}
 }

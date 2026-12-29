@@ -2,7 +2,7 @@ import { createReduxStore, dispatch, register } from '@wordpress/data';
 import { speak } from '@wordpress/a11y';
 import { makeToast, reducer } from './toastHelpers';
 
-export const STORE = 'nf/toasts';
+export const STORE = 'nfields/toasts';
 
 let nextId = 1;
 

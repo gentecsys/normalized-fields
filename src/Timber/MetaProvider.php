@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Timber;
+namespace NFields\Timber;
 
 /**
  * Serves the Timber 2 filters that Timber's own ACF integration serves when ACF is active, the same way, so
@@ -138,7 +138,7 @@ final class MetaProvider {
 		}
 		$swapped = $this->swap();
 		try {
-			return \NF\Plugin::reader()->uncached( static fn() => get_field( $field_name, $acf_id, true ) );
+			return \NFields\Plugin::reader()->uncached( static fn() => get_field( $field_name, $acf_id, true ) );
 		} finally {
 			$this->restore( $swapped );
 		}
@@ -159,7 +159,7 @@ final class MetaProvider {
 				foreach ( $wp_filter[ $hook ]->callbacks as $priority => $callbacks ) {
 					foreach ( $callbacks as $callback ) {
 						$fn = $callback['function'];
-						if ( is_array( $fn ) && ( $fn[0] instanceof \NF\Acf\Formatters || $fn[0] instanceof \NF\Acf\ComplexFormatters ) ) {
+						if ( is_array( $fn ) && ( $fn[0] instanceof \NFields\Acf\Formatters || $fn[0] instanceof \NFields\Acf\ComplexFormatters ) ) {
 							$removed[ $hook ][ $priority ][] = $callback;
 							remove_filter( $hook, $fn, $priority );
 						}

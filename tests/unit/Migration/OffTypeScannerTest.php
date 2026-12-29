@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Migration\OffTypeScanner;
+use NFields\Migration\OffTypeScanner;
 
 /**
  * Counts arrays stored in scalar fields.

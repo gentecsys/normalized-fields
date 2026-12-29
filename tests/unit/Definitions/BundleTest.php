@@ -9,10 +9,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ResetsDefinitions.php';
 
-use NF\Admin\OptionsPageRegistry;
-use NF\Definitions\Bundle;
-use NF\PostTypes\PostTypeRegistry;
-use NF\Taxonomies\TaxonomyRegistry;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\Definitions\Bundle;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\Taxonomies\TaxonomyRegistry;
 
 /**
  * Bundle tests.
@@ -79,7 +79,7 @@ class BundleTest extends WP_UnitTestCase {
 		$this->assertIsArray(
 			$this->types->save(
 				array(
-					'key'      => 'nf_book',
+					'key'      => 'nfields_book',
 					'singular' => 'Book',
 					'plural'   => 'Books',
 				)
@@ -88,7 +88,7 @@ class BundleTest extends WP_UnitTestCase {
 		$this->assertIsArray(
 			$this->taxonomies->save(
 				array(
-					'key'      => 'nf_genre',
+					'key'      => 'nfields_genre',
 					'singular' => 'Genre',
 					'plural'   => 'Genres',
 				)
@@ -98,7 +98,7 @@ class BundleTest extends WP_UnitTestCase {
 			$this->pages->save(
 				array(
 					'title' => 'Site settings',
-					'slug'  => 'nf-site-settings',
+					'slug'  => 'nfields-site-settings',
 				)
 			)
 		);
@@ -111,7 +111,7 @@ class BundleTest extends WP_UnitTestCase {
 		$this->seed();
 		$before = array( $this->types->all(), $this->taxonomies->all(), $this->pages->stored() );
 		$bundle = json_decode( (string) wp_json_encode( $this->bundle()->export() ), true );
-		$this->assertSame( 1, $bundle['nf_schema_version'] );
+		$this->assertSame( 1, $bundle['nfields_schema_version'] );
 		$this->assertSame( array(), $bundle['collections'] );
 
 		$this->reset_definitions();
@@ -142,18 +142,18 @@ class BundleTest extends WP_UnitTestCase {
 		$this->seed();
 		$bundle                              = $this->bundle()->export();
 		$bundle['post_types'][0]['singular'] = 'Tome';
-		$bundle['taxonomies'][0]['key']      = 'nf_mood';
+		$bundle['taxonomies'][0]['key']      = 'nfields_mood';
 		$preview                             = $this->bundle()->preview( $bundle );
 		$this->assertTrue( $preview['valid'] );
 		$by = array();
 		foreach ( $preview['items'] as $item ) {
 			$by[ $item['kind'] . ':' . $item['key'] ] = $item;
 		}
-		$this->assertSame( 'changed', $by['post_types:nf_book']['status'] );
-		$this->assertContains( 'singular', $by['post_types:nf_book']['changes'] );
-		$this->assertSame( 'new', $by['taxonomies:nf_mood']['status'] );
-		$this->assertSame( 'identical', $by['options_pages:nf-site-settings']['status'] );
-		$this->assertSame( 'skip', $by['post_types:nf_book']['action'] );
+		$this->assertSame( 'changed', $by['post_types:nfields_book']['status'] );
+		$this->assertContains( 'singular', $by['post_types:nfields_book']['changes'] );
+		$this->assertSame( 'new', $by['taxonomies:nfields_mood']['status'] );
+		$this->assertSame( 'identical', $by['options_pages:nfields-site-settings']['status'] );
+		$this->assertSame( 'skip', $by['post_types:nfields_book']['action'] );
 	}
 
 	/**
@@ -165,25 +165,25 @@ class BundleTest extends WP_UnitTestCase {
 		$bundle['post_types'][0]['singular'] = 'Tome';
 
 		$result = $this->bundle()->apply( $bundle, array() );
-		$this->assertSame( array( 'post_types:nf_book' ), $result['skipped'] );
-		$this->assertSame( 'Book', $this->types->find( 'nf_book' )['singular'] );
+		$this->assertSame( array( 'post_types:nfields_book' ), $result['skipped'] );
+		$this->assertSame( 'Book', $this->types->find( 'nfields_book' )['singular'] );
 
-		$result = $this->bundle()->apply( $bundle, array( 'post_types:nf_book' => 'replace' ) );
-		$this->assertSame( array( 'post_types:nf_book' ), $result['saved'] );
-		$this->assertSame( 'Tome', $this->types->find( 'nf_book' )['singular'] );
+		$result = $this->bundle()->apply( $bundle, array( 'post_types:nfields_book' => 'replace' ) );
+		$this->assertSame( array( 'post_types:nfields_book' ), $result['saved'] );
+		$this->assertSame( 'Tome', $this->types->find( 'nfields_book' )['singular'] );
 
 		$result = $this->bundle()->apply(
 			$bundle,
 			array(
-				'post_types:nf_book' => array(
+				'post_types:nfields_book' => array(
 					'action' => 'new_key',
-					'key'    => 'nf_tome',
+					'key'    => 'nfields_tome',
 				),
 			)
 		);
-		$this->assertSame( array( 'post_types:nf_tome' ), $result['saved'] );
-		$this->assertNotNull( $this->types->find( 'nf_tome' ) );
-		$this->assertNotNull( $this->types->find( 'nf_book' ) );
+		$this->assertSame( array( 'post_types:nfields_tome' ), $result['saved'] );
+		$this->assertNotNull( $this->types->find( 'nfields_tome' ) );
+		$this->assertNotNull( $this->types->find( 'nfields_book' ) );
 	}
 
 	/**
@@ -191,10 +191,10 @@ class BundleTest extends WP_UnitTestCase {
 	 */
 	public function test_invalid_item_writes_nothing(): void {
 		$bundle = array(
-			'nf_schema_version' => 1,
-			'post_types'        => array(
+			'nfields_schema_version' => 1,
+			'post_types'             => array(
 				array(
-					'key'      => 'nf_ok',
+					'key'      => 'nfields_ok',
 					'singular' => 'Ok',
 				),
 				array(
@@ -215,48 +215,48 @@ class BundleTest extends WP_UnitTestCase {
 	public function test_new_key_and_duplicates(): void {
 		$this->seed();
 		$bundle = $this->bundle()->export( array( 'post_types' => array() ) );
-		$result = $this->bundle()->apply( $bundle, array( 'post_types:nf_book' => 'new_key' ) );
-		$this->assertArrayHasKey( 'post_types:nf_book', $result['errors'] );
+		$result = $this->bundle()->apply( $bundle, array( 'post_types:nfields_book' => 'new_key' ) );
+		$this->assertArrayHasKey( 'post_types:nfields_book', $result['errors'] );
 		$result = $this->bundle()->apply(
 			$bundle,
 			array(
-				'post_types:nf_book' => array(
+				'post_types:nfields_book' => array(
 					'action' => 'new_key',
-					'key'    => 'nf_book',
+					'key'    => 'nfields_book',
 				),
 			)
 		);
-		$this->assertArrayHasKey( 'post_types:nf_book', $result['errors'] );
+		$this->assertArrayHasKey( 'post_types:nfields_book', $result['errors'] );
 
 		$twice  = array(
-			'nf_schema_version' => 1,
-			'post_types'        => array(
+			'nfields_schema_version' => 1,
+			'post_types'             => array(
 				array(
-					'key'      => 'nf_dup',
+					'key'      => 'nfields_dup',
 					'singular' => 'A',
 				),
 				array(
-					'key'      => 'nf_dup',
+					'key'      => 'nfields_dup',
 					'singular' => 'B',
 				),
 			),
 		);
 		$result = $this->bundle()->apply( $twice, array() );
 		$this->assertNotSame( array(), $result['errors'] );
-		$this->assertNull( $this->types->find( 'nf_dup' ) );
+		$this->assertNull( $this->types->find( 'nfields_dup' ) );
 	}
 
 	/**
 	 * Files from another format or version are refused.
 	 */
 	public function test_version_check(): void {
-		$this->assertSame( 'nf_bundle_version', $this->bundle()->preview( array( 'post_types' => array() ) )->get_error_code() );
+		$this->assertSame( 'nfields_bundle_version', $this->bundle()->preview( array( 'post_types' => array() ) )->get_error_code() );
 		$this->assertSame(
-			'nf_bundle_invalid',
+			'nfields_bundle_invalid',
 			$this->bundle()->preview(
 				array(
-					'nf_schema_version' => 1,
-					'taxonomies'        => 'x',
+					'nfields_schema_version' => 1,
+					'taxonomies'             => 'x',
 				)
 			)->get_error_code()
 		);
@@ -266,16 +266,16 @@ class BundleTest extends WP_UnitTestCase {
 	 * A key that code already registered is invalid in the preview and writes nothing.
 	 */
 	public function test_registered_key_clash_is_caught_up_front(): void {
-		register_post_type( 'nf_code_type', array( 'public' => true ) );
+		register_post_type( 'nfields_code_type', array( 'public' => true ) );
 		$bundle  = array(
-			'nf_schema_version' => 1,
-			'post_types'        => array(
+			'nfields_schema_version' => 1,
+			'post_types'             => array(
 				array(
-					'key'      => 'nf_fresh',
+					'key'      => 'nfields_fresh',
 					'singular' => 'Fresh',
 				),
 				array(
-					'key'      => 'nf_code_type',
+					'key'      => 'nfields_code_type',
 					'singular' => 'Code',
 				),
 			),
@@ -285,9 +285,9 @@ class BundleTest extends WP_UnitTestCase {
 		$this->assertSame( 'new', $preview['items'][0]['status'] );
 		$this->assertNotSame( array(), $preview['items'][1]['errors'] );
 		$result = $this->bundle()->apply( $bundle, array() );
-		$this->assertArrayHasKey( 'post_types:nf_code_type', $result['errors'] );
-		$this->assertNull( $this->types->find( 'nf_fresh' ) );
-		unregister_post_type( 'nf_code_type' );
+		$this->assertArrayHasKey( 'post_types:nfields_code_type', $result['errors'] );
+		$this->assertNull( $this->types->find( 'nfields_fresh' ) );
+		unregister_post_type( 'nfields_code_type' );
 	}
 
 	/**
@@ -298,7 +298,7 @@ class BundleTest extends WP_UnitTestCase {
 		$this->assertIsArray(
 			$this->types->save(
 				array(
-					'key'          => 'nf_car',
+					'key'          => 'nfields_car',
 					'singular'     => 'Car',
 					'plural'       => 'Cars',
 					'public'       => true,
@@ -308,28 +308,28 @@ class BundleTest extends WP_UnitTestCase {
 			)
 		);
 		register_post_type(
-			'nf_car',
+			'nfields_car',
 			array(
 				'public'    => true,
 				'rewrite'   => array( 'slug' => 'cars' ),
 				'query_var' => 'cars',
 			)
 		);
-		$bundle  = $this->bundle()->export( array( 'post_types' => array( 'nf_car' ) ) );
+		$bundle  = $this->bundle()->export( array( 'post_types' => array( 'nfields_car' ) ) );
 		$preview = $this->bundle()->preview( $bundle );
 		$this->assertSame( 'identical', $preview['items'][0]['status'], implode( ' ', $preview['items'][0]['errors'] ) );
 		$result = $this->bundle()->apply(
 			$bundle,
 			array(
-				'post_types:nf_car' => array(
+				'post_types:nfields_car' => array(
 					'action' => 'new_key',
-					'key'    => 'nf_car_copy',
+					'key'    => 'nfields_car_copy',
 				),
 			)
 		);
-		$this->assertSame( array( 'This query variable is already in use.' ), array_values( array_filter( $result['errors']['post_types:nf_car'], static fn( string $m ): bool => str_contains( $m, 'query variable' ) ) ) );
-		$this->assertNull( $this->types->find( 'nf_car_copy' ) );
-		unregister_post_type( 'nf_car' );
+		$this->assertSame( array( 'This query variable is already in use.' ), array_values( array_filter( $result['errors']['post_types:nfields_car'], static fn( string $m ): bool => str_contains( $m, 'query variable' ) ) ) );
+		$this->assertNull( $this->types->find( 'nfields_car_copy' ) );
+		unregister_post_type( 'nfields_car' );
 	}
 
 	/**
@@ -341,16 +341,16 @@ class BundleTest extends WP_UnitTestCase {
 		$bundle['post_types'][0]['singular'] = '';
 		$bundle['taxonomies']                = array(
 			array(
-				'key'      => 'nf_mood',
+				'key'      => 'nfields_mood',
 				'singular' => 'Mood',
 			),
 		);
 		$this->assertTrue( $this->bundle()->preview( $bundle )['valid'] );
 		$result = $this->bundle()->apply( $bundle, array() );
 		$this->assertSame( array(), $result['errors'] );
-		$this->assertSame( array( 'taxonomies:nf_mood' ), $result['saved'] );
-		$result = $this->bundle()->apply( $bundle, array( 'post_types:nf_book' => 'replace' ) );
-		$this->assertArrayHasKey( 'post_types:nf_book', $result['errors'] );
+		$this->assertSame( array( 'taxonomies:nfields_mood' ), $result['saved'] );
+		$result = $this->bundle()->apply( $bundle, array( 'post_types:nfields_book' => 'replace' ) );
+		$this->assertArrayHasKey( 'post_types:nfields_book', $result['errors'] );
 	}
 
 	/**
@@ -358,7 +358,7 @@ class BundleTest extends WP_UnitTestCase {
 	 */
 	public function test_rest_routes(): void {
 		$this->seed();
-		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/definitions/export' );
+		$request = new WP_REST_Request( 'POST', '/nfields/v1/admin/definitions/export' );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->assertSame( 403, rest_do_request( $request )->get_status() );
 
@@ -369,7 +369,7 @@ class BundleTest extends WP_UnitTestCase {
 		$bundle = $response->get_data();
 		$this->assertArrayHasKey( 'post_types', $bundle );
 
-		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/definitions/import/preview' );
+		$request = new WP_REST_Request( 'POST', '/nfields/v1/admin/definitions/import/preview' );
 		$request->set_body_params( array( 'bundle' => $bundle ) );
 		$this->assertSame( 'identical', rest_do_request( $request )->get_data()['items'][0]['status'] );
 
@@ -377,7 +377,7 @@ class BundleTest extends WP_UnitTestCase {
 			'key'      => 'Bad Key',
 			'singular' => 'Bad',
 		);
-		$request                = new WP_REST_Request( 'POST', '/nf/v1/admin/definitions/import' );
+		$request                = new WP_REST_Request( 'POST', '/nfields/v1/admin/definitions/import' );
 		$request->set_body_params( array( 'bundle' => $bundle ) );
 		$this->assertSame( 422, rest_do_request( $request )->get_status() );
 	}

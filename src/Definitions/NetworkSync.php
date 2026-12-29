@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Definitions;
+namespace NFields\Definitions;
 
-use NF\Install\Upgrader;
-use NF\PostTypes\PostTypeRegistry;
-use NF\Taxonomies\TaxonomyRegistry;
+use NFields\Install\Upgrader;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\Taxonomies\TaxonomyRegistry;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -68,17 +68,17 @@ final class NetworkSync {
 	 */
 	private function run( array $bundle, array $siteIds, array $choices, bool $dryRun ): array|\WP_Error {
 		if ( ! is_multisite() ) {
-			return new \WP_Error( 'nf_sync_not_multisite', __( 'Network sync needs a multisite network.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_sync_not_multisite', __( 'Network sync needs a multisite network.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( ! current_user_can( 'manage_network' ) ) {
-			return new \WP_Error( 'nf_sync_forbidden', __( 'Only network administrators can sync definitions.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_sync_forbidden', __( 'Only network administrators can sync definitions.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		$ids = array_values( array_unique( array_filter( array_map( 'absint', $siteIds ) ) ) );
 		if ( array() === $ids ) {
-			return new \WP_Error( 'nf_sync_no_sites', __( 'Choose at least one site.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_sync_no_sites', __( 'Choose at least one site.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( count( $ids ) > self::MAX_SITES ) {
-			return new \WP_Error( 'nf_sync_too_many_sites', __( 'Too many sites in one push.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_sync_too_many_sites', __( 'Too many sites in one push.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$own     = $this->ownRegistrations( $bundle );
 		$reports = array();

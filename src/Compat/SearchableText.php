@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Compat;
+namespace NFields\Compat;
 
-use NF\Storage\DataTable;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Storage\DataTable;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 

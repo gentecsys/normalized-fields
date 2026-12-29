@@ -39,7 +39,7 @@ function bound( name ) {
 		metadata: {
 			bindings: {
 				content: {
-					source: 'nf/field',
+					source: 'nfields/field',
 					args: { key: name, object: 'current' },
 				},
 			},
@@ -93,7 +93,7 @@ test.describe( 'block bindings in the editor', () => {
 
 	test.beforeEach( async ( { page } ) => {
 		await login( page );
-		await page.goto( '/wp-admin/admin.php?page=nf' );
+		await page.goto( '/wp-admin/admin.php?page=nfields' );
 		const body = {
 			key: KEY,
 			title: 'E2E bindings',
@@ -121,12 +121,12 @@ test.describe( 'block bindings in the editor', () => {
 		try {
 			await rest(
 				page,
-				`/nf/v1/admin/collections/${ KEY }`,
+				`/nfields/v1/admin/collections/${ KEY }`,
 				'PUT',
 				body
 			);
 		} catch {
-			await rest( page, '/nf/v1/admin/collections', 'POST', body );
+			await rest( page, '/nfields/v1/admin/collections', 'POST', body );
 		}
 		const created = await rest( page, '/wp/v2/pages', 'POST', {
 			title: `E2E bindings ${ RUN }`,
@@ -134,7 +134,7 @@ test.describe( 'block bindings in the editor', () => {
 			content: `${ bound( MAKE ) }\n${ bound( MODEL ) }`,
 		} );
 		id = created.id;
-		await rest( page, `/nf/v1/admin/objects/post/${ id }/values`, 'PUT', {
+		await rest( page, `/nfields/v1/admin/objects/post/${ id }/values`, 'PUT', {
 			values: {
 				field_e2e_bind_make: 'Toyota',
 				field_e2e_bind_model: 'Corolla',
@@ -144,7 +144,7 @@ test.describe( 'block bindings in the editor', () => {
 
 	test.afterEach( async ( { page } ) => {
 		if ( id ) {
-			await page.goto( '/wp-admin/admin.php?page=nf' );
+			await page.goto( '/wp-admin/admin.php?page=nfields' );
 			await rest( page, `/wp/v2/pages/${ id }`, 'DELETE', {
 				force: true,
 			} );
@@ -232,7 +232,7 @@ test.describe( 'block bindings in the editor', () => {
 						window.wp.data
 							.select( 'core' )
 							.getEntityRecordEdits( 'postType', 'page', post )
-							?.nf ?? null,
+							?.nfields ?? null,
 					id
 				)
 			).toBeNull();

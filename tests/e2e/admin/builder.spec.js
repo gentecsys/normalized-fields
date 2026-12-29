@@ -1,7 +1,7 @@
 const { test, expect } = require( '@playwright/test' );
 const { login } = require( '../login' );
 
-const ADMIN = '/wp-admin/admin.php?page=nf';
+const ADMIN = '/wp-admin/admin.php?page=nfields';
 
 test.beforeEach( async ( { page } ) => {
 	await login( page );
@@ -22,7 +22,7 @@ test( 'builds a collection with a field and REST profile, and saves it', async (
 	await page.getByLabel( 'Collection title' ).fill( 'E2E collection' );
 	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
 
-	const row = page.locator( '.nf-field__row' ).first();
+	const row = page.locator( '.nfields-field__row' ).first();
 	await row.getByLabel( 'Label', { exact: true } ).fill( 'Subtitle' );
 	await expect( row.getByLabel( 'Name', { exact: true } ) ).toHaveValue(
 		'subtitle'
@@ -42,7 +42,7 @@ test( 'builds a collection with a field and REST profile, and saves it', async (
 	await filterable.check();
 	const saved = page.waitForResponse(
 		( r ) =>
-			/nf\/v1\/admin\/collections/.test( r.url() ) &&
+			/nfields\/v1\/admin\/collections/.test( r.url() ) &&
 			r.request().method() !== 'GET' &&
 			r.ok()
 	);
@@ -65,7 +65,7 @@ test( 'field settings open from the Settings button and save from the footer', a
 	await page.getByRole( 'button', { name: 'Add collection' } ).click();
 	await page.getByLabel( 'Collection title' ).fill( 'E2E footer save' );
 	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
-	const row = page.locator( '.nf-field__row' ).first();
+	const row = page.locator( '.nfields-field__row' ).first();
 	await row.getByLabel( 'Label', { exact: true } ).fill( 'Notes' );
 
 	const toggle = page.getByRole( 'button', { name: /Settings for Notes/ } );
@@ -77,7 +77,7 @@ test( 'field settings open from the Settings button and save from the footer', a
 
 	const saved = page.waitForResponse(
 		( r ) =>
-			/nf\/v1\/admin\/collections/.test( r.url() ) &&
+			/nfields\/v1\/admin\/collections/.test( r.url() ) &&
 			r.request().method() !== 'GET' &&
 			r.ok()
 	);
@@ -97,10 +97,10 @@ test( 'field settings describe the field type and follow a type change', async (
 	await page.goto( ADMIN );
 	await page.getByRole( 'button', { name: 'Add collection' } ).click();
 	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
-	const row = page.locator( '.nf-field__row' ).first();
+	const row = page.locator( '.nfields-field__row' ).first();
 	await row.getByLabel( 'Label', { exact: true } ).fill( 'Items' );
 	await page.getByRole( 'button', { name: /Settings for Items/ } ).click();
-	const desc = page.locator( '.nf-settings__type-desc' ).first();
+	const desc = page.locator( '.nfields-settings__type-desc' ).first();
 	await expect( desc ).toContainText( 'A single line of text' );
 	await row.getByLabel( 'Type', { exact: true } ).selectOption( 'repeater' );
 	await expect( desc ).toContainText( 'A list of rows' );
@@ -113,7 +113,7 @@ test( 'every control in the builder has an accessible name', async ( {
 	await page.getByRole( 'button', { name: 'Add collection' } ).click();
 	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
 	const unlabelled = await page
-		.locator( '.nf-builder input, .nf-builder select, .nf-builder button' )
+		.locator( '.nfields-builder input, .nfields-builder select, .nfields-builder button' )
 		.evaluateAll( ( els ) =>
 			els
 				.filter(
@@ -139,7 +139,7 @@ test( 'saving shows a toast that can be closed and dismisses on its own', async 
 		.first()
 		.click();
 
-	const toast = page.locator( '.nf-toast.is-success' );
+	const toast = page.locator( '.nfields-toast.is-success' );
 	await expect( toast ).toContainText( 'Collection saved.' );
 	await expect( page.locator( '#a11y-speak-polite' ) ).toContainText(
 		'Collection saved.'
@@ -148,14 +148,14 @@ test( 'saving shows a toast that can be closed and dismisses on its own', async 
 	const middles = await toast.evaluate( ( el ) => {
 		const mid = ( r ) => r.top + r.height / 2;
 		const range = document.createRange();
-		range.selectNodeContents( el.querySelector( '.nf-toast__text' ) );
+		range.selectNodeContents( el.querySelector( '.nfields-toast__text' ) );
 		return [
 			mid(
-				el.querySelector( '.nf-toast__icon' ).getBoundingClientRect()
+				el.querySelector( '.nfields-toast__icon' ).getBoundingClientRect()
 			),
 			mid( range.getClientRects()[ 0 ] ),
 			mid(
-				el.querySelector( '.nf-toast__close' ).getBoundingClientRect()
+				el.querySelector( '.nfields-toast__close' ).getBoundingClientRect()
 			),
 		];
 	} );
@@ -176,7 +176,7 @@ test( 'nav order, type badge on the key line, and no page overflow at 390px', as
 	page,
 } ) => {
 	await page.goto( ADMIN );
-	const nav = await page.locator( '.nf-nav__item' ).allTextContents();
+	const nav = await page.locator( '.nfields-nav__item' ).allTextContents();
 	const order = nav.map( ( t ) => t.trim() );
 	expect( order.indexOf( 'Settings' ) ).toBeGreaterThan(
 		order.indexOf( 'Tools' )
@@ -187,25 +187,25 @@ test( 'nav order, type badge on the key line, and no page overflow at 390px', as
 
 	await page.getByRole( 'button', { name: 'Add collection' } ).click();
 	await page.getByRole( 'button', { name: 'Add field' } ).first().click();
-	const row = page.locator( '.nf-field__row' ).first();
+	const row = page.locator( '.nfields-field__row' ).first();
 	await row.getByLabel( 'Label', { exact: true } ).fill( 'Items' );
 	await row.getByLabel( 'Type', { exact: true } ).selectOption( 'repeater' );
-	await expect( page.locator( '.nf-field__rows' ).first() ).toHaveText(
+	await expect( page.locator( '.nfields-field__rows' ).first() ).toHaveText(
 		'Editors can add any number of rows'
 	);
 	await page.getByRole( 'button', { name: /Settings for Items/ } ).click();
 	await page.getByLabel( 'Minimum rows on a post' ).fill( '1' );
 	await page.getByLabel( 'Maximum rows on a post' ).fill( '3' );
-	await expect( page.locator( '.nf-field__rows' ).first() ).toHaveText(
+	await expect( page.locator( '.nfields-field__rows' ).first() ).toHaveText(
 		'Editors can add 1 to 3 rows'
 	);
 	await page.getByRole( 'button', { name: /Settings for Items/ } ).click();
 
 	for ( const width of [ 1600, 390 ] ) {
 		await page.setViewportSize( { width, height: 900 } );
-		const badge = page.locator( '.nf-type-badge--layout' ).first();
+		const badge = page.locator( '.nfields-type-badge--layout' ).first();
 		await expect( badge ).toHaveText( 'Series' );
-		const key = page.locator( '.nf-field__meta code' ).first();
+		const key = page.locator( '.nfields-field__meta code' ).first();
 		const b = await badge.boundingBox();
 		const k = await key.boundingBox();
 		// Same line: vertical centres within a few pixels.
@@ -225,11 +225,11 @@ test( 'nav order, type badge on the key line, and no page overflow at 390px', as
 
 	// A sub-field's settings panel is narrower still: its inputs stay inside it.
 	await page.getByRole( 'button', { name: 'Add sub-field' } ).first().click();
-	const sub = page.locator( '.nf-field__children .nf-field__row' ).first();
+	const sub = page.locator( '.nfields-field__children .nfields-field__row' ).first();
 	await sub.getByLabel( 'Label', { exact: true } ).fill( 'Inner' );
 	await page.getByRole( 'button', { name: /Settings for Inner/ } ).click();
 	const spill = await page
-		.locator( '.nf-field__settings' )
+		.locator( '.nfields-field__settings' )
 		.evaluateAll( ( panels ) =>
 			panels.map( ( p ) => p.scrollWidth - p.clientWidth )
 		);

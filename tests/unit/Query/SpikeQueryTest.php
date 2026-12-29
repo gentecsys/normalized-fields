@@ -7,20 +7,20 @@
 
 // phpcs:disable WordPress.DB.SlowDBQuery -- the test compares meta_query / meta_key against NF.
 
-use NF\Pivot\Pivot;
-use NF\Query\SpikeQuery;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Query\SpikeQuery;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
+use NFields\Storage\Store;
 
 /**
  * Same IDs, order, found_posts and max_num_pages as WP_Query, including the pagination cases.
  */
 class SpikeQueryTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_spike_event';
+	private const TYPE = 'nfields_spike_event';
 
 	/**
 	 * Services under test.
@@ -64,12 +64,12 @@ class SpikeQueryTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		register_post_type( self::TYPE );
-		$db = nf_db();
+		$db = nfields_db();
 		$this->wipe();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t13%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t13%' ) );
 		$fields->flush();
 		$fields->register( 'field_t13_featured', 'featured', DataTable::Int );
 		$fields->register( 'field_t13_date', 'event_date', DataTable::Date );
@@ -80,7 +80,7 @@ class SpikeQueryTest extends WP_UnitTestCase {
 		$this->query = new SpikeQuery( $db, $this->pivot );
 
 		$this->pivot_id = $this->pivot->setId( ObjectType::Post, self::TYPE );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		$this->pivot->assignSlot( $this->pivot_id, 'field_t13_featured', 'i1' );
 		$this->pivot->assignSlot( $this->pivot_id, 'field_t13_date', 't1' );
 		$this->pivot->assignSlot( $this->pivot_id, 'field_t13_price', 'n1' );
@@ -141,7 +141,7 @@ class SpikeQueryTest extends WP_UnitTestCase {
 	 * (DDL in set_up can commit the transaction), so every test starts and ends clean.
 	 */
 	private function wipe(): void {
-		$db = nf_db();
+		$db = nfields_db();
 		foreach ( get_posts(
 			array(
 				'post_type'   => self::TYPE,
@@ -152,14 +152,14 @@ class SpikeQueryTest extends WP_UnitTestCase {
 		) as $id ) {
 			wp_delete_post( (int) $id, true );
 		}
-		$set = $db->select( 'SELECT pivot_id FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE subtype = ?', array( self::TYPE ) );
+		$set = $db->select( 'SELECT pivot_id FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE subtype = ?', array( self::TYPE ) );
 		foreach ( $set as $row ) {
-			$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( (int) $row['pivot_id'] ) );
-			$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( (int) $row['pivot_id'] ) );
+			$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( (int) $row['pivot_id'] ) );
+			$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_slots' ) . ' WHERE pivot_id = ?', array( (int) $row['pivot_id'] ) );
 		}
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE subtype = ?', array( self::TYPE ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE subtype = ?', array( self::TYPE ) );
 		// The test's fields too: left behind, a second top-level 'artists' makes the reverse lookup ambiguous elsewhere.
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_t13\\_%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_t13\\_%' ) );
 	}
 
 	/**
@@ -397,12 +397,12 @@ class SpikeQueryTest extends WP_UnitTestCase {
 	 * Rebuild equals write-through, row for row.
 	 */
 	public function test_rebuild_equals_write_through() {
-		$db   = nf_db();
-		$sql  = 'SELECT * FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id';
+		$db   = nfields_db();
+		$sql  = 'SELECT * FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? ORDER BY object_id';
 		$live = $db->select( $sql, array( $this->pivot_id ) );
 		$this->assertCount( 23, $live );
 		$v = $this->pivot->writeVersion( $this->pivot_id );
-		$db->execute( 'UPDATE ' . $db->table( 'nf_pivot' ) . ' SET i1 = NULL, t1 = NULL, n1 = NULL WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db->execute( 'UPDATE ' . $db->table( 'nfields_pivot' ) . ' SET i1 = NULL, t1 = NULL, n1 = NULL WHERE pivot_id = ?', array( $this->pivot_id ) );
 		$this->assertSame( 23, $this->pivot->rebuild( $this->pivot_id ) );
 		$this->assertSame( $live, $db->select( $sql, array( $this->pivot_id ) ) );
 		$this->assertGreaterThan( $v, $this->pivot->writeVersion( $this->pivot_id ) );

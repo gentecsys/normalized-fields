@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Taxonomies;
+namespace NFields\Taxonomies;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -299,7 +299,7 @@ final class TaxonomyValidator {
 		}
 		if ( array() !== $errors ) {
 			return new \WP_Error(
-				'nf_taxonomy_invalid',
+				'nfields_taxonomy_invalid',
 				__( 'The taxonomy is not valid.', 'normalized-fields' ),
 				array(
 					'status' => 400,

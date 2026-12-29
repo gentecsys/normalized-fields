@@ -7,24 +7,24 @@
 
 declare(strict_types=1);
 
-namespace NF\Core\Jobs;
+namespace NFields\Core\Jobs;
 
-use NF\Install\Upgrader;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Runs a job in steps within a time budget, saving its state after every step in the option `nf_job_<id>`.
+ * Runs a job in steps within a time budget, saving its state after every step in the option `nfields_job_<id>`.
  *
  * - Survives killed requests: the next run is queued before the first step, and a lock left by a dead request
  *   expires after LOCK_TTL.
- * - Survives PHP timeouts: the budget (default 15 s, filter `nf/jobs/budget`) ends well before max_execution_time.
+ * - Survives PHP timeouts: the budget (default 15 s, filter `nfields/jobs/budget`) ends well before max_execution_time.
  * - Never runs while the schema is behind (CLAUDE.md): the state is kept, nothing is written or queued, and
- *   the action `nf/jobs/blocked` fires. A run after the upgrade carries on from the saved state.
+ *   the action `nfields/jobs/blocked` fires. A run after the upgrade carries on from the saved state.
  */
 final class JobRunner {
 
-	public const OPTION_PREFIX = 'nf_job_';
+	public const OPTION_PREFIX = 'nfields_job_';
 
 	/**
 	 * Seconds after which a lock left by a killed request is ignored.
@@ -75,10 +75,10 @@ final class JobRunner {
 	public function register(): void {
 		add_action( Scheduler::HOOK, array( $this, 'onScheduled' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
-			\WP_CLI::add_command( 'nf job', JobCommand::class );
-			\WP_CLI::add_command( 'nf port', \NF\Migration\PortCommand::class );
-			\WP_CLI::add_command( 'nf pivot', \NF\Pivot\PivotCommand::class );
-			\WP_CLI::add_command( 'nf backend', \NF\Migration\Backend\BackendCommand::class );
+			\WP_CLI::add_command( 'nfields job', JobCommand::class );
+			\WP_CLI::add_command( 'nfields port', \NFields\Migration\PortCommand::class );
+			\WP_CLI::add_command( 'nfields pivot', \NFields\Pivot\PivotCommand::class );
+			\WP_CLI::add_command( 'nfields backend', \NFields\Migration\Backend\BackendCommand::class );
 		}
 	}
 
@@ -166,7 +166,7 @@ final class JobRunner {
 			 *
 			 * @param string $id Job id.
 			 */
-			do_action( 'nf/jobs/blocked', $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/jobs/blocked', $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$this->scheduler->schedule( $id, self::BLOCKED_RETRY ); // A scheduler write, not an NF table write: the job resumes after the upgrade.
 			return 'blocked';
 		}
@@ -186,7 +186,7 @@ final class JobRunner {
 		try {
 			// Queue a watchdog first: if this request is killed, the job still resumes.
 			$watchdog = $this->scheduler->schedule( $id, self::LOCK_TTL + 5 );
-			$budget   = $this->budget ?? (int) apply_filters( 'nf/jobs/budget', self::BUDGET ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$budget   = $this->budget ?? (int) apply_filters( 'nfields/jobs/budget', self::BUDGET ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$until    = microtime( true ) + max( 0, $budget );
 			do {
 				try {
@@ -219,7 +219,7 @@ final class JobRunner {
 			 *
 			 * @param string $id Job id.
 			 */
-			do_action( 'nf/jobs/done', $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/jobs/done', $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		} elseif ( 'failed' === $record['status'] ) {
 			/**
 			 * Fires when a job has failed for good: its steps threw MAX_ATTEMPTS times in a row. The error is in the record.
@@ -227,7 +227,7 @@ final class JobRunner {
 			 * @param string $id    Job id.
 			 * @param string $error Last error message.
 			 */
-			do_action( 'nf/jobs/failed', $id, (string) ( $record['error'] ?? '' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/jobs/failed', $id, (string) ( $record['error'] ?? '' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		} else {
 			$this->scheduler->schedule( $id );
 		}

@@ -236,7 +236,7 @@ export function withAdminMenus( parents, menus ) {
 	}
 	return [
 		...menus.map( ( m ) => ( { ...m, kind: 'core' } ) ),
-		...parents.filter( ( p ) => p.kind === 'nf' ),
+		...parents.filter( ( p ) => p.kind === 'nfields' ),
 	];
 }
 

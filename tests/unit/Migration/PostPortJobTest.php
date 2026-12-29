@@ -5,10 +5,10 @@
  * @package NF
  */
 
-use NF\Migration\PostPortJob;
+use NFields\Migration\PostPortJob;
 
-require_once __DIR__ . '/class-nf-test-port-source.php';
-require_once __DIR__ . '/class-nf-test-port-copier.php';
+require_once __DIR__ . '/class-nfields-test-port-source.php';
+require_once __DIR__ . '/class-nfields-test-port-copier.php';
 
 /**
  * Job tests with doubles: no ACF needed.
@@ -18,24 +18,24 @@ class PostPortJobTest extends WP_UnitTestCase {
 	/**
 	 * Source double.
 	 *
-	 * @var NF_Test_Port_Source
+	 * @var NFIELDS_Test_Port_Source
 	 */
-	private NF_Test_Port_Source $source;
+	private NFIELDS_Test_Port_Source $source;
 
 	/**
 	 * Copier double.
 	 *
-	 * @var NF_Test_Port_Copier
+	 * @var NFIELDS_Test_Port_Copier
 	 */
-	private NF_Test_Port_Copier $copier;
+	private NFIELDS_Test_Port_Copier $copier;
 
 	/**
 	 * Build doubles with one portable and one flexible collection.
 	 */
 	public function set_up() {
 		parent::set_up();
-		$this->source       = new NF_Test_Port_Source();
-		$this->copier       = new NF_Test_Port_Copier();
+		$this->source       = new NFIELDS_Test_Port_Source();
+		$this->copier       = new NFIELDS_Test_Port_Copier();
 		$this->source->data = array(
 			array(
 				'key'    => 'group_a',

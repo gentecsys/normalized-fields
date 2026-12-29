@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Compat;
+namespace NFields\Tests\Compat;
 
 /**
  * Lists every plugin of the compatibility run with its area and where it can run.
  */
 final class PluginManifest {
 
-	public const SCENARIOS = array( 'acf-stage', 'acf-verify', 'long-term-bridge', 'bridge-standalone', 'nf-only' );
+	public const SCENARIOS = array( 'acf-stage', 'acf-verify', 'long-term-bridge', 'bridge-standalone', 'nfields-only' );
 
 	/**
 	 * Plugins: id => area, name, wordpress.org slug (null for premium).

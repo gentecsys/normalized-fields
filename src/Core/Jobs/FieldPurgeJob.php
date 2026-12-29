@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Core\Jobs;
+namespace NFields\Core\Jobs;
 
-use NF\Storage\FieldRetype;
+use NFields\Storage\FieldRetype;
 
 defined( 'ABSPATH' ) || exit;
 

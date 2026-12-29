@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
 /**
  * Builds the prompt, asks the model through `AiService`, and returns values by field key. It never saves.
@@ -41,7 +41,7 @@ final class FillService {
 	public function fill( string $post_type, int $post_id, string $text, array $fields, ?array $file = null, bool $queued = false ): array|\WP_Error {
 		$text = trim( $text );
 		if ( '' === $text && null === $file ) {
-			return new \WP_Error( 'nf_ai_empty', __( 'Add some text to fill from.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_ai_empty', __( 'Add some text to fill from.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$text = function_exists( 'mb_substr' ) ? mb_substr( $text, 0, self::MAX_TEXT ) : substr( $text, 0, self::MAX_TEXT );
 		do {

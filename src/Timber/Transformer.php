@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Timber;
+namespace NFields\Timber;
 
 // phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter -- Callbacks of acf/format_value/type=..., which passes three arguments.
 

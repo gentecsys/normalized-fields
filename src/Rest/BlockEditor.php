@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Acf\Blocks;
-use NF\Acf\LocalRegistry;
-use NF\Collections\CollectionSanitizer;
+use NFields\Acf\Blocks;
+use NFields\Acf\LocalRegistry;
+use NFields\Collections\CollectionSanitizer;
 
 /**
  * Hands the block editor the fields of each ACF block (the collections whose location is that block) and loads the
@@ -68,7 +68,7 @@ final class BlockEditor {
 	public function form( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		$name = sanitize_key( (string) $request['namespace'] ) . '/' . sanitize_key( (string) $request['block'] );
 		if ( ! in_array( $name, $this->blocks->names(), true ) ) {
-			return new \WP_Error( 'nf_rest_block_not_found', __( 'Block not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_rest_block_not_found', __( 'Block not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		return $this->headers->respond(
 			array(
@@ -115,16 +115,16 @@ final class BlockEditor {
 		}
 		$asset = require $assetFile;
 		$url   = plugins_url( 'admin/build/', dirname( __DIR__, 2 ) . '/normalized-fields.php' );
-		wp_enqueue_script( 'nf-acf-blocks', $url . 'acf-blocks.js', (array) $asset['dependencies'], (string) $asset['version'], true );
+		wp_enqueue_script( 'nfields-acf-blocks', $url . 'acf-blocks.js', (array) $asset['dependencies'], (string) $asset['version'], true );
 		if ( is_readable( $dir . 'acf-blocks.css' ) ) {
-			wp_enqueue_style( 'nf-acf-blocks', $url . 'acf-blocks.css', array( 'wp-components' ), (string) $asset['version'] );
+			wp_enqueue_style( 'nfields-acf-blocks', $url . 'acf-blocks.css', array( 'wp-components' ), (string) $asset['version'] );
 		}
 		$modes = array();
 		foreach ( $names as $name ) {
 			$type           = $this->blocks->get( $name );
 			$modes[ $name ] = (string) ( $type['mode'] ?? 'preview' );
 		}
-		wp_add_inline_script( 'nf-acf-blocks', 'window.nfAcfBlocks = ' . wp_json_encode( array( 'modes' => (object) $modes ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
-		wp_set_script_translations( 'nf-acf-blocks', 'normalized-fields' );
+		wp_add_inline_script( 'nfields-acf-blocks', 'window.nfieldsAcfBlocks = ' . wp_json_encode( array( 'modes' => (object) $modes ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+		wp_set_script_translations( 'nfields-acf-blocks', 'normalized-fields' );
 	}
 }

@@ -5,16 +5,16 @@
  * @package NF
  */
 
-use NF\Acf\FieldNames;
-use NF\Acf\LocalRegistry;
-use NF\Acf\Loop;
-use NF\Acf\Reader;
-use NF\Loading\FieldLoader;
-use NF\Loading\ResultSetRegistry;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\FieldNames;
+use NFields\Acf\LocalRegistry;
+use NFields\Acf\Loop;
+use NFields\Acf\Reader;
+use NFields\Loading\FieldLoader;
+use NFields\Loading\ResultSetRegistry;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * The loop functions / the_row / get_sub_field over NF-stored Series rows.
@@ -56,11 +56,11 @@ class LoopTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db     = nf_db();
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t36c%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t36c%' ) );
 		$fields->flush();
 		$series = $fields->register( 'field_t36c_series', 't36c_sessions', DataTable::Rows );
 		$fields->register( 'field_t36c_title', 'title', DataTable::Str, false, $series->id );

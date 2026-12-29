@@ -9,21 +9,21 @@ declare(strict_types=1);
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
 
-use NF\Backend\BackendInterface;
-use NF\Backend\DialectInterface;
-use NF\Backend\MysqlDialect;
-use NF\Query\Compiler;
-use NF\Query\Condition;
-use NF\Query\QuerySpec;
-use NF\Storage\DataTable;
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
+use NFields\Backend\BackendInterface;
+use NFields\Backend\DialectInterface;
+use NFields\Backend\MysqlDialect;
+use NFields\Query\Compiler;
+use NFields\Query\Condition;
+use NFields\Query\QuerySpec;
+use NFields\Storage\DataTable;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Selectivity ordering, drivers, deferred join and explain data.
  *
- * @covers \NF\Query\Compiler
+ * @covers \NFields\Query\Compiler
  */
 final class PlannerTest extends TestCase {
 
@@ -104,7 +104,7 @@ final class PlannerTest extends TestCase {
 			20
 		);
 		$q    = $this->compiler()->compile( $spec, 1, self::SLOTS, array(), array(), self::STATS );
-		$this->assertStringContainsString( 'FROM wp_nf_pivot FORCE INDEX (`i2`) WHERE', $q->sql );
+		$this->assertStringContainsString( 'FROM wp_nfields_pivot FORCE INDEX (`i2`) WHERE', $q->sql );
 		$this->assertLessThan( strpos( $q->sql, '`i1` =' ), strpos( $q->sql, '`i2` =' ) );
 		$this->assertSame( array( 1, 1, 7, 1 ), $q->params );
 		$this->assertSame( 'i2 (venue)', $q->plan['driver'] );
@@ -137,7 +137,7 @@ final class PlannerTest extends TestCase {
 		$q    = $this->compiler()->compile( $spec, 1, self::SLOTS, array(), array(), self::STATS );
 		$this->assertTrue( $q->plan['deferred_join'] );
 		$this->assertSame( 1, $q->plan['joins'] );
-		$this->assertStringContainsString( 'INNER JOIN (SELECT `pivot_id` AS kp, `object_id` AS ko FROM wp_nf_pivot FORCE INDEX', $q->sql );
+		$this->assertStringContainsString( 'INNER JOIN (SELECT `pivot_id` AS kp, `object_id` AS ko FROM wp_nfields_pivot FORCE INDEX', $q->sql );
 		$this->assertStringContainsString( 'LIMIT 20 OFFSET 2000) AS x ON `pivot_id` = x.kp AND `object_id` = x.ko ORDER BY', $q->sql );
 		$this->assertSame( array( 1, 1, 1 ), $q->params );
 		$this->assertStringNotContainsString( 'LIMIT', $q->count_sql );

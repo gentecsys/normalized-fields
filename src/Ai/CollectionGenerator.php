@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
 /**
  * The model answers with a small description (title, location, fields). This class rebuilds the ACF JSON from it
@@ -75,13 +75,13 @@ final class CollectionGenerator {
 	public function generate( string $prompt, ?array $current = null ): array|\WP_Error {
 		$prompt = trim( str_ireplace( array( '<request>', '</request>', '<current>', '</current>' ), '', wp_strip_all_tags( $prompt ) ) );
 		if ( ! $this->settings->enabled() ) {
-			return new \WP_Error( 'nf_ai_off', __( 'AI features are off.', 'normalized-fields' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'nfields_ai_off', __( 'AI features are off.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
-		if ( ! current_user_can( \NF\Rest\AdminCollectionsController::CAPABILITY ) ) {
-			return new \WP_Error( 'nf_ai_forbidden', __( 'You are not allowed to use AI features.', 'normalized-fields' ), array( 'status' => 403 ) );
+		if ( ! current_user_can( \NFields\Rest\AdminCollectionsController::CAPABILITY ) ) {
+			return new \WP_Error( 'nfields_ai_forbidden', __( 'You are not allowed to use AI features.', 'normalized-fields' ), array( 'status' => 403 ) );
 		}
 		if ( '' === $prompt || mb_strlen( $prompt ) > self::MAX_PROMPT ) {
-			return new \WP_Error( 'nf_ai_bad_prompt', __( 'Describe the collection in 1 to 2000 characters.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_ai_bad_prompt', __( 'Describe the collection in 1 to 2000 characters.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$brief = null === $current ? null : $this->brief( $current );
 		if ( is_wp_error( $brief ) ) {
@@ -195,7 +195,7 @@ final class CollectionGenerator {
 	private function brief( array $current ): array|\WP_Error {
 		$encoded = wp_json_encode( $current );
 		if ( ! is_string( $encoded ) || strlen( $encoded ) > self::MAX_CURRENT || ! is_string( $current['title'] ?? '' ) || ! is_array( $current['fields'] ?? null ) || ! $this->briefable( $current['fields'] ) ) {
-			return new \WP_Error( 'nf_ai_bad_current', __( 'The collection to refine is not valid or is too large.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_ai_bad_current', __( 'The collection to refine is not valid or is too large.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		return array(
 			'title'      => (string) ( $current['title'] ?? '' ),
@@ -653,6 +653,6 @@ final class CollectionGenerator {
 	 * @return \WP_Error
 	 */
 	private function invalid( string $message ): \WP_Error {
-		return new \WP_Error( 'nf_ai_invalid_output', $message, array( 'status' => 422 ) );
+		return new \WP_Error( 'nfields_ai_invalid_output', $message, array( 'status' => 422 ) );
 	}
 }

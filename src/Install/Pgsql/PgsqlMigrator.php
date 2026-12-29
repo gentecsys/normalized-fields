@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Install\Pgsql;
+namespace NFields\Install\Pgsql;
 
 use PDO;
 use RuntimeException;
@@ -16,17 +16,17 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Applies PgsqlMigrationInterface steps in version order on a PDO connection and records the schema version in
- * nf_meta (site_id 0, key `schema_version`). Each step and its version bump are one transaction, so a failed step
+ * nfields_meta (site_id 0, key `schema_version`). Each step and its version bump are one transaction, so a failed step
  * leaves the database at the previous version. A transaction-level advisory lock keeps two runs apart.
  *
- * Like the MySQL upgrade it is called only from activation, the update button and `wp nf upgrade`, never from a
+ * Like the MySQL upgrade it is called only from activation, the update button and `wp nfields upgrade`, never from a
  * request. It uses `SET LOCAL search_path` and no server-side prepared statements, so it works through a
  * transaction-mode pooler.
  */
 final class PgsqlMigrator {
 
 	/**
-	 * Key of the schema version in nf_meta.
+	 * Key of the schema version in nfields_meta.
 	 */
 	public const VERSION_KEY = 'schema_version';
 
@@ -83,17 +83,15 @@ final class PgsqlMigrator {
 	}
 
 	/**
-	 * Installed schema version; 0 when nf_meta does not exist yet.
+	 * Installed schema version; 0 when nfields_meta does not exist yet.
 	 *
 	 * @return int
 	 */
 	public function installed(): int {
-		$stmt = $this->statement( 'SELECT to_regclass(:name) IS NOT NULL' );
-		$stmt->execute( array( 'name' => '"' . $this->schema . '".nf_meta' ) );
-		if ( ! $stmt->fetchColumn() ) {
+		if ( ! $this->exists( 'nfields_meta' ) ) {
 			return 0;
 		}
-		$stmt = $this->statement( 'SELECT meta_value FROM "' . $this->schema . '".nf_meta WHERE site_id = 0 AND meta_key = :k' );
+		$stmt = $this->statement( 'SELECT meta_value FROM "' . $this->schema . '".nfields_meta WHERE site_id = 0 AND meta_key = :k' );
 		$stmt->execute( array( 'k' => self::VERSION_KEY ) );
 		$value = $stmt->fetchColumn();
 		return false === $value ? 0 : (int) $value;
@@ -154,12 +152,55 @@ final class PgsqlMigrator {
 	public function run(): int {
 		$applied = 0;
 		$this->pdo->exec( 'CREATE SCHEMA IF NOT EXISTS "' . $this->schema . '"' );
+		$this->movePrefix();
 		foreach ( $this->migrations as $migration ) {
 			if ( $this->apply( $migration ) ) {
 				++$applied;
 			}
 		}
 		return $applied;
+	}
+
+	/**
+	 * Give a release candidate's tables their current names, in one transaction.
+	 *
+	 * @return void
+	 * @throws RuntimeException When another run holds the lock or a statement fails.
+	 */
+	private function movePrefix(): void {
+		if ( ! $this->exists( 'nf_meta' ) || $this->exists( 'nfields_meta' ) ) {
+			return;
+		}
+		$this->pdo->beginTransaction();
+		try {
+			$lock = $this->statement( 'SELECT pg_try_advisory_xact_lock(:k)' );
+			$lock->execute( array( 'k' => self::LOCK_KEY ) );
+			if ( ! $lock->fetchColumn() ) {
+				throw new RuntimeException( 'Another PostgreSQL upgrade is running.' );
+			}
+			$this->pdo->exec( 'SET LOCAL search_path TO "' . $this->schema . '"' );
+			foreach ( PgsqlPrefixMove::statements() as $statement ) {
+				$this->pdo->exec( $statement );
+			}
+			$this->pdo->commit();
+		} catch ( \Throwable $e ) {
+			if ( $this->pdo->inTransaction() ) {
+				$this->pdo->rollBack();
+			}
+			throw new RuntimeException( 'Could not rename the PostgreSQL tables: ' . $e->getMessage(), 0, $e ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+		}
+	}
+
+	/**
+	 * Whether a table exists in the NF schema.
+	 *
+	 * @param string $table Table.
+	 * @return bool
+	 */
+	private function exists( string $table ): bool {
+		$stmt = $this->statement( 'SELECT to_regclass(:name) IS NOT NULL' );
+		$stmt->execute( array( 'name' => '"' . $this->schema . '".' . $table ) );
+		return (bool) $stmt->fetchColumn();
 	}
 
 	/**
@@ -188,7 +229,7 @@ final class PgsqlMigrator {
 				$this->pdo->exec( $statement );
 			}
 			$stmt = $this->statement(
-				'INSERT INTO nf_meta (site_id, meta_key, meta_value) VALUES (0, :k, :v)
+				'INSERT INTO nfields_meta (site_id, meta_key, meta_value) VALUES (0, :k, :v)
 				ON CONFLICT (site_id, meta_key) DO UPDATE SET meta_value = EXCLUDED.meta_value'
 			);
 			$stmt->execute(

@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Install\Pgsql;
+namespace NFields\Install\Pgsql;
 
 defined( 'ABSPATH' ) || exit;
 

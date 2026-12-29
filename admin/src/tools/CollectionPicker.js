@@ -13,7 +13,7 @@ export function useExportCollections() {
 	const [ collections, setCollections ] = useState( null );
 	const [ failed, setFailed ] = useState( false );
 	useEffect( () => {
-		apiFetch( { path: '/nf/v1/admin/tools/schema/collections' } )
+		apiFetch( { path: '/nfields/v1/admin/tools/schema/collections' } )
 			.then( ( r ) => setCollections( r.collections ?? [] ) )
 			.catch( () => setFailed( true ) );
 	}, [] );
@@ -38,12 +38,12 @@ export default function CollectionPicker( {
 	}
 	const n = chosenKeys( collections, unticked ).length;
 	return (
-		<fieldset className="nf-tools__pick">
-			<legend className="nf-tools__label">
+		<fieldset className="nfields-tools__pick">
+			<legend className="nfields-tools__label">
 				{ __( 'Collections', 'normalized-fields' ) }
 			</legend>
-			<div className="nf-tools__pick-head">
-				<span className="nf-muted">
+			<div className="nfields-tools__pick-head">
+				<span className="nfields-muted">
 					{ sprintf(
 						/* translators: 1: collections ticked, 2: collections on the site. */
 						_n(
@@ -79,7 +79,7 @@ export default function CollectionPicker( {
 					{ __( 'Select none', 'normalized-fields' ) }
 				</Button>
 			</div>
-			<ul className="nf-tools__pick-list">
+			<ul className="nfields-tools__pick-list">
 				{ collections.map( ( c ) => (
 					<li key={ c.key }>
 						<CheckboxControl

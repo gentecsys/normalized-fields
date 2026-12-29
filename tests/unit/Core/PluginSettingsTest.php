@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Core\PluginSettings;
+use NFields\Core\PluginSettings;
 
 /**
  * Plugin settings.
@@ -96,7 +96,7 @@ class PluginSettingsTest extends WP_UnitTestCase {
 	 */
 	public function test_formatter_inherits(): void {
 		( new PluginSettings() )->update( array( 'date_return_format' => 'Y-m-d' ) );
-		$fmt = new NF\Acf\Formatters();
+		$fmt = new NFields\Acf\Formatters();
 		$this->assertSame( '2026-12-15', $fmt->datePicker( '20261215', 1, array( 'type' => 'date_picker' ) ) );
 		$this->assertSame( '15/12/2026', $fmt->datePicker( '20261215', 1, $this->field( 'd/m/Y' ) ) );
 	}
@@ -107,9 +107,9 @@ class PluginSettingsTest extends WP_UnitTestCase {
 	public function test_route_requires_manage_options(): void {
 		do_action( 'rest_api_init' );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/admin/settings' ) )->get_status() );
+		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/nfields/v1/admin/settings' ) )->get_status() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$put = new WP_REST_Request( 'PUT', '/nf/v1/admin/settings' );
+		$put = new WP_REST_Request( 'PUT', '/nfields/v1/admin/settings' );
 		$put->set_header( 'content-type', 'application/json' );
 		$put->set_body( wp_json_encode( array( 'time_return_format' => 'H:i' ) ) );
 		$res = rest_do_request( $put );

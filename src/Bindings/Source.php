@@ -1,20 +1,20 @@
 <?php
 /**
- * Block Bindings sources `nf/field` and `acf/field` (contracts/rest.md, "Block Bindings argument shapes").
+ * Block Bindings sources `nfields/field` and `acf/field` (contracts/rest.md, "Block Bindings argument shapes").
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Bindings;
+namespace NFields\Bindings;
 
-use NF\Acf\PostId;
-use NF\Rest\Exposure;
-use NF\Rest\ObjectFieldsController;
+use NFields\Acf\PostId;
+use NFields\Rest\Exposure;
+use NFields\Rest\ObjectFieldsController;
 
 /**
- * Server-side values for bound blocks. Visibility follows GET /nf/v1/{type}/{id}/fields: a field that is not
+ * Server-side values for bound blocks. Visibility follows GET /nfields/v1/{type}/{id}/fields: a field that is not
  * exposed, or an object the viewer may not read, gives null, so a bound block never shows more than REST would.
  */
 final class Source {
@@ -59,7 +59,7 @@ final class Source {
 	}
 
 	/**
-	 * Load the editor side of `nf/field` in the block editor, with the fields the edited post exposes.
+	 * Load the editor side of `nfields/field` in the block editor, with the fields the edited post exposes.
 	 *
 	 * @return void
 	 */
@@ -86,9 +86,9 @@ final class Source {
 		$asset = require $assetFile;
 		$url   = plugins_url( 'admin/build/', dirname( __DIR__, 2 ) . '/normalized-fields.php' );
 		$deps  = array_merge( (array) $asset['dependencies'], array( 'wp-core-data' ) );
-		wp_enqueue_script( 'nf-bindings-editor', $url . 'bindings-editor.js', $deps, (string) $asset['version'], true );
-		wp_add_inline_script( 'nf-bindings-editor', 'window.nfBindings = ' . wp_json_encode( array( 'fields' => $fields ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
-		wp_set_script_translations( 'nf-bindings-editor', 'normalized-fields' );
+		wp_enqueue_script( 'nfields-bindings-editor', $url . 'bindings-editor.js', $deps, (string) $asset['version'], true );
+		wp_add_inline_script( 'nfields-bindings-editor', 'window.nfieldsBindings = ' . wp_json_encode( array( 'fields' => $fields ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+		wp_set_script_translations( 'nfields-bindings-editor', 'normalized-fields' );
 	}
 
 	/**
@@ -101,8 +101,8 @@ final class Source {
 			return;
 		}
 		$sources = array(
-			'nf/field'  => array( __( 'NF field', 'normalized-fields' ), array( $this, 'nfValue' ) ),
-			'acf/field' => array( __( 'ACF field', 'normalized-fields' ), array( $this, 'acfValue' ) ),
+			'nfields/field' => array( __( 'NF field', 'normalized-fields' ), array( $this, 'nfieldsValue' ) ),
+			'acf/field'     => array( __( 'ACF field', 'normalized-fields' ), array( $this, 'acfValue' ) ),
 		);
 		foreach ( $sources as $name => $source ) {
 			if ( function_exists( 'get_block_bindings_source' ) && null !== get_block_bindings_source( $name ) ) {
@@ -120,14 +120,14 @@ final class Source {
 	}
 
 	/**
-	 * Value for `nf/field`: `{ key, object, format, row, sub }`.
+	 * Value for `nfields/field`: `{ key, object, format, row, sub }`.
 	 *
 	 * @param array<string,mixed> $args      Binding arguments.
 	 * @param object|null         $block     Block instance (`context` holds postId).
 	 * @param string              $attribute Bound attribute name.
 	 * @return string|null
 	 */
-	public function nfValue( array $args, ?object $block = null, string $attribute = '' ): ?string {
+	public function nfieldsValue( array $args, ?object $block = null, string $attribute = '' ): ?string {
 		$object = isset( $args['object'] ) ? (string) $args['object'] : 'current';
 		$target = $this->target( $object, $this->contextPost( $block ) );
 		$row    = isset( $args['row'] ) && is_numeric( $args['row'] ) ? (int) $args['row'] : null;

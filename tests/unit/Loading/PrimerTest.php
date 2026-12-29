@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Loading\Primer;
+use NFields\Loading\Primer;
 
 /**
  * Target priming for relations, media, users, terms and thumbnails.
@@ -117,7 +117,7 @@ class PrimerTest extends WP_UnitTestCase {
 			);
 			// set_post_thumbnail() refuses an attachment with no image file, so store the meta directly.
 			update_post_meta( $post, '_thumbnail_id', $att );
-			update_post_meta( $att, '_wp_attached_file', 'nf-primer-' . $att . '.jpg' );
+			update_post_meta( $att, '_wp_attached_file', 'nfields-primer-' . $att . '.jpg' );
 			$atts[] = $att;
 		}
 		wp_cache_flush();
@@ -128,7 +128,7 @@ class PrimerTest extends WP_UnitTestCase {
 		}
 		foreach ( $atts as $att ) {
 			$this->assertSame( 'attachment', get_post( $att )->post_type );
-			$this->assertSame( 'nf-primer-' . $att . '.jpg', get_post_meta( $att, '_wp_attached_file', true ) );
+			$this->assertSame( 'nfields-primer-' . $att . '.jpg', get_post_meta( $att, '_wp_attached_file', true ) );
 		}
 		$this->assertSame( $before, get_num_queries() );
 	}

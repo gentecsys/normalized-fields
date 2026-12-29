@@ -7,17 +7,17 @@
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.VariableComment.Missing, WordPress.DB.SlowDBQuery, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Compat\SearchWpAdapter;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Compat\SearchWpAdapter;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * NF text reaches SearchWP for the meta keys an engine lists, including text inside groups and Series rows.
  *
- * @covers \NF\Compat\SearchWpAdapter
- * @covers \NF\Compat\SearchableText
+ * @covers \NFields\Compat\SearchWpAdapter
+ * @covers \NFields\Compat\SearchableText
  */
 class SearchWpAdapterTest extends WP_UnitTestCase {
 
@@ -29,10 +29,10 @@ class SearchWpAdapterTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t48w%' ) );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t48w%' ) );
 		$fields      = new FieldMap( $db );
 		$this->store = new Store( $db, $fields );
 		$fields->register( 'field_t48wt', 't48w_text', DataTable::Str );
@@ -44,7 +44,7 @@ class SearchWpAdapterTest extends WP_UnitTestCase {
 	}
 
 	private function adapter(): SearchWpAdapter {
-		return new SearchWpAdapter( $this->store, static fn(): array => FieldMap::rows( nf_db() ), array( 'searchwp/searchwp.php' ) );
+		return new SearchWpAdapter( $this->store, static fn(): array => FieldMap::rows( nfields_db() ), array( 'searchwp/searchwp.php' ) );
 	}
 
 	public function test_active_only_with_searchwp(): void {
@@ -53,7 +53,7 @@ class SearchWpAdapterTest extends WP_UnitTestCase {
 		$this->assertSame( 'searchwp-index', $this->adapter()->id() );
 	}
 
-	public function test_listed_key_gets_the_nf_text(): void {
+	public function test_listed_key_gets_the_nfields_text(): void {
 		$this->store->set( ObjectType::Post, $this->post, 'field_t48wt', '<i>Hello</i> there' );
 		$args = array(
 			'post'     => get_post( $this->post ),

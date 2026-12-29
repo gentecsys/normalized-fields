@@ -11,8 +11,8 @@ require_once dirname( __DIR__ ) . '/Definitions/ResetsDefinitions.php';
 
 require_once dirname( __DIR__, 3 ) . '/bench/src/PostTypeBenchmark.php';
 
-use NF\Bench\PostTypeBenchmark;
-use NF\PostTypes\PostTypeValidator;
+use NFields\Bench\PostTypeBenchmark;
+use NFields\PostTypes\PostTypeValidator;
 
 /**
  * Keys are valid and unique; definitions pass NF's validator; the median is the middle value.
@@ -70,14 +70,14 @@ class PostTypeBenchmarkTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_nf_run_leaves_no_options_behind(): void {
+	public function test_nfields_run_leaves_no_options_behind(): void {
 		$this->reset_definitions();
-		delete_option( 'nf_post_types_flush' );
+		delete_option( 'nfields_post_types_flush' );
 		$result = ( new PostTypeBenchmark( 3, 2 ) )->run();
-		$this->assertSame( 'nf', $result['side'] ?? null, wp_json_encode( $result ) );
+		$this->assertSame( 'nfields', $result['side'] ?? null, wp_json_encode( $result ) );
 		$this->assertSame( 3, $result['registered'] );
-		$this->assertSame( array(), \NF\Definitions\DefinitionReader::all( \NF\Definitions\DefinitionKind::PostType ) );
-		$this->assertFalse( get_option( 'nf_post_types_flush' ) );
+		$this->assertSame( array(), \NFields\Definitions\DefinitionReader::all( \NFields\Definitions\DefinitionKind::PostType ) );
+		$this->assertFalse( get_option( 'nfields_post_types_flush' ) );
 		$this->assertFalse( post_type_exists( 'nfb_pt_1' ) );
 	}
 
@@ -86,13 +86,13 @@ class PostTypeBenchmarkTest extends WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_nf_run_keeps_existing_types(): void {
+	public function test_nfields_run_keeps_existing_types(): void {
 		$this->reset_definitions();
-		$registry = new \NF\PostTypes\PostTypeRegistry();
-		$this->assertTrue( ! is_wp_error( $registry->save( PostTypeBenchmark::definition( 'nf_keep_me' ) ) ) );
+		$registry = new \NFields\PostTypes\PostTypeRegistry();
+		$this->assertTrue( ! is_wp_error( $registry->save( PostTypeBenchmark::definition( 'nfields_keep_me' ) ) ) );
 		$before = $registry->all();
 		( new PostTypeBenchmark( 2, 1 ) )->run();
 		$this->assertSame( $before, $registry->all() );
-		$registry->delete( 'nf_keep_me' );
+		$registry->delete( 'nfields_keep_me' );
 	}
 }

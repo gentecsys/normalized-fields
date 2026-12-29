@@ -22,25 +22,25 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		if ( ! NF\Plugin::standalone() ) {
+		if ( ! NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'Standalone test.' );
 		}
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		self::registration( true );
-		$local = NF\Plugin::localRegistry();
+		$local = NFields\Plugin::localRegistry();
 		foreach ( array( 'groups', 'fields', 'aliases', 'children' ) as $name ) {
 			$this->registry[ $name ] = ( new ReflectionProperty( $local, $name ) )->getValue( $local );
 		}
-		$this->group( 'group_nf_reg', 'field_nf_reg_company', 'nf_reg_company', '==', 'register', 1 );
-		$this->group( 'group_nf_all', 'field_nf_reg_all', 'nf_reg_all', '==', 'all', 0 );
-		$this->group( 'group_nf_ne', 'field_nf_reg_ne', 'nf_reg_ne', '!=', 'edit', 0 );
+		$this->group( 'group_nfields_reg', 'field_nfields_reg_company', 'nfields_reg_company', '==', 'register', 1 );
+		$this->group( 'group_nfields_all', 'field_nfields_reg_all', 'nfields_reg_all', '==', 'all', 0 );
+		$this->group( 'group_nfields_ne', 'field_nfields_reg_ne', 'nfields_reg_ne', '!=', 'edit', 0 );
 	}
 
 	/**
 	 * Restore the registry and the request.
 	 */
 	public function tear_down() {
-		$local = NF\Plugin::localRegistry();
+		$local = NFields\Plugin::localRegistry();
 		foreach ( $this->registry as $name => $value ) {
 			( new ReflectionProperty( $local, $name ) )->setValue( $local, $value );
 		}
@@ -101,10 +101,10 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	/**
 	 * Rendered form output.
 	 *
-	 * @param NF\Acf\RegisterFields $fields Service.
+	 * @param NFields\Acf\RegisterFields $fields Service.
 	 * @return string
 	 */
-	private function html( NF\Acf\RegisterFields $fields ): string {
+	private function html( NFields\Acf\RegisterFields $fields ): string {
 		ob_start();
 		$fields->render();
 		return (string) ob_get_clean();
@@ -117,11 +117,11 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	 * @param string $value Submitted value.
 	 */
 	private function post( string $html, string $value ): void {
-		preg_match( '/name="_nf_register_sig" value="([^"]*)"/', $html, $m );
+		preg_match( '/name="_nfields_register_sig" value="([^"]*)"/', $html, $m );
 		$_POST = array(
-			'_nf_register_fields' => 'field_nf_reg_company',
-			'_nf_register_sig'    => $m[1] ?? '',
-			'acf'                 => array( 'field_nf_reg_company' => $value ),
+			'_nfields_register_fields' => 'field_nfields_reg_company',
+			'_nfields_register_sig'    => $m[1] ?? '',
+			'acf'                      => array( 'field_nfields_reg_company' => $value ),
 		);
 	}
 
@@ -129,10 +129,10 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	 * Only the explicit register collection renders; all-only and not-equal ones never do.
 	 */
 	public function test_renders_only_explicit_register_rule(): void {
-		$html = $this->html( new NF\Acf\RegisterFields( NF\Plugin::form() ) );
-		$this->assertStringContainsString( 'name="acf[field_nf_reg_company]"', $html );
-		$this->assertStringNotContainsString( 'field_nf_reg_all', $html );
-		$this->assertStringNotContainsString( 'field_nf_reg_ne', $html );
+		$html = $this->html( new NFields\Acf\RegisterFields( NFields\Plugin::form() ) );
+		$this->assertStringContainsString( 'name="acf[field_nfields_reg_company]"', $html );
+		$this->assertStringNotContainsString( 'field_nfields_reg_all', $html );
+		$this->assertStringNotContainsString( 'field_nfields_reg_ne', $html );
 	}
 
 	/**
@@ -140,21 +140,21 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	 */
 	public function test_closed_registration_renders_nothing(): void {
 		self::registration( false );
-		$this->assertSame( '', $this->html( new NF\Acf\RegisterFields( NF\Plugin::form() ) ) );
+		$this->assertSame( '', $this->html( new NFields\Acf\RegisterFields( NFields\Plugin::form() ) ) );
 	}
 
 	/**
 	 * A missing required value, a stripped list and a forged signature are all refused.
 	 */
 	public function test_required_value_refused_however_posted(): void {
-		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$service = new NFields\Acf\RegisterFields( NFields\Plugin::form() );
 		$html    = $this->html( $service );
 		$this->post( $html, '' );
 		$this->assertTrue( $service->validate( new WP_Error() )->has_errors() );
 		$_POST = array();
 		$this->assertTrue( $service->validate( new WP_Error() )->has_errors() );
 		$this->post( $html, 'Acme' );
-		$_POST['_nf_register_sig'] = 'forged';
+		$_POST['_nfields_register_sig'] = 'forged';
 		$this->assertTrue( $service->validate( new WP_Error() )->has_errors() );
 	}
 
@@ -162,44 +162,44 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	 * A valid value is saved for a registration, not for a user created from code.
 	 */
 	public function test_saves_valid_value_only_for_registration(): void {
-		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$service = new NFields\Acf\RegisterFields( NFields\Plugin::form() );
 		$html    = $this->html( $service );
 		$this->post( $html, 'Acme' );
 		$this->assertFalse( $service->validate( new WP_Error() )->has_errors() );
 		$code = self::factory()->user->create();
 		$service->save( $code );
-		$this->assertEmpty( get_field( 'nf_reg_company', 'user_' . $code ) );
+		$this->assertEmpty( get_field( 'nfields_reg_company', 'user_' . $code ) );
 		do_action( 'register_post', 'x', 'x@example.org', new WP_Error() );
 		$user = self::factory()->user->create();
 		$service->save( $user );
-		$this->assertSame( 'Acme', get_field( 'nf_reg_company', 'user_' . $user ) );
+		$this->assertSame( 'Acme', get_field( 'nfields_reg_company', 'user_' . $user ) );
 	}
 
 	/**
 	 * Nothing is saved when the check failed.
 	 */
 	public function test_nothing_saved_when_check_failed(): void {
-		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$service = new NFields\Acf\RegisterFields( NFields\Plugin::form() );
 		$html    = $this->html( $service );
 		$this->post( $html, '' );
 		$service->validate( new WP_Error() );
 		do_action( 'register_post', 'x', 'x@example.org', new WP_Error() );
 		$user = self::factory()->user->create();
 		$service->save( $user );
-		$this->assertEmpty( get_field( 'nf_reg_company', 'user_' . $user ) );
+		$this->assertEmpty( get_field( 'nfields_reg_company', 'user_' . $user ) );
 	}
 
 	/**
 	 * Signup values stay in the meta and are saved on activation; an invalid one is dropped.
 	 */
 	public function test_activation_saves_and_rechecks(): void {
-		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$service = new NFields\Acf\RegisterFields( NFields\Plugin::form() );
 		$user    = self::factory()->user->create();
-		$service->activate( $user, '', array( 'nf_register_values' => array( 'field_nf_reg_company' => 'Acme' ) ) );
-		$this->assertSame( 'Acme', get_field( 'nf_reg_company', 'user_' . $user ) );
+		$service->activate( $user, '', array( 'nfields_register_values' => array( 'field_nfields_reg_company' => 'Acme' ) ) );
+		$this->assertSame( 'Acme', get_field( 'nfields_reg_company', 'user_' . $user ) );
 		$other = self::factory()->user->create();
-		$service->activate( $other, '', array( 'nf_register_values' => array( 'field_nf_reg_company' => '' ) ) );
-		$this->assertEmpty( get_field( 'nf_reg_company', 'user_' . $other ) );
+		$service->activate( $other, '', array( 'nfields_register_values' => array( 'field_nfields_reg_company' => '' ) ) );
+		$this->assertEmpty( get_field( 'nfields_reg_company', 'user_' . $other ) );
 	}
 
 	/**
@@ -207,7 +207,7 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	 * (site or network Add New User, the REST users route), and those must not be refused for a visitor-only field.
 	 */
 	public function test_signup_check_only_on_public_signup_steps(): void {
-		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$service = new NFields\Acf\RegisterFields( NFields\Plugin::form() );
 		$errors  = static fn( $result ): array => $result['errors']->get_error_codes();
 
 		$_POST = array();
@@ -218,7 +218,7 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $errors( $service->validateSignup( array( 'errors' => new WP_Error() ) ) ), 'Never in the admin.' );
 		set_current_screen( 'front' );
 
-		$this->assertSame( array( 'nf_field_field_nf_reg_company' ), $errors( $service->validateSignup( array( 'errors' => new WP_Error() ) ) ), 'The public signup refuses a missing required value.' );
+		$this->assertSame( array( 'nfields_field_field_nfields_reg_company' ), $errors( $service->validateSignup( array( 'errors' => new WP_Error() ) ) ), 'The public signup refuses a missing required value.' );
 	}
 
 	/**
@@ -226,7 +226,7 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	 * the hidden fields) and land in the signup meta.
 	 */
 	public function test_site_step_carries_the_values(): void {
-		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$service = new NFields\Acf\RegisterFields( NFields\Plugin::form() );
 		$this->post( $this->html( $service ), 'Acme' );
 		$_POST['stage'] = 'validate-user-signup';
 		$this->assertSame( array(), $service->validateSignup( array( 'errors' => new WP_Error() ) )['errors']->get_error_codes() );
@@ -237,7 +237,7 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 		ob_start();
 		$service->carry( 'validate-site' );
 		$hidden = (string) ob_get_clean();
-		$this->assertStringContainsString( 'name="acf[field_nf_reg_company]" value="Acme"', $hidden );
+		$this->assertStringContainsString( 'name="acf[field_nfields_reg_company]" value="Acme"', $hidden );
 
 		// The site step, a new request: only what the site form posts.
 		preg_match_all( '/name="([^"]+)" value="([^"]*)"/', $hidden, $m, PREG_SET_ORDER );
@@ -247,10 +247,10 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 		}
 		$_POST = array();
 		parse_str( $query, $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Test builds the request.
-		$next = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$next = new NFields\Acf\RegisterFields( NFields\Plugin::form() );
 		$this->assertSame( array(), $next->validateSignup( array( 'errors' => new WP_Error() ) )['errors']->get_error_codes() );
 		$meta = $next->signupMeta( array( 'public' => 1 ) );
-		$this->assertSame( array( 'field_nf_reg_company' => 'Acme' ), $meta['nf_register_values'] );
+		$this->assertSame( array( 'field_nfields_reg_company' => 'Acme' ), $meta['nfields_register_values'] );
 		$this->assertSame( 1, $meta['public'] );
 	}
 
@@ -259,7 +259,7 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 	 */
 	public function test_login_styles_only_with_fields(): void {
 		wp_register_style( 'login', false, array(), '1' );
-		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$service = new NFields\Acf\RegisterFields( NFields\Plugin::form() );
 		$service->loginStyles();
 		$this->assertStringContainsString( '.acf-register-fields .acf-error-text', implode( '', (array) wp_styles()->get_data( 'login', 'after' ) ) );
 		wp_deregister_style( 'login' );
@@ -291,15 +291,15 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 		);
 		$mixed    = array( 'location' => array( array( $all ), array( $register, $role ) ) );
 		$pure     = array( 'location' => array( array( $register ) ) );
-		$this->assertFalse( NF\Acf\RegisterFields::explicit( $mixed ) );
-		$this->assertTrue( NF\Acf\RegisterFields::explicit( $pure ) );
+		$this->assertFalse( NFields\Acf\RegisterFields::explicit( $mixed ) );
+		$this->assertTrue( NFields\Acf\RegisterFields::explicit( $pure ) );
 	}
 
 	/**
 	 * Values are saved to the first registered user only.
 	 */
 	public function test_values_saved_once(): void {
-		$service = new NF\Acf\RegisterFields( NF\Plugin::form() );
+		$service = new NFields\Acf\RegisterFields( NFields\Plugin::form() );
 		$this->post( $this->html( $service ), 'Acme' );
 		$service->validate( new WP_Error() );
 		do_action( 'register_post', 'x', 'x@example.org', new WP_Error() );
@@ -307,7 +307,7 @@ class RegisterFieldsTest extends WP_UnitTestCase {
 		$second = self::factory()->user->create();
 		$service->save( $first );
 		$service->save( $second );
-		$this->assertSame( 'Acme', get_field( 'nf_reg_company', 'user_' . $first ) );
-		$this->assertEmpty( get_field( 'nf_reg_company', 'user_' . $second ) );
+		$this->assertSame( 'Acme', get_field( 'nfields_reg_company', 'user_' . $first ) );
+		$this->assertEmpty( get_field( 'nfields_reg_company', 'user_' . $second ) );
 	}
 }

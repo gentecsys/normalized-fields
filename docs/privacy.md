@@ -10,7 +10,7 @@ Fields on posts, terms and options pages are not included. On a multisite networ
 To keep a field, for example because the law asks you to, return `false` from this filter. The tool then names the field as kept:
 
 ```php
-add_filter( 'nf/privacy/erase_field', function ( $erase, $field, $type, $id ) {
+add_filter( 'nfields/privacy/erase_field', function ( $erase, $field, $type, $id ) {
 	return in_array( $field['name'], array( 'vat_number' ), true ) ? false : $erase;
 }, 10, 4 );
 ```

@@ -1,15 +1,15 @@
 <?php
 /**
- * WP-CLI: wp nf mode.
+ * WP-CLI: wp nfields mode.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Core;
+namespace NFields\Core;
 
-use NF\Install\Upgrader;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -23,13 +23,13 @@ final class ModeCommand {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf mode refresh
+	 *     wp nfields mode refresh
 	 *
 	 * @return void
 	 */
 	public function refresh(): void {
 		if ( ! Upgrader::isCurrent() ) {
-			\WP_CLI::error( 'The NF schema is behind. Run wp nf upgrade first.' );
+			\WP_CLI::error( 'The NF schema is behind. Run wp nfields upgrade first.' );
 		}
 		$mode = Ownership::refresh();
 		\WP_CLI::success( sprintf( 'Site mode: %s.', $mode->value ) );

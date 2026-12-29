@@ -5,11 +5,11 @@
  * @package NF
  */
 
-namespace NF\Loading;
+namespace NFields\Loading;
 
-use NF\Backend\BackendInterface;
-use NF\Storage\ObjectType;
-use NF\Storage\ValueCache;
+use NFields\Backend\BackendInterface;
+use NFields\Storage\ObjectType;
+use NFields\Storage\ValueCache;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  * A write to NF's tables touches nothing core knows about, so caches built on core's signals would keep the old page or
  * query. Each object written is announced once per request, after its writes: through core's own `clean_post_cache()`,
  * `clean_term_cache()`, `clean_user_cache()` or `clean_comment_cache()`, which also drop core's caches of it, and the
- * action `nf/cache/changed`. Changes to many objects at once fire `nf/cache/reset`.
+ * action `nfields/cache/changed`. Changes to many objects at once fire `nfields/cache/reset`.
  *
  * It works the other way too: when anything cleans an object with those functions, NF drops what it cached of it.
  */
@@ -55,8 +55,8 @@ final class ChangeSignal {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/store/changed', array( $this, 'onStoreChanged' ), 50, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
-		add_action( 'nf/cache/reset', array( $this, 'onReset' ), 1, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/store/changed', array( $this, 'onStoreChanged' ), 50, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/cache/reset', array( $this, 'onReset' ), 1, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_action( 'clean_post_cache', array( $this, 'onPostCleaned' ), 1, 1 );
 		add_action( 'clean_term_cache', array( $this, 'onTermsCleaned' ), 1, 1 );
 		add_action( 'clean_user_cache', array( $this, 'onUserCleaned' ), 1, 1 );
@@ -80,7 +80,7 @@ final class ChangeSignal {
 	}
 
 	/**
-	 * Action `nf/store/changed`.
+	 * Action `nfields/store/changed`.
 	 *
 	 * @param mixed $object_type Object type value.
 	 * @param mixed $object_id   Object ID.
@@ -126,7 +126,7 @@ final class ChangeSignal {
 			 * @param string $type 'post', 'term', 'user', 'comment' or 'option'.
 			 * @param int    $id   Object ID; 0 for options.
 			 */
-			do_action( 'nf/cache/changed', strtolower( $type->name ), $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/cache/changed', strtolower( $type->name ), $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			if ( $switch ) {
 				restore_current_blog();
 			}
@@ -134,7 +134,7 @@ final class ChangeSignal {
 	}
 
 	/**
-	 * Action `nf/cache/reset`: queries cached by core may have used the values too.
+	 * Action `nfields/cache/reset`: queries cached by core may have used the values too.
 	 *
 	 * @return void
 	 */

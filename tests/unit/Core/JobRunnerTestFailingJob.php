@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Core\Jobs\JobInterface;
+use NFields\Core\Jobs\JobInterface;
 
 /**
  * Throws until it has been called `fail_times` times, then finishes.

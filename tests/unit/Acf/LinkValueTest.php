@@ -5,8 +5,8 @@
  * @package NF
  */
 
-use NF\Acf\ComplexFormatters;
-use NF\Acf\LinkValue;
+use NFields\Acf\ComplexFormatters;
+use NFields\Acf\LinkValue;
 
 /**
  * LinkValue and the link formatter.

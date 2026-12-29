@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Storage;
+namespace NFields\Storage;
 
-use NF\Backend\BackendInterface;
-use NF\Pivot\Pivot;
+use NFields\Backend\BackendInterface;
+use NFields\Pivot\Pivot;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -27,7 +27,7 @@ final class FieldRetype {
 	/**
 	 * Tables that hold values by field_id.
 	 */
-	public const VALUE_TABLES = array( 'nf_int', 'nf_dec', 'nf_date', 'nf_str', 'nf_text', 'nf_json' );
+	public const VALUE_TABLES = array( 'nfields_int', 'nfields_dec', 'nfields_date', 'nfields_str', 'nfields_text', 'nfields_json' );
 
 	/**
 	 * Rows removed per table per statement.
@@ -108,7 +108,7 @@ final class FieldRetype {
 		 * @param DataTable $from  Old data table.
 		 * @param DataTable $to    New data table.
 		 */
-		do_action( 'nf/field/retyped', $def->key, $def->table, $table ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/field/retyped', $def->key, $def->table, $table ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return $new;
 	}
 
@@ -140,8 +140,8 @@ final class FieldRetype {
 		if ( $multi || ! $def->table->hasValues() ) {
 			return;
 		}
-		// Long texts also have a row in nf_text at the same position.
-		$tables = DataTable::Str === $def->table ? array( 'nf_str', 'nf_text' ) : array( $def->table->table() );
+		// Long texts also have a row in nfields_text at the same position.
+		$tables = DataTable::Str === $def->table ? array( 'nfields_str', 'nfields_text' ) : array( $def->table->table() );
 		foreach ( $tables as $name ) {
 			do {
 				$gone = $this->db->execute( $this->db->dialect()->deleteLimited( $this->db->table( $name ), 'field_id = ? AND position > 0', self::CHUNK ), array( $def->id ) );
@@ -220,7 +220,7 @@ final class FieldRetype {
 		}
 		$in   = implode( ',', array_fill( 0, count( $ids ), '?' ) );
 		$done = true;
-		foreach ( array_merge( self::VALUE_TABLES, array( 'nf_rows' ) ) as $table ) {
+		foreach ( array_merge( self::VALUE_TABLES, array( 'nfields_rows' ) ) as $table ) {
 			$gone = $this->db->execute( $this->db->dialect()->deleteLimited( $this->db->table( $table ), 'field_id IN (' . $in . ')', self::CHUNK ), $ids );
 			if ( $gone >= self::CHUNK ) {
 				$done = false;
@@ -241,7 +241,7 @@ final class FieldRetype {
 	 */
 	private function releaseSlots( array $ids ): void {
 		$in    = implode( ',', array_fill( 0, count( $ids ), '?' ) );
-		$slots = $this->db->table( 'nf_pivot_slots' );
+		$slots = $this->db->table( 'nfields_pivot_slots' );
 		$held  = $this->db->select( 'SELECT pivot_id, repeater_id, slot FROM ' . $slots . ' WHERE field_id IN (' . $in . ') OR repeater_id IN (' . $in . ')', array_merge( $ids, $ids ) );
 		if ( array() === $held ) {
 			return;
@@ -249,7 +249,7 @@ final class FieldRetype {
 		foreach ( $held as $row ) {
 			$this->db->execute( 'DELETE FROM ' . $slots . ' WHERE pivot_id = ? AND repeater_id = ? AND slot = ?', array( (int) $row['pivot_id'], (int) $row['repeater_id'], (string) $row['slot'] ) );
 			if ( 0 === (int) $row['repeater_id'] ) {
-				$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_count' ) . ' WHERE pivot_id = ? AND dim = ?', array( (int) $row['pivot_id'], (string) $row['slot'] ) );
+				$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nfields_count' ) . ' WHERE pivot_id = ? AND dim = ?', array( (int) $row['pivot_id'], (string) $row['slot'] ) );
 			}
 		}
 		Pivot::definitionsChanged();
@@ -263,7 +263,7 @@ final class FieldRetype {
 	 */
 	private function clearSide( array $ids ): void {
 		$in = implode( ',', array_fill( 0, count( $ids ), '?' ) );
-		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_dict' ) . ' WHERE field_id IN (' . $in . ')', $ids );
-		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nf_row_pivot' ) . ' WHERE field_id IN (' . $in . ')', $ids );
+		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nfields_dict' ) . ' WHERE field_id IN (' . $in . ')', $ids );
+		$this->db->execute( 'DELETE FROM ' . $this->db->table( 'nfields_row_pivot' ) . ' WHERE field_id IN (' . $in . ')', $ids );
 	}
 }

@@ -1,26 +1,26 @@
 <?php
 /**
- * `nf/v1/admin/tools/*`: scan, port and verify ACF data from the admin.
+ * `nfields/v1/admin/tools/*`: scan, port and verify ACF data from the admin.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Core\Jobs\JobRunner;
-use NF\Install\Upgrader;
-use NF\Migration\GroupPortJob;
-use NF\Migration\ScanReport;
-use NF\Compat\AdapterRegistry;
-use NF\Compat\IntegrationScanner;
-use NF\Migration\SwitchReport;
-use NF\Pivot\SlotSync;
-use NF\Plugin;
+use NFields\Core\Jobs\JobRunner;
+use NFields\Install\Upgrader;
+use NFields\Migration\GroupPortJob;
+use NFields\Migration\ScanReport;
+use NFields\Compat\AdapterRegistry;
+use NFields\Compat\IntegrationScanner;
+use NFields\Migration\SwitchReport;
+use NFields\Pivot\SlotSync;
+use NFields\Plugin;
 
 /**
- * Starts and reports the same jobs as `wp nf port`. Administrators only.
+ * Starts and reports the same jobs as `wp nfields port`. Administrators only.
  */
 final class AdminToolsController {
 
@@ -142,7 +142,7 @@ final class AdminToolsController {
 	 */
 	public function scan() {
 		if ( ! $this->scan->available() ) {
-			return new \WP_Error( 'nf_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		return $this->respond( $this->scan->build() );
 	}
@@ -159,16 +159,16 @@ final class AdminToolsController {
 		$action = is_string( $body['action'] ?? null ) ? sanitize_key( $body['action'] ) : '';
 		$group  = is_string( $body['group'] ?? null ) ? $body['group'] : ''; // Only compared with the groups; it may hold capitals.
 		if ( ! isset( self::ACTIONS[ $action ] ) ) {
-			return new \WP_Error( 'nf_bad_action', __( 'The action must be port or verify.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_bad_action', __( 'The action must be port or verify.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( ! $this->scan->available() ) {
-			return new \WP_Error( 'nf_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		if ( ! Upgrader::isCurrent() ) {
-			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating first.', 'normalized-fields' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'nfields_rest_schema_outdated', __( 'The NF database needs updating first.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		if ( ! $this->scan->portable( $group ) ) {
-			return new \WP_Error( 'nf_bad_group', __( 'Choose an ACF field group that can be ported.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_bad_group', __( 'Choose an ACF field group that can be ported.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( 'port' === $action ) {
 			// Now, while an administrator asks: the job runs on cron, which may not assign slots.
@@ -176,7 +176,7 @@ final class AdminToolsController {
 		}
 		$id = $this->jobs->start( self::ACTIONS[ $action ], array( 'group' => $group ) );
 		if ( '' === $id ) {
-			return new \WP_Error( 'nf_job_not_started', __( 'The job could not be started.', 'normalized-fields' ), array( 'status' => 500 ) );
+			return new \WP_Error( 'nfields_job_not_started', __( 'The job could not be started.', 'normalized-fields' ), array( 'status' => 500 ) );
 		}
 		return $this->respond( array( 'id' => $id ), 202 );
 	}
@@ -189,7 +189,7 @@ final class AdminToolsController {
 	 */
 	public function switchState( \WP_REST_Request $request ) {
 		if ( ! $this->scan->available() ) {
-			return new \WP_Error( 'nf_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$report = $this->readiness->build( 'GET' === $request->get_method() && (bool) $request['fresh'] );
 		foreach ( $report['collections'] as &$collection ) {
@@ -213,7 +213,7 @@ final class AdminToolsController {
 	 */
 	public function decide( \WP_REST_Request $request ) {
 		if ( ! $this->scan->available() ) {
-			return new \WP_Error( 'nf_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_acf_inactive', __( 'ACF (or Secure Custom Fields) is not active.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$body     = $request->get_json_params();
 		$key      = is_array( $body ) && is_string( $body['field_key'] ?? null ) ? $body['field_key'] : '';
@@ -221,10 +221,10 @@ final class AdminToolsController {
 		// The key is only compared with the flagged fields; it may hold capitals, so it is not cleaned.
 		$done = $this->readiness->decide( $key, $decision, get_current_user_id() );
 		if ( null === $done ) {
-			return new \WP_Error( 'nf_bad_field', __( 'That field does not need a decision.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_bad_field', __( 'That field does not need a decision.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( ! $done ) {
-			return new \WP_Error( 'nf_bad_decision', __( 'The decision must be mirror, adapter or unsupported.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_bad_decision', __( 'The decision must be mirror, adapter or unsupported.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		return $this->switchState( $request );
 	}
@@ -275,7 +275,7 @@ final class AdminToolsController {
 	public function status( \WP_REST_Request $request ) {
 		$record = $this->jobs->record( sanitize_key( (string) $request['id'] ) );
 		if ( null === $record || ! in_array( $record['key'], self::ACTIONS, true ) ) {
-			return new \WP_Error( 'nf_job_not_found', __( 'No such job.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_job_not_found', __( 'No such job.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		// A job can end with an error of its own, such as ACF being switched off halfway.
 		$error = (string) ( $record['state']['error'] ?? '' );

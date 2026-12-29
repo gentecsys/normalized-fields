@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for wp nf sync.
+ * Tests for wp nfields sync.
  *
  * @package NF
  */
@@ -9,12 +9,12 @@ declare(strict_types=1);
 
 require_once dirname( __DIR__ ) . '/Core/JobCommandTestCli.php';
 
-use NF\Admin\OptionsPageRegistry;
-use NF\Definitions\Bundle;
-use NF\Definitions\NetworkSync;
-use NF\Definitions\SyncCommand;
-use NF\PostTypes\PostTypeRegistry;
-use NF\Taxonomies\TaxonomyRegistry;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\Definitions\Bundle;
+use NFields\Definitions\NetworkSync;
+use NFields\Definitions\SyncCommand;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\Taxonomies\TaxonomyRegistry;
 
 /**
  * Command tests.
@@ -91,7 +91,7 @@ class SyncCommandTest extends WP_UnitTestCase {
 		$lines = $this->run_cmd(
 			array(
 				'sites'      => '999999',
-				'post-types' => 'nf_no_such_type',
+				'post-types' => 'nfields_no_such_type',
 			)
 		);
 		$this->assertSame( 'Error: There is nothing stored to push.', end( $lines ) );
@@ -105,33 +105,33 @@ class SyncCommandTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'Multisite only.' );
 		}
 		$this->become_super_admin();
-		if ( ! \NF\Install\Upgrader::isCurrent() ) {
-			( new \NF\Install\Upgrader() )->maybe_upgrade();
+		if ( ! \NFields\Install\Upgrader::isCurrent() ) {
+			( new \NFields\Install\Upgrader() )->maybe_upgrade();
 		}
 		( new PostTypeRegistry() )->save(
 			array(
-				'key'      => 'nf_sync_cli',
+				'key'      => 'nfields_sync_cli',
 				'singular' => 'Cli',
 				'plural'   => 'Clis',
 			)
 		);
 		$other = self::factory()->blog->create();
 		switch_to_blog( $other );
-		( new \NF\Install\Upgrader() )->maybe_upgrade();
+		( new \NFields\Install\Upgrader() )->maybe_upgrade();
 		restore_current_blog();
 
 		$lines = $this->run_cmd(
 			array(
 				'sites'      => (string) $other,
-				'post-types' => 'nf_sync_cli',
+				'post-types' => 'nfields_sync_cli',
 				'dry-run'    => true,
 			)
 		);
 		$this->assertContains( 'Site ' . $other . ': dry_run', $lines );
-		$this->assertContains( '  post_types:nf_sync_cli  new', $lines );
+		$this->assertContains( '  post_types:nfields_sync_cli  new', $lines );
 		$this->assertSame( 'Success: Dry run: nothing written.', end( $lines ) );
 		switch_to_blog( $other );
-		$this->assertNull( ( new PostTypeRegistry() )->find( 'nf_sync_cli' ) );
+		$this->assertNull( ( new PostTypeRegistry() )->find( 'nfields_sync_cli' ) );
 		restore_current_blog();
 
 		$lines = $this->run_cmd(
@@ -142,7 +142,7 @@ class SyncCommandTest extends WP_UnitTestCase {
 		);
 		$this->assertContains( 'Site ' . $other . ': ok', $lines );
 		switch_to_blog( $other );
-		$this->assertNotNull( ( new PostTypeRegistry() )->find( 'nf_sync_cli' ) );
+		$this->assertNotNull( ( new PostTypeRegistry() )->find( 'nfields_sync_cli' ) );
 		restore_current_blog();
 	}
 
@@ -154,10 +154,10 @@ class SyncCommandTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'Multisite only.' );
 		}
 		$this->become_super_admin();
-		if ( ! \NF\Install\Upgrader::isCurrent() ) {
-			( new \NF\Install\Upgrader() )->maybe_upgrade();
+		if ( ! \NFields\Install\Upgrader::isCurrent() ) {
+			( new \NFields\Install\Upgrader() )->maybe_upgrade();
 		}
-		foreach ( array( 'nf_sync_a', 'nf_sync_b' ) as $key ) {
+		foreach ( array( 'nfields_sync_a', 'nfields_sync_b' ) as $key ) {
 			( new PostTypeRegistry() )->save(
 				array(
 					'key'      => $key,
@@ -168,10 +168,10 @@ class SyncCommandTest extends WP_UnitTestCase {
 		}
 		$other = self::factory()->blog->create();
 		switch_to_blog( $other );
-		( new \NF\Install\Upgrader() )->maybe_upgrade();
+		( new \NFields\Install\Upgrader() )->maybe_upgrade();
 		( new PostTypeRegistry() )->save(
 			array(
-				'key'      => 'nf_sync_a',
+				'key'      => 'nfields_sync_a',
 				'singular' => 'Target',
 				'plural'   => 'Targets',
 			)
@@ -181,14 +181,14 @@ class SyncCommandTest extends WP_UnitTestCase {
 		$lines = $this->run_cmd(
 			array(
 				'sites'       => (string) $other,
-				'post-types'  => 'nf_sync_a,nf_sync_b',
+				'post-types'  => 'nfields_sync_a,nfields_sync_b',
 				'on-conflict' => 'replace',
 			)
 		);
 		$this->assertContains( 'Site ' . $other . ': ok', $lines );
 		switch_to_blog( $other );
-		$a = ( new PostTypeRegistry() )->find( 'nf_sync_a' );
-		$b = ( new PostTypeRegistry() )->find( 'nf_sync_b' );
+		$a = ( new PostTypeRegistry() )->find( 'nfields_sync_a' );
+		$b = ( new PostTypeRegistry() )->find( 'nfields_sync_b' );
 		restore_current_blog();
 		$this->assertSame( 'Sources', $a['plural'] ?? null );
 		$this->assertSame( 'Sources', $b['plural'] ?? null );

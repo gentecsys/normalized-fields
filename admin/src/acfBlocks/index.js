@@ -43,7 +43,7 @@ function loadForm( name ) {
 	if ( ! forms.has( name ) ) {
 		forms.set(
 			name,
-			apiFetch( { path: `/nf/v1/admin/blocks/${ name }/form` } )
+			apiFetch( { path: `/nfields/v1/admin/blocks/${ name }/form` } )
 				.then( ( res ) => res.collections ?? [] )
 				.catch( ( error ) => {
 					forms.delete( name );
@@ -187,7 +187,7 @@ function Preview( { name, attributes } ) {
 		return <Spinner />;
 	}
 	return (
-		<div className="nf-acf-block-preview">
+		<div className="nfields-acf-block-preview">
 			{ '' === html.trim() ? (
 				<Placeholder
 					label={ __( 'Empty block', 'normalized-fields' ) }
@@ -214,12 +214,12 @@ function Preview( { name, attributes } ) {
  * @return {Element} The block.
  */
 function Edit( { name, clientId, attributes, setAttributes } ) {
-	const fallback = window.nfAcfBlocks?.modes?.[ name ];
+	const fallback = window.nfieldsAcfBlocks?.modes?.[ name ];
 	const [ editing, setEditing ] = useState(
 		'edit' === blockMode( attributes, fallback )
 	);
 	const mode = blockMode( attributes, fallback );
-	const props = useBlockProps( { className: 'nf-acf-block' } );
+	const props = useBlockProps( { className: 'nfields-acf-block' } );
 
 	useEffect( () => {
 		if ( ! attributes.id || ! attributes.name ) {
@@ -231,7 +231,7 @@ function Edit( { name, clientId, attributes, setAttributes } ) {
 	}, [ name, clientId, attributes.id, attributes.name, setAttributes ] );
 
 	const onChange = ( data ) => setAttributes( { data } );
-	const idBase = `nf-block-${ clientId }`;
+	const idBase = `nfields-block-${ clientId }`;
 	const showFields = 'edit' === mode || ( 'auto' === mode && editing );
 
 	return (
@@ -282,10 +282,10 @@ function Edit( { name, clientId, attributes, setAttributes } ) {
  * registered is registered again with them.
  */
 function install() {
-	const names = Object.keys( window.nfAcfBlocks?.modes ?? {} );
+	const names = Object.keys( window.nfieldsAcfBlocks?.modes ?? {} );
 	for ( const name of names ) {
 		const type = getBlockType( name );
-		if ( type?.edit?.nfAcf ) {
+		if ( type?.edit?.nfieldsAcf ) {
 			continue;
 		}
 		if ( ! type ) {
@@ -306,14 +306,17 @@ function install() {
  * @return {Object} Settings with the NF editor component.
  */
 function withEditor( settings, name ) {
-	if ( ! window.nfAcfBlocks?.modes?.[ name ] || settings.edit?.nfAcf ) {
+	if (
+		! window.nfieldsAcfBlocks?.modes?.[ name ] ||
+		settings.edit?.nfieldsAcf
+	) {
 		return settings;
 	}
 	const component = ( props ) => <Edit { ...props } name={ name } />;
-	component.nfAcf = true;
+	component.nfieldsAcf = true;
 	return { ...settings, edit: component, save: () => null };
 }
-addFilter( 'blocks.registerBlockType', 'nf/acf-blocks', withEditor );
+addFilter( 'blocks.registerBlockType', 'nfields/acf-blocks', withEditor );
 
 // Right away, not on DOMContentLoaded: the editor parses the post's content when the DOM is ready, and a block
 // that is not registered by then shows as unsupported.

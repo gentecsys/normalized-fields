@@ -1,6 +1,6 @@
 <?php
 /**
- * The `nf` abilities through core's AI Client: declarations and the function-call resolver. No provider, no model.
+ * The `nfields` abilities through core's AI Client: declarations and the function-call resolver. No provider, no model.
  *
  * @package NF
  */
@@ -12,14 +12,14 @@ use WordPress\AiClient\Tools\DTO\FunctionCall;
  */
 class AiClientAbilitiesTest extends WP_UnitTestCase {
 
-	private const READ = array( 'nf/describe-schema', 'nf/get-fields', 'nf/query', 'nf/count' );
+	private const READ = array( 'nfields/describe-schema', 'nfields/get-fields', 'nfields/query', 'nfields/count' );
 
 	/**
 	 * Reset the user and the setting.
 	 */
 	public function tear_down(): void {
 		wp_set_current_user( 0 );
-		delete_option( NF\Core\PluginSettings::OPTION );
+		delete_option( NFields\Core\PluginSettings::OPTION );
 		parent::tear_down();
 	}
 
@@ -54,11 +54,11 @@ class AiClientAbilitiesTest extends WP_UnitTestCase {
 	private function snapshot(): array {
 		global $wpdb;
 		$counts = array();
-		foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'nf_' ) . '%' ) ) as $table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test snapshot.
+		foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'nfields_' ) . '%' ) ) as $table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test snapshot.
 			$counts[ $table ] = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM `' . esc_sql( $table ) . '`' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Table name comes from SHOW TABLES.
 		}
 		ksort( $counts );
-		$options = $wpdb->get_results( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE 'nf\_%' OR option_name LIKE '%transient%' ORDER BY option_name", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery -- Test snapshot.
+		$options = $wpdb->get_results( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE 'nfields\_%' OR option_name LIKE '%transient%' ORDER BY option_name", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery -- Test snapshot.
 		return array(
 			'tables'  => $counts,
 			'options' => $options,
@@ -80,7 +80,7 @@ class AiClientAbilitiesTest extends WP_UnitTestCase {
 			$this->assertSame( 'wpab__' . str_replace( '/', '__', $name ), $function );
 			$this->assertSame( $name, WP_AI_Client_Ability_Function_Resolver::function_name_to_ability_name( $function ) );
 		}
-		$this->assertSame( 'wpab__nf__count', WP_AI_Client_Ability_Function_Resolver::ability_name_to_function_name( 'nf/count' ) );
+		$this->assertSame( 'wpab__nfields__count', WP_AI_Client_Ability_Function_Resolver::ability_name_to_function_name( 'nfields/count' ) );
 		$builder = wp_ai_client_prompt( 'How many posts are there?' )->using_abilities( ...self::READ );
 		$this->assertNotInstanceOf( WP_Error::class, $builder );
 	}
@@ -96,7 +96,7 @@ class AiClientAbilitiesTest extends WP_UnitTestCase {
 
 		// The query route needs an exposed collection; a fixed body keeps this test on the resolver path.
 		$stub = static function ( $result, $server, $request ) {
-			if ( 0 !== strpos( $request->get_route(), '/nf/v1/query/' ) ) {
+			if ( 0 !== strpos( $request->get_route(), '/nfields/v1/query/' ) ) {
 				return $result;
 			}
 			return new WP_REST_Response(
@@ -111,13 +111,13 @@ class AiClientAbilitiesTest extends WP_UnitTestCase {
 		add_filter( 'rest_pre_dispatch', $stub, 10, 3 );
 
 		$inputs = array(
-			'nf/describe-schema' => array(),
-			'nf/get-fields'      => array(
+			'nfields/describe-schema' => array(),
+			'nfields/get-fields'      => array(
 				'type' => 'post',
 				'id'   => (string) $post_id,
 			),
-			'nf/query'           => array( 'post_type' => 'post' ),
-			'nf/count'           => array( 'post_type' => 'post' ),
+			'nfields/query'           => array( 'post_type' => 'post' ),
+			'nfields/count'           => array( 'post_type' => 'post' ),
 		);
 		foreach ( $inputs as $name => $args ) {
 			$response = $this->call( $resolver, $name, $args );
@@ -126,7 +126,7 @@ class AiClientAbilitiesTest extends WP_UnitTestCase {
 			$direct = wp_get_ability( $name )->execute( array() === $args ? null : $args );
 			$this->assertEquals( $direct, $response, $name . ' returns the same data as the ability.' );
 		}
-		$count = $this->call( $resolver, 'nf/count', array( 'post_type' => 'post' ) );
+		$count = $this->call( $resolver, 'nfields/count', array( 'post_type' => 'post' ) );
 		remove_filter( 'rest_pre_dispatch', $stub, 10 );
 		$this->assertSame( 3, $count['total'] );
 	}
@@ -136,19 +136,19 @@ class AiClientAbilitiesTest extends WP_UnitTestCase {
 	 */
 	public function test_visitor_calls_are_refused_and_write_nothing(): void {
 		$post_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
-		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
+		( new NFields\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
 		wp_set_current_user( 0 );
-		$resolver = new WP_AI_Client_Ability_Function_Resolver( ...self::READ, ...array( 'nf/update-fields' ) );
+		$resolver = new WP_AI_Client_Ability_Function_Resolver( ...self::READ, ...array( 'nfields/update-fields' ) );
 		$before   = $this->snapshot();
 		$inputs   = array(
-			'nf/describe-schema' => array(),
-			'nf/get-fields'      => array(
+			'nfields/describe-schema' => array(),
+			'nfields/get-fields'      => array(
 				'type' => 'post',
 				'id'   => (string) $post_id,
 			),
-			'nf/query'           => array( 'post_type' => 'post' ),
-			'nf/count'           => array( 'post_type' => 'post' ),
-			'nf/update-fields'   => array(
+			'nfields/query'           => array( 'post_type' => 'post' ),
+			'nfields/count'           => array( 'post_type' => 'post' ),
+			'nfields/update-fields'   => array(
 				'type'   => 'post',
 				'id'     => (string) $post_id,
 				'fields' => array( 'title' => 'x' ),
@@ -163,7 +163,7 @@ class AiClientAbilitiesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * `nf/update-fields` is refused when it is not in the resolver's list, and, even when listed, while AI writes are off.
+	 * `nfields/update-fields` is refused when it is not in the resolver's list, and, even when listed, while AI writes are off.
 	 */
 	public function test_update_fields_needs_the_list_and_the_setting(): void {
 		$post_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
@@ -175,10 +175,10 @@ class AiClientAbilitiesTest extends WP_UnitTestCase {
 		);
 		$before = $this->snapshot();
 
-		$not_listed = $this->call( new WP_AI_Client_Ability_Function_Resolver( ...self::READ ), 'nf/update-fields', $args );
+		$not_listed = $this->call( new WP_AI_Client_Ability_Function_Resolver( ...self::READ ), 'nfields/update-fields', $args );
 		$this->assertSame( 'ability_not_allowed', $not_listed['code'] ?? null );
 
-		$listed = $this->call( new WP_AI_Client_Ability_Function_Resolver( 'nf/update-fields' ), 'nf/update-fields', $args );
+		$listed = $this->call( new WP_AI_Client_Ability_Function_Resolver( 'nfields/update-fields' ), 'nfields/update-fields', $args );
 		$this->assertIsArray( $listed );
 		$this->assertArrayHasKey( 'error', $listed, 'AI writes are off.' );
 		$this->assertSame( 'ability_invalid_permissions', $listed['code'] ?? null, 'The refusal comes from the permission check, not from the input.' );

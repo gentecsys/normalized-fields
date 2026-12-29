@@ -63,7 +63,7 @@ function definitionsNote( definitions ) {
 /**
  * The checks the screen shows, one per area. Tones: success, warning, error, neutral.
  *
- * @param {Object} health Answer of `nf/v1/admin/health`.
+ * @param {Object} health Answer of `nfields/v1/admin/health`.
  * @return {{id:string,tone:string,label:string,title:string,text:string,command?:string}[]} Checks.
  */
 export function buildChecks( health ) {
@@ -116,7 +116,7 @@ export function buildChecks( health ) {
 				schema.installed,
 				schema.current
 			),
-			command: 'wp nf upgrade',
+			command: 'wp nfields upgrade',
 		} );
 	}
 
@@ -253,7 +253,7 @@ function limitsCheck( cache, limits ) {
 			tone: 'warning',
 			label: __( 'Queries refused', 'normalized-fields' ),
 			text: __(
-				'A filter (nf/rest/cold_slots) allows no expensive queries at all, so visitors get an error for them.',
+				'A filter (nfields/rest/cold_slots) allows no expensive queries at all, so visitors get an error for them.',
 				'normalized-fields'
 			),
 		};
@@ -323,7 +323,7 @@ function slotsCheck( slots ) {
 				),
 				fields( 'missing' )
 			),
-			command: 'wp nf pivot sync',
+			command: 'wp nfields pivot sync',
 		};
 	}
 	if ( sum( 'filled' ) > 0 ) {
@@ -441,7 +441,7 @@ function mirrorCheck( mirror ) {
 				unfixed,
 				when
 			) }`,
-			command: 'wp nf job run mirror_drift --args=\'{"fix":true}\'',
+			command: 'wp nfields job run mirror_drift --args=\'{"fix":true}\'',
 		};
 	}
 	const matched = sprintf(
@@ -541,7 +541,7 @@ function reconcileCheck( reconcile ) {
 			]
 				.filter( Boolean )
 				.join( ' ' ),
-			command: 'wp nf job run pgsql_reconcile',
+			command: 'wp nfields job run pgsql_reconcile',
 		};
 	}
 	return {

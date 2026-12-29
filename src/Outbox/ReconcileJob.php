@@ -7,17 +7,17 @@
 
 declare(strict_types=1);
 
-namespace NF\Outbox;
+namespace NFields\Outbox;
 
 use Closure;
-use NF\Backend\BackendInterface;
-use NF\Core\Jobs\JobInterface;
-use NF\Install\Upgrader;
-use NF\Pivot\Pivot;
-use NF\Storage\Archive;
-use NF\Storage\DataTable;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Backend\BackendInterface;
+use NFields\Core\Jobs\JobInterface;
+use NFields\Install\Upgrader;
+use NFields\Pivot\Pivot;
+use NFields\Storage\Archive;
+use NFields\Storage\DataTable;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -25,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
  * When NF data is on PostgreSQL a delete of a post, term or comment in MySQL and the removal of its NF rows are two
  * separate writes. If the second fails, values stay behind. This job walks the object IDs that hold NF data
  * (values, then each pivot set), asks WordPress core which of them still exist, and removes the rest. An object with
- * a write waiting in the outbox is left alone. With `fix` off it only counts. The result is kept in `nf_reconcile`.
+ * a write waiting in the outbox is left alone. With `fix` off it only counts. The result is kept in `nfields_reconcile`.
  *
  * Arguments: `fix` (bool, default true).
  */
@@ -39,7 +39,7 @@ final class ReconcileJob implements JobInterface {
 	/**
 	 * Option that holds the result of the last finished run.
 	 */
-	public const RESULT_OPTION = 'nf_reconcile';
+	public const RESULT_OPTION = 'nfields_reconcile';
 
 	/**
 	 * Object types that live in per-site core tables. User values are network-wide and are not walked here.
@@ -121,7 +121,7 @@ final class ReconcileJob implements JobInterface {
 	public function step( array $state ): array {
 		if ( ! Upgrader::isCurrent() ) {
 			// The outbox cannot be read, so nothing may be deleted. End without a result; the next daily run tries again.
-			do_action( 'nf/reconcile/schema_behind' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/reconcile/schema_behind' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$state['done'] = true;
 			return $state;
 		}
@@ -198,7 +198,7 @@ final class ReconcileJob implements JobInterface {
 	private function valueIds( ObjectType $type, int $after ): array {
 		$parts  = array();
 		$params = array();
-		$tables = array( 'nf_rows' );
+		$tables = array( 'nfields_rows' );
 		foreach ( DataTable::cases() as $table ) {
 			if ( $table->hasValues() ) {
 				$tables[] = $table->table();
@@ -221,7 +221,7 @@ final class ReconcileJob implements JobInterface {
 	 */
 	private function pivotIds( int $set, int $after ): array {
 		$rows = $this->db->select(
-			'SELECT object_id FROM ' . $this->db->table( 'nf_pivot' ) . ' WHERE pivot_id = ? AND object_id > ? ORDER BY object_id LIMIT ' . self::BATCH,
+			'SELECT object_id FROM ' . $this->db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ? AND object_id > ? ORDER BY object_id LIMIT ' . self::BATCH,
 			array( $set, $after )
 		);
 		return array_map( 'intval', array_column( $rows, 'object_id' ) );

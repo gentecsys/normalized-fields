@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
 /**
  * Pure: takes the arrays ACF stores for its post types, taxonomies and options pages, and returns the
- * `post_types`, `taxonomies` and `options_pages` sections of NF JSON (`contracts/nf-json.schema.json`).
+ * `post_types`, `taxonomies` and `options_pages` sections of NF JSON (`contracts/nfields-json.schema.json`).
  * Database ids and timestamps are dropped; inactive definitions are kept with `active` false so a re-port is stable.
  */
 final class DefinitionPorter {

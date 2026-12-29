@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Admin;
+namespace NFields\Admin;
 
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionReader;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionReader;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -24,7 +24,7 @@ final class OptionsPageRegistry {
 	/**
 	 * Option that holds the stored definitions, keyed by slug.
 	 */
-	public const OPTION = 'nf_options_pages';
+	public const OPTION = 'nfields_options_pages';
 
 	/**
 	 * Slug of the default page (ACF's `acf-options`).
@@ -233,7 +233,7 @@ final class OptionsPageRegistry {
 	public function save( array $input, string $existing = '' ): array|\WP_Error {
 		$stored = $this->stored();
 		if ( '' !== $existing && ! isset( $stored[ $existing ] ) ) {
-			return new \WP_Error( 'nf_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$taken = array_keys( $this->code );
 		foreach ( array_keys( $stored ) as $slug ) {
@@ -251,7 +251,7 @@ final class OptionsPageRegistry {
 		}
 		$page = self::validate( $input, array_map( 'strval', $taken ) );
 		if ( ! is_wp_error( $page ) && $page['slug'] !== $existing && self::clashesWithAdmin( $page['slug'] ) ) {
-			$page = new \WP_Error( 'nf_options_page_slug_clash', __( 'This menu slug clashes with an existing admin page.', 'normalized-fields' ), array( 'status' => 409 ) );
+			$page = new \WP_Error( 'nfields_options_page_slug_clash', __( 'This menu slug clashes with an existing admin page.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		if ( is_wp_error( $page ) ) {
 			return $page;
@@ -270,7 +270,7 @@ final class OptionsPageRegistry {
 			}
 		}
 		if ( ! $this->written( DefinitionReader::change( DefinitionKind::OptionsPage, self::rows( $put ), $remove ) ) ) {
-			return new \WP_Error( 'nf_definitions_unavailable', __( 'The options page could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'nfields_definitions_unavailable', __( 'The options page could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		if ( '' !== $existing && $page['slug'] !== $existing ) {
 			/**
@@ -279,7 +279,7 @@ final class OptionsPageRegistry {
 			 * @param string $old Old slug.
 			 * @param string $new New slug.
 			 */
-			do_action( 'nf/options_pages/renamed', $existing, $page['slug'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/options_pages/renamed', $existing, $page['slug'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		return $page;
 	}
@@ -355,7 +355,7 @@ final class OptionsPageRegistry {
 			 *
 			 * @param array<string,array<string,mixed>> $stored Stored pages by slug.
 			 */
-			do_action( 'nf/options_pages/saved', $this->stored() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/options_pages/saved', $this->stored() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		return $ok;
 	}
@@ -370,7 +370,7 @@ final class OptionsPageRegistry {
 	public function duplicate( string $slug ): array|\WP_Error {
 		$page = $this->all( true )[ $slug ] ?? null;
 		if ( null === $page ) {
-			return new \WP_Error( 'nf_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$title = sprintf(
 			/* translators: %s: options page title. */
@@ -407,7 +407,7 @@ final class OptionsPageRegistry {
 	public function updatePage( string $slug, array $data ): array|\WP_Error {
 		$page = $this->find( $slug );
 		if ( null === $page ) {
-			return new \WP_Error( 'nf_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_options_page_not_found', __( 'Options page not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$in = array();
 		foreach ( array(
@@ -467,28 +467,28 @@ final class OptionsPageRegistry {
 	public static function validate( array $in, array $taken = array() ): array|\WP_Error {
 		$title = trim( sanitize_text_field( (string) ( $in['title'] ?? '' ) ) );
 		if ( '' === $title ) {
-			return new \WP_Error( 'nf_options_page_invalid', __( 'An options page needs a title.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_options_page_invalid', __( 'An options page needs a title.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$slug = sanitize_key( (string) ( $in['slug'] ?? '' ) );
 		if ( '' === $slug ) {
 			$slug = sanitize_key( self::slugFromTitle( $title, $taken ) );
 		}
 		if ( '' === $slug ) {
-			return new \WP_Error( 'nf_options_page_invalid', __( 'The menu slug is not valid.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_options_page_invalid', __( 'The menu slug is not valid.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		if ( in_array( $slug, $taken, true ) ) {
-			return new \WP_Error( 'nf_options_page_slug_taken', __( 'Another options page already uses this menu slug.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_options_page_slug_taken', __( 'Another options page already uses this menu slug.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$parent = (string) ( $in['parent'] ?? '' );
 		$parent = preg_match( self::PARENT_PATTERN, $parent ) ? $parent : '';
 		if ( $slug === $parent || OptionsPages::PREFIX . $slug === $parent ) {
-			return new \WP_Error( 'nf_options_page_invalid', __( 'A page cannot be its own parent.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_options_page_invalid', __( 'A page cannot be its own parent.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		// An object ID (`12`, `term_5`) or any option prefix (`my_theme`), as in ACF.
 		$post_id = $in['post_id'] ?? '';
 		$post_id = false === $post_id ? '' : $post_id;
 		if ( ! is_int( $post_id ) && ! ( is_string( $post_id ) && preg_match( '/^[A-Za-z0-9_-]{0,100}$/', $post_id ) ) ) {
-			return new \WP_Error( 'nf_options_page_invalid', __( 'The value location is not valid.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_options_page_invalid', __( 'The value location is not valid.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		return self::normalise(
 			array(
@@ -571,7 +571,7 @@ final class OptionsPageRegistry {
 		$slugs = array_merge( $slugs, array_map( 'strval', array_keys( self::coreMenus() ) ) );
 		return array_merge(
 			$slugs,
-			array( 'index', 'options', 'options-general', 'plugins', 'users', 'tools', 'themes', 'upload', 'edit', 'profile', 'update-core', 'nf', 'site-health', 'import', 'export', 'media-new', 'post-new', 'user-new', 'plugin-install', 'theme-editor', 'plugin-editor', 'customize', 'nav-menus', 'widgets' )
+			array( 'index', 'options', 'options-general', 'plugins', 'users', 'tools', 'themes', 'upload', 'edit', 'profile', 'update-core', 'nfields', 'site-health', 'import', 'export', 'media-new', 'post-new', 'user-new', 'plugin-install', 'theme-editor', 'plugin-editor', 'customize', 'nav-menus', 'widgets' )
 		);
 	}
 

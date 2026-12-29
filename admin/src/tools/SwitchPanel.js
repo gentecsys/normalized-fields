@@ -13,7 +13,7 @@ import {
 	switchStatus,
 } from './switchHelpers';
 
-const PATH = '/nf/v1/admin/tools/switch';
+const PATH = '/nfields/v1/admin/tools/switch';
 
 const BADGES = {
 	blocked: [ 'warning', __( 'Blocked', 'normalized-fields' ) ],
@@ -72,20 +72,20 @@ function when( value ) {
 
 function Field( { field, value, onDecide } ) {
 	return (
-		<li className="nf-switch__field">
-			<div className="nf-tools__head">
-				<h4 className="nf-tools__subtitle">
+		<li className="nfields-switch__field">
+			<div className="nfields-tools__head">
+				<h4 className="nfields-tools__subtitle">
 					{ field.label || field.name } <code>{ field.name }</code>
 				</h4>
-				<span className="nf-muted">{ field.type }</span>
+				<span className="nfields-muted">{ field.type }</span>
 			</div>
-			<ul className="nf-switch__reasons">
+			<ul className="nfields-switch__reasons">
 				{ ( field.reasons ?? [] ).map( ( reason ) => (
 					<li key={ reason }>{ REASONS[ reason ] ?? reason }</li>
 				) ) }
 			</ul>
 			{ ( field.places ?? [] ).length > 0 && (
-				<ul className="nf-switch__places">
+				<ul className="nfields-switch__places">
 					{ field.places.map( ( place ) => {
 						const { file, line } = splitPlace( place );
 						return (
@@ -106,7 +106,7 @@ function Field( { field, value, onDecide } ) {
 					} ) }
 				</ul>
 			) }
-			<div className="nf-tools__row">
+			<div className="nfields-tools__row">
 				<SelectControl
 					__nextHasNoMarginBottom
 					__next40pxDefaultSize
@@ -121,7 +121,7 @@ function Field( { field, value, onDecide } ) {
 				/>
 			</div>
 			{ field.decision && field.decided_by && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ sprintf(
 						/* translators: 1: person, 2: date and time. */
 						__( 'Decided by %1$s on %2$s.', 'normalized-fields' ),
@@ -138,19 +138,19 @@ function Collection( { item, chosen, onDecide } ) {
 	const status = switchStatus( item );
 	const [ tone, label ] = BADGES[ status ];
 	const pending = pendingCount( item );
-	const headingId = `nf-switch-h-${ item.key }`;
+	const headingId = `nfields-switch-h-${ item.key }`;
 	return (
-		<li className="nf-card nf-tools__panel">
-			<div className="nf-tools__head">
-				<h3 id={ headingId } className="nf-tools__subtitle">
+		<li className="nfields-card nfields-tools__panel">
+			<div className="nfields-tools__head">
+				<h3 id={ headingId } className="nfields-tools__subtitle">
 					{ item.title || item.key }
 				</h3>
-				<span className={ `nf-badge nf-badge--${ tone }` }>
+				<span className={ `nfields-badge nfields-badge--${ tone }` }>
 					{ label }
 				</span>
 			</div>
 			{ pending > 0 && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ sprintf(
 						/* translators: %d: number of fields. */
 						_n(
@@ -172,20 +172,23 @@ function Collection( { item, chosen, onDecide } ) {
 							<>
 								{ ' ' }
 								<code>
-									wp option update nf_write_both owned
+									wp option update nfields_write_both owned
 								</code>
 							</>
 						) }
 					</p>
 				) ) }
 			{ status === 'ready' && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __( 'Move it with:', 'normalized-fields' ) }{ ' ' }
-					<code>{ `wp nf stage ${ item.key } standalone` }</code>
+					<code>{ `wp nfields stage ${ item.key } standalone` }</code>
 				</p>
 			) }
 			{ ( item.fields ?? [] ).length > 0 && (
-				<ul className="nf-switch__fields" aria-labelledby={ headingId }>
+				<ul
+					className="nfields-switch__fields"
+					aria-labelledby={ headingId }
+				>
 					{ item.fields.map( ( field ) => (
 						<Field
 							key={ field.key }
@@ -202,7 +205,7 @@ function Collection( { item, chosen, onDecide } ) {
 
 /**
  * Switch panel: flagged fields per collection, with the decision for each.
- * It only shows and stores decisions. Moving a stage stays with `wp nf stage`,
+ * It only shows and stores decisions. Moving a stage stays with `wp nfields stage`,
  * which asks the same report.
  *
  * @return {Object} Panel.
@@ -287,13 +290,16 @@ export default function SwitchPanel() {
 	if ( error && ! report ) {
 		return (
 			<section
-				className="nf-card nf-tools__panel"
-				aria-labelledby="nf-tools-switch"
+				className="nfields-card nfields-tools__panel"
+				aria-labelledby="nfields-tools-switch"
 			>
-				<h2 id="nf-tools-switch" className="nf-settings__title">
+				<h2
+					id="nfields-tools-switch"
+					className="nfields-settings__title"
+				>
 					{ __( 'Before going standalone', 'normalized-fields' ) }
 				</h2>
-				<p className="nf-muted" role="alert">
+				<p className="nfields-muted" role="alert">
 					{ __(
 						'The check could not be loaded.',
 						'normalized-fields'
@@ -323,17 +329,20 @@ export default function SwitchPanel() {
 	);
 	const other = report.other ?? [];
 	return (
-		<section aria-labelledby="nf-tools-switch" className="nf-switch">
-			<h2 id="nf-tools-switch" className="nf-settings__title">
+		<section
+			aria-labelledby="nfields-tools-switch"
+			className="nfields-switch"
+		>
+			<h2 id="nfields-tools-switch" className="nfields-settings__title">
 				{ __( 'Before going standalone', 'normalized-fields' ) }
 			</h2>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'Once a collection is standalone, Normalized Fields no longer writes its values to wp_postmeta. Fields that would be affected are listed here and need a decision first.',
 					'normalized-fields'
 				) }
 			</p>
-			<div className="nf-tools__row">
+			<div className="nfields-tools__row">
 				<Button
 					variant="secondary"
 					isBusy={ searching }
@@ -346,7 +355,7 @@ export default function SwitchPanel() {
 				</Button>
 			</div>
 			{ collections.length > 0 && (
-				<ul className="nf-tools__cards nf-switch__list">
+				<ul className="nfields-tools__cards nfields-switch__list">
 					{ collections.map( ( item ) => (
 						<Collection
 							key={ item.key }
@@ -358,7 +367,7 @@ export default function SwitchPanel() {
 				</ul>
 			) }
 			{ clear.length > 0 && (
-				<p className="nf-switch__clear">
+				<p className="nfields-switch__clear">
 					{ __( 'Nothing to decide for:', 'normalized-fields' ) }{ ' ' }
 					{ clear
 						.map( ( item ) => item.title || item.key )
@@ -366,20 +375,20 @@ export default function SwitchPanel() {
 				</p>
 			) }
 			{ other.length > 0 && (
-				<div className="nf-card nf-tools__panel nf-switch__other">
-					<h3 className="nf-tools__subtitle">
+				<div className="nfields-card nfields-tools__panel nfields-switch__other">
+					<h3 className="nfields-tools__subtitle">
 						{ __(
 							'Other code that reads the database directly',
 							'normalized-fields'
 						) }
 					</h3>
-					<p className="nf-muted">
+					<p className="nfields-muted">
 						{ __(
 							'These files query the postmeta table without naming a field. Check by hand whether they need values of a collection you want to move.',
 							'normalized-fields'
 						) }
 					</p>
-					<ul className="nf-switch__places">
+					<ul className="nfields-switch__places">
 						{ other.map( ( file ) => (
 							<li key={ file }>
 								<code>{ file }</code>
@@ -387,7 +396,7 @@ export default function SwitchPanel() {
 						) ) }
 					</ul>
 					{ report.other_total > other.length && (
-						<p className="nf-muted">
+						<p className="nfields-muted">
 							{ sprintf(
 								/* translators: 1: files shown, 2: total. */
 								__(

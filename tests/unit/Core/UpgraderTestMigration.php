@@ -8,7 +8,7 @@
 /**
  * Records its version when run.
  */
-class UpgraderTestMigration implements NF\Install\Migrations\MigrationInterface {
+class UpgraderTestMigration implements NFields\Install\Migrations\MigrationInterface {
 
 	/**
 	 * Constructor.

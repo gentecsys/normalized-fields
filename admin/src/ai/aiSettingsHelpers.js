@@ -3,7 +3,7 @@
  */
 
 /**
- * Field types the AI features never send, whatever the settings say (matches `NF\Ai\FieldGuard`).
+ * Field types the AI features never send, whatever the settings say (matches `NFields\Ai\FieldGuard`).
  */
 export const BLOCKED_TYPES = [ 'password', 'user', 'email' ];
 
@@ -15,7 +15,7 @@ export const BLOCKED_TYPES = [ 'password', 'user', 'email' ];
  */
 export function aiProfile( field ) {
 	const blocked = BLOCKED_TYPES.includes( field?.type );
-	const flag = field?.nf_ai_exclude;
+	const flag = field?.nfields_ai_exclude;
 	return {
 		blocked,
 		excluded: blocked || ( !! flag && flag !== '0' && flag !== 0 ),
@@ -29,7 +29,7 @@ export function aiProfile( field ) {
  * @return {Object} Partial field; `undefined` removes the key.
  */
 export function applyAiExclude( excluded ) {
-	return { nf_ai_exclude: excluded ? 1 : undefined };
+	return { nfields_ai_exclude: excluded ? 1 : undefined };
 }
 
 /**

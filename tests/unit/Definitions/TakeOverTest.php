@@ -9,11 +9,11 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/ResetsDefinitions.php';
 
-use NF\Admin\OptionsPageRegistry;
-use NF\Definitions\Bundle;
-use NF\Definitions\TakeOver;
-use NF\PostTypes\PostTypeRegistry;
-use NF\Taxonomies\TaxonomyRegistry;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\Definitions\Bundle;
+use NFields\Definitions\TakeOver;
+use NFields\PostTypes\PostTypeRegistry;
+use NFields\Taxonomies\TaxonomyRegistry;
 
 /**
  * TakeOver tests.
@@ -321,23 +321,23 @@ class TakeOverTest extends WP_UnitTestCase {
 		);
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		do_action( 'rest_api_init' );
-		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/admin/definitions/take-over' ) )->get_status() );
-		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'POST', '/nf/v1/admin/definitions/take-over' ) )->get_status() );
+		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'GET', '/nfields/v1/admin/definitions/take-over' ) )->get_status() );
+		$this->assertSame( 403, rest_do_request( new WP_REST_Request( 'POST', '/nfields/v1/admin/definitions/take-over' ) )->get_status() );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$response = rest_do_request( new WP_REST_Request( 'GET', '/nf/v1/admin/definitions/take-over' ) );
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/nfields/v1/admin/definitions/take-over' ) );
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( 'to_cpt', $response->get_data()['items'][0]['key'] );
 		$this->assertSame( 'private, no-store', $response->get_headers()['Cache-Control'] );
 
-		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/definitions/take-over/preview' );
+		$request = new WP_REST_Request( 'POST', '/nfields/v1/admin/definitions/take-over/preview' );
 		$request->set_body_params( array( 'selection' => array( 'post_types' => array( 'to_cpt' ) ) ) );
 		$preview = rest_do_request( $request )->get_data();
 		$this->assertTrue( $preview['valid'] );
 		$this->assertSame( TakeOver::SOURCE_CPTUI, $preview['items'][0]['source'] );
 		$this->assertArrayNotHasKey( 'to_cpt', $this->types->all() );
 
-		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/definitions/take-over' );
+		$request = new WP_REST_Request( 'POST', '/nfields/v1/admin/definitions/take-over' );
 		$request->set_body_params( array( 'selection' => array( 'post_types' => array( 'to_cpt' ) ) ) );
 		$this->assertSame( 200, rest_do_request( $request )->get_status() );
 		$this->assertArrayHasKey( 'to_cpt', $this->types->all() );
@@ -371,7 +371,7 @@ class TakeOverTest extends WP_UnitTestCase {
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		do_action( 'rest_api_init' );
-		$this->assertSame( 400, rest_do_request( new WP_REST_Request( 'POST', '/nf/v1/admin/definitions/take-over' ) )->get_status() );
+		$this->assertSame( 400, rest_do_request( new WP_REST_Request( 'POST', '/nfields/v1/admin/definitions/take-over' ) )->get_status() );
 		$this->assertSame( array(), $this->types->all() );
 	}
 }

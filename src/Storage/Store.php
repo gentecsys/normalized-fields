@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Storage;
+namespace NFields\Storage;
 
-use NF\Backend\BackendInterface;
-use NF\Backend\Pgsql\PgsqlUnavailableException;
-use NF\Outbox\OutboxStore;
+use NFields\Backend\BackendInterface;
+use NFields\Backend\Pgsql\PgsqlUnavailableException;
+use NFields\Outbox\OutboxStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
 final class Store {
 
 	/**
-	 * Longest value kept whole in nf_str; longer values keep this prefix there and the full value in nf_text.
+	 * Longest value kept whole in nfields_str; longer values keep this prefix there and the full value in nfields_text.
 	 */
 	private const STR_MAX = 191;
 
@@ -39,7 +39,7 @@ final class Store {
 	/**
 	 * Option listing the field IDs that have held an off-type value (see offTypeIds()).
 	 */
-	public const OFF_TYPE_OPTION = 'nf_offtype_fields';
+	public const OFF_TYPE_OPTION = 'nfields_offtype_fields';
 
 	/**
 	 * Memo of the option, keyed by field ID.
@@ -51,12 +51,12 @@ final class Store {
 	/**
 	 * Option listing the fields of OFF_TYPE_OPTION that have held an array, not only `''` (see holdsArrays()).
 	 */
-	public const ARRAYS_OPTION = 'nf_array_fields';
+	public const ARRAYS_OPTION = 'nfields_array_fields';
 
 	/**
 	 * Option listing the Series field IDs that have been saved with no rows (see hasEmptyRows()).
 	 */
-	public const EMPTY_ROWS_OPTION = 'nf_empty_series_fields';
+	public const EMPTY_ROWS_OPTION = 'nfields_empty_series_fields';
 
 	/**
 	 * Memo of the empty-Series option, keyed by field ID.
@@ -121,7 +121,7 @@ final class Store {
 	 * @param FieldDef   $def   Value field.
 	 * @param ObjectType $type  Object type.
 	 * @param int        $id    Object ID.
-	 * @param bool       $found Set to true when the value is settled here; long text and values kept in nf_json are not.
+	 * @param bool       $found Set to true when the value is settled here; long text and values kept in nfields_json are not.
 	 * @return mixed
 	 */
 	private function held( FieldDef $def, ObjectType $type, int $id, bool &$found ): mixed {
@@ -189,7 +189,7 @@ final class Store {
 		if ( $this->hasOffType( $def ) ) {
 			$missing = array_values( array_diff( $ids, array_keys( $by ) ) );
 			if ( array() !== $missing ) {
-				$json = $this->valueRows( 'nf_json', $type, $def->id, $missing, 0, 0 );
+				$json = $this->valueRows( 'nfields_json', $type, $def->id, $missing, 0, 0 );
 				foreach ( $missing as $oid ) {
 					$this->savedEmpty[ self::memoKey( $type, (int) $oid, $def ) ] = false;
 				}
@@ -207,11 +207,11 @@ final class Store {
 	}
 
 	/**
-	 * Replace 191-char prefixes with the full value from nf_text, for many objects at once.
+	 * Replace 191-char prefixes with the full value from nfields_text, for many objects at once.
 	 *
 	 * @param FieldDef                       $def  Field.
 	 * @param ObjectType                     $type Object type.
-	 * @param array<int,array<string,mixed>> $rows nf_str rows ordered by object and position.
+	 * @param array<int,array<string,mixed>> $rows nfields_str rows ordered by object and position.
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function withSpillMany( FieldDef $def, ObjectType $type, array $rows ): array {
@@ -224,7 +224,7 @@ final class Store {
 		if ( array() === $long ) {
 			return $rows;
 		}
-		$full = $this->valueRows( 'nf_text', $type, $def->id, array_keys( $long ), 0 );
+		$full = $this->valueRows( 'nfields_text', $type, $def->id, array_keys( $long ), 0 );
 		$by   = array();
 		foreach ( $full as $f ) {
 			$by[ (int) $f['object_id'] ][ (int) $f['position'] ] = $f['value'];
@@ -267,7 +267,7 @@ final class Store {
 
 	/**
 	 * Record that a field was saved empty (ACF keeps `''` or `array()` and its reference): no typed value, but the
-	 * field counts as saved. The marker is a JSON `null` (or `[]` for `array()`) row in nf_json, so it needs no
+	 * field counts as saved. The marker is a JSON `null` (or `[]` for `array()`) row in nfields_json, so it needs no
 	 * table of its own; reads through get() and getMany() still return null or an empty list. A composite (link,
 	 * Google Map) has one too; a Series keeps its own.
 	 *
@@ -315,7 +315,7 @@ final class Store {
 		$memo = self::memoKey( $type, $id, $def );
 		if ( ! isset( $this->savedEmpty[ $memo ] ) ) {
 			if ( DataTable::None === $def->table ) {
-				$this->savedEmpty[ $memo ] = array() !== $this->valueRows( 'nf_json', $type, $def->id, array( $id ), 0 );
+				$this->savedEmpty[ $memo ] = array() !== $this->valueRows( 'nfields_json', $type, $def->id, array( $id ), 0 );
 			} else {
 				$this->get( $type, $id, $key );
 			}
@@ -352,7 +352,7 @@ final class Store {
 		}
 		$memo = self::memoKey( $type, $id, $def );
 		if ( ! isset( $this->savedEmpty[ $memo ] ) ) {
-			$this->savedEmpty[ $memo ] = array() !== $this->valueRows( 'nf_json', $type, $def->id, array( $id ), 0 );
+			$this->savedEmpty[ $memo ] = array() !== $this->valueRows( 'nfields_json', $type, $def->id, array( $id ), 0 );
 		}
 		return false !== $this->savedEmpty[ $memo ];
 	}
@@ -538,7 +538,7 @@ final class Store {
 			}
 			if ( $long ) {
 				$full = array();
-				foreach ( $this->valueRows( 'nf_text', $type, $sub->id, $ids ) as $f ) {
+				foreach ( $this->valueRows( 'nfields_text', $type, $sub->id, $ids ) as $f ) {
 					$full[ (int) $f['row_id'] ][ (int) $f['position'] ] = $f['value'];
 				}
 				$seen = array();
@@ -557,7 +557,7 @@ final class Store {
 			$by[ (int) $r['row_id'] ][] = $sub->table->fromDb( $r['value'] );
 		}
 		if ( $this->hasOffType( $sub ) ) {
-			foreach ( $this->valueRows( 'nf_json', $type, $sub->id, $ids, null, 0 ) as $j ) {
+			foreach ( $this->valueRows( 'nfields_json', $type, $sub->id, $ids, null, 0 ) as $j ) {
 				$rid = (int) $j['row_id'];
 				if ( isset( $owner[ $rid ] ) && ! isset( $by[ $rid ] ) ) {
 					$by[ $rid ] = array( DataTable::Json->fromDb( $j['value'] ) );
@@ -627,21 +627,21 @@ final class Store {
 		$this->trust( $type, $id );
 		$def    = $this->rowsField( $key );
 		$ids    = $this->db->select(
-			'SELECT row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND parent_row_id = 0 ORDER BY row_order',
+			'SELECT row_id FROM ' . $this->db->table( 'nfields_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND parent_row_id = 0 ORDER BY row_order',
 			array( $type->value, $id, $def->id )
 		);
 		$rows   = $this->readRows( $type, $id, $key );
 		$rowIds = array_map( static fn( array $r ): int => (int) $r['row_id'], $ids );
 		$tagged = array();
 		foreach ( $rows as $i => $row ) {
-			$row['__nf_row_id'] = $rowIds[ $i ];
-			$tagged[]           = $row;
+			$row['__nfields_row_id'] = $rowIds[ $i ];
+			$tagged[]                = $row;
 		}
 		$sorted = $this->sorter->sort( $tagged, $rule->withMode( RowSortRule::MANUAL ), $key, $id );
 		$order  = array();
 		foreach ( $sorted as $row ) {
-			if ( isset( $row['__nf_row_id'] ) ) {
-				$order[] = (int) $row['__nf_row_id'];
+			if ( isset( $row['__nfields_row_id'] ) ) {
+				$order[] = (int) $row['__nfields_row_id'];
 			}
 		}
 		if ( count( $order ) !== count( $rowIds ) || array_diff( $order, $rowIds ) !== array() ) {
@@ -660,7 +660,7 @@ final class Store {
 		$case .= ' END';
 		$marks = implode( ',', array_fill( 0, count( $order ), '?' ) );
 		$this->db->execute(
-			'UPDATE ' . $this->db->table( 'nf_rows' ) . ' SET row_order = ' . $case . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND parent_row_id = 0 AND row_id IN (' . $marks . ')',
+			'UPDATE ' . $this->db->table( 'nfields_rows' ) . ' SET row_order = ' . $case . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND parent_row_id = 0 AND row_id IN (' . $marks . ')',
 			array_merge( $args, array( $type->value, $id, $def->id ), $order )
 		);
 		/**
@@ -670,7 +670,7 @@ final class Store {
 		 * @param int               $id    Object ID.
 		 * @param int[]             $order New row_id order.
 		 */
-		do_action( 'nf/repeater/sorted', array( 'key' => $key ), $id, $order ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/repeater/sorted', array( 'key' => $key ), $id, $order ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->changed( $type, $id );
 		return true;
 	}
@@ -730,7 +730,7 @@ final class Store {
 				if ( array() === $values ) {
 					// Saved with no rows: a marker, so reads tell it from a Series never saved.
 					$this->markEmptyRows( $def );
-					$this->insert( 'nf_json', self::VALUE_COLUMNS, array( array( $type->value, $id, $def->id, 0, 0, DataTable::Json->toDb( null ) ) ) );
+					$this->insert( 'nfields_json', self::VALUE_COLUMNS, array( array( $type->value, $id, $def->id, 0, 0, DataTable::Json->toDb( null ) ) ) );
 					$this->savedEmpty[ self::memoKey( $type, $id, $def ) ] = true;
 					return;
 				}
@@ -738,9 +738,9 @@ final class Store {
 				foreach ( array_keys( $values ) as $order ) {
 					$list[] = array( $type->value, $id, $def->id, 0, $order );
 				}
-				$this->insert( 'nf_rows', array( 'object_type', 'object_id', 'field_id', 'parent_row_id', 'row_order' ), $list );
+				$this->insert( 'nfields_rows', array( 'object_type', 'object_id', 'field_id', 'parent_row_id', 'row_order' ), $list );
 				$row_ids = $this->db->select(
-					'SELECT row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND parent_row_id = 0 ORDER BY row_order, row_id',
+					'SELECT row_id FROM ' . $this->db->table( 'nfields_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND parent_row_id = 0 ORDER BY row_order, row_id',
 					array( $type->value, $id, $def->id )
 				);
 				$row_ids = array_map( static fn( array $r ): int => (int) $r['row_id'], $row_ids );
@@ -779,7 +779,7 @@ final class Store {
 				$statements[] = array( 'DELETE FROM ' . $this->db->table( $t->table() ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $id ) );
 			}
 		}
-		$statements[] = array( 'DELETE FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $id ) );
+		$statements[] = array( 'DELETE FROM ' . $this->db->table( 'nfields_rows' ) . ' WHERE object_type = ? AND object_id = ?', array( $type->value, $id ) );
 		if ( ! $this->apply( $type, $id, $statements ) ) {
 			$this->forgetObject( $type, $id );
 			return;
@@ -795,7 +795,7 @@ final class Store {
 	 * @return array<int,true> Top-level field IDs.
 	 */
 	public function topLevelWithValues( ObjectType $type, int $id ): array {
-		$memo = $this->db->table( 'nf_fields' ) . '|' . $type->value . '|' . $id;
+		$memo = $this->db->table( 'nfields_fields' ) . '|' . $type->value . '|' . $id;
 		if ( isset( $this->present[ $memo ] ) ) {
 			return $this->present[ $memo ];
 		}
@@ -826,7 +826,7 @@ final class Store {
 				$tables[] = $t->table();
 			}
 		}
-		$tables[] = 'nf_rows';
+		$tables[] = 'nfields_rows';
 		foreach ( $tables as $table ) {
 			$parts[] = 'SELECT object_id, field_id FROM ' . $this->db->table( $table ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
 			array_push( $params, $type->value, ...$ids );
@@ -836,7 +836,7 @@ final class Store {
 		foreach ( $this->db->select( implode( ' UNION ', $parts ), $params ) as $row ) {
 			$out[ (int) $row['object_id'] ][ $this->topLevelOf( (int) $row['field_id'] ) ] = true;
 		}
-		$prefix = $this->db->table( 'nf_fields' ) . '|' . $type->value . '|';
+		$prefix = $this->db->table( 'nfields_fields' ) . '|' . $type->value . '|';
 		foreach ( $out as $id => $fields ) {
 			$this->present[ $prefix . $id ] = $fields;
 		}
@@ -864,7 +864,7 @@ final class Store {
 
 	/**
 	 * Stored rows held by primeMany(): logical table, then "table prefix|type|id", then field ID, rows in
-	 * (row_id, position) order. For `nf_rows`, each entry is array( row_id, row_order ) in row order, parent 0 only.
+	 * (row_id, position) order. For `nfields_rows`, each entry is array( row_id, row_order ) in row order, parent 0 only.
 	 *
 	 * @var array<string,array<string,array<int,array<int,array<string,int|string>>>>>
 	 */
@@ -872,7 +872,7 @@ final class Store {
 
 	/**
 	 * Load every stored value, Series row and saved-empty marker of many objects in one query (one UNION ALL over
-	 * the typed tables and `nf_rows`). Later reads of those objects through get(), getMany(), getRows() and
+	 * the typed tables and `nfields_rows`). Later reads of those objects through get(), getMany(), getRows() and
 	 * getRowsMany() answer from memory, with the same values as before. A write to an object drops it again.
 	 *
 	 * @param ObjectType $type Object type.
@@ -916,7 +916,7 @@ final class Store {
 			}
 		}
 		if ( isset( $used[ DataTable::Rows->value ] ) ) {
-			$parts[] = 'SELECT \'nf_rows\' AS t, object_id, field_id, row_id, parent_row_id AS position, ' . $dialect->cast( 'row_order', 'str' ) . ' AS value FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
+			$parts[] = 'SELECT \'nfields_rows\' AS t, object_id, field_id, row_id, parent_row_id AS position, ' . $dialect->cast( 'row_order', 'str' ) . ' AS value FROM ' . $this->db->table( 'nfields_rows' ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
 			array_push( $params, $type->value, ...$todo );
 		}
 		$rows = array() === $parts ? array() : $this->db->select( implode( ' UNION ALL ', $parts ), $params );
@@ -928,7 +928,7 @@ final class Store {
 		foreach ( $rows as $r ) {
 			$okey  = $prefix . (int) $r['object_id'];
 			$table = (string) $r['t'];
-			if ( 'nf_rows' === $table ) {
+			if ( 'nfields_rows' === $table ) {
 				if ( 0 === (int) $r['position'] ) {
 					$new[ $table ][ $okey ][ (int) $r['field_id'] ][] = array(
 						'row_id'    => (int) $r['row_id'],
@@ -950,7 +950,7 @@ final class Store {
 						$this->raw[ $table ][ $okey ][ $field_id ] = $list;
 						continue;
 					}
-					if ( 'nf_rows' === $table ) {
+					if ( 'nfields_rows' === $table ) {
 						usort( $list, static fn( array $a, array $b ): int => array( $a['row_order'], $a['row_id'] ) <=> array( $b['row_order'], $b['row_id'] ) );
 					} else {
 						usort( $list, static fn( array $a, array $b ): int => array( $a['row_id'], $a['position'] ) <=> array( $b['row_id'], $b['position'] ) );
@@ -1009,8 +1009,8 @@ final class Store {
 	}
 
 	/**
-	 * The tables a registered field may have rows in, by table value. nf_text is not listed for the long strings of
-	 * nf_str: longText() reads those when there are any.
+	 * The tables a registered field may have rows in, by table value. nfields_text is not listed for the long strings of
+	 * nfields_str: longText() reads those when there are any.
 	 *
 	 * @return array<string,true>
 	 */
@@ -1026,7 +1026,7 @@ final class Store {
 	}
 
 	/**
-	 * The nf_text rows of the objects with a string too long for nf_str, shaped as primeMany() reads them.
+	 * The nfields_text rows of the objects with a string too long for nfields_str, shaped as primeMany() reads them.
 	 *
 	 * @param ObjectType                     $type Object type.
 	 * @param array<int,array<string,mixed>> $rows Rows read from the other tables.
@@ -1035,7 +1035,7 @@ final class Store {
 	private function longText( ObjectType $type, array $rows ): array {
 		$ids = array();
 		foreach ( $rows as $r ) {
-			if ( 'nf_str' === $r['t'] && mb_strlen( (string) $r['value'] ) >= self::STR_MAX ) {
+			if ( 'nfields_str' === $r['t'] && mb_strlen( (string) $r['value'] ) >= self::STR_MAX ) {
 				$ids[ (int) $r['object_id'] ] = (int) $r['object_id'];
 			}
 		}
@@ -1043,7 +1043,7 @@ final class Store {
 			return array();
 		}
 		return $this->db->select(
-			'SELECT \'nf_text\' AS t, object_id, field_id, row_id, position, value FROM ' . $this->db->table( 'nf_text' ) . ' WHERE object_type = ? AND object_id IN (' . implode( ', ', array_fill( 0, count( $ids ), '?' ) ) . ')',
+			'SELECT \'nfields_text\' AS t, object_id, field_id, row_id, position, value FROM ' . $this->db->table( 'nfields_text' ) . ' WHERE object_type = ? AND object_id IN (' . implode( ', ', array_fill( 0, count( $ids ), '?' ) ) . ')',
 			array( $type->value, ...array_values( $ids ) )
 		);
 	}
@@ -1127,7 +1127,7 @@ final class Store {
 	 * @return string
 	 */
 	private function objectPrefix( ObjectType $type ): string {
-		return $this->db->table( 'nf_fields' ) . '|' . $type->value . '|';
+		return $this->db->table( 'nfields_fields' ) . '|' . $type->value . '|';
 	}
 
 	/**
@@ -1219,7 +1219,7 @@ final class Store {
 			$out    = array();
 			$prefix = $this->objectPrefix( $type );
 			foreach ( $ids as $id ) {
-				foreach ( $this->raw['nf_rows'][ $prefix . (int) $id ][ $field_id ] ?? array() as $r ) {
+				foreach ( $this->raw['nfields_rows'][ $prefix . (int) $id ][ $field_id ] ?? array() as $r ) {
 					$out[] = array(
 						'object_id' => (int) $id,
 						'row_id'    => $r['row_id'],
@@ -1230,7 +1230,7 @@ final class Store {
 		}
 		$this->sendPostponed();
 		return $this->db->select(
-			'SELECT object_id, row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND field_id = ? AND parent_row_id = 0 AND object_id IN (' . implode( ',', array_fill( 0, count( $ids ), '?' ) ) . ') ORDER BY object_id, row_order',
+			'SELECT object_id, row_id FROM ' . $this->db->table( 'nfields_rows' ) . ' WHERE object_type = ? AND field_id = ? AND parent_row_id = 0 AND object_id IN (' . implode( ',', array_fill( 0, count( $ids ), '?' ) ) . ') ORDER BY object_id, row_order',
 			array_merge( array( $type->value, $field_id ), array_values( $ids ) )
 		);
 	}
@@ -1251,7 +1251,7 @@ final class Store {
 	 * The top-level ancestor of a field.
 	 *
 	 * @param int                                 $fieldId Field ID.
-	 * @param array<int,array<string,mixed>>|null $rows    Rows of `nf_fields`, when the caller asks for many fields.
+	 * @param array<int,array<string,mixed>>|null $rows    Rows of `nfields_fields`, when the caller asks for many fields.
 	 * @return int
 	 */
 	private function topLevelOf( int $fieldId, ?array $rows = null ): int {
@@ -1279,7 +1279,7 @@ final class Store {
 			$this->forgetObject( $type, $id );
 		}
 		ValueCache::changed( $this->db, $type, $id );
-		do_action( 'nf/store/changed', $type->value, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/store/changed', $type->value, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
@@ -1346,7 +1346,7 @@ final class Store {
 	private function writeComposite( FieldDef $def, ObjectType $type, int $id, mixed $value, array $marker = array() ): void {
 		unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
 		if ( $this->hasOffType( $def ) ) {
-			$this->replaceRows( 'nf_json', $def, $type, $id, $marker );
+			$this->replaceRows( 'nfields_json', $def, $type, $id, $marker );
 		}
 		$this->writeGroup( $def, $type, $id, $value );
 	}
@@ -1387,7 +1387,7 @@ final class Store {
 			$rows = $this->withSpill( $def, $type, $id, $row_id, $rows );
 		}
 		if ( array() === $rows && $this->hasOffType( $def ) ) {
-			$json = $this->valueRows( 'nf_json', $type, $def->id, array( $id ), $row_id, 0 );
+			$json = $this->valueRows( 'nfields_json', $type, $def->id, array( $id ), $row_id, 0 );
 			if ( array() === $json ) {
 				$this->savedEmpty[ self::memoKey( $type, $id, $def ) ] = false;
 				return array();
@@ -1431,7 +1431,7 @@ final class Store {
 
 	/**
 	 * Field IDs that have held an off-type value: an array in a scalar field (an importer that writes arrays
-	 * into an ACF text field). Only these fields pay for the nf_json lookup on an empty read.
+	 * into an ACF text field). Only these fields pay for the nfields_json lookup on an empty read.
 	 *
 	 * @return array<int,true>
 	 */
@@ -1444,7 +1444,7 @@ final class Store {
 	}
 
 	/**
-	 * Whether a scalar field may have values in nf_json.
+	 * Whether a scalar field may have values in nfields_json.
 	 *
 	 * @param FieldDef $def Field.
 	 * @return bool
@@ -1454,7 +1454,7 @@ final class Store {
 	}
 
 	/**
-	 * Whether a value cannot go into the field's typed table and is kept in nf_json instead, as ACF returns it.
+	 * Whether a value cannot go into the field's typed table and is kept in nfields_json instead, as ACF returns it.
 	 *
 	 * @param FieldDef $def   Field.
 	 * @param mixed    $value Value.
@@ -1465,7 +1465,7 @@ final class Store {
 	}
 
 	/**
-	 * Whether a single-valued field may hold an array somewhere. Otherwise its rows in nf_json all stand for `''`, so
+	 * Whether a single-valued field may hold an array somewhere. Otherwise its rows in nfields_json all stand for `''`, so
 	 * a query can read them as that.
 	 *
 	 * @param BackendInterface $db      Backend.
@@ -1489,7 +1489,7 @@ final class Store {
 			$off = get_option( self::OFF_TYPE_OPTION, array() );
 			foreach ( is_array( $off ) ? $off : array() as $id ) {
 				$rows = $db->select(
-					'SELECT value FROM ' . $db->table( 'nf_json' ) . ' WHERE field_id = ? AND row_id = 0 AND value <> ? LIMIT 1',
+					'SELECT value FROM ' . $db->table( 'nfields_json' ) . ' WHERE field_id = ? AND row_id = 0 AND value <> ? LIMIT 1',
 					array( (int) $id, 'null' )
 				);
 				if ( array() !== $rows ) {
@@ -1520,13 +1520,13 @@ final class Store {
 	}
 
 	/**
-	 * Replace 191-char prefixes with the full value from nf_text.
+	 * Replace 191-char prefixes with the full value from nfields_text.
 	 *
 	 * @param FieldDef                       $def    Field.
 	 * @param ObjectType                     $type   Object type.
 	 * @param int                            $id     Object ID.
 	 * @param int                            $row_id Row ID.
-	 * @param array<int,array<string,mixed>> $rows   nf_str rows in position order.
+	 * @param array<int,array<string,mixed>> $rows   nfields_str rows in position order.
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function withSpill( FieldDef $def, ObjectType $type, int $id, int $row_id, array $rows ): array {
@@ -1540,7 +1540,7 @@ final class Store {
 		if ( ! $long ) {
 			return $rows;
 		}
-		$full = $this->valueRows( 'nf_text', $type, $def->id, array( $id ), $row_id );
+		$full = $this->valueRows( 'nfields_text', $type, $def->id, array( $id ), $row_id );
 		$by   = array();
 		foreach ( $full as $f ) {
 			$by[ (int) $f['position'] ] = $f['value'];
@@ -1567,12 +1567,12 @@ final class Store {
 			$this->markOffType( $def, true );
 		}
 		$stored = self::stored( $def, $value );
-		$this->replaceValues( $def, $type, $id, $stored, DataTable::Json === $def->table ? array() : ( $stored['nf_json'] ?? array() ) );
+		$this->replaceValues( $def, $type, $id, $stored, DataTable::Json === $def->table ? array() : ( $stored['nfields_json'] ?? array() ) );
 	}
 
 	/**
 	 * A value as it is stored: logical table => position => database value. Text over 191 characters has its start in
-	 * nf_str and all of it in nf_text; an array in a scalar field is in nf_json.
+	 * nfields_str and all of it in nfields_text; an array in a scalar field is in nfields_json.
 	 *
 	 * @param FieldDef $def   Field.
 	 * @param mixed    $value Scalar or list.
@@ -1580,15 +1580,15 @@ final class Store {
 	 */
 	private static function stored( FieldDef $def, mixed $value ): array {
 		if ( self::isOffType( $def, $value ) ) {
-			return array( 'nf_json' => array( DataTable::Json->toDb( $value ) ) );
+			return array( 'nfields_json' => array( DataTable::Json->toDb( $value ) ) );
 		}
 		$list = null === $value ? array() : ( $def->multi && is_array( $value ) ? array_values( $value ) : array( $value ) );
 		$out  = array();
 		foreach ( $list as $position => $v ) {
 			$db_value = $def->table->toDb( $v, true );
 			if ( DataTable::Str === $def->table && mb_strlen( (string) $db_value ) > self::STR_MAX ) {
-				$out['nf_text'][ $position ] = (string) $db_value;
-				$db_value                    = mb_substr( (string) $db_value, 0, self::STR_MAX );
+				$out['nfields_text'][ $position ] = (string) $db_value;
+				$db_value                         = mb_substr( (string) $db_value, 0, self::STR_MAX );
 			}
 			$out[ $def->table->table() ][ $position ] = $db_value;
 		}
@@ -1610,10 +1610,10 @@ final class Store {
 		$table = $def->table->table();
 		$this->replaceRows( $table, $def, $type, $id, $stored[ $table ] ?? array() );
 		if ( DataTable::Str === $def->table ) {
-			$this->replaceRows( 'nf_text', $def, $type, $id, $stored['nf_text'] ?? array() );
+			$this->replaceRows( 'nfields_text', $def, $type, $id, $stored['nfields_text'] ?? array() );
 		}
 		if ( $this->hasOffType( $def ) ) {
-			$this->replaceRows( 'nf_json', $def, $type, $id, $json );
+			$this->replaceRows( 'nfields_json', $def, $type, $id, $json );
 		}
 	}
 
@@ -1674,7 +1674,7 @@ final class Store {
 		$send = function (): void {
 			$this->sendPostponed();
 		};
-		add_action( 'nf/query/before', $send, 1, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/query/before', $send, 1, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_action( 'switch_blog', $send, 1, 0 );
 		add_action( 'shutdown', $send, 0, 0 );
 		$this->group = array( $type, $id, $this->objectKey( $type, $id ) );
@@ -1688,7 +1688,7 @@ final class Store {
 					ValueCache::changed( $this->db, $type, $id ); // The marker of a long save may have run out before its values were sent.
 				}
 				$this->group = null;
-				remove_action( 'nf/query/before', $send, 1 );
+				remove_action( 'nfields/query/before', $send, 1 );
 				remove_action( 'switch_blog', $send, 1 );
 				remove_action( 'shutdown', $send, 0 );
 			}
@@ -1739,7 +1739,7 @@ final class Store {
 				try {
 					$this->run( $this->merged( $type, $id, array( $key => $write ) ) );
 				} catch ( \Throwable $e ) {
-					do_action( 'nf/meta/error', $e, $this->nameOf( $write[1] ), $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+					do_action( 'nfields/meta/error', $e, $this->nameOf( $write[1] ), $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 				}
 			}
 			$this->changed( $type, $id );
@@ -1867,7 +1867,7 @@ final class Store {
 	 * @param array<int,array{0:string,1:array<int,int|string>}> $statements Statements, in order.
 	 * @return bool True when the statements ran, false when they were queued.
 	 * @throws \Throwable When the write fails and cannot be queued.
-	 * @throws \NF\Outbox\OutboxUnavailableException When an entry for the object waits and this write cannot join it.
+	 * @throws \NFields\Outbox\OutboxUnavailableException When an entry for the object waits and this write cannot join it.
 	 */
 	private function apply( ObjectType $type, int $id, array $statements ): bool {
 		if ( $this->grouped( $type, $id ) ) {
@@ -1879,7 +1879,7 @@ final class Store {
 				return false;
 			}
 			// Writing now would overtake the waiting entry, whose replay would then restore the older value.
-			throw new \NF\Outbox\OutboxUnavailableException( 'NF could not queue this write behind an earlier one that is waiting for PostgreSQL.' );
+			throw new \NFields\Outbox\OutboxUnavailableException( 'NF could not queue this write behind an earlier one that is waiting for PostgreSQL.' );
 		}
 		try {
 			if ( 1 === count( $statements ) ) {
@@ -1932,8 +1932,8 @@ final class Store {
 			$outbox->recordFailure( $entry, $reason );
 			update_option( OutboxStore::QUEUED_OPTION, 1, false );
 		}
-		\NF\Outbox\OutboxCron::schedule( \NF\Outbox\OutboxReplayer::delay( 1 ) );
-		do_action( 'nf/outbox/queued', $entry, $type->value, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		\NFields\Outbox\OutboxCron::schedule( \NFields\Outbox\OutboxReplayer::delay( 1 ) );
+		do_action( 'nfields/outbox/queued', $entry, $type->value, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return true;
 	}
 
@@ -1981,7 +1981,7 @@ final class Store {
 	 * @return void
 	 */
 	private function replaceRows( string $table, FieldDef $def, ObjectType $type, int $id, array $values ): void {
-		$data = DataTable::from( substr( $table, 3 ) );
+		$data = DataTable::from( substr( $table, strlen( 'nfields_' ) ) );
 		$keys = array( $type->value, $id, $def->id, 0 );
 		$held = null;
 		if ( $this->isPrimed( $type, $id ) ) {
@@ -2127,7 +2127,7 @@ final class Store {
 			return false;
 		}
 		$okey    = $this->objectKey( $type, $id );
-		$row_ids = array_column( $this->raw['nf_rows'][ $okey ][ $def->id ] ?? array(), 'row_id' );
+		$row_ids = array_column( $this->raw['nfields_rows'][ $okey ][ $def->id ] ?? array(), 'row_id' );
 		if ( count( $row_ids ) !== count( $values ) ) {
 			return false;
 		}
@@ -2135,7 +2135,7 @@ final class Store {
 		$held  = array();
 		foreach ( $this->fields->children( $def->id ) as $sub ) {
 			foreach ( array_keys( $this->raw ) as $table ) {
-				foreach ( 'nf_rows' === $table ? array() : ( $this->raw[ $table ][ $okey ][ $sub->id ] ?? array() ) as $r ) {
+				foreach ( 'nfields_rows' === $table ? array() : ( $this->raw[ $table ][ $okey ][ $sub->id ] ?? array() ) as $r ) {
 					if ( isset( $order[ $r['row_id'] ] ) ) {
 						$held[ "{$table}|{$order[ $r['row_id'] ]}|{$sub->id}|{$r['position']}" ] = (string) $r['value'];
 					}
@@ -2145,7 +2145,7 @@ final class Store {
 		$cells = 0;
 		foreach ( $values as $row => $tables ) {
 			foreach ( $tables as $table => $list ) {
-				$data = DataTable::from( substr( $table, 3 ) );
+				$data = DataTable::from( substr( $table, strlen( 'nfields_' ) ) );
 				foreach ( $list as list( $field_id, $position, $value ) ) {
 					++$cells;
 					$text = self::canonical( $data, $value );
@@ -2175,12 +2175,12 @@ final class Store {
 		$okey = $this->objectKey( $type, $id );
 		$new  = array();
 		foreach ( $values as $order => $tables ) {
-			$new['nf_rows'][ $def->id ][] = array(
+			$new['nfields_rows'][ $def->id ][] = array(
 				'row_id'    => $row_ids[ $order ],
 				'row_order' => $order,
 			);
 			foreach ( $tables as $table => $list ) {
-				$data = DataTable::from( substr( $table, 3 ) );
+				$data = DataTable::from( substr( $table, strlen( 'nfields_' ) ) );
 				foreach ( $list as list( $field_id, $position, $value ) ) {
 					$text = self::canonical( $data, $value );
 					if ( null === $text ) {
@@ -2255,13 +2255,13 @@ final class Store {
 	private function deleteRows( FieldDef $def, ObjectType $type, int $id ): void {
 		if ( isset( $this->emptyRowIds()[ $def->id ] ) ) {
 			$this->db->execute(
-				'DELETE FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = 0',
+				'DELETE FROM ' . $this->db->table( 'nfields_json' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND row_id = 0',
 				array( $type->value, $id, $def->id )
 			);
 		}
 		unset( $this->savedEmpty[ self::memoKey( $type, $id, $def ) ] );
 		$rows = $this->db->select(
-			'SELECT row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ?',
+			'SELECT row_id FROM ' . $this->db->table( 'nfields_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ?',
 			array( $type->value, $id, $def->id )
 		);
 		if ( array() === $rows ) {
@@ -2280,7 +2280,7 @@ final class Store {
 				if ( DataTable::Str === $sub->table && ! isset( $seen['text'] ) ) {
 					$seen['text'] = true;
 					$this->db->execute(
-						'DELETE FROM ' . $this->db->table( 'nf_text' ) . ' WHERE object_type = ? AND object_id = ? AND row_id IN (' . $marks . ')',
+						'DELETE FROM ' . $this->db->table( 'nfields_text' ) . ' WHERE object_type = ? AND object_id = ? AND row_id IN (' . $marks . ')',
 						array_merge( array( $type->value, $id ), $ids )
 					);
 				}
@@ -2290,13 +2290,13 @@ final class Store {
 			if ( $this->hasOffType( $sub ) && ! isset( $seen['json'] ) ) {
 				$seen['json'] = true;
 				$this->db->execute(
-					'DELETE FROM ' . $this->db->table( 'nf_json' ) . ' WHERE object_type = ? AND object_id = ? AND row_id IN (' . $marks . ')',
+					'DELETE FROM ' . $this->db->table( 'nfields_json' ) . ' WHERE object_type = ? AND object_id = ? AND row_id IN (' . $marks . ')',
 					array_merge( array( $type->value, $id ), $ids )
 				);
 			}
 		}
 		$this->db->execute(
-			'DELETE FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ?',
+			'DELETE FROM ' . $this->db->table( 'nfields_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ?',
 			array( $type->value, $id, $def->id )
 		);
 	}

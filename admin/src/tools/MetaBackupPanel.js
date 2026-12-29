@@ -11,12 +11,12 @@ import {
 	takenText,
 } from './metaBackupHelpers';
 
-const PATH = '/nf/v1/admin/tools/meta-backups';
+const PATH = '/nfields/v1/admin/tools/meta-backups';
 
 function Skipped( { result } ) {
 	return (
-		<div className="nf-tools__job nf-tools__job--warning">
-			<p className="nf-tools__status">{ restoreText( result ) }</p>
+		<div className="nfields-tools__job nfields-tools__job--warning">
+			<p className="nfields-tools__status">{ restoreText( result ) }</p>
 			<ul>
 				{ result.skipped.map( ( row, index ) => (
 					<li key={ index }>
@@ -31,7 +31,7 @@ function Skipped( { result } ) {
 				) ) }
 			</ul>
 			{ result.skipped_total > result.skipped.length && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ sprintf(
 						/* translators: 1: rows shown, 2: total. */
 						__(
@@ -74,7 +74,7 @@ export default function MetaBackupPanel() {
 				data: { collection },
 			} );
 			if ( ! isBackupList( data?.backups ) ) {
-				throw new Error( 'nf_bad_list' );
+				throw new Error( 'nfields_bad_list' );
 			}
 			setList( data.backups );
 			const message =
@@ -134,7 +134,7 @@ export default function MetaBackupPanel() {
 	let body;
 	if ( failed ) {
 		body = (
-			<p className="nf-muted" role="alert">
+			<p className="nfields-muted" role="alert">
 				{ __(
 					'The backups could not be loaded. Reload the page to try again.',
 					'normalized-fields'
@@ -147,25 +147,25 @@ export default function MetaBackupPanel() {
 		body = (
 			<>
 				{ list.length > 0 && (
-					<ul className="nf-tools__cards">
+					<ul className="nfields-tools__cards">
 						{ list.map( ( item ) => (
 							<li
 								key={ item.collection }
-								className="nf-card nf-tools__card"
+								className="nfields-card nfields-tools__card"
 							>
-								<div className="nf-tools__head">
-									<h3 className="nf-tools__subtitle">
+								<div className="nfields-tools__head">
+									<h3 className="nfields-tools__subtitle">
 										{ item.title || (
 											<code>{ item.collection }</code>
 										) }
 									</h3>
 									{ item.title && (
-										<code className="nf-muted">
+										<code className="nfields-muted">
 											{ item.collection }
 										</code>
 									) }
 								</div>
-								<p className="nf-muted">
+								<p className="nfields-muted">
 									{ sprintf(
 										/* translators: %d: number of meta rows. */
 										_n(
@@ -179,7 +179,7 @@ export default function MetaBackupPanel() {
 									{ takenText( item ) &&
 										' · ' + takenText( item ) }
 								</p>
-								<div className="nf-tools__row">
+								<div className="nfields-tools__row">
 									<Button
 										aria-label={ sprintf(
 											/* translators: %s: collection title or key. */
@@ -233,14 +233,17 @@ export default function MetaBackupPanel() {
 
 	return (
 		<section
-			className="nf-card nf-tools__panel"
-			aria-labelledby="nf-tools-metabackup"
+			className="nfields-card nfields-tools__panel"
+			aria-labelledby="nfields-tools-metabackup"
 			aria-busy={ ! list && ! failed }
 		>
-			<h2 id="nf-tools-metabackup" className="nf-settings__title">
+			<h2
+				id="nfields-tools-metabackup"
+				className="nfields-settings__title"
+			>
 				{ __( 'Meta backups', 'normalized-fields' ) }
 			</h2>
-			<p className="nf-muted">
+			<p className="nfields-muted">
 				{ __(
 					'When a collection goes standalone, its ACF values are taken out of the WordPress meta tables and kept here. Restore puts them back as they were, for when the collection goes back to ACF; while it is standalone, NF does not read them. A row is skipped when its key has a value again. Delete removes them for good.',
 					'normalized-fields'

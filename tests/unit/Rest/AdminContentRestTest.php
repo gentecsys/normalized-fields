@@ -1,13 +1,13 @@
 <?php
 /**
- * `nf/v1/admin/tools/content/import` (WP 4.6f).
+ * `nfields/v1/admin/tools/content/import` (WP 4.6f).
  *
  * @package NF
  */
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, NormalizedArrays, Universal.WhiteSpace.PrecisionAlignment, PEAR.Functions.FunctionCallSignature, Generic.Formatting.MultipleStatementAlignment
 
-use NF\Rest\AdminContentController;
+use NFields\Rest\AdminContentController;
 
 /**
  * Upload, preview and permissions.
@@ -26,7 +26,7 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	 */
 	public function set_up(): void {
 		parent::set_up();
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION );
 		if ( ! class_exists( \ZipArchive::class ) ) {
 			$this->markTestSkipped( 'The zip extension is missing.' );
 		}
@@ -54,7 +54,7 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	 * @return string Path.
 	 */
 	private function zip( array $entries ): string {
-		$path = trailingslashit( get_temp_dir() ) . 'nf-test-' . wp_generate_password( 8, false ) . '.zip';
+		$path = trailingslashit( get_temp_dir() ) . 'nfields-test-' . wp_generate_password( 8, false ) . '.zip';
 		$zip  = new \ZipArchive();
 		$zip->open( $path, \ZipArchive::CREATE );
 		foreach ( $entries as $name => $content ) {
@@ -84,7 +84,7 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	 * @return WP_REST_Response
 	 */
 	private function call( ?string $path, array $query = array() ): WP_REST_Response {
-		$request = new WP_REST_Request( 'POST', '/nf/v1/admin/tools/content/import' );
+		$request = new WP_REST_Request( 'POST', '/nfields/v1/admin/tools/content/import' );
 		$request->set_body_params( $query );
 		if ( null !== $path ) {
 			$request->set_file_params(
@@ -116,20 +116,20 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	 */
 	public function test_refusals(): void {
 		$this->assertSame( 400, $this->call( null )->get_status() );
-		$good = $this->zip( array( 'manifest.json' => '{"nf_content_version":1}' ) );
+		$good = $this->zip( array( 'manifest.json' => '{"nfields_content_version":1}' ) );
 		$this->assertSame( 400, $this->call( $good, array( 'types' => 'post,bogus' ) )->get_status() );
 		$bad      = $this->zip( array( 'readme.txt' => 'x' ) );
 		$response = $this->call( $bad );
 		$this->assertSame( 422, $response->get_status() );
-		$this->assertSame( 'nf_content_invalid', $response->get_data()['code'] );
+		$this->assertSame( 'nfields_content_invalid', $response->get_data()['code'] );
 	}
 
 	/**
 	 * A schema that is behind blocks the import.
 	 */
 	public function test_schema_behind(): void {
-		update_option( \NF\Install\Upgrader::OPTION, 1 );
-		$good = $this->zip( array( 'manifest.json' => '{"nf_content_version":1}' ) );
+		update_option( \NFields\Install\Upgrader::OPTION, 1 );
+		$good = $this->zip( array( 'manifest.json' => '{"nfields_content_version":1}' ) );
 		$this->assertSame( 409, $this->call( $good )->get_status() );
 	}
 
@@ -137,11 +137,11 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	 * A package is matched by default as a dry run, and nothing is written.
 	 */
 	public function test_dry_run_is_the_default(): void {
-		$post = self::factory()->post->create( array( 'post_name' => 'nf-content-rest' ) );
+		$post = self::factory()->post->create( array( 'post_name' => 'nfields-content-rest' ) );
 		$zip  = $this->zip(
 			array(
-				'manifest.json'   => '{"nf_content_version":1}',
-				'manifest.ndjson' => wp_json_encode( array( 't' => 'post', 'id' => 900, 'slug' => 'nf-content-rest', 'type' => 'post', 'guid' => get_post_field( 'guid', $post ) ) ) . "\n",
+				'manifest.json'   => '{"nfields_content_version":1}',
+				'manifest.ndjson' => wp_json_encode( array( 't' => 'post', 'id' => 900, 'slug' => 'nfields-content-rest', 'type' => 'post', 'guid' => get_post_field( 'guid', $post ) ) ) . "\n",
 			)
 		);
 		$response = $this->call( $zip );
@@ -157,12 +157,12 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	 * The dry_run flag is read from the form value.
 	 */
 	public function test_dry_run_flag_values(): void {
-		self::factory()->post->create( array( 'post_name' => 'nf-content-flag' ) );
+		self::factory()->post->create( array( 'post_name' => 'nfields-content-flag' ) );
 		$zip = $this->zip(
 			array(
-				'manifest.json'       => '{"nf_content_version":1}',
-				'manifest.ndjson'     => wp_json_encode( array( 't' => 'post', 'id' => 901, 'slug' => 'nf-content-flag', 'type' => 'post' ) ) . "\n",
-				'values-posts.ndjson' => wp_json_encode( array( 'id' => 901, 'values' => array( 'nf_no_such_field_rest' => 'x' ) ) ) . "\n",
+				'manifest.json'       => '{"nfields_content_version":1}',
+				'manifest.ndjson'     => wp_json_encode( array( 't' => 'post', 'id' => 901, 'slug' => 'nfields-content-flag', 'type' => 'post' ) ) . "\n",
+				'values-posts.ndjson' => wp_json_encode( array( 'id' => 901, 'values' => array( 'nfields_no_such_field_rest' => 'x' ) ) ) . "\n",
 			)
 		);
 		foreach ( array( '1', 'true' ) as $flag ) {
@@ -180,13 +180,13 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	 * refused while ACF is active), and without it the report has neither.
 	 */
 	public function test_definitions_flag(): void {
-		$zip   = $this->zip( array( 'manifest.json' => '{"nf_content_version":1}' ) );
+		$zip   = $this->zip( array( 'manifest.json' => '{"nfields_content_version":1}' ) );
 		$plain = $this->call( $zip )->get_data();
 		$this->networkAdmin();
 		$this->assertArrayNotHasKey( 'collections', $plain );
 		$this->assertArrayNotHasKey( 'definitions', $plain );
 		$response = $this->call( $zip, array( 'definitions' => '1' ) );
-		if ( ! \NF\Plugin::standalone() ) {
+		if ( ! \NFields\Plugin::standalone() ) {
 			$this->assertSame( 409, $response->get_status() );
 			return;
 		}
@@ -204,13 +204,13 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		if ( ! is_multisite() ) {
 			$this->markTestSkipped( 'Multisite only.' );
 		}
-		$zip = $this->zip( array( 'manifest.json' => '{"nf_content_version":1}' ) );
+		$zip = $this->zip( array( 'manifest.json' => '{"nfields_content_version":1}' ) );
 		$this->assertSame( 403, $this->call( $zip, array( 'definitions' => '1' ) )->get_status() );
 		$this->assertSame( 200, $this->call( $zip )->get_status() );
 		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		grant_super_admin( $admin );
 		wp_set_current_user( $admin );
-		if ( \NF\Plugin::standalone() ) {
+		if ( \NFields\Plugin::standalone() ) {
 			$this->assertSame( 200, $this->call( $zip, array( 'definitions' => '1' ) )->get_status() );
 		}
 	}
@@ -224,8 +224,8 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	private function schemaZip( bool $valid = true ): string {
 		$schema = wp_json_encode(
 			array(
-				'nf_schema_version' => 1,
-				'collections'       => array(
+				'nfields_schema_version' => 1,
+				'collections'            => array(
 					array(
 						'key'      => 'group_restpkg1',
 						'title'    => 'Rest package',
@@ -237,7 +237,7 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		);
 		return $this->zip(
 			array(
-				'manifest.json' => '{"nf_content_version":1}',
+				'manifest.json' => '{"nfields_content_version":1}',
 				'schema.json'   => $valid ? (string) $schema : '{not json',
 			)
 		);
@@ -247,11 +247,11 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	 * A dry run counts the package's collections and stores nothing; a real run stores them in the same request.
 	 */
 	public function test_definitions_import_applies_collections(): void {
-		if ( ! \NF\Plugin::standalone() ) {
+		if ( ! \NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'Definitions are imported only without ACF.' );
 		}
 		$this->networkAdmin();
-		$repo = new \NF\Collections\CollectionRepository();
+		$repo = new \NFields\Collections\CollectionRepository();
 		$zip  = $this->schemaZip();
 		$dry  = $this->call( $zip, array( 'definitions' => '1' ) )->get_data();
 		$this->assertTrue( $dry['collections']['found'] );
@@ -269,13 +269,13 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	 * A schema.json that cannot be read stops the import with 422 and writes nothing.
 	 */
 	public function test_definitions_import_refuses_a_bad_schema(): void {
-		if ( ! \NF\Plugin::standalone() ) {
+		if ( ! \NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'Definitions are imported only without ACF.' );
 		}
 		$this->networkAdmin();
 		$response = $this->call( $this->schemaZip( false ), array( 'definitions' => '1', 'dry_run' => '0' ) );
 		$this->assertSame( 422, $response->get_status() );
-		$this->assertArrayNotHasKey( 'group_restpkg1', ( new \NF\Collections\CollectionRepository() )->all() );
+		$this->assertArrayNotHasKey( 'group_restpkg1', ( new \NFields\Collections\CollectionRepository() )->all() );
 	}
 
 	/**
@@ -283,15 +283,15 @@ class AdminContentRestTest extends WP_UnitTestCase {
 	 * are not is_admin(), so the field registration cannot wait for the next admin page load).
 	 */
 	public function test_definitions_import_writes_values_of_new_collections(): void {
-		if ( ! \NF\Plugin::standalone() ) {
+		if ( ! \NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'Definitions are imported only without ACF.' );
 		}
 		$this->networkAdmin();
-		$post   = self::factory()->post->create( array( 'post_name' => 'nf-restpkg-values' ) );
+		$post   = self::factory()->post->create( array( 'post_name' => 'nfields-restpkg-values' ) );
 		$schema = wp_json_encode(
 			array(
-				'nf_schema_version' => 1,
-				'collections'       => array(
+				'nfields_schema_version' => 1,
+				'collections'            => array(
 					array(
 						'key'      => 'group_restpkg2',
 						'title'    => 'Rest package values',
@@ -303,9 +303,9 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		);
 		$zip    = $this->zip(
 			array(
-				'manifest.json'       => '{"nf_content_version":1}',
+				'manifest.json'       => '{"nfields_content_version":1}',
 				'schema.json'         => (string) $schema,
-				'manifest.ndjson'     => wp_json_encode( array( 't' => 'post', 'id' => 902, 'slug' => 'nf-restpkg-values', 'type' => 'post', 'guid' => get_post_field( 'guid', $post ) ) ) . "\n",
+				'manifest.ndjson'     => wp_json_encode( array( 't' => 'post', 'id' => 902, 'slug' => 'nfields-restpkg-values', 'type' => 'post', 'guid' => get_post_field( 'guid', $post ) ) ) . "\n",
 				'values-posts.ndjson' => wp_json_encode( array( 'id' => 902, 'values' => array( 'restpkg2_a' => 'from the package' ) ) ) . "\n",
 			)
 		);
@@ -315,22 +315,22 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $real->get_status() );
 		$this->assertSame( 1, $real->get_data()['written'] );
 		$this->assertSame( array(), $real->get_data()['skipped_fields'] );
-		$this->assertSame( 'from the package', \NF\Plugin::store()->get( \NF\Storage\ObjectType::Post, $post, 'field_restpkg2_a' ) );
-		( new \NF\Collections\CollectionRepository() )->delete( 'group_restpkg2' );
+		$this->assertSame( 'from the package', \NFields\Plugin::store()->get( \NFields\Storage\ObjectType::Post, $post, 'field_restpkg2_a' ) );
+		( new \NFields\Collections\CollectionRepository() )->delete( 'group_restpkg2' );
 	}
 
 	/**
 	 * A bad definitions.json stops a full import before the collections are written.
 	 */
 	public function test_definitions_import_checks_definitions_before_collections(): void {
-		if ( ! \NF\Plugin::standalone() ) {
+		if ( ! \NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'Definitions are imported only without ACF.' );
 		}
 		$this->networkAdmin();
 		$schema = wp_json_encode(
 			array(
-				'nf_schema_version' => 1,
-				'collections'       => array(
+				'nfields_schema_version' => 1,
+				'collections'            => array(
 					array(
 						'key'      => 'group_restpkg3',
 						'title'    => 'Rest package order',
@@ -342,13 +342,13 @@ class AdminContentRestTest extends WP_UnitTestCase {
 		);
 		$zip    = $this->zip(
 			array(
-				'manifest.json'    => '{"nf_content_version":1}',
+				'manifest.json'    => '{"nfields_content_version":1}',
 				'schema.json'      => (string) $schema,
 				'definitions.json' => '{not json',
 			)
 		);
 		$response = $this->call( $zip, array( 'definitions' => '1', 'dry_run' => '0' ) );
 		$this->assertSame( 422, $response->get_status() );
-		$this->assertArrayNotHasKey( 'group_restpkg3', ( new \NF\Collections\CollectionRepository() )->all(), 'Nothing is written when a definition is refused.' );
+		$this->assertArrayNotHasKey( 'group_restpkg3', ( new \NFields\Collections\CollectionRepository() )->all(), 'Nothing is written when a definition is refused.' );
 	}
 }

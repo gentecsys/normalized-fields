@@ -46,7 +46,9 @@ export const actionsFor = ( view ) => {
 	const ended = view.status === 'done' || view.status === 'failed';
 	return {
 		pause: isWorking( view ),
-		resume: view.paused || ( ended && view.stopped.startsWith( 'nf_ai_' ) ),
+		resume:
+			view.paused ||
+			( ended && view.stopped.startsWith( 'nfields_ai_' ) ),
 		undo: ended && view.can_undo,
 	};
 };

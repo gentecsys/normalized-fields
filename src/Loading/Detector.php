@@ -7,16 +7,16 @@
 
 declare(strict_types=1);
 
-namespace NF\Loading;
+namespace NFields\Loading;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Counts field loads that hit one object only. When the same field is read for more than THRESHOLD
- * different objects one at a time, it fires `nf/debug/n_plus_one` once for that field. Active only in
- * debug mode: WP_DEBUG, Query Monitor for a user who may view it, or the `nf/debug/enabled` filter.
+ * different objects one at a time, it fires `nfields/debug/n_plus_one` once for that field. Active only in
+ * debug mode: WP_DEBUG, Query Monitor for a user who may view it, or the `nfields/debug/enabled` filter.
  *
- * Counts last for the whole request. They are not cleared by `nf/loading/flush` (chunks, switch_blog), so a
+ * Counts last for the whole request. They are not cleared by `nfields/loading/flush` (chunks, switch_blog), so a
  * loop that flushes between reads is still caught and still reported once.
  */
 final class Detector {
@@ -62,7 +62,7 @@ final class Detector {
 			return $this->enabled;
 		}
 		$on = ( defined( 'WP_DEBUG' ) && WP_DEBUG ) || self::queryMonitorActive();
-		$on = (bool) apply_filters( 'nf/debug/enabled', $on ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$on = (bool) apply_filters( 'nfields/debug/enabled', $on ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		if ( did_action( 'init' ) ) {
 			$this->enabled = $on;
 		}
@@ -99,11 +99,11 @@ final class Detector {
 		 *                       plus 'trail', the first few such frames as array( 'file' => ..., 'line' => ... ).
 		 * @param string $kind   'value' for a field value, 'rows' for Series rows.
 		 */
-		do_action( 'nf/debug/n_plus_one', $field, $count, $this->caller(), $kind ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/debug/n_plus_one', $field, $count, $this->caller(), $kind ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
 	/**
-	 * Forget counts and reports (a new request scope). Not called on `nf/loading/flush`.
+	 * Forget counts and reports (a new request scope). Not called on `nfields/loading/flush`.
 	 *
 	 * @return void
 	 */

@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Admin;
+namespace NFields\Admin;
 
 defined( 'ABSPATH' ) || exit;
 

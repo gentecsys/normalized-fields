@@ -5,17 +5,17 @@
  * @package NF
  */
 
-use NF\Core\Jobs\CountRecomputeJob;
-use NF\Core\Jobs\JobRunner;
-use NF\Pivot\Pivot;
-use NF\Query\CountCache;
-use NF\Query\CountRecompute;
-use NF\Query\CountTable;
-use NF\Query\QueryContext;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Core\Jobs\CountRecomputeJob;
+use NFields\Core\Jobs\JobRunner;
+use NFields\Pivot\Pivot;
+use NFields\Query\CountCache;
+use NFields\Query\CountRecompute;
+use NFields\Query\CountTable;
+use NFields\Query\QueryContext;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Declared combinations are counted into the caches by a job, with no logged-in user.
@@ -25,7 +25,7 @@ class CountRecomputeTest extends WP_UnitTestCase {
 	/**
 	 * Post type.
 	 */
-	private const TYPE = 'nf_rc_event';
+	private const TYPE = 'nfields_rc_event';
 
 	/**
 	 * Store.
@@ -69,12 +69,12 @@ class CountRecomputeTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t34d%' ) );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_count_cache' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t34d%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_count_cache' ) );
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( 'field_t34d_price', 'rcprice', DataTable::Int );
@@ -83,20 +83,20 @@ class CountRecomputeTest extends WP_UnitTestCase {
 		$this->pivot_id = $this->pivot->setId( ObjectType::Post, self::TYPE );
 		$this->pivot->assignSlot( $this->pivot_id, 'field_t34d_price', 'i1' );
 		$this->context = new QueryContext( $db, $this->pivot, $this->pivot->dictionary() );
-		add_filter( 'nf/count/combinations', array( $this, 'combos' ), 10, 2 );
+		add_filter( 'nfields/count/combinations', array( $this, 'combos' ), 10, 2 );
 	}
 
 	/**
 	 * Clean up.
 	 */
 	public function tear_down() {
-		remove_filter( 'nf/count/combinations', array( $this, 'combos' ), 10 );
+		remove_filter( 'nfields/count/combinations', array( $this, 'combos' ), 10 );
 		foreach ( $this->ids as $id ) {
 			$this->store->deleteObject( ObjectType::Post, $id );
 			wp_delete_post( $id, true );
 		}
-		$db = nf_db();
-		foreach ( array( 'nf_pivot', 'nf_row_pivot', 'nf_pivot_slots' ) as $t ) {
+		$db = nfields_db();
+		foreach ( array( 'nfields_pivot', 'nfields_row_pivot', 'nfields_pivot_slots' ) as $t ) {
 			$db->execute( 'DELETE FROM ' . $db->table( $t ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		}
 		parent::tear_down();
@@ -133,7 +133,7 @@ class CountRecomputeTest extends WP_UnitTestCase {
 	 * Job under test.
 	 */
 	private function job(): CountRecomputeJob {
-		return new CountRecomputeJob( nf_db(), fn() => $this->context );
+		return new CountRecomputeJob( nfields_db(), fn() => $this->context );
 	}
 
 	/**
@@ -147,8 +147,8 @@ class CountRecomputeTest extends WP_UnitTestCase {
 		$state = $job->step( $job->init( array( 'pivot_id' => $this->pivot_id ) ) );
 		$this->assertTrue( $state['done'] );
 		$this->assertSame( 1, $state['counted'], 'The unknown field is skipped.' );
-		$db   = nf_db();
-		$rows = $db->select( 'SELECT n FROM ' . $db->table( 'nf_count_cache' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
+		$db   = nfields_db();
+		$rows = $db->select( 'SELECT n FROM ' . $db->table( 'nfields_count_cache' ) . ' WHERE pivot_id = ?', array( $this->pivot_id ) );
 		$this->assertCount( 1, $rows );
 		$this->assertSame( 1, (int) $rows[0]['n'] );
 	}
@@ -181,7 +181,7 @@ class CountRecomputeTest extends WP_UnitTestCase {
 	 * A set with no declared combinations queues nothing.
 	 */
 	public function test_trigger_ignores_undeclared_set(): void {
-		remove_filter( 'nf/count/combinations', array( $this, 'combos' ), 10 );
+		remove_filter( 'nfields/count/combinations', array( $this, 'combos' ), 10 );
 		$jobs = new JobRunner( array( $this->job() ) );
 		$id   = JobRunner::idFor( 'count_recompute', array( 'pivot_id' => $this->pivot_id ) );
 		delete_option( JobRunner::OPTION_PREFIX . sanitize_key( $id ) ); // Earlier saves in other tests may have queued it.

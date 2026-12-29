@@ -8,12 +8,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Acf\MetaInterceptor;
-use NF\Core\Ownership;
-use NF\Plugin;
-use NF\Storage\ObjectType;
+use NFields\Acf\MetaInterceptor;
+use NFields\Core\Ownership;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
 use PHPUnit\Framework\TestCase;
 
 final class NfScenarioNativeTest extends TestCase {
@@ -33,7 +33,7 @@ final class NfScenarioNativeTest extends TestCase {
 			$id          = (int) wp_insert_post(
 				array(
 					'post_title'  => "Native {$n}",
-					'post_type'   => \NF\Bench\Dataset::POST_TYPE,
+					'post_type'   => \NFields\Bench\Dataset::POST_TYPE,
 					'post_status' => 'publish',
 				)
 			);
@@ -51,12 +51,12 @@ final class NfScenarioNativeTest extends TestCase {
 		wp_cache_flush();
 	}
 
-	public function test_nf_query_corpus_and_bulk_meta_loads(): void {
+	public function test_nfields_query_corpus_and_bulk_meta_loads(): void {
 		$this->assertEquals( ScenarioCorpus::expected_query_results( self::$ids ), ScenarioCorpus::query_results( self::$ids ) );
 		$this->assertSame( array(), ScenarioCorpus::bulk_loaded_keys( self::$ids ), 'A bulk meta cache load brings in no NF-owned key.' );
 	}
 
-	public function test_corpus_reads_from_nf_without_postmeta(): void {
+	public function test_corpus_reads_from_nfields_without_postmeta(): void {
 		$this->assertSame( 0, ScenarioCorpus::postmeta_rows( self::$ids ), 'A native site stores no corpus rows in wp_postmeta.' );
 
 		$interceptor = new MetaInterceptor( Plugin::store(), Plugin::db(), static fn(): bool => true );

@@ -7,13 +7,13 @@
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing
 
-use NF\Compat\AdapterInterface;
-use NF\Compat\AdapterRegistry;
+use NFields\Compat\AdapterInterface;
+use NFields\Compat\AdapterRegistry;
 
 /**
  * Adapters switch on only when the target is active and not disabled.
  *
- * @covers \NF\Compat\AdapterRegistry
+ * @covers \NFields\Compat\AdapterRegistry
  */
 class AdapterRegistryTest extends WP_UnitTestCase {
 
@@ -59,7 +59,7 @@ class AdapterRegistryTest extends WP_UnitTestCase {
 
 	public function test_filter_adds_adapters(): void {
 		$extra = $this->adapter( 'x', true );
-		add_filter( 'nf/compat/adapters', static fn(): array => array( $extra, 'junk' ) );
+		add_filter( 'nfields/compat/adapters', static fn(): array => array( $extra, 'junk' ) );
 		$reg = new AdapterRegistry();
 		$reg->register();
 		$this->assertSame( array( 'x' ), $reg->active() );

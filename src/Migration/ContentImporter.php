@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
-use NF\Acf\TypeMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\TypeMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -59,10 +59,10 @@ final class ContentImporter {
 	public function import( string $dir, array $types = array(), bool $dryRun = false, bool $kses = false ): array {
 		$dir  = rtrim( $dir, '/\\' );
 		$meta = json_decode( (string) @file_get_contents( $dir . '/manifest.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents,WordPress.PHP.NoSilencedErrors.Discouraged
-		if ( ! is_array( $meta ) || ! isset( $meta['nf_content_version'] ) ) {
-			throw new \RuntimeException( 'This is not a Normalized Fields content package (its manifest.json is missing). Export one on the other site (Normalized Fields › Tools, or wp nf content export).' );
+		if ( ! is_array( $meta ) || ! isset( $meta['nfields_content_version'] ) ) {
+			throw new \RuntimeException( 'This is not a Normalized Fields content package (its manifest.json is missing). Export one on the other site (Normalized Fields › Tools, or wp nfields content export).' );
 		}
-		if ( (int) $meta['nf_content_version'] > ContentExporter::VERSION ) {
+		if ( (int) $meta['nfields_content_version'] > ContentExporter::VERSION ) {
 			throw new \RuntimeException( 'This package is from a newer version of the plugin.' );
 		}
 		$types = array() === $types ? array_keys( ContentExporter::TYPES ) : array_values( array_intersect( array_keys( ContentExporter::TYPES ), $types ) );

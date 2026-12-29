@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * Checks a submitted number or range value against the field's `min` and `max`, with ACF's wording.

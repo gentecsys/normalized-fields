@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace NF\Storage;
+namespace NFields\Storage;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Sorts Series rows by a sub-field, a linked post's post_date or a registered callback.
  *
- * Pure apart from the optional post-date lookup and the `nf/repeater/sort_rows` filter.
+ * Pure apart from the optional post-date lookup and the `nfields/repeater/sort_rows` filter.
  * Ties keep the previous row order, so sorting is stable.
  */
 final class RowSorter {
@@ -41,7 +41,7 @@ final class RowSorter {
 	private $dates;
 
 	/**
-	 * Rule lookup from a Series' definition (its `nf_sort` setting), for fields with no rule set in code.
+	 * Rule lookup from a Series' definition (its `nfields_sort` setting), for fields with no rule set in code.
 	 *
 	 * @var (\Closure(string):(RowSortRule|null))|null
 	 */
@@ -66,7 +66,7 @@ final class RowSorter {
 	}
 
 	/**
-	 * Set the rule of a Series (fed from the field's `nf_sort` setting).
+	 * Set the rule of a Series (fed from the field's `nfields_sort` setting).
 	 *
 	 * @param string           $fieldKey Series field key.
 	 * @param RowSortRule|null $rule     Rule, or null to clear it.
@@ -102,7 +102,7 @@ final class RowSorter {
 	}
 
 	/**
-	 * Register a custom sorter (nf_register_row_sorter()).
+	 * Register a custom sorter (nfields_register_row_sorter()).
 	 *
 	 * @param string              $name Sorter name; use it as `callback:<name>`.
 	 * @param array<string,mixed> $args `label` and `compare` (callable( row, row ): int).
@@ -152,7 +152,7 @@ final class RowSorter {
 		 * @param array<string,string>           $sort     The rule.
 		 */
 		$filtered = apply_filters(
-			'nf/repeater/sort_rows', // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			'nfields/repeater/sort_rows', // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$rows,
 			array( 'key' => $fieldKey ),
 			$objectId,

@@ -7,13 +7,13 @@
 
 declare(strict_types=1);
 
-namespace NF\Collections;
+namespace NFields\Collections;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Mirrors each database-held collection to `<key>.json` in a folder (NF JSON, one collection per file) and reads
- * changed files back. Off by default (option `nf_json_sync`). Files are read back only from a trusted context: an
+ * changed files back. Off by default (option `nfields_json_sync`). Files are read back only from a trusted context: an
  * administrator in wp-admin, or WP-CLI. Never on a visitor, REST or cron request.
  */
 final class JsonSync {
@@ -21,7 +21,7 @@ final class JsonSync {
 	/**
 	 * Option that turns the sync on (`1`) or off.
 	 */
-	public const OPTION = 'nf_json_sync';
+	public const OPTION = 'nfields_json_sync';
 
 	/**
 	 * Schema version written into each file.
@@ -31,7 +31,7 @@ final class JsonSync {
 	/**
 	 * Option with the hash of each file as last synced.
 	 */
-	public const HASHES = 'nf_json_sync_hashes';
+	public const HASHES = 'nfields_json_sync_hashes';
 
 	/**
 	 * Largest file read back, in bytes.
@@ -41,12 +41,12 @@ final class JsonSync {
 	/**
 	 * Option with the files held back for confirmation: key => `{reason, hash, fields}`.
 	 */
-	public const PENDING = 'nf_json_sync_pending';
+	public const PENDING = 'nfields_json_sync_pending';
 
 	/**
 	 * Admin-post action that accepts or discards a held-back file.
 	 */
-	public const RESOLVE_ACTION = 'nf_json_sync_resolve';
+	public const RESOLVE_ACTION = 'nfields_json_sync_resolve';
 
 	/**
 	 * Create the sync.
@@ -61,13 +61,13 @@ final class JsonSync {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'nf/collections/saved', array( $this, 'onSaved' ) );
-		add_action( 'nf/collections/deleted', array( $this, 'onDeleted' ) );
+		add_action( 'nfields/collections/saved', array( $this, 'onSaved' ) );
+		add_action( 'nfields/collections/deleted', array( $this, 'onDeleted' ) );
 		add_action( 'admin_init', array( $this, 'maybeImport' ) );
 		add_action( 'admin_notices', array( $this, 'notice' ) );
 		add_action( 'admin_post_' . self::RESOLVE_ACTION, array( $this, 'handleResolve' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			\WP_CLI::add_command( 'nf collections sync', array( $this, 'cli' ) );
+			\WP_CLI::add_command( 'nfields collections sync', array( $this, 'cli' ) );
 		}
 	}
 
@@ -87,11 +87,11 @@ final class JsonSync {
 	 */
 	public function dir(): string {
 		/**
-		 * Folder for collection JSON files. Defaults to `nf-json` in the active theme.
+		 * Folder for collection JSON files. Defaults to `nfields-json` in the active theme.
 		 *
 		 * @param string $dir Absolute path.
 		 */
-		$dir = (string) apply_filters( 'nf/collections/json_dir', trailingslashit( get_stylesheet_directory() ) . 'nf-json' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$dir = (string) apply_filters( 'nfields/collections/json_dir', trailingslashit( get_stylesheet_directory() ) . 'nfields-json' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return untrailingslashit( $dir );
 	}
 
@@ -485,9 +485,9 @@ final class JsonSync {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp nf collections sync
-	 *     wp nf collections sync --accept=group_events
-	 *     wp nf collections sync --discard=group_events
+	 *     wp nfields collections sync
+	 *     wp nfields collections sync --accept=group_events
+	 *     wp nfields collections sync --discard=group_events
 	 *
 	 * ## OPTIONS
 	 *
@@ -503,7 +503,7 @@ final class JsonSync {
 	 */
 	public function cli( array $args = array(), array $assoc = array() ): void {
 		if ( ! $this->enabled() ) {
-			\WP_CLI::error( 'JSON sync is off. Set the nf_json_sync option to 1.' );
+			\WP_CLI::error( 'JSON sync is off. Set the nfields_json_sync option to 1.' );
 		}
 		foreach ( array( 'accept', 'discard' ) as $verb ) {
 			if ( isset( $assoc[ $verb ] ) ) {
@@ -516,7 +516,7 @@ final class JsonSync {
 		}
 		$read = $this->import();
 		$out  = $this->exportAll( true );
-		\WP_CLI::success( sprintf( 'Read %d, wrote %d, skipped %d, waiting for confirmation %d (accept with `wp nf collections sync --accept=<key>`, discard with `--discard=<key>`).', count( $read['imported'] ), $out, count( $read['errors'] ), count( $read['pending'] ) ) );
+		\WP_CLI::success( sprintf( 'Read %d, wrote %d, skipped %d, waiting for confirmation %d (accept with `wp nfields collections sync --accept=<key>`, discard with `--discard=<key>`).', count( $read['imported'] ), $out, count( $read['errors'] ), count( $read['pending'] ) ) );
 	}
 
 	/**
@@ -526,10 +526,10 @@ final class JsonSync {
 	 * @return array<string,mixed>
 	 */
 	public static function document( array $group ): array {
-		unset( $group['nf_source'] );
+		unset( $group['nfields_source'] );
 		return array(
-			'nf_schema_version' => self::SCHEMA_VERSION,
-			'collections'       => array( $group ),
+			'nfields_schema_version' => self::SCHEMA_VERSION,
+			'collections'            => array( $group ),
 		);
 	}
 

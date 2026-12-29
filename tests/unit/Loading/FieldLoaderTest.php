@@ -5,12 +5,12 @@
  * @package NF
  */
 
-use NF\Loading\FieldLoader;
-use NF\Loading\ResultSetRegistry;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Loading\FieldLoader;
+use NFields\Loading\ResultSetRegistry;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Store::getMany() matches get(); the loader batches a set in one query per table.
@@ -31,12 +31,12 @@ class FieldLoaderTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		add_option( Store::OFF_TYPE_OPTION, array(), '', true ); // As the installer does.
 		add_option( Store::EMPTY_ROWS_OPTION, array(), '', true );
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t35b%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t35b%' ) );
 		$fields->flush();
 		$fields->register( 'field_t35b_title', 'title', DataTable::Str );
 		$fields->register( 'field_t35b_cap', 'cap', DataTable::Int );
@@ -140,9 +140,9 @@ class FieldLoaderTest extends WP_UnitTestCase {
 		$this->assertSame( 3, $loader->get( 9121, 'field_t35b_cap' ) );
 		$this->store->deleteObject( ObjectType::Post, 9121 );
 		$this->assertNull( $loader->get( 9121, 'field_t35b_cap' ) );
-		remove_action( 'nf/store/changed', array( $loader, 'onStoreChanged' ), 10 );
+		remove_action( 'nfields/store/changed', array( $loader, 'onStoreChanged' ), 10 );
 		remove_action( 'switch_blog', array( $loader, 'onSwitchBlog' ) );
-		remove_action( 'nf/loading/flush', array( $loader, 'flush' ) );
+		remove_action( 'nfields/loading/flush', array( $loader, 'flush' ) );
 	}
 
 	/**
@@ -158,9 +158,9 @@ class FieldLoaderTest extends WP_UnitTestCase {
 		$this->assertTrue( $loader->has( 9121, 'field_t35b_cap' ) );
 		do_action( 'switch_blog', 1, 1 );
 		$this->assertFalse( $loader->has( 9121, 'field_t35b_cap' ) );
-		remove_action( 'nf/store/changed', array( $loader, 'onStoreChanged' ), 10 );
+		remove_action( 'nfields/store/changed', array( $loader, 'onStoreChanged' ), 10 );
 		remove_action( 'switch_blog', array( $loader, 'onSwitchBlog' ) );
-		remove_action( 'nf/loading/flush', array( $loader, 'flush' ) );
+		remove_action( 'nfields/loading/flush', array( $loader, 'flush' ) );
 	}
 
 	/**
@@ -244,7 +244,7 @@ class FieldLoaderTest extends WP_UnitTestCase {
 			$expected[ $id ]['rows'] = $this->store->getRows( ObjectType::Post, $id, 'field_t35d_rows' );
 		}
 		// A new store: nothing primed, and the field map loads once.
-		$store    = new Store( nf_db(), new FieldMap( nf_db() ) );
+		$store    = new Store( nfields_db(), new FieldMap( nfields_db() ) );
 		$registry = new ResultSetRegistry();
 		$registry->register( $ids );
 		$loader = new FieldLoader( $store, $registry );
@@ -289,8 +289,8 @@ class FieldLoaderTest extends WP_UnitTestCase {
 		);
 		$this->store->setRows( ObjectType::Post, 9131, 'field_t35d_rows', array( $row ) );
 		$this->assertSame( 'z', $loader->rows( 9131, 'field_t35d_rows' )[0]['name'] );
-		remove_action( 'nf/store/changed', array( $loader, 'onStoreChanged' ), 10 );
+		remove_action( 'nfields/store/changed', array( $loader, 'onStoreChanged' ), 10 );
 		remove_action( 'switch_blog', array( $loader, 'onSwitchBlog' ) );
-		remove_action( 'nf/loading/flush', array( $loader, 'flush' ) );
+		remove_action( 'nfields/loading/flush', array( $loader, 'flush' ) );
 	}
 }

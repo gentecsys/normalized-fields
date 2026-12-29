@@ -9,22 +9,22 @@ declare(strict_types=1);
 
 // phpcs:disable WordPress.DB.SlowDBQuery,Squiz.Commenting.FunctionComment.Missing,Generic.Commenting.DocComment.MissingShort
 
-use NF\Pivot\Pivot;
-use NF\Query\Hybrid;
-use NF\Query\PreQuery;
-use NF\Query\QueryContext;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Pivot\Pivot;
+use NFields\Query\Hybrid;
+use NFields\Query\PreQuery;
+use NFields\Query\QueryContext;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
- * @covers \NF\Query\ArgsTranslator
- * @covers \NF\Query\Compiler
+ * @covers \NFields\Query\ArgsTranslator
+ * @covers \NFields\Query\Compiler
  */
 final class FieldNameTest extends WP_UnitTestCase {
 
-	private const TYPE = 'nf_fn_item';
+	private const TYPE = 'nfields_fn_item';
 
 	/** @var array<int,array{0:string,1:array{0:object,1:string},2:int}> */
 	private array $hooks = array();
@@ -39,8 +39,8 @@ final class FieldNameTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( self::TYPE );
 	}
 
@@ -80,16 +80,16 @@ final class FieldNameTest extends WP_UnitTestCase {
 	 * @param string    $slot  Its slot.
 	 */
 	public function test_query_on_the_field( string $name, DataTable $table, string $slot ): void {
-		$db  = nf_db();
+		$db  = nfields_db();
 		$key = 'field_t323k_' . strtolower( $name . '_' . $table->value );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ? OR ( parent_id = 0 AND field_name = ? )', array( 'field_t323k%', $name ) ); // Other tests leave fields behind.
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ? OR ( parent_id = 0 AND field_name = ? )', array( 'field_t323k%', $name ) ); // Other tests leave fields behind.
 		$fields = new FieldMap( $db );
 		$fields->flush();
 		$fields->register( $key, $name, $table );
 		$this->store = new Store( $db, $fields );
 		$pivot       = new Pivot( $db, $fields, $this->store );
 		$pid         = $pivot->setId( ObjectType::Post, self::TYPE );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_pivot' ) . ' WHERE pivot_id = ?', array( $pid ) );
 		if ( '' !== $slot ) {
 			$pivot->assignSlot( $pid, $key, $slot );
 		}
@@ -148,7 +148,7 @@ final class FieldNameTest extends WP_UnitTestCase {
 		if ( '' !== $slot ) {
 			$this->assertSame(
 				'short-circuit',
-				( new WP_Query( $base + $sort ) )->get( 'nf_mode' )
+				( new WP_Query( $base + $sort ) )->get( 'nfields_mode' )
 			);
 		}
 	}

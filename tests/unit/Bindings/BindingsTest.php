@@ -7,12 +7,12 @@
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Generic.Formatting.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Acf\LocalRegistry;
-use NF\Bindings\Registry;
-use NF\Bindings\Source;
-use NF\Rest\Exposure;
-use NF\Rest\Headers;
-use NF\Rest\ObjectFieldsController;
+use NFields\Acf\LocalRegistry;
+use NFields\Bindings\Registry;
+use NFields\Bindings\Source;
+use NFields\Rest\Exposure;
+use NFields\Rest\Headers;
+use NFields\Rest\ObjectFieldsController;
 
 /**
  * Bound blocks read what REST would show, no more.
@@ -115,8 +115,8 @@ class BindingsTest extends WP_UnitTestCase {
 		$id                                = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$this->values[ $id . '|field_a' ] = 'hello';
 		$source                            = $this->source();
-		$this->assertSame( 'hello', $source->nfValue( array( 'key' => 'a' ), $this->block( $id ), 'content' ) );
-		$this->assertSame( 'hello', $source->nfValue( array( 'key' => 'field_a', 'object' => 'post:' . $id ), null, 'content' ) );
+		$this->assertSame( 'hello', $source->nfieldsValue( array( 'key' => 'a' ), $this->block( $id ), 'content' ) );
+		$this->assertSame( 'hello', $source->nfieldsValue( array( 'key' => 'field_a', 'object' => 'post:' . $id ), null, 'content' ) );
 		$this->assertSame( 'hello', $source->acfValue( array( 'key' => 'a', 'post' => $id ), null, 'content' ) );
 	}
 
@@ -126,7 +126,7 @@ class BindingsTest extends WP_UnitTestCase {
 	public function test_hidden_field_is_null(): void {
 		$id                                = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$this->values[ $id . '|field_h' ] = 'secret';
-		$this->assertNull( $this->source()->nfValue( array( 'key' => 'h' ), $this->block( $id ), 'content' ) );
+		$this->assertNull( $this->source()->nfieldsValue( array( 'key' => 'h' ), $this->block( $id ), 'content' ) );
 	}
 
 	/**
@@ -138,10 +138,10 @@ class BindingsTest extends WP_UnitTestCase {
 		$this->values[ $draft . '|field_a' ]  = 'd';
 		$this->values[ $locked . '|field_a' ] = 'l';
 		$source                            = $this->source();
-		$this->assertNull( $source->nfValue( array( 'key' => 'a' ), $this->block( $draft ), 'content' ) );
-		$this->assertNull( $source->nfValue( array( 'key' => 'a' ), $this->block( $locked ), 'content' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 'a' ), $this->block( $draft ), 'content' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 'a' ), $this->block( $locked ), 'content' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 'd', $source->nfValue( array( 'key' => 'a' ), $this->block( $draft ), 'content' ) );
+		$this->assertSame( 'd', $source->nfieldsValue( array( 'key' => 'a' ), $this->block( $draft ), 'content' ) );
 	}
 
 	/**
@@ -151,9 +151,9 @@ class BindingsTest extends WP_UnitTestCase {
 		$id                                = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$this->values[ $id . '|field_s' ] = array( array( 't' => 'one', 'p' => 'x' ), array( 't' => 'two', 'p' => 'y' ) );
 		$source                            = $this->source();
-		$this->assertSame( 'two', $source->nfValue( array( 'key' => 's', 'row' => 1, 'sub' => 't' ), $this->block( $id ), 'content' ) );
-		$this->assertNull( $source->nfValue( array( 'key' => 's', 'row' => 0, 'sub' => 'p' ), $this->block( $id ), 'content' ) );
-		$this->assertNull( $source->nfValue( array( 'key' => 's', 'row' => 5, 'sub' => 't' ), $this->block( $id ), 'content' ) );
+		$this->assertSame( 'two', $source->nfieldsValue( array( 'key' => 's', 'row' => 1, 'sub' => 't' ), $this->block( $id ), 'content' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 's', 'row' => 0, 'sub' => 'p' ), $this->block( $id ), 'content' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 's', 'row' => 5, 'sub' => 't' ), $this->block( $id ), 'content' ) );
 	}
 
 	/**
@@ -163,9 +163,9 @@ class BindingsTest extends WP_UnitTestCase {
 		$id                                = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$this->values[ $id . '|field_a' ] = array( 'ID' => 7, 'url' => 'https://example.test/a.jpg', 'alt' => 'An A' );
 		$source                            = $this->source();
-		$this->assertSame( 'https://example.test/a.jpg', $source->nfValue( array( 'key' => 'a' ), $this->block( $id ), 'url' ) );
-		$this->assertSame( '7', $source->nfValue( array( 'key' => 'a' ), $this->block( $id ), 'id' ) );
-		$this->assertNull( $source->nfValue( array( 'key' => 'a' ), $this->block( $id ), 'content' ) );
+		$this->assertSame( 'https://example.test/a.jpg', $source->nfieldsValue( array( 'key' => 'a' ), $this->block( $id ), 'url' ) );
+		$this->assertSame( '7', $source->nfieldsValue( array( 'key' => 'a' ), $this->block( $id ), 'id' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 'a' ), $this->block( $id ), 'content' ) );
 	}
 
 	/**
@@ -175,8 +175,8 @@ class BindingsTest extends WP_UnitTestCase {
 		$id                                = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$this->values[ $id . '|field_g' ] = array( 'url' => 'https://secret.test', 'title' => 'ok' );
 		$source                            = $this->source();
-		$this->assertNull( $source->nfValue( array( 'key' => 'g' ), $this->block( $id ), 'url' ) );
-		$this->assertSame( 'ok', $source->nfValue( array( 'key' => 'g' ), $this->block( $id ), 'text' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 'g' ), $this->block( $id ), 'url' ) );
+		$this->assertSame( 'ok', $source->nfieldsValue( array( 'key' => 'g' ), $this->block( $id ), 'text' ) );
 	}
 
 	/**
@@ -184,7 +184,7 @@ class BindingsTest extends WP_UnitTestCase {
 	 */
 	public function test_sources_registered(): void {
 		$this->source()->registerSources();
-		$this->assertNotNull( get_block_bindings_source( 'nf/field' ) );
+		$this->assertNotNull( get_block_bindings_source( 'nfields/field' ) );
 		$this->assertNotNull( get_block_bindings_source( 'acf/field' ) );
 	}
 
@@ -196,27 +196,27 @@ class BindingsTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'Needs WP_DEBUG for _doing_it_wrong().' );
 		}
 		register_block_type(
-			'nf-test/card',
+			'nfields-test/card',
 			array( 'attributes' => array( 'title' => array( 'type' => 'string' ), 'price' => array( 'type' => 'string' ) ) )
 		);
 		$registry = new Registry();
-		$this->assertTrue( $registry->bindable( 'nf-test/card', array( 'title', 'price' ) ) );
-		$this->assertSame( array( 'title', 'price' ), get_block_bindings_supported_attributes( 'nf-test/card' ) );
-		$this->setExpectedIncorrectUsage( 'nf_register_bindable_attributes' );
-		$this->assertFalse( $registry->bindable( 'nf-test/card', array( 'nope' ) ) );
-		$this->assertFalse( $registry->bindable( 'nf-test/missing', array( 'title' ) ) );
-		unregister_block_type( 'nf-test/card' );
+		$this->assertTrue( $registry->bindable( 'nfields-test/card', array( 'title', 'price' ) ) );
+		$this->assertSame( array( 'title', 'price' ), get_block_bindings_supported_attributes( 'nfields-test/card' ) );
+		$this->setExpectedIncorrectUsage( 'nfields_register_bindable_attributes' );
+		$this->assertFalse( $registry->bindable( 'nfields-test/card', array( 'nope' ) ) );
+		$this->assertFalse( $registry->bindable( 'nfields-test/missing', array( 'title' ) ) );
+		unregister_block_type( 'nfields-test/card' );
 	}
 
 	/**
-	 * The block.json `nf.bindable` key and the per-field filter.
+	 * The block.json `nfields.bindable` key and the per-field filter.
 	 */
 	public function test_metadata_and_field_filter(): void {
 		$registry = new Registry();
-		$registry->fromMetadata( array( 'name' => 'nf-test/meta', 'attributes' => array( 'img' => array( 'type' => 'string' ), 'url' => array( 'type' => 'string' ) ), 'nf' => array( 'bindable' => array( 'img', 'url' ) ) ) );
-		$this->assertSame( array( 'url' ), $registry->attributesFor( 'nf-test/meta', array( 'type' => 'image' ) ) );
-		add_filter( 'nf/bindings/attributes', static fn( array $a ): array => array_merge( $a, array( 'extra' ) ) );
-		$this->assertSame( array( 'img', 'url', 'extra' ), $registry->attributesFor( 'nf-test/meta', array( 'type' => 'text' ) ) );
+		$registry->fromMetadata( array( 'name' => 'nfields-test/meta', 'attributes' => array( 'img' => array( 'type' => 'string' ), 'url' => array( 'type' => 'string' ) ), 'nfields' => array( 'bindable' => array( 'img', 'url' ) ) ) );
+		$this->assertSame( array( 'url' ), $registry->attributesFor( 'nfields-test/meta', array( 'type' => 'image' ) ) );
+		add_filter( 'nfields/bindings/attributes', static fn( array $a ): array => array_merge( $a, array( 'extra' ) ) );
+		$this->assertSame( array( 'img', 'url', 'extra' ), $registry->attributesFor( 'nfields-test/meta', array( 'type' => 'text' ) ) );
 	}
 
 	/**
@@ -238,19 +238,19 @@ class BindingsTest extends WP_UnitTestCase {
 		$this->values['*|field_oa']                          = 'O';
 		$source = $this->source();
 
-		$this->assertSame( 'T', $source->nfValue( array( 'key' => 'ta', 'object' => 'term:' . $term ), null, 'content' ) );
+		$this->assertSame( 'T', $source->nfieldsValue( array( 'key' => 'ta', 'object' => 'term:' . $term ), null, 'content' ) );
 		$this->assertSame( 'T', $source->acfValue( array( 'key' => 'ta', 'post' => 'term_' . $term ), null, 'content' ) );
-		$this->assertSame( 'U', $source->nfValue( array( 'key' => 'ua', 'object' => 'user:' . $author ), null, 'content' ) );
+		$this->assertSame( 'U', $source->nfieldsValue( array( 'key' => 'ua', 'object' => 'user:' . $author ), null, 'content' ) );
 		$this->assertSame( 'U', $source->acfValue( array( 'key' => 'ua', 'post' => 'user_' . $author ), null, 'content' ) );
-		$this->assertNull( $source->nfValue( array( 'key' => 'ua', 'object' => 'user:' . $nobody ), null, 'content' ), 'A user with no public posts is not listed to visitors.' );
-		$this->assertSame( 'C', $source->nfValue( array( 'key' => 'ca', 'object' => 'comment:' . $comment ), null, 'content' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 'ua', 'object' => 'user:' . $nobody ), null, 'content' ), 'A user with no public posts is not listed to visitors.' );
+		$this->assertSame( 'C', $source->nfieldsValue( array( 'key' => 'ca', 'object' => 'comment:' . $comment ), null, 'content' ) );
 		$this->assertSame( 'C', $source->acfValue( array( 'key' => 'ca', 'post' => 'comment_' . $comment ), null, 'content' ) );
-		$this->assertNull( $source->nfValue( array( 'key' => 'ca', 'object' => 'comment:' . $hidden ), null, 'content' ), 'An unapproved comment stays private.' );
-		$this->assertSame( 'O', $source->nfValue( array( 'key' => 'oa', 'object' => 'option' ), null, 'content' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 'ca', 'object' => 'comment:' . $hidden ), null, 'content' ), 'An unapproved comment stays private.' );
+		$this->assertSame( 'O', $source->nfieldsValue( array( 'key' => 'oa', 'object' => 'option' ), null, 'content' ) );
 		$this->assertSame( 'O', $source->acfValue( array( 'key' => 'oa', 'post' => 'option' ), null, 'content' ) );
 		$this->assertSame( 'O', $source->acfValue( array( 'key' => 'oa', 'post' => 'options' ), null, 'content' ) );
-		$this->assertNull( $source->nfValue( array( 'key' => 'ta', 'object' => 'term:' . ( $term + 999 ) ), null, 'content' ) );
-		$this->assertNull( $source->nfValue( array( 'key' => 'ta', 'object' => 'nonsense' ), null, 'content' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 'ta', 'object' => 'term:' . ( $term + 999 ) ), null, 'content' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 'ta', 'object' => 'nonsense' ), null, 'content' ) );
 	}
 
 	/**
@@ -260,8 +260,8 @@ class BindingsTest extends WP_UnitTestCase {
 		$id                               = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$this->values[ $id . '|field_a' ] = 'v';
 		$source                           = $this->source();
-		$source->nfValue( array( 'key' => 'a', 'format' => 'raw' ), $this->block( $id ), 'content' );
-		$source->nfValue( array( 'key' => 'a' ), $this->block( $id ), 'content' );
+		$source->nfieldsValue( array( 'key' => 'a', 'format' => 'raw' ), $this->block( $id ), 'content' );
+		$source->nfieldsValue( array( 'key' => 'a' ), $this->block( $id ), 'content' );
 		$this->assertSame( array( false, true ), array_column( $this->reads, 2 ) );
 	}
 
@@ -272,9 +272,9 @@ class BindingsTest extends WP_UnitTestCase {
 		$id                               = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$this->values[ $id . '|field_a' ] = 'here';
 		$source                           = $this->source();
-		$this->assertNull( $source->nfValue( array( 'key' => 'a' ), null, 'content' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 'a' ), null, 'content' ) );
 		$GLOBALS['post'] = get_post( $id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-		$this->assertSame( 'here', $source->nfValue( array( 'key' => 'a' ), null, 'content' ) );
+		$this->assertSame( 'here', $source->nfieldsValue( array( 'key' => 'a' ), null, 'content' ) );
 		unset( $GLOBALS['post'] );
 	}
 
@@ -303,15 +303,15 @@ class BindingsTest extends WP_UnitTestCase {
 			}
 		);
 		$block = $this->block( $page );
-		$this->assertSame( wp_get_attachment_url( $image ), $source->nfValue( array( 'key' => 'i' ), $block, 'url' ) );
-		$this->assertSame( 'A photo', $source->nfValue( array( 'key' => 'i' ), $block, 'alt' ) );
-		$this->assertSame( (string) $image, $source->nfValue( array( 'key' => 'i' ), $block, 'id' ) );
+		$this->assertSame( wp_get_attachment_url( $image ), $source->nfieldsValue( array( 'key' => 'i' ), $block, 'url' ) );
+		$this->assertSame( 'A photo', $source->nfieldsValue( array( 'key' => 'i' ), $block, 'alt' ) );
+		$this->assertSame( (string) $image, $source->nfieldsValue( array( 'key' => 'i' ), $block, 'id' ) );
 		$value = (string) wp_get_attachment_url( $image );
-		$this->assertSame( (string) $image, $source->nfValue( array( 'key' => 'i' ), $block, 'id' ) );
-		$this->assertSame( 'Photo', $source->nfValue( array( 'key' => 'i' ), $block, 'title' ) );
+		$this->assertSame( (string) $image, $source->nfieldsValue( array( 'key' => 'i' ), $block, 'id' ) );
+		$this->assertSame( 'Photo', $source->nfieldsValue( array( 'key' => 'i' ), $block, 'title' ) );
 		$value = 'https://elsewhere.test/x.jpg';
-		$this->assertSame( 'https://elsewhere.test/x.jpg', $source->nfValue( array( 'key' => 'i' ), $block, 'url' ) );
-		$this->assertNull( $source->nfValue( array( 'key' => 'i' ), $block, 'alt' ) );
+		$this->assertSame( 'https://elsewhere.test/x.jpg', $source->nfieldsValue( array( 'key' => 'i' ), $block, 'url' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 'i' ), $block, 'alt' ) );
 	}
 
 	/**
@@ -321,21 +321,21 @@ class BindingsTest extends WP_UnitTestCase {
 		$id                               = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'draft' ) );
 		$this->values[ $id . '|field_a' ] = 'd';
 		$source                           = $this->source();
-		$this->assertNull( $source->nfValue( array( 'key' => 'a' ), $this->block( $id ), 'content' ) );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 'a' ), $this->block( $id ), 'content' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 'd', $source->nfValue( array( 'key' => 'a' ), $this->block( $id ), 'content' ) );
+		$this->assertSame( 'd', $source->nfieldsValue( array( 'key' => 'a' ), $this->block( $id ), 'content' ) );
 		wp_set_current_user( 0 );
 		wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ) );
-		$this->assertNull( $source->nfValue( array( 'key' => 'field_a' ), $this->block( $id ), 'content' ), 'The visitor\'s answer was kept for this request.' );
+		$this->assertNull( $source->nfieldsValue( array( 'key' => 'field_a' ), $this->block( $id ), 'content' ), 'The visitor\'s answer was kept for this request.' );
 	}
 
 	/**
 	 * A core paragraph bound to a saved field renders what get_field() returns, through the plugin's own source.
 	 */
 	public function test_bound_paragraph_renders_the_saved_value(): void {
-		$this->assertTrue( NF\Plugin::standalone() );
+		$this->assertTrue( NFields\Plugin::standalone() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		NF\Plugin::fields()->flush();
+		NFields\Plugin::fields()->flush();
 		acf_add_local_field_group(
 			array(
 				'key'      => 'group_nfb_render',
@@ -347,9 +347,9 @@ class BindingsTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		if ( null === get_block_bindings_source( 'nf/field' ) ) {
+		if ( null === get_block_bindings_source( 'nfields/field' ) ) {
 			$exposure = new Exposure();
-			( new Source( new ObjectFieldsController( NF\Plugin::localRegistry(), $exposure, new Headers() ), $exposure ) )->registerSources();
+			( new Source( new ObjectFieldsController( NFields\Plugin::localRegistry(), $exposure, new Headers() ), $exposure ) )->registerSources();
 		}
 		$id = self::factory()->post->create();
 		$this->assertTrue( update_field( 'field_nfb_text', 'Bound & saved', $id ) );
@@ -363,15 +363,15 @@ class BindingsTest extends WP_UnitTestCase {
 		};
 		$expected = get_field( 'nfb_text', $id );
 		$this->assertSame( 'Bound & saved', $expected );
-		$this->assertStringContainsString( esc_html( $expected ), $render( 'nf/field', array( 'key' => 'nfb_text' ) ) );
+		$this->assertStringContainsString( esc_html( $expected ), $render( 'nfields/field', array( 'key' => 'nfb_text' ) ) );
 		$this->assertStringContainsString( esc_html( $expected ), $render( 'acf/field', array( 'key' => 'nfb_text' ) ) );
-		$hidden = $render( 'nf/field', array( 'key' => 'nfb_secret' ) );
+		$hidden = $render( 'nfields/field', array( 'key' => 'nfb_secret' ) );
 		$this->assertStringNotContainsString( 'not for visitors', $hidden );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		update_field( 'field_nfb_text', 'A<script>alert(1)</script><img src=x onerror=alert(2)>', $id );
 		wp_set_current_user( 0 );
-		$html = $render( 'nf/field', array( 'key' => 'nfb_text' ) );
+		$html = $render( 'nfields/field', array( 'key' => 'nfb_text' ) );
 		$this->assertStringNotContainsString( '<script', $html );
 		$this->assertStringNotContainsString( 'onerror', $html );
 	}
@@ -384,6 +384,6 @@ class BindingsTest extends WP_UnitTestCase {
 		$source->register();
 		$this->assertNotFalse( has_action( 'enqueue_block_editor_assets', array( $source, 'enqueueEditor' ) ) );
 		$source->enqueueEditor();
-		$this->assertFalse( wp_script_is( 'nf-bindings-editor', 'enqueued' ) );
+		$this->assertFalse( wp_script_is( 'nfields-bindings-editor', 'enqueued' ) );
 	}
 }

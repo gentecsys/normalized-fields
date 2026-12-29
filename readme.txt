@@ -1,10 +1,10 @@
 === Normalized Fields ===
 Contributors: gentec
-Tags: custom fields, acf, performance, meta query, repeater
+Tags: custom fields, meta query, repeater, performance, postgresql
 Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.0.0-rc.2
+Stable tag: 1.0.0
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -24,10 +24,10 @@ It works on its own, or next to Advanced Custom Fields or Secure Custom Fields w
 == Installation ==
 
 1. Upload the zip under Plugins > Add New > Upload Plugin, and activate it.
-2. If the admin asks for a database update, start it there or run `wp nf upgrade`.
+2. If the admin asks for a database update, start it there or run `wp nfields upgrade`.
 3. Set up a real cron job (next section).
 
-With Composer: `composer require "gentecsys/normalized-fields:^1.0@rc"`. The `@rc` is needed until 1.0.0 is out, because Composer installs only stable versions by default.
+With Composer: `composer require gentecsys/normalized-fields`.
 
 = Cron =
 
@@ -75,6 +75,14 @@ An oEmbed field uses WordPress's own embeds, which ask the site of the embedded 
 == Changelog ==
 
 Every change: https://github.com/gentecsys/normalized-fields/blob/main/CHANGELOG.md
+
+= 1.0.0 =
+* First stable version.
+* The code prefix is now `nfields` (it was `nf` in the release candidates). Updating from a release candidate: press "Update the NF database" straight after the update.
+* `nfields_query()` works on taxonomies and users.
+* Queries on post types with only text fields return results.
+* ACF's `acf/load_field`, `acf/prepare_field` and `acf/update_field` filters run without ACF.
+* A first save by field name goes to the field attached to that object when several field groups share the name.
 
 = 1.0.0-rc.2 =
 * Queries on the rows of a Series field work: `whereRow()`, the REST `row` filter and `nf.row`.

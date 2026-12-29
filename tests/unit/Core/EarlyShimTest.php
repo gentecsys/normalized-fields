@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Core\EarlyShim;
+use NFields\Core\EarlyShim;
 
 /**
  * NF stays first in the plugin lists and loads its ACF API early only when ACF and SCF are not active.
@@ -24,7 +24,7 @@ class EarlyShimTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		$this->me = plugin_basename( NF_FILE );
+		$this->me = plugin_basename( NFIELDS_FILE );
 	}
 
 	/**
@@ -37,7 +37,7 @@ class EarlyShimTest extends WP_UnitTestCase {
 			$this->assertFalse( EarlyShim::shouldLoad( array( $this->me, $acf ), false ), $acf );
 		}
 		$this->assertTrue( EarlyShim::shouldLoad( array( 'acf-extended/acf-extended.php' ), false ), 'An add-on is not ACF.' );
-		$this->assertTrue( class_exists( 'ACF', false ) && defined( 'ACF::NF_SHIM' ), 'NF serves the ACF class in the test run.' );
+		$this->assertTrue( class_exists( 'ACF', false ) && defined( 'ACF::NFIELDS_SHIM' ), 'NF serves the ACF class in the test run.' );
 		$this->assertFalse( EarlyShim::load(), 'Never twice.' );
 	}
 

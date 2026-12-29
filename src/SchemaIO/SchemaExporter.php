@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace NF\SchemaIO;
+namespace NFields\SchemaIO;
 
-use NF\Acf\LocalRegistry;
+use NFields\Acf\LocalRegistry;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Pure transforms from collections to export documents; nothing is read from or written to the site. NF JSON keeps
- * every setting. ACF JSON removes the `nf` blocks and NF's own collection keys so ACF and SCF import it unchanged,
+ * every setting. ACF JSON removes the `nfields` blocks and NF's own collection keys so ACF and SCF import it unchanged,
  * and downgrades NF-only field types with a warning. Both drop what ACF adds when it loads a collection, as ACF's own
  * export does; every other key is passed through untouched.
  */
@@ -29,12 +29,12 @@ final class SchemaExporter {
 	/**
 	 * Collection keys that belong to NF only.
 	 */
-	private const NF_GROUP_KEYS = array( 'nf', 'nf_hash' );
+	private const NFIELDS_GROUP_KEYS = array( 'nfields', 'nfields_hash' );
 
 	/**
-	 * Collection keys added on load, which ACF's export removes too; `nf_source` says where NF read it from.
+	 * Collection keys added on load, which ACF's export removes too; `nfields_source` says where NF read it from.
 	 */
-	private const LOADED_GROUP_KEYS = array( 'ID', 'local', '_valid', 'nf_source', 'local_file' );
+	private const LOADED_GROUP_KEYS = array( 'ID', 'local', '_valid', 'nfields_source', 'local_file' );
 
 	/**
 	 * Field keys added on load (`acf_prepare_field_for_export()`), and `local`, which says where it was registered.
@@ -42,9 +42,9 @@ final class SchemaExporter {
 	private const LOADED_FIELD_KEYS = array( 'ID', 'prefix', 'value', 'menu_order', 'id', 'class', 'parent', '_name', '_prepare', '_valid', 'local' );
 
 	/**
-	 * On/off settings in an `nf` block, written as true or false (the builder stores 1).
+	 * On/off settings in an `nfields` block, written as true or false (the builder stores 1).
 	 */
-	private const NF_FLAGS = array( 'filterable', 'rest_filterable', 'count', 'count_date' );
+	private const NFIELDS_FLAGS = array( 'filterable', 'rest_filterable', 'count', 'count_date' );
 
 	/**
 	 * NF JSON bundle.
@@ -54,12 +54,12 @@ final class SchemaExporter {
 	 * @param int|null                       $time          Export time (Unix); now when null.
 	 * @return array<string,mixed>
 	 */
-	public static function nf( array $collections, array $definitions = array(), ?int $time = null ): array {
-		unset( $definitions['collections'], $definitions['nf_schema_version'], $definitions['exported'] );
+	public static function nfields( array $collections, array $definitions = array(), ?int $time = null ): array {
+		unset( $definitions['collections'], $definitions['nfields_schema_version'], $definitions['exported'] );
 		$bundle = array(
-			'nf_schema_version' => self::SCHEMA_VERSION,
-			'exported'          => gmdate( 'Y-m-d\TH:i:s\Z', $time ?? time() ),
-			'collections'       => array(),
+			'nfields_schema_version' => self::SCHEMA_VERSION,
+			'exported'               => gmdate( 'Y-m-d\TH:i:s\Z', $time ?? time() ),
+			'collections'            => array(),
 		);
 		foreach ( $collections as $group ) {
 			$bundle['collections'][] = self::group( $group, true );
@@ -84,8 +84,8 @@ final class SchemaExporter {
 		foreach ( $collections as $group ) {
 			$key   = (string) ( $group['key'] ?? '' );
 			$group = self::group( $group, false );
-			foreach ( self::NF_GROUP_KEYS as $nf_key ) {
-				unset( $group[ $nf_key ] );
+			foreach ( self::NFIELDS_GROUP_KEYS as $nfields_key ) {
+				unset( $group[ $nfields_key ] );
 			}
 			if ( isset( $group['fields'] ) && is_array( $group['fields'] ) ) {
 				$group['fields'] = self::fields( $group['fields'], $key, $warnings );
@@ -202,7 +202,7 @@ final class SchemaExporter {
 		 *
 		 * @param array<string,string> $map NF type => ACF type.
 		 */
-		$map = apply_filters( 'nf/schema/acf_downgrades', array() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$map = apply_filters( 'nfields/schema/acf_downgrades', array() ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return array_filter( (array) $map, static fn( $to, $from ): bool => is_string( $to ) && is_string( $from ) && '' !== $to, ARRAY_FILTER_USE_BOTH );
 	}
 
@@ -210,7 +210,7 @@ final class SchemaExporter {
 	 * A collection without what ACF adds on load, at every depth.
 	 *
 	 * @param array<string,mixed> $group Collection.
-	 * @param bool                $nf    Whether `nf` blocks stay (their on/off settings as booleans).
+	 * @param bool                $nf    Whether `nfields` blocks stay (their on/off settings as booleans).
 	 * @return array<string,mixed>
 	 */
 	private static function group( array $group, bool $nf ): array {
@@ -225,7 +225,7 @@ final class SchemaExporter {
 	 * Fields without what ACF adds on load, recursively.
 	 *
 	 * @param array<mixed> $fields Fields.
-	 * @param bool         $nf     Whether `nf` blocks stay.
+	 * @param bool         $nf     Whether `nfields` blocks stay.
 	 * @return array<mixed>
 	 */
 	private static function loaded( array $fields, bool $nf ): array {
@@ -234,9 +234,9 @@ final class SchemaExporter {
 				continue;
 			}
 			$field = array_diff_key( $field, array_flip( self::LOADED_FIELD_KEYS ) );
-			if ( $nf && is_array( $field['nf'] ?? null ) ) {
-				foreach ( array_intersect( self::NF_FLAGS, array_keys( $field['nf'] ) ) as $flag ) {
-					$field['nf'][ $flag ] = (bool) $field['nf'][ $flag ];
+			if ( $nf && is_array( $field['nfields'] ?? null ) ) {
+				foreach ( array_intersect( self::NFIELDS_FLAGS, array_keys( $field['nfields'] ) ) as $flag ) {
+					$field['nfields'][ $flag ] = (bool) $field['nfields'][ $flag ];
 				}
 			}
 			if ( isset( $field['sub_fields'] ) && is_array( $field['sub_fields'] ) ) {
@@ -261,7 +261,7 @@ final class SchemaExporter {
 			if ( ! is_array( $field ) ) {
 				continue;
 			}
-			unset( $field['nf'] );
+			unset( $field['nfields'] );
 			$type = $field['type'] ?? null;
 			if ( is_string( $type ) && isset( $map[ $type ] ) ) {
 				$warnings[]    = array(

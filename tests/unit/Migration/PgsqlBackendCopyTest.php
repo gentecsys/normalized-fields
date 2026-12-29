@@ -5,29 +5,29 @@
  * @package NF
  */
 
-use NF\Backend\MysqlBackend;
-use NF\Backend\Pgsql\ArrayBreakerStore;
-use NF\Backend\Pgsql\CircuitBreaker;
-use NF\Backend\Pgsql\PgsqlConfig;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Backend\PgsqlBackend;
-use NF\Install\Pgsql\PgsqlMigrator;
-use NF\Install\Upgrader;
-use NF\Migration\Backend\BackendCopyJob;
-use NF\Migration\Backend\TableCopier;
-use NF\Migration\Backend\TableSpec;
+use NFields\Backend\MysqlBackend;
+use NFields\Backend\Pgsql\ArrayBreakerStore;
+use NFields\Backend\Pgsql\CircuitBreaker;
+use NFields\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Backend\PgsqlBackend;
+use NFields\Install\Pgsql\PgsqlMigrator;
+use NFields\Install\Upgrader;
+use NFields\Migration\Backend\BackendCopyJob;
+use NFields\Migration\Backend\TableCopier;
+use NFields\Migration\Backend\TableSpec;
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing,WordPress.DB.PreparedSQL,WordPress.DB.RestrictedClasses -- Fixture SQL with fixed names; the PostgreSQL side is reached with PDO.
 
 /**
  * Seeds every keyed table on MySQL with awkward values (unicode, quotes, long text, JSON key order, extreme numbers,
  * several positions and Series rows), copies them to PostgreSQL in small batches, copies again (a repeat must change
- * nothing), clears MySQL, copies back and compares every row. Needs WordPress with MySQL plus NF_PGSQL_DSN,
- * NF_PGSQL_USER and NF_PGSQL_PASSWORD and the pdo_pgsql extension; skipped otherwise.
+ * nothing), clears MySQL, copies back and compares every row. Needs WordPress with MySQL plus NFIELDS_PGSQL_DSN,
+ * NFIELDS_PGSQL_USER and NFIELDS_PGSQL_PASSWORD and the pdo_pgsql extension; skipped otherwise.
  */
 class PgsqlBackendCopyTest extends WP_UnitTestCase {
 
-	private const SCHEMA = 'nf_test_copy';
+	private const SCHEMA = 'nfields_test_copy';
 
 	/**
 	 * MySQL side.
@@ -52,23 +52,23 @@ class PgsqlBackendCopyTest extends WP_UnitTestCase {
 
 	public function set_up() {
 		parent::set_up();
-		$dsn = getenv( 'NF_PGSQL_DSN' );
+		$dsn = getenv( 'NFIELDS_PGSQL_DSN' );
 		if ( ! $dsn || ! extension_loaded( 'pdo_pgsql' ) ) {
-			$this->markTestSkipped( 'No PostgreSQL server configured (NF_PGSQL_DSN) or no pdo_pgsql.' );
+			$this->markTestSkipped( 'No PostgreSQL server configured (NFIELDS_PGSQL_DSN) or no pdo_pgsql.' );
 		}
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
 		$this->mysql = new MysqlBackend();
 		$this->clearMysql();
-		$this->admin = new PDO( $dsn, (string) getenv( 'NF_PGSQL_USER' ), (string) getenv( 'NF_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
+		$this->admin = new PDO( $dsn, (string) getenv( 'NFIELDS_PGSQL_USER' ), (string) getenv( 'NFIELDS_PGSQL_PASSWORD' ), array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
 		$this->admin->exec( 'DROP SCHEMA IF EXISTS ' . self::SCHEMA . ' CASCADE' );
 		( new PgsqlMigrator( $this->admin, self::SCHEMA ) )->run();
 		preg_match( '/host=([^;]+)/', (string) $dsn, $h );
 		preg_match( '/port=(\d+)/', (string) $dsn, $p );
 		preg_match( '/dbname=([^;]+)/', (string) $dsn, $d );
-		$config      = new PgsqlConfig( $h[1] ?? '127.0.0.1', $d[1] ?? 'nftest', (string) getenv( 'NF_PGSQL_USER' ), (string) getenv( 'NF_PGSQL_PASSWORD' ), (int) ( $p[1] ?? 5432 ), 'disable', '', 1, 5000, false, self::SCHEMA, 1 );
+		$config      = new PgsqlConfig( $h[1] ?? '127.0.0.1', $d[1] ?? 'nftest', (string) getenv( 'NFIELDS_PGSQL_USER' ), (string) getenv( 'NFIELDS_PGSQL_PASSWORD' ), (int) ( $p[1] ?? 5432 ), 'disable', '', 1, 5000, false, self::SCHEMA, 1 );
 		$this->pgsql = new PgsqlBackend( new PgsqlConnection( $config, new CircuitBreaker( new ArrayBreakerStore(), 3, 30, 10 ) ), static fn(): int => 1 );
 	}
 
@@ -80,7 +80,7 @@ class PgsqlBackendCopyTest extends WP_UnitTestCase {
 	public function test_keyed_tables_round_trip_through_postgresql_unchanged(): void {
 		$this->seed();
 		$before = $this->snapshot();
-		$this->assertGreaterThan( 20, count( $before['nf_int'] ), 'Enough rows to page.' );
+		$this->assertGreaterThan( 20, count( $before['nfields_int'] ), 'Enough rows to page.' );
 
 		$this->copyAll( $this->mysql, $this->pgsql );
 		foreach ( $before as $table => $rows ) {
@@ -92,7 +92,7 @@ class PgsqlBackendCopyTest extends WP_UnitTestCase {
 		}
 
 		$this->clearMysql();
-		$this->assertSame( array(), $this->snapshot()['nf_str'] );
+		$this->assertSame( array(), $this->snapshot()['nfields_str'] );
 		$this->copyAll( $this->pgsql, $this->mysql );
 		$after = $this->snapshot();
 		foreach ( $before as $table => $rows ) {
@@ -110,16 +110,16 @@ class PgsqlBackendCopyTest extends WP_UnitTestCase {
 		$keys = array( 'group_a', 'group-a', 'groupB', 'Group_c', 'group1', 'gröup_d', 'group a', 'group.e', '_first', '~last', 'Z', 'ä' );
 		foreach ( $keys as $i => $key ) {
 			$this->mysql->execute(
-				'INSERT INTO ' . $this->mysql->table( 'nf_definitions' ) . ' (kind, def_key, active, settings, updated, updated_by) VALUES (?, ?, 1, ?, ?, 0)',
+				'INSERT INTO ' . $this->mysql->table( 'nfields_definitions' ) . ' (kind, def_key, active, settings, updated, updated_by) VALUES (?, ?, 1, ?, ?, 0)',
 				array( 'collection', $key, '{"z":1, "a":[2,1]}', '2026-12-26 10:00:' . sprintf( '%02d', $i ) )
 			);
 		}
 		$my = $this->mysql;
-		$my->execute( 'INSERT INTO ' . $my->table( 'nf_fields' ) . ' (field_id, field_key, field_name, parent_id, data_table) VALUES (7, ?, ?, 0, ?)', array( 'field_a', 'a', 'str' ) );
-		$my->execute( 'INSERT INTO ' . $my->table( 'nf_pivot_sets' ) . ' (pivot_id, object_type, subtype) VALUES (3, 1, ?)', array( 'post' ) );
-		$my->execute( 'INSERT INTO ' . $my->table( 'nf_pivot_slots' ) . ' (pivot_id, repeater_id, slot, field_id) VALUES (3, 0, ?, 7), (3, 0, ?, 7), (3, 0, ?, 7)', array( 's10', 's2', 'i1' ) );
-		$my->execute( 'INSERT INTO ' . $my->table( 'nf_pivot' ) . ' (pivot_id, object_id, status, m1, m2) VALUES (3, 40, 1, 18446744073709551615, 9223372036854775808), (3, 41, 1, 5, NULL)' );
-		$my->execute( 'INSERT INTO ' . $my->table( 'nf_count' ) . ' (pivot_id, status, dim, val, day, n) VALUES (3, 1, ?, 5, ?, 2), (3, 1, ?, 5, ?, 1)', array( 'a01', '2026-01-02', 'A_02', '2026-01-02' ) );
+		$my->execute( 'INSERT INTO ' . $my->table( 'nfields_fields' ) . ' (field_id, field_key, field_name, parent_id, data_table) VALUES (7, ?, ?, 0, ?)', array( 'field_a', 'a', 'str' ) );
+		$my->execute( 'INSERT INTO ' . $my->table( 'nfields_pivot_sets' ) . ' (pivot_id, object_type, subtype) VALUES (3, 1, ?)', array( 'post' ) );
+		$my->execute( 'INSERT INTO ' . $my->table( 'nfields_pivot_slots' ) . ' (pivot_id, repeater_id, slot, field_id) VALUES (3, 0, ?, 7), (3, 0, ?, 7), (3, 0, ?, 7)', array( 's10', 's2', 'i1' ) );
+		$my->execute( 'INSERT INTO ' . $my->table( 'nfields_pivot' ) . ' (pivot_id, object_id, status, m1, m2) VALUES (3, 40, 1, 18446744073709551615, 9223372036854775808), (3, 41, 1, 5, NULL)' );
+		$my->execute( 'INSERT INTO ' . $my->table( 'nfields_count' ) . ' (pivot_id, status, dim, val, day, n) VALUES (3, 1, ?, 5, ?, 2), (3, 1, ?, 5, ?, 1)', array( 'a01', '2026-01-02', 'A_02', '2026-01-02' ) );
 		$before = $this->allRows();
 
 		$pair  = array( $this->mysql, $this->pgsql );
@@ -130,7 +130,7 @@ class PgsqlBackendCopyTest extends WP_UnitTestCase {
 		);
 		$state = $this->runJob( $job, BackendCopyJob::FROM_MYSQL );
 		$this->assertSame( array( '', array(), 0 ), array( $state['error'], $state['list'], $state['mismatches'] ), 'MySQL to PostgreSQL' );
-		$this->assertSame( count( $keys ) + 2, $this->pgCount( 'nf_definitions' ) );
+		$this->assertSame( count( $keys ) + 2, $this->pgCount( 'nfields_definitions' ) );
 
 		foreach ( BackendCopyJob::tables() as $table ) {
 			$my->execute( 'DELETE FROM ' . $my->table( $table ) );
@@ -179,10 +179,10 @@ class PgsqlBackendCopyTest extends WP_UnitTestCase {
 	/**
 	 * Copy every keyed table, three rows a batch so the keyset cursor crosses batches.
 	 *
-	 * @param NF\Backend\BackendInterface $from Source.
-	 * @param NF\Backend\BackendInterface $to   Target.
+	 * @param NFields\Backend\BackendInterface $from Source.
+	 * @param NFields\Backend\BackendInterface $to   Target.
 	 */
-	private function copyAll( NF\Backend\BackendInterface $from, NF\Backend\BackendInterface $to ): void {
+	private function copyAll( NFields\Backend\BackendInterface $from, NFields\Backend\BackendInterface $to ): void {
 		$copier = new TableCopier( $from, $to );
 		foreach ( TableSpec::keyed() as $spec ) {
 			$cursor = null;
@@ -217,29 +217,29 @@ class PgsqlBackendCopyTest extends WP_UnitTestCase {
 			foreach ( array( 10, 11 ) as $object ) {
 				foreach ( array( 0, 7 ) as $row ) {
 					foreach ( array( 0, 1, 2 ) as $position ) {
-						$add( 'nf_int', $value( $type, $object, 3, $row, $position, $type * 1000 + $object * 10 + $row + $position ) );
+						$add( 'nfields_int', $value( $type, $object, 3, $row, $position, $type * 1000 + $object * 10 + $row + $position ) );
 					}
 				}
 			}
 		}
-		$add( 'nf_int', $value( 1, 12, 3, 0, 0, '9007199254740993' ) );
-		$add( 'nf_int', $value( 1, 12, 4, 0, 0, '-9223372036854775808' ) );
+		$add( 'nfields_int', $value( 1, 12, 3, 0, 0, '9007199254740993' ) );
+		$add( 'nfields_int', $value( 1, 12, 4, 0, 0, '-9223372036854775808' ) );
 		foreach ( array( '12.5000000000', '-0.0000000001', '99999999999999.9999999999', '0.0000000000' ) as $i => $v ) {
-			$add( 'nf_dec', $value( 1, 20 + $i, 5, 0, 0, $v ) );
+			$add( 'nfields_dec', $value( 1, 20 + $i, 5, 0, 0, $v ) );
 		}
 		foreach ( array( '2026-12-26 13:45:00', '1970-01-01 00:00:00', '2038-01-19 03:14:08' ) as $i => $v ) {
-			$add( 'nf_date', $value( 1, 30 + $i, 6, 0, 0, $v ) );
+			$add( 'nfields_date', $value( 1, 30 + $i, 6, 0, 0, $v ) );
 		}
 		foreach ( array( 'Ünïcödé — ✓ 日本語', "quote ' and \\ backslash", str_repeat( 'x', 190 ) . 'é', '', '   leading and trailing   ' ) as $i => $v ) {
-			$add( 'nf_str', $value( 1, 40 + $i, 7, 0, 0, $v ) );
+			$add( 'nfields_str', $value( 1, 40 + $i, 7, 0, 0, $v ) );
 		}
-		$add( 'nf_text', $value( 1, 50, 8, 0, 0, str_repeat( "Line with ✓ and \"quotes\"\n", 3000 ) ) );
-		$add( 'nf_text', $value( 1, 51, 8, 0, 0, "tab\tand\r\nwindows newline" ) );
+		$add( 'nfields_text', $value( 1, 50, 8, 0, 0, str_repeat( "Line with ✓ and \"quotes\"\n", 3000 ) ) );
+		$add( 'nfields_text', $value( 1, 51, 8, 0, 0, "tab\tand\r\nwindows newline" ) );
 		foreach ( array( '{"b":1,"a":[1,2,{"z":null,"y":"é"}]}', '"plain"', '[]', '{"n":1.50,"big":12345678901234567890}' ) as $i => $v ) {
-			$add( 'nf_json', $value( 1, 60 + $i, 9, 0, 0, $v ) );
+			$add( 'nfields_json', $value( 1, 60 + $i, 9, 0, 0, $v ) );
 		}
 		$add(
-			'nf_archive',
+			'nfields_archive',
 			array(
 				'object_type' => 1,
 				'object_id'   => 70,
@@ -248,7 +248,7 @@ class PgsqlBackendCopyTest extends WP_UnitTestCase {
 			)
 		);
 		$add(
-			'nf_definitions',
+			'nfields_definitions',
 			array(
 				'kind'       => 'collection',
 				'def_key'    => 'group_copy_test',
@@ -259,7 +259,7 @@ class PgsqlBackendCopyTest extends WP_UnitTestCase {
 			)
 		);
 		$add(
-			'nf_definitions',
+			'nfields_definitions',
 			array(
 				'kind'       => 'post_type',
 				'def_key'    => 'event',

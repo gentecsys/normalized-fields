@@ -1,20 +1,20 @@
 <?php
 /**
- * `GET /nf/v1/admin/collections`: admin-private list of every registered collection.
+ * `GET /nfields/v1/admin/collections`: admin-private list of every registered collection.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Acf\LocalRegistry;
-use NF\Collections\AcfAdopter;
-use NF\Collections\ChangeCheck;
-use NF\Collections\CollectionRepository;
-use NF\Collections\CollectionSanitizer;
-use NF\Plugin;
+use NFields\Acf\LocalRegistry;
+use NFields\Collections\AcfAdopter;
+use NFields\Collections\ChangeCheck;
+use NFields\Collections\CollectionRepository;
+use NFields\Collections\CollectionSanitizer;
+use NFields\Plugin;
 
 /**
  * Lists collections for the admin screen. Administrators only.
@@ -34,7 +34,7 @@ final class AdminCollectionsController {
 	 * Constructor.
 	 *
 	 * @param LocalRegistry             $registry       Collection registry (ACF off).
-	 * @param \Closure|null             $acfGroups      With ACF active: returns ACF's field groups, each with `nf_field_count` and `nf_source`.
+	 * @param \Closure|null             $acfGroups      With ACF active: returns ACF's field groups, each with `nfields_field_count` and `nfields_source`.
 	 * @param \Closure|null             $ownsCollection With ACF active: whether NF owns a collection's values, by key.
 	 * @param CollectionRepository|null $repository Database store for admin-built collections; null leaves the write routes off.
 	 */
@@ -145,7 +145,7 @@ final class AdminCollectionsController {
 	private function stored( \WP_REST_Request $request ): array|\WP_Error {
 		$group = null === $this->repository ? null : $this->repository->get( (string) $request['key'] );
 		if ( null === $group ) {
-			return new \WP_Error( 'nf_collection_not_found', __( 'No collection with that key is stored in the database.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_collection_not_found', __( 'No collection with that key is stored in the database.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		return $group;
 	}
@@ -158,21 +158,21 @@ final class AdminCollectionsController {
 	 */
 	public function create( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		if ( null === $this->repository ) {
-			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$group = ( new CollectionSanitizer() )->sanitize( (array) $request->get_json_params(), null, true );
 		if ( $group instanceof \WP_Error ) {
 			return $group;
 		}
 		if ( null !== $this->repository->get( (string) $group['key'] ) || false !== $this->registry->group( (string) $group['key'] ) ) {
-			return new \WP_Error( 'nf_collection_exists', __( 'A collection with that key already exists.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_collection_exists', __( 'A collection with that key already exists.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		$conflict = $this->keyConflict( $group ) ?? $this->typeChangeConfirm( $group, $request );
 		if ( null !== $conflict ) {
 			return $conflict;
 		}
 		if ( ! $this->repository->save( $group ) ) {
-			return new \WP_Error( 'nf_definitions_unavailable', __( 'The collection could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'nfields_definitions_unavailable', __( 'The collection could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		$this->applyChanges( $group );
 		$this->applyRenames( (array) ( $group['fields'] ?? array() ) );
@@ -198,7 +198,7 @@ final class AdminCollectionsController {
 	 */
 	public function update( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		if ( null === $this->repository ) {
-			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$existing = $this->stored( $request );
 		if ( $existing instanceof \WP_Error ) {
@@ -213,7 +213,7 @@ final class AdminCollectionsController {
 			return $conflict;
 		}
 		if ( ! $this->repository->save( $group ) ) {
-			return new \WP_Error( 'nf_definitions_unavailable', __( 'The collection could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'nfields_definitions_unavailable', __( 'The collection could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		$this->applyChanges( $group, $existing );
 		$this->applyRenames( (array) ( $group['fields'] ?? array() ) );
@@ -228,7 +228,7 @@ final class AdminCollectionsController {
 	 */
 	public function delete( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		if ( null === $this->repository ) {
-			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$existing = $this->stored( $request );
 		if ( $existing instanceof \WP_Error ) {
@@ -251,7 +251,7 @@ final class AdminCollectionsController {
 	 */
 	public function duplicate( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		if ( null === $this->repository ) {
-			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$existing = $this->stored( $request );
 		if ( $existing instanceof \WP_Error ) {
@@ -272,7 +272,7 @@ final class AdminCollectionsController {
 			return $group;
 		}
 		if ( ! $this->repository->save( $group ) ) {
-			return new \WP_Error( 'nf_definitions_unavailable', __( 'The collection could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'nfields_definitions_unavailable', __( 'The collection could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		return $this->respond( $group, 201 );
 	}
@@ -285,7 +285,7 @@ final class AdminCollectionsController {
 	 */
 	public function adopt( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
 		if ( null === $this->repository ) {
-			return new \WP_Error( 'nf_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_collection_read_only', __( 'Collections cannot be edited here.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$group = ( new AcfAdopter( $this->repository ) )->adopt( (string) $request['key'] );
 		return $group instanceof \WP_Error ? $group : $this->respond( $group );
@@ -299,7 +299,7 @@ final class AdminCollectionsController {
 	 */
 	private function keyConflict( array $group ): ?\WP_Error {
 		if ( null !== $this->repository && ( new ChangeCheck( $this->repository ) )->keyTaken( $group ) ) {
-			return new \WP_Error( 'nf_field_key_taken', __( 'A field key is already used by another collection.', 'normalized-fields' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'nfields_field_key_taken', __( 'A field key is already used by another collection.', 'normalized-fields' ), array( 'status' => 409 ) );
 		}
 		return null;
 	}
@@ -332,7 +332,7 @@ final class AdminCollectionsController {
 		}
 		$only_flag = array() === array_filter( $lossy, static fn( array $c ): bool => ! $c['flag'] );
 		return new \WP_Error(
-			'nf_field_type_change',
+			'nfields_field_type_change',
 			$only_flag
 				? __( 'A field that no longer allows several values keeps only the first saved value of each list; the others are removed.', 'normalized-fields' )
 				: __( 'Changing a field type removes the values saved for that field.', 'normalized-fields' ),
@@ -465,17 +465,17 @@ final class AdminCollectionsController {
 				continue;
 			}
 			$key   = (string) $group['key'];
-			$owner = 'nf';
+			$owner = 'nfields';
 			if ( $acf ) {
-				$owner = null !== $this->ownsCollection && ( $this->ownsCollection )( $key ) ? 'nf' : 'acf';
+				$owner = null !== $this->ownsCollection && ( $this->ownsCollection )( $key ) ? 'nfields' : 'acf';
 			}
 			$out[] = array(
 				'key'         => $key,
 				'title'       => sanitize_text_field( (string) ( $group['title'] ?? '' ) ),
-				'source'      => sanitize_key( (string) ( $group['nf_source'] ?? 'code' ) ),
+				'source'      => sanitize_key( (string) ( $group['nfields_source'] ?? 'code' ) ),
 				'owner'       => $owner,
 				'active'      => ! isset( $group['active'] ) || (bool) $group['active'],
-				'field_count' => isset( $group['nf_field_count'] ) ? (int) $group['nf_field_count'] : count( $this->registry->fields( $key ) ),
+				'field_count' => isset( $group['nfields_field_count'] ) ? (int) $group['nfields_field_count'] : count( $this->registry->fields( $key ) ),
 				'location'    => $this->locationSummary( $group['location'] ?? array() ),
 			);
 		}
@@ -490,7 +490,7 @@ final class AdminCollectionsController {
 					'key'         => (string) $key,
 					'title'       => sanitize_text_field( (string) ( $group['title'] ?? '' ) ),
 					'source'      => 'database',
-					'owner'       => 'nf',
+					'owner'       => 'nfields',
 					'active'      => ! isset( $group['active'] ) || (bool) $group['active'],
 					'field_count' => count( (array) ( $group['fields'] ?? array() ) ),
 					'location'    => $this->locationSummary( $group['location'] ?? array() ),

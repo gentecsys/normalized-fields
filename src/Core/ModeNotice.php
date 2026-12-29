@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Core;
+namespace NFields\Core;
 
-use NF\Install\Upgrader;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -17,23 +17,23 @@ defined( 'ABSPATH' ) || exit;
  * Tells an administrator when the stored site mode no longer matches the site, and re-detects it on request.
  *
  * The notice reads the stored mode and one constant: no query on a page load. Detection runs only from
- * `wp nf mode refresh` (trusted context) or the plugin's activation and upgrade.
+ * `wp nfields mode refresh` (trusted context) or the plugin's activation and upgrade.
  */
 final class ModeNotice {
 
 	/**
-	 * Add the admin notice, `wp nf mode` and `wp nf stage`.
+	 * Add the admin notice, `wp nfields mode` and `wp nfields stage`.
 	 *
 	 * @return void
 	 */
 	public function register(): void {
 		add_action( 'admin_notices', array( $this, 'notice' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI && class_exists( '\\WP_CLI' ) ) {
-			\WP_CLI::add_command( 'nf mode', ModeCommand::class );
-			\WP_CLI::add_command( 'nf stage', StageCommand::class );
-			\WP_CLI::add_command( 'nf meta-backup', \NF\Migration\MetaBackupCommand::class );
-			\WP_CLI::add_command( 'nf schema', \NF\SchemaIO\SchemaCommand::class );
-			\WP_CLI::add_command( 'nf content', \NF\Migration\ContentCommand::class );
+			\WP_CLI::add_command( 'nfields mode', ModeCommand::class );
+			\WP_CLI::add_command( 'nfields stage', StageCommand::class );
+			\WP_CLI::add_command( 'nfields meta-backup', \NFields\Migration\MetaBackupCommand::class );
+			\WP_CLI::add_command( 'nfields schema', \NFields\SchemaIO\SchemaCommand::class );
+			\WP_CLI::add_command( 'nfields content', \NFields\Migration\ContentCommand::class );
 		}
 	}
 
@@ -47,14 +47,14 @@ final class ModeNotice {
 	 */
 	public static function message( ?SiteMode $stored, bool $acfActive, bool $owned = false ): string {
 		if ( SiteMode::AcfDataOnly === $stored && ! $acfActive ) {
-			return __( 'This site has ACF field definitions, but ACF is not active. NF owns no fields yet, so field values are not read from NF. Reactivate ACF or Secure Custom Fields, then run wp nf port scan to move the data into NF. To register the field definitions without ACF, run wp nf port definitions.', 'normalized-fields' );
+			return __( 'This site has ACF field definitions, but ACF is not active. NF owns no fields yet, so field values are not read from NF. Reactivate ACF or Secure Custom Fields, then run wp nfields port scan to move the data into NF. To register the field definitions without ACF, run wp nfields port definitions.', 'normalized-fields' );
 		}
 		if ( SiteMode::Bridge === $stored && ! $acfActive && ! $owned ) {
 			// With collections NF owns, ACF switched off is the expected last step of a migration.
-			return __( 'ACF was deactivated since NF last checked this site. Fields moved to NF keep working only when NF owns them. Run wp nf mode refresh to re-detect the site mode.', 'normalized-fields' );
+			return __( 'ACF was deactivated since NF last checked this site. Fields moved to NF keep working only when NF owns them. Run wp nfields mode refresh to re-detect the site mode.', 'normalized-fields' );
 		}
 		if ( ( SiteMode::Native === $stored || SiteMode::AcfDataOnly === $stored ) && $acfActive ) {
-			return __( 'ACF was activated since NF last checked this site. Run wp nf mode refresh to re-detect the site mode.', 'normalized-fields' );
+			return __( 'ACF was activated since NF last checked this site. Run wp nfields mode refresh to re-detect the site mode.', 'normalized-fields' );
 		}
 		return '';
 	}

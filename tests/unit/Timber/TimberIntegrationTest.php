@@ -1,15 +1,15 @@
 <?php
 /**
  * NF's Timber integration against the real Timber 2 (WP 3.7a). Skipped unless Timber is loaded through
- * NF_TIMBER_AUTOLOAD; with NF_TIMBER_REQUIRE=1 a missing Timber fails instead.
+ * NFIELDS_TIMBER_AUTOLOAD; with NFIELDS_TIMBER_REQUIRE=1 a missing Timber fails instead.
  *
  * @package NF
  */
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Timber\Integration;
-use NF\Timber\Registrar;
+use NFields\Timber\Integration;
+use NFields\Timber\Registrar;
 use Timber\Timber;
 
 /**
@@ -23,8 +23,8 @@ class TimberIntegrationTest extends WP_UnitTestCase {
 	public function set_up() {
 		parent::set_up();
 		if ( ! class_exists( Timber::class ) ) {
-			if ( getenv( 'NF_TIMBER_REQUIRE' ) ) {
-				$this->fail( 'NF_TIMBER_REQUIRE is set but Timber is not loaded (NF_TIMBER_AUTOLOAD).' );
+			if ( getenv( 'NFIELDS_TIMBER_REQUIRE' ) ) {
+				$this->fail( 'NFIELDS_TIMBER_REQUIRE is set but Timber is not loaded (NFIELDS_TIMBER_AUTOLOAD).' );
 			}
 			$this->markTestSkipped( 'Timber 2 is not installed.' );
 		}
@@ -34,11 +34,11 @@ class TimberIntegrationTest extends WP_UnitTestCase {
 		// NF's tables, as after the upgrade; the suite would otherwise turn CREATE TABLE into temporary tables.
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		acf_add_local_field_group(
 			array(
-				'key'      => 'group_nf_timber',
+				'key'      => 'group_nfields_timber',
 				'title'    => 'Timber',
 				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'post' ) ) ),
 				'fields'   => array(
@@ -69,7 +69,7 @@ class TimberIntegrationTest extends WP_UnitTestCase {
 		);
 		acf_add_local_field_group(
 			array(
-				'key'      => 'group_nf_timber_term',
+				'key'      => 'group_nfields_timber_term',
 				'title'    => 'Timber term',
 				'location' => array( array( array( 'param' => 'taxonomy', 'operator' => '==', 'value' => 'category' ) ) ),
 				'fields'   => array( array( 'key' => 'field_nft_colour', 'name' => 'nft_colour', 'type' => 'text' ) ),
@@ -77,7 +77,7 @@ class TimberIntegrationTest extends WP_UnitTestCase {
 		);
 		acf_add_local_field_group(
 			array(
-				'key'      => 'group_nf_timber_user',
+				'key'      => 'group_nfields_timber_user',
 				'title'    => 'Timber user',
 				'location' => array( array( array( 'param' => 'user_form', 'operator' => '==', 'value' => 'all' ) ) ),
 				'fields'   => array( array( 'key' => 'field_nft_bio', 'name' => 'nft_bio', 'type' => 'text' ) ),
@@ -200,7 +200,7 @@ class TimberIntegrationTest extends WP_UnitTestCase {
 		$this->assertSame( 'red', Timber::get_term( $term_id )->meta( 'nft_colour' ) );
 		$this->assertSame( 'Writer', Timber::get_user( $user_id )->meta( 'nft_bio' ) );
 
-		$provider = new \NF\Timber\MetaProvider();
+		$provider = new \NFields\Timber\MetaProvider();
 		$this->assertSame( 'blue', $provider->termSet( 'blue', 'nft_colour', $term_id, Timber::get_term( $term_id ) ) );
 		$this->assertSame( 'blue', get_field( 'nft_colour', 'category_' . $term_id ) );
 	}

@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Storage;
+namespace NFields\Storage;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * One row of nf_fields.
+ * One row of nfields_fields.
  */
 final class FieldDef {
 

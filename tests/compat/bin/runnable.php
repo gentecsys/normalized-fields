@@ -10,7 +10,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../lib/PluginManifest.php';
 
 $areas = array_slice( $argv, 1 );
-echo wp_json_encode_compat( NF\Tests\Compat\PluginManifest::runnable( $areas ) ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+echo wp_json_encode_compat( NFields\Tests\Compat\PluginManifest::runnable( $areas ) ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
 /**
  * Plain JSON encoding (WordPress is not loaded here).

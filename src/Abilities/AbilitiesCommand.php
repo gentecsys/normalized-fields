@@ -1,15 +1,15 @@
 <?php
 /**
- * `wp nf abilities guide`: print or write the AI agent guide.
+ * `wp nfields abilities guide`: print or write the AI agent guide.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Abilities;
+namespace NFields\Abilities;
 
-use NF\Rest\AdminAgentGuideController;
+use NFields\Rest\AdminAgentGuideController;
 
 /**
  * WP-CLI command for the agent guide.

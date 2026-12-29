@@ -7,9 +7,9 @@
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing,WordPress.DB.RestrictedClasses -- Test double that talks to the database with PDO.
 
-use NF\Backend\BackendInterface;
-use NF\Backend\DialectInterface;
-use NF\Backend\MysqlDialect;
+use NFields\Backend\BackendInterface;
+use NFields\Backend\DialectInterface;
+use NFields\Backend\MysqlDialect;
 
 /**
  * The outbox side for this test: a site's outbox table reached with plain PDO, the way MysqlBackend reaches the

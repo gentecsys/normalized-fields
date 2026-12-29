@@ -5,13 +5,13 @@
  * @package NF
  */
 
-$nf_tests_dir = getenv( 'WP_TESTS_DIR' );
-if ( ! $nf_tests_dir ) {
-	$nf_tests_dir = rtrim( sys_get_temp_dir(), '/\\' ) . '/wordpress-tests-lib';
+$nfields_tests_dir = getenv( 'WP_TESTS_DIR' );
+if ( ! $nfields_tests_dir ) {
+	$nfields_tests_dir = rtrim( sys_get_temp_dir(), '/\\' ) . '/wordpress-tests-lib';
 }
 
-if ( ! file_exists( $nf_tests_dir . '/includes/functions.php' ) ) {
-	echo "WordPress test suite not found in {$nf_tests_dir}. Run bin/install-wp-tests.sh first.\n"; // phpcs:ignore WordPress.Security.EscapeOutput
+if ( ! file_exists( $nfields_tests_dir . '/includes/functions.php' ) ) {
+	echo "WordPress test suite not found in {$nfields_tests_dir}. Run bin/install-wp-tests.sh first.\n"; // phpcs:ignore WordPress.Security.EscapeOutput
 	exit( 1 );
 }
 
@@ -19,7 +19,7 @@ if ( ! getenv( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH' ) && ! defined( 'WP_TESTS_PHPUN
 	define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 3 ) . '/vendor/yoast/phpunit-polyfills' );
 }
 
-require_once $nf_tests_dir . '/includes/functions.php';
+require_once $nfields_tests_dir . '/includes/functions.php';
 
 // WordPress treats an unset environment as production, where NF locks its definition editors.
 if ( ! defined( 'WP_ENVIRONMENT_TYPE' ) ) {
@@ -27,9 +27,9 @@ if ( ! defined( 'WP_ENVIRONMENT_TYPE' ) ) {
 }
 
 // Timber 2 is not a Composer dependency (2.4+ needs PHP 8.2); CI installs it apart and points here.
-$nf_timber_autoload = getenv( 'NF_TIMBER_AUTOLOAD' );
-if ( $nf_timber_autoload && file_exists( $nf_timber_autoload ) ) {
-	require_once $nf_timber_autoload;
+$nfields_timber_autoload = getenv( 'NFIELDS_TIMBER_AUTOLOAD' );
+if ( $nfields_timber_autoload && file_exists( $nfields_timber_autoload ) ) {
+	require_once $nfields_timber_autoload;
 }
 
 tests_add_filter(
@@ -39,7 +39,7 @@ tests_add_filter(
 	}
 );
 
-require $nf_tests_dir . '/includes/bootstrap.php';
+require $nfields_tests_dir . '/includes/bootstrap.php';
 require __DIR__ . '/CleanDefinitionsHook.php';
 
 /*
@@ -54,15 +54,15 @@ add_filter(
 		static $open = null, $committed = false;
 		if ( 'START TRANSACTION' === $sql ) {
 			$trace     = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 12 ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace
-			$open      = in_array( 'NF\\Definitions\\DefinitionStore', array_column( $trace, 'class' ), true ) || in_array( 'sendPostponed', array_column( $trace, 'function' ), true );
+			$open      = in_array( 'NFields\\Definitions\\DefinitionStore', array_column( $trace, 'class' ), true ) || in_array( 'sendPostponed', array_column( $trace, 'function' ), true );
 			$committed = false;
-			return $open ? 'SAVEPOINT nf_test_tx' : $sql;
+			return $open ? 'SAVEPOINT nfields_test_tx' : $sql;
 		}
 		if ( null !== $open && ( 'COMMIT' === $sql || 'ROLLBACK' === $sql ) ) {
 			$savepoint = $open && ! $committed;
 			$open      = null;
 			if ( $savepoint ) {
-				return 'COMMIT' === $sql ? 'RELEASE SAVEPOINT nf_test_tx' : 'ROLLBACK TO SAVEPOINT nf_test_tx';
+				return 'COMMIT' === $sql ? 'RELEASE SAVEPOINT nfields_test_tx' : 'ROLLBACK TO SAVEPOINT nfields_test_tx';
 			}
 			return $sql;
 		}

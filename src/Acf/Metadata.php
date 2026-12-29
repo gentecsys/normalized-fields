@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
 /**
  * Reads and writes the core meta or option behind a `$post_id`; this is the core meta API, not NF storage.

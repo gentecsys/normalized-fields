@@ -1,17 +1,17 @@
 <?php
 /**
- * WP-CLI: wp nf pivot.
+ * WP-CLI: wp nfields pivot.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Pivot;
+namespace NFields\Pivot;
 
-use NF\Install\Upgrader;
-use NF\Migration\AcfSource;
-use NF\Plugin;
+use NFields\Install\Upgrader;
+use NFields\Migration\AcfSource;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -41,7 +41,7 @@ final class PivotCommand {
 		unset( $args );
 		$dry = isset( $assoc['dry-run'] );
 		if ( ! Upgrader::isCurrent() ) {
-			\WP_CLI::error( 'The NF schema is behind; run wp nf upgrade first.' );
+			\WP_CLI::error( 'The NF schema is behind; run wp nfields upgrade first.' );
 		}
 		$source = new AcfSource();
 		if ( ! $source->available() ) {

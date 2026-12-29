@@ -5,13 +5,13 @@
  * @package NF
  */
 
-use NF\Acf\MetaInterceptor;
-use NF\Core\Ownership;
-use NF\Core\Stage;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\MetaInterceptor;
+use NFields\Core\Ownership;
+use NFields\Core\Stage;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Writes to a read-nf collection reach NF and wp_postmeta, so a rollback finds ACF's rows current.
@@ -46,10 +46,10 @@ class WriteBothTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_wb%' ) );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_wb%' ) );
 		$fields = new FieldMap( $db );
 		$fields->register( 'field_wb_price', 'wb_price', DataTable::Int );
 		$fields->register( 'field_wb_tags', 'wb_tags', DataTable::Str, true );
@@ -92,7 +92,7 @@ class WriteBothTest extends WP_UnitTestCase {
 	/**
 	 * Read-nf: a write reaches both, reads come from NF, a delete leaves neither; slashes survive.
 	 */
-	public function test_read_nf_writes_both(): void {
+	public function test_read_nfields_writes_both(): void {
 		$this->assertSame( Ownership::WRITE_BOTH_READ_NF, $this->owner->writeBothSetting() );
 		$this->assertTrue( $this->owner->writesBoth( 'field_wb_price' ) );
 		$this->assertTrue( (bool) update_post_meta( $this->post, 'wb_price', '7' ) );
@@ -147,7 +147,7 @@ class WriteBothTest extends WP_UnitTestCase {
 	 * A Group key falls through to core, which must compare against its own row, not NF's value: the bridge has
 	 * already stored the new value in NF by the time core checks whether anything changed.
 	 */
-	public function test_group_write_reaches_core_when_nf_already_holds_it(): void {
+	public function test_group_write_reaches_core_when_nfields_already_holds_it(): void {
 		add_post_meta( $this->post, 'wb_grp_title', 'old' );
 		$this->assertSame( array( 'old' ), $this->core( 'wb_grp_title' ) );
 		$this->store->set( ObjectType::Post, $this->post, 'field_wb_grp', array( 'title' => 'new' ) );

@@ -1,20 +1,20 @@
 <?php
 /**
- * Query Loop `nf` attribute (WP 4.11c).
+ * Query Loop `nfields` attribute (WP 4.11c).
  *
  * @package NF
  */
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Generic.Formatting.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Acf\LocalRegistry;
-use NF\Rest\Exposure;
-use NF\Rest\Headers;
-use NF\Rest\QueryController;
-use NF\Rest\QueryLoop;
+use NFields\Acf\LocalRegistry;
+use NFields\Rest\Exposure;
+use NFields\Rest\Headers;
+use NFields\Rest\QueryController;
+use NFields\Rest\QueryLoop;
 
 /**
- * The front-end mapping gives the same IDs as the editor preview's `nf` parameter.
+ * The front-end mapping gives the same IDs as the editor preview's `nfields` parameter.
  */
 class QueryLoopTest extends WP_UnitTestCase {
 
@@ -37,17 +37,17 @@ class QueryLoopTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		wp_set_current_user( 0 );
-		delete_option( 'nf_rest_anonymous_mode' );
+		delete_option( 'nfields_rest_anonymous_mode' );
 		parent::tear_down();
 	}
 
 	/**
 	 * Mapper with a private registry and a stubbed ID query.
 	 *
-	 * @param string                    $mode Anonymous REST mode.
-	 * @param \NF\Rest\LoadControl|null $load Load control (rate limit and cold slots).
+	 * @param string                         $mode Anonymous REST mode.
+	 * @param \NFields\Rest\LoadControl|null $load Load control (rate limit and cold slots).
 	 */
-	private function mapper( string $mode = 'open', ?\NF\Rest\LoadControl $load = null ): QueryLoop {
+	private function mapper( string $mode = 'open', ?\NFields\Rest\LoadControl $load = null ): QueryLoop {
 		$r = new LocalRegistry();
 		$r->addGroup(
 			array(
@@ -55,12 +55,12 @@ class QueryLoopTest extends WP_UnitTestCase {
 				'title'    => 'Page',
 				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'page' ) ) ),
 				'fields'   => array(
-					array( 'key' => 'field_a', 'name' => 'a', 'type' => 'text', 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => 1 ) ),
+					array( 'key' => 'field_a', 'name' => 'a', 'type' => 'text', 'show_in_rest' => 1, 'nfields' => array( 'rest_filterable' => 1 ) ),
 				),
 			)
 		);
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
-		update_option( 'nf_rest_anonymous_mode', $mode );
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION );
+		update_option( 'nfields_rest_anonymous_mode', $mode );
 		$ids = fn(): array => $this->matches;
 		return new QueryLoop( new QueryController( $r, new Exposure(), new Headers(), $ids, fn(): int => $this->total, null, null, null, $load ) );
 	}
@@ -81,7 +81,7 @@ class QueryLoopTest extends WP_UnitTestCase {
 		$map           = $this->mapper();
 		$this->matches = array( 7, 9 );
 		$spec          = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
-		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'posts_per_page' => 3 ), $this->block( array( 'nf' => $spec ) ) );
+		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'posts_per_page' => 3 ), $this->block( array( 'nfields' => $spec ) ) );
 		$this->assertSame( array( 7, 9 ), $vars['post__in'] );
 		$this->assertSame( 3, $vars['posts_per_page'] );
 	}
@@ -94,40 +94,40 @@ class QueryLoopTest extends WP_UnitTestCase {
 		$spec = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
 
 		$this->matches = array();
-		$vars          = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => $spec ) ) );
+		$vars          = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nfields' => $spec ) ) );
 		$this->assertSame( array( 0 ), $vars['post__in'] );
 
 		$bad  = array( 'where' => array( 'nope' => array( 'eq' => 'x' ) ) );
 		$fire = 0;
 		add_action(
-			'nf/query_loop/refused',
+			'nfields/query_loop/refused',
 			function () use ( &$fire ) {
 				++$fire;
 			}
 		);
-		$vars = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => $bad ) ) );
+		$vars = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nfields' => $bad ) ) );
 		$this->assertSame( array( 0 ), $vars['post__in'] );
 		$this->assertSame( 1, $fire );
 
 		QueryLoop::flush();
 		$this->matches = array( 3, 4, 5 );
-		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'post__in' => array( 4, 5, 6 ) ), $this->block( array( 'nf' => $spec ) ) );
+		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'post__in' => array( 4, 5, 6 ) ), $this->block( array( 'nfields' => $spec ) ) );
 		$this->assertSame( array( 4, 5 ), $vars['post__in'] );
 	}
 
 	/**
-	 * A sorted `nf` attribute keeps the matched order, and the sort is passed to the ID query.
+	 * A sorted `nfields` attribute keeps the matched order, and the sort is passed to the ID query.
 	 */
 	public function test_sorted_attribute_keeps_matched_order(): void {
 		$map           = $this->mapper();
 		$this->matches = array( 9, 7, 8 );
 		$spec          = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ), 'orderby' => 'a', 'order' => 'desc' );
-		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'orderby' => 'date', 'order' => 'DESC' ), $this->block( array( 'nf' => $spec ) ) );
+		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'orderby' => 'date', 'order' => 'DESC' ), $this->block( array( 'nfields' => $spec ) ) );
 		$this->assertSame( array( 9, 7, 8 ), $vars['post__in'] );
 		$this->assertSame( 'post__in', $vars['orderby'] );
 		$this->assertArrayNotHasKey( 'order', $vars );
 
-		$vars = $map->mapQueryVars( array( 'post_type' => 'page', 'orderby' => 'date' ), $this->block( array( 'nf' => array( 'where' => $spec['where'] ) ) ) );
+		$vars = $map->mapQueryVars( array( 'post_type' => 'page', 'orderby' => 'date' ), $this->block( array( 'nfields' => array( 'where' => $spec['where'] ) ) ) );
 		$this->assertSame( 'date', $vars['orderby'] );
 	}
 
@@ -137,7 +137,7 @@ class QueryLoopTest extends WP_UnitTestCase {
 	public function test_core_sort_without_filter_skips_the_id_query(): void {
 		$map           = $this->mapper();
 		$this->matches = range( 1, 5 );
-		$vars          = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => array( 'orderby' => 'title', 'order' => 'desc' ) ) ) );
+		$vars          = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nfields' => array( 'orderby' => 'title', 'order' => 'desc' ) ) ) );
 		$this->assertArrayNotHasKey( 'post__in', $vars );
 		$this->assertSame( 'title', $vars['orderby'] );
 		$this->assertSame( 'DESC', $vars['order'] );
@@ -154,9 +154,9 @@ class QueryLoopTest extends WP_UnitTestCase {
 				'title'    => 'Page',
 				'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'page' ) ) ),
 				'fields'   => array(
-					array( 'key' => 'field_a', 'name' => 'a', 'label' => 'A', 'type' => 'select', 'choices' => array( 'x' => 'X' ), 'show_in_rest' => 1, 'nf' => array( 'rest_filterable' => 1 ) ),
+					array( 'key' => 'field_a', 'name' => 'a', 'label' => 'A', 'type' => 'select', 'choices' => array( 'x' => 'X' ), 'show_in_rest' => 1, 'nfields' => array( 'rest_filterable' => 1 ) ),
 					array( 'key' => 'field_b', 'name' => 'b', 'type' => 'text', 'show_in_rest' => 1 ),
-					array( 'key' => 'field_c', 'name' => 'c', 'type' => 'text', 'nf' => array( 'rest_filterable' => 1 ) ),
+					array( 'key' => 'field_c', 'name' => 'c', 'type' => 'text', 'nfields' => array( 'rest_filterable' => 1 ) ),
 				),
 			)
 		);
@@ -175,7 +175,7 @@ class QueryLoopTest extends WP_UnitTestCase {
 		$map  = $this->mapper();
 		$vars = array( 'post_type' => 'page', 'posts_per_page' => 5 );
 		$this->assertSame( $vars, $map->mapQueryVars( $vars, $this->block( array( 'perPage' => 5 ) ) ) );
-		$this->assertSame( $vars, $map->mapQueryVars( $vars, $this->block( array( 'nf' => 'junk' ) ) ) );
+		$this->assertSame( $vars, $map->mapQueryVars( $vars, $this->block( array( 'nfields' => 'junk' ) ) ) );
 		$this->assertSame( $vars, $map->mapQueryVars( $vars, null ) );
 	}
 
@@ -186,7 +186,7 @@ class QueryLoopTest extends WP_UnitTestCase {
 		$map           = $this->mapper();
 		$this->matches = array( 11, 12 );
 		$spec          = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
-		$front         = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => $spec ) ) );
+		$front         = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nfields' => $spec ) ) );
 		$this->assertSame( array( 11, 12 ), $front['post__in'] );
 	}
 
@@ -200,9 +200,9 @@ class QueryLoopTest extends WP_UnitTestCase {
 			$map           = $this->mapper( $mode );
 			$this->matches = array( 21, 22 );
 			wp_set_current_user( 0 );
-			$visitor = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => $spec ) ) );
+			$visitor = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nfields' => $spec ) ) );
 			wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-			$editor = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => $spec ) ) );
+			$editor = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nfields' => $spec ) ) );
 			$this->assertSame( array( 21, 22 ), $visitor['post__in'], $mode );
 			$this->assertSame( $editor['post__in'], $visitor['post__in'], $mode );
 		}
@@ -217,39 +217,39 @@ class QueryLoopTest extends WP_UnitTestCase {
 			'loose'  => 1,
 			'window' => 60,
 		);
-		add_filter( 'nf/rest/cost_budget', $budget );
+		add_filter( 'nfields/rest/cost_budget', $budget );
 		$totals  = array();
 		$counter = static function ( string $key, int $cost ) use ( &$totals ): int {
 			$totals[ $key ] = ( $totals[ $key ] ?? 0 ) + $cost;
 			return $totals[ $key ];
 		};
-		$load          = new \NF\Rest\LoadControl( new \NF\Rest\ColdSlots(), new \NF\Rest\RateLimiter( $counter ), static fn(): string => '203.0.113.9' );
+		$load          = new \NFields\Rest\LoadControl( new \NFields\Rest\ColdSlots(), new \NFields\Rest\RateLimiter( $counter ), static fn(): string => '203.0.113.9' );
 		$map           = $this->mapper( 'profiles', $load );
 		$this->matches = array( 5 );
 		wp_set_current_user( 0 );
 		$this->assertNotNull( $load->admit( 5 ), 'the budget is spent' );
 		for ( $i = 0; $i < 5; $i++ ) {
-			$vars = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nf' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) ) );
+			$vars = $map->mapQueryVars( array( 'post_type' => 'page' ), $this->block( array( 'nfields' => array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) ) ) ) );
 			$this->assertSame( array( 5 ), $vars['post__in'] );
 		}
-		remove_filter( 'nf/rest/cost_budget', $budget );
+		remove_filter( 'nfields/rest/cost_budget', $budget );
 	}
 
 	/**
 	 * More matches than the cap: the loop gets its page and the total, not an empty list.
 	 */
 	public function test_over_cap_shows_a_page_and_the_total(): void {
-		add_filter( 'nf/rest/core_nf_max_ids', static fn() => 2 );
+		add_filter( 'nfields/rest/core_nfields_max_ids', static fn() => 2 );
 		$map           = $this->mapper();
 		$this->matches = array( 7, 9, 11 );
 		$this->total   = 5;
 		$spec          = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
-		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'posts_per_page' => 3, 'offset' => 3 ), $this->block( array( 'nf' => $spec ) ) );
-		remove_all_filters( 'nf/rest/core_nf_max_ids' );
+		$vars          = $map->mapQueryVars( array( 'post_type' => 'page', 'posts_per_page' => 3, 'offset' => 3 ), $this->block( array( 'nfields' => $spec ) ) );
+		remove_all_filters( 'nfields/rest/core_nfields_max_ids' );
 		$this->assertSame( array( 7, 9, 11 ), $vars['post__in'] );
-		$this->assertSame( 5, $vars['nf_found_total'] );
+		$this->assertSame( 5, $vars['nfields_found_total'] );
 		$this->assertArrayNotHasKey( 'offset', $vars );
-		$q = new WP_Query( array( 'post_type' => 'page', 'post__in' => array( 0 ), 'nf_found_total' => 5, 'posts_per_page' => 3 ) );
+		$q = new WP_Query( array( 'post_type' => 'page', 'post__in' => array( 0 ), 'nfields_found_total' => 5, 'posts_per_page' => 3 ) );
 		$this->assertSame( 5, $map->foundPosts( 0, $q ) );
 		$this->assertSame( 0, $map->foundPosts( 0, new WP_Query() ) );
 	}
@@ -262,7 +262,7 @@ class QueryLoopTest extends WP_UnitTestCase {
 		$spec          = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
 		$this->matches = array( 7 );
 		$args          = array( 'post_type' => 'page' );
-		$block         = $this->block( array( 'nf' => $spec ) );
+		$block         = $this->block( array( 'nfields' => $spec ) );
 		$this->assertSame( array( 7 ), $map->mapQueryVars( $args, $block )['post__in'] );
 		$this->matches = array( 8 );
 		$this->assertSame( array( 7 ), $map->mapQueryVars( $args, $block )['post__in'] );
@@ -274,13 +274,13 @@ class QueryLoopTest extends WP_UnitTestCase {
 	 * An over-cap spec runs the capped ID query once across views.
 	 */
 	public function test_over_cap_is_remembered(): void {
-		add_filter( 'nf/rest/core_nf_max_ids', static fn() => 2 );
+		add_filter( 'nfields/rest/core_nfields_max_ids', static fn() => 2 );
 		$runs          = 0;
 		$map           = $this->mapper();
 		$this->matches = array( 7, 9, 11 );
 		$this->total   = 3;
 		add_filter(
-			'nf/rest/core_nf_max_ids',
+			'nfields/rest/core_nfields_max_ids',
 			static function ( $cap ) use ( &$runs ) {
 				++$runs;
 				return $cap;
@@ -288,10 +288,10 @@ class QueryLoopTest extends WP_UnitTestCase {
 			20
 		);
 		$spec  = array( 'where' => array( 'a' => array( 'eq' => 'x' ) ) );
-		$block = $this->block( array( 'nf' => $spec ) );
+		$block = $this->block( array( 'nfields' => $spec ) );
 		$map->mapQueryVars( array( 'post_type' => 'page', 'posts_per_page' => 3, 'offset' => 0 ), $block );
 		$map->mapQueryVars( array( 'post_type' => 'page', 'posts_per_page' => 3, 'offset' => 3 ), $block );
-		remove_all_filters( 'nf/rest/core_nf_max_ids' );
+		remove_all_filters( 'nfields/rest/core_nfields_max_ids' );
 		$this->assertSame( 1, $runs );
 	}
 

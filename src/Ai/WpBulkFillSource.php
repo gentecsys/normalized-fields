@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Ai;
+namespace NFields\Ai;
 
-use NF\Rest\AdminObjectFormController;
+use NFields\Rest\AdminObjectFormController;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -71,7 +71,7 @@ final class WpBulkFillSource implements BulkFillSource {
 	 */
 	public function check( int $post_id, array $values ): array|\WP_Error {
 		$target = $this->form->target( 'post', (string) $post_id );
-		return null === $target ? new \WP_Error( 'nf_ai_no_post', __( 'Post not found.', 'normalized-fields' ) ) : $this->form->check( $target, $values );
+		return null === $target ? new \WP_Error( 'nfields_ai_no_post', __( 'Post not found.', 'normalized-fields' ) ) : $this->form->check( $target, $values );
 	}
 
 	/**

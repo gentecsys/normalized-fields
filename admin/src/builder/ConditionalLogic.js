@@ -51,14 +51,15 @@ export default function ConditionalLogic( { field, siblings, onChange } ) {
 		focusNext.current = selector;
 		onChange( next );
 	};
-	const ruleSelector = ( g, r ) => `[data-nf-cond="${ g }-${ r }"] select`;
+	const ruleSelector = ( g, r ) =>
+		`[data-nfields-cond="${ g }-${ r }"] select`;
 	const afterRemove = ( g, r ) => {
 		if ( groups[ g ].length > 1 ) {
 			return ruleSelector( g, Math.min( r, groups[ g ].length - 2 ) );
 		}
 		return groups.length > 1
 			? ruleSelector( Math.min( g, groups.length - 2 ), 0 )
-			: '.nf-cond__addgroup';
+			: '.nfields-cond__addgroup';
 	};
 	const label = ( f ) => f.label || f.name || f.key;
 	const fieldOptions = ( rule ) => {
@@ -85,9 +86,9 @@ export default function ConditionalLogic( { field, siblings, onChange } ) {
 	};
 
 	return (
-		<div className="nf-cond" ref={ root }>
+		<div className="nfields-cond" ref={ root }>
 			{ groups.length === 0 && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
 						'Always shown. Add a rule to show this field only when another field has a given value.',
 						'normalized-fields'
@@ -95,8 +96,8 @@ export default function ConditionalLogic( { field, siblings, onChange } ) {
 				</p>
 			) }
 			{ groups.map( ( group, g ) => (
-				<fieldset className="nf-cond__group" key={ g }>
-					<legend className="nf-cond__legend">
+				<fieldset className="nfields-cond__group" key={ g }>
+					<legend className="nfields-cond__legend">
 						{ g === 0
 							? __( 'Show this field if', 'normalized-fields' )
 							: __( 'or', 'normalized-fields' ) }
@@ -120,9 +121,9 @@ export default function ConditionalLogic( { field, siblings, onChange } ) {
 							onChange( updateRule( groups, g, r, changes ) );
 						return (
 							<div
-								className="nf-cond__rule"
+								className="nfields-cond__rule"
 								key={ r }
-								data-nf-cond={ `${ g }-${ r }` }
+								data-nfields-cond={ `${ g }-${ r }` }
 							>
 								<SelectControl
 									__nextHasNoMarginBottom
@@ -185,7 +186,7 @@ export default function ConditionalLogic( { field, siblings, onChange } ) {
 									/>
 								) }
 								<Button
-									className="nf-cond__remove"
+									className="nfields-cond__remove"
 									size="small"
 									icon="trash"
 									isDestructive
@@ -208,7 +209,7 @@ export default function ConditionalLogic( { field, siblings, onChange } ) {
 						);
 					} ) }
 					<Button
-						className="nf-cond__add"
+						className="nfields-cond__add"
 						size="compact"
 						variant="secondary"
 						icon={ plus }
@@ -226,7 +227,7 @@ export default function ConditionalLogic( { field, siblings, onChange } ) {
 				</fieldset>
 			) ) }
 			{ problems.length > 0 && (
-				<p className="nf-field__problem" role="note">
+				<p className="nfields-field__problem" role="note">
 					{ __(
 						'Rules that test a missing field or lack a value are dropped when you save.',
 						'normalized-fields'
@@ -234,7 +235,7 @@ export default function ConditionalLogic( { field, siblings, onChange } ) {
 				</p>
 			) }
 			<Button
-				className="nf-cond__addgroup"
+				className="nfields-cond__addgroup"
 				size="compact"
 				variant="secondary"
 				icon={ plus }
@@ -252,7 +253,7 @@ export default function ConditionalLogic( { field, siblings, onChange } ) {
 					: __( 'Add a rule group', 'normalized-fields' ) }
 			</Button>
 			{ targets.length === 0 && (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __(
 						'Add another field at this level to use it in a rule.',
 						'normalized-fields'

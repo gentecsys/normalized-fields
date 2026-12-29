@@ -7,14 +7,14 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
-use NF\Backend\BackendInterface;
-use NF\Pivot\FieldScope;
-use NF\Pivot\SlotAssigner;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
+use NFields\Backend\BackendInterface;
+use NFields\Pivot\FieldScope;
+use NFields\Pivot\SlotAssigner;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -131,7 +131,7 @@ final class FieldNames {
 			$term    = get_term( $id ); // Only a name several fields share needs the taxonomy.
 			$subtype = $term instanceof \WP_Term ? $term->taxonomy : '';
 		}
-		$table = $this->db->table( 'nf_fields' );
+		$table = $this->db->table( 'nfields_fields' );
 		$memo  = $table . '|' . $type->value . '|' . $name . '|' . $subtype;
 		$this->fresh();
 		if ( array_key_exists( $memo, $this->names ) ) {
@@ -241,11 +241,11 @@ final class FieldNames {
 	/**
 	 * Find a (nested) child of a group by the remainder of a meta name.
 	 *
-	 * @param \NF\Storage\FieldDef $group Group definition.
-	 * @param string               $rest  Child name, or `<inner group>_<child>`.
-	 * @return \NF\Storage\FieldDef|null
+	 * @param \NFields\Storage\FieldDef $group Group definition.
+	 * @param string                    $rest  Child name, or `<inner group>_<child>`.
+	 * @return \NFields\Storage\FieldDef|null
 	 */
-	private function descend( \NF\Storage\FieldDef $group, string $rest ): ?\NF\Storage\FieldDef {
+	private function descend( \NFields\Storage\FieldDef $group, string $rest ): ?\NFields\Storage\FieldDef {
 		foreach ( $this->fields->children( $group->id ) as $child ) {
 			if ( $child->name === $rest && DataTable::None !== $child->table ) {
 				return $child;
@@ -316,7 +316,7 @@ final class FieldNames {
 	 */
 	public function all(): array {
 		$this->fresh();
-		$table = $this->db->table( 'nf_fields' );
+		$table = $this->db->table( 'nfields_fields' );
 		if ( isset( $this->all[ $table ] ) ) {
 			return $this->all[ $table ];
 		}

@@ -5,18 +5,18 @@
  * @package NF
  */
 
-use NF\Loading\Detector;
-use NF\Loading\FieldLoader;
-use NF\Loading\Primer;
-use NF\Loading\ResultSetRegistry;
-use NF\Loading\With;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Loading\Detector;
+use NFields\Loading\FieldLoader;
+use NFields\Loading\Primer;
+use NFields\Loading\ResultSetRegistry;
+use NFields\Loading\With;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
- * Lone loads past the threshold fire `nf/debug/n_plus_one`; a 20-card listing stays within 15 queries.
+ * Lone loads past the threshold fire `nfields/debug/n_plus_one`; a 20-card listing stays within 15 queries.
  */
 class DetectorTest extends WP_UnitTestCase {
 
@@ -41,10 +41,10 @@ class DetectorTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		$db     = nf_db();
+		NFields\Install\Schema::install();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t35e%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t35e%' ) );
 		$fields->flush();
 		$fields->register( 'field_t35e_title', 'title', DataTable::Str );
 		$fields->register( 'field_t35e_venue', 'venue', DataTable::Int );
@@ -52,9 +52,9 @@ class DetectorTest extends WP_UnitTestCase {
 		$series = $fields->register( 'field_t35e_rows', 'rows', DataTable::Rows );
 		$fields->register( 'field_t35e_rows_name', 'name', DataTable::Str, false, $series->id );
 		$this->store = new Store( $db, $fields );
-		add_filter( 'nf/debug/enabled', '__return_true' );
+		add_filter( 'nfields/debug/enabled', '__return_true' );
 		add_filter(
-			'nf/loading/describe_field',
+			'nfields/loading/describe_field',
 			static function ( $field, array $q ) {
 				$map = array(
 					'venue' => array(
@@ -77,8 +77,8 @@ class DetectorTest extends WP_UnitTestCase {
 	 * Remove this test's rows.
 	 */
 	public function tear_down() {
-		remove_all_filters( 'nf/loading/describe_field' );
-		remove_all_actions( 'nf/debug/n_plus_one' );
+		remove_all_filters( 'nfields/loading/describe_field' );
+		remove_all_actions( 'nfields/debug/n_plus_one' );
 		foreach ( $this->ids as $id ) {
 			$this->store->deleteObject( ObjectType::Post, $id );
 		}
@@ -94,7 +94,7 @@ class DetectorTest extends WP_UnitTestCase {
 		$this->ids = self::factory()->post->create_many( 7 );
 		$fired     = array();
 		add_action(
-			'nf/debug/n_plus_one',
+			'nfields/debug/n_plus_one',
 			static function ( $field, $count, $caller ) use ( &$fired ) {
 				$fired[] = array( $field, $count, $caller );
 			},
@@ -123,7 +123,7 @@ class DetectorTest extends WP_UnitTestCase {
 		$this->ids = self::factory()->post->create_many( 10 );
 		$fired     = 0;
 		add_action(
-			'nf/debug/n_plus_one',
+			'nfields/debug/n_plus_one',
 			static function () use ( &$fired ) {
 				++$fired;
 			}
@@ -143,12 +143,12 @@ class DetectorTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_off_outside_debug_mode(): void {
-		remove_filter( 'nf/debug/enabled', '__return_true' );
-		add_filter( 'nf/debug/enabled', '__return_false' );
+		remove_filter( 'nfields/debug/enabled', '__return_true' );
+		add_filter( 'nfields/debug/enabled', '__return_false' );
 		$this->ids = self::factory()->post->create_many( 8 );
 		$fired     = 0;
 		add_action(
-			'nf/debug/n_plus_one',
+			'nfields/debug/n_plus_one',
 			static function () use ( &$fired ) {
 				++$fired;
 			}
@@ -158,7 +158,7 @@ class DetectorTest extends WP_UnitTestCase {
 			$loader->get( $id, 'field_t35e_title' );
 		}
 		$this->assertSame( 0, $fired );
-		remove_filter( 'nf/debug/enabled', '__return_false' );
+		remove_filter( 'nfields/debug/enabled', '__return_false' );
 	}
 
 	/**
@@ -180,7 +180,7 @@ class DetectorTest extends WP_UnitTestCase {
 		}
 		$fired = 0;
 		add_action(
-			'nf/debug/n_plus_one',
+			'nfields/debug/n_plus_one',
 			static function () use ( &$fired ) {
 				++$fired;
 			}
@@ -218,14 +218,14 @@ class DetectorTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Collect `nf/debug/n_plus_one` calls.
+	 * Collect `nfields/debug/n_plus_one` calls.
 	 *
 	 * @return array<int,array<int,mixed>> Reference-backed list of action arguments.
 	 */
 	private function &record(): array {
 		$fired = array();
 		add_action(
-			'nf/debug/n_plus_one',
+			'nfields/debug/n_plus_one',
 			static function ( ...$args ) use ( &$fired ) {
 				$fired[] = $args;
 			},

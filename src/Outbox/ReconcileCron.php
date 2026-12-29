@@ -7,10 +7,10 @@
 
 declare(strict_types=1);
 
-namespace NF\Outbox;
+namespace NFields\Outbox;
 
 use Closure;
-use NF\Install\Upgrader;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -23,7 +23,7 @@ final class ReconcileCron {
 	/**
 	 * Event hook.
 	 */
-	public const HOOK = 'nf_reconcile_check';
+	public const HOOK = 'nfields_reconcile_check';
 
 	/**
 	 * Constructor.
@@ -54,7 +54,7 @@ final class ReconcileCron {
 	}
 
 	/**
-	 * Cron event: queue the job. It removes values left by deleted objects unless the `nf/reconcile/fix` filter
+	 * Cron event: queue the job. It removes values left by deleted objects unless the `nfields/reconcile/fix` filter
 	 * returns false, in which case it only reports.
 	 *
 	 * @return void
@@ -68,7 +68,7 @@ final class ReconcileCron {
 		 *
 		 * @param bool $fix Remove.
 		 */
-		$fix = (bool) apply_filters( 'nf/reconcile/fix', true ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$fix = (bool) apply_filters( 'nfields/reconcile/fix', true ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		( $this->start )( array( 'fix' => $fix ) );
 	}
 }

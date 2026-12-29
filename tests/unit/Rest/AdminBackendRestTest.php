@@ -1,6 +1,6 @@
 <?php
 /**
- * `nf/v1/admin/backend`.
+ * `nfields/v1/admin/backend`.
  *
  * @package NF
  */
@@ -35,7 +35,7 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 			grant_super_admin( $user ); // On a network these routes are for network admins.
 		}
 		wp_set_current_user( $user );
-		$request = new WP_REST_Request( $method, '/nf/v1/admin/backend' . $path );
+		$request = new WP_REST_Request( $method, '/nfields/v1/admin/backend' . $path );
 		$request->set_body_params( $params );
 		return rest_get_server()->dispatch( $request );
 	}
@@ -60,7 +60,7 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		foreach ( array( array( 'GET', '' ), array( 'POST', '/test' ) ) as $route ) {
-			$this->assertSame( 403, rest_get_server()->dispatch( new WP_REST_Request( $route[0], '/nf/v1/admin/backend' . $route[1] ) )->get_status(), 'Site administrator on ' . $route[1] );
+			$this->assertSame( 403, rest_get_server()->dispatch( new WP_REST_Request( $route[0], '/nfields/v1/admin/backend' . $route[1] ) )->get_status(), 'Site administrator on ' . $route[1] );
 		}
 		$this->assertSame( 200, $this->call( 'GET', '', 'administrator' )->get_status(), 'Network admin' );
 	}
@@ -84,7 +84,7 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 	public function test_snippet(): void {
 		$ok = $this->call( 'POST', '/snippet', 'administrator', array( 'provider' => 'neon' ) );
 		$this->assertSame( 200, $ok->get_status() );
-		$this->assertStringContainsString( 'NF_PGSQL_HOST', $ok->get_data()['snippet'] );
+		$this->assertStringContainsString( 'NFIELDS_PGSQL_HOST', $ok->get_data()['snippet'] );
 		$bad = $this->call(
 			'POST',
 			'/snippet',
@@ -134,12 +134,12 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 	 * Without PostgreSQL settings a copy is refused, and an unknown direction is a 400.
 	 */
 	public function test_copy_start_refused_without_postgresql(): void {
-		if ( \NF\Backend\BackendFactory::isPgsql() ) {
+		if ( \NFields\Backend\BackendFactory::isPgsql() ) {
 			$this->markTestSkipped( 'MySQL-only check.' );
 		}
 		$response = $this->call( 'POST', '/copy', 'administrator', array( 'direction' => 'from-mysql' ) );
 		$this->assertSame( 409, $response->get_status() );
-		$this->assertSame( 'nf_copy_refused', $response->get_data()['code'] );
+		$this->assertSame( 'nfields_copy_refused', $response->get_data()['code'] );
 		$this->assertSame( 400, $this->call( 'POST', '/copy', 'administrator', array( 'direction' => 'sideways' ) )->get_status() );
 	}
 
@@ -148,12 +148,12 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 	 */
 	public function test_copy_progress_describes_the_job(): void {
 		$this->assertNull( $this->call( 'GET', '/copy/from-mysql', 'administrator' )->get_data() );
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION ); // A job starts only on a current schema.
-		$id = \NF\Plugin::jobs()->start(
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION ); // A job starts only on a current schema.
+		$id = \NFields\Plugin::jobs()->start(
 			'backend_copy',
 			array(
 				'direction' => 'from-mysql',
-				'chunk'     => \NF\Migration\Backend\BackendCopyJob::CHUNK,
+				'chunk'     => \NFields\Migration\Backend\BackendCopyJob::CHUNK,
 			)
 		);
 		$this->assertNotSame( '', $id );
@@ -162,7 +162,7 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 		$this->assertSame( 'copy', $data['phase'] );
 		$this->assertSame( 0, $data['mismatches'] );
 		$this->assertFalse( $data['ok'] );
-		delete_option( \NF\Core\Jobs\JobRunner::OPTION_PREFIX . $id );
+		delete_option( \NFields\Core\Jobs\JobRunner::OPTION_PREFIX . $id );
 	}
 
 	/**
@@ -174,11 +174,11 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 	private function describe_seeded( array $record ): array {
 		$args = array(
 			'direction' => 'to-mysql',
-			'chunk'     => \NF\Migration\Backend\BackendCopyJob::CHUNK,
+			'chunk'     => \NFields\Migration\Backend\BackendCopyJob::CHUNK,
 		);
-		$id   = \NF\Core\Jobs\JobRunner::idFor( 'backend_copy', $args );
+		$id   = \NFields\Core\Jobs\JobRunner::idFor( 'backend_copy', $args );
 		update_option(
-			\NF\Core\Jobs\JobRunner::OPTION_PREFIX . $id,
+			\NFields\Core\Jobs\JobRunner::OPTION_PREFIX . $id,
 			array_replace(
 				array(
 					'key'     => 'backend_copy',
@@ -192,11 +192,11 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 				$record
 			)
 		);
-		$controller = new \NF\Rest\AdminBackendController();
-		$request    = new WP_REST_Request( 'GET', '/nf/v1/admin/backend/copy/to-mysql' );
+		$controller = new \NFields\Rest\AdminBackendController();
+		$request    = new WP_REST_Request( 'GET', '/nfields/v1/admin/backend/copy/to-mysql' );
 		$request->set_url_params( array( 'direction' => 'to-mysql' ) );
 		$data = $controller->copyProgress( $request )->get_data();
-		delete_option( \NF\Core\Jobs\JobRunner::OPTION_PREFIX . $id );
+		delete_option( \NFields\Core\Jobs\JobRunner::OPTION_PREFIX . $id );
 		return $data;
 	}
 
@@ -218,19 +218,19 @@ class AdminBackendRestTest extends WP_UnitTestCase {
 		);
 		$this->assertTrue( $clean['ok'] );
 		$this->assertSame( 7, $clean['rows'] );
-		$this->assertSame( count( \NF\Migration\Backend\BackendCopyJob::tables() ), $clean['table'] );
+		$this->assertSame( count( \NFields\Migration\Backend\BackendCopyJob::tables() ), $clean['table'] );
 
 		$bad = $this->describe_seeded(
 			array(
 				'state' => array(
 					'mismatches' => 2,
-					'list'       => array( 'nf_pivot: differs 1' ),
+					'list'       => array( 'nfields_pivot: differs 1' ),
 				),
 			)
 		);
 		$this->assertFalse( $bad['ok'] );
 		$this->assertSame( 2, $bad['mismatches'] );
-		$this->assertSame( array( 'nf_pivot: differs 1' ), $bad['list'] );
+		$this->assertSame( array( 'nfields_pivot: differs 1' ), $bad['list'] );
 
 		$stopped = $this->describe_seeded( array( 'state' => array( 'error' => 'target_not_empty' ) ) );
 		$this->assertFalse( $stopped['ok'] );

@@ -5,7 +5,7 @@
  * @package NF
  */
 
-use NF\Rest\NumberLimits;
+use NFields\Rest\NumberLimits;
 
 /**
  * Numeric, minimum and maximum checks.

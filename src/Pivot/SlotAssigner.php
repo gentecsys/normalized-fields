@@ -7,12 +7,12 @@
 
 declare(strict_types=1);
 
-namespace NF\Pivot;
+namespace NFields\Pivot;
 
-use NF\Acf\TypeMap;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
+use NFields\Acf\TypeMap;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -35,7 +35,7 @@ final class SlotAssigner {
 	private const MASK_TYPES = array( 'checkbox', 'select' );
 
 	/**
-	 * Slots per letter that exist in nf_pivot.
+	 * Slots per letter that exist in nfields_pivot.
 	 */
 	public const CAPACITY = array(
 		'i' => 8,
@@ -197,9 +197,9 @@ final class SlotAssigner {
 	 *         `rows` and `rows_skipped` are the sub-fields of Series.
 	 */
 	public function assign( string $target, array $fields, bool $dry_run = false ): array {
-		if ( ! $dry_run && ! \NF\Install\Upgrader::isCurrent() ) {
-			update_option( \NF\Install\Upgrader::NEEDS_RESYNC, 1, false );
-			do_action( 'nf/pivot/slots_skipped', $target ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( ! $dry_run && ! \NFields\Install\Upgrader::isCurrent() ) {
+			update_option( \NFields\Install\Upgrader::NEEDS_RESYNC, 1, false );
+			do_action( 'nfields/pivot/slots_skipped', $target ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return array(
 				'pivot_id'     => null,
 				'assigned'     => array(),

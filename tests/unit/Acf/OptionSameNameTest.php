@@ -5,9 +5,9 @@
  * @package NF
  */
 
-use NF\Plugin;
-use NF\Storage\DataTable;
-use NF\Storage\ObjectType;
+use NFields\Plugin;
+use NFields\Storage\DataTable;
+use NFields\Storage\ObjectType;
 
 /**
  * On options (one object, ID 0) the same-name field holding the value is the one read, as on posts.
@@ -21,10 +21,10 @@ class OptionSameNameTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_optsame%' ) );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_optsame%' ) );
 	}
 
 	/**

@@ -7,7 +7,7 @@
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Acf\LocalRegistry;
+use NFields\Acf\LocalRegistry;
 
 /**
  * Registry behaviour.

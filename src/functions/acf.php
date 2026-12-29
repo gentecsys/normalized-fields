@@ -1,6 +1,6 @@
 <?php
 /**
- * ACF procedural proxy. Thin wrappers over `NF\Acf` classes; no logic here (ADR-0010).
+ * ACF procedural proxy. Thin wrappers over `NFields\Acf` classes; no logic here (ADR-0010).
  * Every function is guarded so real ACF, when active, keeps its own.
  *
  * @package NF
@@ -18,7 +18,7 @@ if ( ! function_exists( 'acf_add_local_field_group' ) ) {
 	 * @return array<string,mixed>|false
 	 */
 	function acf_add_local_field_group( $field_group ) {
-		return \NF\Plugin::localRegistry()->addGroup( (array) $field_group );
+		return \NFields\Plugin::localRegistry()->addGroup( (array) $field_group );
 	}
 }
 
@@ -30,7 +30,7 @@ if ( ! function_exists( 'acf_add_local_field' ) ) {
 	 * @return array<string,mixed>|false
 	 */
 	function acf_add_local_field( $field ) {
-		return \NF\Plugin::localRegistry()->addField( (array) $field );
+		return \NFields\Plugin::localRegistry()->addField( (array) $field );
 	}
 }
 
@@ -42,7 +42,7 @@ if ( ! function_exists( 'acf_get_field_groups' ) ) {
 	 * @return array<int,array<string,mixed>>
 	 */
 	function acf_get_field_groups( $filter = array() ) {
-		return \NF\Plugin::localRegistry()->groups( (array) $filter );
+		return \NFields\Plugin::localRegistry()->groups( (array) $filter );
 	}
 }
 
@@ -54,7 +54,7 @@ if ( ! function_exists( 'acf_get_field_group' ) ) {
 	 * @return array<string,mixed>|false
 	 */
 	function acf_get_field_group( $id = 0 ) {
-		return is_string( $id ) ? \NF\Plugin::localRegistry()->group( $id ) : false;
+		return is_string( $id ) ? \NFields\Plugin::localRegistry()->group( $id ) : false;
 	}
 }
 
@@ -67,7 +67,7 @@ if ( ! function_exists( 'acf_get_fields' ) ) {
 	 */
 	function acf_get_fields( $owner = false ) {
 		$key = is_array( $owner ) ? (string) ( $owner['key'] ?? '' ) : ( is_string( $owner ) ? $owner : '' );
-		return '' === $key ? false : \NF\Plugin::localRegistry()->loadedFields( $key );
+		return '' === $key ? false : \NFields\Plugin::localRegistry()->loadedFields( $key );
 	}
 }
 
@@ -79,7 +79,7 @@ if ( ! function_exists( 'acf_get_field' ) ) {
 	 * @return array<string,mixed>|false
 	 */
 	function acf_get_field( $selector = '' ) {
-		return is_string( $selector ) && '' !== $selector ? \NF\Plugin::localRegistry()->loaded( $selector ) : false;
+		return is_string( $selector ) && '' !== $selector ? \NFields\Plugin::localRegistry()->loaded( $selector ) : false;
 	}
 }
 
@@ -94,7 +94,7 @@ if ( ! function_exists( 'get_field' ) ) {
 	 * @return mixed
 	 */
 	function get_field( $selector, $post_id = false, $format_value = true, $escape_html = false ) {
-		return \NF\Plugin::reader()->getField( $selector, $post_id, $format_value, $escape_html );
+		return \NFields\Plugin::reader()->getField( $selector, $post_id, $format_value, $escape_html );
 	}
 }
 
@@ -108,7 +108,7 @@ if ( ! function_exists( 'the_field' ) ) {
 	 * @return void
 	 */
 	function the_field( $selector, $post_id = false, $format_value = true ) {
-		\NF\Plugin::reader()->theField( $selector, $post_id, $format_value );
+		\NFields\Plugin::reader()->theField( $selector, $post_id, $format_value );
 	}
 }
 
@@ -124,7 +124,7 @@ if ( ! function_exists( 'get_field_object' ) ) {
 	 * @return array<string,mixed>|false
 	 */
 	function get_field_object( $selector, $post_id = false, $format_value = true, $load_value = true, $escape_html = false ) {
-		return \NF\Plugin::reader()->getFieldObject( $selector, $post_id, $format_value, $load_value, $escape_html );
+		return \NFields\Plugin::reader()->getFieldObject( $selector, $post_id, $format_value, $load_value, $escape_html );
 	}
 }
 
@@ -139,7 +139,7 @@ if ( ! function_exists( 'get_field_objects' ) ) {
 	 * @return array<string,array<string,mixed>>|false
 	 */
 	function get_field_objects( $post_id = false, $format_value = true, $load_value = true, $escape_html = false ) {
-		return \NF\Plugin::reader()->getFieldObjects( $post_id, $format_value, $load_value, $escape_html );
+		return \NFields\Plugin::reader()->getFieldObjects( $post_id, $format_value, $load_value, $escape_html );
 	}
 }
 
@@ -153,7 +153,7 @@ if ( ! function_exists( 'get_fields' ) ) {
 	 * @return array<string,mixed>|false
 	 */
 	function get_fields( $post_id = false, $format_value = true, $escape_html = false ) {
-		return \NF\Plugin::reader()->getFields( $post_id, $format_value, $escape_html );
+		return \NFields\Plugin::reader()->getFields( $post_id, $format_value, $escape_html );
 	}
 }
 
@@ -165,7 +165,7 @@ if ( ! function_exists( 'acf_get_valid_post_id' ) ) {
 	 * @return mixed
 	 */
 	function acf_get_valid_post_id( $post_id = 0 ) {
-		return \NF\Acf\PostId::valid( $post_id );
+		return \NFields\Acf\PostId::valid( $post_id );
 	}
 }
 
@@ -177,7 +177,7 @@ if ( ! function_exists( 'acf_get_post_id_info' ) ) {
 	 * @return array{type:string,id:int|string}
 	 */
 	function acf_get_post_id_info( $post_id = 0 ) {
-		return \NF\Acf\PostId::info( $post_id );
+		return \NFields\Acf\PostId::info( $post_id );
 	}
 }
 
@@ -192,7 +192,7 @@ if ( ! function_exists( 'acf_format_value' ) ) {
 	 * @return mixed
 	 */
 	function acf_format_value( $value, $post_id, $field, $escape_html = false ) {
-		return \NF\Plugin::reader()->format( $value, $post_id, (array) $field, (bool) $escape_html );
+		return \NFields\Plugin::reader()->format( $value, $post_id, (array) $field, (bool) $escape_html );
 	}
 }
 
@@ -204,7 +204,7 @@ if ( ! function_exists( 'acf_esc_html' ) ) {
 	 * @return string|false
 	 */
 	function acf_esc_html( $value = '' ) {
-		return \NF\Acf\Formatters::escHtml( $value );
+		return \NFields\Acf\Formatters::escHtml( $value );
 	}
 }
 
@@ -217,7 +217,7 @@ if ( ! function_exists( 'have_rows' ) ) {
 	 * @return bool
 	 */
 	function have_rows( $selector, $post_id = false ) {
-		return \NF\Plugin::loop()->haveRows( $selector, $post_id );
+		return \NFields\Plugin::loop()->haveRows( $selector, $post_id );
 	}
 }
 
@@ -229,7 +229,7 @@ if ( ! function_exists( 'the_row' ) ) {
 	 * @return mixed
 	 */
 	function the_row( $format = false ) {
-		return \NF\Plugin::loop()->theRow( $format );
+		return \NFields\Plugin::loop()->theRow( $format );
 	}
 }
 
@@ -241,7 +241,7 @@ if ( ! function_exists( 'get_row' ) ) {
 	 * @return mixed
 	 */
 	function get_row( $format = false ) {
-		return \NF\Plugin::loop()->getRow( $format );
+		return \NFields\Plugin::loop()->getRow( $format );
 	}
 }
 
@@ -252,7 +252,7 @@ if ( ! function_exists( 'get_row_index' ) ) {
 	 * @return int
 	 */
 	function get_row_index() {
-		return \NF\Plugin::loop()->rowIndex();
+		return \NFields\Plugin::loop()->rowIndex();
 	}
 }
 
@@ -263,7 +263,7 @@ if ( ! function_exists( 'reset_rows' ) ) {
 	 * @return void
 	 */
 	function reset_rows() {
-		\NF\Plugin::loop()->reset();
+		\NFields\Plugin::loop()->reset();
 	}
 }
 
@@ -277,7 +277,7 @@ if ( ! function_exists( 'get_sub_field' ) ) {
 	 * @return mixed
 	 */
 	function get_sub_field( $selector = '', $format_value = true, $escape_html = false ) {
-		return \NF\Plugin::loop()->getSubField( $selector, $format_value, $escape_html );
+		return \NFields\Plugin::loop()->getSubField( $selector, $format_value, $escape_html );
 	}
 }
 
@@ -290,7 +290,7 @@ if ( ! function_exists( 'the_sub_field' ) ) {
 	 * @return void
 	 */
 	function the_sub_field( $selector = '', $format_value = true ) {
-		\NF\Plugin::loop()->theSubField( $selector, $format_value );
+		\NFields\Plugin::loop()->theSubField( $selector, $format_value );
 	}
 }
 
@@ -305,7 +305,7 @@ if ( ! function_exists( 'get_sub_field_object' ) ) {
 	 * @return mixed
 	 */
 	function get_sub_field_object( $selector = '', $format_value = true, $load_value = true, $escape_html = false ) {
-		return \NF\Plugin::loop()->subFieldObject( $selector, $format_value, $load_value, $escape_html );
+		return \NFields\Plugin::loop()->subFieldObject( $selector, $format_value, $load_value, $escape_html );
 	}
 }
 
@@ -318,7 +318,7 @@ if ( ! function_exists( 'has_sub_field' ) ) {
 	 * @return bool
 	 */
 	function has_sub_field( $selector, $post_id = false ) {
-		return \NF\Plugin::loop()->haveRows( $selector, $post_id );
+		return \NFields\Plugin::loop()->haveRows( $selector, $post_id );
 	}
 }
 
@@ -332,7 +332,7 @@ if ( ! function_exists( 'update_field' ) ) {
 	 * @return bool
 	 */
 	function update_field( $selector, $value, $post_id = false ) {
-		return \NF\Plugin::writer()->updateField( $selector, $value, $post_id );
+		return \NFields\Plugin::writer()->updateField( $selector, $value, $post_id );
 	}
 }
 
@@ -345,7 +345,7 @@ if ( ! function_exists( 'delete_field' ) ) {
 	 * @return bool
 	 */
 	function delete_field( $selector, $post_id = false ) {
-		return \NF\Plugin::writer()->deleteField( $selector, $post_id );
+		return \NFields\Plugin::writer()->deleteField( $selector, $post_id );
 	}
 }
 
@@ -359,7 +359,7 @@ if ( ! function_exists( 'add_row' ) ) {
 	 * @return int|false
 	 */
 	function add_row( $selector, $row = false, $post_id = false ) {
-		return \NF\Plugin::writer()->addRow( $selector, $row, $post_id );
+		return \NFields\Plugin::writer()->addRow( $selector, $row, $post_id );
 	}
 }
 
@@ -374,7 +374,7 @@ if ( ! function_exists( 'update_row' ) ) {
 	 * @return bool
 	 */
 	function update_row( $selector, $i = 1, $row = false, $post_id = false ) {
-		return \NF\Plugin::writer()->updateRow( $selector, $i, $row, $post_id );
+		return \NFields\Plugin::writer()->updateRow( $selector, $i, $row, $post_id );
 	}
 }
 
@@ -388,7 +388,7 @@ if ( ! function_exists( 'delete_row' ) ) {
 	 * @return bool
 	 */
 	function delete_row( $selector, $i = 1, $post_id = false ) {
-		return \NF\Plugin::writer()->deleteRow( $selector, $i, $post_id );
+		return \NFields\Plugin::writer()->deleteRow( $selector, $i, $post_id );
 	}
 }
 
@@ -402,7 +402,7 @@ if ( ! function_exists( 'update_sub_field' ) ) {
 	 * @return bool
 	 */
 	function update_sub_field( $selector, $value, $post_id = false ) {
-		return \NF\Plugin::writer()->updateSubField( $selector, $value, $post_id );
+		return \NFields\Plugin::writer()->updateSubField( $selector, $value, $post_id );
 	}
 }
 
@@ -416,7 +416,7 @@ if ( ! function_exists( 'add_sub_row' ) ) {
 	 * @return bool
 	 */
 	function add_sub_row( $selector, $row = false, $post_id = false ) {
-		return \NF\Plugin::writer()->addSubRow( $selector, $row, $post_id );
+		return \NFields\Plugin::writer()->addSubRow( $selector, $row, $post_id );
 	}
 }
 
@@ -430,7 +430,7 @@ if ( ! function_exists( 'delete_sub_row' ) ) {
 	 * @return bool
 	 */
 	function delete_sub_row( $selector, $i = 1, $post_id = false ) {
-		return \NF\Plugin::writer()->deleteSubRow( $selector, $i, $post_id );
+		return \NFields\Plugin::writer()->deleteSubRow( $selector, $i, $post_id );
 	}
 }
 
@@ -443,7 +443,7 @@ if ( ! function_exists( 'acf_update_values' ) ) {
 	 * @return void
 	 */
 	function acf_update_values( $values, $post_id ) {
-		\NF\Plugin::writer()->updateValues( $values, $post_id );
+		\NFields\Plugin::writer()->updateValues( $values, $post_id );
 	}
 }
 
@@ -456,7 +456,7 @@ if ( ! function_exists( 'acf_delete_value' ) ) {
 	 * @return bool
 	 */
 	function acf_delete_value( $post_id, $field ) {
-		return \NF\Plugin::writer()->deleteValue( $post_id, (array) $field );
+		return \NFields\Plugin::writer()->deleteValue( $post_id, (array) $field );
 	}
 }
 
@@ -470,7 +470,7 @@ if ( ! function_exists( 'acf_update_value' ) ) {
 	 * @return bool
 	 */
 	function acf_update_value( $value, $post_id, $field ) {
-		return \NF\Plugin::writer()->updateValue( $value, $post_id, (array) $field );
+		return \NFields\Plugin::writer()->updateValue( $value, $post_id, (array) $field );
 	}
 }
 
@@ -483,7 +483,7 @@ if ( ! function_exists( 'acf_get_setting' ) ) {
 	 * @return mixed
 	 */
 	function acf_get_setting( $name = '', $value = null ) {
-		return \NF\Plugin::settings()->get( (string) $name, $value );
+		return \NFields\Plugin::settings()->get( (string) $name, $value );
 	}
 }
 
@@ -496,7 +496,7 @@ if ( ! function_exists( 'acf_update_setting' ) ) {
 	 * @return bool
 	 */
 	function acf_update_setting( $name, $value ) {
-		return \NF\Plugin::settings()->update( (string) $name, $value );
+		return \NFields\Plugin::settings()->update( (string) $name, $value );
 	}
 }
 
@@ -519,7 +519,7 @@ if ( ! function_exists( 'acf_register_field_type' ) ) {
 	 * @return void
 	 */
 	function acf_register_field_type( $type ) {
-		\NF\Plugin::fieldTypes()->add( $type );
+		\NFields\Plugin::fieldTypes()->add( $type );
 	}
 }
 
@@ -531,7 +531,7 @@ if ( ! function_exists( 'acf_get_field_type' ) ) {
 	 * @return object|null
 	 */
 	function acf_get_field_type( $name ) {
-		return \NF\Plugin::fieldTypes()->get( (string) $name );
+		return \NFields\Plugin::fieldTypes()->get( (string) $name );
 	}
 }
 
@@ -545,7 +545,7 @@ if ( ! function_exists( 'acf_get_metadata' ) ) {
 	 * @return mixed
 	 */
 	function acf_get_metadata( $post_id = 0, $name = '', $hidden = false ) {
-		return \NF\Plugin::metadata()->get( $post_id, (string) $name, (bool) $hidden );
+		return \NFields\Plugin::metadata()->get( $post_id, (string) $name, (bool) $hidden );
 	}
 }
 
@@ -560,7 +560,7 @@ if ( ! function_exists( 'acf_update_metadata' ) ) {
 	 * @return int|bool
 	 */
 	function acf_update_metadata( $post_id = 0, $name = '', $value = '', $hidden = false ) {
-		return \NF\Plugin::metadata()->update( $post_id, (string) $name, $value, (bool) $hidden );
+		return \NFields\Plugin::metadata()->update( $post_id, (string) $name, $value, (bool) $hidden );
 	}
 }
 
@@ -574,7 +574,7 @@ if ( ! function_exists( 'acf_delete_metadata' ) ) {
 	 * @return bool
 	 */
 	function acf_delete_metadata( $post_id = 0, $name = '', $hidden = false ) {
-		return \NF\Plugin::metadata()->delete( $post_id, (string) $name, (bool) $hidden );
+		return \NFields\Plugin::metadata()->delete( $post_id, (string) $name, (bool) $hidden );
 	}
 }
 
@@ -587,7 +587,7 @@ if ( ! function_exists( 'acf_get_value' ) ) {
 	 * @return mixed
 	 */
 	function acf_get_value( $post_id, $field ) {
-		return \NF\Plugin::reader()->value( $post_id, (array) $field );
+		return \NFields\Plugin::reader()->value( $post_id, (array) $field );
 	}
 }
 
@@ -600,7 +600,7 @@ if ( ! function_exists( 'acf_get_attachment' ) ) {
 	 */
 	function acf_get_attachment( $attachment ) {
 		$id = is_object( $attachment ) ? (int) ( $attachment->ID ?? 0 ) : (int) $attachment;
-		return \NF\Acf\ComplexFormatters::attachment( $id );
+		return \NFields\Acf\ComplexFormatters::attachment( $id );
 	}
 }
 
@@ -611,7 +611,7 @@ if ( ! function_exists( 'acf_get_image_sizes' ) ) {
 	 * @return array<string,string>
 	 */
 	function acf_get_image_sizes() {
-		return \NF\Acf\ImageSizes::labels();
+		return \NFields\Acf\ImageSizes::labels();
 	}
 }
 
@@ -624,7 +624,7 @@ if ( ! function_exists( 'has_sub_fields' ) ) {
 	 * @return bool
 	 */
 	function has_sub_fields( $selector, $post_id = false ) {
-		return \NF\Plugin::loop()->haveRows( $selector, $post_id );
+		return \NFields\Plugin::loop()->haveRows( $selector, $post_id );
 	}
 }
 
@@ -635,7 +635,7 @@ if ( ! function_exists( 'the_row_index' ) ) {
 	 * @return void
 	 */
 	function the_row_index() {
-		echo (int) \NF\Plugin::loop()->rowIndex();
+		echo (int) \NFields\Plugin::loop()->rowIndex();
 	}
 }
 
@@ -650,7 +650,7 @@ if ( ! function_exists( 'update_sub_row' ) ) {
 	 * @return bool
 	 */
 	function update_sub_row( $selector, $i = 1, $row = false, $post_id = false ) {
-		return \NF\Plugin::writer()->updateSubRow( $selector, $i, $row, $post_id );
+		return \NFields\Plugin::writer()->updateSubRow( $selector, $i, $row, $post_id );
 	}
 }
 
@@ -662,7 +662,7 @@ if ( ! function_exists( 'acf_shortcode' ) ) {
 	 * @return string
 	 */
 	function acf_shortcode( $atts ) {
-		return ( new \NF\Acf\Shortcode( \NF\Plugin::reader(), \NF\Plugin::settings() ) )->render( $atts );
+		return ( new \NFields\Acf\Shortcode( \NFields\Plugin::reader(), \NFields\Plugin::settings() ) )->render( $atts );
 	}
 }
 
@@ -690,7 +690,7 @@ if ( ! function_exists( 'delete_sub_field' ) ) {
 	 * @return bool
 	 */
 	function delete_sub_field( $selector, $post_id = false ) {
-		return \NF\Plugin::writer()->deleteSubField( $selector, $post_id );
+		return \NFields\Plugin::writer()->deleteSubField( $selector, $post_id );
 	}
 }
 
@@ -703,8 +703,8 @@ if ( ! function_exists( 'acf_add_options_page' ) ) {
 	 */
 	function acf_add_options_page( $page = '' ) {
 		$args   = is_array( $page ) ? $page : array( 'page_title' => (string) $page );
-		$result = \NF\Plugin::optionsPageRegistry()->addCodePage( $args );
-		return is_wp_error( $result ) ? false : \NF\Admin\OptionsPageRegistry::toAcf( $result );
+		$result = \NFields\Plugin::optionsPageRegistry()->addCodePage( $args );
+		return is_wp_error( $result ) ? false : \NFields\Admin\OptionsPageRegistry::toAcf( $result );
 	}
 }
 
@@ -717,8 +717,8 @@ if ( ! function_exists( 'acf_add_options_sub_page' ) ) {
 	 */
 	function acf_add_options_sub_page( $page = '' ) {
 		$args   = is_array( $page ) ? $page : array( 'page_title' => (string) $page );
-		$result = \NF\Plugin::optionsPageRegistry()->addCodePage( $args, true );
-		return is_wp_error( $result ) ? false : \NF\Admin\OptionsPageRegistry::toAcf( $result );
+		$result = \NFields\Plugin::optionsPageRegistry()->addCodePage( $args, true );
+		return is_wp_error( $result ) ? false : \NFields\Admin\OptionsPageRegistry::toAcf( $result );
 	}
 }
 
@@ -730,7 +730,7 @@ if ( ! function_exists( 'acf_get_options_page' ) ) {
 	 * @return array<string,mixed>|false The page with ACF's keys, or false.
 	 */
 	function acf_get_options_page( $slug = '' ) {
-		$page = \NF\Plugin::optionsPageRegistry()->find( (string) $slug );
+		$page = \NFields\Plugin::optionsPageRegistry()->find( (string) $slug );
 		if ( null === $page ) {
 			return false;
 		}
@@ -740,7 +740,7 @@ if ( ! function_exists( 'acf_get_options_page' ) ) {
 		 * @param array<string,mixed> $page Page with ACF's keys.
 		 * @param string              $slug Menu slug.
 		 */
-		return apply_filters( 'acf/get_options_page', \NF\Admin\OptionsPageRegistry::toAcf( $page ), $slug ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		return apply_filters( 'acf/get_options_page', \NFields\Admin\OptionsPageRegistry::toAcf( $page ), $slug ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 }
 
@@ -752,7 +752,7 @@ if ( ! function_exists( 'acf_get_options_pages' ) ) {
 	 */
 	function acf_get_options_pages() {
 		$pages = array();
-		foreach ( array_keys( \NF\Plugin::optionsPageRegistry()->active() ) as $slug ) {
+		foreach ( array_keys( \NFields\Plugin::optionsPageRegistry()->active() ) as $slug ) {
 			$pages[ $slug ] = acf_get_options_page( (string) $slug );
 		}
 		if ( array() === $pages ) {
@@ -776,8 +776,8 @@ if ( ! function_exists( 'acf_update_options_page' ) ) {
 	 * @return array<string,mixed>|false The page with ACF's keys, or false.
 	 */
 	function acf_update_options_page( $slug = '', $data = array() ) {
-		$result = \NF\Plugin::optionsPageRegistry()->updatePage( (string) $slug, is_array( $data ) ? $data : array() );
-		return is_wp_error( $result ) ? false : \NF\Admin\OptionsPageRegistry::toAcf( $result );
+		$result = \NFields\Plugin::optionsPageRegistry()->updatePage( (string) $slug, is_array( $data ) ? $data : array() );
+		return is_wp_error( $result ) ? false : \NFields\Admin\OptionsPageRegistry::toAcf( $result );
 	}
 }
 
@@ -785,10 +785,10 @@ if ( ! function_exists( 'acf_options_page' ) ) {
 	/**
 	 * ACF's options page manager. Themes use it for `acf_options_page()->add_page()` style calls.
 	 *
-	 * @return \NF\Admin\OptionsPageApi
+	 * @return \NFields\Admin\OptionsPageApi
 	 */
 	function acf_options_page() {
-		return new \NF\Admin\OptionsPageApi( \NF\Plugin::optionsPageRegistry() );
+		return new \NFields\Admin\OptionsPageApi( \NFields\Plugin::optionsPageRegistry() );
 	}
 }
 
@@ -854,7 +854,7 @@ if ( ! function_exists( 'acf_register_block_type' ) ) {
 	 * @return array<string,mixed>|false
 	 */
 	function acf_register_block_type( $block ) {
-		return \NF\Plugin::blocks()->add( (array) $block );
+		return \NFields\Plugin::blocks()->add( (array) $block );
 	}
 }
 
@@ -877,7 +877,7 @@ if ( ! function_exists( 'acf_get_block_types' ) ) {
 	 * @return array<string,array<string,mixed>>
 	 */
 	function acf_get_block_types() {
-		return \NF\Plugin::blocks()->all();
+		return \NFields\Plugin::blocks()->all();
 	}
 }
 
@@ -889,7 +889,7 @@ if ( ! function_exists( 'acf_get_block_type' ) ) {
 	 * @return array<string,mixed>|null
 	 */
 	function acf_get_block_type( $name ) {
-		return \NF\Plugin::blocks()->get( (string) $name );
+		return \NFields\Plugin::blocks()->get( (string) $name );
 	}
 }
 
@@ -901,7 +901,7 @@ if ( ! function_exists( 'acf_has_block_type' ) ) {
 	 * @return bool
 	 */
 	function acf_has_block_type( $name ) {
-		return \NF\Plugin::blocks()->has( (string) $name );
+		return \NFields\Plugin::blocks()->has( (string) $name );
 	}
 }
 
@@ -913,7 +913,7 @@ if ( ! function_exists( 'acf_unregister_block_type' ) ) {
 	 * @return void
 	 */
 	function acf_unregister_block_type( $name ) {
-		\NF\Plugin::blocks()->remove( (string) $name );
+		\NFields\Plugin::blocks()->remove( (string) $name );
 	}
 }
 
@@ -927,7 +927,7 @@ if ( ! function_exists( 'acf_setup_meta' ) ) {
 	 * @return void
 	 */
 	function acf_setup_meta( $meta = array(), $post_id = 0, $is_main = false ) {
-		\NF\Plugin::blockData()->setup( (array) $meta, (string) $post_id, (bool) $is_main );
+		\NFields\Plugin::blockData()->setup( (array) $meta, (string) $post_id, (bool) $is_main );
 	}
 }
 
@@ -939,7 +939,7 @@ if ( ! function_exists( 'acf_reset_meta' ) ) {
 	 * @return void
 	 */
 	function acf_reset_meta( $post_id = 0 ) {
-		\NF\Plugin::blockData()->reset( (string) $post_id );
+		\NFields\Plugin::blockData()->reset( (string) $post_id );
 	}
 }
 
@@ -950,7 +950,7 @@ if ( ! function_exists( 'acf_form_head' ) ) {
 	 * @return void
 	 */
 	function acf_form_head() {
-		\NF\Plugin::form()->head();
+		\NFields\Plugin::form()->head();
 	}
 }
 
@@ -962,7 +962,7 @@ if ( ! function_exists( 'acf_form' ) ) {
 	 * @return void
 	 */
 	function acf_form( $args = array() ) {
-		\NF\Plugin::form()->render( (array) $args );
+		\NFields\Plugin::form()->render( (array) $args );
 	}
 }
 
@@ -975,6 +975,6 @@ if ( ! function_exists( 'acf_add_validation_error' ) ) {
 	 * @return void
 	 */
 	function acf_add_validation_error( $input = '', $message = '' ) {
-		\NF\Acf\Form::addError( (string) $input, (string) $message );
+		\NFields\Acf\Form::addError( (string) $input, (string) $message );
 	}
 }

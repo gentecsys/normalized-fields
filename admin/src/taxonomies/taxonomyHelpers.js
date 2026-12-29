@@ -104,7 +104,7 @@ export function listItems( res ) {
 }
 
 /**
- * The runtime state of a list item: `nf` (registered by NF), `code-only` (registered by code), `none`.
+ * The runtime state of a list item: `nfields` (registered by NF), `code-only` (registered by code), `none`.
  *
  * @param {Object} item List item.
  * @return {string} State.
@@ -113,7 +113,7 @@ export function runtimeState( item ) {
 	if ( item.source === 'code' ) {
 		return 'code-only';
 	}
-	return item.registered ? 'nf' : 'none';
+	return item.registered ? 'nfields' : 'none';
 }
 
 /**

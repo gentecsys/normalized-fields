@@ -5,11 +5,11 @@
  * @package NF
  */
 
-use NF\Admin\OptionsPageRegistry;
-use NF\Admin\OptionsPagesJsonSync;
-use NF\Collections\CollectionRepository;
-use NF\Collections\JsonSync;
-use NF\Collections\OptionsPageRules;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\Admin\OptionsPagesJsonSync;
+use NFields\Collections\CollectionRepository;
+use NFields\Collections\JsonSync;
+use NFields\Collections\OptionsPageRules;
 
 /**
  * The file follows the database when the sync is on, is read back when edited, and is left alone on a conflict.
@@ -45,8 +45,8 @@ class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		$this->reset_definitions();
-		$this->dir = get_temp_dir() . 'nf-opt-json-' . wp_generate_password( 8, false );
-		add_filter( 'nf/collections/json_dir', fn() => $this->dir );
+		$this->dir = get_temp_dir() . 'nfields-opt-json-' . wp_generate_password( 8, false );
+		add_filter( 'nfields/collections/json_dir', fn() => $this->dir );
 		update_option( JsonSync::OPTION, '1' );
 		$this->registry = new OptionsPageRegistry();
 		$this->sync     = new OptionsPagesJsonSync( $this->registry, new JsonSync( new CollectionRepository() ) );
@@ -70,8 +70,8 @@ class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
 		delete_option( OptionsPagesJsonSync::HASH );
 		delete_option( JsonSync::OPTION );
 		$this->reset_definitions();
-		remove_all_actions( 'nf/options_pages/saved' );
-		remove_all_actions( 'nf/options_pages/renamed' );
+		remove_all_actions( 'nfields/options_pages/saved' );
+		remove_all_actions( 'nfields/options_pages/renamed' );
 		remove_all_actions( 'admin_init' );
 		parent::tear_down();
 	}
@@ -120,7 +120,7 @@ class OptionsPagesJsonSyncTest extends WP_UnitTestCase {
 	 */
 	public function test_conflict_leaves_both(): void {
 		$this->registry->save( array( 'title' => 'Site settings' ) );
-		remove_all_actions( 'nf/options_pages/saved' ); // The database changes without the file following.
+		remove_all_actions( 'nfields/options_pages/saved' ); // The database changes without the file following.
 		$this->registry->save( array( 'title' => 'Changed in database' ), 'site-settings' );
 		file_put_contents( $this->sync->file(), wp_json_encode( array( 'options_pages' => array( array( 'title' => 'From file' ) ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		$this->assertSame( 'conflict', $this->sync->import() );

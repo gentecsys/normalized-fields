@@ -7,8 +7,8 @@
 
 declare(strict_types=1);
 
-use NF\Bench\Dataset;
-use NF\Bench\NfLayout;
+use NFields\Bench\Dataset;
+use NFields\Bench\NfLayout;
 use PHPUnit\Framework\TestCase;
 
 require_once dirname( __DIR__, 3 ) . '/bench/src/Dataset.php';
@@ -17,7 +17,7 @@ require_once dirname( __DIR__, 3 ) . '/bench/src/NfLayout.php';
 /**
  * Mapping from dataset values to NF typed-table values.
  *
- * @covers \NF\Bench\NfLayout
+ * @covers \NFields\Bench\NfLayout
  */
 final class NfLayoutTest extends TestCase {
 

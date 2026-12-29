@@ -1,13 +1,13 @@
 <?php
 /**
- * The `nf` field and `nf` query parameter on core `/wp/v2` routes.
+ * The `nfields` field and `nfields` query parameter on core `/wp/v2` routes.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * Reads and writes exposed fields through the object-fields controller, and narrows
@@ -16,21 +16,21 @@ namespace NF\Rest;
 final class CoreExtension {
 
 	/**
-	 * IDs matched by the `nf` parameter, per request.
+	 * IDs matched by the `nfields` parameter, per request.
 	 *
 	 * @var \WeakMap<\WP_REST_Request,int[]>
 	 */
 	private \WeakMap $matched;
 
 	/**
-	 * Requests whose `nf` parameter carries a sort, so the matched order is kept.
+	 * Requests whose `nfields` parameter carries a sort, so the matched order is kept.
 	 *
 	 * @var \WeakMap<\WP_REST_Request,bool>
 	 */
 	private \WeakMap $sorted;
 
 	/**
-	 * Requests with a core-only sort in `nf`.
+	 * Requests with a core-only sort in `nfields`.
 	 *
 	 * @var \WeakMap<\WP_REST_Request,array{0:string,1:string}>
 	 */
@@ -88,7 +88,7 @@ final class CoreExtension {
 	}
 
 	/**
-	 * Register the `nf` field for one object type.
+	 * Register the `nfields` field for one object type.
 	 *
 	 * @param string $object_type REST object type: post type, taxonomy, user or comment.
 	 * @param string $kind        NF object type: post, term, user or comment.
@@ -97,7 +97,7 @@ final class CoreExtension {
 	private function field( string $object_type, string $kind ): void {
 		register_rest_field(
 			$object_type,
-			'nf',
+			'nfields',
 			array(
 				'get_callback'    => function ( $subject ) use ( $kind ) {
 					return (object) $this->objects->valuesFor( $kind, (int) ( is_array( $subject ) ? ( $subject['id'] ?? 0 ) : 0 ) );
@@ -117,14 +117,14 @@ final class CoreExtension {
 	}
 
 	/**
-	 * Add the `nf` query parameter.
+	 * Add the `nfields` query parameter.
 	 *
 	 * @param array<string,mixed> $params Collection parameters.
 	 * @return array<string,mixed>
 	 */
 	public function collectionParams( array $params ): array {
-		$params['nf'] = array(
-			'description' => __( 'Filter by Normalized Fields values, as in nf/v1/query: nf[where][price][lt]=50.', 'normalized-fields' ),
+		$params['nfields'] = array(
+			'description' => __( 'Filter by Normalized Fields values, as in nfields/v1/query: nfields[where][price][lt]=50.', 'normalized-fields' ),
 			'type'        => 'object',
 			'default'     => null,
 		);
@@ -132,7 +132,7 @@ final class CoreExtension {
 	}
 
 	/**
-	 * Resolve the `nf` parameter before the collection callback runs; a bad or over-limit query is refused here.
+	 * Resolve the `nfields` parameter before the collection callback runs; a bad or over-limit query is refused here.
 	 *
 	 * @param mixed               $response Response so far.
 	 * @param array<string,mixed> $handler  Route handler.
@@ -144,7 +144,7 @@ final class CoreExtension {
 		if ( null !== $response || ! $request instanceof \WP_REST_Request || ! in_array( $request->get_method(), array( 'GET', 'HEAD' ), true ) ) {
 			return $response;
 		}
-		$spec = $request->get_param( 'nf' );
+		$spec = $request->get_param( 'nfields' );
 		if ( ! is_array( $spec ) ) {
 			return $response;
 		}
@@ -162,9 +162,9 @@ final class CoreExtension {
 		$ids    = $this->query->matchingIds( $spec, $type, is_array( $status ) ? implode( ',', array_map( 'strval', $status ) ) : (string) $status );
 		if ( $ids instanceof \WP_REST_Response ) {
 			$data = (array) $ids->get_data();
-			return new \WP_Error( (string) ( $data['code'] ?? 'nf_rest_busy' ), (string) ( $data['message'] ?? '' ), array( 'status' => $ids->get_status() ) );
+			return new \WP_Error( (string) ( $data['code'] ?? 'nfields_rest_busy' ), (string) ( $data['message'] ?? '' ), array( 'status' => $ids->get_status() ) );
 		}
-		if ( $ids instanceof \WP_Error && 'nf_rest_limit_exceeded' === $ids->get_error_code() && 'matches' === ( $ids->get_error_data()['limit'] ?? '' ) && ! LimitScope::limited() ) {
+		if ( $ids instanceof \WP_Error && 'nfields_rest_limit_exceeded' === $ids->get_error_code() && 'matches' === ( $ids->get_error_data()['limit'] ?? '' ) && ! LimitScope::limited() ) {
 			// An editor's preview of a filter with more matches than the cap: page through the query itself.
 			$spec     = QueryLoop::withCoreSort( $spec, $request->get_param( 'orderby' ) ?? 'date', $request->get_param( 'order' ) ?? 'desc' );
 			$per_page = max( 1, min( 100, (int) ( $request->get_param( 'per_page' ) ?? 10 ) ) );
@@ -180,7 +180,7 @@ final class CoreExtension {
 			$ids = $page;
 			if ( $ids instanceof \WP_REST_Response ) {
 				$data = (array) $ids->get_data();
-				return new \WP_Error( (string) ( $data['code'] ?? 'nf_rest_busy' ), (string) ( $data['message'] ?? '' ), array( 'status' => $ids->get_status() ) );
+				return new \WP_Error( (string) ( $data['code'] ?? 'nfields_rest_busy' ), (string) ( $data['message'] ?? '' ), array( 'status' => $ids->get_status() ) );
 			}
 		}
 		if ( $ids instanceof \WP_Error ) {
@@ -206,11 +206,11 @@ final class CoreExtension {
 			return $args;
 		}
 		if ( $request instanceof \WP_REST_Request && isset( $this->paged[ $request ] ) ) {
-			$page                   = $this->paged[ $request ];
-			$args['post__in']       = array() === $page['ids'] ? array( 0 ) : $page['ids'];
-			$args['orderby']        = 'post__in';
-			$args['nf_found_total'] = $page['total'];
-			$args['no_found_rows']  = false;
+			$page                        = $this->paged[ $request ];
+			$args['post__in']            = array() === $page['ids'] ? array( 0 ) : $page['ids'];
+			$args['orderby']             = 'post__in';
+			$args['nfields_found_total'] = $page['total'];
+			$args['no_found_rows']       = false;
 			unset( $args['offset'], $args['order'], $args['paged'] );
 			return $args;
 		}

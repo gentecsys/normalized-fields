@@ -1,17 +1,17 @@
 ---
 title: Query builder
-description: Filter, sort, count and page through content by field values with nf_query().
+description: Filter, sort, count and page through content by field values with nfields_query().
 sidebar:
   order: 3
 ---
 
-`nf_query()` reads NF's indexed tables directly. The [Query Builder](/query-builder/) page lists every method; here are the common jobs.
+`nfields_query()` reads NF's indexed tables directly. The [Query Builder](/query-builder/) page lists every method; here are the common jobs.
 
 ## Filter and sort
 
 ```php
 <?php
-$events = nf_query( 'event' )
+$events = nfields_query( 'event' )
 	->where( 'price', '<=', 20 )
 	->orderBy( 'start_date' )
 	->limit( 10 )
@@ -25,7 +25,7 @@ Street Food Fair, Gallery Opening
 `ids()` returns the IDs, `count()` the number of matches (2 here), and `toSql()` shows the statement:
 
 ```sql
-SELECT `object_id` FROM wp_nf_pivot FORCE INDEX (`t1`)
+SELECT `object_id` FROM wp_nfields_pivot FORCE INDEX (`t1`)
 WHERE `pivot_id` = 1 AND `status` IN (1) AND `n1` <= '20'
 ORDER BY `t1` ASC, `object_id` ASC LIMIT 10 OFFSET 0
 ```
@@ -36,7 +36,7 @@ One table, one index, no joins.
 
 ```php
 <?php
-nf_query( 'event' )
+nfields_query( 'event' )
 	->whereBetween( 'start_date', [ '2027-01-01', '2027-02-28' ] )
 	->orderBy( 'start_date' )
 	->posts(); // Jazz Night, Street Food Fair
@@ -48,16 +48,16 @@ Both ends are included. Dates must be absolute; for "from today" pass `wp_date( 
 
 ```php
 <?php
-nf_query( 'event' )->whereAny( 'category', [ 'food', 'art' ] )->posts();   // Gallery Opening, Street Food Fair
-nf_query( 'event' )->whereAll( 'category', [ 'food', 'music' ] )->posts(); // Street Food Fair
-nf_query( 'event' )->whereNone( 'category', [ 'music' ] )->posts();        // Gallery Opening
+nfields_query( 'event' )->whereAny( 'category', [ 'food', 'art' ] )->posts();   // Gallery Opening, Street Food Fair
+nfields_query( 'event' )->whereAll( 'category', [ 'food', 'music' ] )->posts(); // Street Food Fair
+nfields_query( 'event' )->whereNone( 'category', [ 'music' ] )->posts();        // Gallery Opening
 ```
 
 ## Related posts
 
 ```php
 <?php
-nf_query( 'event' )->whereRelated( 'artists', $artist_id )->orderBy( 'start_date' )->posts();
+nfields_query( 'event' )->whereRelated( 'artists', $artist_id )->orderBy( 'start_date' )->posts();
 // For Ana Reed: Jazz Night, Gallery Opening
 ```
 
@@ -67,7 +67,7 @@ Events with a session on the **main stage** from **February** on. Both must be t
 
 ```php
 <?php
-nf_query( 'event' )
+nfields_query( 'event' )
 	->whereRow( 'sessions', fn( $row ) => $row
 		->where( 'room', 'Main stage' )
 		->where( 'date', '>=', '2027-02-01' ) )
@@ -80,7 +80,7 @@ Jazz Night has a main stage session, but in January. Row conditions work on numb
 
 ```php
 <?php
-nf_query( 'event' )->facets( [ 'category' ] );
+nfields_query( 'event' )->facets( [ 'category' ] );
 // [ 'category' => [ [ 'value' => 'music', 'count' => 2 ], [ 'value' => 'art', 'count' => 1 ], [ 'value' => 'food', 'count' => 1 ] ] ]
 ```
 
@@ -90,7 +90,7 @@ For exports, charts and feeds, read the columns and skip loading posts:
 
 ```php
 <?php
-foreach ( nf_query( 'event' )->orderBy( 'start_date' )->values( [ 'start_date', 'price' ] ) as $row ) {
+foreach ( nfields_query( 'event' )->orderBy( 'start_date' )->values( [ 'start_date', 'price' ] ) as $row ) {
 	printf( "%d;%s;%s\n", $row['id'], $row['start_date'], $row['price'] );
 }
 ```
@@ -99,7 +99,7 @@ foreach ( nf_query( 'event' )->orderBy( 'start_date' )->values( [ 'start_date', 
 
 ```php title="Numbered pages, with the theme's own loop"
 <?php
-$query = nf_query( 'event' )
+$query = nfields_query( 'event' )
 	->orderBy( 'start_date' )
 	->paginate( 2, max( 1, get_query_var( 'paged' ) ) )
 	->wp_query();
@@ -116,16 +116,16 @@ A cursor continues after the last row, and is as fast on page 5,000 as on page 1
 
 ```php title="Load more"
 <?php
-$page = nf_query( 'event' )->orderBy( 'start_date' )->limit( 2 );
+$page = nfields_query( 'event' )->orderBy( 'start_date' )->limit( 2 );
 $ids  = $page->ids();
 $next = $page->cursor( end( $ids ) );
 
-nf_query( 'event' )->orderBy( 'start_date' )->limit( 2 )->after( $next )->posts(); // Gallery Opening
+nfields_query( 'event' )->orderBy( 'start_date' )->limit( 2 )->after( $next )->posts(); // Gallery Opening
 ```
 
 ```php title="Work through everything in batches"
 <?php
-nf_query( 'event' )->chunk( 500, function ( $posts ) {
+nfields_query( 'event' )->chunk( 500, function ( $posts ) {
 	foreach ( $posts as $post ) {
 		update_field( 'is_featured', 0, $post->ID );
 	}

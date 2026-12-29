@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Backend;
+namespace NFields\Backend;
 
 defined( 'ABSPATH' ) || exit;
 

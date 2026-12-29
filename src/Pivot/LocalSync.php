@@ -7,19 +7,19 @@
 
 declare(strict_types=1);
 
-namespace NF\Pivot;
+namespace NFields\Pivot;
 
-use NF\Acf\FieldRegistrar;
-use NF\Acf\LocalRegistry;
-use NF\Install\Upgrader;
-use NF\Plugin;
+use NFields\Acf\FieldRegistrar;
+use NFields\Acf\LocalRegistry;
+use NFields\Install\Upgrader;
+use NFields\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * With no ACF loaded, collections come from PHP registration (`acf_add_local_field_group()`, `nf_register_collection()`)
+ * With no ACF loaded, collections come from PHP registration (`acf_add_local_field_group()`, `nfields_register_collection()`)
  * or NF JSON, all held by the local registry. From a trusted context (an administrator in the admin, or WP-CLI) a
- * changed set of definitions is written to `nf_fields` and its post types, taxonomies and users get default pivot sets and slots. Visitors,
+ * changed set of definitions is written to `nfields_fields` and its post types, taxonomies and users get default pivot sets and slots. Visitors,
  * REST and cron requests never write, and nothing runs while the schema is behind.
  */
 final class LocalSync {
@@ -27,7 +27,7 @@ final class LocalSync {
 	/**
 	 * Option holding the hash of the last synced definitions.
 	 */
-	public const OPTION = 'nf_local_sync_hash';
+	public const OPTION = 'nfields_local_sync_hash';
 
 	/**
 	 * Version of the slot rules, part of the hash: a new number syncs every site once more. 2 = Series sub-fields get row slots, 3 = sets for terms and users, 4 = sets for collections of text fields alone.
@@ -37,7 +37,7 @@ final class LocalSync {
 	/**
 	 * Option listing fields the last sync skipped because their storage type changed (key => name).
 	 */
-	public const CONFLICTS = 'nf_storage_conflicts';
+	public const CONFLICTS = 'nfields_storage_conflicts';
 
 	/**
 	 * Constructor.
@@ -53,7 +53,7 @@ final class LocalSync {
 	 */
 	public function register(): void {
 		add_action( 'init', array( $this, 'onInit' ), 99 );
-		add_action( 'nf/upgraded', array( $this, 'onUpgraded' ) );
+		add_action( 'nfields/upgraded', array( $this, 'onUpgraded' ) );
 	}
 
 	/**
@@ -86,7 +86,7 @@ final class LocalSync {
 		if ( ! Plugin::standalone() || ! ( $callerChecked || SlotSync::trusted() ) ) {
 			return false;
 		}
-		if ( \NF\Migration\Backend\CopyGuard::writesPaused() ) {
+		if ( \NFields\Migration\Backend\CopyGuard::writesPaused() ) {
 			return false; // A backend cutover: nothing may land in the copy target. The sync runs once writes resume.
 		}
 		$groups = $this->groups();
@@ -94,7 +94,7 @@ final class LocalSync {
 			return false;
 		}
 		if ( ! Upgrader::isCurrent() ) {
-			do_action( 'nf/pivot/slots_skipped', '' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/pivot/slots_skipped', '' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return false;
 		}
 		$hash = md5( self::RULES . (string) wp_json_encode( $groups ) );
@@ -135,7 +135,7 @@ final class LocalSync {
 			 *
 			 * @param array<string,string> $conflicts Field key => name.
 			 */
-			do_action( 'nf/pivot/storage_conflicts', $conflicts ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/pivot/storage_conflicts', $conflicts ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		return ( new SlotSync() )->syncGroups( $groups );
 	}

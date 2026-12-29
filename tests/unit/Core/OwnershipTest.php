@@ -5,9 +5,9 @@
  * @package NF
  */
 
-use NF\Core\Ownership;
-use NF\Core\SiteMode;
-use NF\Core\Stage;
+use NFields\Core\Ownership;
+use NFields\Core\SiteMode;
+use NFields\Core\Stage;
 
 /**
  * Who owns a field depends on the stored mode and the collection stage.

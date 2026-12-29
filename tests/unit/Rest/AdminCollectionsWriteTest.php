@@ -7,9 +7,9 @@
 
 // phpcs:disable WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize, WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Acf\LocalRegistry;
-use NF\Collections\CollectionRepository;
-use NF\Rest\AdminCollectionsController;
+use NFields\Acf\LocalRegistry;
+use NFields\Collections\CollectionRepository;
+use NFields\Rest\AdminCollectionsController;
 
 /**
  * Create, read, update, duplicate and delete database-held collections.
@@ -102,9 +102,9 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	public function test_refuses_non_admins(): void {
 		$server = $this->server();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertSame( 403, $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_status() );
+		$this->assertSame( 403, $this->send( $server, 'POST', '/nfields/v1/admin/collections', $this->body() )->get_status() );
 		wp_set_current_user( 0 );
-		$this->assertContains( $this->send( $server, 'DELETE', '/nf/v1/admin/collections/group_x' )->get_status(), array( 401, 403 ) );
+		$this->assertContains( $this->send( $server, 'DELETE', '/nfields/v1/admin/collections/group_x' )->get_status(), array( 401, 403 ) );
 	}
 
 	/**
@@ -112,7 +112,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_create_stores_and_loads_into_the_registry(): void {
 		$server = $this->server();
-		$res    = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() );
+		$res    = $this->send( $server, 'POST', '/nfields/v1/admin/collections', $this->body() );
 		$this->assertSame( 201, $res->get_status() );
 		$data = $res->get_data();
 		$this->assertSame( 'Event x', $data['title'] );
@@ -124,7 +124,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$registry = new LocalRegistry();
 		$registry->loadStored();
 		$this->assertIsArray( $registry->group( $data['key'] ) );
-		$this->assertSame( 'database', $registry->group( $data['key'] )['nf_source'] );
+		$this->assertSame( 'database', $registry->group( $data['key'] )['nfields_source'] );
 		$this->assertCount( 2, $registry->fields( $data['key'] ) );
 	}
 
@@ -133,20 +133,20 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_validation(): void {
 		$server = $this->server();
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => '' ) )->get_status() );
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'key' => 'bad key' ) )->get_status() );
-		$flex = $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'label' => 'L', 'name' => 'f', 'type' => 'flexible_content' ) ) ) );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nfields/v1/admin/collections', array( 'title' => '' ) )->get_status() );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nfields/v1/admin/collections', array( 'title' => 'A', 'key' => 'bad key' ) )->get_status() );
+		$flex = $this->send( $server, 'POST', '/nfields/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'label' => 'L', 'name' => 'f', 'type' => 'flexible_content' ) ) ) );
 		$this->assertSame( 400, $flex->get_status() );
-		$this->assertSame( 'nf_field_flexible', $flex->get_data()['code'] );
-		$this->assertSame( 400, $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'name' => 'f' ) ) ) )->get_status() );
+		$this->assertSame( 'nfields_field_flexible', $flex->get_data()['code'] );
+		$this->assertSame( 400, $this->send( $server, 'POST', '/nfields/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'name' => 'f' ) ) ) )->get_status() );
 		foreach ( array( '', '   ', '<b></b>' ) as $blank ) {
-			$unlabelled = $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'label' => $blank, 'name' => 'f', 'type' => 'relationship' ) ) ) );
-			$this->assertSame( 'nf_field_label', $unlabelled->get_data()['code'] ?? null, 'Blank label: ' . $blank );
+			$unlabelled = $this->send( $server, 'POST', '/nfields/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'label' => $blank, 'name' => 'f', 'type' => 'relationship' ) ) ) );
+			$this->assertSame( 'nfields_field_label', $unlabelled->get_data()['code'] ?? null, 'Blank label: ' . $blank );
 		}
-		$nested = $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'label' => 'G', 'name' => 'g', 'type' => 'group', 'sub_fields' => array( array( 'name' => 's', 'type' => 'text' ) ) ) ) ) );
-		$this->assertSame( 'nf_field_label', $nested->get_data()['code'] ?? null );
-		$this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'A', 'key' => 'group_dup' ) );
-		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'B', 'key' => 'group_dup' ) )->get_status() );
+		$nested = $this->send( $server, 'POST', '/nfields/v1/admin/collections', array( 'title' => 'A', 'fields' => array( array( 'label' => 'G', 'name' => 'g', 'type' => 'group', 'sub_fields' => array( array( 'name' => 's', 'type' => 'text' ) ) ) ) ) );
+		$this->assertSame( 'nfields_field_label', $nested->get_data()['code'] ?? null );
+		$this->send( $server, 'POST', '/nfields/v1/admin/collections', array( 'title' => 'A', 'key' => 'group_dup' ) );
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nfields/v1/admin/collections', array( 'title' => 'B', 'key' => 'group_dup' ) )->get_status() );
 	}
 
 	/**
@@ -154,14 +154,14 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_update_show_delete(): void {
 		$server = $this->server();
-		$key    = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data()['key'];
-		$upd    = $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $key, array( 'title' => 'Renamed', 'fields' => array() ) );
+		$key    = $this->send( $server, 'POST', '/nfields/v1/admin/collections', $this->body() )->get_data()['key'];
+		$upd    = $this->send( $server, 'PUT', '/nfields/v1/admin/collections/' . $key, array( 'title' => 'Renamed', 'fields' => array() ) );
 		$this->assertSame( 200, $upd->get_status() );
 		$this->assertSame( $key, $upd->get_data()['key'] );
-		$this->assertSame( 'Renamed', $this->send( $server, 'GET', '/nf/v1/admin/collections/' . $key )->get_data()['title'] );
-		$this->assertSame( 200, $this->send( $server, 'DELETE', '/nf/v1/admin/collections/' . $key )->get_status() );
-		$this->assertSame( 404, $this->send( $server, 'GET', '/nf/v1/admin/collections/' . $key )->get_status() );
-		$this->assertSame( 404, $this->send( $server, 'PUT', '/nf/v1/admin/collections/group_none', array( 'title' => 'x' ) )->get_status() );
+		$this->assertSame( 'Renamed', $this->send( $server, 'GET', '/nfields/v1/admin/collections/' . $key )->get_data()['title'] );
+		$this->assertSame( 200, $this->send( $server, 'DELETE', '/nfields/v1/admin/collections/' . $key )->get_status() );
+		$this->assertSame( 404, $this->send( $server, 'GET', '/nfields/v1/admin/collections/' . $key )->get_status() );
+		$this->assertSame( 404, $this->send( $server, 'PUT', '/nfields/v1/admin/collections/group_none', array( 'title' => 'x' ) )->get_status() );
 	}
 
 	/**
@@ -171,39 +171,39 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_type_change_confirms_then_clears_old_values(): void {
 		$server = $this->server();
-		$group  = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data();
+		$group  = $this->send( $server, 'POST', '/nfields/v1/admin/collections', $this->body() )->get_data();
 		$price  = $group['fields'][0];
-		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $price );
-		$def = \NF\Plugin::fields()->byKey( $price['key'] );
-		$this->assertSame( \NF\Storage\DataTable::Dec, $def->table );
+		( new \NFields\Acf\FieldRegistrar( \NFields\Plugin::fields() ) )->ensure( $price );
+		$def = \NFields\Plugin::fields()->byKey( $price['key'] );
+		$this->assertSame( \NFields\Storage\DataTable::Dec, $def->table );
 		$post = self::factory()->post->create();
 		// A plain insert, not Store::set(), which commits the test transaction.
-		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '12.5' ) );
-		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $def ) );
+		nfields_db()->execute( 'INSERT INTO ' . nfields_db()->table( 'nfields_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NFields\Storage\ObjectType::Post->value, $post, $def->id, '12.5' ) );
+		$this->assertSame( 1, \NFields\Plugin::retype()->valueCount( $def ) );
 
 		$moved                      = $group;
 		$moved['fields'][0]['type'] = 'text';
-		$res                        = $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $moved );
+		$res                        = $this->send( $server, 'PUT', '/nfields/v1/admin/collections/' . $group['key'], $moved );
 		$this->assertSame( 409, $res->get_status() );
-		$this->assertSame( 'nf_field_type_change', $res->get_data()['code'] );
+		$this->assertSame( 'nfields_field_type_change', $res->get_data()['code'] );
 		$this->assertSame( 1, $res->get_data()['data']['fields'][0]['values'] );
-		$this->assertSame( 'number', $this->send( $server, 'GET', '/nf/v1/admin/collections/' . $group['key'] )->get_data()['fields'][0]['type'] );
+		$this->assertSame( 'number', $this->send( $server, 'GET', '/nfields/v1/admin/collections/' . $group['key'] )->get_data()['fields'][0]['type'] );
 
-		$req = new WP_REST_Request( 'PUT', '/nf/v1/admin/collections/' . $group['key'] );
+		$req = new WP_REST_Request( 'PUT', '/nfields/v1/admin/collections/' . $group['key'] );
 		$req->set_header( 'Content-Type', 'application/json' );
 		$req->set_query_params( array( 'confirm_type_change' => '1' ) );
 		$req->set_body( (string) wp_json_encode( $moved ) );
 		$res = $server->dispatch( $req );
 		$this->assertSame( 200, $res->get_status() );
-		$after = \NF\Plugin::fields()->byKey( $price['key'] );
-		$this->assertSame( \NF\Storage\DataTable::Str, $after->table );
+		$after = \NFields\Plugin::fields()->byKey( $price['key'] );
+		$this->assertSame( \NFields\Storage\DataTable::Str, $after->table );
 		$this->assertNotSame( $def->id, $after->id, 'A retyped field gets a new id; the old one is only purged.' );
-		$this->assertSame( 0, (int) nf_db()->select( 'SELECT COUNT(*) AS n FROM ' . nf_db()->table( 'nf_dec' ) . ' WHERE field_id = ?', array( $def->id ) )[0]['n'] );
+		$this->assertSame( 0, (int) nfields_db()->select( 'SELECT COUNT(*) AS n FROM ' . nfields_db()->table( 'nfields_dec' ) . ' WHERE field_id = ?', array( $def->id ) )[0]['n'] );
 
 		// No values: changes straight away.
 		$moved['fields'][0]['type'] = 'number';
-		$this->assertSame( 200, $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $moved )->get_status() );
-		$this->assertSame( \NF\Storage\DataTable::Dec, \NF\Plugin::fields()->byKey( $price['key'] )->table );
+		$this->assertSame( 200, $this->send( $server, 'PUT', '/nfields/v1/admin/collections/' . $group['key'], $moved )->get_status() );
+		$this->assertSame( \NFields\Storage\DataTable::Dec, \NFields\Plugin::fields()->byKey( $price['key'] )->table );
 	}
 
 	/**
@@ -218,17 +218,17 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 			'a' => 'A',
 			'b' => 'B',
 		);
-		$group                         = $this->send( $server, 'POST', '/nf/v1/admin/collections', $body )->get_data();
+		$group                         = $this->send( $server, 'POST', '/nfields/v1/admin/collections', $body )->get_data();
 		$field                         = $group['fields'][0];
-		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $field );
-		$def = \NF\Plugin::fields()->byKey( $field['key'] );
+		( new \NFields\Acf\FieldRegistrar( \NFields\Plugin::fields() ) )->ensure( $field );
+		$def = \NFields\Plugin::fields()->byKey( $field['key'] );
 		$this->assertTrue( $def->multi );
 		$post = self::factory()->post->create();
 		foreach ( array( 'b', 'a' ) as $position => $value ) {
-			nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_str' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, ?, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, $position, $value ) );
+			nfields_db()->execute( 'INSERT INTO ' . nfields_db()->table( 'nfields_str' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, ?, ?)', array( \NFields\Storage\ObjectType::Post->value, $post, $def->id, $position, $value ) );
 		}
 		$group['fields'][0]['multiple'] = 0;
-		$path                           = '/nf/v1/admin/collections/' . $group['key'];
+		$path                           = '/nfields/v1/admin/collections/' . $group['key'];
 		$res                            = $this->send( $server, 'PUT', $path, $group );
 		$this->assertSame( 409, $res->get_status() );
 		$this->assertStringContainsString( 'first saved value', $res->get_data()['message'] );
@@ -240,16 +240,16 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$req->set_query_params( array( 'confirm_type_change' => '1' ) );
 		$req->set_body( (string) wp_json_encode( $group ) );
 		$this->assertSame( 200, $server->dispatch( $req )->get_status() );
-		$after = \NF\Plugin::fields()->byKey( $field['key'] );
+		$after = \NFields\Plugin::fields()->byKey( $field['key'] );
 		$this->assertSame( $def->id, $after->id );
 		$this->assertFalse( $after->multi );
-		$this->assertSame( array( 'b' ), array_column( nf_db()->select( 'SELECT value FROM ' . nf_db()->table( 'nf_str' ) . ' WHERE field_id = ?', array( $def->id ) ), 'value' ) );
+		$this->assertSame( array( 'b' ), array_column( nfields_db()->select( 'SELECT value FROM ' . nfields_db()->table( 'nfields_str' ) . ' WHERE field_id = ?', array( $def->id ) ), 'value' ) );
 
 		// Turning it on again loses nothing and does not ask.
 		$group['fields'][0]['multiple'] = 1;
 		$this->assertSame( 200, $this->send( $server, 'PUT', $path, $group )->get_status() );
-		$this->assertTrue( \NF\Plugin::fields()->byKey( $field['key'] )->multi );
-		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $after ) );
+		$this->assertTrue( \NFields\Plugin::fields()->byKey( $field['key'] )->multi );
+		$this->assertSame( 1, \NFields\Plugin::retype()->valueCount( $after ) );
 	}
 
 	/**
@@ -258,32 +258,32 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_type_change_in_same_storage_clears_values(): void {
 		$server = $this->server();
-		$group  = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data();
+		$group  = $this->send( $server, 'POST', '/nfields/v1/admin/collections', $this->body() )->get_data();
 		$price  = $group['fields'][0];
-		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $price );
-		$def  = \NF\Plugin::fields()->byKey( $price['key'] );
+		( new \NFields\Acf\FieldRegistrar( \NFields\Plugin::fields() ) )->ensure( $price );
+		$def  = \NFields\Plugin::fields()->byKey( $price['key'] );
 		$post = self::factory()->post->create();
-		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '7' ) );
+		nfields_db()->execute( 'INSERT INTO ' . nfields_db()->table( 'nfields_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NFields\Storage\ObjectType::Post->value, $post, $def->id, '7' ) );
 
 		$ranged                      = $group;
 		$ranged['fields'][0]['type'] = 'range';
-		$res                         = $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $ranged );
+		$res                         = $this->send( $server, 'PUT', '/nfields/v1/admin/collections/' . $group['key'], $ranged );
 		$this->assertSame( 409, $res->get_status() );
 		$this->assertSame( 1, $res->get_data()['data']['fields'][0]['values'] );
 
-		$req = new WP_REST_Request( 'PUT', '/nf/v1/admin/collections/' . $group['key'] );
+		$req = new WP_REST_Request( 'PUT', '/nfields/v1/admin/collections/' . $group['key'] );
 		$req->set_header( 'Content-Type', 'application/json' );
 		$req->set_query_params( array( 'confirm_type_change' => '1' ) );
 		$req->set_body( (string) wp_json_encode( $ranged ) );
 		$this->assertSame( 200, $server->dispatch( $req )->get_status() );
-		$this->assertSame( 0, \NF\Plugin::retype()->valueCount( $def ) );
-		$this->assertSame( \NF\Storage\DataTable::Dec, \NF\Plugin::fields()->byKey( $price['key'] )->table );
+		$this->assertSame( 0, \NFields\Plugin::retype()->valueCount( $def ) );
+		$this->assertSame( \NFields\Storage\DataTable::Dec, \NFields\Plugin::fields()->byKey( $price['key'] )->table );
 
 		// Same type, new label: values stay.
-		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '8' ) );
+		nfields_db()->execute( 'INSERT INTO ' . nfields_db()->table( 'nfields_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NFields\Storage\ObjectType::Post->value, $post, $def->id, '8' ) );
 		$ranged['fields'][0]['label'] = 'Price (EUR)';
-		$this->assertSame( 200, $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $ranged )->get_status() );
-		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $def ) );
+		$this->assertSame( 200, $this->send( $server, 'PUT', '/nfields/v1/admin/collections/' . $group['key'], $ranged )->get_status() );
+		$this->assertSame( 1, \NFields\Plugin::retype()->valueCount( $def ) );
 	}
 
 	/**
@@ -291,21 +291,21 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_rename_keeps_values(): void {
 		$server = $this->server();
-		$group  = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data();
+		$group  = $this->send( $server, 'POST', '/nfields/v1/admin/collections', $this->body() )->get_data();
 		$price  = $group['fields'][0];
-		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $price );
-		$def  = \NF\Plugin::fields()->byKey( $price['key'] );
+		( new \NFields\Acf\FieldRegistrar( \NFields\Plugin::fields() ) )->ensure( $price );
+		$def  = \NFields\Plugin::fields()->byKey( $price['key'] );
 		$post = self::factory()->post->create();
-		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, '9' ) );
+		nfields_db()->execute( 'INSERT INTO ' . nfields_db()->table( 'nfields_dec' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NFields\Storage\ObjectType::Post->value, $post, $def->id, '9' ) );
 
 		$renamed                       = $group;
 		$renamed['fields'][0]['label'] = 'Cost';
 		$renamed['fields'][0]['name']  = 'cost';
-		$this->assertSame( 200, $this->send( $server, 'PUT', '/nf/v1/admin/collections/' . $group['key'], $renamed )->get_status() );
-		$after = \NF\Plugin::fields()->byKey( $price['key'] );
+		$this->assertSame( 200, $this->send( $server, 'PUT', '/nfields/v1/admin/collections/' . $group['key'], $renamed )->get_status() );
+		$after = \NFields\Plugin::fields()->byKey( $price['key'] );
 		$this->assertSame( 'cost', $after->name );
 		$this->assertSame( $def->id, $after->id );
-		$this->assertSame( 1, \NF\Plugin::retype()->valueCount( $after ) );
+		$this->assertSame( 1, \NFields\Plugin::retype()->valueCount( $after ) );
 	}
 
 	/**
@@ -313,8 +313,8 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_duplicate(): void {
 		$server = $this->server();
-		$orig   = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data();
-		$res    = $this->send( $server, 'POST', '/nf/v1/admin/collections/' . $orig['key'] . '/duplicate' );
+		$orig   = $this->send( $server, 'POST', '/nfields/v1/admin/collections', $this->body() )->get_data();
+		$res    = $this->send( $server, 'POST', '/nfields/v1/admin/collections/' . $orig['key'] . '/duplicate' );
 		$this->assertSame( 201, $res->get_status() );
 		$copy = $res->get_data();
 		$this->assertNotSame( $orig['key'], $copy['key'] );
@@ -359,10 +359,10 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 				),
 			),
 		);
-		$orig   = $this->send( $server, 'POST', '/nf/v1/admin/collections', $body );
+		$orig   = $this->send( $server, 'POST', '/nfields/v1/admin/collections', $body );
 		$this->assertSame( 201, $orig->get_status() );
 		$orig = $orig->get_data();
-		$copy = $this->send( $server, 'POST', '/nf/v1/admin/collections/' . $orig['key'] . '/duplicate' )->get_data();
+		$copy = $this->send( $server, 'POST', '/nfields/v1/admin/collections/' . $orig['key'] . '/duplicate' )->get_data();
 		$f    = $copy['fields'];
 		$this->assertSame( $f[0]['key'], $f[1]['sub_fields'][0]['conditional_logic'][0][0]['field'] );
 		$this->assertSame( $f[1]['sub_fields'][0]['key'], $f[1]['collapsed'] );
@@ -377,14 +377,14 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_index_lists_inactive_stored_collections(): void {
 		$server = $this->server();
-		$orig   = $this->send( $server, 'POST', '/nf/v1/admin/collections', $this->body() )->get_data();
-		$copy   = $this->send( $server, 'POST', '/nf/v1/admin/collections/' . $orig['key'] . '/duplicate' )->get_data();
-		$list   = $this->send( $server, 'GET', '/nf/v1/admin/collections' )->get_data()['collections'];
+		$orig   = $this->send( $server, 'POST', '/nfields/v1/admin/collections', $this->body() )->get_data();
+		$copy   = $this->send( $server, 'POST', '/nfields/v1/admin/collections/' . $orig['key'] . '/duplicate' )->get_data();
+		$list   = $this->send( $server, 'GET', '/nfields/v1/admin/collections' )->get_data()['collections'];
 		$by_key = array_column( $list, null, 'key' );
 		$this->assertArrayHasKey( $copy['key'], $by_key );
 		$this->assertFalse( $by_key[ $copy['key'] ]['active'] );
 		$this->assertSame( 'database', $by_key[ $copy['key'] ]['source'] );
-		$this->assertSame( 'nf', $by_key[ $copy['key'] ]['owner'] );
+		$this->assertSame( 'nfields', $by_key[ $copy['key'] ]['owner'] );
 		$this->assertSame( count( $copy['fields'] ), $by_key[ $copy['key'] ]['field_count'] );
 		$this->assertCount( 1, array_filter( $list, static fn( $c ) => $c['key'] === $orig['key'] ) );
 	}
@@ -406,7 +406,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 				),
 			),
 		);
-		$data   = $this->send( $server, 'POST', '/nf/v1/admin/collections', $body )->get_data();
+		$data   = $this->send( $server, 'POST', '/nfields/v1/admin/collections', $body )->get_data();
 		$f      = $data['fields'][0];
 		$this->assertSame( array( 'dark-blue', 'col-md-6' ), array_keys( $f['choices'] ) );
 		$this->assertStringNotContainsString( '<', $f['choices']['dark-blue'] );
@@ -418,7 +418,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_field_keys_and_types(): void {
 		$server = $this->server();
-		$route  = '/nf/v1/admin/collections';
+		$route  = '/nfields/v1/admin/collections';
 		$first  = $this->send( $server, 'POST', $route, $this->body() )->get_data();
 		$key    = $first['key'];
 		$fkey   = $first['fields'][0]['key'];
@@ -428,7 +428,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 
 		$bad = $this->send( $server, 'PUT', $route . '/' . $key, array( 'title' => 'x', 'fields' => array( array( 'label' => 'L', 'key' => 'Bad Key', 'name' => 'a', 'type' => 'text' ) ) ) );
 		$this->assertSame( 400, $bad->get_status() );
-		$this->assertSame( 'nf_field_key', $bad->get_data()['code'] );
+		$this->assertSame( 'nfields_field_key', $bad->get_data()['code'] );
 
 		$dup = $this->send(
 			$server,
@@ -442,11 +442,11 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		$this->assertSame( 'nf_field_key_duplicate', $dup->get_data()['code'] );
+		$this->assertSame( 'nfields_field_key_duplicate', $dup->get_data()['code'] );
 
 		$type = $this->send( $server, 'PUT', $route . '/' . $key, array( 'title' => 'x', 'fields' => array( array( 'name' => 'a', 'type' => 'nope' ) ) ) );
 		$this->assertSame( 400, $type->get_status() );
-		$this->assertSame( 'nf_field_type_unknown', $type->get_data()['code'] );
+		$this->assertSame( 'nfields_field_type_unknown', $type->get_data()['code'] );
 	}
 
 	/**
@@ -454,14 +454,14 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_field_key_in_another_collection(): void {
 		$server = $this->server();
-		$route  = '/nf/v1/admin/collections';
+		$route  = '/nfields/v1/admin/collections';
 		$first  = $this->send( $server, 'POST', $route, $this->body() )->get_data();
 		$clash  = array( array( 'label' => 'L', 'key' => $first['fields'][0]['key'], 'name' => 'a', 'type' => 'text' ) );
 		$this->assertSame( 409, $this->send( $server, 'POST', $route, array( 'title' => 'Other', 'fields' => $clash ) )->get_status() );
 		$other = $this->send( $server, 'POST', $route, array( 'title' => 'Other', 'fields' => array() ) )->get_data()['key'];
 		$res   = $this->send( $server, 'PUT', $route . '/' . $other, array( 'title' => 'Other', 'fields' => $clash ) );
 		$this->assertSame( 409, $res->get_status() );
-		$this->assertSame( 'nf_field_key_taken', $res->get_data()['code'] );
+		$this->assertSame( 'nfields_field_key_taken', $res->get_data()['code'] );
 	}
 
 	/**
@@ -476,12 +476,12 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 				array( 'label' => 'L', 'key' => 'field_same', 'name' => 'c', 'type' => 'text' ),
 			),
 		);
-		$group = ( new \NF\Collections\CollectionSanitizer() )->sanitize( $input );
+		$group = ( new \NFields\Collections\CollectionSanitizer() )->sanitize( $input );
 		$this->assertIsArray( $group );
-		$keys = \NF\Collections\CollectionSanitizer::fieldKeys( $group );
+		$keys = \NFields\Collections\CollectionSanitizer::fieldKeys( $group );
 		$this->assertCount( 3, array_unique( $keys ) );
 		$this->assertSame( 'icon_picker', $group['fields'][0]['type'] );
-		$this->assertInstanceOf( \WP_Error::class, ( new \NF\Collections\CollectionSanitizer() )->sanitize( $input, null, true ) );
+		$this->assertInstanceOf( \WP_Error::class, ( new \NFields\Collections\CollectionSanitizer() )->sanitize( $input, null, true ) );
 	}
 
 	/**
@@ -490,9 +490,9 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	public function test_field_cap(): void {
 		$server = $this->server();
 		$fields = array_fill( 0, 501, array( 'label' => 'L', 'name' => 'f', 'type' => 'text' ) );
-		$res    = $this->send( $server, 'POST', '/nf/v1/admin/collections', array( 'title' => 'Big', 'fields' => $fields ) );
+		$res    = $this->send( $server, 'POST', '/nfields/v1/admin/collections', array( 'title' => 'Big', 'fields' => $fields ) );
 		$this->assertSame( 400, $res->get_status() );
-		$this->assertSame( 'nf_collection_too_big', $res->get_data()['code'] );
+		$this->assertSame( 'nfields_collection_too_big', $res->get_data()['code'] );
 	}
 
 	/**
@@ -511,7 +511,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		( new AdminCollectionsController( new LocalRegistry() ) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$res = $this->send( rest_get_server(), 'POST', '/nf/v1/admin/collections', array( 'title' => 'x' ) );
+		$res = $this->send( rest_get_server(), 'POST', '/nfields/v1/admin/collections', array( 'title' => 'x' ) );
 		$this->assertSame( 404, $res->get_status() );
 		$this->assertNull( ( new CollectionRepository() )->get( 'group_x' ) );
 		$this->assertSame( array(), ( new CollectionRepository() )->all() );
@@ -564,7 +564,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	public function test_adopt_copies_keys_and_trashes_the_posts(): void {
 		$ids    = $this->acfGroup( 'group_adopt' );
 		$server = $this->server();
-		$res    = $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt/adopt' );
+		$res    = $this->send( $server, 'POST', '/nfields/v1/admin/collections/group_adopt/adopt' );
 		$this->assertSame( 200, $res->get_status() );
 		$data = $res->get_data();
 		$this->assertSame( 'group_adopt', $data['key'] );
@@ -575,7 +575,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		foreach ( $ids as $id ) {
 			$this->assertSame( 'trash', get_post_status( $id ) );
 		}
-		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt/adopt' )->get_status() );
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nfields/v1/admin/collections/group_adopt/adopt' )->get_status() );
 	}
 
 	/**
@@ -583,11 +583,11 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_adopt_refuses_other_groups_and_editors(): void {
 		$server = $this->server();
-		$this->assertSame( 404, $this->send( $server, 'POST', '/nf/v1/admin/collections/group_code_only/adopt' )->get_status() );
+		$this->assertSame( 404, $this->send( $server, 'POST', '/nfields/v1/admin/collections/group_code_only/adopt' )->get_status() );
 		$this->assertNull( ( new CollectionRepository() )->get( 'group_code_only' ) );
 		$this->acfGroup( 'group_adopt2' );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertSame( 403, $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt2/adopt' )->get_status() );
+		$this->assertSame( 403, $this->send( $server, 'POST', '/nfields/v1/admin/collections/group_adopt2/adopt' )->get_status() );
 		$this->assertNull( ( new CollectionRepository() )->get( 'group_adopt2' ) );
 	}
 
@@ -598,7 +598,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$ids    = $this->acfGroup( 'group_adopt3' );
 		$server = $this->server();
 		( new CollectionRepository() )->save( array( 'key' => 'group_other', 'title' => 'Other', 'fields' => array( array( 'key' => 'field_adopt_heading', 'name' => 'x', 'type' => 'text' ) ) ) );
-		$this->assertSame( 409, $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt3/adopt' )->get_status() );
+		$this->assertSame( 409, $this->send( $server, 'POST', '/nfields/v1/admin/collections/group_adopt3/adopt' )->get_status() );
 		$this->assertSame( 'publish', get_post_status( $ids[0] ) );
 		$this->assertNull( ( new CollectionRepository() )->get( 'group_adopt3' ) );
 	}
@@ -608,9 +608,9 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_stored_acf_groups_are_labelled_acf(): void {
 		$this->acfGroup( 'group_adopt4' );
-		$groups = ( new \NF\Migration\StoredDefinitions() )->groups();
+		$groups = ( new \NFields\Migration\StoredDefinitions() )->groups();
 		$by     = array_column( $groups, null, 'key' );
-		$this->assertSame( 'acf', $by['group_adopt4']['nf_source'] );
+		$this->assertSame( 'acf', $by['group_adopt4']['nfields_source'] );
 	}
 
 	/**
@@ -630,7 +630,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		( new AdminCollectionsController( new LocalRegistry(), null, null, null ) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 404, $this->send( rest_get_server(), 'POST', '/nf/v1/admin/collections/group_adopt5/adopt' )->get_status() );
+		$this->assertSame( 404, $this->send( rest_get_server(), 'POST', '/nfields/v1/admin/collections/group_adopt5/adopt' )->get_status() );
 		$this->assertSame( 'publish', get_post_status( $ids[0] ) );
 	}
 
@@ -641,7 +641,7 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 		$registry = new LocalRegistry();
 		$registry->addGroup( array( 'key' => 'group_in_code', 'title' => 'Code', 'fields' => array( array( 'key' => 'field_in_code', 'name' => 'c', 'type' => 'text' ) ) ) );
 		$server = $this->server( $registry );
-		$this->assertSame( 404, $this->send( $server, 'POST', '/nf/v1/admin/collections/group_in_code/adopt' )->get_status() );
+		$this->assertSame( 404, $this->send( $server, 'POST', '/nfields/v1/admin/collections/group_in_code/adopt' )->get_status() );
 		$this->assertNull( ( new CollectionRepository() )->get( 'group_in_code' ) );
 	}
 
@@ -651,12 +651,12 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	public function test_list_source_and_keys_stay_after_adopt(): void {
 		$this->acfGroup( 'group_adopt6' );
 		$registry = new LocalRegistry();
-		$registry->addGroup( ( new \NF\Migration\StoredDefinitions() )->groups()[0] );
+		$registry->addGroup( ( new \NFields\Migration\StoredDefinitions() )->groups()[0] );
 		$server = $this->server( $registry );
-		$by     = array_column( $this->send( $server, 'GET', '/nf/v1/admin/collections' )->get_data()['collections'], null, 'key' );
+		$by     = array_column( $this->send( $server, 'GET', '/nfields/v1/admin/collections' )->get_data()['collections'], null, 'key' );
 		$this->assertSame( 'acf', $by['group_adopt6']['source'] );
-		$data = $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt6/adopt' )->get_data();
-		$this->assertEqualsCanonicalizing( array( 'field_adopt_series', 'field_adopt_heading' ), \NF\Collections\CollectionSanitizer::fieldKeys( $data ) );
+		$data = $this->send( $server, 'POST', '/nfields/v1/admin/collections/group_adopt6/adopt' )->get_data();
+		$this->assertEqualsCanonicalizing( array( 'field_adopt_series', 'field_adopt_heading' ), \NFields\Collections\CollectionSanitizer::fieldKeys( $data ) );
 	}
 
 	/**
@@ -664,28 +664,28 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 	 */
 	public function test_adopt_save_failure_returns_503_and_trashes_nothing(): void {
 		$ids = $this->acfGroup( 'group_adopt7' );
-		\NF\Definitions\DefinitionReader::forget();
-		\NF\Definitions\DefinitionReader::useStore(
+		\NFields\Definitions\DefinitionReader::forget();
+		\NFields\Definitions\DefinitionReader::useStore(
 			// phpcs:disable Squiz.Commenting,Generic.Commenting,WordPress.NamingConventions.ValidVariableName,Generic.CodeAnalysis.UnusedFunctionParameter -- a store double that fails like an outage.
-			new class() extends \NF\Definitions\DefinitionStore {
+			new class() extends \NFields\Definitions\DefinitionStore {
 				public function __construct() {}
-				public function all( \NF\Definitions\DefinitionKind $kind ): array {
-					throw new \NF\Backend\Pgsql\PgsqlUnavailableException( 'down' );
+				public function all( \NFields\Definitions\DefinitionKind $kind ): array {
+					throw new \NFields\Backend\Pgsql\PgsqlUnavailableException( 'down' );
 				}
 				public function allActive(): array {
-					throw new \NF\Backend\Pgsql\PgsqlUnavailableException( 'down' );
+					throw new \NFields\Backend\Pgsql\PgsqlUnavailableException( 'down' );
 				}
 				public function version(): string {
-					throw new \NF\Backend\Pgsql\PgsqlUnavailableException( 'down' );
+					throw new \NFields\Backend\Pgsql\PgsqlUnavailableException( 'down' );
 				}
-				public function put( \NF\Definitions\DefinitionKind $kind, string $key, array $settings, bool $active = true, ?int $updatedBy = null ): bool {
+				public function put( \NFields\Definitions\DefinitionKind $kind, string $key, array $settings, bool $active = true, ?int $updatedBy = null ): bool {
 					return false;
 				}
 			}
 			// phpcs:enable
 		);
-		$res = ( new \NF\Collections\AcfAdopter( new CollectionRepository() ) )->adopt( 'group_adopt7' );
-		\NF\Definitions\DefinitionReader::useStore( null );
+		$res = ( new \NFields\Collections\AcfAdopter( new CollectionRepository() ) )->adopt( 'group_adopt7' );
+		\NFields\Definitions\DefinitionReader::useStore( null );
 		$this->assertWPError( $res );
 		$this->assertSame( 503, $res->get_error_data()['status'] );
 		foreach ( $ids as $id ) {
@@ -711,8 +711,8 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 			)
 		);
 		$server = $this->server();
-		$group  = $this->send( $server, 'POST', '/nf/v1/admin/collections/group_adopt9/adopt' )->get_data();
-		$saved  = $this->send( $server, 'PUT', '/nf/v1/admin/collections/group_adopt9', $group )->get_data();
+		$group  = $this->send( $server, 'POST', '/nfields/v1/admin/collections/group_adopt9/adopt' )->get_data();
+		$saved  = $this->send( $server, 'PUT', '/nfields/v1/admin/collections/group_adopt9', $group )->get_data();
 		foreach ( array( $group, $saved ) as $data ) {
 			$this->assertSame( 'heroRows', $data['fields'][0]['name'] );
 			$this->assertSame( 'Heading-Text', $data['fields'][0]['sub_fields'][0]['name'] );
@@ -730,9 +730,9 @@ class AdminCollectionsWriteTest extends WP_UnitTestCase {
 				'post_excerpt' => 'Prénom field',
 			)
 		);
-		$res = ( new \NF\Collections\AcfAdopter( new CollectionRepository() ) )->adopt( 'group_adopt8' );
+		$res = ( new \NFields\Collections\AcfAdopter( new CollectionRepository() ) )->adopt( 'group_adopt8' );
 		$this->assertWPError( $res );
-		$this->assertSame( 'nf_adopt_names', $res->get_error_code() );
+		$this->assertSame( 'nfields_adopt_names', $res->get_error_code() );
 		$this->assertSame( 409, $res->get_error_data()['status'] );
 		$this->assertStringContainsString( 'Prénom field', $res->get_error_message() );
 		$this->assertNull( ( new CollectionRepository() )->get( 'group_adopt8' ) );

@@ -28,7 +28,7 @@ test( 'settingRows copes with an empty answer', () => {
 
 test( 'sourceLabel falls back to the default label', () => {
 	assert.equal( h.sourceLabel( 'nope' ), 'Default' );
-	assert.equal( h.sourceLabel( 'url' ), 'NF_PGSQL_URL' );
+	assert.equal( h.sourceLabel( 'url' ), 'NFIELDS_PGSQL_URL' );
 } );
 
 test( 'backendBadge tells backends and problems apart', () => {

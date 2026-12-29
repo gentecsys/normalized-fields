@@ -9,11 +9,11 @@
 
 declare(strict_types=1);
 
-namespace NF\Tests\Differential;
+namespace NFields\Tests\Differential;
 
-use NF\Install\Schema;
-use NF\Plugin;
-use NF\Storage\ObjectType;
+use NFields\Install\Schema;
+use NFields\Plugin;
+use NFields\Storage\ObjectType;
 use PHPUnit\Framework\TestCase;
 
 final class NfCloneDifferentialTest extends TestCase {
@@ -44,7 +44,7 @@ final class NfCloneDifferentialTest extends TestCase {
 						array(
 							'param'    => 'post_type',
 							'operator' => '==',
-							'value'    => 'nf_never',
+							'value'    => 'nfields_never',
 						),
 					),
 				),
@@ -106,14 +106,14 @@ final class NfCloneDifferentialTest extends TestCase {
 	}
 
 	public static function tearDownAfterClass(): void {
-		$db = nf_db();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfcl%' ) );
+		$db = nfields_db();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field\\_nfcl%' ) );
 		wp_cache_flush();
 	}
 
 	protected function setUp(): void {
 		$this->errors = array();
-		add_action( 'nf/bridge/error', array( $this, 'record' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'nfields/bridge/error', array( $this, 'record' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->id = (int) wp_insert_post(
 			array(
 				'post_title'  => 'clone differential',
@@ -125,7 +125,7 @@ final class NfCloneDifferentialTest extends TestCase {
 	protected function tearDown(): void {
 		Plugin::store()->deleteObject( ObjectType::Post, $this->id );
 		wp_delete_post( $this->id, true );
-		remove_action( 'nf/bridge/error', array( $this, 'record' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		remove_action( 'nfields/bridge/error', array( $this, 'record' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$this->assertSame( array(), $this->errors, 'Bridge errors' );
 	}
 
@@ -145,7 +145,7 @@ final class NfCloneDifferentialTest extends TestCase {
 	 * @param string $key Field key.
 	 * @return mixed
 	 */
-	private function nf( string $key ): mixed {
+	private function nfields( string $key ): mixed {
 		return Plugin::store()->get( ObjectType::Post, $this->id, $key );
 	}
 
@@ -169,10 +169,10 @@ final class NfCloneDifferentialTest extends TestCase {
 		$this->assertSame( 'S', get_field( 'title', $this->id ) );
 		$this->assertSame( 'P', get_field( 'pref_title', $this->id ) );
 
-		$this->assertSame( 'S', $this->nf( 'field_nfcl_seam_field_nfclsrc_title' ) );
-		$this->assertSame( 'P', $this->nf( 'field_nfcl_pref_field_nfclsrc_title' ) );
-		$this->assertEquals( 1, $this->nf( 'field_nfcl_seam_field_nfclsrc_num' ) );
-		$this->assertEquals( 2, $this->nf( 'field_nfcl_pref_field_nfclsrc_num' ) );
+		$this->assertSame( 'S', $this->nfields( 'field_nfcl_seam_field_nfclsrc_title' ) );
+		$this->assertSame( 'P', $this->nfields( 'field_nfcl_pref_field_nfclsrc_title' ) );
+		$this->assertEquals( 1, $this->nfields( 'field_nfcl_seam_field_nfclsrc_num' ) );
+		$this->assertEquals( 2, $this->nfields( 'field_nfcl_pref_field_nfclsrc_num' ) );
 
 		$fields = Plugin::fields();
 		$this->assertSame( 'title', $fields->byKey( 'field_nfcl_seam_field_nfclsrc_title' )->name );
@@ -191,7 +191,7 @@ final class NfCloneDifferentialTest extends TestCase {
 			$this->id
 		);
 		$this->assertSame( 'G', get_field( 'grp', $this->id )['title'] );
-		$nf = $this->nf( 'field_nfcl_grp' );
+		$nf = $this->nfields( 'field_nfcl_grp' );
 		$this->assertSame( 'G', $nf['title'] );
 		$this->assertEquals( 3, $nf['num'] );
 
@@ -204,7 +204,7 @@ final class NfCloneDifferentialTest extends TestCase {
 			),
 			$this->id
 		);
-		$nf = $this->nf( 'field_nfcl_grp' );
+		$nf = $this->nfields( 'field_nfcl_grp' );
 		$this->assertSame( 'H', $nf['title'] );
 		$this->assertEquals( 4, $nf['num'] );
 		$this->assertNull( Plugin::fields()->byKey( 'field_nfclsrc_title' ), 'The source field is not stored on its own' );

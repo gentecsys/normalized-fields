@@ -1,17 +1,17 @@
 <?php
 /**
- * Upgrade step: copy definitions out of `wp_options` into `nf_definitions`.
+ * Upgrade step: copy definitions out of `wp_options` into `nfields_definitions`.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Install;
+namespace NFields\Install;
 
-use NF\Backend\BackendInterface;
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionStore;
+use NFields\Backend\BackendInterface;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -29,16 +29,16 @@ final class DefinitionsMover {
 	 * Options of earlier versions, by kind: the stored definitions first, then what is deleted with them.
 	 */
 	private const OPTIONS = array(
-		'collection'   => array( 'nf_collections' ),
-		'post_type'    => array( 'nf_post_types', 'nf_post_types_compiled', 'nf_post_types_flush' ),
-		'taxonomy'     => array( 'nf_taxonomies', 'nf_taxonomies_compiled', 'nf_taxonomies_flush' ),
-		'options_page' => array( 'nf_options_pages' ),
+		'collection'   => array( 'nfields_collections' ),
+		'post_type'    => array( 'nfields_post_types', 'nfields_post_types_compiled', 'nfields_post_types_flush' ),
+		'taxonomy'     => array( 'nfields_taxonomies', 'nfields_taxonomies_compiled', 'nfields_taxonomies_flush' ),
+		'options_page' => array( 'nfields_options_pages' ),
 	);
 
 	/**
 	 * Constructor.
 	 *
-	 * @param BackendInterface|null $db Backend; defaults to nf_db().
+	 * @param BackendInterface|null $db Backend; defaults to nfields_db().
 	 */
 	public function __construct( private ?BackendInterface $db = null ) {}
 
@@ -50,7 +50,7 @@ final class DefinitionsMover {
 	 */
 	public function run(): int {
 		// The schema version is still the old one while the upgrade runs, so the store must not refuse the write.
-		$store  = new DefinitionStore( $this->db ?? nf_db(), static fn(): bool => true );
+		$store  = new DefinitionStore( $this->db ?? nfields_db(), static fn(): bool => true );
 		$copied = 0;
 		$moved  = array();
 		$keys   = array();
@@ -67,7 +67,7 @@ final class DefinitionsMover {
 					continue; // Already in the table (an earlier run): the table is newer than the option.
 				}
 				if ( ! $store->put( $enum, $key, $settings, (bool) ( $settings['active'] ?? true ), 0 ) ) {
-					throw new \RuntimeException( esc_html( sprintf( 'Could not move the %s definition "%s" into nf_definitions.', $kind, $key ) ) );
+					throw new \RuntimeException( esc_html( sprintf( 'Could not move the %s definition "%s" into nfields_definitions.', $kind, $key ) ) );
 				}
 				$moved[ $kind ][ $key ] = $settings;
 				++$copied;
@@ -77,10 +77,10 @@ final class DefinitionsMover {
 			$rows = $store->all( DefinitionKind::from( $kind ) );
 			foreach ( array_keys( $present ) as $key ) {
 				if ( ! isset( $rows[ $key ] ) ) {
-					throw new \RuntimeException( esc_html( sprintf( 'The %s definition "%s" is missing from nf_definitions after the move.', $kind, $key ) ) );
+					throw new \RuntimeException( esc_html( sprintf( 'The %s definition "%s" is missing from nfields_definitions after the move.', $kind, $key ) ) );
 				}
 				if ( isset( $moved[ $kind ][ $key ] ) && wp_json_encode( $rows[ $key ]['settings'] ) !== wp_json_encode( $moved[ $kind ][ $key ] ) ) {
-					throw new \RuntimeException( esc_html( sprintf( 'The %s definition "%s" does not read back the same from nf_definitions.', $kind, $key ) ) );
+					throw new \RuntimeException( esc_html( sprintf( 'The %s definition "%s" does not read back the same from nfields_definitions.', $kind, $key ) ) );
 				}
 			}
 		}
@@ -89,7 +89,7 @@ final class DefinitionsMover {
 				delete_option( $name );
 			}
 		}
-		\NF\Definitions\DefinitionReader::forget();
+		\NFields\Definitions\DefinitionReader::forget();
 		return $copied;
 	}
 
@@ -122,10 +122,10 @@ final class DefinitionsMover {
 				$out['options'][] = $names[0];
 			}
 			try {
-				if ( Upgrader::isCurrent() && array() !== ( new DefinitionStore( nf_db() ) )->all( DefinitionKind::from( $kind ) ) ) {
+				if ( Upgrader::isCurrent() && array() !== ( new DefinitionStore( nfields_db() ) )->all( DefinitionKind::from( $kind ) ) ) {
 					$out['table'][] = $kind;
 				}
-			} catch ( \NF\Backend\Pgsql\PgsqlUnavailableException $e ) {
+			} catch ( \NFields\Backend\Pgsql\PgsqlUnavailableException $e ) {
 				break; // Backend down: Health reports it through the definitions source.
 			}
 		}

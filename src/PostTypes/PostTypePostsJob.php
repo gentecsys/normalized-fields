@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\PostTypes;
+namespace NFields\PostTypes;
 
-use NF\Core\Jobs\JobInterface;
+use NFields\Core\Jobs\JobInterface;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -106,7 +106,7 @@ final class PostTypePostsJob implements JobInterface {
 			 * @param string $from Previous post type.
 			 * @param string $to   New post type.
 			 */
-			do_action( 'nf/post_types/posts_moved', $ids, $from, $to ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			do_action( 'nfields/post_types/posts_moved', $ids, $from, $to ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		// The cursor always moves forward, so a post that cannot be trashed or moved never stalls the job.
 		$state['after'] = max( $ids );

@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\PostTypes;
+namespace NFields\PostTypes;
 
-use NF\Definitions\CodeRegistrations;
+use NFields\Definitions\CodeRegistrations;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -88,7 +88,7 @@ final class PostTypeRegistrar {
 	 * Whether a stored type is registered by NF now, and if not, why.
 	 *
 	 * @param array<string,mixed> $def Stored definition (`key`, `plural`, `active`).
-	 * @return array{state:string,cause:string} `nf`, `code` (another registration won) or `none`; `cause` is a short sentence.
+	 * @return array{state:string,cause:string} `nfields`, `code` (another registration won) or `none`; `cause` is a short sentence.
 	 */
 	public static function state( array $def ): array {
 		$key = (string) ( $def['key'] ?? '' );
@@ -108,7 +108,7 @@ final class PostTypeRegistrar {
 		if ( CodeRegistrations::marked( 'post_types', $key ) ) {
 			return isset( self::$ours[ $key ] )
 				? array(
-					'state' => 'nf',
+					'state' => 'nfields',
 					'cause' => __( 'Moved to code, but no theme or plugin code registered it, so Normalized Fields registered it.', 'normalized-fields' ),
 				)
 				: array(
@@ -135,7 +135,7 @@ final class PostTypeRegistrar {
 			);
 		}
 		return array(
-			'state' => 'nf',
+			'state' => 'nfields',
 			'cause' => '',
 		);
 	}

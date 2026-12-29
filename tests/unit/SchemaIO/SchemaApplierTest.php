@@ -7,9 +7,9 @@
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing, NormalizedArrays, Universal.WhiteSpace.PrecisionAlignment, PEAR.Functions.FunctionCallSignature, Generic.Formatting.MultipleStatementAlignment
 
-use NF\Collections\CollectionRepository;
-use NF\SchemaIO\SchemaApplier;
-use NF\SchemaIO\SchemaExporter;
+use NFields\Collections\CollectionRepository;
+use NFields\SchemaIO\SchemaApplier;
+use NFields\SchemaIO\SchemaExporter;
 
 /**
  * Create, update, replace and skip.
@@ -34,8 +34,8 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 		$this->reset_definitions();
-		update_option( \NF\Install\Upgrader::OPTION, \NF\Install\Upgrader::SCHEMA_VERSION );
-		if ( ! \NF\Plugin::standalone() ) {
+		update_option( \NFields\Install\Upgrader::OPTION, \NFields\Install\Upgrader::SCHEMA_VERSION );
+		if ( ! \NFields\Plugin::standalone() ) {
 			$this->markTestSkipped( 'ACF is active.' );
 		}
 	}
@@ -82,8 +82,8 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	 */
 	public function test_update_from_file_without_location(): void {
 		$repo = new CollectionRepository();
-		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ) ) ), 'group_a' ) );
-		$read = ( new \NF\SchemaIO\SchemaReader() )->read( (string) wp_json_encode( array( 'key' => 'group_a', 'title' => 'T group_a', 'fields' => array( $this->text( 'field_a', 'a', array( 'required' => 0 ) ) ) ) ) );
+		$repo->save( ( new \NFields\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ) ) ), 'group_a' ) );
+		$read = ( new \NFields\SchemaIO\SchemaReader() )->read( (string) wp_json_encode( array( 'key' => 'group_a', 'title' => 'T group_a', 'fields' => array( $this->text( 'field_a', 'a', array( 'required' => 0 ) ) ) ) ) );
 		$this->assertArrayNotHasKey( 'location', $read['collections'][0] );
 		$out = ( new SchemaApplier( $repo ) )->apply( $read['collections'] );
 		$this->assertSame( 'unchanged', $out['results'][0]['action'] );
@@ -102,7 +102,7 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	public function test_update_keeps_and_replace_drops(): void {
 		$repo = new CollectionRepository();
 		$base = $this->group( array( $this->text( 'field_a', 'a', array( 'instructions' => 'keep me' ) ), $this->text( 'field_b', 'b' ) ) );
-		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $base, 'group_a' ) );
+		$repo->save( ( new \NFields\Collections\CollectionSanitizer() )->sanitize( $base, 'group_a' ) );
 		$file = $this->group( array( $this->text( 'field_a', 'a2' ) ) );
 		( new SchemaApplier( $repo ) )->apply( array( $file ), array(), 'update' );
 		$stored = $repo->get( 'group_a' );
@@ -134,7 +134,7 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	 */
 	public function test_data_moves_are_refused(): void {
 		$repo = new CollectionRepository();
-		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ) ) ), 'group_a' ) );
+		$repo->save( ( new \NFields\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ) ) ), 'group_a' ) );
 		$file = $this->group( array( $this->text( 'field_a', 'a', array( 'instructions' => 'Other' ) ) ) );
 		$out  = ( new SchemaApplier( $repo ) )->apply( array( $file ) );
 		$this->assertSame( 'updated', $out['results'][0]['action'] ); // Same type: no data moves.
@@ -153,16 +153,16 @@ class SchemaApplierTest extends WP_UnitTestCase {
 		$repo   = new CollectionRepository();
 		$select = array( 'type' => 'select', 'multiple' => 0, 'choices' => array( 'a' => 'A' ) ) + $this->text( 'field_t418i_sel', 't418i_sel' );
 		$repo->save( $this->group( array( $select ) ) );
-		$def  = ( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $select );
+		$def  = ( new \NFields\Acf\FieldRegistrar( \NFields\Plugin::fields() ) )->ensure( $select );
 		$post = self::factory()->post->create();
 		// The import commits, so a row of an earlier run may still be there.
-		$clean = static fn(): int => nf_db()->execute( 'DELETE FROM ' . nf_db()->table( 'nf_str' ) . ' WHERE field_id = ?', array( $def->id ) );
+		$clean = static fn(): int => nfields_db()->execute( 'DELETE FROM ' . nfields_db()->table( 'nfields_str' ) . ' WHERE field_id = ?', array( $def->id ) );
 		$clean();
-		nf_db()->execute( 'INSERT INTO ' . nf_db()->table( 'nf_str' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NF\Storage\ObjectType::Post->value, $post, $def->id, 'a' ) );
+		nfields_db()->execute( 'INSERT INTO ' . nfields_db()->table( 'nfields_str' ) . ' (object_type, object_id, field_id, row_id, position, value) VALUES (?, ?, ?, 0, 0, ?)', array( \NFields\Storage\ObjectType::Post->value, $post, $def->id, 'a' ) );
 		$out = ( new SchemaApplier( $repo ) )->apply( array( $this->group( array( array( 'multiple' => 1 ) + $select ) ) ), array(), 'update', false, true );
 		$this->assertSame( 'updated', $out['results'][0]['action'] );
-		$after = \NF\Plugin::fields()->byKey( $select['key'] );
-		$left  = \NF\Plugin::retype()->valueCount( $after );
+		$after = \NFields\Plugin::fields()->byKey( $select['key'] );
+		$left  = \NFields\Plugin::retype()->valueCount( $after );
 		$clean();
 		$this->assertTrue( $after->multi );
 		$this->assertSame( $def->id, $after->id );
@@ -175,13 +175,13 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	public function test_failed_data_step_restores_the_definitions(): void {
 		$repo  = new CollectionRepository();
 		$field = $this->text( 'field_a', 'a' );
-		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $field ) ), 'group_a' ) );
-		( new \NF\Acf\FieldRegistrar( \NF\Plugin::fields() ) )->ensure( $field );
+		$repo->save( ( new \NFields\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $field ) ), 'group_a' ) );
+		( new \NFields\Acf\FieldRegistrar( \NFields\Plugin::fields() ) )->ensure( $field );
 		$before                    = $repo->all();
 		$file                      = $this->group( array( $field ) );
 		$file['fields'][0]['type'] = 'checkbox';
 		$fail                      = static function ( string $sql ): string {
-			if ( str_starts_with( ltrim( $sql ), 'DELETE' ) && str_contains( $sql, 'nf_' ) ) {
+			if ( str_starts_with( ltrim( $sql ), 'DELETE' ) && str_contains( $sql, 'nfields_' ) ) {
 				throw new \RuntimeException( 'Lock wait timeout' );
 			}
 			return $sql;
@@ -204,7 +204,7 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	 */
 	public function test_moved_field_is_refused(): void {
 		$repo = new CollectionRepository();
-		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ), array( 'key' => 'field_r', 'name' => 'r', 'label' => 'R', 'type' => 'repeater', 'sub_fields' => array() ) ) ), 'group_a' ) );
+		$repo->save( ( new \NFields\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ), array( 'key' => 'field_r', 'name' => 'r', 'label' => 'R', 'type' => 'repeater', 'sub_fields' => array() ) ) ), 'group_a' ) );
 		$file = $this->group( array( array( 'key' => 'field_r', 'name' => 'r', 'label' => 'R', 'type' => 'repeater', 'sub_fields' => array( $this->text( 'field_a', 'a' ) ) ) ) );
 		$out  = ( new SchemaApplier( $repo ) )->apply( array( $file ), array(), 'update', false, true );
 		$this->assertSame( 'refused', $out['results'][0]['action'] );
@@ -212,13 +212,13 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Update merges `nf` settings per name.
+	 * Update merges `nfields` settings per name.
 	 */
-	public function test_merge_nf_settings(): void {
-		$site = $this->group( array( $this->text( 'field_a', 'a', array( 'nf' => array( 'filterable' => 1, 'slot' => 's1' ) ) ) ) );
-		$file = $this->group( array( $this->text( 'field_a', 'a', array( 'nf' => array( 'filterable' => 0 ) ) ) ) );
+	public function test_merge_nfields_settings(): void {
+		$site = $this->group( array( $this->text( 'field_a', 'a', array( 'nfields' => array( 'filterable' => 1, 'slot' => 's1' ) ) ) ) );
+		$file = $this->group( array( $this->text( 'field_a', 'a', array( 'nfields' => array( 'filterable' => 0 ) ) ) ) );
 		$out  = SchemaApplier::merge( $file, $site );
-		$this->assertSame( array( 'filterable' => 0, 'slot' => 's1' ), $out['fields'][0]['nf'] );
+		$this->assertSame( array( 'filterable' => 0, 'slot' => 's1' ), $out['fields'][0]['nfields'] );
 	}
 
 	/**
@@ -226,7 +226,7 @@ class SchemaApplierTest extends WP_UnitTestCase {
 	 */
 	public function test_key_collision_is_refused(): void {
 		$repo = new CollectionRepository();
-		$repo->save( ( new \NF\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ) ), 'group_a' ), 'group_a' ) );
+		$repo->save( ( new \NFields\Collections\CollectionSanitizer() )->sanitize( $this->group( array( $this->text( 'field_a', 'a' ) ), 'group_a' ), 'group_a' ) );
 		$out = ( new SchemaApplier( $repo ) )->apply( array( $this->group( array( $this->text( 'field_a', 'a' ) ), 'group_b' ) ) );
 		$this->assertSame( 'refused', $out['results'][0]['action'] );
 		$this->assertStringStartsWith( 'key_collision', $out['results'][0]['reasons'][0] );
@@ -251,7 +251,7 @@ class SchemaApplierTest extends WP_UnitTestCase {
 		$code = SchemaExporter::php( array( $this->group( array( $this->text( 'field_a', "it's" ) ) ) ) );
 		$this->assertStringContainsString( 'acf_add_local_field_group(', $code );
 		$this->assertStringContainsString( "'field_a'", $code );
-		$file = wp_tempnam( 'nf-php-export' );
+		$file = wp_tempnam( 'nfields-php-export' );
 		file_put_contents( $file, $code ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 		exec( 'php -l ' . escapeshellarg( $file ), $lines, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec
 		wp_delete_file( $file );

@@ -7,7 +7,7 @@ sidebar:
 
 ## On every save
 
-Add `nf_sort` to the Series, in code or in the collection editor. ACF ignores the key:
+Add `nfields_sort` to the Series, in code or in the collection editor. ACF ignores the key:
 
 ```php
 <?php
@@ -17,7 +17,7 @@ acf_add_local_field( [
 	'name'       => 'schedule',
 	'label'      => 'Schedule',
 	'type'       => 'repeater',
-	'nf_sort'    => [ 'mode' => 'on_save', 'by' => 'sub_field:date', 'order' => 'asc' ],
+	'nfields_sort'    => [ 'mode' => 'on_save', 'by' => 'sub_field:date', 'order' => 'asc' ],
 	'sub_fields' => [
 		[ 'key' => 'field_schedule_date', 'name' => 'date', 'label' => 'Date', 'type' => 'date_picker' ],
 		[ 'key' => 'field_schedule_title', 'name' => 'title', 'label' => 'Title', 'type' => 'text' ],
@@ -31,8 +31,8 @@ acf_add_local_field( [
 
 ```php
 <?php
-add_action( 'nf_loaded', function () {
-	nf_register_row_sorter( 'room_name', [
+add_action( 'nfields_loaded', function () {
+	nfields_register_row_sorter( 'room_name', [
 		'label'   => 'Room',
 		'compare' => fn( array $a, array $b ): int => strnatcasecmp( $a['room'] ?? '', $b['room'] ?? '' ),
 	] );

@@ -2,23 +2,23 @@
 /**
  * Hybrid intersection benchmark: both sides over the cap, cold and warm, extra memory, correct totals.
  *
- * Size comes from NF_BENCH_POSTS (default 600). Time and memory limits are asserted only when NF_BENCH_GATES is set
- * (the 200k run); every size asserts the results. With NF_BENCH_OUT set, a markdown table is written there.
+ * Size comes from NFIELDS_BENCH_POSTS (default 600). Time and memory limits are asserted only when NFIELDS_BENCH_GATES is set
+ * (the 200k run); every size asserts the results. With NFIELDS_BENCH_OUT set, a markdown table is written there.
  *
  * @package NF
  */
 
-foreach ( array( 'Dataset', 'AcfMeta', 'AcfSchema', 'StoreWriter', 'AcfStore', 'NfLayout', 'NfStore', 'SpikeBenchmark' ) as $nf_bench_class ) {
-	require_once dirname( __DIR__, 3 ) . '/bench/src/' . $nf_bench_class . '.php';
+foreach ( array( 'Dataset', 'AcfMeta', 'AcfSchema', 'StoreWriter', 'AcfStore', 'NfLayout', 'NfStore', 'SpikeBenchmark' ) as $nfields_bench_class ) {
+	require_once dirname( __DIR__, 3 ) . '/bench/src/' . $nfields_bench_class . '.php';
 }
 
-use NF\Bench\AcfStore;
-use NF\Bench\Dataset;
-use NF\Bench\NfStore;
-use NF\Bench\SpikeBenchmark;
-use NF\Query\Hybrid;
-use NF\Query\PreQuery;
-use NF\Query\QueryContext;
+use NFields\Bench\AcfStore;
+use NFields\Bench\Dataset;
+use NFields\Bench\NfStore;
+use NFields\Bench\SpikeBenchmark;
+use NFields\Query\Hybrid;
+use NFields\Query\PreQuery;
+use NFields\Query\QueryContext;
 
 // phpcs:disable WordPress.DB.SlowDBQuery -- the benchmark runs WP_Query with meta_key / meta_query against NF.
 
@@ -60,26 +60,26 @@ class HybridBenchmarkTest extends WP_UnitTestCase {
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		global $wpdb;
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		register_post_type( Dataset::POST_TYPE );
-		$posts         = absint( getenv( 'NF_BENCH_POSTS' ) ? getenv( 'NF_BENCH_POSTS' ) : 600 );
+		$posts         = absint( getenv( 'NFIELDS_BENCH_POSTS' ) ? getenv( 'NFIELDS_BENCH_POSTS' ) : 600 );
 		$this->dataset = new Dataset( $posts, 1, 1000000 );
 		$acf           = new AcfStore( $wpdb );
-		$nf            = new NfStore( $wpdb, nf_db(), false );
+		$nf            = new NfStore( $wpdb, nfields_db(), false );
 		$nf->clear( $this->dataset );
 		$acf->clear( $this->dataset );
 		$acf->write( $this->dataset );
 		$nf->write( $this->dataset );
-		$spike = new SpikeBenchmark( $wpdb, nf_db() );
+		$spike = new SpikeBenchmark( $wpdb, nfields_db() );
 		$pivot = $spike->prepare( $this->dataset );
 		wp_cache_flush();
-		$context    = new QueryContext( nf_db(), $pivot, $pivot->dictionary() );
+		$context    = new QueryContext( nfields_db(), $pivot, $pivot->dictionary() );
 		$this->hook = new Hybrid( $context, new PreQuery( $context ) );
 		$this->hook->register();
 		// Both sides far over the cap, so every run takes the intersection path.
-		add_filter( 'nf/hybrid/id_cap', static fn () => 100 );
-		add_filter( 'nf/hybrid/set_max', static fn () => 1000000 );
+		add_filter( 'nfields/hybrid/id_cap', static fn () => 100 );
+		add_filter( 'nfields/hybrid/set_max', static fn () => 1000000 );
 		wp_set_current_user( 0 );
 	}
 
@@ -88,21 +88,21 @@ class HybridBenchmarkTest extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		global $wpdb;
-		remove_all_filters( 'nf/hybrid/id_cap' );
-		remove_all_filters( 'nf/hybrid/set_max' );
+		remove_all_filters( 'nfields/hybrid/id_cap' );
+		remove_all_filters( 'nfields/hybrid/set_max' );
 		remove_action( 'pre_get_posts', array( $this->hook, 'apply' ), 9999 );
 		remove_filter( 'posts_pre_query', array( $this->hook, 'guardHandBack' ), 20 );
 		remove_filter( 'found_posts', array( $this->hook, 'foundPosts' ), 1 );
 		remove_filter( 'the_posts', array( $this->hook, 'restorePaging' ), 1 );
-		$db  = nf_db();
-		$set = $db->select( 'SELECT pivot_id FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE subtype = ?', array( Dataset::POST_TYPE ) );
+		$db  = nfields_db();
+		$set = $db->select( 'SELECT pivot_id FROM ' . $db->table( 'nfields_pivot_sets' ) . ' WHERE subtype = ?', array( Dataset::POST_TYPE ) );
 		foreach ( $set as $row ) {
-			foreach ( array( 'nf_pivot', 'nf_pivot_slots', 'nf_pivot_sets' ) as $table ) {
+			foreach ( array( 'nfields_pivot', 'nfields_pivot_slots', 'nfields_pivot_sets' ) as $table ) {
 				$db->execute( 'DELETE FROM ' . $db->table( $table ) . ' WHERE pivot_id = ?', array( (int) $row['pivot_id'] ) );
 			}
 		}
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_nfbench%' ) );
-		( new NfStore( $wpdb, nf_db(), false ) )->clear( $this->dataset );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_nfbench%' ) );
+		( new NfStore( $wpdb, nfields_db(), false ) )->clear( $this->dataset );
 		( new AcfStore( $wpdb ) )->clear( $this->dataset );
 		$wpdb->query( 'COMMIT' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the stores commit their writes; make the clean-up permanent too.
 		parent::tear_down();
@@ -168,7 +168,7 @@ class HybridBenchmarkTest extends WP_UnitTestCase {
 		wp_cache_flush();
 		$this->reason = '';
 		add_action(
-			'nf/hybrid/failed',
+			'nfields/hybrid/failed',
 			function ( $reason ) {
 				$this->reason = (string) $reason;
 			}
@@ -194,7 +194,7 @@ class HybridBenchmarkTest extends WP_UnitTestCase {
 			'total' => (int) $q->found_posts,
 			'pages' => (int) $q->max_num_pages,
 			'ids'   => array_map( 'intval', wp_list_pluck( $q->posts, 'ID' ) ),
-			'mode'  => (string) $q->get( 'nf_mode' ),
+			'mode'  => (string) $q->get( 'nfields_mode' ),
 		);
 	}
 
@@ -224,13 +224,13 @@ class HybridBenchmarkTest extends WP_UnitTestCase {
 				$this->assertSame( $sorted, $prices, 'price order' );
 			}
 			$rows[ $label ] = $r;
-			if ( getenv( 'NF_BENCH_GATES' ) ) {
+			if ( getenv( 'NFIELDS_BENCH_GATES' ) ) {
 				$this->assertLessThanOrEqual( self::COLD_MS, $r['cold'], $label . ': cold ms' );
 				$this->assertLessThanOrEqual( self::WARM_MS, $r['warm'], $label . ': warm ms' );
 				$this->assertLessThanOrEqual( self::EXTRA_MB, $r['mb'], $label . ': extra MB' );
 			}
 		}
-		$out = getenv( 'NF_BENCH_OUT' );
+		$out = getenv( 'NFIELDS_BENCH_OUT' );
 		if ( $out ) {
 			$md = "Posts: {$this->dataset->posts}\n\n| Query | Matches | Cold ms | Warm ms | Extra MB |\n| --- | --- | --- | --- | --- |\n";
 			foreach ( $rows as $label => $r ) {

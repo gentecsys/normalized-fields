@@ -7,8 +7,8 @@
 
 declare(strict_types=1);
 
-use NF\Acf\LocalRegistry;
-use NF\Admin\OptionsPages;
+use NFields\Acf\LocalRegistry;
+use NFields\Admin\OptionsPages;
 
 /**
  * Options page tests.
@@ -93,10 +93,10 @@ class OptionsPagesTest extends WP_UnitTestCase {
 		$this->assertFalse( OptionsPages::wasSaved( 'acf-options' ) );
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 		$this->assertFalse( OptionsPages::wasSaved( 'acf-options' ) );
-		$_POST['nf_options_nonce'] = wp_create_nonce( 'nf_options_saved_acf-options' );
+		$_POST['nfields_options_nonce'] = wp_create_nonce( 'nfields_options_saved_acf-options' );
 		$this->assertTrue( OptionsPages::wasSaved( 'acf-options' ) );
 		$this->assertFalse( OptionsPages::wasSaved( 'other' ) );
-		unset( $_POST['nf_options_nonce'] );
+		unset( $_POST['nfields_options_nonce'] );
 		$_SERVER['REQUEST_METHOD'] = 'GET';
 	}
 }

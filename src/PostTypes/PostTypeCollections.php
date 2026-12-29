@@ -7,11 +7,11 @@
 
 declare(strict_types=1);
 
-namespace NF\PostTypes;
+namespace NFields\PostTypes;
 
-use NF\Collections\ChangeCheck;
-use NF\Collections\CollectionRepository;
-use NF\Collections\CollectionSanitizer;
+use NFields\Collections\ChangeCheck;
+use NFields\Collections\CollectionRepository;
+use NFields\Collections\CollectionSanitizer;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -123,7 +123,7 @@ final class PostTypeCollections {
 	public function attach( string $collection, string $type ): bool|\WP_Error {
 		$group = $this->collections->get( $collection );
 		if ( null === $group ) {
-			return new \WP_Error( 'nf_collection_not_found', __( 'That collection does not exist.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_collection_not_found', __( 'That collection does not exist.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		if ( self::targets( $group, $type ) ) {
 			return true;
@@ -146,7 +146,7 @@ final class PostTypeCollections {
 	public function create( string $type, string $template, string $title = '' ): array|\WP_Error {
 		$templates = self::templates();
 		if ( ! isset( $templates[ $template ] ) ) {
-			return new \WP_Error( 'nf_collection_template', __( 'Choose a starter template from the list.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_collection_template', __( 'Choose a starter template from the list.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$title = sanitize_text_field( $title );
 		if ( '' === $title ) {

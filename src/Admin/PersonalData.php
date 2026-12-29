@@ -5,16 +5,16 @@
  * @package NF
  */
 
-namespace NF\Admin;
+namespace NFields\Admin;
 
-use NF\Migration\MetaBackup;
-use NF\Plugin;
-use NF\Rest\AdminObjectFormController;
-use NF\Storage\ObjectType;
+use NFields\Migration\MetaBackup;
+use NFields\Plugin;
+use NFields\Rest\AdminObjectFormController;
+use NFields\Storage\ObjectType;
 
 /**
  * Exports and erases the values of user and comment fields for a person's email address. A site can keep a field with the
- * `nf/privacy/erase_field` filter; kept fields are reported.
+ * `nfields/privacy/erase_field` filter; kept fields are reported.
  */
 final class PersonalData {
 
@@ -105,9 +105,9 @@ final class PersonalData {
 			}
 			if ( array() !== $data ) {
 				$out[] = array(
-					'group_id'    => 'nf-' . $item['type'] . '-fields',
+					'group_id'    => 'nfields-' . $item['type'] . '-fields',
 					'group_label' => 'user' === $item['type'] ? __( 'User fields', 'normalized-fields' ) : __( 'Comment fields', 'normalized-fields' ),
-					'item_id'     => 'nf-' . $item['type'] . '-' . $item['id'],
+					'item_id'     => 'nfields-' . $item['type'] . '-' . $item['id'],
 					'data'        => $data,
 				);
 			}
@@ -141,7 +141,7 @@ final class PersonalData {
 				 * @param string              $type  `user` or `comment`.
 				 * @param int                 $id    User or comment ID.
 				 */
-				if ( false === apply_filters( 'nf/privacy/erase_field', true, $row['field'], $item['type'], $item['id'] ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				if ( false === apply_filters( 'nfields/privacy/erase_field', true, $row['field'], $item['type'], $item['id'] ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 					if ( $stored ) {
 						$kept[ self::label( $row['field'] ) ] = true;
 					}

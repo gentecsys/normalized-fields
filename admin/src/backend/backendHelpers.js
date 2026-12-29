@@ -3,7 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 const SOURCES = {
 	constant: __( 'wp-config.php constant', 'normalized-fields' ),
 	environment: __( 'Server environment', 'normalized-fields' ),
-	url: __( 'NF_PGSQL_URL', 'normalized-fields' ),
+	url: __( 'NFIELDS_PGSQL_URL', 'normalized-fields' ),
 	default: __( 'Default', 'normalized-fields' ),
 };
 
@@ -292,13 +292,13 @@ export function copyBlocker( ready ) {
 	}
 	if ( ! ready.paused ) {
 		return __(
-			'Writes are not paused. Stop traffic at the web server, then define NF_WRITES_PAUSED as true in wp-config.php. Maintenance mode also blocks this screen and WP-Cron, so use WP-CLI (wp nf backend copy) with it.',
+			'Writes are not paused. Stop traffic at the web server, then define NFIELDS_WRITES_PAUSED as true in wp-config.php. Maintenance mode also blocks this screen and WP-Cron, so use WP-CLI (wp nfields backend copy) with it.',
 			'normalized-fields'
 		);
 	}
 	if ( ready.outbox > 0 ) {
 		return __(
-			'The outbox still holds queued writes. Replay them first with wp nf outbox replay.',
+			'The outbox still holds queued writes. Replay them first with wp nfields outbox replay.',
 			'normalized-fields'
 		);
 	}
@@ -315,7 +315,7 @@ export function cutoverSteps( direction ) {
 	if ( direction === 'to-mysql' ) {
 		return [
 			__(
-				'Keep writes paused. Remove the NF_PGSQL_* lines from wp-config.php so NF reads MySQL again.',
+				'Keep writes paused. Remove the NFIELDS_PGSQL_* lines from wp-config.php so NF reads MySQL again.',
 				'normalized-fields'
 			),
 			__(
@@ -327,7 +327,7 @@ export function cutoverSteps( direction ) {
 	}
 	return [
 		__(
-			'Keep writes paused. Make sure the NF_PGSQL_* lines you copied from the snippet stay in wp-config.php.',
+			'Keep writes paused. Make sure the NFIELDS_PGSQL_* lines you copied from the snippet stay in wp-config.php.',
 			'normalized-fields'
 		),
 		__(

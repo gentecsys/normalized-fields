@@ -5,18 +5,18 @@
  * @package NF
  */
 
-use NF\Acf\FieldNames;
-use NF\Acf\LocalRegistry;
-use NF\Acf\Reader;
-use NF\Acf\Settings;
-use NF\Acf\Shortcode;
-use NF\Loading\FieldLoader;
-use NF\Loading\Primer;
-use NF\Loading\ResultSetRegistry;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Acf\FieldNames;
+use NFields\Acf\LocalRegistry;
+use NFields\Acf\Reader;
+use NFields\Acf\Settings;
+use NFields\Acf\Shortcode;
+use NFields\Loading\FieldLoader;
+use NFields\Loading\Primer;
+use NFields\Loading\ResultSetRegistry;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Each refusal, and that ordinary use on published content is unchanged.
@@ -58,11 +58,11 @@ class ShortcodeTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
-		$db           = nf_db();
+		NFields\Install\Schema::install();
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
+		$db           = nfields_db();
 		$this->fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t72%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t72%' ) );
 		$this->fields->flush();
 		$defs = array(
 			array( 'field_t72_text', 't72_text', array( 'type' => 'text' ) ),
@@ -134,7 +134,7 @@ class ShortcodeTest extends WP_UnitTestCase {
 		$reader = new Reader(
 			$this->store,
 			new FieldLoader( $this->store, new ResultSetRegistry(), new Primer() ),
-			new FieldNames( nf_db(), $this->fields ),
+			new FieldNames( nfields_db(), $this->fields ),
 			fn( string $key ) => $this->local->field( $key )
 		);
 		return new Shortcode( $reader, $settings );

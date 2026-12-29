@@ -5,8 +5,8 @@
  * @package NF
  */
 
-use NF\Loading\QueryWatcher;
-use NF\Loading\ResultSetRegistry;
+use NFields\Loading\QueryWatcher;
+use NFields\Loading\ResultSetRegistry;
 
 /**
  * Sets, batches, loaded marks and the query watcher.

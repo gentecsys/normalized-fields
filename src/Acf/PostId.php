@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-namespace NF\Acf;
+namespace NFields\Acf;
 
-use NF\Storage\ObjectType;
+use NFields\Storage\ObjectType;
 
 defined( 'ABSPATH' ) || exit;
 

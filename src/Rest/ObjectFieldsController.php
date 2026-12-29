@@ -1,20 +1,20 @@
 <?php
 /**
- * `GET` and `PATCH /nf/v1/{type}/{id}/fields` (contracts/rest.md).
+ * `GET` and `PATCH /nfields/v1/{type}/{id}/fields` (contracts/rest.md).
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Acf\LocalRegistry;
-use NF\Acf\PostId;
-use NF\Admin\ObjectFormScreens;
-use NF\Admin\OptionsPageRegistry;
-use NF\Admin\OptionsPages;
-use NF\Install\Upgrader;
+use NFields\Acf\LocalRegistry;
+use NFields\Acf\PostId;
+use NFields\Admin\ObjectFormScreens;
+use NFields\Admin\OptionsPageRegistry;
+use NFields\Admin\OptionsPages;
+use NFields\Install\Upgrader;
 
 /**
  * Reads and writes the exposed field values of one post, term, user, comment or options page.
@@ -25,7 +25,7 @@ final class ObjectFieldsController {
 	/**
 	 * Route namespace.
 	 */
-	public const NAMESPACE = 'nf/v1';
+	public const NAMESPACE = 'nfields/v1';
 
 	/**
 	 * Resolved object of the current request: type, id, ACF `$post_id`, and the type's own screen params.
@@ -198,7 +198,7 @@ final class ObjectFieldsController {
 		}
 		if ( array() !== $errors ) {
 			return new \WP_Error(
-				'nf_rest_validation_failed',
+				'nfields_rest_validation_failed',
 				__( 'Validation failed.', 'normalized-fields' ),
 				array(
 					'status' => 422,
@@ -207,10 +207,10 @@ final class ObjectFieldsController {
 			);
 		}
 		if ( ! Upgrader::isCurrent() ) {
-			return new \WP_Error( 'nf_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'nfields_rest_schema_outdated', __( 'The NF database needs updating before values can be saved.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		$values = array();
-		\NF\Plugin::writer()->together(
+		\NFields\Plugin::writer()->together(
 			$target['acf_id'],
 			function () use ( $in, $exposed, $target, &$values ): void {
 				foreach ( $in as $name => $value ) {
@@ -239,7 +239,7 @@ final class ObjectFieldsController {
 	}
 
 	/**
-	 * Exposed field values of an object for the core `nf` REST field. Empty when the visitor may not read it.
+	 * Exposed field values of an object for the core `nfields` REST field. Empty when the visitor may not read it.
 	 *
 	 * @param string $type Object type: post, term, user or comment.
 	 * @param int    $id   Object ID.
@@ -278,7 +278,7 @@ final class ObjectFieldsController {
 	}
 
 	/**
-	 * Save values from the core `nf` REST field. Anonymous visitors save nothing.
+	 * Save values from the core `nfields` REST field. Anonymous visitors save nothing.
 	 *
 	 * @param string              $type Object type: post, term, user or comment.
 	 * @param int                 $id   Object ID.
@@ -297,7 +297,7 @@ final class ObjectFieldsController {
 			return $this->allowed( false );
 		}
 		if ( array() === $in || array_is_list( $in ) ) {
-			return new \WP_Error( 'rest_invalid_param', __( 'Send "nf" as an object of field values.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'rest_invalid_param', __( 'Send "nfields" as an object of field values.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$saved = $this->apply( $target, $in );
 		return $saved instanceof \WP_Error ? $saved : true;
@@ -364,7 +364,7 @@ final class ObjectFieldsController {
 	 * @return string|null Error message, or null when valid.
 	 */
 	private function validate( array $field, mixed $value ): ?string {
-		$input = 'nf[' . (string) $field['name'] . ']';
+		$input = 'nfields[' . (string) $field['name'] . ']';
 		if ( ! empty( $field['required'] ) && ( null === $value || '' === $value || array() === $value ) ) {
 			/* translators: %s: field label. */
 			return sprintf( __( '%s value is required', 'normalized-fields' ), (string) ( $field['label'] ?? $field['name'] ) );
@@ -410,7 +410,7 @@ final class ObjectFieldsController {
 		}
 		$target = 'options' === $type ? $this->resolveOptions( sanitize_key( $id ) ) : $this->resolveObject( $type, absint( $id ), $id );
 		if ( null === $target ) {
-			return new \WP_Error( 'nf_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'nfields_rest_object_not_found', __( 'Object not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 		}
 		$this->target = $target;
 		return $target;
@@ -589,7 +589,7 @@ final class ObjectFieldsController {
 	private function optionsAllowed( string $context, array $target ): bool {
 		$open       = 'read' === $context && 'option' === PostId::decode( $target['acf_id'] )['type'];
 		$default    = $open ? '' : (string) $target['cap'];
-		$capability = (string) apply_filters( 'nf/rest/options_capability', $default, $context ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$capability = (string) apply_filters( 'nfields/rest/options_capability', $default, $context ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return '' === $capability || current_user_can( $capability );
 	}
 
@@ -615,9 +615,9 @@ final class ObjectFieldsController {
 	 */
 	private function surrogate( array $target ): array {
 		if ( 'post' === $target['type'] ) {
-			return array( 'nf-pt-' . $target['post']->post_type, 'nf-obj-' . $target['id'] );
+			return array( 'nfields-pt-' . $target['post']->post_type, 'nfields-obj-' . $target['id'] );
 		}
-		return array( 'nf-obj-' . $target['type'] . '-' . $target['id'] );
+		return array( 'nfields-obj-' . $target['type'] . '-' . $target['id'] );
 	}
 
 	/**
@@ -714,6 +714,6 @@ final class ObjectFieldsController {
 	 * @return \WP_Error
 	 */
 	private function notExposed(): \WP_Error {
-		return new \WP_Error( 'nf_rest_field_not_exposed', __( 'Unknown field.', 'normalized-fields' ), array( 'status' => 400 ) );
+		return new \WP_Error( 'nfields_rest_field_not_exposed', __( 'Unknown field.', 'normalized-fields' ), array( 'status' => 400 ) );
 	}
 }

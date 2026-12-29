@@ -297,7 +297,7 @@ describe( 'field settings', () => {
 		);
 		assert.equal( inheritedDateFormat( 'text', 'return' ), '' );
 		globalThis.window = {
-			nfAdmin: {
+			nfieldsAdmin: {
 				site: {
 					dateFormats: { date: { display: 'Y-m-d', return: '' } },
 				},

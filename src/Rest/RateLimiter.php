@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * Counters live in an external object cache or APCu only. Without either, nothing is limited and nothing is stored.
@@ -47,14 +47,14 @@ final class RateLimiter {
 			'loose'  => 120,
 			'window' => 60,
 		);
-		$budget   = apply_filters( 'nf/rest/cost_budget', $defaults ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		$budget   = apply_filters( 'nfields/rest/cost_budget', $defaults ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		$budget   = is_array( $budget ) ? $budget : array();
 		$tight    = max( 1, (int) ( $budget['tight'] ?? 30 ) );
 		$loose    = max( 1, (int) ( $budget['loose'] ?? 120 ) );
 		$window   = max( 1, (int) ( $budget['window'] ?? 60 ) );
 
 		if ( 16 === strlen( $packed ) ) {
-			$first  = max( 1, min( 128, (int) apply_filters( 'nf/rest/ipv6_prefix', 64 ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$first  = max( 1, min( 128, (int) apply_filters( 'nfields/rest/ipv6_prefix', 64 ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			$bits   = array( $first, min( 48, $first ) );
 			$family = 6;
 		} else {
@@ -66,7 +66,7 @@ final class RateLimiter {
 			if ( $i > 0 && $bits[1] === $bits[0] ) {
 				break; // Same prefix: charge once, against the tight budget.
 			}
-			$key   = 'nf_rl_' . $family . '_' . $bits[ $i ] . '_' . md5( ClientIp::masked( $packed, $bits[ $i ] ) ) . '_' . $slot;
+			$key   = 'nfields_rl_' . $family . '_' . $bits[ $i ] . '_' . md5( ClientIp::masked( $packed, $bits[ $i ] ) ) . '_' . $slot;
 			$total = $this->increment( $key, max( 1, $cost ), $window * 2 );
 			if ( null !== $total && $total > $limit ) {
 				return false;
@@ -88,8 +88,8 @@ final class RateLimiter {
 			return ( $this->counter )( $key, $cost, $ttl );
 		}
 		if ( function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache() ) {
-			wp_cache_add( $key, 0, 'nf_rest_limit', $ttl );
-			$total = wp_cache_incr( $key, $cost, 'nf_rest_limit' );
+			wp_cache_add( $key, 0, 'nfields_rest_limit', $ttl );
+			$total = wp_cache_incr( $key, $cost, 'nfields_rest_limit' );
 			return is_int( $total ) ? $total : null;
 		}
 		if ( function_exists( 'apcu_inc' ) && function_exists( 'apcu_add' ) && filter_var( ini_get( 'apc.enabled' ), FILTER_VALIDATE_BOOLEAN ) ) {

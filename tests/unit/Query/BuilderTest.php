@@ -9,17 +9,17 @@ declare(strict_types=1);
 
 // phpcs:disable Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid
 
-use NF\Query\Builder;
-use NF\Query\RowBuilder;
-use NF\Storage\ObjectType;
-use NF\Storage\Status;
+use NFields\Query\Builder;
+use NFields\Query\RowBuilder;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Status;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Fluent builder.
  *
- * @covers \NF\Query\Builder
- * @covers \NF\Query\RowBuilder
+ * @covers \NFields\Query\Builder
+ * @covers \NFields\Query\RowBuilder
  */
 final class BuilderTest extends TestCase {
 

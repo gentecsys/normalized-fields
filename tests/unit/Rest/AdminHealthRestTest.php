@@ -1,18 +1,18 @@
 <?php
 /**
- * `nf/v1/admin/health`.
+ * `nfields/v1/admin/health`.
  *
  * @package NF
  */
 
-use NF\Install\Upgrader;
-use NF\Migration\AcfSource;
-use NF\Pivot\Pivot;
-use NF\Pivot\SlotAssigner;
-use NF\Plugin;
-use NF\Rest\AdminHealthController;
+use NFields\Install\Upgrader;
+use NFields\Migration\AcfSource;
+use NFields\Pivot\Pivot;
+use NFields\Pivot\SlotAssigner;
+use NFields\Plugin;
+use NFields\Rest\AdminHealthController;
 
-require_once dirname( __DIR__ ) . '/Migration/class-nf-test-port-source.php';
+require_once dirname( __DIR__ ) . '/Migration/class-nfields-test-port-source.php';
 
 // phpcs:disable WordPress.Arrays.ArrayDeclarationSpacing
 
@@ -27,8 +27,8 @@ class AdminHealthRestTest extends WP_UnitTestCase {
 	public function tear_down(): void {
 		wp_set_current_user( 0 );
 		$GLOBALS['wp_rest_server'] = null;
-		delete_option( 'nf_job_port_group-abc123' );
-		delete_option( 'nf_job_port_group-abc123_lock' );
+		delete_option( 'nfields_job_port_group-abc123' );
+		delete_option( 'nfields_job_port_group-abc123_lock' );
 		parent::tear_down();
 	}
 
@@ -51,7 +51,7 @@ class AdminHealthRestTest extends WP_UnitTestCase {
 		( null === $source ? new AdminHealthController() : new AdminHealthController( $source ) )->register();
 		$GLOBALS['wp_rest_server'] = null;
 		wp_set_current_user( '' === $role ? 0 : self::factory()->user->create( array( 'role' => $role ) ) );
-		return rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/nf/v1/admin/health' ) );
+		return rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/nfields/v1/admin/health' ) );
 	}
 
 	/**
@@ -82,7 +82,7 @@ class AdminHealthRestTest extends WP_UnitTestCase {
 	 */
 	public function test_lists_jobs_without_locks(): void {
 		update_option(
-			'nf_job_port_group-abc123',
+			'nfields_job_port_group-abc123',
 			array(
 				'key'     => 'port_group',
 				'args'    => array( 'group' => 'group_A' ),
@@ -94,7 +94,7 @@ class AdminHealthRestTest extends WP_UnitTestCase {
 			),
 			false
 		);
-		update_option( 'nf_job_port_group-abc123_lock', (string) time(), false );
+		update_option( 'nfields_job_port_group-abc123_lock', (string) time(), false );
 		$jobs = $this->get( 'administrator' )->get_data()['jobs'];
 		$ids  = wp_list_pluck( $jobs, 'id' );
 		$this->assertContains( 'port_group-abc123', $ids );
@@ -115,18 +115,18 @@ class AdminHealthRestTest extends WP_UnitTestCase {
 		for ( $i = 1; $i <= $room + 1; $i++ ) {
 			$fields[] = array( 'key' => 'field_health_' . $i, 'name' => 'health_' . $i, 'type' => 'number' );
 		}
-		$source       = new NF_Test_Port_Source();
+		$source       = new NFIELDS_Test_Port_Source();
 		$source->data = array(
-			array( 'key' => 'group_h', 'title' => 'H', 'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'nf_health' ) ) ), 'fields' => $fields ),
+			array( 'key' => 'group_h', 'title' => 'H', 'location' => array( array( array( 'param' => 'post_type', 'operator' => '==', 'value' => 'nfields_health' ) ) ), 'fields' => $fields ),
 		);
 		$names        = array_column( $fields, 'name' );
 		$full         = array( array_pop( $names ) );
-		$expect       = array( 'post_type' => 'nf_health', 'label' => 'nf_health', 'used' => 0, 'missing' => $names, 'full' => $full, 'filled' => 0 );
+		$expect       = array( 'post_type' => 'nfields_health', 'label' => 'nfields_health', 'used' => 0, 'missing' => $names, 'full' => $full, 'filled' => 0 );
 		$this->assertSame( array( $expect ), $this->get( 'administrator', $source )->get_data()['slots'] );
 		$this->assertSame( array( $expect ), $this->get( 'administrator', $source )->get_data()['slots'], 'Asking assigned nothing.' );
 
 		$pivot = new Pivot( Plugin::db(), Plugin::fields(), Plugin::store() );
-		$set   = ( new SlotAssigner( $pivot, Plugin::fields() ) )->assign( 'nf_health', $fields )['pivot_id'];
+		$set   = ( new SlotAssigner( $pivot, Plugin::fields() ) )->assign( 'nfields_health', $fields )['pivot_id'];
 		$slots = $this->get( 'administrator', $source )->get_data()['slots'][0];
 		$this->assertSame( array( $room, array(), $full, $room ), array( $slots['used'], $slots['missing'], $slots['full'], $slots['filled'] ) );
 		$pivot->clearPending( $set );
@@ -139,7 +139,7 @@ class AdminHealthRestTest extends WP_UnitTestCase {
 	public function test_reports_a_schema_that_is_behind(): void {
 		$this->get( 'administrator' );
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION - 1 );
-		$data = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/nf/v1/admin/health' ) )->get_data();
+		$data = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/nfields/v1/admin/health' ) )->get_data();
 		$this->assertFalse( $data['schema']['up_to_date'] );
 		$this->assertSame( Upgrader::SCHEMA_VERSION - 1, $data['schema']['installed'] );
 		$this->assertSame( array(), $data['slots'] );

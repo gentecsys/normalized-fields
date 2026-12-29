@@ -8,8 +8,8 @@ const { login } = require( '../login' );
 const RUN = Date.now();
 const KEY = `group_e2e_history_${ RUN }`;
 const SLUG = `e2e-history-${ RUN }`;
-const PAGE = `/wp-admin/admin.php?page=nf-options-${ SLUG }`;
-const SETTINGS = '/wp-admin/admin.php?page=nf&tab=settings';
+const PAGE = `/wp-admin/admin.php?page=nfields-options-${ SLUG }`;
+const SETTINGS = '/wp-admin/admin.php?page=nfields&tab=settings';
 
 const rest = ( page, path, method, data ) =>
 	page.evaluate(
@@ -37,7 +37,7 @@ async function saveNote( page, value ) {
 
 async function saveSettings( page ) {
 	await page.getByRole( 'button', { name: 'Save settings' } ).click();
-	await expect( page.locator( '.nf-toast__text' ).last() ).toHaveText(
+	await expect( page.locator( '.nfields-toast__text' ).last() ).toHaveText(
 		'Settings saved.'
 	);
 }
@@ -45,11 +45,11 @@ async function saveSettings( page ) {
 test.afterAll( async ( { browser } ) => {
 	const page = await browser.newPage();
 	await login( page );
-	await page.goto( '/wp-admin/admin.php?page=nf' );
-	await rest( page, '/nf/v1/admin/settings', 'PUT', {
+	await page.goto( '/wp-admin/admin.php?page=nfields' );
+	await rest( page, '/nfields/v1/admin/settings', 'PUT', {
 		options_history: '0',
 	} ).catch( () => {} );
-	await rest( page, `/nf/v1/admin/collections/${ KEY }`, 'DELETE', {} ).catch(
+	await rest( page, `/nfields/v1/admin/collections/${ KEY }`, 'DELETE', {} ).catch(
 		() => {}
 	);
 	await page.close();
@@ -59,8 +59,8 @@ test( 'options page history: turn on, change, restore, turn off, delete', async 
 	page,
 } ) => {
 	await login( page );
-	await page.goto( '/wp-admin/admin.php?page=nf' );
-	await rest( page, '/nf/v1/admin/collections', 'POST', {
+	await page.goto( '/wp-admin/admin.php?page=nfields' );
+	await rest( page, '/nfields/v1/admin/collections', 'POST', {
 		key: KEY,
 		title: 'E2E history',
 		fields: [
@@ -78,7 +78,7 @@ test( 'options page history: turn on, change, restore, turn off, delete', async 
 	} );
 	await page.goto( PAGE );
 	await expect( note( page ) ).toBeVisible();
-	await expect( page.locator( '.nf-history' ) ).toHaveCount( 0 );
+	await expect( page.locator( '.nfields-history' ) ).toHaveCount( 0 );
 
 	await page.goto( SETTINGS );
 	await page.getByLabel( 'Keep a history of options page changes' ).check();
@@ -88,11 +88,11 @@ test( 'options page history: turn on, change, restore, turn off, delete', async 
 	await saveSettings( page );
 
 	await page.goto( PAGE );
-	const history = page.locator( '.nf-history' );
+	const history = page.locator( '.nfields-history' );
 	await expect( history ).toContainText( 'No changes recorded yet' );
 	await saveNote( page, 'First value' );
 	await saveNote( page, 'Second value' );
-	const entries = history.locator( '.nf-history__entry' );
+	const entries = history.locator( '.nfields-history__entry' );
 	await expect( entries ).toHaveCount( 2 );
 	await expect( entries.first().locator( 'td' ) ).toHaveText( [
 		'First value',
@@ -118,7 +118,7 @@ test( 'options page history: turn on, change, restore, turn off, delete', async 
 		.getByRole( 'dialog' )
 		.getByRole( 'button', { name: 'Delete', exact: true } )
 		.click();
-	await expect( page.locator( '.nf-toast__text' ).last() ).toHaveText(
+	await expect( page.locator( '.nfields-toast__text' ).last() ).toHaveText(
 		'The history was deleted.'
 	);
 	await expect(
@@ -126,5 +126,5 @@ test( 'options page history: turn on, change, restore, turn off, delete', async 
 	).toHaveCount( 0 );
 	await page.goto( PAGE );
 	await expect( note( page ) ).toHaveValue( 'First value' );
-	await expect( page.locator( '.nf-history' ) ).toHaveCount( 0 );
+	await expect( page.locator( '.nfields-history' ) ).toHaveCount( 0 );
 } );

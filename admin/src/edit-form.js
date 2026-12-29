@@ -6,7 +6,7 @@ import './editform/edit-form.css';
 
 // Core has no hook inside the menu form, so the menu's fields are printed in the page footer and moved above the form's
 // save bar here. Inside the form, they hold its submit until they are saved.
-const menuFields = document.getElementById( 'nf-menu-fields' );
+const menuFields = document.getElementById( 'nfields-menu-fields' );
 const saveBar = document.querySelector( '#update-nav-menu #nav-menu-footer' );
 if ( menuFields ) {
 	saveBar?.before( menuFields );
@@ -19,7 +19,7 @@ saveBar?.addEventListener( 'focus', ( e ) => e.stopPropagation(), true );
 const roots = new Map();
 
 // An options page with its history on prints a mount below the form.
-const historyMount = document.getElementById( 'nf-options-history' );
+const historyMount = document.getElementById( 'nfields-options-history' );
 if ( historyMount ) {
 	createRoot( historyMount ).render(
 		<OptionsHistory id={ historyMount.dataset.id } />
@@ -35,19 +35,19 @@ if ( historyMount ) {
 function mountForms( found ) {
 	const groups = new Map();
 	for ( const el of found ) {
-		if ( el.dataset.nfMounted ) {
+		if ( el.dataset.nfieldsMounted ) {
 			continue;
 		}
-		el.dataset.nfMounted = '1';
+		el.dataset.nfieldsMounted = '1';
 		const key = `${ el.dataset.type }:${ el.dataset.id }`;
 		groups.set( key, [ ...( groups.get( key ) ?? [] ), el ] );
 	}
 	// Printed when WordPress refused a new user: what was typed, and the field errors.
-	const refused = document.getElementById( 'nf-refused-values' );
+	const refused = document.getElementById( 'nfields-refused-values' );
 	for ( const [ key, els ] of groups ) {
 		const { type, id } = els[ 0 ].dataset;
 		const host = document.createElement( 'div' );
-		host.className = 'nf-edit-form-host';
+		host.className = 'nfields-edit-form-host';
 		document.body.appendChild( host );
 		const root = createRoot( host );
 		roots.set( key, { root, host, els } );
@@ -66,8 +66,8 @@ function mountForms( found ) {
 					instructions: el.dataset.instructions,
 				} ) ) }
 				menu={ Number(
-					els[ 0 ].closest( '.nf-menu-item-fields' )?.dataset.menu ??
-						0
+					els[ 0 ].closest( '.nfields-menu-item-fields' )?.dataset
+						.menu ?? 0
 				) }
 				refused={ refused ? JSON.parse( refused.dataset.state ) : null }
 			/>
@@ -77,7 +77,7 @@ function mountForms( found ) {
 
 // A menu can hold a hundred items: an item's form loads when its panel is first opened.
 mountForms(
-	[ ...document.querySelectorAll( '.nf-edit-form-mount' ) ].filter(
+	[ ...document.querySelectorAll( '.nfields-edit-form-mount' ) ].filter(
 		( el ) => ! el.closest( 'li.menu-item-edit-inactive' )
 	)
 );
@@ -93,7 +93,7 @@ if ( menuItems ) {
 					continue;
 				}
 				for ( const el of node.querySelectorAll(
-					'.nf-edit-form-mount'
+					'.nfields-edit-form-mount'
 				) ) {
 					const key = `${ el.dataset.type }:${ el.dataset.id }`;
 					const entry = roots.get( key );
@@ -113,7 +113,7 @@ if ( menuItems ) {
 			.filter( ( el ) => el.matches( 'li.menu-item-edit-active' ) );
 		mountForms(
 			[ ...new Set( [ ...opened, ...added ] ) ].flatMap( ( el ) => [
-				...el.querySelectorAll( '.nf-edit-form-mount' ),
+				...el.querySelectorAll( '.nfields-edit-form-mount' ),
 			] )
 		);
 	} ).observe( menuItems, {

@@ -29,15 +29,17 @@ const JOB_STATUS = {
 
 function Badge( { tone, children } ) {
 	return (
-		<span className={ `nf-badge nf-badge--${ tone }` }>{ children }</span>
+		<span className={ `nfields-badge nfields-badge--${ tone }` }>
+			{ children }
+		</span>
 	);
 }
 
 function Jobs( { jobs, busy, onRefresh } ) {
 	return (
-		<div className="nf-card nf-tools__panel">
-			<div className="nf-tools__head">
-				<h2 className="nf-settings__title">
+		<div className="nfields-card nfields-tools__panel">
+			<div className="nfields-tools__head">
+				<h2 className="nfields-settings__title">
 					{ __( 'Recent background jobs', 'normalized-fields' ) }
 				</h2>
 				<Button
@@ -51,11 +53,11 @@ function Jobs( { jobs, busy, onRefresh } ) {
 				</Button>
 			</div>
 			{ jobs.length === 0 ? (
-				<p className="nf-muted">
+				<p className="nfields-muted">
 					{ __( 'No job has run yet.', 'normalized-fields' ) }
 				</p>
 			) : (
-				<table className="nf-tools__table nf-health__jobs">
+				<table className="nfields-tools__table nfields-health__jobs">
 					<thead>
 						<tr>
 							<th scope="col">
@@ -84,7 +86,7 @@ function Jobs( { jobs, busy, onRefresh } ) {
 										</>
 									) }
 									{ job.error && (
-										<span className="nf-health__error">
+										<span className="nfields-health__error">
 											{ sprintf(
 												/* translators: %s: error message. */
 												__(
@@ -125,7 +127,7 @@ export default function HealthScreen() {
 
 	const [ busy, setBusy ] = useState( false );
 
-	const load = () => apiFetch( { path: '/nf/v1/admin/health' } );
+	const load = () => apiFetch( { path: '/nfields/v1/admin/health' } );
 
 	useEffect( () => {
 		load()
@@ -154,9 +156,9 @@ export default function HealthScreen() {
 
 	if ( failed ) {
 		return (
-			<section className="nf-admin__panel">
-				<div className="nf-card nf-empty" role="alert">
-					<p className="nf-empty__text">
+			<section className="nfields-admin__panel">
+				<div className="nfields-card nfields-empty" role="alert">
+					<p className="nfields-empty__text">
 						{ __(
 							'The health report could not be loaded. Reload the page to try again.',
 							'normalized-fields'
@@ -169,10 +171,10 @@ export default function HealthScreen() {
 
 	if ( ! health ) {
 		return (
-			<section className="nf-admin__panel" aria-busy="true">
-				<div className="nf-card nf-empty">
+			<section className="nfields-admin__panel" aria-busy="true">
+				<div className="nfields-card nfields-empty">
 					<Spinner />
-					<p className="nf-empty__text">
+					<p className="nfields-empty__text">
 						{ __(
 							'Loading the health report…',
 							'normalized-fields'
@@ -184,12 +186,15 @@ export default function HealthScreen() {
 	}
 
 	return (
-		<section className="nf-admin__panel nf-tools">
-			<ul className="nf-tools__cards nf-health__checks">
+		<section className="nfields-admin__panel nfields-tools">
+			<ul className="nfields-tools__cards nfields-health__checks">
 				{ buildChecks( health ).map( ( check ) => (
-					<li key={ check.id } className="nf-card nf-tools__card">
-						<div className="nf-tools__head">
-							<h2 className="nf-tools__subtitle">
+					<li
+						key={ check.id }
+						className="nfields-card nfields-tools__card"
+					>
+						<div className="nfields-tools__head">
+							<h2 className="nfields-tools__subtitle">
 								{ check.title }
 							</h2>
 							<Badge tone={ check.tone }>{ check.label }</Badge>

@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\PostTypes;
+namespace NFields\PostTypes;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -22,7 +22,7 @@ final class PostTypeCaps {
 	/**
 	 * Option with the capabilities this class granted, by role.
 	 */
-	public const OPTION = 'nf_post_type_caps';
+	public const OPTION = 'nfields_post_type_caps';
 
 	/**
 	 * Capability types WordPress roles already hold.

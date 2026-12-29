@@ -5,11 +5,11 @@
  * @package NF
  */
 
-use NF\Migration\PortVerifier;
-use NF\Migration\PortVerifyJob;
-use NF\Migration\ValueComparer;
+use NFields\Migration\PortVerifier;
+use NFields\Migration\PortVerifyJob;
+use NFields\Migration\ValueComparer;
 
-require_once __DIR__ . '/class-nf-test-port-source.php';
+require_once __DIR__ . '/class-nfields-test-port-source.php';
 
 // phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter -- Closure doubles must match the reader signatures.
 
@@ -87,7 +87,7 @@ class PortVerifyTest extends WP_UnitTestCase {
 	 * The job chunks, counts and caps the list.
 	 */
 	public function test_job_counts_mismatches_across_chunks() {
-		$source       = new NF_Test_Port_Source();
+		$source       = new NFIELDS_Test_Port_Source();
 		$source->data = array(
 			array(
 				'key'    => 'group_a',
@@ -124,7 +124,7 @@ class PortVerifyTest extends WP_UnitTestCase {
 	 * No post type, or no ACF, stops with an error.
 	 */
 	public function test_job_errors() {
-		$source = new NF_Test_Port_Source();
+		$source = new NFIELDS_Test_Port_Source();
 		$job    = new PortVerifyJob( $source, new PortVerifier() );
 		$this->assertSame( 'no_post_type', $job->step( $job->init( array() ) )['error'] );
 		$source->loaded = false;

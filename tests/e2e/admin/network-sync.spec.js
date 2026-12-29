@@ -7,7 +7,7 @@ const { login } = require( '../login' );
  * test skips on the single-site wp-env; the routes are answered here, the PHP tests run them against real sites.
  */
 
-const PAGE = '/wp-admin/network/settings.php?page=nf-network-sync';
+const PAGE = '/wp-admin/network/settings.php?page=nfields-network-sync';
 const WCAG = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa' ];
 
 const OVERVIEW = {
@@ -42,7 +42,7 @@ async function answer( page, state ) {
 	await page.route(
 		( url ) =>
 			decodeURIComponent( url.href ).includes(
-				'/nf/v1/admin/network-sync'
+				'/nfields/v1/admin/network-sync'
 			),
 		( route ) => {
 			const url = decodeURIComponent( route.request().url() );
@@ -133,7 +133,7 @@ test( 'network sync: choose items and sites, preview, push', async ( {
 
 	const results = await new AxeBuilder( { page } )
 		.withTags( WCAG )
-		.include( '#nf-network-sync-root' )
+		.include( '#nfields-network-sync-root' )
 		.analyze();
 	expect( results.violations ).toEqual( [] );
 } );

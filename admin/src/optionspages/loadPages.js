@@ -1,7 +1,7 @@
 import apiFetch from '@wordpress/api-fetch';
 import { parentLabel, withAdminMenus } from './optionsPageHelpers';
 
-export const BASE = '/nf/v1/admin/options-pages';
+export const BASE = '/nfields/v1/admin/options-pages';
 
 /**
  * Every options page with what the list and the edit page need beside it.
@@ -10,10 +10,13 @@ export const BASE = '/nf/v1/admin/options-pages';
  */
 export async function loadPages() {
 	const res = await apiFetch( { path: BASE } );
-	const parents = withAdminMenus( res.parents, window.nfAdmin?.adminMenus );
-	if ( window.nfAdmin?.site ) {
+	const parents = withAdminMenus(
+		res.parents,
+		window.nfieldsAdmin?.adminMenus
+	);
+	if ( window.nfieldsAdmin?.site ) {
 		// The collection builder offers the pages as they are now.
-		window.nfAdmin.site.optionsPages = res.rule_choices;
+		window.nfieldsAdmin.site.optionsPages = res.rule_choices;
 	}
 	return {
 		parents,

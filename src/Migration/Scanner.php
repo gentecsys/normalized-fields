@@ -7,7 +7,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Migration;
+namespace NFields\Migration;
 
 /**
  * Turns ACF field-group arrays into a per-collection report. Pure: it reads nothing from WordPress, so callers pass

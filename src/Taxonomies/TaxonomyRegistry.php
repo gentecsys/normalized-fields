@@ -7,15 +7,15 @@
 
 declare(strict_types=1);
 
-namespace NF\Taxonomies;
+namespace NFields\Taxonomies;
 
-use NF\Definitions\DefinitionKind;
-use NF\Definitions\DefinitionReader;
+use NFields\Definitions\DefinitionKind;
+use NFields\Definitions\DefinitionReader;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Definitions live in `nf_definitions` (kind `taxonomy`), keyed by taxonomy. A request reads every active definition
+ * Definitions live in `nfields_definitions` (kind `taxonomy`), keyed by taxonomy. A request reads every active definition
  * through `DefinitionReader` (one query, or none with a persistent object cache) and builds the `register_taxonomy()`
  * arguments from them.
  */
@@ -24,17 +24,17 @@ final class TaxonomyRegistry {
 	/**
 	 * Option that held the definitions before they moved to the table; read only until the first save.
 	 */
-	public const OPTION = 'nf_taxonomies';
+	public const OPTION = 'nfields_taxonomies';
 
 	/**
 	 * Option that held the compiled arguments before the move; deleted on the first save.
 	 */
-	public const COMPILED = 'nf_taxonomies_compiled';
+	public const COMPILED = 'nfields_taxonomies_compiled';
 
 	/**
 	 * Option set when the rewrite rules are stale; the registrar flushes once and clears it.
 	 */
-	public const FLUSH = 'nf_taxonomies_flush';
+	public const FLUSH = 'nfields_taxonomies_flush';
 
 	/**
 	 * Stored definitions.
@@ -74,7 +74,7 @@ final class TaxonomyRegistry {
 				return $this->notFound();
 			}
 			if ( isset( $input['key'] ) && $input['key'] !== $existing ) {
-				return new \WP_Error( 'nf_taxonomy_key_locked', __( 'The key of a taxonomy cannot be changed here.', 'normalized-fields' ), array( 'status' => 400 ) );
+				return new \WP_Error( 'nfields_taxonomy_key_locked', __( 'The key of a taxonomy cannot be changed here.', 'normalized-fields' ), array( 'status' => 400 ) );
 			}
 			$input = $input + $stored[ $existing ];
 		}
@@ -85,7 +85,7 @@ final class TaxonomyRegistry {
 		}
 		$ok = DefinitionReader::put( DefinitionKind::Taxonomy, $def['key'], $def );
 		if ( ! $this->written( $ok, $this->urlChanged( $stored[ $existing ] ?? null, $def ) ) ) {
-			return new \WP_Error( 'nf_definitions_unavailable', __( 'The taxonomy could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
+			return new \WP_Error( 'nfields_definitions_unavailable', __( 'The taxonomy could not be saved: update the NF database first.', 'normalized-fields' ), array( 'status' => 503 ) );
 		}
 		return $def;
 	}
@@ -221,7 +221,7 @@ final class TaxonomyRegistry {
 		 *
 		 * @param array<string,array<string,mixed>> $stored Definitions by key.
 		 */
-		do_action( 'nf/taxonomies/saved', $stored ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		do_action( 'nfields/taxonomies/saved', $stored ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		return true;
 	}
 
@@ -250,7 +250,7 @@ final class TaxonomyRegistry {
 	 * @return \WP_Error
 	 */
 	private function notFound(): \WP_Error {
-		return new \WP_Error( 'nf_taxonomy_not_found', __( 'Taxonomy not found.', 'normalized-fields' ), array( 'status' => 404 ) );
+		return new \WP_Error( 'nfields_taxonomy_not_found', __( 'Taxonomy not found.', 'normalized-fields' ), array( 'status' => 404 ) );
 	}
 
 	/**

@@ -9,15 +9,15 @@ declare(strict_types=1);
 
 // phpcs:disable WordPress.DB.SlowDBQuery,Squiz.Commenting.FunctionComment.Missing,Squiz.Commenting.FunctionComment.MissingParamTag,WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid,WordPress.Arrays.ArrayDeclarationSpacing,Generic.Commenting.DocComment.MissingShort
 
-use NF\Query\ArgsTranslator;
-use NF\Query\Condition;
-use NF\Query\DecimalCast;
+use NFields\Query\ArgsTranslator;
+use NFields\Query\Condition;
+use NFields\Query\DecimalCast;
 
 /**
  * Brute-force check of the cast rewrite against core's cast of each stored value.
  *
- * @covers \NF\Query\DecimalCast
- * @covers \NF\Query\ArgsTranslator
+ * @covers \NFields\Query\DecimalCast
+ * @covers \NFields\Query\ArgsTranslator
  */
 final class DecimalCastTest extends WP_UnitTestCase {
 
@@ -103,7 +103,7 @@ final class DecimalCastTest extends WP_UnitTestCase {
 		$this->assertNull( DecimalCast::conditions( 'p', 'in', array( '1', '2.5' ), 'trunc', 0 ) );
 	}
 
-	private function t( array $args, ?bool $exact = false ): ?\NF\Query\QuerySpec {
+	private function t( array $args, ?bool $exact = false ): ?\NFields\Query\QuerySpec {
 		return ( new ArgsTranslator( static fn( string $k ): ?string => 'price' === $k ? 'decimal' : null, false, $exact ) )->translate( $args );
 	}
 

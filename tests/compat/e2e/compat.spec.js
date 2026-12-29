@@ -10,11 +10,11 @@ const { login } = require( '../../e2e/login' );
  */
 
 const AREAS = (
-	process.env.NF_COMPAT_AREAS ||
+	process.env.NFIELDS_COMPAT_AREAS ||
 	'SEO|Search and filtering|Translation|Forms|Admin and editing|Import, export and migration|Backup|Caching|Templating and debugging'
 ).split( '|' );
-const ONLY = process.env.NF_COMPAT_ONLY
-	? process.env.NF_COMPAT_ONLY.split( ',' )
+const ONLY = process.env.NFIELDS_COMPAT_ONLY
+	? process.env.NFIELDS_COMPAT_ONLY.split( ',' )
 	: null;
 const PHP_ERROR = /(Fatal error|Parse error|Warning|Notice|Deprecated):/;
 
@@ -26,7 +26,7 @@ const SCENARIOS = {
 	'acf-verify': { acf: true, stage: 'verify' },
 	'long-term-bridge': { acf: true, stage: 'read-nf' },
 	'bridge-standalone': { acf: true, stage: 'standalone' },
-	'nf-only': { acf: false, stage: null },
+	'nfields-only': { acf: false, stage: null },
 };
 
 const HELPERS = 'wp-content/plugins/normalized-fields/tests/compat/bin';
@@ -106,7 +106,7 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 			if ( config.acf ) {
 				wp( 'plugin', 'activate', 'secure-custom-fields' );
 				// A failing stage change fails the test: the scenario must run at the stage its name says.
-				wp( 'nf', 'stage', '--all', config.stage );
+				wp( 'nfields', 'stage', '--all', config.stage );
 			} else {
 				tryWp( 'plugin', 'deactivate', 'secure-custom-fields' );
 			}
@@ -130,7 +130,7 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 				// Write and read a value in one request, with the query log audited.
 				const probe = await (
 					await page.request.get(
-						'/wp-admin/admin-ajax.php?action=nf_compat_probe&mode=create'
+						'/wp-admin/admin-ajax.php?action=nfields_compat_probe&mode=create'
 					)
 				).json();
 				expect( probe.value ).toBe( 'hello compat' );
@@ -177,7 +177,7 @@ for ( const [ scenario, config ] of Object.entries( SCENARIOS ) ) {
 				);
 				const after = await (
 					await page.request.get(
-						`/wp-admin/admin-ajax.php?action=nf_compat_probe&mode=read&post=${ probe.post }`
+						`/wp-admin/admin-ajax.php?action=nfields_compat_probe&mode=read&post=${ probe.post }`
 					)
 				).json();
 				expect( after.value ).toBe( 'hello compat' );

@@ -1,6 +1,6 @@
 <?php
 /**
- * Anonymous calls to the `nf` abilities.
+ * Anonymous calls to the `nfields` abilities.
  *
  * @package NF
  */
@@ -11,12 +11,12 @@
 class AbilitiesAnonymousRefusalTest extends WP_UnitTestCase {
 
 	private const ABILITIES = array(
-		'nf/describe-schema' => 'GET',
-		'nf/health'          => 'GET',
-		'nf/get-fields'      => 'GET',
-		'nf/query'           => 'GET',
-		'nf/count'           => 'GET',
-		'nf/update-fields'   => 'POST',
+		'nfields/describe-schema' => 'GET',
+		'nfields/health'          => 'GET',
+		'nfields/get-fields'      => 'GET',
+		'nfields/query'           => 'GET',
+		'nfields/count'           => 'GET',
+		'nfields/update-fields'   => 'POST',
 	);
 
 	/**
@@ -28,12 +28,12 @@ class AbilitiesAnonymousRefusalTest extends WP_UnitTestCase {
 	 */
 	private function valid_input( string $name, int $post_id ): array {
 		return match ( $name ) {
-			'nf/get-fields'    => array(
+			'nfields/get-fields'    => array(
 				'type' => 'post',
 				'id'   => (string) $post_id,
 			),
-			'nf/query', 'nf/count' => array( 'post_type' => 'post' ),
-			'nf/update-fields' => array(
+			'nfields/query', 'nfields/count' => array( 'post_type' => 'post' ),
+			'nfields/update-fields' => array(
 				'type'   => 'post',
 				'id'     => (string) $post_id,
 				'fields' => array( 'title' => 'x' ),
@@ -47,7 +47,7 @@ class AbilitiesAnonymousRefusalTest extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		wp_set_current_user( 0 );
-		delete_option( NF\Core\PluginSettings::OPTION );
+		delete_option( NFields\Core\PluginSettings::OPTION );
 		parent::tear_down();
 	}
 
@@ -78,11 +78,11 @@ class AbilitiesAnonymousRefusalTest extends WP_UnitTestCase {
 	private function snapshot(): array {
 		global $wpdb;
 		$counts = array();
-		foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'nf_' ) . '%' ) ) as $table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test snapshot.
+		foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'nfields_' ) . '%' ) ) as $table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Test snapshot.
 			$counts[ $table ] = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM `' . esc_sql( $table ) . '`' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Table name comes from SHOW TABLES.
 		}
 		ksort( $counts );
-		$options = $wpdb->get_results( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE 'nf\_%' OR option_name LIKE '%transient%' ORDER BY option_name", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery -- Test snapshot.
+		$options = $wpdb->get_results( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE 'nfields\_%' OR option_name LIKE '%transient%' ORDER BY option_name", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery -- Test snapshot.
 		return array(
 			'tables'  => $counts,
 			'options' => $options,
@@ -95,12 +95,12 @@ class AbilitiesAnonymousRefusalTest extends WP_UnitTestCase {
 	public function test_visitor_is_refused_and_nothing_is_written(): void {
 		$this->assertTrue( function_exists( 'wp_get_ability' ), 'The Abilities API is core from WordPress 6.9.' );
 		$post_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
-		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
+		( new NFields\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
 		wp_set_current_user( 0 );
 		$before = $this->snapshot();
 		// Positive control: an administrator reaches the read routes, so a refusal is not a broken setup.
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 200, $this->run_ability( 'nf/describe-schema', 'GET', array() )->get_status() );
+		$this->assertSame( 200, $this->run_ability( 'nfields/describe-schema', 'GET', array() )->get_status() );
 		wp_set_current_user( 0 );
 		$before = $this->snapshot();
 		foreach ( self::ABILITIES as $name => $method ) {
@@ -116,8 +116,8 @@ class AbilitiesAnonymousRefusalTest extends WP_UnitTestCase {
 	 * Every ability is an MCP tool, and its permission callback refuses a visitor but admits an administrator.
 	 */
 	public function test_permission_callbacks_refuse_visitors(): void {
-		$registrar = new NF\Abilities\Registrar( new NF\Rest\CollectionsController( new NF\Acf\LocalRegistry(), new NF\Rest\Exposure() ), new NF\Rest\AdminHealthController() );
-		( new NF\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
+		$registrar = new NFields\Abilities\Registrar( new NFields\Rest\CollectionsController( new NFields\Acf\LocalRegistry(), new NFields\Rest\Exposure() ), new NFields\Rest\AdminHealthController() );
+		( new NFields\Core\PluginSettings() )->update( array( 'ai_writes' => '1' ) );
 		wp_set_current_user( 0 );
 		foreach ( array( 'canRead', 'canUse', 'canWrite', 'canManage' ) as $check ) {
 			$this->assertFalse( $registrar->$check(), $check . ' as a visitor' );
@@ -141,7 +141,7 @@ class AbilitiesAnonymousRefusalTest extends WP_UnitTestCase {
 		$post_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$before   = $this->snapshot();
-		$response = $this->run_ability( 'nf/update-fields', 'POST', $this->valid_input( 'nf/update-fields', $post_id ) );
+		$response = $this->run_ability( 'nfields/update-fields', 'POST', $this->valid_input( 'nfields/update-fields', $post_id ) );
 		$this->assertContains( $response->get_status(), array( 401, 403 ) );
 		$this->assertSame( $before, $this->snapshot() );
 	}

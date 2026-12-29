@@ -7,7 +7,7 @@
 
 // phpcs:disable WordPress.Arrays.MultipleStatementAlignment, Universal.Arrays.MixedKeyedUnkeyedArray, WordPress.Arrays.ArrayDeclarationSpacing
 
-use NF\Rest\MediaLimits;
+use NFields\Rest\MediaLimits;
 
 /**
  * Pixel, size and type limits of media fields.

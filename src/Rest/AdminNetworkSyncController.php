@@ -1,17 +1,17 @@
 <?php
 /**
- * `nf/v1/admin/network-sync`: push definitions from this site to other sites of a network.
+ * `nfields/v1/admin/network-sync`: push definitions from this site to other sites of a network.
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
-use NF\Definitions\Bundle;
-use NF\Definitions\NetworkSync;
-use NF\Install\Upgrader;
+use NFields\Definitions\Bundle;
+use NFields\Definitions\NetworkSync;
+use NFields\Install\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -121,7 +121,7 @@ final class AdminNetworkSyncController {
 			$conflict = 'skip';
 		}
 		if ( ! in_array( $conflict, array( 'skip', 'replace' ), true ) ) {
-			return new \WP_Error( 'nf_sync_bad_conflict', __( 'Choose skip or replace for items a site already has.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_sync_bad_conflict', __( 'Choose skip or replace for items a site already has.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$choices = array();
 		if ( 'replace' === $conflict ) {
@@ -150,7 +150,7 @@ final class AdminNetworkSyncController {
 			}
 		}
 		if ( array() === $selection ) {
-			return new \WP_Error( 'nf_selection_required', __( 'Choose what to push.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_selection_required', __( 'Choose what to push.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		$sites = array();
 		$given = $request->get_param( 'sites' );
@@ -165,7 +165,7 @@ final class AdminNetworkSyncController {
 			$items[] = $item['kind'] . ':' . $item['key'];
 		}
 		if ( array() === $items ) {
-			return new \WP_Error( 'nf_nothing_to_push', __( 'Nothing stored matches the choice.', 'normalized-fields' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'nfields_nothing_to_push', __( 'Nothing stored matches the choice.', 'normalized-fields' ), array( 'status' => 400 ) );
 		}
 		return array(
 			'bundle' => $bundle,

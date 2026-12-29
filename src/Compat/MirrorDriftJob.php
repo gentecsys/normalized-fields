@@ -7,16 +7,16 @@
 
 declare(strict_types=1);
 
-namespace NF\Compat;
+namespace NFields\Compat;
 
-use NF\Core\Jobs\JobInterface;
+use NFields\Core\Jobs\JobInterface;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Walks the copies of every mirrored field (core meta rows whose `_<name>` row holds the field key), 100 a step, and
  * counts those that differ from NF's value (changed by raw SQL, which the meta API interception cannot see). With
- * `fix` set it rewrites them from NF; otherwise it only reports. The result is kept in `nf_mirror_drift`.
+ * `fix` set it rewrites them from NF; otherwise it only reports. The result is kept in `nfields_mirror_drift`.
  *
  * Arguments: `fix` (bool, default false).
  */

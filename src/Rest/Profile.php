@@ -11,7 +11,7 @@
 
 declare(strict_types=1);
 
-namespace NF\Rest;
+namespace NFields\Rest;
 
 /**
  * Pure validation and bucket snapping, no WordPress calls.

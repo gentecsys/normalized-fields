@@ -7,12 +7,12 @@
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.SlowDBQuery
 
-use NF\Core\Ownership;
-use NF\Core\Stage;
-use NF\Core\StageCommand;
-use NF\Install\Upgrader;
-use NF\Migration\MetaBackup;
-use NF\Migration\SwitchReport;
+use NFields\Core\Ownership;
+use NFields\Core\Stage;
+use NFields\Core\StageCommand;
+use NFields\Install\Upgrader;
+use NFields\Migration\MetaBackup;
+use NFields\Migration\SwitchReport;
 
 require_once dirname( __DIR__ ) . '/Core/JobCommandTestCli.php';
 
@@ -64,10 +64,10 @@ class MetaBackupTest extends WP_UnitTestCase {
 		parent::set_up();
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
-		$db = new \NF\Backend\MysqlBackend();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_meta_backup' ) );
+		$db = new \NFields\Backend\MysqlBackend();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_meta_backup' ) );
 		$this->backup = new MetaBackup( $db );
 	}
 
@@ -184,13 +184,13 @@ class MetaBackupTest extends WP_UnitTestCase {
 		// Creating the site and its tables commits the test's transaction, so it comes before any row of this test.
 		$blog = self::factory()->blog->create();
 		switch_to_blog( $blog );
-		NF\Install\Schema::install();
+		NFields\Install\Schema::install();
 		restore_current_blog();
 		$one = $this->post();
 		switch_to_blog( $blog );
 		update_option( Upgrader::OPTION, Upgrader::SCHEMA_VERSION );
-		$db = new \NF\Backend\MysqlBackend();
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_meta_backup' ) );
+		$db = new \NFields\Backend\MysqlBackend();
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_meta_backup' ) );
 		$two = $this->post();
 		$ms  = new MetaBackup( $db );
 		$this->assertSame( 10, $ms->move( 'group_t', $this->fields, array(), 1 )['rows'] );
@@ -333,13 +333,13 @@ class MetaBackupTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * `wp nf stage` moves the rows before it stores the stage, and `--keep-meta` leaves them.
+	 * `wp nfields stage` moves the rows before it stores the stage, and `--keep-meta` leaves them.
 	 */
 	public function test_stage_command(): void {
 		update_option( Ownership::MODE_OPTION, 'bridge' );
 		$owner  = new Ownership();
 		$report = new SwitchReport(
-			new class() extends \NF\Migration\AcfSource {
+			new class() extends \NFields\Migration\AcfSource {
 				/**
 				 * Available.
 				 *

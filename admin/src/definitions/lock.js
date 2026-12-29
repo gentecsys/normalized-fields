@@ -7,7 +7,7 @@ import { __ } from '@wordpress/i18n';
  * @return {boolean} True when the editors are locked.
  */
 export const definitionsLocked = () =>
-	Boolean( window.nfAdmin?.definitionsLocked );
+	Boolean( window.nfieldsAdmin?.definitionsLocked );
 
 // Explains the lock on the three definition screens.
 export function LockedNotice() {

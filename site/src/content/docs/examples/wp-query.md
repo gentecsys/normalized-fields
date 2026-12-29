@@ -37,7 +37,7 @@ new WP_Query( [
 ] );
 ```
 
-## The `nf` argument
+## The `nfields` argument
 
 For what a meta query can't express: conditions on one Series row (`row`), related posts (`related`), sorting by several fields (`orderby`) and capped counts (`count`):
 
@@ -45,11 +45,11 @@ For what a meta query can't express: conditions on one Series row (`row`), relat
 <?php
 $query = new WP_Query( [
 	'post_type' => 'event',
-	'nf'        => [
+	'nfields'        => [
 		'row'     => [ 'sessions' => [ [ 'date', 'between', [ '2027-01-16', '2027-02-10' ] ] ] ],
 		'orderby' => [ 'start_date' => 'DESC' ],
 	],
-	'nf_with'   => [ 'artists.city' ],
+	'nfields_with'   => [ 'artists.city' ],
 ] ); // Street Food Fair, Jazz Night
 ```
 
@@ -66,8 +66,8 @@ add_action( 'pre_get_posts', function ( WP_Query $query ) {
 	if ( isset( $_GET['max_price'] ) && is_numeric( $_GET['max_price'] ) ) {
 		$query->set( 'meta_query', [ [ 'key' => 'price', 'value' => (float) $_GET['max_price'], 'compare' => '<=', 'type' => 'NUMERIC' ] ] );
 	}
-	$query->set( 'nf', [ 'orderby' => [ 'start_date' => 'ASC' ] ] );
-	$query->set( 'nf_with', [ 'artists' ] );
+	$query->set( 'nfields', [ 'orderby' => [ 'start_date' => 'ASC' ] ] );
+	$query->set( 'nfields_with', [ 'artists' ] );
 } );
 ```
 
@@ -76,7 +76,7 @@ add_action( 'pre_get_posts', function ( WP_Query $query ) {
 ```php title="archive-event.php"
 <?php
 $context           = Timber::context();
-$context['events'] = Timber::get_posts( nf_query( 'event' )->orderBy( 'start_date' )->paginate( 12 )->wp_query() );
+$context['events'] = Timber::get_posts( nfields_query( 'event' )->orderBy( 'start_date' )->paginate( 12 )->wp_query() );
 Timber::render( 'archive-event.twig', $context );
 ```
 

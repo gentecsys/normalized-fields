@@ -5,11 +5,11 @@
  * @package NF
  */
 
-use NF\Migration\ImportRemapper;
-use NF\Storage\DataTable;
-use NF\Storage\FieldMap;
-use NF\Storage\ObjectType;
-use NF\Storage\Store;
+use NFields\Migration\ImportRemapper;
+use NFields\Storage\DataTable;
+use NFields\Storage\FieldMap;
+use NFields\Storage\ObjectType;
+use NFields\Storage\Store;
 
 /**
  * Old-to-new post IDs recorded from the importer's hooks rewrite stored references.
@@ -35,10 +35,10 @@ class ImportRemapperTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		NF\Install\Schema::install();
-		$db     = nf_db();
+		NFields\Install\Schema::install();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t46a%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t46a%' ) );
 		$fields->flush();
 		$fields->register( 'field_t46a_img', 'hero', DataTable::Int );
 		$fields->register( 'field_t46a_rel', 'related', DataTable::Int, true );
@@ -79,9 +79,9 @@ class ImportRemapperTest extends WP_UnitTestCase {
 				),
 			),
 		);
-		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
+		update_option( NFields\Install\Upgrader::OPTION, NFields\Install\Upgrader::SCHEMA_VERSION );
 		delete_option( ImportRemapper::UNRESOLVED_OPTION );
-		delete_option( NF\Install\Upgrader::NEEDS_RESYNC );
+		delete_option( NFields\Install\Upgrader::NEEDS_RESYNC );
 		$this->remapper = new ImportRemapper( $this->store, static fn(): array => $defs );
 	}
 
@@ -343,10 +343,10 @@ class ImportRemapperTest extends WP_UnitTestCase {
 	 * While the schema is behind nothing is written, a re-copy is requested and the action fires.
 	 */
 	public function test_skipped_while_schema_is_behind(): void {
-		update_option( NF\Install\Upgrader::OPTION, '0', false );
+		update_option( NFields\Install\Upgrader::OPTION, '0', false );
 		$fired = 0;
 		add_action(
-			'nf/import/schema_behind',
+			'nfields/import/schema_behind',
 			static function () use ( &$fired ): void {
 				++$fired;
 			}
@@ -356,16 +356,16 @@ class ImportRemapperTest extends WP_UnitTestCase {
 		$this->remapper->onEnd();
 		$this->assertSame( 1, $fired );
 		$this->assertFalse( get_option( ImportRemapper::UNRESOLVED_OPTION ) );
-		$this->assertNotFalse( get_option( NF\Install\Upgrader::NEEDS_RESYNC ) );
+		$this->assertNotFalse( get_option( NFields\Install\Upgrader::NEEDS_RESYNC ) );
 	}
 
 	/**
 	 * Group sub-fields and internal links are rewritten through the store, as top-level references are.
 	 */
 	public function test_group_and_link_references_are_rewritten(): void {
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t418b%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t418b%' ) );
 		$fields->flush();
 		$group = $fields->register( 'field_t418b_hero', 'hero_box', DataTable::None );
 		$fields->register( 'field_t418b_hero_img', 'image', DataTable::Int, false, $group->id );
@@ -463,9 +463,9 @@ class ImportRemapperTest extends WP_UnitTestCase {
 	 * Term and user values follow the importer's own mapping tables; an unmapped user or term is listed, not kept silently.
 	 */
 	public function test_term_and_user_references_use_the_importer_maps(): void {
-		$db     = nf_db();
+		$db     = nfields_db();
 		$fields = new FieldMap( $db );
-		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t46b%' ) );
+		$db->execute( 'DELETE FROM ' . $db->table( 'nfields_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t46b%' ) );
 		$fields->flush();
 		$fields->register( 'field_t46b_tax', 'topics', DataTable::Int, true );
 		$fields->register( 'field_t46b_usr', 'editor', DataTable::Int );

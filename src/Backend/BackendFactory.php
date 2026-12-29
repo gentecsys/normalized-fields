@@ -1,24 +1,24 @@
 <?php
 /**
- * Chooses the backend behind nf_db().
+ * Chooses the backend behind nfields_db().
  *
  * @package NF
  */
 
 declare(strict_types=1);
 
-namespace NF\Backend;
+namespace NFields\Backend;
 
-use NF\Backend\Pgsql\CacheBreakerStore;
-use NF\Backend\Pgsql\CircuitBreaker;
-use NF\Backend\Pgsql\PgsqlConfig;
-use NF\Backend\Pgsql\PgsqlConnection;
-use NF\Install\Pgsql\PgsqlMigrator;
+use NFields\Backend\Pgsql\CacheBreakerStore;
+use NFields\Backend\Pgsql\CircuitBreaker;
+use NFields\Backend\Pgsql\PgsqlConfig;
+use NFields\Backend\Pgsql\PgsqlConnection;
+use NFields\Install\Pgsql\PgsqlMigrator;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * MySQL through $wpdb unless the NF_PGSQL_* constants configure PostgreSQL (contracts/backend.md). The choice is made
+ * MySQL through $wpdb unless the NFIELDS_PGSQL_* constants configure PostgreSQL (contracts/backend.md). The choice is made
  * from wp-config.php constants only, never from stored options. An unusable PostgreSQL setting throws
  * InvalidArgumentException instead of silently falling back to MySQL, which would write to the wrong database.
  */

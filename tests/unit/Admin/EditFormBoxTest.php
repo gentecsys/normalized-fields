@@ -7,8 +7,8 @@
 
 declare(strict_types=1);
 
-use NF\Acf\LocalRegistry;
-use NF\Admin\EditFormBox;
+use NFields\Acf\LocalRegistry;
+use NFields\Admin\EditFormBox;
 
 /**
  * Edit form meta box tests.
@@ -121,7 +121,7 @@ class EditFormBoxTest extends WP_UnitTestCase {
 			)
 		);
 		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'class="nf-edit-form-mount"', $html );
+		$this->assertStringContainsString( 'class="nfields-edit-form-mount"', $html );
 		$this->assertStringContainsString( 'data-collection="group_page"', $html );
 		$this->assertStringContainsString( 'data-label="left"', $html );
 		$this->assertStringContainsString( 'data-instructions="label"', $html );
@@ -152,7 +152,7 @@ class EditFormBoxTest extends WP_UnitTestCase {
 				)
 			)
 		) )->addBox( 'page', $page );
-		$this->assertSame( array( 'nf-seamless', 'nf-seamless--side' ), apply_filters( 'postbox_classes_page_' . $id, array() ), 'A seamless sidebar box keeps its spacing' );
+		$this->assertSame( array( 'nfields-seamless', 'nfields-seamless--side' ), apply_filters( 'postbox_classes_page_' . $id, array() ), 'A seamless sidebar box keeps its spacing' );
 		remove_all_filters( 'postbox_classes_page_' . $id );
 
 		$wp_meta_boxes = array();
@@ -167,7 +167,7 @@ class EditFormBoxTest extends WP_UnitTestCase {
 			)
 		) )->addBox( 'page', $page );
 		$this->assertArrayHasKey( $id, $wp_meta_boxes['page'][ EditFormBox::AFTER_TITLE ]['high'] );
-		$this->assertContains( 'nf-seamless', apply_filters( 'postbox_classes_page_' . $id, array() ) );
+		$this->assertContains( 'nfields-seamless', apply_filters( 'postbox_classes_page_' . $id, array() ) );
 
 		$wp_meta_boxes = array();
 		remove_all_filters( 'use_block_editor_for_post' );
@@ -191,7 +191,9 @@ class EditFormBoxTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'bogus', $css );
 
 		// Selectors with quotes stay valid CSS (a <style> element does not decode entities).
-		$box = new EditFormBox( $this->registry( true, array( 'hide_on_screen' => array( 'excerpt' ) ) ) );
+		wp_styles()->remove( 'nfields-hide-on-screen' );
+		wp_styles()->done = array(); // A page prints a style once.
+		$box              = new EditFormBox( $this->registry( true, array( 'hide_on_screen' => array( 'excerpt' ) ) ) );
 		$box->addBox( 'page', $page );
 		ob_start();
 		$box->hideStyles();
@@ -219,7 +221,7 @@ class EditFormBoxTest extends WP_UnitTestCase {
 			grant_super_admin( get_current_user_id() );
 		}
 		$this->assertFalse( EditFormBox::aiFill( 'post', $yes ), 'AI off' );
-		( new \NF\Ai\AiSettings() )->update(
+		( new \NFields\Ai\AiSettings() )->update(
 			array(
 				'enabled'    => '1',
 				'post_types' => array( 'post' ),

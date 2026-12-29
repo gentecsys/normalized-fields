@@ -8,7 +8,8 @@ import {
 } from './seriesSortHelpers';
 
 const sorters = () =>
-	( typeof window !== 'undefined' && window.nfAdmin?.site?.sorters ) || {};
+	( typeof window !== 'undefined' && window.nfieldsAdmin?.site?.sorters ) ||
+	{};
 
 // Order labels that read naturally for each kind of key.
 const ORDER_LABELS = {
@@ -31,7 +32,7 @@ const ORDER_LABELS = {
 };
 
 /**
- * Default sorting of a Series' rows (the field's `nf_sort` setting).
+ * Default sorting of a Series' rows (the field's `nfields_sort` setting).
  *
  * @param {Object}                    props          Props.
  * @param {Object}                    props.field    Series field.
@@ -82,7 +83,7 @@ export default function SeriesSorting( { field, onChange } ) {
 	];
 
 	return (
-		<div className="nf-settings__grid">
+		<div className="nfields-settings__grid">
 			<SelectControl
 				__nextHasNoMarginBottom
 				__next40pxDefaultSize
@@ -194,7 +195,10 @@ export default function SeriesSorting( { field, onChange } ) {
 				</>
 			) }
 			{ missing && (
-				<p className="nf-field__problem nf-settings__wide" role="note">
+				<p
+					className="nfields-field__problem nfields-settings__wide"
+					role="note"
+				>
 					{ __(
 						'The sub-field this Series sorts by is gone. Pick another key or no sorting.',
 						'normalized-fields'
