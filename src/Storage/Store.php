@@ -366,9 +366,11 @@ final class Store {
 		$this->savedEmpty = array();
 		$this->present    = array();
 		$this->primed     = array();
+		$this->kept       = array();
 		$this->raw        = array();
 		$this->offType    = null;
 		$this->emptyRows  = null;
+		ValueCache::forget();
 	}
 
 	/**
@@ -621,6 +623,7 @@ final class Store {
 		if ( null === $this->sorter || null === $rule ) {
 			return false;
 		}
+		$this->trust( $type, $id );
 		$def    = $this->rowsField( $key );
 		$ids    = $this->db->select(
 			'SELECT row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id = ? AND field_id = ? AND parent_row_id = 0 ORDER BY row_order',
@@ -839,6 +842,13 @@ final class Store {
 	private const PRIMED_CAP = 3000;
 
 	/**
+	 * Primed objects that came from the persistent object cache.
+	 *
+	 * @var array<string,true>
+	 */
+	private array $kept = array();
+
+	/**
 	 * Objects whose stored values primeMany() holds, by "table prefix|type|id".
 	 *
 	 * @var array<string,true>
@@ -860,9 +870,10 @@ final class Store {
 	 *
 	 * @param ObjectType $type Object type.
 	 * @param int[]      $ids  Object IDs.
+	 * @param bool       $cached Take what the persistent object cache has; false to read the database.
 	 * @return void
 	 */
-	public function primeMany( ObjectType $type, array $ids ): void {
+	public function primeMany( ObjectType $type, array $ids, bool $cached = true ): void {
 		$todo = array();
 		foreach ( array_unique( array_map( 'intval', $ids ) ) as $id ) {
 			if ( ! isset( $this->primed[ $this->objectKey( $type, $id ) ] ) ) {
@@ -875,6 +886,13 @@ final class Store {
 		if ( count( $this->primed ) + count( $todo ) > self::PRIMED_CAP ) {
 			$this->primed = array();
 			$this->raw    = array();
+			$this->kept   = array();
+		}
+		if ( $cached ) {
+			$todo = $this->primeFromCache( $type, $todo );
+			if ( array() === $todo ) {
+				return;
+			}
 		}
 		$in      = implode( ', ', array_fill( 0, count( $todo ), '?' ) );
 		$parts   = array();
@@ -934,8 +952,51 @@ final class Store {
 			}
 		}
 		foreach ( $todo as $id ) {
-			$this->primed[ $prefix . $id ]  = true;
-			$this->present[ $prefix . $id ] = $this->heldFields( $prefix . $id );
+			$okey                   = $prefix . $id;
+			$this->primed[ $okey ]  = true;
+			$this->present[ $okey ] = $this->heldFields( $okey );
+			$held                   = array();
+			foreach ( $new as $table => $by_object ) {
+				if ( isset( $by_object[ $okey ] ) ) {
+					$held[ $table ] = $this->raw[ $table ][ $okey ];
+				}
+			}
+			ValueCache::keepValues( $this->db, $type, $id, $held );
+		}
+	}
+
+	/**
+	 * Hold the objects the persistent object cache has.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int[]      $ids  Object IDs.
+	 * @return int[] The other objects.
+	 */
+	private function primeFromCache( ObjectType $type, array $ids ): array {
+		$found  = ValueCache::values( $this->db, $type, $ids );
+		$prefix = $this->objectPrefix( $type );
+		foreach ( $found as $id => $tables ) {
+			$okey = $prefix . $id;
+			foreach ( $tables as $table => $by_field ) {
+				$this->raw[ $table ][ $okey ] = $by_field;
+			}
+			$this->primed[ $okey ]  = true;
+			$this->kept[ $okey ]    = true;
+			$this->present[ $okey ] = $this->heldFields( $okey );
+		}
+		return array_values( array_filter( $ids, static fn( int $id ): bool => ! isset( $found[ $id ] ) ) );
+	}
+
+	/**
+	 * Before a write compares with what an object holds: read it from the database when it came from the cache.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return void
+	 */
+	private function trust( ObjectType $type, int $id ): void {
+		if ( isset( $this->kept[ $this->objectKey( $type, $id ) ] ) ) {
+			$this->refresh( $type, $id );
 		}
 	}
 
@@ -1031,7 +1092,7 @@ final class Store {
 		if ( ! isset( $this->primed[ $okey ] ) ) {
 			return;
 		}
-		unset( $this->primed[ $okey ] );
+		unset( $this->primed[ $okey ], $this->kept[ $okey ] );
 		foreach ( array_keys( $this->raw ) as $table ) {
 			unset( $this->raw[ $table ][ $okey ] );
 		}
@@ -1204,6 +1265,7 @@ final class Store {
 		if ( ! $known ) {
 			$this->forgetObject( $type, $id );
 		}
+		ValueCache::changed( $this->db, $type, $id );
 		do_action( 'nf/store/changed', $type->value, $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 
@@ -1577,6 +1639,7 @@ final class Store {
 	 * @throws \Throwable When the write fails.
 	 */
 	private function write( ObjectType $type, int $id, \Closure $collect ): void {
+		$this->trust( $type, $id );
 		$outer            = array( $this->statements, $this->writes );
 		$this->statements = array();
 		$this->writes     = array();
@@ -1862,6 +1925,7 @@ final class Store {
 	 * @return bool
 	 */
 	private function holdsRows( FieldDef $def, ObjectType $type, int $id, array $values ): bool {
+		$this->trust( $type, $id );
 		if ( array() === $values || ! $this->isPrimed( $type, $id ) ) {
 			return false;
 		}
@@ -1961,7 +2025,7 @@ final class Store {
 	public function refresh( ObjectType $type, int $id ): void {
 		if ( $this->isPrimed( $type, $id ) ) {
 			$this->forgetObject( $type, $id );
-			$this->primeMany( $type, array( $id ) );
+			$this->primeMany( $type, array( $id ), false );
 		}
 	}
 

@@ -94,7 +94,12 @@ final class FieldMap {
 		if ( ! isset( $held[ $table ] ) || self::$generation !== $held[ $table ][0] ) {
 			$rows = array();
 			$top  = array();
-			foreach ( $db->select( 'SELECT * FROM ' . $table . ' ORDER BY field_id' ) as $row ) {
+			$all  = ValueCache::fields( $db );
+			if ( null === $all ) {
+				$all = $db->select( 'SELECT * FROM ' . $table . ' ORDER BY field_id' );
+				ValueCache::keepFields( $db, $all );
+			}
+			foreach ( $all as $row ) {
 				$rows[ (int) $row['field_id'] ] = $row;
 				if ( 0 === (int) $row['parent_id'] ) {
 					$top[ (string) $row['field_name'] ][] = $row;
@@ -239,6 +244,7 @@ final class FieldMap {
 		} else {
 			unset( $this->children[ $t . '|' . $parentId ] );
 		}
+		ValueCache::fieldsChanged( $this->db );
 		++self::$generation;
 		$this->seen = self::$generation;
 		$this->share( $def, self::$generation - 1 );
@@ -282,6 +288,7 @@ final class FieldMap {
 			'UPDATE ' . $this->db->table( 'nf_fields' ) . ' SET data_table = ?, multi = ?, row_count = 0, distinct_count = 0 WHERE field_id = ?',
 			array( $table->value, $multi ? 1 : 0, $def->id )
 		);
+		ValueCache::reset( $this->db );
 		++self::$generation; // Every map and the shared copy read the fields again.
 		return $this->byKey( $key );
 	}
@@ -304,6 +311,7 @@ final class FieldMap {
 			'UPDATE ' . $this->db->table( 'nf_fields' ) . ' SET field_key = ?, field_name = ?, parent_id = 0, row_count = 0, distinct_count = 0 WHERE field_id = ?',
 			array( $retired, $retired, $def->id )
 		);
+		ValueCache::reset( $this->db );
 		++self::$generation; // Every map and the shared copy read the fields again.
 	}
 
@@ -322,6 +330,7 @@ final class FieldMap {
 			'DELETE FROM ' . $this->db->table( 'nf_fields' ) . ' WHERE field_id IN (' . $in . ') AND field_key LIKE ?',
 			array_merge( array_map( 'absint', $ids ), array( self::RETIRED_PREFIX . '%' ) )
 		);
+		ValueCache::fieldsChanged( $this->db );
 		++self::$generation;
 	}
 
@@ -338,6 +347,7 @@ final class FieldMap {
 			return $def;
 		}
 		$this->db->execute( 'UPDATE ' . $this->db->table( 'nf_fields' ) . ' SET field_name = ? WHERE field_id = ?', array( $name, $def->id ) );
+		ValueCache::fieldsChanged( $this->db );
 		++self::$generation; // Name lookups read the fields again.
 		return $this->byKey( $key );
 	}

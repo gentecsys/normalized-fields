@@ -664,8 +664,8 @@ final class Reader {
 		if ( null !== $object && Upgrader::isCurrent() ) {
 			// Only the fields the object holds (a value, a composite part or a saved-empty marker): one batched query.
 			$plain   = ! $filtered && 'option' !== $decoded['type'] && ! has_filter( 'acf/pre_load_metadata' );
-			$names   = $plain ? $this->names->counts() : array();
 			$present = ObjectType::Post === $object[0] ? $this->loader->present( $object[1] ) : $this->store->topLevelWithValues( $object[0], $object[1] );
+			$names   = $plain ? $this->names->counts() : array(); // After the values: a cached field map comes with them.
 			foreach ( $this->names->all() as $def ) {
 				if ( ! isset( $present[ $def['field_id'] ] ) ) {
 					continue;

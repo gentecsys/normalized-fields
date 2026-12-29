@@ -192,7 +192,8 @@ final class OutboxReplayer {
 		}
 		$this->onSite(
 			(int) ( $entry['op']['blog'] ?? 0 ),
-			static function () use ( $entry ): void {
+			function () use ( $entry ): void {
+				\NF\Storage\ValueCache::changed( $this->db, \NF\Storage\ObjectType::from( $entry['object_type'] ), $entry['object_id'] );
 				do_action( 'nf/store/changed', $entry['object_type'], $entry['object_id'] ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			}
 		);

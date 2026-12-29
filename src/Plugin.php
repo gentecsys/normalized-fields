@@ -232,6 +232,22 @@ final class Plugin {
 	}
 
 	/**
+	 * Tells WordPress and other plugins about changed values.
+	 *
+	 * @var Loading\ChangeSignal|null
+	 */
+	private static ?Loading\ChangeSignal $change_signal = null;
+
+	/**
+	 * Tells WordPress and other plugins about changed values.
+	 *
+	 * @return Loading\ChangeSignal
+	 */
+	public static function changeSignal(): Loading\ChangeSignal {
+		return self::$change_signal ??= new Loading\ChangeSignal( self::db() );
+	}
+
+	/**
 	 * Pivot sync, shared so adapters can hold and release it.
 	 *
 	 * @var Pivot\PivotSync|null
@@ -758,7 +774,7 @@ final class Plugin {
 	 * @return object[]
 	 */
 	private function services(): array {
-		$services = array( new Install\Upgrader(), new Install\UpgradedFollowUp(), new Core\ModeNotice(), new Definitions\DefinitionsNotice(), new Admin\AdminPage( static fn(): bool => self::standalone(), self::localRegistry() ), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), self::pivotSync(), new Pivot\LocalSync( self::localRegistry() ), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), new Loading\MenuItems( self::store() ), self::loader(), self::with(), self::bindings() );
+		$services = array( new Install\Upgrader(), new Install\UpgradedFollowUp(), new Core\ModeNotice(), new Definitions\DefinitionsNotice(), new Admin\AdminPage( static fn(): bool => self::standalone(), self::localRegistry() ), self::jobs(), self::bridge(), new Storage\Lifecycle( self::db(), self::fields(), self::store() ), new Pivot\SlotSync(), self::pivotSync(), new Pivot\LocalSync( self::localRegistry() ), new Query\CountRecompute( self::jobs(), self::countRecomputeJob() ), new Loading\QueryWatcher( self::registry() ), self::changeSignal(), new Loading\MenuItems( self::store() ), self::loader(), self::with(), self::bindings() );
 		if ( Backend\BackendFactory::isPgsql() ) {
 			$services[] = new Outbox\OutboxNotice();
 			$services[] = new Outbox\OutboxCron();
