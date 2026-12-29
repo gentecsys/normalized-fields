@@ -193,7 +193,7 @@ class EditFormBoxTest extends WP_UnitTestCase {
 		// Selectors with quotes stay valid CSS (a <style> element does not decode entities).
 		wp_styles()->remove( 'nf-hide-on-screen' );
 		wp_styles()->done = array(); // A page prints a style once.
-		$box = new EditFormBox( $this->registry( true, array( 'hide_on_screen' => array( 'excerpt' ) ) ) );
+		$box              = new EditFormBox( $this->registry( true, array( 'hide_on_screen' => array( 'excerpt' ) ) ) );
 		$box->addBox( 'page', $page );
 		ob_start();
 		$box->hideStyles();

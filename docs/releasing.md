@@ -5,7 +5,7 @@ A release is done when every step is, including the public pages.
 1. **Changelog:** move the "Unreleased" lines of `CHANGELOG.md` to a section with the version and date, and add the short version to `readme.txt`.
 2. **Version:** the same in `normalized-fields.php` (header and `NF_VERSION`), `readme.txt` (stable tag), `package.json` and `package-lock.json`.
 3. **README:** version, install commands and any note about the release's state.
-4. **Zip:** `bin/build-release.sh`, then Plugin Check, a fresh install and an update from the previous version with that zip.
+4. **Zip:** `bin/build-release.sh`, then Plugin Check, a look at the [WordPress.org guidelines](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/), a fresh install and an update from the previous version with that zip.
 5. **Tag and publish:** `bin/tag-composer.sh`, push the tag, and attach the zip to the GitHub release. Packagist follows the tag.
 6. **Wiki:** version and status on every page that names them, new features, and notes that something isn't available yet.
 7. **Site:** normalized-fields.com is rebuilt by the release and by wiki edits. Open the live pages and check that they show the new version.
