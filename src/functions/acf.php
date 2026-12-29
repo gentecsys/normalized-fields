@@ -8,7 +8,7 @@
 
 declare(strict_types=1);
 
-// No ABSPATH guard: Composer CLI tools load this file outside WordPress, and it only declares guarded functions.
+defined( 'ABSPATH' ) || exit;
 
 if ( ! function_exists( 'acf_add_local_field_group' ) ) {
 	/**

@@ -32,7 +32,10 @@ if ( ! NF\Core\Requirements::met() ) {
 	return;
 }
 
-if ( ! is_readable( NF_PATH . 'vendor/autoload.php' ) ) {
+// A release zip brings its own vendor/; installed with Composer, the site's autoloader has the classes.
+if ( is_readable( NF_PATH . 'vendor/autoload.php' ) ) {
+	define( 'NF_AUTOLOAD', NF_PATH . 'vendor/autoload.php' );
+} elseif ( ! class_exists( 'NF\Plugin' ) ) {
 	add_action( 'admin_notices', array( 'NF\Core\Requirements', 'autoload_notice' ) );
 	return;
 }
@@ -41,7 +44,9 @@ if ( ! is_readable( NF_PATH . 'vendor/autoload.php' ) ) {
 require_once NF_PATH . 'src/Rest/Guard.php';
 NF\Rest\Guard::early();
 
-require_once NF_PATH . 'vendor/autoload.php';
+if ( defined( 'NF_AUTOLOAD' ) ) {
+	require_once NF_AUTOLOAD;
+}
 
 register_deactivation_hook( __FILE__, array( 'NF\Install\Activator', 'deactivate' ) );
 

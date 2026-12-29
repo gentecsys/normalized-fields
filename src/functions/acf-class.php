@@ -8,6 +8,8 @@
 
 declare(strict_types=1);
 
+defined( 'ABSPATH' ) || exit;
+
 // phpcs:disable WordPress.NamingConventions.ValidFunctionName, Generic.Files.OneObjectStructurePerFile
 
 if ( ! class_exists( 'ACF', false ) ) {

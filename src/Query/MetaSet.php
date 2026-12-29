@@ -559,7 +559,7 @@ final class MetaSet {
 				'nopaging'               => true,
 				'no_found_rows'          => true,
 				'ignore_sticky_posts'    => true,
-				'suppress_filters'       => true,
+				'suppress_filters'       => true, // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters -- NF's own lookup inside a query: filters of the outer query must not change it.
 				'nf_mode'                => 'core-side',
 				'update_post_meta_cache' => false,
 				'update_post_term_cache' => false,

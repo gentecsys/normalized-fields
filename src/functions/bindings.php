@@ -7,7 +7,8 @@
 
 declare(strict_types=1);
 
-// No ABSPATH guard: Composer CLI tools load this file outside WordPress, and it only declares a guarded function.
+// No ABSPATH guard: Composer loads this file with its autoloader, which sites managed with Composer do before WordPress
+// starts. Leaving here would lose the functions for the whole request. It only declares a guarded function.
 
 if ( ! function_exists( 'nf_register_bindable_attributes' ) ) {
 	/**

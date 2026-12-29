@@ -422,12 +422,11 @@ final class TakeOver {
 		}
 		$posts = get_posts(
 			array(
-				'post_type'        => $post_type,
-				'post_status'      => array( 'publish', 'acf-disabled' ),
-				'numberposts'      => 100,
-				'orderby'          => 'ID',
-				'order'            => 'ASC',
-				'suppress_filters' => true,
+				'post_type'   => $post_type,
+				'post_status' => array( 'publish', 'acf-disabled' ),
+				'numberposts' => 100,
+				'orderby'     => 'ID',
+				'order'       => 'ASC',
 			)
 		);
 		$out   = array();
