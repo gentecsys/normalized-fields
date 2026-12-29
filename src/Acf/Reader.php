@@ -225,7 +225,8 @@ final class Reader {
 	 */
 	public function getFieldObjects( mixed $post_id = false, mixed $format_value = true, mixed $load_value = true, mixed $escape_html = false ): array|false {
 		$post_id = PostId::valid( $post_id );
-		$meta    = $this->meta( $post_id );
+		$known   = array();
+		$meta    = $this->meta( $post_id, $known );
 		if ( array() === $meta ) {
 			return false;
 		}
@@ -243,7 +244,7 @@ final class Reader {
 				continue;
 			}
 			if ( $load_value ) {
-				$field['value'] = $this->value( $post_id, $field );
+				$field['value'] = $this->value( $post_id, $field, $known[ $name ] ?? null );
 			}
 			if ( ! $format_value && $escape_html ) {
 				$field['value'] = false;
@@ -308,12 +309,17 @@ final class Reader {
 	 *
 	 * @param mixed               $post_id ACF post ID.
 	 * @param array<string,mixed> $field   Field.
+	 * @param mixed               $known   What the store holds, when the caller has just read it.
 	 * @return mixed
 	 */
-	public function value( mixed $post_id, array $field ): mixed {
+	public function value( mixed $post_id, array $field, mixed $known = null ): mixed {
 		$value = apply_filters( 'acf/pre_load_value', null, $post_id, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		if ( null !== $value ) {
 			return $value;
+		}
+		if ( null !== $known ) {
+			$cache                           = self::cacheKey( $post_id, (string) $field['name'] );
+			return $this->values[ $cache ] ??= apply_filters( 'acf/load_value', $known, $post_id, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		}
 		$decoded = PostId::decode( $post_id );
 		$option  = 'option' === $decoded['type'] && 'options' !== $decoded['id'];
@@ -631,10 +637,12 @@ final class Reader {
 	/**
 	 * `acf_get_meta()`: name => raw value plus `_name` => field key, for every field stored on the object (a Series as '').
 	 *
-	 * @param mixed $post_id ACF post ID.
+	 * @param mixed               $post_id ACF post ID.
+	 * @param array<string,mixed> $known   Filled with the values that value() would read again: plain fields of NF whose
+	 *                                     name no other field has, while no filter answers or changes stored values.
 	 * @return array<string,mixed>
 	 */
-	public function meta( mixed $post_id ): array {
+	public function meta( mixed $post_id, array &$known = array() ): array {
 		$pre = apply_filters( 'acf/pre_load_meta', null, $post_id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		if ( null !== $pre ) {
 			return '__return_null' === $pre ? array() : (array) $pre;
@@ -655,6 +663,8 @@ final class Reader {
 		$object = PostId::object( $decoded );
 		if ( null !== $object && Upgrader::isCurrent() ) {
 			// Only the fields the object holds (a value, a composite part or a saved-empty marker): one batched query.
+			$plain   = ! $filtered && 'option' !== $decoded['type'] && ! has_filter( 'acf/pre_load_metadata' );
+			$names   = $plain ? $this->names->counts() : array();
 			$present = ObjectType::Post === $object[0] ? $this->loader->present( $object[1] ) : $this->store->topLevelWithValues( $object[0], $object[1] );
 			foreach ( $this->names->all() as $def ) {
 				if ( ! isset( $present[ $def['field_id'] ] ) ) {
@@ -676,6 +686,9 @@ final class Reader {
 				$value = $this->read( $owned, $this->typeOf( $def['key'] ) );
 				if ( null === $value ) {
 					continue;
+				}
+				if ( $plain && DataTable::None !== $def['table'] && 1 === $names[ $def['name'] ] ) {
+					$known[ $def['name'] ] = $value;
 				}
 				if ( DataTable::None === $def['table'] && 'group' === $this->typeOf( $def['key'] ) ) {
 					$value = ''; // ACF keeps a group's own meta empty; its children are the values.

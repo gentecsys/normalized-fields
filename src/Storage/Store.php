@@ -105,7 +105,39 @@ final class Store {
 		if ( array() === $ids ) {
 			return array();
 		}
+		if ( 1 === count( $ids ) && DataTable::None !== $def->table && isset( $this->primed[ $this->objectKey( $type, $ids[0] ) ] ) ) {
+			$found = false;
+			$value = $this->held( $def, $type, $ids[0], $found );
+			if ( $found ) {
+				return array( $ids[0] => $value );
+			}
+		}
 		return $this->readMany( $def, $type, $ids );
+	}
+
+	/**
+	 * A top-level value of one object primeMany() holds: the short way for a page of a single post.
+	 *
+	 * @param FieldDef   $def   Value field.
+	 * @param ObjectType $type  Object type.
+	 * @param int        $id    Object ID.
+	 * @param bool       $found Set to true when the value is settled here; long text and values kept in nf_json are not.
+	 * @return mixed
+	 */
+	private function held( FieldDef $def, ObjectType $type, int $id, bool &$found ): mixed {
+		$out  = array();
+		$text = DataTable::Str === $def->table;
+		foreach ( $this->raw[ $def->table->table() ][ $this->objectKey( $type, $id ) ][ $def->id ] ?? array() as $r ) {
+			if ( 0 !== $r['row_id'] ) {
+				continue;
+			}
+			if ( $text && mb_strlen( (string) $r['value'] ) >= self::STR_MAX ) {
+				return null;
+			}
+			$out[] = $def->table->fromDb( $r['value'] );
+		}
+		$found = array() !== $out || ! $this->hasOffType( $def );
+		return $def->multi ? $out : ( $out[0] ?? null );
 	}
 
 	/**
@@ -849,16 +881,22 @@ final class Store {
 		$params  = array();
 		$dialect = $this->db->dialect();
 		// One text column for every branch, cast explicitly (portable; the strings match what each table returns).
+		$used = $this->usedTables();
 		foreach ( DataTable::cases() as $t ) {
-			if ( $t->hasValues() ) {
+			if ( $t->hasValues() && isset( $used[ $t->value ] ) ) {
 				$value   = DataTable::Text === $t ? 'value' : $dialect->cast( 'value', 'str' );
 				$parts[] = 'SELECT \'' . $t->table() . '\' AS t, object_id, field_id, row_id, position, ' . $value . ' AS value FROM ' . $this->db->table( $t->table() ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
 				array_push( $params, $type->value, ...$todo );
 			}
 		}
-		$parts[] = 'SELECT \'nf_rows\' AS t, object_id, field_id, row_id, parent_row_id AS position, ' . $dialect->cast( 'row_order', 'str' ) . ' AS value FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
-		array_push( $params, $type->value, ...$todo );
-		$rows   = $this->db->select( implode( ' UNION ALL ', $parts ), $params );
+		if ( isset( $used[ DataTable::Rows->value ] ) ) {
+			$parts[] = 'SELECT \'nf_rows\' AS t, object_id, field_id, row_id, parent_row_id AS position, ' . $dialect->cast( 'row_order', 'str' ) . ' AS value FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
+			array_push( $params, $type->value, ...$todo );
+		}
+		$rows = array() === $parts ? array() : $this->db->select( implode( ' UNION ALL ', $parts ), $params );
+		if ( ! isset( $used[ DataTable::Text->value ] ) ) {
+			array_push( $rows, ...$this->longText( $type, $rows ) );
+		}
 		$prefix = $this->objectPrefix( $type );
 		$new    = array();
 		foreach ( $rows as $r ) {
@@ -899,6 +937,46 @@ final class Store {
 			$this->primed[ $prefix . $id ]  = true;
 			$this->present[ $prefix . $id ] = $this->heldFields( $prefix . $id );
 		}
+	}
+
+	/**
+	 * The tables a registered field may have rows in, by table value. nf_text is not listed for the long strings of
+	 * nf_str: longText() reads those when there are any.
+	 *
+	 * @return array<string,true>
+	 */
+	private function usedTables(): array {
+		$used = array();
+		foreach ( FieldMap::rows( $this->db ) as $row ) {
+			$used[ (string) $row['data_table'] ] = true;
+		}
+		if ( ! isset( $used[ DataTable::Json->value ] ) && ( array() !== $this->offTypeIds() || ( isset( $used[ DataTable::Rows->value ] ) && array() !== $this->emptyRowIds() ) ) ) {
+			$used[ DataTable::Json->value ] = true;
+		}
+		return $used;
+	}
+
+	/**
+	 * The nf_text rows of the objects with a string too long for nf_str, shaped as primeMany() reads them.
+	 *
+	 * @param ObjectType                     $type Object type.
+	 * @param array<int,array<string,mixed>> $rows Rows read from the other tables.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function longText( ObjectType $type, array $rows ): array {
+		$ids = array();
+		foreach ( $rows as $r ) {
+			if ( 'nf_str' === $r['t'] && mb_strlen( (string) $r['value'] ) >= self::STR_MAX ) {
+				$ids[ (int) $r['object_id'] ] = (int) $r['object_id'];
+			}
+		}
+		if ( array() === $ids ) {
+			return array();
+		}
+		return $this->db->select(
+			'SELECT \'nf_text\' AS t, object_id, field_id, row_id, position, value FROM ' . $this->db->table( 'nf_text' ) . ' WHERE object_type = ? AND object_id IN (' . implode( ', ', array_fill( 0, count( $ids ), '?' ) ) . ')',
+			array( $type->value, ...array_values( $ids ) )
+		);
 	}
 
 	/**
@@ -1098,11 +1176,12 @@ final class Store {
 	/**
 	 * The top-level ancestor of a field.
 	 *
-	 * @param int $fieldId Field ID.
+	 * @param int                                 $fieldId Field ID.
+	 * @param array<int,array<string,mixed>>|null $rows    Rows of `nf_fields`, when the caller asks for many fields.
 	 * @return int
 	 */
-	private function topLevelOf( int $fieldId ): int {
-		$rows = FieldMap::rows( $this->db );
+	private function topLevelOf( int $fieldId, ?array $rows = null ): int {
+		$rows ??= FieldMap::rows( $this->db );
 		for ( $i = 0; $i < 32; $i++ ) {
 			$parent = (int) ( $rows[ $fieldId ]['parent_id'] ?? 0 );
 			if ( $parent < 1 ) {
@@ -1894,9 +1973,11 @@ final class Store {
 	 */
 	private function heldFields( string $okey ): array {
 		$fields = array();
+		$rows   = null;
 		foreach ( $this->raw as $by_object ) {
 			foreach ( array_keys( $by_object[ $okey ] ?? array() ) as $field_id ) {
-				$fields[ $this->topLevelOf( (int) $field_id ) ] = true;
+				$rows ??= FieldMap::rows( $this->db );
+				$fields[ $this->topLevelOf( (int) $field_id, $rows ) ] = true;
 			}
 		}
 		return $fields;

@@ -48,11 +48,18 @@ final class BlockData {
 	}
 
 	/**
+	 * Nothing to hook until a block hands over its data: every field read would pay for the filters.
+	 *
+	 * @return void
+	 */
+	public function register(): void {}
+
+	/**
 	 * Add the read filters.
 	 *
 	 * @return void
 	 */
-	public function register(): void {
+	private function hook(): void {
 		add_filter( 'acf/pre_load_post_id', array( $this, 'currentId' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_filter( 'acf/pre_load_metadata', array( $this, 'metadata' ), 10, 4 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		add_filter( 'acf/pre_load_meta', array( $this, 'all' ), 10, 2 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
@@ -67,6 +74,7 @@ final class BlockData {
 	 * @return void
 	 */
 	public function setup( array $data, string $id, bool $current = true ): void {
+		$this->hook();
 		$this->meta[ $id ] = $data;
 		if ( $current ) {
 			$this->active[] = $id;

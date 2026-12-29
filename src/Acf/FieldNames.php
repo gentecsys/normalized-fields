@@ -269,6 +269,15 @@ final class FieldNames {
 	}
 
 	/**
+	 * How many top-level fields have each name.
+	 *
+	 * @return array<string,int>
+	 */
+	public function counts(): array {
+		return array_map( 'count', FieldMap::topRows( $this->db ) );
+	}
+
+	/**
 	 * Every top-level field, in registration order.
 	 *
 	 * @return array<int,array{field_id:int,key:string,name:string,table:DataTable,multi:bool}>

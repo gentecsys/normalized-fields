@@ -63,7 +63,8 @@ final class MenuItems {
 	 * @return bool
 	 */
 	public static function holdsNothing( int $post_id ): bool {
-		return '0' === get_option( self::OPTION ) && self::TYPE === get_post_type( $post_id );
+		// The type first: it is in memory, while an option that was never stored costs a query.
+		return self::TYPE === get_post_type( $post_id ) && '0' === get_option( self::OPTION );
 	}
 
 	/**

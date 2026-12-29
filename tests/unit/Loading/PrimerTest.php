@@ -42,6 +42,43 @@ class PrimerTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The meta of post targets is loaded when the first one is asked for, for all of them in one query.
+	 *
+	 * @return void
+	 */
+	public function test_meta_of_post_targets_waits_for_the_first_read(): void {
+		$ids = self::factory()->post->create_many( 3 );
+		foreach ( $ids as $id ) {
+			add_post_meta( $id, 't710_note', 'note ' . $id );
+		}
+		wp_cache_flush();
+		( new Primer() )->prime( 'relationship', array( 1 => $ids ) );
+		$this->assertFalse( wp_cache_get( $ids[0], 'post_meta' ) );
+		$before = get_num_queries();
+		foreach ( $ids as $id ) {
+			$this->assertSame( 'note ' . $id, get_post_meta( $id, 't710_note', true ) );
+		}
+		$this->assertSame( $before + 1, get_num_queries() );
+	}
+
+	/**
+	 * A meta read that another filter answers loads nothing.
+	 *
+	 * @return void
+	 */
+	public function test_answered_meta_read_loads_nothing(): void {
+		$ids = self::factory()->post->create_many( 2 );
+		wp_cache_flush();
+		( new Primer() )->prime( 'relationship', array( 1 => $ids ) );
+		$answer = static fn() => array( 'mine' );
+		add_filter( 'get_post_metadata', $answer );
+		$before = get_num_queries();
+		$this->assertSame( 'mine', get_post_meta( $ids[0], 'anything', true ) );
+		$this->assertSame( $before, get_num_queries() );
+		remove_filter( 'get_post_metadata', $answer );
+	}
+
+	/**
 	 * Users and terms are primed too.
 	 *
 	 * @return void

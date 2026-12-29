@@ -28,6 +28,25 @@ final class Primer {
 	private const MEDIA_TYPES = array( 'image', 'file', 'gallery' );
 
 	/**
+	 * Field types whose values point to something that can be loaded ahead.
+	 */
+	private const TARGETS = array( ...self::POST_TYPES, ...self::MEDIA_TYPES, 'user', 'taxonomy' );
+
+	/**
+	 * Posts whose meta is loaded when the first of their group is asked for: post ID => group.
+	 *
+	 * @var array<int,int>
+	 */
+	private array $later = array();
+
+	/**
+	 * The groups of $later.
+	 *
+	 * @var array<int,int[]>
+	 */
+	private array $groups = array();
+
+	/**
 	 * IDs already primed this request, by kind.
 	 *
 	 * @var array<string,array<int,true>>
@@ -43,6 +62,9 @@ final class Primer {
 	 * @return void
 	 */
 	public function prime( string $type, array $values, bool $terms = true ): void {
+		if ( ! in_array( $type, self::TARGETS, true ) ) {
+			return;
+		}
 		$ids = self::ids( $values );
 		if ( array() === $ids ) {
 			return;
@@ -87,7 +109,30 @@ final class Primer {
 	 * @return void
 	 */
 	public function flush(): void {
-		$this->done = array();
+		$this->done   = array();
+		$this->later  = array();
+		$this->groups = array();
+	}
+
+	/**
+	 * `get_post_metadata` callback, hooked while meta is waiting: load the meta of the post's whole group in one query, so
+	 * core finds it in its cache.
+	 *
+	 * @param mixed $check   Short-circuit value.
+	 * @param mixed $post_id Post ID.
+	 * @return mixed Unchanged.
+	 */
+	public function onMetaRead( mixed $check, mixed $post_id ): mixed {
+		$group = null === $check ? ( $this->later[ (int) $post_id ] ?? null ) : null;
+		if ( null !== $group ) {
+			$ids = $this->groups[ $group ];
+			unset( $this->groups[ $group ] );
+			foreach ( $ids as $id ) {
+				unset( $this->later[ $id ] );
+			}
+			update_meta_cache( 'post', $ids );
+		}
+		return $check;
 	}
 
 	/**
@@ -112,7 +157,8 @@ final class Primer {
 	}
 
 	/**
-	 * Post targets: post cache, then their meta and term caches.
+	 * Post targets: post cache and their terms. Their meta waits until one of them is asked for it: a list of titles and
+	 * links never does.
 	 *
 	 * @param int[] $ids   Post IDs.
 	 * @param bool  $terms Load their terms.
@@ -121,7 +167,15 @@ final class Primer {
 	private function primePosts( array $ids, bool $terms ): void {
 		$ids = $this->fresh( $terms ? 'post' : 'post-meta', $ids );
 		if ( array() !== $ids ) {
-			_prime_post_caches( $ids, $terms, true );
+			_prime_post_caches( $ids, $terms, false );
+			do_action( 'nf/loading/register', $ids ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			$group                  = array_key_last( $this->groups );
+			$group                  = null === $group ? 0 : $group + 1;
+			$this->groups[ $group ] = $ids;
+			foreach ( $ids as $id ) {
+				$this->later[ $id ] = $group;
+			}
+			add_filter( 'get_post_metadata', array( $this, 'onMetaRead' ), 99, 2 ); // After NF's own answers.
 		}
 	}
 

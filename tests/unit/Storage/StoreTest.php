@@ -63,6 +63,81 @@ class StoreTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A store on a site that has only some of the fields.
+	 *
+	 * @param string[] $keys Keys of the fields it has.
+	 * @return Store
+	 */
+	private function storeWithOnly( array $keys ): Store {
+		$db     = clone nf_db();
+		$fields = new FieldMap( $db ); // First: a new map drops the shared rows.
+		$rows   = array_filter( FieldMap::rows( $db ), static fn( array $row ): bool => in_array( $row['field_key'], $keys, true ) );
+		$shared = new ReflectionProperty( FieldMap::class, 'shared' );
+		$map    = $shared->getValue();
+		$top    = array();
+		foreach ( $rows as $row ) {
+			$top[ $row['field_name'] ][] = $row;
+		}
+		$map[ $db ] = array( $db->table( 'nf_fields' ) => array( FieldMap::generation(), $rows, $top ) );
+		return new Store( $db, $fields );
+	}
+
+	/**
+	 * The tables primeMany() reads for post 101.
+	 *
+	 * @param Store $store Store.
+	 * @return array<int,string[]> Table names per query.
+	 */
+	private function primedTables( Store $store ): array {
+		$out = array();
+		$log = static function ( $query ) use ( &$out ) {
+			if ( preg_match_all( '/FROM \S*?(nf_(?:int|dec|date|str|text|json|rows))\b/', $query, $m ) ) {
+				$out[] = $m[1];
+			}
+			return $query;
+		};
+		add_filter( 'query', $log );
+		$store->primeMany( ObjectType::Post, array( 101 ) );
+		remove_filter( 'query', $log );
+		return $out;
+	}
+
+	/**
+	 * Values are primed from the tables the site's fields use, and everything else reads as before.
+	 */
+	public function test_prime_reads_only_tables_in_use(): void {
+		$long = str_repeat( 'long ', 80 );
+		$keys = array( 'field_t11_title', 'field_t11_cap', 'field_t11_rel' );
+		update_option( Store::OFF_TYPE_OPTION, array() );
+		$this->store->forgetSavedEmpty();
+		$this->store->set( ObjectType::Post, 101, 'field_t11_title', 'Short' );
+		$this->store->set( ObjectType::Post, 101, 'field_t11_rel', array( 9, 4, 7 ) );
+
+		$store = $this->storeWithOnly( $keys );
+		$this->assertSame( array( array( 'nf_int', 'nf_str' ) ), $this->primedTables( $store ) );
+		$this->assertSame( 'Short', $store->getMany( ObjectType::Post, array( 101 ), 'field_t11_title' )[101] );
+		$this->assertSame( array( 9, 4, 7 ), $store->getMany( ObjectType::Post, array( 101 ), 'field_t11_rel' )[101] );
+		$this->assertNull( $store->getMany( ObjectType::Post, array( 101 ), 'field_t11_cap' )[101] );
+
+		// A string too long for its table is completed from nf_text.
+		$this->store->set( ObjectType::Post, 101, 'field_t11_title', $long );
+		$store = $this->storeWithOnly( $keys );
+		$this->assertSame( array( array( 'nf_int', 'nf_str' ), array( 'nf_text' ) ), $this->primedTables( $store ) );
+		$this->assertSame( $long, $store->getMany( ObjectType::Post, array( 101 ), 'field_t11_title' )[101] );
+		$this->assertSame( $long, $store->get( ObjectType::Post, 101, 'field_t11_title' ) );
+
+		// A value kept outside its table brings nf_json back.
+		$this->store->set( ObjectType::Post, 101, 'field_t11_title', array( 'off' => 'type' ) );
+		$store = $this->storeWithOnly( $keys );
+		$this->assertSame( array( array( 'nf_int', 'nf_str', 'nf_json' ) ), $this->primedTables( $store ) );
+		$this->assertSame( array( 'off' => 'type' ), $store->getMany( ObjectType::Post, array( 101 ), 'field_t11_title' )[101] );
+
+		// A site without fields reads nothing.
+		update_option( Store::OFF_TYPE_OPTION, array() );
+		$this->assertSame( array(), $this->primedTables( $this->storeWithOnly( array() ) ) );
+	}
+
+	/**
 	 * Clean up this test's rows.
 	 */
 	public function tear_down() {
