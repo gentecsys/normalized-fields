@@ -4,7 +4,7 @@ Tags: custom fields, acf, performance, meta query, repeater
 Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.0
+Stable tag: 1.0.0-rc.1
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -27,7 +27,7 @@ It works on its own, or next to Advanced Custom Fields or Secure Custom Fields w
 2. If the admin asks for a database update, start it there or run `wp nf upgrade`.
 3. Set up a real cron job (next section).
 
-With Composer, the package is `gentecsys/normalized-fields`, of the type `wordpress-plugin`.
+With Composer: `composer require "gentecsys/normalized-fields:^1.0@rc"`. The `@rc` is needed until 1.0.0 is out, because Composer installs only stable versions by default.
 
 = Cron =
 
@@ -61,5 +61,5 @@ They stay in the database. Only NF's own options, scheduled events and role capa
 
 == Changelog ==
 
-= 0.1.0 =
-* First version.
+= 1.0.0-rc.1 =
+* First release candidate.

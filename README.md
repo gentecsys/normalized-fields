@@ -9,8 +9,8 @@
 
 A standalone, ACF-compatible WordPress plugin that stores field data in typed, pivot and lookup tables instead of `wp_postmeta`.
 
-> [!WARNING]
-> **Work in progress.** NF is under active development and not ready for use. Don't install it on a production site. A release will be announced when it's ready.
+> [!NOTE]
+> **Release candidate (1.0.0-rc.1).** Test it on a staging copy of your site before you use it on a live one, and [report problems](https://github.com/gentecsys/normalized-fields/issues).
 
 - Documentation: [wiki](https://github.com/gentecsys/normalized-fields/wiki)
 - Cron setup (needed for background jobs): [docs/cron.md](docs/cron.md)
@@ -21,14 +21,13 @@ A standalone, ACF-compatible WordPress plugin that stores field data in typed, p
 
 **Zip:** upload it under Plugins > Add New > Upload Plugin, and activate it. If the admin asks for a database update, start it there or run `wp nf upgrade`. A checkout of this repository needs `composer install` and `npm ci && npm run build` first.
 
-**Composer:** the package is `gentecsys/normalized-fields`, of the type `wordpress-plugin`. Until it is on Packagist, add the repository:
+**Composer:** the package is on [Packagist](https://packagist.org/packages/gentecsys/normalized-fields), of the type `wordpress-plugin`:
 
-```json
-{
-	"repositories": [ { "type": "vcs", "url": "https://github.com/gentecsys/normalized-fields" } ],
-	"require": { "gentecsys/normalized-fields": "^0.1" }
-}
+```bash
+composer require "gentecsys/normalized-fields:^1.0@rc"
 ```
+
+The `@rc` is needed until 1.0.0 is out, because Composer installs only stable versions by default.
 
 ### Cron
 
