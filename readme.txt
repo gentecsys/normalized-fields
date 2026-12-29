@@ -79,6 +79,7 @@ Every change: https://github.com/gentecsys/normalized-fields/blob/main/CHANGELOG
 = 1.0.0 =
 * First stable version.
 * `nf_query()` works on taxonomies and users.
+* Queries on post types with only text fields return results.
 * ACF's `acf/load_field`, `acf/prepare_field` and `acf/update_field` filters run without ACF.
 * A first save by field name goes to the field attached to that object when several field groups share the name.
 
