@@ -269,6 +269,58 @@ class ReaderTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * All fields read at once match what get_field() returns for each, for posts and terms.
+	 *
+	 * @return void
+	 */
+	public function test_all_fields_match_single_reads(): void {
+		$post = $this->event();
+		$term = self::factory()->term->create();
+		$this->put( ObjectType::Term, $term, array( 'field_t36b_text' => 'On a term', 'field_t36b_check' => array( 'b' ), 'field_t36b_num' => 3 ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->store->setEmpty( ObjectType::Post, $post, 'field_t36b_url' );
+		foreach ( array(
+			$post           => 12,
+			'term_' . $term => 3,
+		) as $id => $count ) {
+			foreach ( array( true, false ) as $format ) {
+				$all = $this->reader()->getFields( $id, $format );
+				$this->assertCount( $count, $all );
+				foreach ( $all as $name => $value ) {
+					$this->assertSame( $this->reader()->getField( $name, $id, $format ), $value, "$id $name" );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Filters on stored and loaded values apply to get_fields().
+	 *
+	 * @return void
+	 */
+	public function test_all_fields_run_the_value_filters(): void {
+		$id    = $this->event();
+		$calls = 0;
+		$load  = static function ( $value, $post_id, $field ) use ( &$calls ) {
+			if ( 't36b_headline' !== $field['name'] ) {
+				return $value;
+			}
+			++$calls;
+			return $value . '!';
+		};
+		add_filter( 'acf/load_value', $load, 10, 3 );
+		$reader = $this->reader();
+		$this->assertStringEndsWith( '</script>!', $reader->getFields( $id, false )['t36b_headline'] );
+		$this->assertStringEndsWith( '</script>!', $reader->getFields( $id, false )['t36b_headline'] );
+		$this->assertSame( 1, $calls, 'Held for the request, as ACF does.' );
+		remove_filter( 'acf/load_value', $load, 10 );
+
+		$stored = static fn( $pre, $post_id, $name, $hidden ) => 't36b_headline' === $name && ! $hidden ? 'From a filter' : $pre;
+		add_filter( 'acf/pre_load_metadata', $stored, 10, 4 );
+		$this->assertSame( 'From a filter', $this->reader()->getFields( $id, false )['t36b_headline'] );
+		remove_filter( 'acf/pre_load_metadata', $stored, 10 );
+	}
+
+	/**
 	 * `$post_id` validation: current post, objects, 'option', language suffix and the filters.
 	 *
 	 * @return void

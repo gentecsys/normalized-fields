@@ -32,6 +32,8 @@ class FieldLoaderTest extends WP_UnitTestCase {
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		NF\Install\Schema::install();
+		add_option( Store::OFF_TYPE_OPTION, array(), '', true ); // As the installer does.
+		add_option( Store::EMPTY_ROWS_OPTION, array(), '', true );
 		$db     = nf_db();
 		$fields = new FieldMap( $db );
 		$db->execute( 'DELETE FROM ' . $db->table( 'nf_fields' ) . ' WHERE field_key LIKE ?', array( 'field_t35b%' ) );
