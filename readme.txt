@@ -61,6 +61,8 @@ They stay in the database. Only NF's own options, scheduled events and role capa
 
 == Changelog ==
 
+Every change: https://github.com/gentecsys/normalized-fields/blob/main/CHANGELOG.md
+
 = 1.0.0-rc.2 =
 * Queries on the rows of a Series field work: `whereRow()`, the REST `row` filter and `nf.row`.
 * Fixes in front-end forms and content import.
