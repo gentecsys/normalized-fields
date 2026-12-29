@@ -226,7 +226,7 @@ final class AdminHealthController {
 				'used'      => null === $set ? 0 : count( $pivot->slots( $set ) ) + count( $pivot->rows()->rowSlots( $set ) ),
 				'missing'   => array_map( $name, array_map( 'strval', array_keys( $plan['assigned'] + $plan['rows'] ) ) ),
 				'full'      => array_map( $name, array_map( 'strval', array_merge( $plan['skipped'], $plan['rows_skipped'] ) ) ),
-				'filled'    => null === $set ? 0 : count( $pivot->pendingSlots( $set ) ),
+				'filled'    => null === $set ? 0 : count( array_diff( $pivot->pendingSlots( $set ), array( SlotAssigner::FILLING ) ) ),
 			);
 		}
 		return $out;

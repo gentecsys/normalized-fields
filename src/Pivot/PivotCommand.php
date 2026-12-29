@@ -58,6 +58,9 @@ final class PivotCommand {
 				\WP_CLI::warning( sprintf( '%s: %s', $label, $e->getMessage() ) );
 				continue;
 			}
+			if ( $res['created'] ) {
+				\WP_CLI::log( sprintf( '%s: new query table%s', $label, $dry ? ' (dry run)' : '' ) );
+			}
 			foreach ( $res['assigned'] as $key => $slot ) {
 				\WP_CLI::log( sprintf( '%s: %s => %s%s', $label, $key, $slot, $dry ? ' (dry run)' : '' ) );
 			}
@@ -70,7 +73,7 @@ final class PivotCommand {
 			foreach ( $res['rows_skipped'] as $key ) {
 				\WP_CLI::warning( sprintf( '%s: no free row slot for %s; whereRow() cannot use it.', $label, $key ) );
 			}
-			if ( ! $dry && ( array() !== $res['assigned'] || array() !== $res['rows'] || isset( $assoc['rebuild'] ) ) && null !== $res['pivot_id'] ) {
+			if ( ! $dry && ( $res['created'] || array() !== $res['assigned'] || array() !== $res['rows'] || isset( $assoc['rebuild'] ) ) && null !== $res['pivot_id'] ) {
 				++$changed;
 				$this->rebuild( $res['pivot_id'] );
 			}

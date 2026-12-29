@@ -104,8 +104,8 @@ final class PreQuery {
 		}
 		try {
 			$compiled = $this->context->compile( $spec );
-			if ( null === $compiled ) {
-				return null; // No pivot set for the type yet: core answers.
+			if ( null === $compiled || $this->context->filling( $spec ) ) {
+				return null; // No pivot set for the type yet, or not all its rows: core answers.
 			}
 			$ids = $this->context->idsStrict( $spec, true );
 			$no  = ! empty( $args['no_found_rows'] );

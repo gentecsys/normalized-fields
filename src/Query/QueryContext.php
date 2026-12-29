@@ -15,6 +15,7 @@ use NF\Pivot\Dictionary;
 use NF\Pivot\FieldScope;
 use NF\Pivot\Pivot;
 use NF\Pivot\RowPivot;
+use NF\Pivot\SlotAssigner;
 use NF\Rest\ColdSlots;
 use NF\Storage\DataTable;
 use NF\Storage\FieldDef;
@@ -1074,6 +1075,17 @@ final class QueryContext {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Whether the set a spec reads is new and its first rebuild has not finished: rows of older objects are missing.
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @return bool
+	 */
+	public function filling( QuerySpec $spec ): bool {
+		$id = $this->setId( $spec );
+		return null !== $id && in_array( SlotAssigner::FILLING, $this->pivot->pendingSlots( $id ), true );
 	}
 
 	/**

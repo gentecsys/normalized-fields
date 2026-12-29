@@ -173,9 +173,9 @@ class SlotAssignerTest extends WP_UnitTestCase {
 	public function test_new_slots_pending_until_rebuild(): void {
 		$res = $this->assigner->assign( self::TYPE, array( $this->field( 'price', 'number' ) ) );
 		$id  = (int) $res['pivot_id'];
-		$this->assertSame( array( 'n1' ), $this->pivot->pendingSlots( $id ) );
+		$this->assertSame( array( 'n1', SlotAssigner::FILLING ), $this->pivot->pendingSlots( $id ) );
 		$this->assigner->assign( self::TYPE, array( $this->field( 'price', 'number' ), $this->field( 'cost', 'number' ) ) );
-		$this->assertSame( array( 'n1', 'n2' ), $this->pivot->pendingSlots( $id ) );
+		$this->assertSame( array( 'n1', SlotAssigner::FILLING, 'n2' ), $this->pivot->pendingSlots( $id ) );
 		$this->pivot->rebuildFromCore( $id );
 		$this->assertSame( array(), $this->pivot->pendingSlots( $id ) );
 		$this->pivot->markPending( $id, array( 'n1', 'n2' ) );
@@ -255,7 +255,7 @@ class SlotAssignerTest extends WP_UnitTestCase {
 		$this->assertSame( $want, $res['rows'] );
 		$this->assertSame( array( 'field_t30d_sessions_num3' ), $res['rows_skipped'] );
 		$this->assertCount( 4, $this->pivot->rows()->rowSlots( $res['pivot_id'] ) );
-		$this->assertCount( 4, $this->pivot->pendingSlots( $res['pivot_id'] ) );
+		$this->assertCount( 5, $this->pivot->pendingSlots( $res['pivot_id'] ) );
 		$this->assertSame( array(), $this->assigner->assign( self::TYPE, array( $this->series() ) )['rows'] );
 
 		// The Series stays with the first post type; the second still gets its own fields' slots.
@@ -304,7 +304,7 @@ class SlotAssignerTest extends WP_UnitTestCase {
 		$this->pivot->syncObject( $res['pivot_id'], $across );
 		$this->assertEqualsCanonicalizing( array( $both, $across ), $find() );
 		$db = nf_db();
-		$n  = $db->select( 'SELECT COUNT(*) AS n FROM ' . $db->table( 'nf_row_pivot' ) . ' WHERE object_id = ?', array( $across ) );
+		$n  = $db->select( 'SELECT COUNT(*) AS n FROM ' . $db->table( 'nf_row_pivot' ) . ' WHERE pivot_id = ? AND object_id = ?', array( $res['pivot_id'], $across ) );
 		$this->assertSame( 231, (int) $n[0]['n'] );
 		foreach ( array( $both, $across ) as $id ) {
 			$store->deleteObject( ObjectType::Post, $id );

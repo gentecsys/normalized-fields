@@ -286,7 +286,8 @@ final class PivotSync {
 		if ( '' === $subtype && ObjectType::User !== $type ) {
 			return null;
 		}
-		$memo = $type->value . '|' . $subtype;
+		// The generation changes when a set is created, so "no set" is not remembered past that.
+		$memo = Pivot::generation() . '|' . $type->value . '|' . $subtype;
 		if ( ! array_key_exists( $memo, $this->sets ) ) {
 			$this->sets[ $memo ] = $this->pivot->findSetId( $type, $subtype );
 		}

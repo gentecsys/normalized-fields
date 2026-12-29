@@ -268,14 +268,15 @@ final class Hybrid {
 				 * @param bool      $in_core Default true, except for searches, whose arguments a search engine may read.
 				 * @param \WP_Query $query   Query.
 				 */
-				if ( empty( $vars['suppress_filters'] ) && PreQuery::sqlIsFiltered() && apply_filters( 'nf/hybrid/in_core_query', '' === (string) ( $vars['s'] ?? '' ), $query ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				$filling = $this->context->filling( $full );
+				if ( ! $filling && empty( $vars['suppress_filters'] ) && PreQuery::sqlIsFiltered() && apply_filters( 'nf/hybrid/in_core_query', '' === (string) ( $vars['s'] ?? '' ), $query ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 					$sql = $this->context->clauses( $full );
 					if ( null !== $sql ) {
 						$this->intoCore( $query, $split, $sql );
 						return;
 					}
 				}
-				$ids = $this->context->idsOrNull( $this->limited( $full, array(), $cap + 1, 0 ), true );
+				$ids = $filling ? null : $this->context->idsOrNull( $this->limited( $full, array(), $cap + 1, 0 ), true );
 			}
 		} catch ( UnsupportedQueryException $e ) {
 			$ids = null;

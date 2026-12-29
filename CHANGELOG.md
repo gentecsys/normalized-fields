@@ -12,6 +12,7 @@ All notable changes to Normalized Fields. The format follows [Keep a Changelog](
 
 ### Fixed
 
+- Queries on a post type whose collections hold only text fields return results. Before, `nf_query()` found nothing there.
 - When several collections use the same field name, a first `update_field()` by name saves to the field attached to that post type, taxonomy or users, so queries find it. Before, the last registered field was used.
 
 ## [1.0.0-rc.2] - 2026-12-29
