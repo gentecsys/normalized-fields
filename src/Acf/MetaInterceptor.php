@@ -177,11 +177,8 @@ final class MetaInterceptor {
 		if ( null !== $this->typeOf ) {
 			return (string) ( $this->typeOf )( $key );
 		}
-		$type = '';
-		if ( function_exists( 'acf_get_field' ) ) {
-			$f    = acf_get_field( $key );
-			$type = is_array( $f ) ? (string) ( $f['type'] ?? '' ) : '';
-		}
+		$f                      = \NF\Plugin::registeredField( $key );
+		$type                   = is_array( $f ) ? (string) ( $f['type'] ?? '' ) : '';
 		$this->acfTypes[ $key ] = $type;
 		return $type;
 	}

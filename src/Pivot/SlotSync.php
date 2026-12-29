@@ -180,7 +180,7 @@ final class SlotSync {
 			} catch ( \InvalidArgumentException $e ) {
 				continue;
 			}
-			if ( ( array() === $res['assigned'] && array() === $res['rows'] ) || null === $res['pivot_id'] ) {
+			if ( ( ! $res['created'] && array() === $res['assigned'] && array() === $res['rows'] ) || null === $res['pivot_id'] ) {
 				continue;
 			}
 			$out[ (string) $target ] = array_merge( array_values( $res['assigned'] ), array_values( $res['rows'] ) );

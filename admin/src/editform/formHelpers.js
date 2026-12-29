@@ -139,6 +139,34 @@ export function initialValue( field, value ) {
 }
 
 /**
+ * Whether a setting is on, as PHP sees it (`'0'` is off).
+ *
+ * @param {unknown} setting Setting.
+ * @return {boolean} True when on.
+ */
+const isOn = ( setting ) => Boolean( setting ) && setting !== '0';
+
+/**
+ * Whether PHP code disabled the whole field: it is shown, and never sent. A list names single choices instead.
+ *
+ * @param {Object} field Field definition.
+ * @return {boolean} True when disabled.
+ */
+export function isDisabled( field ) {
+	return ! Array.isArray( field?.disabled ) && isOn( field?.disabled );
+}
+
+/**
+ * Whether the field's control can't be changed (disabled or read-only).
+ *
+ * @param {Object} field Field definition.
+ * @return {boolean} True when locked.
+ */
+export function isLocked( field ) {
+	return isDisabled( field ) || isOn( field?.readonly );
+}
+
+/**
  * Value a field starts with in the form: the control's starting value for types the form edits, Series and Groups
  * prepared row by row, and the raw value kept as it is for types it cannot edit yet (so a row sent back keeps it).
  *
@@ -323,8 +351,9 @@ export function missesRequired( field, value ) {
  * @return {Object} Values by field key.
  */
 export function valuesToSend( fields, initial, current ) {
-	const out = dirtyValues( fields, initial, current );
-	for ( const field of fields ) {
+	const sent = fields.filter( ( field ) => ! isDisabled( field ) );
+	const out = dirtyValues( sent, initial, current );
+	for ( const field of sent ) {
 		const value = current[ field.key ];
 		if (
 			! ( field.key in out ) &&

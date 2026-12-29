@@ -972,3 +972,10 @@
 .nf-edit-field__message > :last-child {
 	margin-bottom: 0;
 }
+
+.nf-edit-field__locked {
+	margin: 0;
+	padding: 0;
+	min-width: 0;
+	border: 0;
+}

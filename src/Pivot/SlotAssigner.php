@@ -121,6 +121,11 @@ final class SlotAssigner {
 	}
 
 	/**
+	 * Entry in the pending list of a new set of posts whose rows no rebuild has written yet: core answers WP_Query until then.
+	 */
+	public const FILLING = '*';
+
+	/**
 	 * Target of the user set. The colon keeps it apart from a post type named `user`.
 	 */
 	public const USERS = 'user:';
@@ -247,7 +252,10 @@ final class SlotAssigner {
 		foreach ( $row_plan as $key => $p ) {
 			$rows[ $key ] = $p['slot'];
 		}
-		if ( $dry_run || ( array() === $plan && array() === $row_plan ) ) {
+		// A collection of text fields alone needs its set too: queries on such fields read the set's rows.
+		$create = null === $set_id && array() !== array_filter( $fields, array( self::class, 'hasValue' ) );
+		if ( $dry_run || ( ! $create && array() === $plan && array() === $row_plan ) ) {
+			$created = $dry_run && $create;
 			return array(
 				'pivot_id'     => $set_id,
 				'assigned'     => $assigned,
@@ -268,6 +276,9 @@ final class SlotAssigner {
 			$this->fields->register( (string) $field['key'], (string) $field['name'], $table, $multi );
 		}
 		$pending = array_values( $assigned );
+		if ( $created && ObjectType::Post === $type ) {
+			$pending[] = self::FILLING;
+		}
 		foreach ( $row_plan as $p ) {
 			$series = $this->fields->register( (string) $p['series']['key'], (string) $p['series']['name'], DataTable::Rows, false );
 			$this->fields->register( (string) $p['field']['key'], (string) $p['field']['name'], TypeMap::storage( $p['field'] )[0], false, $series->id );
@@ -288,6 +299,16 @@ final class SlotAssigner {
 			'rows_skipped' => $row_skipped,
 			'created'      => $created,
 		);
+	}
+
+	/**
+	 * Whether a field holds a value (tabs, messages and the like don't).
+	 *
+	 * @param array<string,mixed> $field ACF field.
+	 * @return bool
+	 */
+	private static function hasValue( array $field ): bool {
+		return ! empty( $field['key'] ) && ! empty( $field['name'] ) && ! in_array( $field['type'] ?? '', array( 'tab', 'message', 'accordion', 'separator', 'flexible_content' ), true );
 	}
 
 	/**

@@ -584,4 +584,39 @@ class FormTest extends WP_UnitTestCase {
 		update_option( NF\Install\Upgrader::OPTION, NF\Install\Upgrader::SCHEMA_VERSION );
 		$this->assertEmpty( get_field( 'nf_form_name', $id ) );
 	}
+
+	/**
+	 * `acf/prepare_field` hides, fills in and disables fields; a disabled one is not in the signed list, so its value stays.
+	 */
+	public function test_prepare_field_in_the_form(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$post = self::factory()->post->create();
+		add_filter( 'acf/load_field/name=nf_form_size', static fn( $field ) => array_merge( $field, array( 'choices' => array( 'xl' => 'Huge' ) ) ) );
+		add_filter( 'acf/prepare_field/name=nf_form_size', static fn( $field ) => array_merge( $field, array( 'disabled' => 1 ) ) );
+		add_filter( 'acf/prepare_field/name=nf_form_flag', '__return_false' );
+		add_filter(
+			'acf/prepare_field/name=nf_form_name',
+			static fn( $field ) => array_merge(
+				$field,
+				array(
+					'value'    => 'Filled in',
+					'readonly' => 1,
+				)
+			)
+		);
+		ob_start();
+		acf_form(
+			array(
+				'post_id' => $post,
+				'fields'  => array( 'nf_form_name', 'nf_form_size', 'nf_form_flag' ),
+			)
+		);
+		$html = (string) ob_get_clean();
+		$this->assertStringContainsString( 'name="_acf_fields" value="field_nf_form_name"', $html );
+		$this->assertStringContainsString( 'value="Filled in"', $html );
+		$this->assertStringContainsString( ' readonly', $html );
+		$this->assertStringContainsString( ' disabled', $html );
+		$this->assertStringContainsString( 'Huge', $html );
+		$this->assertStringNotContainsString( 'field_nf_form_flag', $html );
+	}
 }

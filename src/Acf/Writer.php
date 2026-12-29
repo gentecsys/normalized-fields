@@ -77,6 +77,20 @@ final class Writer {
 		if ( null === $value ) {
 			return $this->deleteValue( $post_id, $field );
 		}
+		/**
+		 * Filters whether a value is stored; anything but null stops the write and is returned. NF writes a value and
+		 * its field key together, so the filter runs once, with `$hidden` false.
+		 *
+		 * @param mixed  $pre     Null to store the value.
+		 * @param mixed  $post_id ACF post ID.
+		 * @param string $name    Field name.
+		 * @param mixed  $value   Value.
+		 * @param bool   $hidden  Always false.
+		 */
+		$pre = apply_filters( 'acf/pre_update_metadata', null, $post_id, (string) ( $field['name'] ?? '' ), $value, false ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( null !== $pre ) {
+			return (bool) $pre;
+		}
 		$ok = $this->persist( $value, $post_id, $field );
 		$this->reader->flush();
 		return $ok;
@@ -144,6 +158,18 @@ final class Writer {
 		do_action( 'acf/delete_value', $post_id, $name, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 		foreach ( array( 'type', 'name', 'key' ) as $variation ) {
 			do_action( "acf/delete_value/{$variation}=" . (string) ( $field[ $variation ] ?? '' ), $post_id, $name, $field ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		}
+		/**
+		 * Filters whether a value is deleted; anything but null stops the delete and is returned.
+		 *
+		 * @param mixed  $pre     Null to delete the value.
+		 * @param mixed  $post_id ACF post ID.
+		 * @param string $name    Field name.
+		 * @param bool   $hidden  Always false.
+		 */
+		$pre = apply_filters( 'acf/pre_delete_metadata', null, $post_id, $name, false ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		if ( null !== $pre ) {
+			return (bool) $pre;
 		}
 		$ok      = true;
 		$decoded = PostId::decode( $post_id );

@@ -30,9 +30,9 @@ final class LocalSync {
 	public const OPTION = 'nf_local_sync_hash';
 
 	/**
-	 * Version of the slot rules, part of the hash: a new number syncs every site once more. 2 = Series sub-fields get row slots, 3 = sets for terms and users.
+	 * Version of the slot rules, part of the hash: a new number syncs every site once more. 2 = Series sub-fields get row slots, 3 = sets for terms and users, 4 = sets for collections of text fields alone.
 	 */
-	private const RULES = '3';
+	private const RULES = '4';
 
 	/**
 	 * Option listing fields the last sync skipped because their storage type changed (key => name).

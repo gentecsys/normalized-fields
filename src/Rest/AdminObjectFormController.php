@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace NF\Rest;
 
 use NF\Collections\CollectionSanitizer;
+use NF\Acf\FieldHooks;
 use NF\Acf\LinkValue;
 use NF\Acf\LocalRegistry;
 use NF\Admin\HistoryText;
@@ -173,7 +174,8 @@ final class AdminObjectFormController {
 	}
 
 	/**
-	 * GET handler: matching collections, their fields and the raw values by field key.
+	 * GET handler: matching collections, their fields and the raw values by field key. `stored` holds the saved value
+	 * of fields an `acf/prepare_field` callback filled in.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
@@ -185,10 +187,22 @@ final class AdminObjectFormController {
 		}
 		$collections = array();
 		$values      = array();
+		$stored      = array();
 		foreach ( $this->collections( $target ) as $group ) {
-			$fields = $this->registry->fields( (string) $group['key'] );
-			foreach ( $fields as $field ) {
-				$values[ (string) $field['key'] ] = null === $target['acf_id'] ? null : ( $this->read )( (string) $field['key'], $target['acf_id'] );
+			$fields = array();
+			foreach ( $this->registry->loadedFields( (string) $group['key'] ) as $field ) {
+				$key   = (string) $field['key'];
+				$value = null === $target['acf_id'] ? null : ( $this->read )( $key, $target['acf_id'] );
+				$field = FieldHooks::prepare( $field, $value );
+				if ( false === $field ) {
+					continue; // Hidden: the form neither shows nor sends it, so its value stays.
+				}
+				if ( $field['value'] !== $value ) {
+					$stored[ $key ] = $value; // A callback filled the field in: the form saves what it shows.
+				}
+				$values[ $key ] = $field['value'];
+				unset( $field['value'] );
+				$fields[] = $field;
 			}
 			$collections[] = array(
 				'key'    => (string) $group['key'],
@@ -202,6 +216,7 @@ final class AdminObjectFormController {
 				'type'        => $target['type'],
 				'collections' => $collections,
 				'values'      => (object) $values,
+				'stored'      => (object) $stored,
 			),
 			array(),
 			true
@@ -397,7 +412,7 @@ final class AdminObjectFormController {
 	private function knownFields( array $target ): array {
 		$known = array();
 		foreach ( $this->collections( $target ) as $group ) {
-			foreach ( $this->registry->fields( (string) $group['key'] ) as $field ) {
+			foreach ( $this->registry->loadedFields( (string) $group['key'] ) as $field ) {
 				$known[ (string) $field['key'] ] = $field;
 			}
 		}
@@ -421,7 +436,7 @@ final class AdminObjectFormController {
 			$in[ $key ] = $this->filterHtml( $value );
 		}
 		foreach ( $in as $key => $value ) {
-			$this->validateTree( $known[ (string) $key ], $value, (string) $key, $errors );
+			$this->validateTree( FieldHooks::withoutHiddenRules( $known[ (string) $key ] ), $value, (string) $key, $errors );
 		}
 		if ( array() !== $errors ) {
 			return new \WP_Error(

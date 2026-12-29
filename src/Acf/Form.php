@@ -230,7 +230,7 @@ final class Form {
 		}
 		$fields = array();
 		foreach ( array_filter( explode( ',', $list ) ) as $key ) {
-			$field = $this->registry->field( $key );
+			$field = $this->registry->loaded( $key );
 			if ( is_array( $field ) ) {
 				$fields[ $key ] = $field;
 			}
@@ -427,8 +427,9 @@ final class Form {
 			if ( ( isset( $group['active'] ) && ! $group['active'] ) || ( null !== $accept && ! $accept( $group ) ) ) {
 				continue;
 			}
-			foreach ( $this->registry->fields( (string) $group['key'] ) as $field ) {
-				if ( in_array( $field['type'] ?? '', self::TYPES, true ) ) {
+			foreach ( $this->registry->loadedFields( (string) $group['key'] ) as $field ) {
+				$field = in_array( $field['type'] ?? '', self::TYPES, true ) ? self::prepared( $field ) : null;
+				if ( null !== $field ) {
 					$out[ (string) $field['key'] ] = $field;
 				}
 			}
@@ -443,8 +444,24 @@ final class Form {
 	 * @return array<string,mixed>|null
 	 */
 	public function formField( string $key ): ?array {
-		$field = $this->registry->field( $key );
-		return is_array( $field ) && in_array( $field['type'] ?? '', self::TYPES, true ) ? $field : null;
+		$field = $this->registry->loaded( $key );
+		return is_array( $field ) && in_array( $field['type'] ?? '', self::TYPES, true ) ? self::prepared( $field ) : null;
+	}
+
+	/**
+	 * A field of a new object after `acf/prepare_field`; a value the callbacks set becomes its default.
+	 *
+	 * @param array<string,mixed> $field Field.
+	 * @return array<string,mixed>|null Null when hidden or disabled.
+	 */
+	private static function prepared( array $field ): ?array {
+		$field = FieldHooks::prepare( $field, $field['default_value'] ?? '' );
+		if ( false === $field || FieldHooks::isDisabled( $field ) ) {
+			return null;
+		}
+		$field['default_value'] = $field['value'];
+		unset( $field['value'] );
+		return $field;
 	}
 
 	/**
@@ -511,10 +528,21 @@ final class Form {
 			return;
 		}
 		$fields = $this->fieldsFor( $args, $target );
-		$keys   = array_keys( $fields );
-		$list   = implode( ',', $keys );
-		$id     = sanitize_html_class( (string) $args['id'] );
-		$attrs  = '';
+		$values = array();
+		foreach ( $fields as $key => $field ) {
+			$field = FieldHooks::prepare( $field, array_key_exists( $key, $this->submitted ) ? $this->submitted[ $key ] : $this->current( $field, $target ) );
+			if ( false === $field ) {
+				unset( $fields[ $key ] );
+				continue;
+			}
+			$fields[ $key ] = $field;
+			$values[ $key ] = $field['value'];
+		}
+		// Browsers don't send disabled inputs: the signed list leaves them out, so their values stay as they are.
+		$keys  = array_keys( array_filter( $fields, static fn( array $field ): bool => ! FieldHooks::isDisabled( $field ) ) );
+		$list  = implode( ',', $keys );
+		$id    = sanitize_html_class( (string) $args['id'] );
+		$attrs = '';
 		foreach ( (array) $args['form_attributes'] as $name => $value ) {
 			$attrs .= ' ' . esc_attr( sanitize_key( (string) $name ) ) . '="' . esc_attr( (string) $value ) . '"';
 		}
@@ -547,8 +575,7 @@ final class Form {
 		echo wp_kses_post( (string) $args['html_before_fields'] );
 		echo '<div class="acf-fields acf-form-fields -' . esc_attr( sanitize_html_class( (string) $args['label_placement'] ) ) . '">';
 		foreach ( $fields as $key => $field ) {
-			$value = array_key_exists( $key, $this->submitted ) ? $this->submitted[ $key ] : $this->current( $field, $target );
-			echo $this->renderField( $field, $value, $this->errors[ $key ] ?? '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in renderField().
+			echo $this->renderField( $field, $values[ $key ], $this->errors[ $key ] ?? '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in renderField().
 		}
 		echo '</div>';
 		echo wp_kses_post( (string) $args['html_after_fields'] );
@@ -599,7 +626,7 @@ final class Form {
 		$out = array();
 		if ( is_array( $args['fields'] ) && array() !== $args['fields'] ) {
 			foreach ( $args['fields'] as $selector ) {
-				$field = $this->registry->field( (string) $selector );
+				$field = $this->registry->loaded( (string) $selector );
 				if ( is_array( $field ) ) {
 					$out[ (string) $field['key'] ] = $field;
 				}
@@ -620,7 +647,7 @@ final class Form {
 				if ( isset( $group['active'] ) && ! $group['active'] ) {
 					continue;
 				}
-				foreach ( $this->registry->fields( (string) $group['key'] ) as $field ) {
+				foreach ( $this->registry->loadedFields( (string) $group['key'] ) as $field ) {
 					$out[ (string) $field['key'] ] = $field;
 				}
 			}
@@ -897,7 +924,8 @@ final class Form {
 	 */
 	private function renderInput( array $field, mixed $value, string $name, string $dom, string $desc, bool $invalid ): string {
 		$type    = (string) $field['type'];
-		$common  = ' id="' . esc_attr( $dom ) . '"' . ( ! empty( $field['required'] ) ? ' required aria-required="true"' : '' ) . ( '' !== $desc ? ' aria-describedby="' . esc_attr( $desc ) . '"' : '' ) . ( $invalid ? ' aria-invalid="true"' : '' );
+		$common  = ' id="' . esc_attr( $dom ) . '"' . ( ! empty( $field['required'] ) ? ' required aria-required="true"' : '' ) . ( '' !== $desc ? ' aria-describedby="' . esc_attr( $desc ) . '"' : '' ) . ( $invalid ? ' aria-invalid="true"' : '' ) . ( FieldHooks::isDisabled( $field ) ? ' disabled' : '' ) . ( ! empty( $field['readonly'] ) && in_array( $type, array( 'textarea', 'number', 'email', 'url', 'password', 'text' ), true ) ? ' readonly' : '' );
+		$off     = array_map( 'strval', is_array( $field['disabled'] ?? null ) ? $field['disabled'] : array() );
 		$choices = is_array( $field['choices'] ?? null ) ? $field['choices'] : array();
 		$scalar  = is_scalar( $value ) ? (string) $value : '';
 		switch ( $type ) {
@@ -931,7 +959,7 @@ final class Form {
 					$html .= '<option value="">' . esc_html__( '- Select -', 'normalized-fields' ) . '</option>';
 				}
 				foreach ( $choices as $val => $text ) {
-					$html .= '<option value="' . esc_attr( (string) $val ) . '"' . selected( in_array( (string) $val, $chosen, true ), true, false ) . '>' . esc_html( (string) $text ) . '</option>';
+					$html .= '<option value="' . esc_attr( (string) $val ) . '"' . selected( in_array( (string) $val, $chosen, true ), true, false ) . ( in_array( (string) $val, $off, true ) ? ' disabled' : '' ) . '>' . esc_html( (string) $text ) . '</option>';
 				}
 				return $html . '</select>';
 			default: // Radio, checkbox, button group.
@@ -943,7 +971,7 @@ final class Form {
 				}
 				$i = 0;
 				foreach ( $choices as $val => $text ) {
-					$html .= '<label><input type="' . ( $multi ? 'checkbox' : 'radio' ) . '" name="' . esc_attr( $name . ( $multi ? '[]' : '' ) ) . '" value="' . esc_attr( (string) $val ) . '"' . checked( in_array( (string) $val, $chosen, true ), true, false ) . ( ! $multi && 0 === $i && ! empty( $field['required'] ) ? ' required' : '' ) . ' /> ' . esc_html( (string) $text ) . '</label> ';
+					$html .= '<label><input type="' . ( $multi ? 'checkbox' : 'radio' ) . '" name="' . esc_attr( $name . ( $multi ? '[]' : '' ) ) . '" value="' . esc_attr( (string) $val ) . '"' . checked( in_array( (string) $val, $chosen, true ), true, false ) . ( ! $multi && 0 === $i && ! empty( $field['required'] ) ? ' required' : '' ) . ( FieldHooks::isDisabled( $field ) || in_array( (string) $val, $off, true ) ? ' disabled' : '' ) . ' /> ' . esc_html( (string) $text ) . '</label> ';
 					++$i;
 				}
 				return $html . '</div>';

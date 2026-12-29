@@ -640,7 +640,7 @@ final class ObjectFieldsController {
 				if ( isset( $group['active'] ) && ! $group['active'] ) {
 					continue;
 				}
-				foreach ( $this->registry->fields( (string) $group['key'] ) as $field ) {
+				foreach ( $this->registry->loadedFields( (string) $group['key'] ) as $field ) {
 					$name = (string) ( $field['name'] ?? '' );
 					if ( '' !== $name && $this->exposure->isExposed( $field ) && ! isset( $out[ $name ] ) ) {
 						$out[ $name ] = $field;

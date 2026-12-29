@@ -104,6 +104,6 @@ final class CollectionsController {
 		if ( isset( $group['active'] ) && ! $group['active'] ) {
 			return null;
 		}
-		return $this->exposure->describeCollection( $group, $this->registry->fields( (string) $group['key'] ) );
+		return $this->exposure->describeCollection( $group, $this->registry->loadedFields( (string) $group['key'] ) );
 	}
 }

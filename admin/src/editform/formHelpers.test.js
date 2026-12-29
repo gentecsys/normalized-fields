@@ -13,6 +13,8 @@ import {
 	inputToDate,
 	inputToDateTime,
 	inputToTime,
+	isDisabled,
+	isLocked,
 	isMultiple,
 	isSupported,
 	sameValue,
@@ -129,6 +131,27 @@ describe( 'values to send', () => {
 		assert.deepEqual( valuesToSend( fields, v, { ...v, f_c: 'z' } ), {
 			f_c: 'z',
 		} );
+	} );
+	it( 'sends a value PHP code filled in, but nothing of a disabled field', () => {
+		const fields = [
+			{ key: 'f_a', type: 'text' },
+			{ key: 'f_b', type: 'text', disabled: 1, required: 1 },
+		];
+		assert.deepEqual(
+			valuesToSend(
+				fields,
+				{ f_a: '', f_b: '' },
+				{ f_a: 'filled', f_b: 'filled' }
+			),
+			{ f_a: 'filled' }
+		);
+	} );
+	it( 'locks read-only and disabled fields, not single disabled choices', () => {
+		assert.equal( isLocked( { readonly: 1 } ), true );
+		assert.equal( isLocked( { readonly: '0' } ), false );
+		assert.equal( isLocked( { disabled: true } ), true );
+		assert.equal( isDisabled( { disabled: [ 'red' ] } ), false );
+		assert.equal( isLocked( {} ), false );
 	} );
 	it( 'sends Series rows with a required value missing', () => {
 		const fields = [
