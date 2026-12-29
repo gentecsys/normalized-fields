@@ -15,6 +15,7 @@
 /phpunit-acf.xml.dist export-ignore
 /phpunit-standalone.xml.dist export-ignore
 /playwright.config.js export-ignore
+/site export-ignore
 /playwright.compat.config.js export-ignore
 /tests export-ignore
 /webpack.config.js export-ignore

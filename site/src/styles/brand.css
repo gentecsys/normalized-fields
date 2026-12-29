@@ -1,0 +1,29 @@
+/* Brand colours: ink page, warm stone text, signal orange. Unlayered, so it wins over the theme's layer. */
+:root {
+	--nf-orange: #f77036;
+	--sl-color-black: #15171b;
+	--sl-color-gray-7: #1b1e23;
+	--sl-color-gray-6: #22252b;
+	--sl-color-gray-5: #3d4048;
+	--sl-color-accent-low: #46200d;
+	--sl-color-accent: #f77036;
+	--sl-color-accent-high: #ffb38c;
+	color-scheme: dark;
+}
+
+/* Wide reference tables scroll inside their own box on small screens. */
+.sl-markdown-content td code {
+	overflow-wrap: anywhere;
+}
+
+/* `->` and `<=` as they are typed, not drawn as one sign. */
+code,
+pre,
+kbd {
+	font-variant-ligatures: none;
+}
+
+/* The divider before the theme switch, which this site doesn't have. */
+.social-icons::after {
+	display: none;
+}
