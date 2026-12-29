@@ -343,7 +343,11 @@ final class MetaInterceptor {
 	private function field( string $name, ?ObjectType $type = null, int $id = 0 ): ?array {
 		$type    = $type ?? ObjectType::Post;
 		$subtype = ObjectType::Post === $type && $id > 0 ? (string) get_post_type( $id ) : '';
-		$memo    = $this->db->table( 'nf_fields' ) . '|' . $name . '|' . $subtype;
+		if ( ObjectType::Term === $type && count( FieldMap::topRows( $this->db )[ $name ] ?? array() ) > 1 ) {
+			$term    = get_term( $id ); // Only a name several fields share needs the taxonomy.
+			$subtype = $term instanceof \WP_Term ? $term->taxonomy : '';
+		}
+		$memo = $this->db->table( 'nf_fields' ) . '|' . $type->value . '|' . $name . '|' . $subtype;
 		if ( FieldMap::generation() !== $this->generation ) {
 			// Fields were registered or flushed since the caches were filled.
 			$this->names      = array();

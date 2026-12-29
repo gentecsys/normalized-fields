@@ -161,10 +161,10 @@ final class SlotSync {
 	}
 
 	/**
-	 * Assign slots for the post types the groups apply to, and queue a rebuild for sets that got new slots.
+	 * Assign slots for the post types, taxonomies and users the groups apply to, and queue a rebuild for sets that got new slots.
 	 *
 	 * @param array<int,array<string,mixed>> $groups Groups with their fields.
-	 * @return array<string,string[]> Post type => slots assigned.
+	 * @return array<string,string[]> Target (SlotAssigner::targets()) => slots assigned.
 	 */
 	public function syncGroups( array $groups ): array {
 		if ( ! Upgrader::isCurrent() ) {
@@ -174,16 +174,16 @@ final class SlotSync {
 		}
 		$assign = new SlotAssigner( new Pivot( Plugin::db(), Plugin::fields(), Plugin::store() ), Plugin::fields() );
 		$out    = array();
-		foreach ( SlotAssigner::fieldsByPostType( $groups ) as $post_type => $fields ) {
+		foreach ( SlotAssigner::fieldsByTarget( $groups ) as $target => $fields ) {
 			try {
-				$res = $assign->assign( (string) $post_type, $fields );
+				$res = $assign->assign( (string) $target, $fields );
 			} catch ( \InvalidArgumentException $e ) {
 				continue;
 			}
 			if ( ( array() === $res['assigned'] && array() === $res['rows'] ) || null === $res['pivot_id'] ) {
 				continue;
 			}
-			$out[ (string) $post_type ] = array_merge( array_values( $res['assigned'] ), array_values( $res['rows'] ) );
+			$out[ (string) $target ] = array_merge( array_values( $res['assigned'] ), array_values( $res['rows'] ) );
 			Plugin::jobs()->start( 'pivot_rebuild', array( 'pivot_id' => $res['pivot_id'] ) );
 		}
 		return $out;

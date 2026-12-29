@@ -188,7 +188,7 @@ final class AdminHealthController {
 	}
 
 	/**
-	 * Fast query columns (pivot slots) per post type, from a dry run of the slot assignment.
+	 * Fast query columns (pivot slots) per post type, taxonomy and for users, from a dry run of the slot assignment.
 	 *
 	 * @return array<int,array<string,mixed>> `used` columns, fields `missing` one, fields for which none is free (`full`),
 	 *                                        and columns still being `filled`. Empty while the schema is behind.
@@ -200,7 +200,7 @@ final class AdminHealthController {
 		$pivot  = new Pivot( Plugin::db(), Plugin::fields(), Plugin::store() );
 		$assign = new SlotAssigner( $pivot, Plugin::fields() );
 		$out    = array();
-		foreach ( SlotAssigner::fieldsByPostType( $this->source->groups() ) as $type => $fields ) {
+		foreach ( SlotAssigner::fieldsByTarget( $this->source->groups() ) as $type => $fields ) {
 			$type = (string) $type;
 			try {
 				$plan = $assign->assign( $type, $fields, true );
@@ -215,12 +215,14 @@ final class AdminHealthController {
 					}
 				}
 			}
+			[ $of, $subtype ] = SlotAssigner::parse( $type );
+
 			$name   = static fn( string $key ): string => (string) ( $names[ $key ] ?? $key );
-			$set    = $pivot->findSetId( ObjectType::Post, $type );
-			$object = get_post_type_object( $type );
+			$set    = $pivot->findSetId( $of, $subtype );
+			$object = ObjectType::Term === $of ? get_taxonomy( $subtype ) : ( ObjectType::Post === $of ? get_post_type_object( $subtype ) : null );
 			$out[]  = array(
 				'post_type' => $type,
-				'label'     => null === $object ? $type : (string) $object->labels->name,
+				'label'     => ObjectType::User === $of ? __( 'Users', 'normalized-fields' ) : ( $object ? (string) $object->labels->name : $subtype ),
 				'used'      => null === $set ? 0 : count( $pivot->slots( $set ) ) + count( $pivot->rows()->rowSlots( $set ) ),
 				'missing'   => array_map( $name, array_map( 'strval', array_keys( $plan['assigned'] + $plan['rows'] ) ) ),
 				'full'      => array_map( $name, array_map( 'strval', array_merge( $plan['skipped'], $plan['rows_skipped'] ) ) ),
