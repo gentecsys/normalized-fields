@@ -30,9 +30,14 @@ final class RowPivot {
 	public const MODES = array( 'min', 'max', 'count' );
 
 	/**
+	 * Rows written per INSERT.
+	 */
+	private const INSERT_ROWS = 100;
+
+	/**
 	 * Slot letter per data table, and how many such slots nf_row_pivot has.
 	 */
-	private const ROW_SLOTS = array(
+	public const ROW_SLOTS = array(
 		'int'  => array( 'i', 4 ),
 		'dec'  => array( 'n', 2 ),
 		'date' => array( 't', 4 ),
@@ -68,6 +73,28 @@ final class RowPivot {
 		}
 		$this->assertSeriesFree( $pivotId, $series->id );
 		$this->saveSlot( $pivotId, $series->id, $slot, $sub->id, 'none' );
+	}
+
+	/**
+	 * Name of a row slot in the set's pending list, where object slots go by their bare name.
+	 *
+	 * @param int    $seriesId Series field id.
+	 * @param string $slot     Slot.
+	 * @return string
+	 */
+	public static function pendingName( int $seriesId, string $slot ): string {
+		return 'r' . $seriesId . ':' . $slot;
+	}
+
+	/**
+	 * The pivot set a Series feeds row slots in, or null.
+	 *
+	 * @param int $seriesId Series field id.
+	 * @return int|null
+	 */
+	public function seriesSet( int $seriesId ): ?int {
+		$rows = $this->db->select( 'SELECT pivot_id FROM ' . $this->db->table( 'nf_pivot_slots' ) . ' WHERE repeater_id = ? ORDER BY pivot_id LIMIT 1', array( $seriesId ) );
+		return array() === $rows ? null : (int) $rows[0]['pivot_id'];
 	}
 
 	/**
@@ -163,23 +190,28 @@ final class RowPivot {
 			$this->db->execute( "DELETE FROM {$t} WHERE pivot_id = ? AND object_id = ? AND field_id = ?", array( $pivotId, $objectId, $seriesId ) );
 			$ids  = $this->rowIds( $objectId, $seriesId, $type );
 			$rows = $ids ? $this->store->getStoredRows( $type, $objectId, $series['key'] ) : array();
+			$cols = array_merge( array( 'row_id', 'pivot_id', 'object_id', 'field_id' ), array_map( 'strval', array_keys( $series['slots'] ) ) );
+			$into = "INSERT INTO {$t} (" . implode( ', ', array_map( fn( string $c ): string => $d->quoteIdentifier( $c ), $cols ) ) . ') VALUES ';
+			$sets = array();
 			foreach ( $ids as $i => $rowId ) {
-				$cols   = array( 'row_id', 'pivot_id', 'object_id', 'field_id' );
+				$marks  = '?, ?, ?, ?';
 				$values = array( $rowId, $pivotId, $objectId, $seriesId );
-				foreach ( $series['slots'] as $slot => $s ) {
+				foreach ( $series['slots'] as $s ) {
 					$v = $rows[ $i ][ $s['name'] ] ?? null;
 					if ( DataTable::Str === $s['table'] && null !== $v ) {
 						$v = Dictionary::fits( (string) $v ) ? $this->dictionary->id( $s['field_id'], (string) $v ) : null;
 					}
 					if ( null === $v ) {
-						continue; // The adapter never binds NULL; omitted columns default to NULL.
+						$marks .= ', NULL'; // The adapter never binds NULL.
+						continue;
 					}
-					$cols[]   = $slot;
+					$marks   .= ', ?';
 					$values[] = DataTable::Int === $s['table'] || DataTable::Str === $s['table'] ? (int) $v : (string) $v;
 				}
-				$marks = implode( ', ', array_fill( 0, count( $cols ), '?' ) );
-				$names = implode( ', ', array_map( fn( string $c ): string => $d->quoteIdentifier( $c ), $cols ) );
-				$this->db->execute( "INSERT INTO {$t} ({$names}) VALUES ({$marks})", $values );
+				$sets[] = array( '(' . $marks . ')', $values );
+			}
+			foreach ( array_chunk( $sets, self::INSERT_ROWS ) as $chunk ) {
+				$this->db->execute( $into . implode( ', ', array_column( $chunk, 0 ) ), array_merge( ...array_column( $chunk, 1 ) ) );
 			}
 		}
 	}
@@ -272,7 +304,7 @@ final class RowPivot {
 	 * @param int $pivotId Pivot set id.
 	 * @return array<int,array{slot:string,field_id:int,name:string,table:DataTable,series_id:int,series_key:string}>
 	 */
-	private function rowSlots( int $pivotId ): array {
+	public function rowSlots( int $pivotId ): array {
 		$rows = $this->db->select(
 			'SELECT s.slot, s.repeater_id, f.field_id, f.field_name, f.data_table, p.field_key AS series_key FROM ' . $this->db->table( 'nf_pivot_slots' ) . ' s JOIN ' .
 			$this->db->table( 'nf_fields' ) . ' f ON f.field_id = s.field_id JOIN ' . $this->db->table( 'nf_fields' ) . ' p ON p.field_id = s.repeater_id WHERE s.pivot_id = ? AND s.repeater_id > 0 ORDER BY s.repeater_id, s.slot',

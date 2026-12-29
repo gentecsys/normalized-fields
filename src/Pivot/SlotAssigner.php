@@ -18,7 +18,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Gives every post type with NF fields a pivot set and puts its eligible top-level fields into the next free slot
- * of the matching letter, in field order, until the slots run out. Existing assignments never move. It writes only
+ * of the matching letter, in field order, until the slots run out; a Series' eligible sub-fields get row slots the
+ * same way, so conditions can ask for one row that meets them all. Existing assignments never move. It writes only
  * when called from a trusted context (WP-CLI, capability-checked admin save); the caller decides.
  */
 final class SlotAssigner {
@@ -126,17 +127,20 @@ final class SlotAssigner {
 	 * @param string                         $post_type Post type.
 	 * @param array<int,array<string,mixed>> $fields    Its ACF top-level fields.
 	 * @param bool                           $dry_run   Only report; create and write nothing.
-	 * @return array{pivot_id:int|null,assigned:array<string,string>,skipped:string[],created:bool}
+	 * @return array{pivot_id:int|null,assigned:array<string,string>,skipped:string[],rows:array<string,string>,rows_skipped:string[],created:bool}
+	 *         `rows` and `rows_skipped` are the sub-fields of Series.
 	 */
 	public function assign( string $post_type, array $fields, bool $dry_run = false ): array {
 		if ( ! $dry_run && ! \NF\Install\Upgrader::isCurrent() ) {
 			update_option( \NF\Install\Upgrader::NEEDS_RESYNC, 1, false );
 			do_action( 'nf/pivot/slots_skipped', $post_type ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 			return array(
-				'pivot_id' => null,
-				'assigned' => array(),
-				'skipped'  => array(),
-				'created'  => false,
+				'pivot_id'     => null,
+				'assigned'     => array(),
+				'skipped'      => array(),
+				'rows'         => array(),
+				'rows_skipped' => array(),
+				'created'      => false,
 			);
 		}
 		$set_id  = $this->pivot->findSetId( ObjectType::Post, $post_type );
@@ -175,12 +179,19 @@ final class SlotAssigner {
 		foreach ( $plan as $key => [ $slot, $field ] ) {
 			$assigned[ $key ] = $slot;
 		}
-		if ( $dry_run || array() === $plan ) {
+		[ $row_plan, $row_skipped ] = $this->planRows( $set_id, $fields );
+		$rows                       = array();
+		foreach ( $row_plan as $key => $p ) {
+			$rows[ $key ] = $p['slot'];
+		}
+		if ( $dry_run || ( array() === $plan && array() === $row_plan ) ) {
 			return array(
-				'pivot_id' => $set_id,
-				'assigned' => $assigned,
-				'skipped'  => $skipped,
-				'created'  => $created,
+				'pivot_id'     => $set_id,
+				'assigned'     => $assigned,
+				'skipped'      => $skipped,
+				'rows'         => $rows,
+				'rows_skipped' => $row_skipped,
+				'created'      => $created,
 			);
 		}
 		if ( null === $set_id ) {
@@ -190,19 +201,90 @@ final class SlotAssigner {
 		// Register every planned field first (idempotent; a failure here leaves no slot written), then hide the new
 		// slots as pending, and only then write them: a failure partway never leaves a live slot no rebuild fills.
 		foreach ( $plan as [ , $field ] ) {
-			// A Series' sub-fields are not slotted.
 			[ $table, $multi ] = TypeMap::storage( $field );
 			$this->fields->register( (string) $field['key'], (string) $field['name'], $table, $multi );
 		}
-		$this->pivot->markPending( $set_id, array_values( $assigned ) );
+		$pending = array_values( $assigned );
+		foreach ( $row_plan as $p ) {
+			$series = $this->fields->register( (string) $p['series']['key'], (string) $p['series']['name'], DataTable::Rows, false );
+			$this->fields->register( (string) $p['field']['key'], (string) $p['field']['name'], TypeMap::storage( $p['field'] )[0], false, $series->id );
+			$pending[] = RowPivot::pendingName( $series->id, $p['slot'] );
+		}
+		$this->pivot->markPending( $set_id, $pending );
 		foreach ( $plan as [ $slot, $field ] ) {
 			$this->pivot->assignSlot( $set_id, (string) $field['key'], $slot );
 		}
+		foreach ( $row_plan as $key => $p ) {
+			$this->pivot->rows()->assignSlot( $set_id, (string) $p['series']['key'], (string) $key, $p['slot'] );
+		}
 		return array(
-			'pivot_id' => $set_id,
-			'assigned' => $assigned,
-			'skipped'  => $skipped,
-			'created'  => $created,
+			'pivot_id'     => $set_id,
+			'assigned'     => $assigned,
+			'skipped'      => $skipped,
+			'rows'         => $rows,
+			'rows_skipped' => $row_skipped,
+			'created'      => $created,
 		);
+	}
+
+	/**
+	 * Row slots for the eligible sub-fields of the post type's Series, in field order. A Series that already feeds
+	 * another post type's set is left there: it can feed only one.
+	 *
+	 * @param int|null                       $set_id Pivot set, or null when it does not exist yet.
+	 * @param array<int,array<string,mixed>> $fields Top-level fields.
+	 * @return array{0:array<string,array{slot:string,series:array<string,mixed>,field:array<string,mixed>}>,1:string[]} Plan by sub-field key, and the keys no slot was free for.
+	 */
+	private function planRows( ?int $set_id, array $fields ): array {
+		$capacity = array_column( RowPivot::ROW_SLOTS, 1, 0 );
+		$taken    = array();
+		$have     = array();
+		foreach ( null === $set_id ? array() : $this->pivot->rows()->rowSlots( $set_id ) as $r ) {
+			$taken[ $r['series_key'] ][ $r['slot'] ] = true;
+			$have[ $r['field_id'] ]                  = true;
+		}
+		$plan    = array();
+		$skipped = array();
+		foreach ( $fields as $field ) {
+			if ( empty( $field['key'] ) || empty( $field['name'] ) || DataTable::Rows !== TypeMap::storage( $field )[0] ) {
+				continue;
+			}
+			$series = $this->fields->byKey( (string) $field['key'] );
+			if ( null !== $series ) {
+				$feeds = $this->pivot->rows()->seriesSet( $series->id );
+				if ( null !== $feeds && $feeds !== $set_id ) {
+					continue;
+				}
+			}
+			foreach ( (array) ( $field['sub_fields'] ?? array() ) as $sub ) {
+				$letter = is_array( $sub ) ? self::letter( $sub ) : null;
+				if ( null === $letter || ! isset( $capacity[ $letter ] ) ) {
+					continue;
+				}
+				$key = (string) $sub['key'];
+				$def = $this->fields->byKey( $key );
+				if ( isset( $plan[ $key ] ) || ( null !== $def && isset( $have[ $def->id ] ) ) ) {
+					continue;
+				}
+				$slot = null;
+				for ( $n = 1; $n <= $capacity[ $letter ]; $n++ ) {
+					if ( empty( $taken[ $field['key'] ][ $letter . $n ] ) ) {
+						$slot = $letter . $n;
+						break;
+					}
+				}
+				if ( null === $slot ) {
+					$skipped[] = $key;
+					continue;
+				}
+				$taken[ $field['key'] ][ $slot ] = true;
+				$plan[ $key ]                    = array(
+					'slot'   => $slot,
+					'series' => $field,
+					'field'  => $sub,
+				);
+			}
+		}
+		return array( $plan, $skipped );
 	}
 }

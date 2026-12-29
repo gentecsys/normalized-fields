@@ -180,10 +180,10 @@ final class SlotSync {
 			} catch ( \InvalidArgumentException $e ) {
 				continue;
 			}
-			if ( array() === $res['assigned'] || null === $res['pivot_id'] ) {
+			if ( ( array() === $res['assigned'] && array() === $res['rows'] ) || null === $res['pivot_id'] ) {
 				continue;
 			}
-			$out[ (string) $post_type ] = array_values( $res['assigned'] );
+			$out[ (string) $post_type ] = array_merge( array_values( $res['assigned'] ), array_values( $res['rows'] ) );
 			Plugin::jobs()->start( 'pivot_rebuild', array( 'pivot_id' => $res['pivot_id'] ) );
 		}
 		return $out;

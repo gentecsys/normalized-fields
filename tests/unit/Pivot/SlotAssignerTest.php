@@ -54,13 +54,25 @@ class SlotAssignerTest extends WP_UnitTestCase {
 	 * Remove the set.
 	 */
 	public function tear_down() {
-		$id = $this->pivot->findSetId( ObjectType::Post, self::TYPE );
+		$this->clearSet( 'nf_slot_other' );
+		$this->clearSet( self::TYPE );
+		parent::tear_down();
+	}
+
+	/**
+	 * Remove a test set with its slots and rows.
+	 *
+	 * @param string $type Post type.
+	 */
+	private function clearSet( string $type ): void {
+		$id = $this->pivot->findSetId( ObjectType::Post, $type );
 		if ( null !== $id ) {
 			$db = nf_db();
+			$db->execute( 'DELETE FROM ' . $db->table( 'nf_row_pivot' ) . ' WHERE pivot_id = ?', array( $id ) );
+			$this->pivot->clearPending( $id );
 			$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_slots' ) . ' WHERE pivot_id = ?', array( $id ) );
 			$db->execute( 'DELETE FROM ' . $db->table( 'nf_pivot_sets' ) . ' WHERE pivot_id = ?', array( $id ) );
 		}
-		parent::tear_down();
 	}
 
 	/**
@@ -203,5 +215,99 @@ class SlotAssignerTest extends WP_UnitTestCase {
 		$res = $this->assigner->assign( self::TYPE, array( $this->field( 'price', 'number' ) ) );
 		$this->assertSame( array(), $res['assigned'] );
 		$this->assertNull( $this->pivot->findSetId( ObjectType::Post, self::TYPE ) );
+	}
+
+	/**
+	 * A Series with a date, a choice, a text and five numbers.
+	 *
+	 * @param string $n Prefix of the names and keys.
+	 * @return array<string,mixed>
+	 */
+	private function series( string $n = 'sessions' ): array {
+		$subs = array(
+			$this->field( $n . '_day', 'date_picker' ),
+			$this->field( $n . '_room', 'select' ),
+			$this->field( $n . '_note', 'text' ),
+			$this->field( $n . '_tags', 'checkbox' ),
+		);
+		for ( $i = 1; $i <= 3; $i++ ) {
+			$subs[] = $this->field( $n . '_num' . $i, 'number' );
+		}
+		return $this->field( $n, 'repeater', array( 'sub_fields' => $subs ) );
+	}
+
+	/**
+	 * Eligible sub-fields get row slots until they run out; a dry run writes none, a second run finds none missing.
+	 */
+	public function test_series_sub_fields_get_row_slots(): void {
+		$want = array(
+			'field_t30d_sessions_day'  => 't1',
+			'field_t30d_sessions_room' => 's1',
+			'field_t30d_sessions_num1' => 'n1',
+			'field_t30d_sessions_num2' => 'n2',
+		);
+		$dry  = $this->assigner->assign( self::TYPE, array( $this->series() ), true );
+		$this->assertSame( $want, $dry['rows'] );
+		$this->assertNull( $this->pivot->findSetId( ObjectType::Post, self::TYPE ) );
+
+		$res = $this->assigner->assign( self::TYPE, array( $this->series() ) );
+		$this->assertSame( array(), $res['assigned'] );
+		$this->assertSame( $want, $res['rows'] );
+		$this->assertSame( array( 'field_t30d_sessions_num3' ), $res['rows_skipped'] );
+		$this->assertCount( 4, $this->pivot->rows()->rowSlots( $res['pivot_id'] ) );
+		$this->assertCount( 4, $this->pivot->pendingSlots( $res['pivot_id'] ) );
+		$this->assertSame( array(), $this->assigner->assign( self::TYPE, array( $this->series() ) )['rows'] );
+
+		// The Series stays with the first post type; the second still gets its own fields' slots.
+		$other = $this->assigner->assign( 'nf_slot_other', array( $this->series(), $this->field( 'price', 'number' ) ) );
+		$this->assertSame( array( 'field_t30d_price' => 'n1' ), $other['assigned'] );
+		$this->assertSame( array(), $other['rows'] );
+	}
+
+	/**
+	 * Conditions on one row work once the rebuild has filled the new slots, and after a later save.
+	 */
+	public function test_where_row_after_assignment(): void {
+		register_post_type( self::TYPE );
+		$res    = $this->assigner->assign( self::TYPE, array( $this->series() ) );
+		$store  = $this->pivot->store();
+		$rows   = static fn( array $items ): array => array_map(
+			static fn( array $r ): array => array(
+				'sessions_day'  => $r[0] . ' 00:00:00',
+				'sessions_room' => $r[1],
+			),
+			$items
+		);
+		$both   = self::factory()->post->create( array( 'post_type' => self::TYPE ) );
+		$across = self::factory()->post->create( array( 'post_type' => self::TYPE ) );
+		$store->setRows( ObjectType::Post, $both, 'field_t30d_sessions', $rows( array( array( '2027-01-15', 'main' ), array( '2027-01-16', 'cellar' ) ) ) );
+		$store->setRows( ObjectType::Post, $across, 'field_t30d_sessions', $rows( array( array( '2027-01-15', 'cellar' ), array( '2027-01-16', 'main' ) ) ) );
+		$find = static fn(): array => nf_query( self::TYPE )->whereRow(
+			'sessions',
+			static fn( $row ) => $row->where( 'sessions_day', '2027-01-15' )->where( 'sessions_room', 'main' )
+		)->ids();
+
+		try {
+			$find();
+			$this->fail( 'Slots that are not filled yet must not answer.' );
+		} catch ( NF\Query\UnsupportedQueryException $e ) {
+			$this->assertStringContainsString( 'sessions', $e->getMessage() );
+		}
+		$this->pivot->rebuildFromCore( $res['pivot_id'] );
+		$this->pivot->clearPending( $res['pivot_id'] );
+		$this->assertSame( array( $both ), $find() );
+
+		// More rows than one INSERT holds, the match in the last one.
+		$many   = array_fill( 0, 230, array( '2027-02-01', 'cellar' ) );
+		$many[] = array( '2027-01-15', 'main' );
+		$store->setRows( ObjectType::Post, $across, 'field_t30d_sessions', $rows( $many ) );
+		$this->pivot->syncObject( $res['pivot_id'], $across );
+		$this->assertEqualsCanonicalizing( array( $both, $across ), $find() );
+		$db = nf_db();
+		$n  = $db->select( 'SELECT COUNT(*) AS n FROM ' . $db->table( 'nf_row_pivot' ) . ' WHERE object_id = ?', array( $across ) );
+		$this->assertSame( 231, (int) $n[0]['n'] );
+		foreach ( array( $both, $across ) as $id ) {
+			$store->deleteObject( ObjectType::Post, $id );
+		}
 	}
 }
