@@ -9,6 +9,17 @@ const groups = site.groups.map( ( g ) => ( { label: g.label, items: g.pages } ) 
 // The examples come right after the first group of the wiki's own sidebar.
 groups.splice( 1, 0, { label: 'Examples', items: [ { autogenerate: { directory: 'examples' } } ] } );
 
+// The picture link previews show; the address must be absolute.
+const image = 'https://normalized-fields.com/og.png';
+const head = [
+	{ tag: 'meta', attrs: { property: 'og:image', content: image } },
+	{ tag: 'meta', attrs: { property: 'og:image:type', content: 'image/png' } },
+	{ tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+	{ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+	{ tag: 'meta', attrs: { property: 'og:image:alt', content: 'Normalized Fields logo' } },
+	{ tag: 'meta', attrs: { name: 'twitter:image', content: image } },
+];
+
 export default defineConfig( {
 	site: 'https://normalized-fields.com',
 	integrations: [
@@ -16,6 +27,7 @@ export default defineConfig( {
 			title: 'Normalized Fields',
 			logo: { src: './src/assets/logo-dark.svg', alt: '' },
 			favicon: '/favicon.svg',
+			head,
 			social: [ { icon: 'github', label: 'GitHub', href: 'https://github.com/gentecsys/normalized-fields' } ],
 			sidebar: groups,
 			customCss: [ './src/styles/brand.css' ],
