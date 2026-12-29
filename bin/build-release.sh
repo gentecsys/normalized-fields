@@ -27,6 +27,9 @@ rsync -a --exclude-from=- "$ROOT/" "$STAGE/" <<'LIST'
 /bench
 /.gitignore
 /.gitattributes
+/.env
+/.env.*
+/.neon
 /README.md
 /.wp-env.override.json
 /.phpunit.result.cache
@@ -44,6 +47,7 @@ rsync -a --exclude-from=- "$ROOT/" "$STAGE/" <<'LIST'
 /playwright.config.js
 /playwright.compat.config.js
 /test-results
+/site
 /admin/src
 /admin/build
 /webpack.config.js

@@ -1,0 +1,24 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+import site from '../generated/site.json';
+---
+
+<Default />
+<p class="nf-footer">
+	Normalized Fields {site.version}{site.date && `, released ${site.date}`} ·
+	<a href="https://github.com/gentecsys/normalized-fields/blob/main/LICENSE">GPL v3 or later</a> ·
+	<a href="https://github.com/gentecsys/normalized-fields">GitHub</a> ·
+	<a href="https://github.com/gentecsys/normalized-fields/issues">Report a problem</a>
+</p>
+
+<style>
+	.nf-footer {
+		margin-top: 2rem;
+		color: var(--sl-color-gray-3);
+		font-size: var(--sl-text-xs);
+		text-align: center;
+	}
+	.nf-footer a {
+		color: inherit;
+	}
+</style>

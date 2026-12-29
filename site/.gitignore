@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.astro/
+.cache/
+src/generated/
+# Written by scripts/sync.mjs from the GitHub wiki. The examples are kept here.
+/src/content/docs/*
+!/src/content/docs/examples/
