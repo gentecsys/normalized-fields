@@ -11,9 +11,21 @@
 	color-scheme: dark;
 }
 
-/* Wide reference tables scroll inside their own box on small screens. */
+/* Reference tables need room; the theme's text column is 37rem. Its page frame and header follow this variable. */
+:root {
+	--sl-exquisitus-measure: 52rem;
+}
+.sl-markdown-content table {
+	font-size: 0.875em;
+}
+
+/* The name a row is about stays on one line; on small screens the table scrolls inside its own box. */
 .sl-markdown-content td code {
 	overflow-wrap: anywhere;
+}
+.sl-markdown-content td:first-child code {
+	overflow-wrap: normal;
+	white-space: nowrap;
 }
 
 /* `->` and `<=` as they are typed, not drawn as one sign. */
