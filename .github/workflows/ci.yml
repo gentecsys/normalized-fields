@@ -1,9 +1,12 @@
 name: CI
 
 on:
+  # The documentation site has its own workflow (site.yml); a change of nothing else runs no plugin checks.
   push:
     branches: [ main ]
+    paths-ignore: [ 'site/**' ]
   pull_request:
+    paths-ignore: [ 'site/**' ]
   # nf-auto-merge dispatches this on main after a merge: pushes made with GITHUB_TOKEN start no workflows.
   workflow_dispatch:
     inputs:
