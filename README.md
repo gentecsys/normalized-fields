@@ -10,7 +10,7 @@
 A standalone, ACF-compatible WordPress plugin that stores field data in typed, pivot and lookup tables instead of `wp_postmeta`.
 
 > [!NOTE]
-> **Release candidate (1.0.0-rc.1).** Test it on a staging copy of your site before you use it on a live one, and [report problems](https://github.com/gentecsys/normalized-fields/issues).
+> **Release candidate (1.0.0-rc.2).** Test it on a staging copy of your site before you use it on a live one, and [report problems](https://github.com/gentecsys/normalized-fields/issues).
 
 - Documentation: [wiki](https://github.com/gentecsys/normalized-fields/wiki)
 - Cron setup (needed for background jobs): [docs/cron.md](docs/cron.md)

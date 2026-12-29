@@ -4,7 +4,7 @@ Tags: custom fields, acf, performance, meta query, repeater
 Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.0.0-rc.1
+Stable tag: 1.0.0-rc.2
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -60,6 +60,11 @@ No. Without ACF it provides the ACF functions itself. With ACF active, ACF keeps
 They stay in the database. Only NF's own options, scheduled events and role capabilities are removed.
 
 == Changelog ==
+
+= 1.0.0-rc.2 =
+* Queries on the rows of a Series field work: `whereRow()`, the REST `row` filter and `nf.row`.
+* Fixes in front-end forms and content import.
+* Updated admin components.
 
 = 1.0.0-rc.1 =
 * First release candidate.
