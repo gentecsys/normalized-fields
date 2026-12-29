@@ -1,5 +1,5 @@
 === Normalized Fields ===
-Contributors: gentecsys
+Contributors: gentec
 Tags: custom fields, acf, performance, meta query, repeater
 Requires at least: 7.0
 Tested up to: 7.2
