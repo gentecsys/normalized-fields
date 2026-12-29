@@ -74,14 +74,23 @@ final class Facets {
 				"SELECT {$col} AS v, COUNT(*) AS c FROM " . $this->db->table( 'nfields_pivot' ) . " WHERE pivot_id = ? AND object_id IN ({$in}) AND {$col} IS NOT NULL GROUP BY {$col}",
 				array_merge( array( $pivotId ), $chunk )
 			);
-			foreach ( $rows as $r ) {
-				if ( 'm' === $slot[0] ) {
-					foreach ( $this->bits( (string) $r['v'] ) as $bit ) {
-						$out[ $bit ] = ( $out[ $bit ] ?? 0 ) + (int) $r['c'];
-					}
-					continue;
-				}
-				$out[ (int) $r['v'] ] = ( $out[ (int) $r['v'] ] ?? 0 ) + (int) $r['c'];
+			$out  = $this->fromRows( $rows, $slot, $out );
+		}
+		return $out;
+	}
+
+	/**
+	 * Counts from rows of slot value and number.
+	 *
+	 * @param array<int,array<string,mixed>> $rows Rows with `v` and `c`.
+	 * @param string                         $slot Slot.
+	 * @param array<int,int>                 $out  Counts so far.
+	 * @return array<int,int> Dictionary id or bit => count.
+	 */
+	public function fromRows( array $rows, string $slot, array $out = array() ): array {
+		foreach ( $rows as $r ) {
+			foreach ( 'm' === $slot[0] ? $this->bits( (string) $r['v'] ) : array( (int) $r['v'] ) as $value ) {
+				$out[ $value ] = ( $out[ $value ] ?? 0 ) + (int) $r['c'];
 			}
 		}
 		return $out;

@@ -261,7 +261,7 @@ final class Hybrid {
 			$spec = null === $split['args'] || null === $type ? null : $this->translator( false )->translate( $split['args'] );
 			$ids  = null;
 			if ( null !== $spec ) {
-				$full = new QuerySpec( $spec->type, $spec->subtype, Status::cases(), $spec->conditions, $spec->orders, 0, 0, $spec->masks, $spec->rows, null, $spec->groups );
+				$full = new QuerySpec( $spec->type, $spec->subtype, Status::cases(), $spec->conditions, $spec->orders, 0, 0, $spec->masks, $spec->rows, null, $spec->groups, $spec->within );
 				/**
 				 * Whether core runs a query whose SQL other plugins filter with NF's conditions in that SQL. False names the matching IDs.
 				 *
@@ -575,7 +575,7 @@ final class Hybrid {
 	 * @return QuerySpec
 	 */
 	private function limited( QuerySpec $s, array $extra, int $limit, int $offset, ?array $after = null ): QuerySpec {
-		return new QuerySpec( $s->type, $s->subtype, $s->statuses, array_merge( $s->conditions, $extra ), $s->orders, $limit, $offset, $s->masks, $s->rows, $after, $s->groups );
+		return new QuerySpec( $s->type, $s->subtype, $s->statuses, array_merge( $s->conditions, $extra ), $s->orders, $limit, $offset, $s->masks, $s->rows, $after, $s->groups, $s->within );
 	}
 
 	/**
@@ -653,7 +653,7 @@ final class Hybrid {
 			$args['order']   = $vars['order'] ?? 'DESC';
 		}
 		$s = $this->translator( is_user_logged_in() )->translate( $args );
-		return null === $s ? null : new QuerySpec( $s->type, $s->subtype, $statuses, $s->conditions, $s->orders, $s->limit, $s->offset, $s->masks, $s->rows, $s->after, $s->groups );
+		return null === $s ? null : new QuerySpec( $s->type, $s->subtype, $statuses, $s->conditions, $s->orders, $s->limit, $s->offset, $s->masks, $s->rows, $s->after, $s->groups, $s->within );
 	}
 
 	/**

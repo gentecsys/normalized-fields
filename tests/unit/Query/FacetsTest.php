@@ -168,4 +168,70 @@ final class FacetsTest extends WP_UnitTestCase {
 		$this->expectException( UnsupportedQueryException::class );
 		( new Builder( self::TYPE, $this->context ) )->facets( array( 'fcflag' ) );
 	}
+
+	/**
+	 * A SELECT on another table limits the list, the count (also after that table changes) and the facets.
+	 */
+	public function test_ids_from_another_table(): void {
+		global $wpdb;
+		if ( 'mysql' !== nfields_db()->name() ) {
+			$this->markTestSkipped( 'Needs the field tables in MySQL.' );
+		}
+		$own = $wpdb->prefix . 'nfields_test_own';
+		// phpcs:disable WordPress.DB
+		$wpdb->query( "DROP TABLE IF EXISTS {$own}" );
+		$wpdb->query( "CREATE TABLE {$own} (doc BIGINT UNSIGNED PRIMARY KEY)" );
+		$wpdb->query( "INSERT INTO {$own} VALUES ({$this->ids[0]}),({$this->ids[1]}),({$this->ids[3]}),(999999999)" );
+		$q = fn(): Builder => ( new Builder( self::TYPE, $this->context ) )->whereIdsSql( "SELECT doc FROM {$own}" )->orderBy( 'ID' );
+		$this->assertSame( array( $this->ids[0], $this->ids[1], $this->ids[3] ), $q()->ids() );
+		$this->assertSame( array( $this->ids[0], $this->ids[3] ), $q()->where( 'fcflag', 1 )->ids() );
+		$this->assertSame( 3, $q()->count() );
+		$this->assertSame(
+			array(
+				'green' => 1,
+				'red'   => 2,
+			),
+			$this->colours( $q() )
+		);
+		$wpdb->query( "DELETE FROM {$own} WHERE doc = {$this->ids[0]}" );
+		$this->assertSame( 2, $q()->count(), 'Not from a cache.' );
+		$this->assertSame( 2, $q()->countOrNull() );
+		$wpdb->query( "DROP TABLE {$own}" );
+		// phpcs:enable
+	}
+
+	/**
+	 * The matches as a SELECT give the same IDs, whatever the order and limit of the query.
+	 */
+	public function test_ids_sql(): void {
+		global $wpdb;
+		$q   = ( new Builder( self::TYPE, $this->context ) )->where( 'fccolour', 'red' )->orderBy( 'fccolour' )->limit( 1 );
+		$sql = $q->idsSql();
+		if ( 'mysql' !== nfields_db()->name() ) {
+			$this->assertNull( $sql );
+			return;
+		}
+		$ids = array_map( 'intval', $wpdb->get_col( "SELECT p.ID FROM {$wpdb->posts} p JOIN ({$sql}) m ON m.object_id = p.ID ORDER BY p.ID" ) ); // phpcs:ignore WordPress.DB
+		$this->assertSame( array( $this->ids[0], $this->ids[3], $this->ids[6], $this->ids[9] ), $ids );
+	}
+
+	/**
+	 * Only one plain SELECT is taken.
+	 *
+	 * @dataProvider wrongSql
+	 * @param string $sql SQL.
+	 */
+	public function test_ids_sql_is_checked( string $sql ): void {
+		$this->expectException( InvalidArgumentException::class );
+		( new Builder( self::TYPE, $this->context ) )->whereIdsSql( $sql );
+	}
+
+	/**
+	 * SQL that is refused.
+	 *
+	 * @return array<int,array{0:string}>
+	 */
+	public function wrongSql(): array {
+		return array( array( '1, 2, 3' ), array( 'SELECT id FROM t WHERE a = ?' ), array( "SELECT id FROM t WHERE a LIKE 'b%'" ), array( 'SELECT 1; DELETE FROM t' ) );
+	}
 }

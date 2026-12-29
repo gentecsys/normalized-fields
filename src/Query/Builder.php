@@ -114,6 +114,13 @@ final class Builder {
 	private ?array $after = null;
 
 	/**
+	 * SELECTs whose IDs limit the matches.
+	 *
+	 * @var string[]
+	 */
+	private array $within = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @param string            $target  Post type (`event`), taxonomy (`term:genre`) or `user`.
@@ -489,7 +496,7 @@ final class Builder {
 			$objects      = array() === $term_ids ? array() : get_objects_in_term( $term_ids, $taxonomy );
 			$conditions[] = new Condition( 'ID', 'in', is_array( $objects ) ? array_map( 'intval', $objects ) : array() );
 		}
-		return new QuerySpec( $this->type, $this->subtype, $this->statuses, $conditions, $this->orders, $this->limit, $this->offset, $this->masks, $this->rows, $this->after );
+		return new QuerySpec( $this->type, $this->subtype, $this->statuses, $conditions, $this->orders, $this->limit, $this->offset, $this->masks, $this->rows, $this->after, array(), $this->within );
 	}
 
 	/**
@@ -734,6 +741,34 @@ final class Builder {
 			throw new \InvalidArgumentException( 'whereRelated() needs a positive object id.' );
 		}
 		return $this->where( $field, '=', $id );
+	}
+
+	/**
+	 * Only objects whose IDs a SELECT of yours returns, for example from a table of your own plugin.
+	 *
+	 * The SQL runs as it is: never put a visitor's input in it unescaped. Lists, counts and facets then work on the
+	 * objects that match both. Counts are not cached, because NF can't see when your table changes.
+	 *
+	 * @param string $select A SELECT of one ID column, without `?` and `%`.
+	 * @return $this
+	 * @throws \InvalidArgumentException When the SQL is not a SELECT or has a placeholder.
+	 */
+	public function whereIdsSql( string $select ): self {
+		$select = trim( $select );
+		if ( 1 !== preg_match( '/^SELECT\s/i', $select ) || false !== strpbrk( $select, '?%;' ) ) {
+			throw new \InvalidArgumentException( 'whereIdsSql() needs one SELECT without placeholders.' );
+		}
+		$this->within[] = $select;
+		return $this;
+	}
+
+	/**
+	 * The matching IDs as a SELECT, to join in your own MySQL query. It has no order or limit; its column is `object_id`.
+	 *
+	 * @return string|null Null when the field tables are in PostgreSQL, or the type has no query table yet.
+	 */
+	public function idsSql(): ?string {
+		return $this->context()->idsSql( $this->toSpec() );
 	}
 
 	/**
