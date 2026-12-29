@@ -2,8 +2,6 @@
 
 NF runs long work (pivot rebuilds, backfills, verify, statistics and the ACF port) as **background jobs on WP-Cron**. NF does not use Action Scheduler. Every job runs in slices of about 15 seconds (filter `nf/jobs/budget`) and queues its next slice straight away, so **a job moves forward only as often as WP-Cron fires**. How you set up cron decides whether a 100k-post rebuild takes minutes or days.
 
-> Owner requirement: the release README and the user documentation must include these examples (PLAN.md, WP 4.10). Keep this page current whenever NF adds or changes background work.
-
 ## What NF needs
 
 | Need | Why |
