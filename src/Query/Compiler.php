@@ -139,6 +139,14 @@ final class Compiler {
 			$clauses[]    = array( $this->rowExists( $r, $rowSlots, $pivotId, $from, $p ), $p, 0.2, null, $r->series, false );
 		}
 
+		foreach ( $spec->within as $select ) {
+			if ( 'mysql' !== $this->db->name() ) {
+				throw new UnsupportedQueryException( 'whereIdsSql() needs the field tables in MySQL.' );
+			}
+			$conditions[] = 'ID';
+			$clauses[]    = array( $d->quoteIdentifier( 'object_id' ) . " IN ({$select})", array(), 0.05, null, 'ID', false );
+		}
+
 		// With statistics: most selective clause first; ties keep the caller's order. Without: caller's order.
 		$indexed = array_keys( $clauses );
 		if ( array() !== $stats ) {

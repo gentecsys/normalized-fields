@@ -33,6 +33,7 @@ final class QuerySpec {
 	 * @param RowCondition[]                      $rows       ANDed same-row conditions on Series.
 	 * @param array<int,int|string|null>|null     $after      Cursor values, one per sort column plus the id tie-break; null for none.
 	 * @param ConditionGroup[]                    $groups     ANDed groups of conditions.
+	 * @param string[]                            $within     SELECTs whose IDs limit the matches (MySQL only).
 	 */
 	public function __construct(
 		public readonly ObjectType $type,
@@ -45,6 +46,7 @@ final class QuerySpec {
 		public readonly array $masks = array(),
 		public readonly array $rows = array(),
 		public readonly ?array $after = null,
-		public readonly array $groups = array()
+		public readonly array $groups = array(),
+		public readonly array $within = array()
 	) {}
 }

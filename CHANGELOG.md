@@ -4,6 +4,10 @@ All notable changes to Normalized Fields. The format follows [Keep a Changelog](
 
 ## [Unreleased]
 
+### Added
+
+- For plugins with tables of their own: `nfields_query( … )->idsSql()` gives the matching IDs as a SELECT to join in your own query, and `->whereIdsSql( $select )` limits a query, its count and its facets to the IDs your SELECT returns. Both need the field tables in MySQL or MariaDB.
+
 ## [1.0.0] - 2026-12-29
 
 First stable version.

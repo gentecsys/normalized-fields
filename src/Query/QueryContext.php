@@ -252,7 +252,7 @@ final class QueryContext {
 	 * @return QuerySpec
 	 */
 	private static function again( QuerySpec $s, array $orders, int $limit, int $offset, ?Condition $more = null ): QuerySpec {
-		return new QuerySpec( $s->type, $s->subtype, $s->statuses, null === $more ? $s->conditions : array_merge( $s->conditions, array( $more ) ), $orders, $limit, $offset, $s->masks, $s->rows, null, $s->groups );
+		return new QuerySpec( $s->type, $s->subtype, $s->statuses, null === $more ? $s->conditions : array_merge( $s->conditions, array( $more ) ), $orders, $limit, $offset, $s->masks, $s->rows, null, $s->groups, $s->within );
 	}
 
 	/**
@@ -511,7 +511,7 @@ final class QueryContext {
 			return $hit ?? 0;
 		}
 		$least = $shown > 0 ? $spec->offset + $shown : 0;
-		$last  = CountCache::get( $live['last'] ) ?? ( new CountTable( $this->db ) )->last( $live['last'], $live['pivot'] );
+		$last  = '' === $live['key'] ? null : CountCache::get( $live['last'] ) ?? ( new CountTable( $this->db ) )->last( $live['last'], $live['pivot'] );
 		if ( null !== $last ) {
 			return max( $least, $last );
 		}
@@ -601,6 +601,9 @@ final class QueryContext {
 			}
 		}
 		$total = (int) ( $rows[0]['c'] ?? 0 );
+		if ( '' === $live['key'] ) {
+			return $total;
+		}
 		CountCache::set( $live['key'], $total );
 		CountCache::remember( $live['last'], $total );
 		( new CountTable( $this->db ) )->put( $live['last'], $live['pivot'], $live['version'], $total, $warm );
@@ -625,6 +628,20 @@ final class QueryContext {
 		$statuses = array() === $spec->statuses ? array( Status::Publish ) : $spec->statuses;
 		if ( $this->unfiltered( $spec ) && $this->pivot->countsReady( $pivotId ) ) {
 			return array( $this->pivot->counts()->count( $pivotId, array_map( static fn ( Status $s ): int => $s->value, $statuses ) ), null );
+		}
+		if ( array() !== $spec->within ) {
+			// Tables NF doesn't know decide the count, so it can't tell when a stored one is out of date.
+			return array(
+				null,
+				array(
+					'sql'     => $c->count_sql,
+					'params'  => $c->count_params,
+					'key'     => '',
+					'last'    => '',
+					'pivot'   => $pivotId,
+					'version' => 0,
+				),
+			);
 		}
 		$version = $this->pivot->writeVersion( $pivotId );
 		$key     = CountCache::key( $pivotId, $version, $c->count_sql, $c->count_params );
@@ -658,7 +675,7 @@ final class QueryContext {
 	 * @return bool
 	 */
 	private function unfiltered( QuerySpec $spec ): bool {
-		return array() === $spec->conditions && array() === $spec->masks && array() === $spec->rows && array() === $spec->groups;
+		return array() === $spec->conditions && array() === $spec->masks && array() === $spec->rows && array() === $spec->groups && array() === $spec->within;
 	}
 
 	/**
@@ -705,6 +722,7 @@ final class QueryContext {
 		$facets   = new Facets( $this->db );
 		$ready    = $this->unfiltered( $spec ) && $this->pivot->countsReady( $in['pivot'] );
 		$ids      = null;
+		$c        = null;
 		$out      = array();
 		foreach ( $fields as $name ) {
 			$slot = null;
@@ -722,12 +740,57 @@ final class QueryContext {
 			if ( $ready ) {
 				$counts = $facets->fromRollup( $in['pivot'], $codes, $slot );
 			} else {
+				if ( array() !== $spec->within ) {
+					// The matches are in the database already; counting there avoids sending every ID back and forth.
+					$c          ??= $this->compile( new QuerySpec( $spec->type, $spec->subtype, $spec->statuses, $spec->conditions, array(), 0, 0, $spec->masks, $spec->rows, null, $spec->groups, $spec->within ) );
+					$counts       = null === $c ? array() : $facets->fromRows( $this->counted( $spec, $c, $slot ), $slot );
+					$out[ $name ] = $facets->decode( $fid, $slot, $counts );
+					continue;
+				}
 				$ids  ??= $this->ids( new QuerySpec( $spec->type, $spec->subtype, $spec->statuses, $spec->conditions, array(), 0, 0, $spec->masks, $spec->rows, null, $spec->groups ) );
 				$counts = $facets->fromIds( $in['pivot'], $ids, $slot );
 			}
 			$out[ $name ] = $facets->decode( $fid, $slot, $counts );
 		}
 		return $out;
+	}
+
+	/**
+	 * Matches per slot value, counted in one statement.
+	 *
+	 * @param QuerySpec     $spec Query.
+	 * @param CompiledQuery $c    The query compiled.
+	 * @param string        $slot Pivot column.
+	 * @return array<int,array<string,mixed>> Rows with `v` and `c`; none when it takes too long.
+	 * @throws QueryTimeoutException When it takes too long inside a call that handles that itself.
+	 */
+	private function counted( QuerySpec $spec, CompiledQuery $c, string $slot ): array {
+		$col = $this->db->dialect()->quoteIdentifier( $slot );
+		$sql = (string) preg_replace( '/^SELECT COUNT\(\*\) AS c /', "SELECT {$col} AS v, COUNT(*) AS c ", $c->count_sql );
+		try {
+			return $this->cold( "{$sql} AND {$col} IS NOT NULL GROUP BY {$col}", $c->count_params );
+		} catch ( QueryTimeoutException $e ) {
+			if ( ColdWork::held() ) {
+				throw $e;
+			}
+			do_action( 'nfields/query/timeout', $spec, 'count' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+			return array();
+		}
+	}
+
+	/**
+	 * The matching IDs as a SELECT without order or limit, for use inside another MySQL query.
+	 *
+	 * @param QuerySpec $spec Query.
+	 * @return string|null Null when the field tables are not in MySQL or the type has no pivot set yet.
+	 */
+	public function idsSql( QuerySpec $spec ): ?string {
+		if ( 'mysql' !== $this->db->name() ) {
+			return null;
+		}
+		// Without the order: a sort can be answered from another table.
+		$c = $this->compile( new QuerySpec( $spec->type, $spec->subtype, $spec->statuses, $spec->conditions, array(), 0, 0, $spec->masks, $spec->rows, null, $spec->groups, $spec->within ) );
+		return null === $c ? null : $this->db->prepare( self::countedRows( $c->count_sql ), $c->count_params );
 	}
 
 	/**
