@@ -59,6 +59,19 @@ No. Without ACF it provides the ACF functions itself. With ACF active, ACF keeps
 
 They stay in the database. Only NF's own options, scheduled events and role capabilities are removed.
 
+== Source code ==
+
+The scripts in `admin/build` are built from `admin/src` with `@wordpress/scripts`. The source, the build steps and the tests are at https://github.com/gentecsys/normalized-fields. To build them: `npm ci && npm run build`.
+
+== Outside connections ==
+
+The plugin has no service, account or tracking of its own. Two optional features can connect to a server outside the site, and only after an administrator sets them up:
+
+* PostgreSQL: when the site owner configures a PostgreSQL server, field values and definitions are stored there.
+* AI features: these use WordPress's own AI client and the provider the administrator connected in WordPress. Text from the site is sent to that provider when an AI feature is used.
+
+An oEmbed field uses WordPress's own embeds, which ask the site of the embedded address (for example a video site) for its player.
+
 == Changelog ==
 
 Every change: https://github.com/gentecsys/normalized-fields/blob/main/CHANGELOG.md
