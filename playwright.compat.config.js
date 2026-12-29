@@ -6,6 +6,7 @@ module.exports = defineConfig( {
 	timeout: 180000,
 	retries: 0,
 	workers: 1,
+	fullyParallel: true, // With one worker the tests still run in turn; this lets --shard split the file.
 	reporter: 'list',
 	use: {
 		baseURL: process.env.WP_BASE_URL || 'http://localhost:8888',
