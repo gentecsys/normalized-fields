@@ -7,6 +7,8 @@
 
 declare(strict_types=1);
 
+defined( 'ABSPATH' ) || exit;
+
 // phpcs:disable WordPress.NamingConventions.ValidFunctionName, PEAR.NamingConventions.ValidClassName, Squiz.Classes.ValidClassName
 
 if ( ! class_exists( 'acf_field', false ) ) {
