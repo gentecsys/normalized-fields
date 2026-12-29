@@ -142,3 +142,5 @@ jobs:
           # The merge commit gets no push-triggered CI (GITHUB_TOKEN); run CI on main explicitly.
           gh workflow run ci.yml --repo "$REPO" --ref main
           echo "Dispatched CI on main."
+          gh workflow run site.yml --repo "$REPO" --ref main
+          echo "Dispatched the site build."

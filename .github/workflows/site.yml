@@ -10,11 +10,7 @@ on:
   gollum:
   release:
     types: [ published, edited ]
-  # Merges made with GITHUB_TOKEN start no push workflows; CI runs on main after each of them.
-  workflow_run:
-    workflows: [ CI ]
-    types: [ completed ]
-    branches: [ main ]
+  # nf-auto-merge dispatches this after a merge: pushes made with GITHUB_TOKEN start no workflows.
   workflow_dispatch:
 
 permissions:
@@ -27,7 +23,6 @@ concurrency:
 jobs:
   site:
     name: Build${{ github.event_name != 'pull_request' && ' and deploy' || '' }}
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
