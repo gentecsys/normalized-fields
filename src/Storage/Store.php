@@ -363,6 +363,7 @@ final class Store {
 	 * @return void
 	 */
 	public function forgetSavedEmpty(): void {
+		$this->sendPostponed();
 		$this->savedEmpty = array();
 		$this->present    = array();
 		$this->primed     = array();
@@ -719,8 +720,12 @@ final class Store {
 			return; // Nothing changed.
 		}
 		$row_ids = array();
+		$earlier = $this->grouped( $type, $id ) ? $this->postponed : array();
 		$this->db->transaction(
-			function () use ( $def, $type, $id, $values, &$row_ids ): void {
+			function () use ( $def, $type, $id, $values, $earlier, &$row_ids ): void {
+				foreach ( $this->merged( $type, $id, $earlier ) as $statement ) {
+					$this->db->execute( ...$statement );
+				}
 				$this->deleteRows( $def, $type, $id );
 				if ( array() === $values ) {
 					// Saved with no rows: a marker, so reads tell it from a Series never saved.
@@ -755,6 +760,7 @@ final class Store {
 				}
 			}
 		);
+		$this->postponed = array_diff_key( $this->postponed, $earlier );
 		$this->changed( $type, $id, $this->holdRows( $def, $type, $id, $values, $row_ids ) );
 	}
 
@@ -825,6 +831,7 @@ final class Store {
 			$parts[] = 'SELECT object_id, field_id FROM ' . $this->db->table( $table ) . ' WHERE object_type = ? AND object_id IN (' . $in . ')';
 			array_push( $params, $type->value, ...$ids );
 		}
+		$this->sendPostponed();
 		$out = array_fill_keys( $ids, array() );
 		foreach ( $this->db->select( implode( ' UNION ', $parts ), $params ) as $row ) {
 			$out[ (int) $row['object_id'] ][ $this->topLevelOf( (int) $row['field_id'] ) ] = true;
@@ -884,6 +891,7 @@ final class Store {
 			return;
 		}
 		if ( count( $this->primed ) + count( $todo ) > self::PRIMED_CAP ) {
+			$this->sendPostponed();
 			$this->primed = array();
 			$this->raw    = array();
 			$this->kept   = array();
@@ -1076,6 +1084,9 @@ final class Store {
 	 * @return void
 	 */
 	private function forgetObject( ObjectType $type, int $id ): void {
+		if ( $this->grouped( $type, $id ) ) {
+			$this->sendPostponed();
+		}
 		unset( $this->present[ $this->objectKey( $type, $id ) ] );
 		$this->unprime( $type, $id );
 	}
@@ -1180,6 +1191,7 @@ final class Store {
 			}
 			return $out;
 		}
+		$this->sendPostponed();
 		$sql    = 'SELECT object_id, row_id, position, value FROM ' . $this->db->table( $table ) . ' WHERE object_type = ? AND field_id = ? AND object_id IN (' . implode( ',', array_fill( 0, count( $ids ), '?' ) ) . ')';
 		$params = array_merge( array( $type->value, $field_id ), array_values( $ids ) );
 		if ( null !== $row_id ) {
@@ -1216,6 +1228,7 @@ final class Store {
 			}
 			return $out;
 		}
+		$this->sendPostponed();
 		return $this->db->select(
 			'SELECT object_id, row_id FROM ' . $this->db->table( 'nf_rows' ) . ' WHERE object_type = ? AND field_id = ? AND parent_row_id = 0 AND object_id IN (' . implode( ',', array_fill( 0, count( $ids ), '?' ) ) . ') ORDER BY object_id, row_order',
 			array_merge( array( $type->value, $field_id ), array_values( $ids ) )
@@ -1622,11 +1635,182 @@ final class Store {
 	private array $statements = array();
 
 	/**
-	 * Rows write() is storing: table, its name, field ID and database values by position.
+	 * Rows write() is storing: table, its name, field ID, database values by position, and whether the field's rows have to
+	 * go first.
 	 *
-	 * @var array<int,array{0:DataTable,1:string,2:int,3:array<int,int|string>}>
+	 * @var array<int,array{0:DataTable,1:string,2:int,3:array<int,int|string>,4:bool}>
 	 */
 	private array $writes = array();
+
+	/**
+	 * The object whose writes together() holds back.
+	 *
+	 * @var array{0:ObjectType,1:int,2:string}|null Object type, ID and its key, which names the site.
+	 */
+	private ?array $group = null;
+
+	/**
+	 * What together() holds back: "table|field ID" => table name in the database, field ID, values by position, and whether the
+	 * field's rows have to go first.
+	 *
+	 * @var array<string,array{0:string,1:int,2:array<int,int|string>,3:bool}>
+	 */
+	private array $postponed = array();
+
+	/**
+	 * Save many fields of one object with a few statements in one transaction. The writes made inside are kept in memory,
+	 * where reads through this store see them, and sent at the end; or before, when something reads the object from the
+	 * database, a query runs or the request ends early. On PostgreSQL each write is sent as it is made.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @param \Closure   $work Saves the fields.
+	 * @return mixed What it returns.
+	 */
+	public function together( ObjectType $type, int $id, \Closure $work ): mixed {
+		if ( null !== $this->group || 'mysql' !== $this->db->name() ) {
+			return $work();
+		}
+		$send = function (): void {
+			$this->sendPostponed();
+		};
+		add_action( 'nf/query/before', $send, 1, 0 ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+		add_action( 'switch_blog', $send, 1, 0 );
+		add_action( 'shutdown', $send, 0, 0 );
+		$this->group = array( $type, $id, $this->objectKey( $type, $id ) );
+		try {
+			return $work();
+		} finally {
+			try {
+				$this->sendPostponed();
+			} finally {
+				if ( $this->grouped( $type, $id ) ) {
+					ValueCache::changed( $this->db, $type, $id ); // The marker of a long save may have run out before its values were sent.
+				}
+				$this->group = null;
+				remove_action( 'nf/query/before', $send, 1 );
+				remove_action( 'switch_blog', $send, 1 );
+				remove_action( 'shutdown', $send, 0 );
+			}
+		}
+	}
+
+	/**
+	 * Whether together() holds back this object's writes.
+	 *
+	 * @param ObjectType $type Object type.
+	 * @param int        $id   Object ID.
+	 * @return bool
+	 */
+	private function grouped( ObjectType $type, int $id ): bool {
+		return null !== $this->group && $id === $this->group[1] && $this->objectKey( $type, $id ) === $this->group[2];
+	}
+
+	/**
+	 * Hold back the writes just collected. A field written twice keeps its last values.
+	 *
+	 * @return void
+	 */
+	private function postpone(): void {
+		foreach ( $this->writes as list( , $table, $field_id, $values, $replace ) ) {
+			$key                     = $table . '|' . $field_id;
+			$replace                 = $replace || ( $this->postponed[ $key ][3] ?? false );
+			$this->postponed[ $key ] = array( $this->db->table( $table ), $field_id, $values, $replace );
+		}
+	}
+
+	/**
+	 * Send what together() holds back. When the statements fail as a whole, each field is written on its own, so one
+	 * value the database refuses doesn't take the others with it.
+	 *
+	 * @return void
+	 */
+	private function sendPostponed(): void {
+		if ( array() === $this->postponed || null === $this->group ) {
+			return;
+		}
+		list( $type, $id ) = $this->group;
+		$postponed         = $this->postponed;
+		$this->postponed   = array();
+		try {
+			$this->run( $this->merged( $type, $id, $postponed ) );
+		} catch ( \Throwable ) {
+			foreach ( $postponed as $key => $write ) {
+				try {
+					$this->run( $this->merged( $type, $id, array( $key => $write ) ) );
+				} catch ( \Throwable $e ) {
+					do_action( 'nf/meta/error', $e, $this->nameOf( $write[1] ), $id ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
+				}
+			}
+			$this->changed( $type, $id );
+		}
+	}
+
+	/**
+	 * Run statements, in a transaction when there are several.
+	 *
+	 * @param array<int,array{0:string,1:array<int,int|string>}> $statements Statements.
+	 * @return void
+	 */
+	private function run( array $statements ): void {
+		if ( 1 === count( $statements ) ) {
+			$this->db->execute( ...$statements[0] );
+			return;
+		}
+		$this->db->transaction(
+			function () use ( $statements ): void {
+				foreach ( $statements as $statement ) {
+					$this->db->execute( ...$statement );
+				}
+			}
+		);
+	}
+
+	/**
+	 * Name of a field, for an error.
+	 *
+	 * @param int $fieldId Field ID.
+	 * @return string
+	 */
+	private function nameOf( int $fieldId ): string {
+		return (string) ( FieldMap::rows( $this->db )[ $fieldId ]['field_name'] ?? '' );
+	}
+
+	/**
+	 * Statements for writes held back: per table one delete, when a field had other rows, and the new rows.
+	 *
+	 * @param ObjectType                                                         $type   Object type.
+	 * @param int                                                                $id     Object ID.
+	 * @param array<string,array{0:string,1:int,2:array<int,int|string>,3:bool}> $writes Writes.
+	 * @return array<int,array{0:string,1:array<int,int|string>}>
+	 */
+	private function merged( ObjectType $type, int $id, array $writes ): array {
+		$gone = array();
+		$rows = array();
+		foreach ( $writes as list( $table, $field_id, $values, $replace ) ) {
+			if ( $replace ) {
+				$gone[ $table ][] = $field_id;
+			}
+			foreach ( $values as $position => $value ) {
+				$rows[ $table ][] = array( $type->value, $id, $field_id, 0, $position, $value );
+			}
+		}
+		$out = array();
+		foreach ( $gone as $table => $ids ) {
+			$out[] = array(
+				'DELETE FROM ' . $table . ' WHERE object_type = ? AND object_id = ? AND field_id IN (' . implode( ', ', array_fill( 0, count( $ids ), '?' ) ) . ') AND row_id = 0',
+				array( $type->value, $id, ...$ids ),
+			);
+		}
+		$marks = '(' . implode( ', ', array_fill( 0, count( self::VALUE_COLUMNS ), '?' ) ) . ')';
+		foreach ( $rows as $table => $list ) {
+			$sql = $this->db->dialect()->upsert( $table, array_slice( self::VALUE_COLUMNS, 0, 5 ), array( 'value' ) );
+			foreach ( array_chunk( $list, self::INSERT_ROWS ) as $chunk ) {
+				$out[] = array( str_replace( $marks, implode( ', ', array_fill( 0, count( $chunk ), $marks ) ), $sql ), array_merge( ...$chunk ) );
+			}
+		}
+		return $out;
+	}
 
 	/**
 	 * Run a write: collect its statements, run them (in a transaction when there are several), and keep the object's
@@ -1640,6 +1824,10 @@ final class Store {
 	 */
 	private function write( ObjectType $type, int $id, \Closure $collect ): void {
 		$this->trust( $type, $id );
+		$grouped = $this->grouped( $type, $id );
+		if ( $grouped && ! $this->isPrimed( $type, $id ) ) {
+			$this->primeMany( $type, array( $id ), false );
+		}
 		$outer            = array( $this->statements, $this->writes );
 		$this->statements = array();
 		$this->writes     = array();
@@ -1651,10 +1839,15 @@ final class Store {
 				$known = true;
 				return; // Nothing changed.
 			}
-			if ( ! $this->apply( $type, $id, $statements ) ) {
-				return; // Queued in the outbox: the pivot and listeners wait for the replay.
+			if ( $grouped && $this->isPrimed( $type, $id ) && $this->hold( $type, $id ) ) {
+				$this->postpone();
+				$known = true;
+			} else {
+				if ( ! $this->apply( $type, $id, $statements ) ) {
+					return; // Queued in the outbox: the pivot and listeners wait for the replay.
+				}
+				$known = ! $grouped && $this->isPrimed( $type, $id ) && $this->hold( $type, $id );
 			}
-			$known = $this->isPrimed( $type, $id ) && $this->hold( $type, $id );
 		} finally {
 			list( $this->statements, $this->writes ) = $outer;
 			if ( ! $known ) {
@@ -1677,6 +1870,9 @@ final class Store {
 	 * @throws \NF\Outbox\OutboxUnavailableException When an entry for the object waits and this write cannot join it.
 	 */
 	private function apply( ObjectType $type, int $id, array $statements ): bool {
+		if ( $this->grouped( $type, $id ) ) {
+			$this->sendPostponed();
+		}
 		$outbox = $this->outbox();
 		if ( null !== $outbox && $outbox->hasPending( $type->value, $id ) ) {
 			if ( $this->queue( $outbox, $type, $id, $statements, 'Waiting behind an earlier queued write.', true ) ) {
@@ -1802,9 +1998,10 @@ final class Store {
 			if ( $same ) {
 				return;
 			}
-			$this->writes[] = array( $data, $table, $def->id, $values );
+			$one            = array( 0 ) === array_keys( $values ) && array() === array_diff( array_keys( $held ), array( 0 ) );
+			$this->writes[] = array( $data, $table, $def->id, $values, ! $one );
 		}
-		if ( null !== $held && array( 0 ) === array_keys( $values ) && array() === array_diff( array_keys( $held ), array( 0 ) ) ) {
+		if ( null !== $held && $one ) {
 			$this->statement(
 				$this->db->dialect()->upsert( $this->db->table( $table ), array_slice( self::VALUE_COLUMNS, 0, 5 ), array( 'value' ) ),
 				array( ...$keys, 0, $values[0] )
@@ -1887,7 +2084,7 @@ final class Store {
 	 */
 	private function hold( ObjectType $type, int $id ): bool {
 		$okey = $this->objectKey( $type, $id );
-		foreach ( $this->writes as list( $data, $table, $field_id, $values ) ) {
+		foreach ( $this->writes as list( $data, $table, $field_id, $values, ) ) {
 			$rows = array();
 			foreach ( $values as $position => $value ) {
 				$text = self::canonical( $data, $value );
