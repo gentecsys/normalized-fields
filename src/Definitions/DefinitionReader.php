@@ -186,7 +186,7 @@ final class DefinitionReader {
 		}
 		self::forget();
 		if ( $ok ) {
-			foreach ( self::LEGACY[ $kind->value ] ?? array() as $option ) {
+			foreach ( self::LEGACY[ $kind->value ] as $option ) {
 				delete_option( $option );
 			}
 		}
@@ -430,8 +430,8 @@ final class DefinitionReader {
 	 * @return array<string,array<string,mixed>> Settings by key.
 	 */
 	private static function legacy( DefinitionKind $kind ): array {
-		$names = self::LEGACY[ $kind->value ] ?? null;
-		if ( null === $names || ( '' !== $names[1] && ! array_key_exists( $names[1], wp_load_alloptions() ) ) ) {
+		$names = self::LEGACY[ $kind->value ];
+		if ( '' !== $names[1] && ! array_key_exists( $names[1], wp_load_alloptions() ) ) {
 			return array();
 		}
 		$raw = get_option( $names[0], array() );
