@@ -7,6 +7,7 @@ All notable changes to Normalized Fields. The format follows [Keep a Changelog](
 ### Added
 
 - `nf_query( 'term:genre' )` and `nf_query( 'user' )` work: collections attached to a taxonomy or to users get their query tables. Sorting by `title` uses the term's name or the user's display name.
+- ACF's field hooks run without ACF: `acf/load_field`, `acf/load_fields`, `acf/prepare_field` and `acf/update_field`, with their `/type=`, `/name=` and `/key=` forms, and `acf/pre_update_metadata` and `acf/pre_delete_metadata`. Edit screens and `acf_form()` hide a field when `acf/prepare_field` returns false, show the value it sets, and respect `readonly` and `disabled`.
 - This changelog.
 
 ### Fixed

@@ -59,6 +59,9 @@ final class CollectionRepository {
 	 * @return bool False when the table could not be written (schema behind); the hook does not fire then.
 	 */
 	public function save( array $group, bool $notify = true ): bool {
+		if ( isset( $group['fields'] ) ) {
+			$group['fields'] = \NF\Acf\FieldHooks::update( $group['fields'] );
+		}
 		if ( ! DefinitionReader::put( DefinitionKind::Collection, (string) $group['key'], $group ) ) {
 			return false;
 		}

@@ -98,6 +98,27 @@ final class LocalRegistry {
 	private array $children = array();
 
 	/**
+	 * Fields by key after `acf/load_field`; emptied whenever a group or field is added.
+	 *
+	 * @var array<string,array<string,mixed>|false>
+	 */
+	private array $loaded = array();
+
+	/**
+	 * Keys whose `acf/load_field` callbacks are running.
+	 *
+	 * @var array<string,true>
+	 */
+	private array $loading = array();
+
+	/**
+	 * How often a field was handed out unfiltered because its callbacks were still running.
+	 *
+	 * @var int
+	 */
+	private int $unfiltered = 0;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param \Closure|null $stored Stored field groups to load on init: fn(): array. Defaults to the database and acf-json.
@@ -221,6 +242,7 @@ final class LocalRegistry {
 			$field
 		);
 		$this->children       = array();
+		$this->loaded         = array();
 		$field['_name']       = $field['name'];
 		$field['local']       = 'php';
 		$field['_valid']      = 1;
@@ -246,6 +268,7 @@ final class LocalRegistry {
 	 */
 	private function removeChildren( string $owner ): void {
 		$this->children = array();
+		$this->loaded   = array();
 		foreach ( $this->childKeys( $owner ) as $key ) {
 			$this->removeChildren( $key );
 			if ( ( $this->aliases[ (string) $this->fields[ $key ]['name'] ] ?? null ) === $key ) {
@@ -423,5 +446,73 @@ final class LocalRegistry {
 			$field['sub_fields'] = $this->fields( (string) $field['key'] );
 		}
 		return $field;
+	}
+
+	/**
+	 * A field by key or name after `acf/load_field`, as ACF's `acf_get_field()` returns it. The callbacks run once per
+	 * field and request; one that asks for its own field gets the registered definition. What NF stores, exports and
+	 * plans query columns from is field() and fields(), so settings a callback adds never end up there.
+	 *
+	 * @param string $selector Field key or name.
+	 * @return array<string,mixed>|false
+	 */
+	public function loaded( string $selector ): array|false {
+		$key = isset( $this->fields[ $selector ] ) ? $selector : ( $this->aliases[ $selector ] ?? '' );
+		if ( isset( $this->loaded[ $key ] ) ) {
+			return $this->loaded[ $key ];
+		}
+		$field = $this->fields[ $key ] ?? null;
+		if ( null === $field ) {
+			return false;
+		}
+		if ( isset( $this->loading[ $key ] ) ) {
+			++$this->unfiltered;
+			return $this->field( $key );
+		}
+		$before                = $this->unfiltered;
+		$this->loading[ $key ] = true;
+		try {
+			$field = $this->runLoad( $key, $field );
+		} finally {
+			unset( $this->loading[ $key ] );
+		}
+		// Built from an unfinished field (an outer callback asked for this one): used now, worked out again later.
+		$partial = $this->unfiltered > $before && array() !== $this->loading;
+		if ( ! $partial ) {
+			$this->loaded[ $key ] = $field;
+		}
+		return $field;
+	}
+
+	/**
+	 * Run the `acf/load_field` callbacks of one field, its sub-fields first.
+	 *
+	 * @param string              $key   Field key.
+	 * @param array<string,mixed> $field Registered field.
+	 * @return array<string,mixed>|false
+	 */
+	private function runLoad( string $key, array $field ): array|false {
+		if ( in_array( $field['type'], self::CONTAINERS, true ) ) {
+			$field['sub_fields'] = $this->loadedFields( $key );
+		}
+		return FieldHooks::load( $field );
+	}
+
+	/**
+	 * Direct child fields of a group or container field after `acf/load_field`, as ACF's `acf_get_fields()` returns them.
+	 *
+	 * @param string $owner Group or field key.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function loadedFields( string $owner ): array {
+		$out = array();
+		foreach ( $this->fields( $owner ) as $field ) {
+			$field = $this->loaded( (string) $field['key'] );
+			if ( false !== $field ) {
+				$out[] = $field;
+			}
+		}
+		$parent = $this->groups[ $owner ] ?? $this->fields[ $owner ] ?? array( 'key' => $owner );
+		return array_values( array_filter( (array) apply_filters( 'acf/load_fields', $out, $parent ), 'is_array' ) ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores
 	}
 }

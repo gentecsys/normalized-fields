@@ -105,6 +105,8 @@ export default function EditForm( {
 	// Keys of the fields the AI filled and the editor has not touched since.
 	const [ filled, setFilled ] = useState( [] );
 	const initial = useRef( {} );
+	// The values the form opened with; they differ from the saved ones where PHP code filled a field in.
+	const opened = useRef( {} );
 	const live = useRef( { form: null, values: {} } );
 	const base = `/nf/v1/admin/objects/${ type }/${ id }`;
 	const query = menu > 0 ? `?menu=${ menu }` : '';
@@ -113,13 +115,18 @@ export default function EditForm( {
 		apiFetch( { path: `${ base }/form${ query }` } )
 			.then( ( res ) => {
 				const start = {};
+				const shown = {};
 				const typed = {};
 				for ( const collection of res.collections ) {
 					for ( const field of collection.fields ) {
-						start[ field.key ] = startValue(
+						shown[ field.key ] = startValue(
 							field,
 							res.values?.[ field.key ]
 						);
+						start[ field.key ] =
+							res.stored && field.key in res.stored
+								? startValue( field, res.stored[ field.key ] )
+								: shown[ field.key ];
 						if ( refused && field.key in refused.values ) {
 							typed[ field.key ] = startValue(
 								field,
@@ -129,8 +136,9 @@ export default function EditForm( {
 					}
 				}
 				initial.current = start;
+				opened.current = shown;
 				setForm( res );
-				setValues( { ...start, ...typed } );
+				setValues( { ...shown, ...typed } );
 				setErrors( refused?.errors ?? {} );
 			} )
 			.catch( ( e ) => setLoadError( e.message ) );
@@ -322,7 +330,7 @@ export default function EditForm( {
 				answer &&
 				! answer.querySelector( 'wp_error' )
 			) {
-				setValues( { ...initial.current } );
+				setValues( { ...opened.current } );
 				setErrors( {} );
 				setRound( ( n ) => n + 1 );
 			}

@@ -108,7 +108,7 @@ final class QueryContext {
 			if ( null !== $this->typeOf ) {
 				$type = (string) ( $this->typeOf )( $key );
 			} else {
-				$f    = function_exists( 'acf_get_field' ) ? acf_get_field( $key ) : null;
+				$f    = \NF\Plugin::registeredField( $key );
 				$type = is_array( $f ) ? (string) ( $f['type'] ?? '' ) : '';
 			}
 			$this->acfTypes[ $key ] = $type;

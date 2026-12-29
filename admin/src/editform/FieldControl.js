@@ -19,6 +19,7 @@ import {
 	inputToDate,
 	inputToDateTime,
 	inputToTime,
+	isLocked,
 	isMultiple,
 	isSupported,
 	timeToInput,
@@ -396,7 +397,13 @@ export default function FieldControl( {
 				filled ? ' nf-edit-field--filled' : ''
 			}` }
 		>
-			{ control }
+			{ isLocked( field ) ? (
+				<fieldset className="nf-edit-field__locked" disabled>
+					{ control }
+				</fieldset>
+			) : (
+				control
+			) }
 			{ filled && (
 				<p className="nf-edit-field__filled">
 					{ __(

@@ -95,7 +95,7 @@ final class BlockEditor {
 			$out[] = array(
 				'key'    => (string) $group['key'],
 				'title'  => (string) ( $group['title'] ?? '' ),
-				'fields' => CollectionSanitizer::forDisplay( $this->registry->fields( (string) $group['key'] ) ),
+				'fields' => CollectionSanitizer::forDisplay( $this->registry->loadedFields( (string) $group['key'] ) ),
 			);
 		}
 		return $out;

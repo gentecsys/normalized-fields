@@ -22,6 +22,7 @@ import {
 	toIds,
 	toOption,
 } from './controlHelpers';
+import { isLocked } from './formHelpers';
 
 /**
  * Selected IDs as a list, whatever the field holds.
@@ -668,6 +669,7 @@ export function RichTextControl( {
 		const start = () =>
 			editor.initialize( id, {
 				tinymce: tabs !== 'text' && {
+					readonly: isLocked( field ) ? 1 : 0,
 					toolbar1:
 						'bold,italic,underline,bullist,numlist,link,unlink,undo,redo',
 					setup: ( ed ) => {
@@ -683,7 +685,8 @@ export function RichTextControl( {
 					},
 				},
 				quicktags: tabs !== 'visual',
-				mediaButtons: Number( field.media_upload ) !== 0,
+				mediaButtons:
+					Number( field.media_upload ) !== 0 && ! isLocked( field ),
 			} );
 		// Moving the control in the page (a menu item or a row reordered) reloads the editor's iframe empty: build the
 		// editor again from the text kept in the textarea.

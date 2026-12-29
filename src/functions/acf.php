@@ -67,7 +67,7 @@ if ( ! function_exists( 'acf_get_fields' ) ) {
 	 */
 	function acf_get_fields( $owner = false ) {
 		$key = is_array( $owner ) ? (string) ( $owner['key'] ?? '' ) : ( is_string( $owner ) ? $owner : '' );
-		return '' === $key ? false : \NF\Plugin::localRegistry()->fields( $key );
+		return '' === $key ? false : \NF\Plugin::localRegistry()->loadedFields( $key );
 	}
 }
 
@@ -79,7 +79,7 @@ if ( ! function_exists( 'acf_get_field' ) ) {
 	 * @return array<string,mixed>|false
 	 */
 	function acf_get_field( $selector = '' ) {
-		return is_string( $selector ) && '' !== $selector ? \NF\Plugin::localRegistry()->field( $selector ) : false;
+		return is_string( $selector ) && '' !== $selector ? \NF\Plugin::localRegistry()->loaded( $selector ) : false;
 	}
 }
 

@@ -40,7 +40,7 @@ class AcfSource {
 			if ( ! is_array( $group ) ) {
 				continue;
 			}
-			$group['fields'] = array_values( array_filter( (array) acf_get_fields( $group ), 'is_array' ) );
+			$group['fields'] = array_values( array_filter( \NF\Plugin::registeredFields( $group ), 'is_array' ) );
 			$out[]           = $group;
 		}
 		return $out;

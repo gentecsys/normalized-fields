@@ -106,7 +106,7 @@ final class Plugin {
 		return self::$sorter ??= new Storage\RowSorter(
 			null,
 			static function ( string $key ): ?Storage\RowSortRule {
-				$field = function_exists( 'acf_get_field' ) ? acf_get_field( $key ) : null;
+				$field = self::registeredField( $key );
 				return is_array( $field ) && is_array( $field['nf_sort'] ?? null ) ? Storage\RowSortRule::fromArray( $field['nf_sort'] ) : null;
 			}
 		);
@@ -462,7 +462,7 @@ final class Plugin {
 				// Walk up the parent chain to the collection (group) key.
 				$i = 0;
 				while ( $i++ < 10 && '' !== $key && ! str_starts_with( $key, 'group_' ) ) {
-					$field  = function_exists( 'acf_get_field' ) ? acf_get_field( $key ) : self::localRegistry()->field( $key );
+					$field  = self::registeredField( $key );
 					$parent = is_array( $field ) ? ( $field['parent'] ?? '' ) : '';
 					// Database fields carry the parent's post ID; its post_name is the key.
 					$key = is_int( $parent ) || ( is_string( $parent ) && ctype_digit( $parent ) ) ? (string) get_post_field( 'post_name', (int) $parent ) : (string) $parent;
@@ -637,6 +637,34 @@ final class Plugin {
 	}
 
 	/**
+	 * A field as it was registered, without the `acf/load_field` callbacks NF runs for templates and forms (ACF, when
+	 * active, always runs its own).
+	 *
+	 * @param string $key Field key or name.
+	 * @return array<string,mixed>|false
+	 */
+	public static function registeredField( string $key ): array|false {
+		if ( self::standalone() || ! function_exists( 'acf_get_field' ) ) {
+			return self::localRegistry()->field( $key );
+		}
+		$field = acf_get_field( $key );
+		return is_array( $field ) ? $field : false;
+	}
+
+	/**
+	 * Top-level fields of a collection as they were registered (see registeredField()).
+	 *
+	 * @param array<string,mixed>|string $group Collection or its key.
+	 * @return array<int,mixed>
+	 */
+	public static function registeredFields( array|string $group ): array {
+		if ( self::standalone() || ! function_exists( 'acf_get_fields' ) ) {
+			return self::localRegistry()->fields( is_array( $group ) ? (string) ( $group['key'] ?? '' ) : $group );
+		}
+		return (array) acf_get_fields( $group );
+	}
+
+	/**
 	 * Raw meta helpers.
 	 *
 	 * @return Acf\Metadata
@@ -750,7 +778,7 @@ final class Plugin {
 				if ( array() !== $only && ! in_array( (string) ( $group['key'] ?? '' ), $only, true ) ) {
 					continue;
 				}
-				foreach ( (array) acf_get_fields( $group ) as $field ) {
+				foreach ( self::registeredFields( $group ) as $field ) {
 					$out[] = $field;
 				}
 			}

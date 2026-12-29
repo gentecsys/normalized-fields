@@ -217,7 +217,7 @@ final class BackFill {
 		if ( null !== $this->fieldsOf ) {
 			return (array) ( $this->fieldsOf )( $collection );
 		}
-		return function_exists( 'acf_get_fields' ) ? (array) acf_get_fields( $collection ) : array();
+		return \NF\Plugin::registeredFields( $collection );
 	}
 
 	/**
