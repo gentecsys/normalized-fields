@@ -92,7 +92,10 @@ export function buildChecks( health ) {
 			text:
 				sprintf(
 					/* translators: %d: schema version number. */
-					__( 'Schema version %d is installed.', 'normalized-fields' ),
+					__(
+						'Schema version %d is installed.',
+						'normalized-fields'
+					),
 					schema.installed
 				) + definitionsNote( definitions ),
 		} );
