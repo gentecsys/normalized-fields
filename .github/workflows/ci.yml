@@ -1,12 +1,10 @@
 name: CI
 
 on:
-  # The documentation site has its own workflow (site.yml); a change of nothing else runs no plugin checks.
   push:
     branches: [ main ]
     paths-ignore: [ 'site/**' ]
   pull_request:
-    paths-ignore: [ 'site/**' ]
   # nf-auto-merge dispatches this on main after a merge: pushes made with GITHUB_TOKEN start no workflows.
   workflow_dispatch:
     inputs:
@@ -25,8 +23,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The documentation site has its own workflow (site.yml). A pull request that changes only site/ skips every job here;
+  # skipped jobs count as passed for the checks main requires, which a workflow that never starts would leave waiting.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      plugin: ${{ steps.files.outputs.plugin }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          plugin=true
+          if [ "$EVENT" = "pull_request" ]; then
+            # Both names of a moved file count.
+            files=$(gh api --paginate "repos/$REPO/pulls/$NUMBER/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
+            if [ -n "$files" ] && ! grep -qv '^site/' <<<"$files"; then plugin=false; fi
+          fi
+          echo "plugin=$plugin" | tee -a "$GITHUB_OUTPUT"
+
   lint:
     name: PHPCS + PHPStan
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -41,6 +68,8 @@ jobs:
 
   test:
     name: PHP ${{ matrix.php }} / WP ${{ matrix.wp }} / ${{ matrix.db }}
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -79,6 +108,8 @@ jobs:
 
   timber:
     name: Timber ${{ matrix.timber }} / PHP ${{ matrix.php }}
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -122,6 +153,8 @@ jobs:
 
   e2e-admin:
     name: Admin e2e (Playwright) / WP ${{ matrix.wp }}
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -162,6 +195,8 @@ jobs:
 
   compat-run:
     name: Compatibility run (free plugins)
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     # Not required for merge until it has been green ten times.
@@ -196,6 +231,8 @@ jobs:
 
   differential:
     name: Differential (PHP ${{ matrix.php }}, Timber ${{ matrix.timber }})
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -257,6 +294,8 @@ jobs:
 
   differential-pgsql:
     name: Differential, NF on PostgreSQL ${{ matrix.pg }}
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -318,6 +357,8 @@ jobs:
 
   pgsql-schema:
     name: PostgreSQL schema and migrations (${{ matrix.pg }})
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -358,6 +399,8 @@ jobs:
 
   bench-spike:
     name: Spike benchmark (10k posts, ACF meta vs NF pivot)
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -403,6 +446,8 @@ jobs:
 
   bench-perf:
     name: ACF vs NF (10k posts, whole queries, field reads and a save)
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     services:
@@ -534,6 +579,8 @@ jobs:
 
   release-build:
     name: Release zip builds
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

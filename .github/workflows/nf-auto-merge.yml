@@ -5,7 +5,7 @@
 #   - it carries the label `nf:ready` (added by the daily agent after a clean review)
 #   - every check run on the head commit has finished with success, skipped or neutral
 #   - every check named in REQUIRED_CHECKS below is among them and succeeded; a PR that changes only site/ needs the
-#     site build instead, since CI does not run for it
+#     site build instead, since CI skips its jobs for it
 #   - the head commit is the one that was checked (no newer push since)
 #
 # After a merge it deletes the wp/* branch and starts CI on main: a merge made with GITHUB_TOKEN
