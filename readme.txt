@@ -16,10 +16,29 @@ Normalized Fields stores custom field values in typed tables with proper indexes
 
 It works on its own, or next to Advanced Custom Fields or Secure Custom Fields while you move a site over.
 
+= How fast =
+
+100,000 posts with 6.6 million `wp_postmeta` rows, against ACF with the extra indexes that performance plugins add:
+
+* Filter on price, capacity, category and dates, with total: 575 ms with ACF, 24.4 ms with Normalized Fields
+* Reverse relationship: 417 ms with ACF, 0.8 ms with Normalized Fields
+* Repeater rows by date and time: 2,478 ms with ACF, 0.8 ms with Normalized Fields
+
+These are query times. Reading the fields of one post takes about as long as in ACF: the gain is in lists, filters and repeaters. [Full results and method](https://normalized-fields.com/performance-and-benchmarks/).
+
+= Features =
+
 * Field groups, options pages, post types and taxonomies in the admin
+* Move from ACF one field group at a time: scan, copy, verify, switch, and switch back if you need to
+* A query builder with facets, reverse relationships and conditions on the same repeater row
+* REST API, block bindings, Query Loop filters and Timber 2
 * Filters and sorting on field values without joins on `wp_postmeta`
 * Values can be kept in PostgreSQL instead of the WordPress database
 * Uses a persistent object cache (Redis or Memcached) when the site has one
+
+Flexible content fields are not supported.
+
+[Documentation](https://normalized-fields.com) | [Examples](https://normalized-fields.com/examples/) | [Source code](https://github.com/gentecsys/normalized-fields)
 
 == Installation ==
 
@@ -54,6 +73,30 @@ Hosts such as Pantheon run cron once an hour, which is too slow: call `wp-cron.p
 = Does it need ACF? =
 
 No. Without ACF it provides the ACF functions itself. With ACF active, ACF keeps its own.
+
+= Do I have to change my theme? =
+
+No. Themes keep calling `get_field()`, `have_rows()`, `the_sub_field()` and `acf_add_local_field_group()`.
+
+= How do I move a site from ACF? =
+
+Activate Normalized Fields next to ACF on a staging copy, then scan, copy and verify the values on the Tools screen. Each field group switches over separately. The steps are in [the migration guide](https://normalized-fields.com/migrating-from-acf/).
+
+= Is flexible content supported? =
+
+No, by design: blocks cover that pattern now. The scan reports field groups that use it, and they are skipped.
+
+= Will WP_Query with a meta_query get faster? =
+
+Yes, for the field groups you have switched over. The results and pagination stay the same.
+
+= Do I need Redis, WP-CLI or PostgreSQL? =
+
+No, all three are optional.
+
+= Does it work on multisite? =
+
+Yes. Every site has its own tables. User fields are shared across the network, as in ACF.
 
 = What happens to my values when I delete the plugin? =
 
