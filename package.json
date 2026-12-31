@@ -43,6 +43,13 @@
 		},
 		"@wordpress/env": {
 			"rimraf": "^6.1.6"
+		},
+		"katex": "^0.18.2",
+		"@php-wasm/node": {
+			"ws": "^8.23.4"
+		},
+		"@php-wasm/xdebug-bridge": {
+			"ws": "^8.23.4"
 		}
 	}
 }
