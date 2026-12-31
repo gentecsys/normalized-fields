@@ -1,6 +1,6 @@
 {
 	"name": "gentecsys/normalized-fields",
-	"description": "NF: ACF-compatible custom fields stored in typed, pivot and lookup tables.",
+	"description": "ACF-compatible custom fields for WordPress, stored in typed, indexed tables instead of wp_postmeta, so filters and repeater queries stay fast on large sites.",
 	"type": "wordpress-plugin",
 	"license": "GPL-3.0-or-later",
 	"require": {
