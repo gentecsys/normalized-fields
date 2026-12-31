@@ -55,3 +55,10 @@ test( 'names used by code blocks', () => {
 	assert.deepEqual( lib.names( bash ), [ [ 'command', 'upgrade' ] ] );
 	assert.equal( bash.line, 7 );
 } );
+
+test( 'screenshots become local files', () => {
+	const url = 'https://raw.githubusercontent.com/gentecsys/normalized-fields/main/.wordpress-org/screenshot-1.png';
+	const out = lib.screenshots( `[![The list](${ url })](${ url })`, ( f ) => f === 'screenshot-1.png' );
+	assert.equal( out, `[![The list](../../generated/screenshots/screenshot-1.png)](${ url })` );
+	assert.throws( () => lib.screenshots( `![x](${ url })`, () => false ), /not in \.wordpress-org/ );
+} );

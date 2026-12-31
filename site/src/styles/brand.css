@@ -56,3 +56,18 @@ kbd {
 .social-icons::after {
 	display: none;
 }
+
+/* Screenshots: two next to each other, one below the other on small screens. */
+.sl-markdown-content > p:has(> a > img) {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+	gap: 1rem;
+	max-width: none;
+}
+.sl-markdown-content > p > a > img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border: 1px solid var(--sl-color-gray-5);
+	border-radius: 0.5rem;
+}
