@@ -3,6 +3,7 @@ dist/
 .astro/
 .cache/
 src/generated/
-# Written by scripts/sync.mjs from the GitHub wiki. The examples are kept here.
+# Written by scripts/sync.mjs from the GitHub wiki. The examples and articles are kept here.
 /src/content/docs/*
 !/src/content/docs/examples/
+!/src/content/docs/articles/
