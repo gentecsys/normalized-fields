@@ -7,7 +7,7 @@ import { blocks, names } from './lib.mjs';
 
 const SITE = join( dirname( fileURLToPath( import.meta.url ) ), '..' );
 const SRC = join( SITE, '../src' );
-const DIR = join( SITE, 'src/content/docs/examples' );
+const DOCS = join( SITE, 'src/content/docs' );
 
 const source = readdirSync( SRC, { recursive: true } )
 	.filter( ( f ) => f.endsWith( '.php' ) )
@@ -24,8 +24,9 @@ const exists = {
 
 let count = 0;
 const problems = [];
-for ( const file of readdirSync( DIR ).filter( ( f ) => f.endsWith( '.md' ) ) ) {
-	for ( const block of blocks( readFileSync( join( DIR, file ), 'utf8' ) ) ) {
+const files = [ 'examples', 'articles' ].flatMap( ( d ) => readdirSync( join( DOCS, d ) ).filter( ( f ) => f.endsWith( '.md' ) ).map( ( f ) => join( d, f ) ) );
+for ( const file of files ) {
+	for ( const block of blocks( readFileSync( join( DOCS, file ), 'utf8' ) ) ) {
 		count++;
 		if ( block.lang === 'php' ) {
 			const run = spawnSync( 'php', [ '-l' ], { input: block.code, encoding: 'utf8' } );
@@ -47,4 +48,4 @@ if ( problems.length ) {
 	console.error( problems.join( '\n' ) );
 	process.exit( 1 );
 }
-console.log( `${ count } code blocks in the examples are valid.` );
+console.log( `${ count } code blocks in the examples and articles are valid.` );

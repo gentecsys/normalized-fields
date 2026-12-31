@@ -8,6 +8,7 @@ const site = JSON.parse( readFileSync( new URL( './src/generated/site.json', imp
 const groups = site.groups.map( ( g ) => ( { label: g.label, items: g.pages } ) );
 // The examples come right after the first group of the wiki's own sidebar.
 groups.splice( 1, 0, { label: 'Examples', items: [ { autogenerate: { directory: 'examples' } } ] } );
+groups.push( { label: 'Articles', items: [ { autogenerate: { directory: 'articles' } } ] } );
 
 // The picture link previews show; the address must be absolute.
 const image = 'https://normalized-fields.com/og.png';
