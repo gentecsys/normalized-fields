@@ -24,6 +24,14 @@
 
 Query times on MariaDB 10.11, 2 vCPU, warm cache, median of 7 runs. Reading the fields of one post takes about as long as in ACF: the gain is in lists, filters and repeaters. [Full results and method](https://normalized-fields.com/performance-and-benchmarks/), and [how to run it yourself](https://normalized-fields.com/contributing/#benchmarks).
 
+## Screenshots
+
+| Build field groups | Edit repeater rows |
+| --- | --- |
+| ![The field builder with the fields of an events field group](.wordpress-org/screenshot-2.png) | ![Session rows on the edit screen of an event](.wordpress-org/screenshot-3.png) |
+| **All field groups** | **Health** |
+| ![The list of field groups](.wordpress-org/screenshot-1.png) | ![Database, background jobs and query columns on the Health screen](.wordpress-org/screenshot-6.png) |
+
 ## What you get
 
 - **Your theme code stays.** The ACF functions and field hooks work with or without ACF installed, and `WP_Query` with a `meta_query` reads the new tables.

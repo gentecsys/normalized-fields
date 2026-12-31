@@ -102,6 +102,15 @@ Yes. Every site has its own tables. User fields are shared across the network, a
 
 They stay in the database. Only NF's own options, scheduled events and role capabilities are removed.
 
+== Screenshots ==
+
+1. All field groups, called collections, with where they are shown and what holds their values.
+2. The field builder.
+3. Repeater rows on the edit screen of a post.
+4. Post types.
+5. Import and export on the Tools screen.
+6. The Health screen: database, background jobs and fast query columns.
+
 == Source code ==
 
 The scripts in `admin/build` are built from `admin/src` with `@wordpress/scripts`. The source, the build steps and the tests are at https://github.com/gentecsys/normalized-fields. To build them: `npm ci && npm run build`.
