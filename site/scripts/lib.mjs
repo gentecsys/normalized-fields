@@ -51,6 +51,22 @@ export function links( markdown, known ) {
 	);
 }
 
+/**
+ * Pictures the wiki takes from the repository's .wordpress-org folder, as local files, which Astro resizes. `has` tells
+ * whether a file exists; a missing one is an error. Links to the full picture stay.
+ */
+export function screenshots( markdown, has ) {
+	return markdown.replace(
+		/(!\[[^\]]*\]\()https:\/\/raw\.githubusercontent\.com\/gentecsys\/normalized-fields\/main\/\.wordpress-org\/([\w.-]+)\)/g,
+		( all, start, file ) => {
+			if ( ! has( file ) ) {
+				throw new Error( `The wiki shows a picture that is not in .wordpress-org: ${ file }` );
+			}
+			return `${ start }../../generated/screenshots/${ file })`;
+		}
+	);
+}
+
 /** Split off the first `# Heading`, which Starlight takes from the frontmatter. */
 export function heading( markdown, fallback ) {
 	const found = markdown.match( /^\s*# (.+)\n+/ );

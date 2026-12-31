@@ -1,7 +1,7 @@
 // Write the wiki pages, the version and the sidebar into the site. Runs before every build.
 // NFIELDS_WIKI_DIR: use this copy of the wiki instead of cloning it. GITHUB_TOKEN: optional, for the releases request.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as lib from './lib.mjs';
@@ -10,6 +10,7 @@ const SITE = join( dirname( fileURLToPath( import.meta.url ) ), '..' );
 const REPO = 'gentecsys/normalized-fields';
 const DOCS = join( SITE, 'src/content/docs' );
 const GENERATED = join( SITE, 'src/generated' );
+const PICTURES = join( SITE, '../.wordpress-org' );
 
 function wiki() {
 	if ( process.env.NFIELDS_WIKI_DIR ) {
@@ -67,12 +68,16 @@ for ( const f of readdirSync( DOCS ) ) {
 	}
 }
 rmSync( GENERATED, { recursive: true, force: true } );
-mkdirSync( GENERATED, { recursive: true } );
+mkdirSync( join( GENERATED, 'screenshots' ), { recursive: true } );
+const pictures = readdirSync( PICTURES ).filter( ( f ) => f.endsWith( '.png' ) );
+for ( const f of pictures ) {
+	copyFileSync( join( PICTURES, f ), join( GENERATED, 'screenshots', f ) );
+}
 
 for ( const name of names ) {
 	const slug = lib.slugOf( name );
 	const { title, body } = lib.heading( read( name ), lib.titleOf( name ) );
-	let text = lib.links( lib.callouts( body ), known );
+	let text = lib.screenshots( lib.links( lib.callouts( body ), known ), ( f ) => pictures.includes( f ) );
 	const editUrl = `https://github.com/${ REPO }/wiki/${ name }/_edit`;
 	if ( slug === 'home' ) {
 		// The banner says what the callout says; the hero says what the first paragraph says.
