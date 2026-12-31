@@ -113,6 +113,26 @@ describe( 'Series values', () => {
 		assert.equal( rowSummary( series, {} ), '' );
 	} );
 
+	it( 'shows dates and times in the display format', () => {
+		const title = ( type, format, value ) =>
+			rowSummary(
+				{ sub_fields: [ { key: 'd', type, display_format: format } ] },
+				{ d: value }
+			);
+		assert.equal(
+			title( 'date_picker', 'd M Y', '20270417' ),
+			'17 Apr 2027'
+		);
+		assert.equal( title( 'date_picker', '', '20270417' ), '17/04/2027' );
+		assert.equal(
+			title( 'date_time_picker', 'd M Y H:i', '2027-04-17 18:30:00' ),
+			'17 Apr 2027 18:30'
+		);
+		assert.equal( title( 'time_picker', 'H:i', '18:30:00' ), '18:30' );
+		assert.equal( title( 'date_picker', 'd M Y', 'soon' ), 'soon' );
+		assert.equal( title( 'text', '', '20270417' ), '20270417' );
+	} );
+
 	it( 'pages long Series', () => {
 		assert.deepEqual( pageBounds( 45, 1, 20 ), {
 			pages: 3,

@@ -4,7 +4,7 @@ Tags: custom fields, meta query, repeater, performance, postgresql
 Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPL-3.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -118,6 +118,10 @@ An oEmbed field uses WordPress's own embeds, which ask the site of the embedded 
 == Changelog ==
 
 Every change: https://github.com/gentecsys/normalized-fields/blob/main/CHANGELOG.md
+
+= 1.1.0 =
+* Headings of repeater rows show dates and times in the field's display format.
+* For plugins with their own MySQL or MariaDB tables: `idsSql()` and `whereIdsSql()` join field queries with them.
 
 = 1.0.0 =
 * First stable version.
