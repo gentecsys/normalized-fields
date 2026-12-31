@@ -18,6 +18,7 @@ rm -rf "$JS/admin/build"
 rsync -a --exclude-from=- "$ROOT/" "$STAGE/" <<'LIST'
 /.git
 /.github
+/.wordpress-org
 /.claude
 /.wp-env.json
 /bin
