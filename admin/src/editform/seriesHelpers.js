@@ -6,6 +6,8 @@
  * rows move; {@link stripIds} removes it before values are compared or sent.
  */
 
+import { displayText } from './dateDisplay.js';
+
 /** Client-only row identity, never sent to the server. */
 export const ROW_ID = '__nfRow';
 
@@ -235,7 +237,8 @@ export function canRemove( field, count ) {
 }
 
 /**
- * Text shown in a row's header: the collapsed-title sub-field's value when set, else nothing.
+ * Text shown in a row's header: the collapsed-title sub-field's value when set, else the first text. Dates and times are
+ * in the field's display format.
  *
  * @param {Object} field Series definition.
  * @param {Object} row   Row.
@@ -256,7 +259,9 @@ export function rowSummary( field, row ) {
 		return '';
 	}
 	const v = row?.[ pick.key ];
-	const text = Array.isArray( v ) ? v.join( ', ' ) : String( v ?? '' );
+	const text = Array.isArray( v )
+		? v.join( ', ' )
+		: displayText( pick, v ) || String( v ?? '' );
 	const clean = text.replace( /<[^>]*>/g, '' ).trim();
 	return clean.length > 60 ? `${ clean.slice( 0, 59 ) }…` : clean;
 }

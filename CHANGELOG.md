@@ -4,9 +4,15 @@ All notable changes to Normalized Fields. The format follows [Keep a Changelog](
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-31
+
 ### Added
 
 - For plugins with tables of their own: `nfields_query( … )->idsSql()` gives the matching IDs as a SELECT to join in your own query, and `->whereIdsSql( $select )` limits a query, its count and its facets to the IDs your SELECT returns. Both need the field tables in MySQL or MariaDB.
+
+### Fixed
+
+- The heading of a repeater row shows a date or time in the field's display format (`17 Apr 2027`), not as stored (`20270417`).
 
 ## [1.0.0] - 2026-12-29
 
@@ -66,7 +72,8 @@ First release candidate:
 - REST API, Block Bindings, Query Loop filters, ACF Blocks and Timber 2.
 - PostgreSQL 15 to 18 as an optional home for the field tables.
 
-[Unreleased]: https://github.com/gentecsys/normalized-fields/compare/v1.0.0...main
+[Unreleased]: https://github.com/gentecsys/normalized-fields/compare/v1.1.0...main
+[1.1.0]: https://github.com/gentecsys/normalized-fields/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/gentecsys/normalized-fields/compare/v1.0.0-rc.2...v1.0.0
 [1.0.0-rc.2]: https://github.com/gentecsys/normalized-fields/compare/v1.0.0-rc.1...v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/gentecsys/normalized-fields/releases/tag/v1.0.0-rc.1
