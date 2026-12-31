@@ -188,7 +188,7 @@ The price is that you own the copy. Fill the table once for the events you alrea
 
 MariaDB 10.11 in Docker on an M2 Pro laptop, all data in memory, medians of two separate test runs. A small server is slower, and so is a database that doesn't fit in memory. Only the queries are measured, not the whole page.
 
-The test is [a few SQL files](https://github.com/gentecsys/normalized-fields/tree/main/bench/repeater-sql) that need nothing but Docker. Run it, and [tell me](https://github.com/gentecsys/normalized-fields/discussions) if you find a faster way.
+The test is [a few SQL files](https://github.com/gentecsys/normalized-fields/tree/main/site/article-tests/repeater-sql) that need nothing but Docker. Run it, and [tell me](https://github.com/gentecsys/normalized-fields/discussions) if you find a faster way.
 
 ## When you don't need any of this
 
