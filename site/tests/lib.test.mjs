@@ -62,3 +62,20 @@ test( 'screenshots become local files', () => {
 	assert.equal( out, `[![The list](../../generated/screenshots/screenshot-1.png)](${ url })` );
 	assert.throws( () => lib.screenshots( `![x](${ url })`, () => false ), /not in \.wordpress-org/ );
 } );
+
+test( 'a page as plain Markdown', () => {
+	const body = 'See [`x`](/query-builder/#paging), [home](/) and [the logo](/og.png).\n\n:::note[Needs `8.2`]\nOne.\n\n```php\n:::\n```\n:::\n\n`[a](/b/)`\n![s](../../generated/screenshots/s.png)';
+	assert.equal(
+		lib.plainPage( { id: 'examples/hooks', title: 'Hooks', description: 'About hooks.', body }, 'https://x.test' ),
+		'# Hooks\n\n> About hooks.\n\nSource: https://x.test/examples/hooks/\n\n' +
+			'See [`x`](https://x.test/query-builder.md#paging), [home](https://x.test/index.md) and [the logo](https://x.test/og.png).\n\n' +
+			'> **Needs `8.2`**\n>\n> One.\n>\n> ```php\n> :::\n> ```\n\n`[a](/b/)`\n' +
+			'![s](https://raw.githubusercontent.com/gentecsys/normalized-fields/main/.wordpress-org/s.png)\n'
+	);
+	assert.equal( lib.pageUrl( 'index', 'https://x.test' ), 'https://x.test/' );
+} );
+
+test( 'topics of a page', () => {
+	assert.equal( lib.topics( '## One `a`\n\n```bash\n## not this\n```\n\n### Nor this\n\n## [Two](/two/)\n' ), 'One `a`; Two' );
+	assert.equal( lib.topics( '### Is it?\n\n### Why?\n' ), 'Is it?; Why?' );
+} );

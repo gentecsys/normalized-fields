@@ -169,3 +169,46 @@ export function names( { lang, code } ) {
 	}
 	return found;
 }
+
+/** Address of a page (`examples/hooks`), and of its Markdown copy. */
+export const pageUrl = ( id, site ) => `${ site }/${ id === 'index' ? '' : `${ id }/` }`;
+export const markdownUrl = ( id, site ) => `${ site }/${ id }.md`;
+
+/** Starlight asides back to quotes, which any Markdown reader knows. */
+export function quotes( markdown ) {
+	let fence = false;
+	let aside = false;
+	const out = [];
+	for ( const line of markdown.split( '\n' ) ) {
+		const start = ! fence && line.match( /^:::(\w+)(?:\[(.+)\])?\s*$/ );
+		if ( start ) {
+			aside = true;
+			out.push( `> **${ start[ 2 ] ?? start[ 1 ][ 0 ].toUpperCase() + start[ 1 ].slice( 1 ) }**`, '>' );
+		} else if ( aside && ! fence && /^:::\s*$/.test( line ) ) {
+			aside = false;
+		} else {
+			fence = /^```/.test( line ) ? ! fence : fence;
+			out.push( aside ? `> ${ line }`.trimEnd() : line );
+		}
+	}
+	return out.join( '\n' );
+}
+
+/** A page as plain Markdown: full addresses, links to the other Markdown copies, no Starlight syntax. */
+export function plainPage( { id, title, description: summary, body }, site ) {
+	const text = outsideCode( quotes( body ), ( part ) =>
+		part
+			.replace( /\]\((?:\.\.\/)+generated\/screenshots\//g, '](https://raw.githubusercontent.com/gentecsys/normalized-fields/main/.wordpress-org/' )
+			.replaceAll( `](${ site }/`, '](/' )
+			.replace( /\]\(\/(?:([\w/-]+)\/)?(#[^)]*)?\)/g, ( all, page, anchor ) => `](${ markdownUrl( page ?? 'index', site ) }${ anchor ?? '' })` )
+			.replace( /\]\(\//g, `](${ site }/` )
+	);
+	return `# ${ title }\n\n${ summary ? `> ${ summary }\n\n` : '' }Source: ${ pageUrl( id, site ) }\n\n${ text.trim() }\n`;
+}
+
+/** The `## headings` of a page, or else its `### headings`, on one line: a wiki page has no description of its own, and its first sentence says too little. */
+export function topics( markdown ) {
+	const text = markdown.replace( /^```[\s\S]*?^```[^\n]*$/gm, '' );
+	const found = [ /^## (.+)$/gm, /^### (.+)$/gm ].map( ( level ) => [ ...text.matchAll( level ) ] ).find( ( list ) => list.length ) ?? [];
+	return found.map( ( m ) => m[ 1 ].replace( /\[([^\]]+)\]\([^)]*\)/g, '$1' ).trim() ).join( '; ' );
+}

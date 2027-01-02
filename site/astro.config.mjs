@@ -31,6 +31,7 @@ export default defineConfig( {
 			head,
 			social: [ { icon: 'github', label: 'GitHub', href: 'https://github.com/gentecsys/normalized-fields' } ],
 			sidebar: groups,
+			routeMiddleware: './src/route-data.mjs',
 			customCss: [ './src/styles/brand.css' ],
 			components: {
 				ThemeProvider: './src/components/ThemeProvider.astro',
